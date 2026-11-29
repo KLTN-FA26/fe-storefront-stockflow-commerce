@@ -75,6 +75,16 @@ describe("the effect each way shows (17 §4.14 step 56)", () => {
     );
   });
 
+  it("REDUCE: when it would cancel the order (nothing left, nothing handed over) says so and keeps the rest out", () => {
+    const reduce = card.options.find((o) => o.option === "REDUCE_CARTONS")!;
+    expect(shortageEffectLines(reduce, { ...card, reduceCancelsOrder: true })).toEqual([
+      "Đơn sẽ được huỷ, không mất phí, hoàn tiền đã trả.",
+    ]);
+    expect(shortageEffectLines(reduce, { ...card, reduceCancelsOrder: false })[0]).toMatch(
+      /^Bỏ 2 thùng/,
+    );
+  });
+
   it("SHIP_PART: names the later batches that are closed too, only when there are any", () => {
     expect(effect("SHIP_PART_CLOSE_REST").join(" ")).toContain(
       "Các đợt sau (đợt 2, 3) cũng bị đóng.",

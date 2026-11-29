@@ -47,6 +47,18 @@ describe("SHORTAGE_CHOICE card — waiting for the customer (SENT)", () => {
     expect(card).not.toHaveTextContent("INVENTORY");
   });
 
+  it("says under 'Giảm số thùng' that the order will be cancelled, only when the BE says reducing cancels it", () => {
+    const { unmount } = renderCard(sent({ reduceCancelsOrder: true }));
+    const button = screen.getByRole("button", { name: "Giảm số thùng" });
+    expect(button).toHaveTextContent("Đơn sẽ được huỷ, không mất phí, hoàn tiền đã trả.");
+    expect(button).not.toHaveTextContent("Không cần phụ lục hợp đồng");
+    unmount();
+    renderCard(sent({ reduceCancelsOrder: false }));
+    expect(screen.getByRole("button", { name: "Giảm số thùng" })).not.toHaveTextContent(
+      "Đơn sẽ được huỷ",
+    );
+  });
+
   it("shows only the ways the BE offered: no reduce button when the card does not carry it", () => {
     renderCard(
       sent({

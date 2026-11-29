@@ -92,6 +92,8 @@ export const shortageCardSchema = z.object({
   chosen: z.object({ option: optionSchema, at: z.string(), note: z.string().nullish() }).nullish(),
   executedAt: z.string().nullish(),
   executionStarted: z.boolean().nullish(),
+  /** "Giảm số thùng" would drop every carton of the only batch with nothing handed over: the BE cancels the order, no fee. */
+  reduceCancelsOrder: z.boolean().nullish(),
   endedReason: tolerantEnum(SHORTAGE_END_REASONS).nullish(),
 });
 
@@ -172,7 +174,7 @@ export const isShortageOpen = (card: Pick<ShortageCard, "status">): boolean =>
  */
 export function shortageEffectLines(
   offer: ShortageOffer,
-  card: Pick<ShortageCard, "missingCartons">,
+  card: Pick<ShortageCard, "missingCartons" | "reduceCancelsOrder">,
 ): string[] {
   const lines: string[] = [];
   switch (offer.option) {
@@ -186,6 +188,11 @@ export function shortageEffectLines(
       lines.push("Số tiền phải trả không đổi.");
       break;
     case "REDUCE_CARTONS":
+      if (card.reduceCancelsOrder) {
+        // UNH-SF-HINT: nothing would be left to deliver, so the BE ends the order instead of reducing it.
+        lines.push("Đơn sẽ được huỷ, không mất phí, hoàn tiền đã trả.");
+        break;
+      }
       lines.push(
         `Bỏ ${card.missingCartons} thùng thiếu của đợt này${
           offer.amountReduced == null
