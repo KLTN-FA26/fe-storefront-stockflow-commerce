@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 import { getMyContractAppendix, getMyContractLiquidation } from "@/lib/documents";
+import { useMyOrderInstallments } from "@/lib/installments";
 
 import { CONTRACT_SECTION_ID, CONTRACT_STATUS_META } from "../contract-labels";
 import { useMyDeliverySchedule, useMyOrderContract } from "../contract-queries";
@@ -200,6 +201,9 @@ export function OrderContractCard({
   const query = useMyOrderContract(orderId);
   // The windows in force refine the contract's schedule; asked once a contract is there to show
   const schedule = useMyDeliverySchedule(orderId, Boolean(query.data));
+  // Each batch shows its own installments (E-SF1). Shared with the payment card (same query key), so
+  // no second request; none before a contract (404 INSTALLMENT_NOT_FOUND), which shows nothing here.
+  const installments = useMyOrderInstallments(orderId, Boolean(query.data));
   if (query.data === null) return null;
   const contract = query.data;
 
@@ -270,6 +274,7 @@ export function OrderContractCard({
               <ContractDeliverySchedule
                 batches={contract.deliverySchedule}
                 effective={schedule.data}
+                installments={installments.data?.installments}
               />
               <ContractPaymentPlan plan={contract.paymentPlan} />
             </>

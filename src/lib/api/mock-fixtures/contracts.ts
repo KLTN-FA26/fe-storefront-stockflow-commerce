@@ -268,6 +268,13 @@ export function mockSignedContract(order: MockOrder): MockContract {
  * Where the order's PDF lives: the signed file once signed, else the contract as sent; `?copy=sent`
  * asks for the PDF as sent even once signed (BE SalesContractService.customerDocument).
  */
+/**
+ * A batch's id as the BE sends it, a UUID (what an installment's `deliveryBatchId` would name): the
+ * order's id with its fourth group swapped for the batch number, so it is stable and unique per order.
+ */
+const mockBatchId = (orderId: string, seq: number) =>
+  `${orderId.slice(0, 19)}b${seq.toString(16).padStart(3, "0")}${orderId.slice(23)}`;
+
 const documentUrl = (contract: MockContract, copy?: string) =>
   contract.signedFileName && copy !== "sent"
     ? `https://files.example/contracts/${encodeURIComponent(contract.signedFileName)}`
@@ -508,7 +515,8 @@ export function createMockContractBook(
     /**
      * GET /orders/me/{orderId}/delivery-batches: the schedule in force of an order with a contract
      * sent. The mock moves no window after signing (see `appendixAvailable`), so the window in force is
-     * the contract's and no batch has a move.
+     * the contract's and no batch has a move. No seeded order has shipped, so every batch waits for its
+     * goods, on time. As the customer's `CustomerBatchView`: never `heldCartons` (QUYET-DINH C5).
      */
     schedule(orderId: string): MockResult {
       const contract = own(orderId) ? sent(orderId) : undefined;
@@ -518,8 +526,10 @@ export function createMockContractBook(
         orderNumber: contract.orderNumber,
         contractNumber: contract.contractNumber,
         batches: contract.deliverySchedule.map((batch) => ({
-          batchId: `${contract.orderId}-batch-${batch.seq}`,
+          batchId: mockBatchId(contract.orderId, batch.seq),
           seq: batch.seq,
+          state: "AWAITING_STOCK",
+          late: false,
           ...(batch.windowStart ? { contractWindowStart: batch.windowStart } : {}),
           ...(batch.windowEnd ? { contractWindowEnd: batch.windowEnd } : {}),
           ...(batch.windowStart ? { windowStart: batch.windowStart } : {}),

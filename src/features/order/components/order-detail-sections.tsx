@@ -1,6 +1,9 @@
 import { MapPin } from "lucide-react";
 
+import { DocumentDownloadButton } from "@/components/storefront/document-download-button";
 import { LineGoods } from "@/components/storefront/line-goods";
+import { getMyContractAppendix } from "@/lib/documents";
+import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 
@@ -98,12 +101,54 @@ const addressLine = (address: OrderAddress) =>
   [address.line1, address.line2, address.wardName, address.provinceName].filter(Boolean).join(", ");
 
 /**
+ * The address was moved after signing (E-SF2, QUYET-DINH C3): the change is recorded by the contract's
+ * appendix, so the note says when and offers that appendix - the same download as the contract card's.
+ */
+function AddressChangedNote({
+  order,
+  changedAt,
+  contractNumber,
+}: {
+  order: Pick<Order, "orderId" | "orderNumber">;
+  changedAt: string;
+  contractNumber: string | undefined;
+}) {
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-ink-secondary">
+        Địa chỉ giao đã đổi theo phụ lục ngày{" "}
+        <span className="text-ink-primary font-medium tabular-nums">{formatDate(changedAt)}</span>
+      </p>
+      <DocumentDownloadButton
+        kind="contractAppendix"
+        size="sm"
+        label="Tải phụ lục hợp đồng"
+        ariaLabel={
+          contractNumber ? `Tải phụ lục hợp đồng ${contractNumber}` : "Tải phụ lục hợp đồng"
+        }
+        // The number only names the file when the BE sends no name; the order's stands in while the
+        // contract is not read.
+        load={() => getMyContractAppendix(order.orderId, contractNumber ?? order.orderNumber)}
+      />
+    </div>
+  );
+}
+
+/**
  * Where the order goes and where delivery stands. The customer view carries the shipping address
  * only (no contact or billing block), and NON_NULL omits it when the BE has none. The delivery
  * state is only what staff recorded: nothing is tracked after handover to the carrier. Every order
- * ships as a full truckload, so there is no delivery method to show (SF-UX-33).
+ * ships as a full truckload, so there is no delivery method to show (SF-UX-33). An address changed
+ * after signing says so, with the appendix that records it (E-SF2).
  */
-export function OrderDeliveryCard({ order }: { order: Order }) {
+export function OrderDeliveryCard({
+  order,
+  contractNumber,
+}: {
+  order: Order;
+  /** The order's contract number, naming the appendix file; undefined while it is not read. */
+  contractNumber?: string | undefined;
+}) {
   const ship = order.shippingAddress;
   if (!ship && !order.deliveryState) return null;
 
@@ -130,6 +175,13 @@ export function OrderDeliveryCard({ order }: { order: Order }) {
             <span className="text-ink-secondary block">{addressLine(ship)}</span>
           </address>
         </div>
+      ) : null}
+      {order.shippingAddressChangedAt ? (
+        <AddressChangedNote
+          order={order}
+          changedAt={order.shippingAddressChangedAt}
+          contractNumber={contractNumber}
+        />
       ) : null}
     </section>
   );

@@ -353,6 +353,9 @@ export const orderDtoSchema = z.object({
   // Absent on an older BE.
   allowedActions: orderAllowedActionsDtoSchema.nullish(),
   shippingAddress: orderAddressDtoSchema.nullish(),
+  // When the delivery address was last changed after the contract was signed, by an appendix
+  // (HOP-DONG-API-2 §C3, QUYET-DINH C3); absent when it never was, and on an older BE.
+  shippingAddressChangedAt: instantSchema.nullish(),
   lines: z.array(orderLineDtoSchema),
   // Oldest first.
   timeline: z.array(orderTimelineEntryDtoSchema).nullish(),
