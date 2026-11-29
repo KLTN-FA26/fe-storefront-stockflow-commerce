@@ -30,8 +30,8 @@ export function AuthSplit({ children }: { children: ReactNode }) {
             Logo của quán, trên từng chiếc ly.
           </h1>
           <p className="text-ink-inverse/80 max-w-[40ch] text-base leading-7">
-            Thiết kế ly và bao bì in logo riêng, nhận báo giá sỉ và theo dõi đơn ngay trong cổng khách
-            hàng.
+            Thiết kế ly và bao bì in logo riêng, nhận báo giá sỉ và theo dõi đơn ngay trong cổng
+            khách hàng.
           </p>
         </div>
 
