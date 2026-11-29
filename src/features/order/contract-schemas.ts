@@ -179,8 +179,33 @@ export const deliveryWindowChangeDtoSchema = z.object({
   changedAt: instantSchema.nullish(),
 });
 
+/**
+ * BE BatchState: where a batch stands (17 §5.2). Absent on an older BE (no badge); a state newer than
+ * this FE is UNKNOWN, never a failed schedule.
+ */
+export const DELIVERY_BATCH_STATES = [
+  "AWAITING_STOCK",
+  "READY",
+  "IN_DELIVERY",
+  "DELIVERED",
+  "CLOSED",
+] as const;
+export const deliveryBatchStateSchema = tolerantEnum(DELIVERY_BATCH_STATES);
+
+/**
+ * One batch of the customer's schedule (HOP-DONG-API-2 BS2, `CustomerBatchView`). The customer's copy
+ * carries no `heldCartons` (QUYET-DINH C5: the cartons the warehouse holds are internal stock data) and
+ * no handover payment block: neither is read here, and anything else the BE adds is dropped.
+ */
 export const deliveryBatchViewDtoSchema = z.object({
+  /** What an installment's `deliveryBatchId` names (BS3). Absent on an older BE. */
+  batchId: beId().nullish(),
   seq: z.number().int().positive(),
+  state: deliveryBatchStateSchema.nullish(),
+  /** Its window passed with the batch still to deliver. */
+  late: z.boolean().nullish(),
+  /** When the batch was delivered in full; absent until then. */
+  deliveredAt: instantSchema.nullish(),
   /** The window the signed contract names: never changes (14 BR-14). */
   contractWindowStart: isoDate.nullish(),
   contractWindowEnd: isoDate.nullish(),
@@ -202,5 +227,6 @@ export const deliveryScheduleDtoSchema = z.object({
 });
 
 export type WindowChangeReason = z.infer<typeof windowChangeReasonSchema>;
+export type DeliveryBatchState = z.infer<typeof deliveryBatchStateSchema>;
 export type DeliveryBatchView = z.infer<typeof deliveryBatchViewDtoSchema>;
 export type DeliverySchedule = z.infer<typeof deliveryScheduleDtoSchema>;

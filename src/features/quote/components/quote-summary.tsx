@@ -2,7 +2,7 @@ import { formatDate, formatDateTime } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 
 import { QUOTE_STATUS_META } from "../lifecycle";
-import { customerHistory, shownTotals } from "../selectors";
+import { customerHistory, deliveryPlanText, shownTotals } from "../selectors";
 import type { Quote, QuoteStatus } from "../types";
 import { Fact, QUOTE_CARD } from "./quote-lines";
 
@@ -50,10 +50,12 @@ export function QuoteTotalsCard({ quote }: { quote: Pick<Quote, "accepted" | "pr
 }
 
 /**
- * Validity, requested delivery date, terms; what the customer asked, why Sales cancelled. The order
+ * Validity, requested delivery date, the delivery plan the offer was sent with (E-SF4), terms; what
+ * the customer asked, why Sales cancelled. The order
  * made from the quote is linked from the page header.
  */
 export function QuoteInfoCard({ quote, status }: { quote: Quote; status: QuoteStatus }) {
+  const deliveryPlan = deliveryPlanText(quote);
   return (
     <section className={`${QUOTE_CARD} space-y-3`} aria-labelledby="quote-info-heading">
       <h2 id="quote-info-heading" className="font-display text-ink-primary text-base font-semibold">
@@ -69,6 +71,7 @@ export function QuoteInfoCard({ quote, status }: { quote: Quote; status: QuoteSt
         <Fact label="Ngày gửi">{quote.sentAt ? formatDate(quote.sentAt) : "—"}</Fact>
         <Fact label="Bản sửa">Số {quote.revision}</Fact>
       </dl>
+      {deliveryPlan ? <p className="text-ink-primary text-sm">{deliveryPlan}</p> : null}
       {status === "CHANGES_REQUESTED" ? (
         <p className="text-ink-secondary text-sm">
           Sale đang soạn bản sửa theo yêu cầu của bạn. Hạn hiệu lực sẽ có trên bản sửa mới.

@@ -5,7 +5,10 @@ import { api } from "@/lib/api/client";
 import { getMyInstallmentTransfer, getMyOrderInstallments, listMyInstallments } from "../api";
 import { installmentDtoSchema, orderInstallmentsDtoSchema } from "../schemas";
 import {
+  INSTALLMENT_MILESTONE_LABEL,
+  installmentMilestoneLabel,
   installmentMilestoneNote,
+  installmentName,
   installmentShortName,
   installmentStatusMeta,
   installmentTitle,
@@ -148,5 +151,60 @@ describe("installment selectors", () => {
       expect(installmentMilestoneNote(carried)).toBe("Khoản phải trả khi đóng phần còn lại");
       expect(installmentMilestoneNote(parse({ milestone: "ON_SIGNING" }))).toBe("Khi ký hợp đồng");
     });
+  });
+});
+
+describe("phụ phí đổi địa điểm giao (E-SF3) và khoản theo đợt giao (BS3)", () => {
+  const parse = (over: Record<string, unknown>) => installmentDtoSchema.parse(beInstallment(over));
+  const addressFee = (over: Record<string, unknown> = {}) =>
+    parse({
+      seq: 22,
+      milestone: "ADDRESS_CHANGE_FEE",
+      name: "Address change fee",
+      amount: 1_100_000,
+      paidAmount: 0,
+      outstanding: 1_100_000,
+      status: "DUE",
+      ...over,
+    });
+
+  it("schema đọc mốc ADDRESS_CHANGE_FEE, không coi là UNKNOWN", () => {
+    expect(addressFee().milestone).toBe("ADDRESS_CHANGE_FEE");
+  });
+
+  it("nhãn mốc là Phụ phí đổi địa điểm giao, ở bảng chung và qua selector", () => {
+    expect(INSTALLMENT_MILESTONE_LABEL.ADDRESS_CHANGE_FEE).toBe("Phụ phí đổi địa điểm giao");
+    expect(installmentMilestoneLabel(addressFee({ name: "Khoản khác" }))).toBe(
+      "Phụ phí đổi địa điểm giao",
+    );
+  });
+
+  it("là một khoản phí như CANCELLATION_FEE: gọi theo tên tiếng Việt, không bao giờ 'Đợt 22'", () => {
+    const fee = addressFee();
+    expect(isFeeItem(fee)).toBe(true);
+    expect(installmentName("Address change fee")).toBe("Phụ phí đổi địa điểm giao");
+    expect(installmentTitle(fee)).toBe("Phụ phí đổi địa điểm giao");
+    expect(installmentShortName(fee)).toBe("Phụ phí đổi địa điểm giao");
+    expect(installmentMilestoneNote(fee)).toBeNull();
+    // No name from the BE: the milestone's label stands in.
+    expect(installmentTitle(addressFee({ name: "" }))).toBe("Phụ phí đổi địa điểm giao");
+  });
+
+  it("số tiền hiện nguyên như BE gửi (đã gồm VAT), không tách thuế", () => {
+    const fee = addressFee();
+    expect(fee.amount).toBe(1_100_000);
+    expect(Object.keys(fee).some((key) => /tax|vat/i.test(key))).toBe(false);
+  });
+
+  it("schema nhận deliveryBatchId và deliveryBatchDeliveredAt; BE cũ không gửi vẫn đọc được", () => {
+    const tied = parse({
+      milestone: "AFTER_DELIVERY",
+      deliveryBatchSeq: 1,
+      deliveryBatchId: "b0000000-0000-4000-8000-000000000001",
+      deliveryBatchDeliveredAt: "2026-12-10T03:00:00Z",
+    });
+    expect(tied.deliveryBatchId).toBe("b0000000-0000-4000-8000-000000000001");
+    expect(tied.deliveryBatchDeliveredAt).toBe("2026-12-10T03:00:00Z");
+    expect(parse({}).deliveryBatchId).toBeUndefined();
   });
 });

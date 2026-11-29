@@ -123,6 +123,11 @@ export const quoteDtoSchema = z.object({
   validUntil: instantSchema,
   terms: z.string().nullish(),
   requestedDeliveryDate: isoDate.nullish(),
+  // QF (HOP-DONG-API-2 §C1): how many deliveries Sales plans and the province they go to, as the
+  // offer was last sent; for reference only (QUYET-DINH C1). Absent when unset and on an older BE.
+  plannedDeliveryBatches: z.number().int().positive().nullish(),
+  deliveryProvinceCode: z.string().nullish(),
+  deliveryProvinceName: z.string().nullish(),
   legacy: z.boolean().catch(false),
   lines: z.array(quoteLineDtoSchema),
   fees: z

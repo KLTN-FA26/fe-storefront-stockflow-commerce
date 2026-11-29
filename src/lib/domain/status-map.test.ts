@@ -12,9 +12,11 @@ import { INSTALLMENT_MILESTONE_LABEL, installmentStatusMeta } from "@/lib/instal
 
 import {
   CONTRACT_STATUS,
+  DELIVERY_BATCH_STATE,
   INSTALLMENT_MILESTONE,
   INSTALLMENT_STATUS,
   QUOTE_STATUS,
+  deliveryBatchStateOf,
   installmentStatusOf,
   milestoneLabelOf,
   statusMetaOf,
@@ -65,5 +67,32 @@ describe("one status map per domain (SF-UX-2)", () => {
     });
     expect(milestoneLabelOf("SOMETHING_NEW")).toBe(INSTALLMENT_MILESTONE.UNKNOWN);
     expect(installmentStatusOf("SOMETHING_NEW", false).tone).toBe("neutral");
+  });
+});
+
+describe("trạng thái đợt giao và mốc phụ phí đổi địa điểm giao (E-SF1, E-SF3)", () => {
+  it("nhãn đợt giao đúng như hợp đồng E-SF1", () => {
+    expect(
+      (["AWAITING_STOCK", "READY", "IN_DELIVERY", "DELIVERED", "CLOSED"] as const).map(
+        (state) => DELIVERY_BATCH_STATE[state].label,
+      ),
+    ).toEqual(["Chờ hàng", "Sẵn sàng", "Đang giao", "Đã giao", "Đã đóng"]);
+    expect(DELIVERY_BATCH_STATE.UNKNOWN.label).toBe("Đang cập nhật");
+  });
+
+  it("đợt trễ còn chờ giao chuyển tông cảnh báo; đợt đã giao hay đã đóng thì không", () => {
+    expect(deliveryBatchStateOf("AWAITING_STOCK", true)).toEqual({
+      label: "Chờ hàng",
+      tone: "warning",
+    });
+    expect(deliveryBatchStateOf("DELIVERED", true)).toEqual(DELIVERY_BATCH_STATE.DELIVERED);
+    expect(deliveryBatchStateOf("CLOSED", true)).toEqual(DELIVERY_BATCH_STATE.CLOSED);
+    expect(deliveryBatchStateOf("READY", false)).toEqual(DELIVERY_BATCH_STATE.READY);
+  });
+
+  it("mốc ADDRESS_CHANGE_FEE đọc là Phụ phí đổi địa điểm giao, ở trang lẫn thẻ chat", () => {
+    expect(INSTALLMENT_MILESTONE.ADDRESS_CHANGE_FEE).toBe("Phụ phí đổi địa điểm giao");
+    expect(milestoneLabelOf("ADDRESS_CHANGE_FEE")).toBe("Phụ phí đổi địa điểm giao");
+    expect(milestoneLabel("ADDRESS_CHANGE_FEE")).toBe("Phụ phí đổi địa điểm giao");
   });
 });
