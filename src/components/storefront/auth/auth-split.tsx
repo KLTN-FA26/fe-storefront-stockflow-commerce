@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 /** What signing in opens, as short promises under the showcase (kltn-docs 00 §B). */
 const PROMISES = [
   { label: "Tự thiết kế 2D, xem trước 3D", icon: PenTool },
-  { label: "Báo giá riêng từ Sales", icon: FileSignature },
+  { label: "Báo giá riêng từ Sale", icon: FileSignature },
   { label: "Giao theo đợt, theo dõi từng đơn", icon: Truck },
 ] as const;
 
@@ -30,8 +30,8 @@ export function AuthSplit({ children }: { children: ReactNode }) {
             Logo của quán, trên từng chiếc ly.
           </h1>
           <p className="text-ink-inverse/80 max-w-[40ch] text-base leading-7">
-            Thiết kế ly và bao bì in logo riêng, nhận báo giá sỉ và theo dõi đơn ngay trong cổng khách
-            hàng.
+            Thiết kế ly và bao bì in logo riêng, nhận báo giá sỉ và theo dõi đơn ngay trong cổng
+            khách hàng.
           </p>
         </div>
 
