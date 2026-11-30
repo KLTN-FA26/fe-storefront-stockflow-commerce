@@ -29,6 +29,10 @@ export interface MockAddress {
   postalCode?: string;
   defaultAddress: boolean;
   version: number;
+  // kltn-docs 18 BR-13: the picked suggestion's point, all three or none (absent under NON_NULL).
+  latitude?: number;
+  longitude?: number;
+  geoSource?: string;
 }
 
 export interface MockResult {
@@ -99,6 +103,30 @@ function validate(body: Record<string, unknown>): FieldError[] {
       code: "Pattern",
     });
   optional("postalCode", 20);
+  // BR-13 (BE SaveAddressRequest.isGeoWhole + bounds): the point is whole or absent, inside Vietnam.
+  const geo = [body.latitude, body.longitude, body.geoSource].filter((v) => v != null).length;
+  if (geo !== 0 && geo !== 3)
+    errors.push({
+      field: "geoWhole",
+      message: "latitude, longitude and geoSource are all given or all left out",
+      code: "AssertTrue",
+    });
+  const inRange = (v: unknown, min: number, max: number) =>
+    v == null || (typeof v === "number" && v >= min && v <= max);
+  if (!inRange(body.latitude, 6, 24))
+    errors.push({
+      field: "latitude",
+      message: "phải nằm trong khoảng 6 đến 24",
+      code: "DecimalMin",
+    });
+  if (!inRange(body.longitude, 102, 118))
+    errors.push({
+      field: "longitude",
+      message: "phải nằm trong khoảng 102 đến 118",
+      code: "DecimalMin",
+    });
+  if (body.geoSource != null && body.geoSource !== "GOONG")
+    errors.push({ field: "geoSource", message: "không hợp lệ", code: "Pattern" });
   const version = body.version;
   if (version != null && (typeof version !== "number" || version < 0))
     errors.push({ field: "version", message: "phải lớn hơn hoặc bằng 0", code: "PositiveOrZero" });
@@ -130,6 +158,11 @@ function fromBody(
   };
   if (str("line2")) address.line2 = str("line2");
   if (str("postalCode")) address.postalCode = str("postalCode");
+  if (typeof body.latitude === "number" && typeof body.longitude === "number") {
+    address.latitude = body.latitude;
+    address.longitude = body.longitude;
+    address.geoSource = str("geoSource");
+  }
   return address;
 }
 
