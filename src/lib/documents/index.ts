@@ -12,4 +12,4 @@ export type { DocumentFile } from "./api";
 export { fileNameFromDisposition } from "./content-disposition";
 export { describeDocumentError } from "./errors";
 export type { DocumentKind } from "./errors";
-export { saveDocument } from "./save";
+export { saveDocument, saveFromLink } from "./save";

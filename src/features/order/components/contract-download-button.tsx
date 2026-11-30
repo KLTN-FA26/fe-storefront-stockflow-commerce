@@ -6,13 +6,14 @@ import { FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeApiError } from "@/lib/api/describe-error";
 import { cn } from "@/lib/cn";
+import { saveFromLink } from "@/lib/documents";
 
 import { getMyOrderContractDocument } from "../contract-api";
 
 /**
- * Opens the contract's file in a new tab: the signed copy once signed, or `copy="sent"` for the PDF
- * as Sales sent it. The tab is opened in the click's own turn so the browser allows it, then pointed
- * at the short-lived link once the BE answers.
+ * Downloads the contract's file: the signed copy once signed, or `copy="sent"` for the PDF as Sales
+ * sent it. The BE answers a short-lived signed link, which the browser saves on the spot; no tab is
+ * opened.
  */
 export function ContractDownloadButton({
   orderId,
@@ -32,19 +33,11 @@ export function ContractDownloadButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = () => {
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
     setBusy(true);
     setError(null);
     getMyOrderContractDocument(orderId, copy)
-      .then((link) => {
-        if (tab) tab.location.replace(link.url);
-        else window.location.assign(link.url);
-      })
-      .catch((failure: unknown) => {
-        tab?.close();
-        setError(describeApiError(failure));
-      })
+      .then((link) => saveFromLink(link.url))
+      .catch((failure: unknown) => setError(describeApiError(failure)))
       .finally(() => setBusy(false));
   };
   return (

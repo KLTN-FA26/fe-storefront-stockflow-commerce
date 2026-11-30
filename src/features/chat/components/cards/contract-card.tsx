@@ -30,7 +30,7 @@ interface ContractCardProps {
  * 15): while Sale redraws the contract the order is back in DRAFT and its page answers 404.
  */
 export function ContractCard({ payload, signedCopyAt }: ContractCardProps) {
-  const download = useOpenLink();
+  const download = useOpenLink({ save: true });
   const waiting = payload.status === "SENT";
   const cancelled = payload.status === "CANCELLED";
   const sentCopy = waiting && signedCopyAt ? signedCopyAt : null;

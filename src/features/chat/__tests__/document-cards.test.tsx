@@ -321,6 +321,32 @@ describe("WF-02 FE-8: a CANCELLED contract card", () => {
     ).toBeInTheDocument();
   });
 
+  it("downloads the contract through its short-lived link, opening no tab (no about:blank)", async () => {
+    const user = userEvent.setup();
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: { url: "https://files.example.vn/HD.pdf", expiresAt: "2026-11-20T04:00:00Z" },
+    });
+    const open = vi.spyOn(window, "open");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderMessage(
+      cardMessageJson("CONTRACT", {
+        contractId: "66666666-6666-4666-8666-666666666666",
+        number: "HD-20261120-900001-1",
+        orderId: ORDER_ID,
+        status: "SENT",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /Tải hợp đồng/ }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect((click.mock.contexts[0] as HTMLAnchorElement).href).toBe(
+      "https://files.example.vn/HD.pdf",
+    );
+    expect(get.mock.calls[0]?.[0]).toBe(`/orders/me/${ORDER_ID}/contract/document`);
+    expect(open).not.toHaveBeenCalled();
+    // No fallback link is offered: the file was saved.
+    expect(screen.queryByRole("link", { name: "Mở file hợp đồng" })).not.toBeInTheDocument();
+  });
+
   it("keeps the download and the order link on a SENT contract", () => {
     renderMessage(
       cardMessageJson("CONTRACT", {

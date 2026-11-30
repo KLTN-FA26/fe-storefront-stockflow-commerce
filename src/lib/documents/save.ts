@@ -18,3 +18,20 @@ export function saveDocument({ blob, fileName }: DocumentFile): void {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_TTL_MS);
 }
+
+/**
+ * Saves a file the BE serves through a short-lived signed link (`DownloadLink`, answered with
+ * `Content-Disposition: attachment`): the browser downloads it and the page stays where it is. No tab
+ * is opened for it (a `window.open("")` left an empty about:blank tab behind the download), and the
+ * file is not fetched through the API client, so the link's own signature is the only credential it
+ * needs; the call that asked for the link is the authenticated one.
+ */
+export function saveFromLink(url: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "";
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
