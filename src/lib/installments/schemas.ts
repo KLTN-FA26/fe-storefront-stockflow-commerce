@@ -11,7 +11,9 @@ import { tolerantEnum } from "@/lib/validation/tolerant-enum";
  * When an installment falls due (15 §4.1 step 2). CANCELLATION_FEE is a fee the customer pays like an
  * installment (15 §4.6 step 18). FAILED_TRIP_FEE is no longer charged (WF-05 Q-19, BE-53: a failed
  * trip costs the customer nothing, and a carrier return waives its share of the shipping fee); it
- * stays readable for rows charged before.
+ * stays readable for rows charged before. ADDRESS_CHANGE_FEE (QUYET-DINH C3): the surcharge for moving
+ * the delivery address after signing, a fee item like CANCELLATION_FEE whose amount already includes
+ * its VAT (taxed as the shipping fee line and invoiced with the order's other invoices).
  */
 export const INSTALLMENT_MILESTONES = [
   "ON_SIGNING",
@@ -19,6 +21,7 @@ export const INSTALLMENT_MILESTONES = [
   "AFTER_DELIVERY",
   "CANCELLATION_FEE",
   "FAILED_TRIP_FEE",
+  "ADDRESS_CHANGE_FEE",
 ] as const;
 export const installmentMilestoneSchema = tolerantEnum(INSTALLMENT_MILESTONES);
 
@@ -60,6 +63,10 @@ export const installmentDtoSchema = z.object({
   milestone: installmentMilestoneSchema,
   // The delivery batch it is tied to (17 §4.5); absent when none.
   deliveryBatchSeq: z.number().int().positive().nullish(),
+  // The same batch by id, and when it was delivered in full (HOP-DONG-API-2 BS3); absent when the
+  // installment is tied to no batch, the batch is not delivered yet, or on an older BE.
+  deliveryBatchId: beId().nullish(),
+  deliveryBatchDeliveredAt: instantSchema.nullish(),
   amount: amountSchema,
   paidAmount: amountSchema,
   // What closing the order's undelivered rest took off it (15 §4.6 step 19).

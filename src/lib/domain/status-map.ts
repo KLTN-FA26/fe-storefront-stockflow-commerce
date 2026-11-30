@@ -56,11 +56,21 @@ export const QUOTE_STATUS: Readonly<Record<QuoteStatusKey, StatusMeta>> = {
 // ── Sales contract (kltn-docs 14 §5.2) ──
 
 export type ContractStatusKey =
-  "DRAFT" | "SENT" | "SIGNED" | "COMPLETED" | "LIQUIDATED" | "CANCELLED" | "UNKNOWN";
+  | "DRAFT"
+  | "SENT"
+  | "CUSTOMER_SIGNED"
+  | "CHANGES_REQUESTED"
+  | "SIGNED"
+  | "COMPLETED"
+  | "LIQUIDATED"
+  | "CANCELLED"
+  | "UNKNOWN";
 
 export const CONTRACT_STATUS: Readonly<Record<ContractStatusKey, StatusMeta>> = {
   DRAFT: { label: "Nháp", tone: "neutral" },
   SENT: { label: "Chờ bạn ký", tone: "warning" },
+  CHANGES_REQUESTED: { label: "Đã yêu cầu chỉnh sửa", tone: "info" },
+  CUSTOMER_SIGNED: { label: "Đã ký, chờ công ty ký", tone: "info" },
   SIGNED: { label: "Đã ký", tone: "positive" },
   COMPLETED: { label: "Hoàn tất", tone: "muted" },
   // WF-05 Q-6 (14 §5.2): the order ended with nothing delivered (all came back, all lost, cancelled
@@ -115,6 +125,36 @@ export const ORDER_STATUS: Readonly<Record<OrderDisplayGroupKey, StatusMeta>> = 
   UNKNOWN: { label: "Đang xử lý", tone: "info" },
 };
 
+// ── Delivery batch (kltn-docs 17 §5.2): where one batch of the contract's schedule stands, as the
+// customer's schedule reports it (BE BatchState). ──
+
+export type DeliveryBatchStateKey =
+  "AWAITING_STOCK" | "READY" | "IN_DELIVERY" | "DELIVERED" | "CLOSED" | "UNKNOWN";
+
+export const DELIVERY_BATCH_STATE: Readonly<Record<DeliveryBatchStateKey, StatusMeta>> = {
+  AWAITING_STOCK: { label: "Chờ hàng", tone: "neutral" },
+  READY: { label: "Sẵn sàng", tone: "info" },
+  IN_DELIVERY: { label: "Đang giao", tone: "info" },
+  DELIVERED: { label: "Đã giao", tone: "positive" },
+  // Closed without (all of) its goods delivered: nothing more comes for it.
+  CLOSED: { label: "Đã đóng", tone: "muted" },
+  UNKNOWN: { label: "Đang cập nhật", tone: "neutral" },
+};
+
+/**
+ * A batch's badge: its state, in warning when the BE reports it `late` (its window passed with the
+ * batch still to deliver) - the same words, only the tone says it, as no wording for lateness was
+ * agreed with the customer.
+ */
+export function deliveryBatchStateOf(
+  state: DeliveryBatchStateKey,
+  late: boolean | null | undefined,
+): StatusMeta {
+  const meta = DELIVERY_BATCH_STATE[state];
+  const open = state !== "DELIVERED" && state !== "CLOSED";
+  return late && open ? { ...meta, tone: "warning" } : meta;
+}
+
 // ── Installment (kltn-docs 15 §5.1). Overdue is a flag, not a status (WF-05 fix plan §8). ──
 
 export type InstallmentStatusKey =
@@ -151,6 +191,7 @@ export type InstallmentMilestoneKey =
   | "AFTER_DELIVERY"
   | "CANCELLATION_FEE"
   | "FAILED_TRIP_FEE"
+  | "ADDRESS_CHANGE_FEE"
   | "UNKNOWN";
 
 export const INSTALLMENT_MILESTONE: Readonly<Record<InstallmentMilestoneKey, string>> = {
@@ -160,6 +201,9 @@ export const INSTALLMENT_MILESTONE: Readonly<Record<InstallmentMilestoneKey, str
   // Khoản phí lập khi huỷ đơn hoặc khi đóng phần còn lại; nhãn của từng khoản theo tên BE (`installmentMilestoneLabel`)
   CANCELLATION_FEE: "Phí huỷ đơn / đóng phần còn lại",
   FAILED_TRIP_FEE: "Phí chuyến giao không thành",
+  // The surcharge Sales agreed for moving the delivery address after signing (QUYET-DINH C3). Its
+  // amount already includes VAT, so it is shown as one figure with no tax split.
+  ADDRESS_CHANGE_FEE: "Phụ phí đổi địa điểm giao",
   UNKNOWN: "Theo hợp đồng",
 };
 
