@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { Alert } from "@/components/shared";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { STORE_ROUTES } from "@/constants";
 import { hasErrorCode } from "@/lib/api/describe-error";
 import { cn } from "@/lib/cn";
 
@@ -70,6 +72,7 @@ const defaultsOf = (
 
 function ProjectQuoteForm({ project, designs, current, onClose }: Props) {
   const ask = useRequestProjectQuote(project.id);
+  const router = useRouter();
 
   const {
     control,
@@ -89,6 +92,11 @@ function ProjectQuoteForm({ project, designs, current, onClose }: Props) {
     // The form rows of the lines sent, in order: `lines[k]` of a refusal is row `sent[k]`.
     const sent = getValues("lines").flatMap((line, index) => (line.chosen ? [index] : []));
     ask.mutate(input, {
+      // A new request opens the chat with Sale, where its card is (docs 12 §4.11.34). Push, so Back
+      // returns to the project. A changed request keeps the sent screen with its chat link.
+      onSuccess: (outcome) => {
+        if (outcome.created) router.push(STORE_ROUTES.chat.aboutNow("DESIGN_PROJECT", project.id));
+      },
       onError: (error) => {
         const fields = projectQuoteFieldErrorsOf(error);
         if (!fields) return;

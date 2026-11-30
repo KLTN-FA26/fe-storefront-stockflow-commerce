@@ -167,3 +167,49 @@ describe("an ended contract conversation reopened as a new one", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat/c-next?attach=pdf"));
   });
 });
+
+describe("opening the conversation at once after a quote request (open=now)", () => {
+  const PROJECT_ID = "77777777-7777-4777-8777-777777777777";
+
+  it("routes carry the intent", () => {
+    expect(STORE_ROUTES.chat.aboutNow("DESIGN_PROJECT", PROJECT_ID)).toBe(
+      `/chat/new?kind=DESIGN_PROJECT&id=${PROJECT_ID}&open=now`,
+    );
+  });
+
+  it("opens the project's conversation without a greeting and goes to its thread", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: PERMISSIONS });
+    const post = vi
+      .spyOn(api, "post")
+      .mockResolvedValue({ data: conversationJson({ id: "c-project" }) });
+    renderWithProviders(<ChatNewScreen kind="DESIGN_PROJECT" id={PROJECT_ID} open="now" />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat/c-project"));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0]?.[1]).toMatchObject({
+      contextKind: "DESIGN_PROJECT",
+      contextId: PROJECT_ID,
+    });
+    expect(post.mock.calls[0]?.[1]).not.toHaveProperty("text");
+  });
+
+  it("falls back to the usual page, with the reason, when it cannot be opened", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: PERMISSIONS });
+    vi.spyOn(api, "post").mockRejectedValue(new ApiError(500, "SERVER_ERROR", "boom"));
+    renderWithProviders(<ChatNewScreen kind="DESIGN_PROJECT" id={PROJECT_ID} open="now" />);
+    expect(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" })).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("does nothing by itself without open=now, or without a document to open about", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: PERMISSIONS });
+    const post = vi.spyOn(api, "post");
+    const { unmount } = renderWithProviders(
+      <ChatNewScreen kind="DESIGN_PROJECT" id={PROJECT_ID} />,
+    );
+    expect(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" })).toBeInTheDocument();
+    unmount();
+    renderWithProviders(<ChatNewScreen open="now" />);
+    expect(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" })).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+});
