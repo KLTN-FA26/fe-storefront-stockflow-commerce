@@ -47,6 +47,8 @@ export function isPayable(installment: Pick<Installment, "status" | "outstanding
  */
 const FEE_ITEM_NAMES: Readonly<Record<string, string>> = {
   "Cancellation fee": "Phí huỷ đơn",
+  // QUYET-DINH C3: the surcharge for moving the delivery address after signing (amount with VAT).
+  "Address change fee": "Phụ phí đổi địa điểm giao",
   "Fee for the rest closed": "Phí đóng phần còn lại",
   "Fee lines of the batches closed": "Phí khuôn, phí vận chuyển của các đợt giao đã đóng",
   "Fee for the rest closed, with the fee lines of the batches closed":
@@ -60,15 +62,20 @@ export function installmentName(name: string): string {
   return FEE_ITEM_NAMES[trimmed] ?? trimmed;
 }
 
+/** The milestones of the fee items the BE opens beside the contract's own installments. */
+const FEE_MILESTONES: ReadonlySet<InstallmentMilestone> = new Set<InstallmentMilestone>([
+  "CANCELLATION_FEE",
+  "FAILED_TRIP_FEE",
+  "ADDRESS_CHANGE_FEE",
+]);
+
 /**
- * A fee the BE opens as an installment (cancellation, closing the rest, a failed trip charged before
- * WF-05 Q-19). Told by its milestone, not by `seq`: the BE numbers fees from 21 (WF-02 FE-7), and
- * "Đợt 21" is no installment the contract lists.
+ * A fee the BE opens as an installment (cancellation, closing the rest, a changed delivery address,
+ * a failed trip charged before WF-05 Q-19). Told by its milestone, not by `seq`: the BE numbers fees
+ * from 21 (WF-02 FE-7), and "Đợt 21" is no installment the contract lists.
  */
 export function isFeeItem(installment: Pick<Installment, "milestone">): boolean {
-  return (
-    installment.milestone === "CANCELLATION_FEE" || installment.milestone === "FAILED_TRIP_FEE"
-  );
+  return FEE_MILESTONES.has(installment.milestone);
 }
 
 /**

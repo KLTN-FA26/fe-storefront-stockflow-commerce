@@ -1,4 +1,5 @@
 import { tierFor } from "@/lib/domain/quote-pricing";
+import { formatNumber } from "@/lib/format/number";
 
 import type { Quote, QuoteLine, QuoteTransition } from "./types";
 
@@ -54,4 +55,20 @@ export function customerHistory(
         ? { ...entry, revision: null }
         : entry,
     );
+}
+
+/**
+ * The delivery plan the quote was sent with (E-SF4, QF): "Dự kiến giao 2 đợt · Giao tại Bình Dương",
+ * each part only when its field is set; null when neither is.
+ */
+export function deliveryPlanText(
+  quote: Pick<Quote, "plannedDeliveryBatches" | "deliveryProvinceName">,
+): string | null {
+  const parts = [
+    quote.plannedDeliveryBatches != null
+      ? `Dự kiến giao ${formatNumber(quote.plannedDeliveryBatches)} đợt`
+      : null,
+    quote.deliveryProvinceName?.trim() ? `Giao tại ${quote.deliveryProvinceName.trim()}` : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? parts.join(" · ") : null;
 }

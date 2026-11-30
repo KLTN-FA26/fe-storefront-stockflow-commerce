@@ -197,7 +197,7 @@ export function OrderDetailScreen({ orderId: rawOrderId }: { orderId: string }) 
           <OrderInvoicesCard order={order} />
           <OrderRefundCard order={order} />
           <OrderReturnsCard order={order} />
-          <OrderDeliveryCard order={order} />
+          <OrderDeliveryCard order={order} contractNumber={contract.data?.contractNumber} />
           {order.cancellationRequest && order.cancellationRequest.status !== "PENDING" ? (
             <OrderCancellationCard request={order.cancellationRequest} />
           ) : null}

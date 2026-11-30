@@ -43,6 +43,20 @@ describe("mock delivery schedule satisfies the FE contract (17 §5.2)", () => {
     }
   });
 
+  it("lịch giao mock có batchId dạng UUID, state và late như CustomerBatchView, không có heldCartons (BS2)", () => {
+    const result = createDefaultMockContractBook().schedule(MOCK_CONTRACT_ORDER_IDS.sent);
+    expect(JSON.stringify(dataOf(result))).not.toContain("heldCartons");
+    const schedule = deliveryScheduleDtoSchema.parse(dataOf(result));
+    const ids = schedule.batches.map((batch) => batch.batchId);
+    expect(ids.every((id) => typeof id === "string")).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const batch of schedule.batches) {
+      expect(batch.state).toBe("AWAITING_STOCK");
+      expect(batch.late).toBe(false);
+      expect(batch.deliveredAt).toBeUndefined();
+    }
+  });
+
   it("answers 404 for an order with no contract sent, like the contract itself", () => {
     expect(
       createDefaultMockContractBook().schedule("0c0e0000-0000-4000-8000-0000000000ff").status,
