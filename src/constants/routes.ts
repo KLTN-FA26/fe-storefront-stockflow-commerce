@@ -57,6 +57,13 @@ export const STORE_ROUTES = {
      */
     about: (kind: ChatContextKind, id: string, attach?: ChatAttachIntent) =>
       `/chat/new?kind=${kind}&id=${encodeURIComponent(id)}${attachQuery(attach, "&")}`,
+    /**
+     * `about`, but the conversation is opened at once (no first message asked for) and the customer
+     * lands in its thread: for a page whose action already put a card there, such as a quote
+     * request (kltn-docs 12 §4.11, 16 §4.2 step 5).
+     */
+    aboutNow: (kind: ChatContextKind, id: string) =>
+      `/chat/new?kind=${kind}&id=${encodeURIComponent(id)}&open=now`,
     /** "Chat với Sale" about nothing in particular. */
     new: "/chat/new",
   },

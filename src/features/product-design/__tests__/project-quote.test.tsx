@@ -25,6 +25,9 @@ const FUTURE_DAY = `${new Date().getFullYear() + 1}-12-31`;
 // APPROVED design, cartons per chosen design and one shared date, the body sent, a refusal of a line
 // under that line, and nothing to ask on a closed project or one without an approved design.
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
+
 const { draft, pending, approved } = MOCK_DESIGN_IDS;
 // Several mock round trips (~0.2 s each) per test: room for a loaded parallel run.
 vi.setConfig({ testTimeout: 15_000 });
@@ -33,6 +36,7 @@ const FIRST_READ = { timeout: 3000 } as const;
 
 let backend: DesignBackend;
 beforeEach(async () => {
+  push.mockReset();
   signIn();
   backend = await designBackend();
 });
@@ -106,6 +110,9 @@ describe("ProjectQuoteSection", () => {
       lines: [{ designId: approved, cartons: 40 }],
       desiredDeliveryDate: FUTURE_DAY,
     });
+    // Docs 12 §4.11.34: the system opens the chat with Sale, where the request's card is.
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(`/chat/new?kind=DESIGN_PROJECT&id=${id}&open=now`);
 
     await user.click(within(dialog).getByRole("button", { name: "Đóng" }));
     const lines = await screen.findByRole("list", { name: "Các bản trong yêu cầu" });
@@ -131,6 +138,8 @@ describe("ProjectQuoteSection", () => {
     expect(
       await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
     ).toBeInTheDocument();
+    // Changing the open request is not a new request: the customer stays on the project.
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("puts the BE's refusal of a line under that line, counting only the lines sent", async () => {
@@ -152,6 +161,7 @@ describe("ProjectQuoteSection", () => {
 
     await waitFor(() => expect(cartons).toHaveAttribute("aria-invalid", "true"));
     expect(within(dialog).getByText("Số thùng từ 1 đến 1.000.000.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("is not shown on a project without an approved design and nothing asked (sf-12)", async () => {

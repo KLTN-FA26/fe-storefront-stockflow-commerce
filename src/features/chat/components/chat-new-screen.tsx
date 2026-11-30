@@ -41,13 +41,15 @@ interface ChatNewScreenProps {
   id?: string | undefined;
   /** `?attach=`: what the linking page wants sent in the conversation (the signed contract). */
   attach?: string | undefined;
+  /** `?open=now`: open the document's conversation at once, as a quote request does (STORE_ROUTES.chat.aboutNow). */
+  open?: string | undefined;
 }
 
 /**
  * "Chat với Sale" (C1): opens — or reuses — a conversation, about one of the customer's documents
  * when the page linked here with one. This is the only way a customer attaches a document.
  */
-export function ChatNewScreen({ kind, id, attach }: ChatNewScreenProps) {
+export function ChatNewScreen({ kind, id, attach, open: openIntent }: ChatNewScreenProps) {
   const router = useRouter();
   const canCreate = useHasPermission(PERM.chatCreate);
   const open = useOpenConversation();
@@ -82,9 +84,12 @@ export function ChatNewScreen({ kind, id, attach }: ChatNewScreenProps) {
 
   // "Gửi bản đã ký" has one thing to say: the file. The contract's conversation is opened (or the open one reused, C1)
   // straight away and the thread asks for the file, so the customer neither meets an empty page nor sends a greeting
-  // before the file. If opening fails the page below stays, with the reason and the usual way to try again.
+  // before the file. A quote request does the same (`open=now`, docs 12 §4.11.34): its card is already in the
+  // conversation, so the customer lands there. If opening fails the page below stays, with the reason and the usual
+  // way to try again.
   const autoOpened = useRef(false);
-  const autoOpen = attachIntent !== undefined && canCreate && refusal === null;
+  const openNow = context !== null && openIntent === "now";
+  const autoOpen = (attachIntent !== undefined || openNow) && canCreate && refusal === null;
   const openForFile = useEffectEvent(() => openConversation(""));
   useEffect(() => {
     // Once per visit of this page.
@@ -103,11 +108,15 @@ export function ChatNewScreen({ kind, id, attach }: ChatNewScreenProps) {
       >
         <Loader2 aria-hidden className="text-accent size-6 animate-spin" />
         <h1 id="chat-new-title" className="text-ink-primary text-base font-semibold">
-          Đang mở cuộc trò chuyện về hợp đồng…
+          {attachIntent
+            ? "Đang mở cuộc trò chuyện về hợp đồng…"
+            : "Đang mở cuộc trò chuyện với Sale…"}
         </h1>
-        <p className="text-ink-secondary max-w-[46ch] text-sm">
-          Xong bạn chọn file hợp đồng đã ký (PDF hoặc ảnh) để gửi cho Sale.
-        </p>
+        {attachIntent ? (
+          <p className="text-ink-secondary max-w-[46ch] text-sm">
+            Xong bạn chọn file hợp đồng đã ký (PDF hoặc ảnh) để gửi cho Sale.
+          </p>
+        ) : null}
       </section>
     );
   }
