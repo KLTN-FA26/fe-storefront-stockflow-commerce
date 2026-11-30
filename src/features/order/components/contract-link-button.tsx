@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { saveFromLink } from "@/lib/documents";
 import type { ContractDocument } from "../contract-schemas";
 import { isSigningUnavailable } from "../contract-signing-api";
 import { describeSigningError } from "../contract-signing-rules";
@@ -18,20 +19,12 @@ export function ContractLinkButton({
   const mutation = useMutation({ mutationFn: load });
   if (hidden) return null;
   const download = () => {
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
     mutation.mutate(undefined, {
       onSuccess: (link) => {
-        if (!link) {
-          tab?.close();
-          setHidden(true);
-          return;
-        }
-        if (tab) tab.location.replace(link.url);
-        else window.location.assign(link.url);
+        if (link) saveFromLink(link.url);
+        else setHidden(true);
       },
       onError: (error) => {
-        tab?.close();
         if (isSigningUnavailable(error)) setHidden(true);
       },
     });

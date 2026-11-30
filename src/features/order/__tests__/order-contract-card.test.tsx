@@ -185,7 +185,7 @@ describe("OrderContractCard (WF-02 D3)", () => {
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
-  it("opens the document link the BE gives in a new tab", async () => {
+  it("downloads the document link the BE gives, opening no tab (no about:blank)", async () => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) =>
       url.endsWith("/document")
         ? {
@@ -196,17 +196,18 @@ describe("OrderContractCard (WF-02 D3)", () => {
           }
         : { data: { ...beContract, status: "SIGNED", signedOn: "2026-11-18" } },
     );
-    const tab = { opener: {}, location: { replace: vi.fn() }, close: vi.fn() };
-    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const open = vi.spyOn(window, "open");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const user = userEvent.setup();
     renderWithProviders(<OrderContractCard orderId={orderId} />);
 
     expect(await screen.findByText("Đã ký")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Tải bản đã ký HD-20260910-900001-1" }));
-    await waitFor(() =>
-      expect(tab.location.replace).toHaveBeenCalledWith("https://files.example/contracts/HD.pdf"),
-    );
-    expect(tab.opener).toBeNull();
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    const anchor = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(anchor.href).toBe("https://files.example/contracts/HD.pdf");
+    expect(anchor.target).toBe("");
+    expect(open).not.toHaveBeenCalled();
   });
 });
 
@@ -216,11 +217,7 @@ describe("OrderContractCard downloads (audit item 27)", () => {
     const get = vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
       data: url.endsWith("/document") ? link : contract,
     }));
-    vi.spyOn(window, "open").mockReturnValue({
-      opener: {},
-      location: { replace: vi.fn() },
-      close: vi.fn(),
-    } as unknown as Window);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     return get;
   };
   const documentCalls = (get: ReturnType<typeof setup>) =>
@@ -242,6 +239,34 @@ describe("OrderContractCard downloads (audit item 27)", () => {
     await waitFor(() => expect(documentCalls(get)).toHaveLength(2));
     expect(documentCalls(get)[1]?.[0]).toBe(`/orders/me/${orderId}/contract/document`);
     expect(documentCalls(get)[1]?.[1] ?? {}).toEqual({});
+  });
+
+  it("Tải hợp đồng tải file ngay, không mở tab trống", async () => {
+    const get = setup(beContract);
+    const open = vi.spyOn(window, "open");
+    const user = userEvent.setup();
+    renderWithProviders(<OrderContractCard orderId={orderId} />);
+
+    await user.click(await screen.findByRole("button", { name: /Tải hợp đồng/ }));
+    await waitFor(() => expect(documentCalls(get)).toHaveLength(1));
+    const click = vi.mocked(HTMLAnchorElement.prototype.click);
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect((click.mock.contexts[0] as HTMLAnchorElement).href).toBe(link.url);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("Tải hợp đồng bị từ chối thì báo lý do dưới nút và không tải gì", async () => {
+    setup(beContract);
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url.endsWith("/document")) throw new ApiError(500, "SERVER_ERROR", "boom");
+      return { data: beContract };
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<OrderContractCard orderId={orderId} />);
+
+    await user.click(await screen.findByRole("button", { name: /Tải hợp đồng/ }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
   });
 
   it("hợp đồng chưa ký chỉ có Tải hợp đồng", async () => {

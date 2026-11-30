@@ -15,6 +15,7 @@ import {
   getMyRefundConfirmation,
   getMyReturnReceiptVoucher,
   saveDocument,
+  saveFromLink,
 } from "..";
 
 const NAME = "Phiếu xác nhận thanh toán XNTT-261120-A1B2C3-1.pdf";
@@ -103,6 +104,22 @@ describe("the customer's paper endpoints (documents/endpoints.md 1c-7c)", () => 
     expect(anchor.download).toBe(NAME);
     expect(open).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("saveFromLink (a BE signed link, saved where the customer is)", () => {
+  it("clicks an anchor on the link: no tab, no navigation target", () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const open = vi.spyOn(window, "open");
+    saveFromLink("https://files.example/contracts/HD.pdf?sig=abc");
+    expect(click).toHaveBeenCalledTimes(1);
+    const anchor = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(anchor.href).toBe("https://files.example/contracts/HD.pdf?sig=abc");
+    expect(anchor.target).toBe("");
+    expect(anchor.rel).toBe("noopener");
+    expect(open).not.toHaveBeenCalled();
+    // The anchor does not stay in the page.
+    expect(document.querySelector("a[href^='https://files.example']")).toBeNull();
   });
 });
 
