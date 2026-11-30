@@ -66,6 +66,7 @@ describe("WF-02 FE-1: a line that can no longer be bought", () => {
     "PRODUCT_DISCONTINUED",
     "PRODUCT_NOT_APPROVED",
     "VARIANT_NOT_ACTIVE",
+    "SOURCE_VARIANT_NOT_ACTIVE",
   ] as const)("blocks accepting but keeps the change request open when a line is %s", (verdict) => {
     expect(
       allowedQuoteActions(withLines("PURCHASABLE", verdict), { canAnswer: true, now: before }),

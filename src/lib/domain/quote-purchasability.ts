@@ -2,12 +2,17 @@
 // QuoteResponse.Line). Shared by the quote page and the chat QUOTE card, so both block the same
 // acceptance and say the same sentence.
 
-/** The BE verdicts that refuse a line: its product or variant can no longer be bought. */
+/**
+ * The BE verdicts that refuse a line: its product or variant can no longer be bought.
+ * SOURCE_VARIANT_NOT_ACTIVE (BE #492): the customer's own SKU is fine but the catalogue variant it is
+ * printed on is blocked; the customer reads the same tag, Sale sees the reason in the back office.
+ */
 export const UNSELLABLE_VERDICTS = [
   "PRODUCT_INACTIVE",
   "PRODUCT_DISCONTINUED",
   "PRODUCT_NOT_APPROVED",
   "VARIANT_NOT_ACTIVE",
+  "SOURCE_VARIANT_NOT_ACTIVE",
 ] as const;
 
 export const PURCHASABILITY_VALUES = ["PURCHASABLE", ...UNSELLABLE_VERDICTS] as const;
