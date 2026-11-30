@@ -26,8 +26,11 @@ export function faceOf(
 ): Face | undefined {
   const font = fonts[fontCode];
   if (font === undefined) return undefined;
+  // Only the first family: next/font appends a fallback face built on `local("Arial")`, which errors where Arial is
+  // missing (Linux) and would fail the whole load although the real face is there.
+  const family = font.family.split(",")[0]?.trim() || font.family;
   const css = fontCss(
-    { family: font.family, bold: style.bold, italic: style.italic && font.italic },
+    { family, bold: style.bold, italic: style.italic && font.italic },
     REQUEST_PX,
   );
   return { fontCode, css };
