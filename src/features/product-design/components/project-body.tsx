@@ -85,7 +85,7 @@ export function ProjectBody({ project, designs, catalogue, loadFonts }: BodyProp
       />
       {open ? null : (
         <Alert tone="info" title="Dự án đã đóng, chỉ để xem">
-          Các bản bên trong vẫn mở và dùng riêng lẻ được.
+          Các bản bên trong vẫn mở và dùng riêng lẻ được. Các bản đã duyệt vẫn yêu cầu báo giá được.
         </Alert>
       )}
       {open && items ? (

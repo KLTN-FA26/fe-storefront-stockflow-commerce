@@ -2,8 +2,17 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Copy, Eye, FilePen, MessageCircle, MoreHorizontal, Palette, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  Copy,
+  Eye,
+  FilePen,
+  FilePlus,
+  MessageCircle,
+  MoreHorizontal,
+  Palette,
+  Trash2,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
 import { Button } from "@/components/ui/button";
@@ -20,10 +29,13 @@ import { isRemoteImage } from "@/lib/remote-image";
 
 import { allowedActions, isReturned } from "../lifecycle";
 import { designCardView } from "../selectors";
-import { mayHaveQuoteRequest } from "../quote-request-rules";
 import type { Design } from "../types";
-import { DesignQuoteSummary, RequestQuoteButton } from "./design-quote-request";
 import { DesignStatusBadge } from "./design-status-badge";
+import {
+  ADD_TO_PROJECT_QUOTE,
+  AddToProjectQuoteDialog,
+  useMayAddToProjectQuote,
+} from "./quote-request-dialog";
 
 /** The preview image of a design, or a placeholder when it has none yet. */
 function Thumbnail({ src, alt }: { src: string | null; alt: string }) {
@@ -74,8 +86,8 @@ type DesignCardProps = {
 };
 
 /**
- * One design: preview, status, what it is for, when it changed, its quote request (WF-02 D1), and
- * what its status allows.
+ * One design: preview, status, what it is for, when it changed, and what its status allows, with
+ * "Thêm vào yêu cầu báo giá của dự án" when it can join its project's request (BE PR #560).
  */
 export function DesignCard({
   design,
@@ -93,8 +105,11 @@ export function DesignCard({
     designCardView(design);
   const actions = allowedActions(design);
   const href = STORE_ROUTES.design.detail(design.id);
-  const quoteOffered =
-    useHasPermission(PERM.designQuoteRequest) && actions.includes("requestQuote");
+  const quoteOffered = useMayAddToProjectQuote(design);
+  // The next step of an approved design (SF-UX-7) is its primary button; a design still waiting
+  // for review, or returned, can join the request too, from the "more" menu.
+  const quotePrimary = quoteOffered && design.status === "APPROVED";
+  const [quoting, setQuoting] = useState(false);
   const mayChat = useHasPermission(PERM.chatCreate);
   return (
     <article className="bg-bg-surface border-border-default flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--card-shadow)] transition-shadow duration-200 hover:shadow-[var(--sh-md)]">
@@ -132,15 +147,20 @@ export function DesignCard({
             <p className="text-ink-secondary line-clamp-3 text-sm">Lý do trả lại: {returnReason}</p>
           ) : null}
           {notes}
-          {mayHaveQuoteRequest(design) ? (
-            <DesignQuoteSummary design={design} quoteLink={!quoteOffered} />
-          ) : null}
         </div>
-        {/* One primary button per status (SF-UX-7): "Yêu cầu báo giá" on an approved design (the WF-02 next step),
-            else "Tiếp tục thiết kế" on a draft, else "Xem". Everything else sits in the "more" menu beside it. */}
+        {/* One primary button per status (SF-UX-7): "Thêm vào yêu cầu báo giá của dự án" on an approved design
+            (the WF-02 next step), else "Tiếp tục thiết kế" on a draft, else "Xem". Everything else sits in the
+            "more" menu beside it. */}
         <div className="mt-auto flex flex-wrap items-center gap-2">
-          {quoteOffered ? (
-            <RequestQuoteButton design={design} />
+          {quotePrimary ? (
+            <Button
+              type="button"
+              className={ACTION_CLASS}
+              aria-label={`${ADD_TO_PROJECT_QUOTE}: ${title}`}
+              onClick={() => setQuoting(true)}
+            >
+              {ADD_TO_PROJECT_QUOTE}
+            </Button>
           ) : actions.includes("edit") ? (
             <Button asChild className={ACTION_CLASS}>
               <Link href={href} aria-label={`Tiếp tục thiết kế ${title}`}>
@@ -166,7 +186,7 @@ export function DesignCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-52">
-              {quoteOffered ? (
+              {quotePrimary ? (
                 <DropdownMenuItem asChild className={MENU_ITEM}>
                   <Link
                     href={href}
@@ -175,6 +195,16 @@ export function DesignCard({
                     <Eye aria-hidden />
                     {actions.includes("edit") ? "Tiếp tục thiết kế" : "Xem"}
                   </Link>
+                </DropdownMenuItem>
+              ) : null}
+              {quoteOffered && !quotePrimary ? (
+                <DropdownMenuItem
+                  className={MENU_ITEM}
+                  aria-label={`${ADD_TO_PROJECT_QUOTE}: ${title}`}
+                  onSelect={() => setQuoting(true)}
+                >
+                  <FilePlus aria-hidden />
+                  {ADD_TO_PROJECT_QUOTE}
                 </DropdownMenuItem>
               ) : null}
               {onRevise && actions.includes("createRevision") ? (
@@ -230,6 +260,9 @@ export function DesignCard({
           {extraActions}
         </div>
       </div>
+      {quoteOffered ? (
+        <AddToProjectQuoteDialog design={design} open={quoting} onOpenChange={setQuoting} />
+      ) : null}
     </article>
   );
 }

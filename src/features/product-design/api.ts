@@ -50,10 +50,9 @@ export {
   readProductId,
 } from "./api-print-config";
 export {
-  listDesignQuoteRequests,
+  addProjectQuoteLines,
+  editProjectQuoteRequest,
   listProjectQuoteRequests,
-  requestDesignQuote,
-  requestProjectQuote,
 } from "./api-quote-requests";
 export {
   filesOfSnapshot,

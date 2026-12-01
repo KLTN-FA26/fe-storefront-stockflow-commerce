@@ -16,7 +16,7 @@ import { formatDate, formatNumber } from "@/lib/format";
 
 import { MAX_QUOTE_CARTONS, vnToday } from "../quote-request-rules";
 import type {
-  DesignQuoteRequest,
+  ProjectQuoteRequest,
   QuoteRequestFormValues,
   QuoteRequestInput,
   QuoteRequestStatus,
@@ -40,7 +40,7 @@ const DRAFTING_META = { label: "Sale đang soạn báo giá", tone: "info" } as 
 
 /** What a request's closing says about it (R5-5): the fields the BE may not send yet. */
 type ClosedOutcome = Pick<
-  DesignQuoteRequest,
+  ProjectQuoteRequest,
   "status" | "closedOutcome" | "quoteId" | "quoteNumber"
 >;
 
@@ -80,7 +80,7 @@ export function AnsweringQuoteLink({
   link = true,
 }: {
   request: ClosedOutcome;
-  /** False where the page already has a "Xem báo giá" button (the design card's primary action): only the number is shown. */
+  /** False where the page already has a "Xem báo giá" button: only the number is shown. */
   link?: boolean;
 }) {
   const quote = answeringQuote(request);
@@ -255,16 +255,10 @@ export function QuoteRequestFields({
 
 /**
  * The ask went through: a new request ("Đã gửi yêu cầu, Sale sẽ liên hệ qua chat"), or the open one
- * changed ("Đã cập nhật yêu cầu"); "Chat với Sale" opens the conversation about `chat` (the design or the
- * project the request is for), where the BE posts the request's card (16 §4.2).
+ * changed ("Đã cập nhật yêu cầu"); "Chat với Sale" opens the conversation about the project the
+ * request is for, where the BE posts the request's card (16 §4.2).
  */
-export function QuoteRequestSent({
-  updated,
-  chat,
-}: {
-  updated: boolean;
-  chat: { kind: "DESIGN" | "DESIGN_PROJECT"; id: string };
-}) {
+export function QuoteRequestSent({ updated, projectId }: { updated: boolean; projectId: string }) {
   return (
     <div className="grid gap-3">
       <div
@@ -282,7 +276,7 @@ export function QuoteRequestSent({
         </p>
       </div>
       <Button asChild variant="outline" className={cn(ACTION_BUTTON, "justify-self-start")}>
-        <Link href={STORE_ROUTES.chat.about(chat.kind, chat.id)}>
+        <Link href={STORE_ROUTES.chat.about("DESIGN_PROJECT", projectId)}>
           <MessageCircle aria-hidden className="size-4" />
           {CHAT_WITH_SALES}
         </Link>

@@ -6,8 +6,8 @@ import { beId } from "@/lib/validation/primitives";
 import { MAX_PROJECT_QUOTE_LINES, MAX_QUOTE_CARTONS, vnToday } from "./quote-request-rules";
 import { designStatusSchema } from "./schemas";
 
-// Quote requests on a design or a project (plan WF-02 Phụ lục B §A.3; BE `origin/develop`
-// `design/internal/controller/dto/DesignQuoteRequestResponse`, `DesignProjectQuoteRequestResponse`).
+// A project's quote requests (docs 12 §4.8, §4.11; BE `DesignProjectQuoteRequestResponse`): only a
+// project asks a quote (owner decision 2026-12-01; the single design's request is gone, BE PR #560).
 // DTO: what the BE sends, parsed once in `api-quote-requests.ts`; the BE omits a null field, so what
 // it may leave out is `.nullish()`. Fields no screen reads (customer, requester ids) are not listed.
 // INPUT: what a request sends, and the dialogs' FORM schemas that turn typed text into it.
@@ -15,13 +15,13 @@ import { designStatusSchema } from "./schemas";
 const instant = z.string().min(1);
 const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày giao không hợp lệ.");
 
-/** BE `QuoteRequestStatus`: OPEN until the sales staff close it as answered (or the draft is deleted). */
+/** BE `QuoteRequestStatus`: OPEN until Sales quote it or close it, or the customer empties it. */
 export const quoteRequestStatusSchema = z.enum(["OPEN", "CLOSED"]);
 
 /**
- * How a closed request ended (R5-5, optional until the BE sends it): `QUOTED` when Sales answered it
- * with a quote (`quoteId`, `quoteNumber`), `CLOSED_BY_STAFF` when they closed it without one. A
- * value this build does not know reads as plainly closed.
+ * How a closed request ended (R5-5): `QUOTED` when Sales answered it with a quote (`quoteId`,
+ * `quoteNumber`), `CLOSED_BY_STAFF` when they closed it without one; none when the customer emptied
+ * it. A value this build does not know reads as plainly closed.
  */
 const closedOutcomeFields = {
   closedOutcome: z.string().nullish(),
@@ -29,43 +29,33 @@ const closedOutcomeFields = {
   quoteNumber: z.string().nullish(),
 };
 
-/** `DesignQuoteRequestResponse`: the request and the design as it is NOW (16 BR-11). */
-export const designQuoteRequestDtoSchema = z.object({
-  id: beId(),
+/**
+ * One design of a project request, as the design is NOW (16 BR-11); the BE sorts the lines by design
+ * id, not by input order. A line names a design waiting for review, returned or approved (BR-25).
+ */
+export const projectQuoteRequestLineDtoSchema = z.object({
   designId: beId(),
   designName: z.string(),
   designStatus: designStatusSchema,
-  /** The variant SKU the design is drawn on. */
-  sku: z.string().nullish(),
   /** The customer's own SKU: only once the design is APPROVED (12 BR-15). */
   customerSku: z.string().nullish(),
   /** While the design is a draft again after a return (B40). */
   returnReason: z.string().nullish(),
   cartons: z.number().int().positive(),
-  desiredDeliveryDate: localDate.nullish(),
-  status: quoteRequestStatusSchema,
-  /** When it was first asked, not re-asked. */
-  requestedAt: instant,
-  closedAt: instant.nullish(),
-  ...closedOutcomeFields,
 });
 
-/** One design of a project request; the BE sorts the lines by design id, not by input order. */
-export const projectQuoteRequestLineDtoSchema = z.object({
-  designId: beId(),
-  designName: z.string(),
-  designStatus: designStatusSchema,
-  customerSku: z.string().nullish(),
-  cartons: z.number().int().positive(),
-});
-
-/** `DesignProjectQuoteRequestResponse`: one quote asked over approved designs of a project (BR-21). */
+/** `DesignProjectQuoteRequestResponse`: the project's one quote request (BR-25). */
 export const projectQuoteRequestDtoSchema = z.object({
   id: beId(),
   projectId: beId(),
   projectName: z.string(),
   desiredDeliveryDate: localDate.nullish(),
   status: quoteRequestStatusSchema,
+  /** Moves with every change of the request or of its lines; an edit sends it back (BE PR #560). */
+  version: z.number().int().nonnegative(),
+  /** "Đã duyệt x/y": Sales quote the request once every line is approved. */
+  approvedCount: z.number().int().nonnegative(),
+  lineCount: z.number().int().nonnegative(),
   requestedAt: instant,
   closedAt: instant.nullish(),
   ...closedOutcomeFields,
@@ -90,17 +80,22 @@ export const cartonsSchema = z
  */
 export const desiredDeliveryDateSchema = localDate.refine((date) => date >= vnToday(), DATE_PAST);
 
-/** `POST /designs/{id}/quote-requests`, and `quoteRequest` of a submission (A-1, A-2). */
+/** One design's line, as "Thêm vào yêu cầu báo giá của dự án" on that design types it. */
 export const quoteRequestInputSchema = z.object({
   cartons: cartonsSchema,
   desiredDeliveryDate: desiredDeliveryDateSchema.optional(),
 });
 
-/** `POST /design-projects/{id}/quote-requests` (A-6): each design named once, one shared date. */
+const PICK_ONE = "Chọn ít nhất một bản.";
+
+/**
+ * The lines of a project request, each design named once, one shared date: what
+ * `POST /design-projects/{id}/quote-request-lines` adds and what `.../quote-requests` keeps.
+ */
 export const projectQuoteRequestInputSchema = z.object({
   lines: z
     .array(z.object({ designId: beId(), cartons: cartonsSchema }))
-    .min(1, "Chọn ít nhất một bản đã duyệt.")
+    .min(1, PICK_ONE)
     .max(MAX_PROJECT_QUOTE_LINES, `Mỗi yêu cầu có tối đa ${MAX_PROJECT_QUOTE_LINES} bản.`)
     .refine(
       (lines) => new Set(lines.map((line) => line.designId)).size === lines.length,
@@ -127,14 +122,14 @@ const dateText = z
   .transform((value) => (value === "" ? undefined : value))
   .pipe(desiredDeliveryDateSchema.optional());
 
-/** The design dialog and the studio's "Gửi duyệt và yêu cầu báo giá". */
+/** "Thêm vào yêu cầu báo giá của dự án" on one design (its card, the studio). */
 export const quoteRequestFormSchema = z.object({
   cartons: cartonsText,
   desiredDeliveryDate: dateText,
 });
 
 /**
- * The project dialog: one row per approved design (`chosen`, its cartons) and one date. Only the
+ * The project dialog: one row per design offered (`chosen`, its cartons) and one date. Only the
  * chosen rows are checked and sent, in the order shown; the issue of a row is on that row.
  */
 export const projectQuoteFormSchema = z
@@ -145,7 +140,7 @@ export const projectQuoteFormSchema = z
   .superRefine((value, ctx) => {
     const chosen = value.lines.filter((line) => line.chosen).length;
     if (chosen === 0) {
-      ctx.addIssue({ code: "custom", path: ["lines"], message: "Chọn ít nhất một bản đã duyệt." });
+      ctx.addIssue({ code: "custom", path: ["lines"], message: PICK_ONE });
     } else if (chosen > MAX_PROJECT_QUOTE_LINES) {
       ctx.addIssue({
         code: "custom",

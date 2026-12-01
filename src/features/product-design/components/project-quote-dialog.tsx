@@ -1,13 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { Alert } from "@/components/shared";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -16,20 +17,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { STORE_ROUTES } from "@/constants";
-import { hasErrorCode } from "@/lib/api/describe-error";
 import { cn } from "@/lib/cn";
 
+import { projectKeys } from "../project-queries";
 import {
+  QUOTE_REQUEST_CHANGED,
   describeQuoteRequestError,
   isCustomerInactive,
+  isQuoteRequestClosed,
+  isQuoteRequestConflict,
   isTransientFailure,
   projectQuoteFieldErrorsOf,
+  refusedQuoteDesignIdsOf,
 } from "../quote-request-errors";
-import { useRequestProjectQuote } from "../quote-request-mutations";
-import { MAX_QUOTE_CARTONS, vnToday } from "../quote-request-rules";
+import { useAddProjectQuoteLines, useEditProjectQuoteRequest } from "../quote-request-mutations";
+import { openQuoteRequest } from "../quote-request-queries";
+import { vnToday, wouldHoldQuote } from "../quote-request-rules";
 import { projectQuoteFormSchema } from "../quote-request-schemas";
 import type {
   Design,
@@ -38,90 +43,128 @@ import type {
   ProjectQuoteRequest,
   ProjectQuoteRequestInput,
 } from "../types";
+import { addRowsOf, editRowsOf, formValuesOf, QuoteRowItem } from "./project-quote-rows";
 import {
   ACTION_BUTTON,
-  CartonsInPieces,
   DIALOG_CONTENT,
   FIELD_ERROR,
   QuoteRequestSent,
 } from "./quote-request-parts";
 
+/** "add": open a request or add designs to the open one; "edit": change the open one's lines. */
+export type ProjectQuoteMode = "add" | "edit";
+
 type Props = {
-  project: Pick<DesignProject, "id" | "name">;
-  /** The project's APPROVED designs, in the page's order: one row each. */
+  project: Pick<DesignProject, "id" | "name" | "status">;
+  mode: ProjectQuoteMode;
+  /** The project's designs, in the page's order. */
   designs: readonly Design[];
-  /** The request still open: its designs start chosen with their cartons, asking changes it. */
+  /** The project's request still open, as last read. */
   current: ProjectQuoteRequest | null;
   onClose: () => void;
 };
 
-const defaultsOf = (
-  designs: readonly Design[],
-  current: ProjectQuoteRequest | null,
-): ProjectQuoteFormValues => ({
-  lines: designs.map((design) => {
-    const asked = current?.lines.find((line) => line.designId === design.id);
-    return {
-      designId: design.id,
-      chosen: asked !== undefined || designs.length === 1,
-      cartons: asked ? String(asked.cartons) : "",
-    };
-  }),
-  desiredDeliveryDate: current?.desiredDeliveryDate ?? "",
-});
+const COPY = {
+  add: {
+    title: "Yêu cầu báo giá cả dự án",
+    more: "Thêm bản vào yêu cầu báo giá",
+    legend: "Bản thiết kế",
+    send: "Gửi yêu cầu",
+    addMore: "Thêm vào yêu cầu",
+  },
+  edit: {
+    title: "Sửa yêu cầu báo giá cả dự án",
+    legend: "Các bản trong yêu cầu",
+    send: "Cập nhật yêu cầu",
+  },
+} as const;
 
-function ProjectQuoteForm({ project, designs, current, onClose }: Props) {
-  const ask = useRequestProjectQuote(project.id);
+function ProjectQuoteForm({ project, mode, designs, current, onClose }: Props) {
+  const add = useAddProjectQuoteLines(project.id);
+  const edit = useEditProjectQuoteRequest(project.id);
+  const ask = mode === "add" ? add : edit;
   const router = useRouter();
+  const client = useQueryClient();
+  // The open request the dialog started from. An edit sends its `requestId` and `version`; a stale
+  // version (409 CONFLICT) moves it to the request as read again.
+  const [base, setBase] = useState(current);
+  const [notice, setNotice] = useState<string | null>(null);
+  // An add's rows are fixed once open: a re-read of the page must not shift them under the form.
+  const [addRows] = useState(() => addRowsOf(designs, current, project.status));
+  const rows = mode === "add" ? addRows : base ? editRowsOf(designs, base, project.status) : [];
 
-  const {
-    control,
-    register,
-    handleSubmit,
-    getValues,
-    setError,
-    formState: { errors },
-  } = useForm<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>({
-    resolver: zodResolver(projectQuoteFormSchema),
-    defaultValues: defaultsOf(designs, current),
-  });
+  const { control, register, handleSubmit, getValues, setValue, setError, reset, formState } =
+    useForm<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>({
+      resolver: zodResolver(projectQuoteFormSchema),
+      defaultValues: formValuesOf(rows, base?.desiredDeliveryDate),
+    });
+  const errors = formState.errors;
   const { fields } = useFieldArray({ control, name: "lines" });
-  const chosen = useWatch({ control, name: "lines" });
+  const typed = useWatch({ control, name: "lines" });
+
+  /** The edit was refused because the request moved on: start again from it as read now. */
+  const reread = (message: string) => {
+    const fresh = openQuoteRequest(
+      client.getQueryData<ProjectQuoteRequest[]>(projectKeys.quoteRequests(project.id)),
+    );
+    setBase(fresh);
+    if (fresh)
+      reset(formValuesOf(editRowsOf(designs, fresh, project.status), fresh.desiredDeliveryDate));
+    setNotice(message);
+  };
+
+  const refused = (error: unknown, sent: readonly number[]) => {
+    if (mode === "edit" && (isQuoteRequestConflict(error) || isQuoteRequestClosed(error))) {
+      reread(
+        isQuoteRequestConflict(error) ? QUOTE_REQUEST_CHANGED : describeQuoteRequestError(error),
+      );
+      return;
+    }
+    // A closed project's designs not approved (or drafts never sent) are unchecked (BE PR #560).
+    const named = refusedQuoteDesignIdsOf(error);
+    rows.forEach((row, index) => {
+      if (named.includes(row.designId)) setValue(`lines.${index}.chosen`, false);
+    });
+    const found = projectQuoteFieldErrorsOf(error);
+    if (found?.desiredDeliveryDate) {
+      setError("desiredDeliveryDate", { message: found.desiredDeliveryDate });
+    }
+    for (const [line, message] of found?.cartons ?? []) {
+      const row = sent[line];
+      if (row !== undefined) setError(`lines.${row}.cartons`, { message });
+    }
+  };
 
   const submit = handleSubmit((input) => {
     // The form rows of the lines sent, in order: `lines[k]` of a refusal is row `sent[k]`.
     const sent = getValues("lines").flatMap((line, index) => (line.chosen ? [index] : []));
-    ask.mutate(input, {
+    setNotice(null);
+    const onError = (error: unknown) => refused(error, sent);
+    if (mode === "edit") {
+      if (!base) return;
+      edit.mutate({ ...input, requestId: base.id, version: base.version }, { onError });
+      return;
+    }
+    add.mutate(input, {
       // A new request opens the chat with Sale, where its card is (docs 12 §4.11.34). Push, so Back
       // returns to the project. A changed request keeps the sent screen with its chat link.
       onSuccess: (outcome) => {
         if (outcome.created) router.push(STORE_ROUTES.chat.aboutNow("DESIGN_PROJECT", project.id));
       },
-      onError: (error) => {
-        const fields = projectQuoteFieldErrorsOf(error);
-        if (!fields) return;
-        if (fields.desiredDeliveryDate) {
-          setError("desiredDeliveryDate", { message: fields.desiredDeliveryDate });
-        }
-        for (const [line, message] of fields.cartons) {
-          const row = sent[line];
-          if (row !== undefined) setError(`lines.${row}.cartons`, { message });
-        }
-      },
+      onError,
     });
   });
 
+  const copy = COPY[mode];
+  const title = mode === "add" && base ? COPY.add.more : copy.title;
   if (ask.isSuccess) {
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Yêu cầu báo giá cả dự án</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{project.name}</DialogDescription>
         </DialogHeader>
-        <QuoteRequestSent
-          updated={!ask.data.created}
-          chat={{ kind: "DESIGN_PROJECT", id: project.id }}
-        />
+        <QuoteRequestSent updated={!ask.data.created} projectId={project.id} />
         <DialogFooter className="gap-2">
           <Button type="button" className={ACTION_BUTTON} onClick={onClose}>
             Đóng
@@ -132,134 +175,104 @@ function ProjectQuoteForm({ project, designs, current, onClose }: Props) {
   }
 
   const error = ask.error;
+  // Said by the notice, once the request is read again.
+  const movedOn = mode === "edit" && (isQuoteRequestConflict(error) || isQuoteRequestClosed(error));
   const onFields = error !== null && projectQuoteFieldErrorsOf(error) !== null;
-  const blocked = isCustomerInactive(error) || hasErrorCode(error, "DESIGN_PROJECT_ARCHIVED");
+  const gone = mode === "edit" && !base;
+  const blocked = isCustomerInactive(error) || gone;
   const listError = errors.lines?.root?.message ?? errors.lines?.message;
   const dateError = errors.desiredDeliveryDate?.message;
+  const holds =
+    mode === "add" && rows.some((row, index) => typed[index]?.chosen && wouldHoldQuote(base, row));
   return (
     <form onSubmit={submit} noValidate className="grid gap-4">
       <DialogHeader>
-        <DialogTitle>
-          {current ? "Cập nhật yêu cầu báo giá cả dự án" : "Yêu cầu báo giá cả dự án"}
-        </DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
-          Chọn các bản đã duyệt của {project.name}, nhập số thùng mong muốn cho từng bản (chỉ là gợi
-          ý) và một ngày giao chung. Sale lập một báo giá cho cả bộ.
+          {mode === "edit"
+            ? "Bỏ chọn bản không cần báo giá nữa, đổi số thùng hoặc ngày giao. Muốn thêm bản, dùng “Thêm bản vào yêu cầu”."
+            : base
+              ? `Các bản chọn được thêm vào yêu cầu đang mở của ${project.name}; các bản đã có giữ nguyên.`
+              : `Chọn các bản của ${project.name}, nhập số thùng mong muốn cho từng bản (chỉ là gợi ý) và một ngày giao chung. Sale lập một báo giá cho cả bộ khi mọi bản đã được duyệt.`}
         </DialogDescription>
       </DialogHeader>
-      <fieldset
-        className="grid gap-2"
-        aria-describedby={listError ? "project-quote-lines-error" : undefined}
-      >
-        <legend className="text-ink-primary mb-1 text-sm font-medium">Bản thiết kế đã duyệt</legend>
-        <ul className="grid gap-2">
-          {fields.map((field, index) => {
-            const design = designs[index];
-            if (!design) return null;
-            const rowId = `project-quote-${design.id}`;
-            const cartonsError = errors.lines?.[index]?.cartons?.message;
-            return (
-              <li
-                key={field.id}
-                className="border-border-default grid gap-2 rounded-[var(--r-md)] border p-3"
-              >
-                <div className="flex min-h-11 items-center gap-3">
-                  <Controller
+      {notice ? (
+        <div role="alert">
+          <Alert tone="warning">{notice}</Alert>
+        </div>
+      ) : null}
+      {gone ? null : (
+        <>
+          {holds ? (
+            <Alert tone="warning">
+              Mọi bản trong yêu cầu đều đã được duyệt. Nếu thêm bản chưa duyệt, báo giá sẽ chờ bản
+              đó được duyệt.
+            </Alert>
+          ) : null}
+          <fieldset
+            className="grid gap-2"
+            aria-describedby={listError ? "project-quote-lines-error" : undefined}
+          >
+            <legend className="text-ink-primary mb-1 text-sm font-medium">{copy.legend}</legend>
+            <ul className="grid gap-2">
+              {fields.map((field, index) => {
+                const row = rows[index];
+                if (!row) return null;
+                return (
+                  <QuoteRowItem
+                    key={field.id}
+                    row={row}
+                    index={index}
                     control={control}
-                    name={`lines.${index}.chosen`}
-                    render={({ field: check }) => (
-                      <Checkbox
-                        id={`${rowId}-chosen`}
-                        checked={check.value}
-                        onCheckedChange={(next) => check.onChange(next === true)}
-                        disabled={ask.isPending}
-                      />
-                    )}
+                    register={register}
+                    errors={errors}
+                    chosen={typed[index]?.chosen ?? false}
+                    cartons={typed[index]?.cartons}
+                    pending={ask.isPending}
                   />
-                  <Label htmlFor={`${rowId}-chosen`} className="min-w-0 flex-1 cursor-pointer">
-                    <span className="text-ink-primary block truncate">{design.name}</span>
-                    <span className="text-ink-tertiary block text-xs font-normal">
-                      {design.variant.label}
-                    </span>
-                  </Label>
-                </div>
-                {chosen[index]?.chosen ? (
-                  <div className="grid gap-1">
-                    <Label htmlFor={`${rowId}-cartons`} className="text-sm">
-                      Số thùng mong muốn
-                    </Label>
-                    <Input
-                      id={`${rowId}-cartons`}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={MAX_QUOTE_CARTONS}
-                      step={1}
-                      className="min-h-11 tabular-nums"
-                      disabled={ask.isPending}
-                      aria-invalid={cartonsError ? true : undefined}
-                      aria-describedby={
-                        [
-                          design.unitsPerCarton ? `${rowId}-cartons-pieces` : "",
-                          cartonsError ? `${rowId}-cartons-error` : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ") || undefined
-                      }
-                      {...register(`lines.${index}.cartons`)}
-                    />
-                    <CartonsInPieces
-                      id={`${rowId}-cartons-pieces`}
-                      unitsPerCarton={design.unitsPerCarton}
-                      cartons={chosen[index]?.cartons}
-                    />
-                    {cartonsError ? (
-                      <p id={`${rowId}-cartons-error`} role="alert" className={FIELD_ERROR}>
-                        {cartonsError}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-        {listError ? (
-          <p id="project-quote-lines-error" role="alert" className={FIELD_ERROR}>
-            {listError}
-          </p>
-        ) : null}
-        <p className="text-ink-tertiary text-xs">
-          Số thùng chỉ là gợi ý: Sale sẽ đề xuất số thùng và giá trong báo giá.
-        </p>
-      </fieldset>
-      <div className="grid gap-2">
-        <Label htmlFor="project-quote-date">Ngày giao mong muốn chung (không bắt buộc)</Label>
-        <Controller
-          control={control}
-          name="desiredDeliveryDate"
-          render={({ field }) => (
-            <DatePicker
-              id="project-quote-date"
-              value={field.value ?? ""}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              ref={field.ref}
-              min={vnToday()}
-              clearable
-              disabled={ask.isPending}
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={dateError ? "project-quote-date-error" : undefined}
+                );
+              })}
+            </ul>
+            {listError ? (
+              <p id="project-quote-lines-error" role="alert" className={FIELD_ERROR}>
+                {listError}
+              </p>
+            ) : null}
+            <p className="text-ink-tertiary text-xs">
+              {project.status === "ACTIVE"
+                ? "Số thùng chỉ là gợi ý: Sale sẽ đề xuất số thùng và giá trong báo giá."
+                : "Dự án đã đóng nên chỉ chọn được bản đã duyệt. Số thùng chỉ là gợi ý."}
+            </p>
+          </fieldset>
+          <div className="grid gap-2">
+            <Label htmlFor="project-quote-date">Ngày giao mong muốn chung (không bắt buộc)</Label>
+            <Controller
+              control={control}
+              name="desiredDeliveryDate"
+              render={({ field }) => (
+                <DatePicker
+                  id="project-quote-date"
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  min={vnToday()}
+                  clearable
+                  disabled={ask.isPending}
+                  aria-invalid={dateError ? true : undefined}
+                  aria-describedby={dateError ? "project-quote-date-error" : undefined}
+                />
+              )}
             />
-          )}
-        />
-        {dateError ? (
-          <p id="project-quote-date-error" role="alert" className={FIELD_ERROR}>
-            {dateError}
-          </p>
-        ) : null}
-      </div>
-      {error && !onFields ? (
+            {dateError ? (
+              <p id="project-quote-date-error" role="alert" className={FIELD_ERROR}>
+                {dateError}
+              </p>
+            ) : null}
+          </div>
+        </>
+      )}
+      {error && !onFields && !movedOn ? (
         <div role="alert">
           <Alert tone="danger">{describeQuoteRequestError(error)}</Alert>
         </div>
@@ -272,25 +285,30 @@ function ProjectQuoteForm({ project, designs, current, onClose }: Props) {
           disabled={ask.isPending}
           onClick={onClose}
         >
-          Huỷ
+          {gone ? "Đóng" : "Huỷ"}
         </Button>
-        <Button type="submit" className={ACTION_BUTTON} disabled={ask.isPending || blocked}>
-          {ask.isPending
-            ? "Đang gửi..."
-            : isTransientFailure(error)
-              ? "Thử lại"
-              : current
-                ? "Cập nhật yêu cầu"
-                : "Gửi yêu cầu"}
-        </Button>
+        {gone ? null : (
+          <Button type="submit" className={ACTION_BUTTON} disabled={ask.isPending || blocked}>
+            {ask.isPending
+              ? "Đang gửi..."
+              : isTransientFailure(error)
+                ? "Thử lại"
+                : mode === "add" && base
+                  ? COPY.add.addMore
+                  : copy.send}
+          </Button>
+        )}
       </DialogFooter>
     </form>
   );
 }
 
 /**
- * "Yêu cầu báo giá cả dự án" (docs 12 §4.11.34): one or more APPROVED designs of the project, the
- * cartons of each and one shared date. There is no "submit and ask" for a project (§4.11.36).
+ * The project's quote request (docs 12 §4.11, BE PR #560). "add" (`quote-request-lines`) opens one
+ * over the chosen designs, or adds them to the open one, warning when an unapproved design would
+ * hold a request ready to quote. "edit" (`quote-requests` with `requestId` and `version`) keeps the
+ * chosen lines with their cartons and the date; a stale version re-reads the request and says so.
+ * A closed project offers its approved designs only.
  */
 export function ProjectQuoteDialog({
   open,

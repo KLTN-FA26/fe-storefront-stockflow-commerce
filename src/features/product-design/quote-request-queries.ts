@@ -3,18 +3,17 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
 
-import { listDesignQuoteRequests, listProjectQuoteRequests } from "./api";
+import { listProjectQuoteRequests } from "./api";
 import { projectKeys } from "./project-queries";
-import { designKeys } from "./queries";
-import type { DesignQuoteRequest, ProjectQuoteRequest } from "./types";
+import type { ProjectQuoteRequest } from "./types";
 
-// The quote requests of a design or a project (A-3, A-7), read where they are shown: a design's
-// card, the studio of an approved design, the project page.
+// A project's quote requests (only a project asks a quote, BE PR #560), read where they are shown:
+// the project page, a project's card, and the "Thêm vào yêu cầu báo giá của dự án" dialog of a design.
 
 /**
- * What the cards of a list read with: every approved card asks once, and the ask and the send
- * mutations re-read the key themselves, so a list that is shown again within 5 minutes (a tab
- * switch, a focus) costs no request per card.
+ * What the cards of a list read with: every card asks once, and the ask and edit mutations re-read
+ * the key themselves, so a list that is shown again within 5 minutes (a tab switch, a focus) costs
+ * no request per card.
  */
 export const CARD_QUOTE_REQUESTS = {
   staleTime: 5 * 60_000,
@@ -22,35 +21,17 @@ export const CARD_QUOTE_REQUESTS = {
 } as const;
 
 /**
- * A design's requests, newest first. `enabled` is false for a design that cannot have one
- * (`mayHaveQuoteRequest`): a page of drafts never asked about costs no request. `options` widens the
- * freshness of the cache (`CARD_QUOTE_REQUESTS`); every observer of the key should pass the same.
- */
-export function useDesignQuoteRequests(
-  designId: string,
-  enabled = true,
-  options: { staleTime: number; refetchOnWindowFocus: false } | undefined = undefined,
-) {
-  return useQuery({
-    queryKey: designKeys.quoteRequests(designId),
-    queryFn: enabled ? ({ signal }) => listDesignQuoteRequests(designId, signal) : skipToken,
-    retry: retryTransient,
-    ...QUERY_TIMES.detail,
-    ...options,
-  });
-}
-
-/**
- * A project's requests, newest first; a closed project's are readable too. The list of projects
- * reads them per card with `CARD_QUOTE_REQUESTS` (UI/UX 27/11, sf-11).
+ * A project's requests, newest first, each with its `version`; a closed project's are readable too.
+ * `projectId` null reads nothing (a design in no project, a draft that cannot be on one). The list
+ * of projects reads them per card with `CARD_QUOTE_REQUESTS` (UI/UX 27/11, sf-11).
  */
 export function useProjectQuoteRequests(
-  projectId: string,
+  projectId: string | null,
   options: { staleTime: number; refetchOnWindowFocus: false } | undefined = undefined,
 ) {
   return useQuery({
-    queryKey: projectKeys.quoteRequests(projectId),
-    queryFn: ({ signal }) => listProjectQuoteRequests(projectId, signal),
+    queryKey: projectKeys.quoteRequests(projectId ?? ""),
+    queryFn: projectId ? ({ signal }) => listProjectQuoteRequests(projectId, signal) : skipToken,
     retry: retryTransient,
     ...QUERY_TIMES.detail,
     ...options,
@@ -58,17 +39,17 @@ export function useProjectQuoteRequests(
 }
 
 /**
- * The request a card shows: the open one (at most one per design or project), else the newest
- * closed one; null when none was ever asked.
+ * The request a card shows: the open one (at most one per project), else the newest closed one;
+ * null when none was ever asked.
  */
-export function currentQuoteRequest<T extends DesignQuoteRequest | ProjectQuoteRequest>(
-  requests: readonly T[] | undefined,
-): T | null {
+export function currentQuoteRequest(
+  requests: readonly ProjectQuoteRequest[] | undefined,
+): ProjectQuoteRequest | null {
   if (!requests?.length) return null;
   return requests.find((request) => request.status === "OPEN") ?? requests[0] ?? null;
 }
 
-/** The request still open, which a new ask changes instead of opening another. */
-export const openQuoteRequest = <T extends DesignQuoteRequest | ProjectQuoteRequest>(
-  requests: readonly T[] | undefined,
-): T | null => requests?.find((request) => request.status === "OPEN") ?? null;
+/** The request still open, which an added design joins instead of opening another. */
+export const openQuoteRequest = (
+  requests: readonly ProjectQuoteRequest[] | undefined,
+): ProjectQuoteRequest | null => requests?.find((request) => request.status === "OPEN") ?? null;

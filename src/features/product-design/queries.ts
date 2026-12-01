@@ -56,8 +56,6 @@ export const designKeys = {
   document: (id: string) => [...designKeys.detail(id), "document"] as const,
   assets: (id: string) => [...designKeys.detail(id), "assets"] as const,
   files: (id: string) => [...designKeys.detail(id), "files"] as const,
-  /** Its quote requests (A-3), newest first: an ask or a submission with one re-reads them. */
-  quoteRequests: (id: string) => [...designKeys.detail(id), "quote-requests"] as const,
   /**
    * The approved design's frozen bundle (its files): read once, it never changes. The customer SKU comes with the
    * design itself (BE-2), not from here.

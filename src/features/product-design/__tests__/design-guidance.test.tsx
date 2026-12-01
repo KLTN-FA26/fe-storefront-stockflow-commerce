@@ -7,16 +7,15 @@ import { registerMockRoute } from "@/lib/api/mock-adapter";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { getDesign, listDesigns } from "../api";
-import { designKeys } from "../queries";
 import { COLOR_DISCLAIMER } from "../components/color-disclaimer";
 import { DesignCard } from "../components/design-card";
 import { DeleteDesignDialog } from "../components/delete-design-dialog";
 import { DesignListBody } from "../components/design-list-body";
-import { QuoteRequestFacts } from "../components/design-quote-request";
+import { AnsweringQuoteLink, QuoteRequestStatusBadge } from "../components/quote-request-parts";
 import { FailedIssues } from "../components/studio/preflight-panel";
 import { StatusBanner } from "../components/studio/status-banner";
 import { StudioProvider, type StudioServices } from "../components/studio/studio-context";
-import type { DesignQuoteRequest, ReportedPreflightIssue } from "../types";
+import type { ProjectQuoteRequest, ReportedPreflightIssue } from "../types";
 import { designBackend } from "./design-backend";
 import { design, ids } from "./fixtures";
 
@@ -110,58 +109,21 @@ describe("Chat với Sale on a preflight failure only Sale can clear (item 19)",
   });
 });
 
-describe("a returned draft's quote request (item 21)", () => {
-  const request = (over: Record<string, unknown>) =>
-    ({
-      id: "r1",
-      designId: ids.design,
-      designName: "Ly",
-      designStatus: "DRAFT",
-      cartons: 10,
-      status: "OPEN",
-      requestedAt: "2026-11-01T00:00:00Z",
-      ...over,
-    }) as DesignQuoteRequest;
-
-  it("tells the customer to fix the draft and submit again, not to wait for approval", () => {
-    renderWithProviders(<QuoteRequestFacts request={request({ returnReason: "Logo bị mờ" })} />);
-    expect(screen.getByText(/Sửa theo lý do trả lại rồi gửi duyệt lại/)).toBeInTheDocument();
-    expect(screen.queryByText(/Sale đã nhận yêu cầu/)).not.toBeInTheDocument();
-  });
-
-  it("keeps the old sentence for a design waiting for review", () => {
-    renderWithProviders(
-      <QuoteRequestFacts request={request({ designStatus: "PENDING_REVIEW" })} />,
-    );
-    expect(screen.getByText(/Sale đã nhận yêu cầu và sẽ báo giá/)).toBeInTheDocument();
-    expect(screen.queryByText(/Sửa theo lý do trả lại/)).not.toBeInTheDocument();
-  });
-});
-
 describe("an answered quote request (SF-UX-10, R5-5)", () => {
   const QUOTE_ID = "01a2043f-3d65-706a-9d7b-dcc7bff017d6";
-  const closed = (over: Record<string, unknown>) =>
-    ({
-      id: "r1",
-      designId: ids.design,
-      designName: "Ly",
-      designStatus: "APPROVED",
-      cartons: 10,
-      status: "CLOSED",
-      requestedAt: "2026-11-01T00:00:00Z",
-      closedAt: "2026-11-02T00:00:00Z",
-      ...over,
-    }) as DesignQuoteRequest;
+  type Outcome = Pick<ProjectQuoteRequest, "status" | "closedOutcome" | "quoteId" | "quoteNumber">;
+  const closed = (over: Partial<Outcome>): Outcome => ({ status: "CLOSED", ...over });
+  const renderOutcome = (request: Outcome, link = true) =>
+    renderWithProviders(
+      <>
+        <QuoteRequestStatusBadge request={request} />
+        <AnsweringQuoteLink request={request} link={link} />
+      </>,
+    );
 
   it("says a quote answered it, names the quote and links to it", () => {
-    renderWithProviders(
-      <QuoteRequestFacts
-        request={closed({
-          closedOutcome: "QUOTED",
-          quoteId: QUOTE_ID,
-          quoteNumber: "QT-20261123-0001",
-        })}
-      />,
+    renderOutcome(
+      closed({ closedOutcome: "QUOTED", quoteId: QUOTE_ID, quoteNumber: "QT-20261123-0001" }),
     );
     expect(screen.getByText("Đã có báo giá")).toBeInTheDocument();
     expect(screen.queryByText("Đã đóng")).not.toBeInTheDocument();
@@ -172,23 +134,17 @@ describe("an answered quote request (SF-UX-10, R5-5)", () => {
     );
   });
 
-  it("without a link (the card has its own button) it still names the quote", () => {
-    renderWithProviders(
-      <QuoteRequestFacts
-        quoteLink={false}
-        request={closed({
-          closedOutcome: "QUOTED",
-          quoteId: QUOTE_ID,
-          quoteNumber: "QT-20261123-0001",
-        })}
-      />,
+  it("without a link (the page has its own button) it still names the quote", () => {
+    renderOutcome(
+      closed({ closedOutcome: "QUOTED", quoteId: QUOTE_ID, quoteNumber: "QT-20261123-0001" }),
+      false,
     );
     expect(screen.getByText("QT-20261123-0001")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Xem báo giá" })).not.toBeInTheDocument();
   });
 
   it("WF-02 FE-2: closed as QUOTED before the quote is sent reads 'Sale đang soạn báo giá', no link", () => {
-    renderWithProviders(<QuoteRequestFacts request={closed({ closedOutcome: "QUOTED" })} />);
+    renderOutcome(closed({ closedOutcome: "QUOTED" }));
     const badge = screen.getByText("Sale đang soạn báo giá");
     expect(badge).toHaveAttribute("data-tone", "info");
     expect(screen.queryByText("Đã đóng")).not.toBeInTheDocument();
@@ -197,7 +153,7 @@ describe("an answered quote request (SF-UX-10, R5-5)", () => {
 
   it("reads 'Đã đóng' with no link when closed without a quote", () => {
     for (const request of [closed({ closedOutcome: "CLOSED_BY_STAFF" }), closed({})]) {
-      const view = renderWithProviders(<QuoteRequestFacts request={request} />);
+      const view = renderOutcome(request);
       expect(screen.getByText("Đã đóng")).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Xem báo giá" })).not.toBeInTheDocument();
       view.unmount();
@@ -205,48 +161,76 @@ describe("an answered quote request (SF-UX-10, R5-5)", () => {
   });
 });
 
-describe("deleting a returned draft with an open quote request (item 44)", () => {
+describe("deleting a returned draft that is a line of its project's open request (item 44)", () => {
   const { returned, draft } = MOCK_DESIGN_IDS;
-  const open = {
+  const PROJECT = "7d51f000-0000-4000-8000-0000000000b9";
+  const open = (lines: Array<{ designId: string }>) => ({
     id: "7d51f000-0000-4000-8000-0000000000a9",
-    designId: returned,
-    designName: "Ly",
-    designStatus: "DRAFT",
-    returnReason: "Logo bị mờ",
-    cartons: 10,
+    projectId: PROJECT,
+    projectName: "Bộ ly",
     status: "OPEN",
+    version: 2,
+    approvedCount: 0,
+    lineCount: lines.length,
     requestedAt: "2026-11-01T00:00:00Z",
-  };
-
-  it("warns that the open request closes", async () => {
-    registerMockRoute("GET", "/designs/:id/quote-requests", () => ({
+    lines: lines.map(({ designId }) => ({
+      designId,
+      designName: "Ly",
+      designStatus: "DRAFT",
+      returnReason: "Logo bị mờ",
+      cartons: 10,
+    })),
+  });
+  const answer = (request: ReturnType<typeof open>) =>
+    registerMockRoute("GET", "/design-projects/:id/quote-requests", () => ({
       status: 200,
-      data: { success: true, data: [open] },
+      data: { success: true, data: [request] },
       headers: {},
     }));
+  const inProject = async (id: string) => ({
+    ...(await getDesign(id)),
+    projectId: PROJECT,
+    project: { id: PROJECT, name: "Bộ ly", status: "ACTIVE" as const },
+  });
+
+  it("warns that the draft leaves the request, which closes when it was its only line", async () => {
+    answer(open([{ designId: returned }]));
     renderWithProviders(
-      <DeleteDesignDialog design={await getDesign(returned)} onClose={() => {}} />,
+      <DeleteDesignDialog design={await inProject(returned)} onClose={() => {}} />,
     );
     const dialog = await screen.findByRole("dialog");
     expect(
       await within(dialog).findByText(
-        "Xoá nháp sẽ đóng yêu cầu báo giá đang mở.",
+        "Xoá nháp sẽ bỏ bản này khỏi yêu cầu báo giá của dự án. Yêu cầu chỉ có bản này nên sẽ đóng.",
         undefined,
         FIRST_READ,
       ),
     ).toBeInTheDocument();
   });
 
-  it("says nothing for a plain draft", async () => {
-    const { client } = renderWithProviders(
-      <DeleteDesignDialog design={await getDesign(draft)} onClose={() => {}} />,
+  it("says the request stays open when other lines remain", async () => {
+    answer(open([{ designId: returned }, { designId: MOCK_DESIGN_IDS.approved }]));
+    renderWithProviders(
+      <DeleteDesignDialog design={await inProject(returned)} onClose={() => {}} />,
     );
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByText(/đóng yêu cầu báo giá/)).not.toBeInTheDocument();
-    // No query was even made for the draft's requests.
-    expect(client.getQueryState(designKeys.quoteRequests(draft))?.fetchStatus ?? "idle").toBe(
-      "idle",
-    );
+    expect(
+      await within(dialog).findByText(
+        "Xoá nháp sẽ bỏ bản này khỏi yêu cầu báo giá đang mở của dự án.",
+        undefined,
+        FIRST_READ,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing for a plain draft, and reads no request for it", async () => {
+    const design = await inProject(draft);
+    const get = vi.spyOn(api, "get");
+    renderWithProviders(<DeleteDesignDialog design={design} onClose={() => {}} />);
+    const dialog = await screen.findByRole("dialog");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(within(dialog).queryByText(/yêu cầu báo giá/)).not.toBeInTheDocument();
+    expect(get.mock.calls.some(([url]) => String(url).includes("quote-requests"))).toBe(false);
   });
 });
 
