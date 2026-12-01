@@ -37,7 +37,7 @@ import {
   type UploadFiles,
 } from "./submit-set-steps";
 
-// "Gửi duyệt cả bộ" (docs 12 §4.10, BR-19), outside React: 1. check each design; 2. the customer
+// "Gửi duyệt" (docs 12 §4.10, BR-19), outside React: 1. check each design; 2. the customer
 // confirms; 3. draw each design in turn and upload its files as a single submission does, then read
 // its version; 4. one request opens the round over every `{ id, version }`. The first pass draws
 // first (asking a fresh set would meet a 422 that the BE writes into the project's history). After

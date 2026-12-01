@@ -11,7 +11,7 @@ export const DESIGN_AREA_HEADINGS = {
   },
   projects: {
     title: "Dự án thiết kế",
-    subtitle: "Gom các bản thiết kế của một bộ sản phẩm và gửi duyệt cả bộ.",
+    subtitle: "Gom các bản thiết kế của một bộ sản phẩm và gửi duyệt.",
   },
 } as const;
 

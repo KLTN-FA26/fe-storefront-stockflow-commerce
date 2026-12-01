@@ -18,8 +18,11 @@ export const PROJECT_DESCRIPTION_MAX = 2000;
 export const PROJECT_DESIGN_LIMIT = 20;
 /** The strip of previews on a project card. */
 export const PROJECT_PREVIEW_MAX = 4;
-/** docs 12 §4.10, BR-19: a set sent for review is at least 2 DRAFT designs. */
-export const MIN_SET_SIZE = 2;
+/**
+ * docs 12 §4.10, BR-19: a set sent for review is at least 1 DRAFT design — a design is submitted only
+ * through its project, even alone (owner decision 2026-12-01; before, 2 at least).
+ */
+export const MIN_SET_SIZE = 1;
 
 /** A project of the list: what the BE's summary has (F-26, F-28: no previews, no round, no `updatedAt`). */
 export const projectSummarySchema = z.object({
@@ -104,11 +107,11 @@ export const projectUpdateInputSchema = z.object({
 
 // ── Sending a set for review (docs 12 §4.10, BR-19) ──
 
-/** POST /design-projects/{id}/review-rounds: 2 to 20 DRAFT designs, each once, at the version their files were sent at. */
+/** POST /design-projects/{id}/review-rounds: 1 to 20 DRAFT designs, each once, at the version their files were sent at. */
 export const openReviewRoundInputSchema = z.object({
   designs: z
     .array(z.object({ id: beId(), version: z.number().int().nonnegative() }))
-    .min(MIN_SET_SIZE, `Cần ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt cả bộ`)
+    .min(MIN_SET_SIZE, `Chọn ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt`)
     .max(PROJECT_DESIGN_LIMIT)
     .refine((designs) => new Set(designs.map((d) => d.id)).size === designs.length, {
       message: "Mỗi bản chỉ gửi một lần",

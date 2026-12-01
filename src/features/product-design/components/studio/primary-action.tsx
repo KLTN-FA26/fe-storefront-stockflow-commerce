@@ -20,7 +20,7 @@ import { allowedActions } from "../../lifecycle";
 import { useCreateRevision } from "../../mutations";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import { useStudio } from "./studio-context";
-import { SubmitDialog } from "./submit-dialog";
+import { isStored } from "./use-autosave";
 
 const BUTTON = "min-h-11 min-w-11 shrink-0 rounded-[var(--r-md)] px-3 sm:px-4";
 
@@ -84,28 +84,78 @@ function CreateRevision() {
   );
 }
 
+/** Why the studio cannot open the submission now; null when it can. */
+const NOT_SAVED = "Chưa lưu được bản thiết kế. Lưu lại (Ctrl+S) rồi bấm Gửi duyệt.";
+const NO_PROJECT = "Bản thiết kế chưa thuộc dự án nào nên chưa gửi duyệt được.";
+
 /**
- * The header's primary lifecycle action, from `allowedActions` (spec §6.4): "Gửi duyệt" for a
- * DRAFT (it opens the `SubmitDialog`), "Tạo bản sửa" for an APPROVED design, nothing while it is
- * reviewed. The submit dialog stays mounted across the status change its own submission makes, so
- * it is not torn down before it closes itself.
+ * "Gửi duyệt" (docs 12 §4.3, BR-19, owner decision 2026-12-01): a design is submitted only through
+ * its project, even alone. What is pending is saved first; then the project's submission opens
+ * with this design chosen, where it is checked, drawn and sent (`submit-set-*`).
  */
-export function PrimaryAction() {
-  const { design } = useStudio();
-  const actions = allowedActions(design);
-  const [submitting, setSubmitting] = useState(false);
+function SubmitThroughProject() {
+  const { design, autosave } = useStudio();
+  const { push } = useRouter();
+  const [opening, setOpening] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const projectId = design.projectId;
+
+  async function open() {
+    if (!projectId) return;
+    setOpening(true);
+    await autosave.flush();
+    if (!isStored(autosave.latestState())) {
+      setOpening(false);
+      setRefusal(NOT_SAVED);
+      return;
+    }
+    push(STORE_ROUTES.design.projectSubmit(projectId, [design.id]));
+  }
 
   return (
     <>
-      {actions.includes("submit") ? (
-        <Button type="button" className={BUTTON} onClick={() => setSubmitting(true)}>
+      <Button
+        type="button"
+        className={BUTTON}
+        disabled={opening || !projectId}
+        title={projectId ? undefined : NO_PROJECT}
+        onClick={() => void open()}
+      >
+        {opening ? (
+          <Loader2 aria-hidden className="size-4 animate-spin" />
+        ) : (
           <Send aria-hidden className="size-4" />
-          <ActionLabel>Gửi duyệt</ActionLabel>
-        </Button>
-      ) : actions.includes("createRevision") ? (
-        <CreateRevision />
-      ) : null}
-      <SubmitDialog open={submitting} onOpenChange={setSubmitting} />
+        )}
+        <ActionLabel>Gửi duyệt</ActionLabel>
+      </Button>
+      <Dialog open={refusal !== null} onOpenChange={(next) => !next && setRefusal(null)}>
+        <DialogContent className="bg-bg-surface text-ink-primary rounded-[var(--r-xl)] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Chưa gửi duyệt được</DialogTitle>
+            <DialogDescription>{refusal}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="border-border-default bg-bg-subtle">
+            <Button
+              type="button"
+              className="min-h-11 rounded-[var(--r-md)] px-4"
+              onClick={() => setRefusal(null)}
+            >
+              Đóng
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
+}
+
+/**
+ * The header's primary lifecycle action, from `allowedActions` (spec §6.4): "Gửi duyệt" for a
+ * DRAFT (through its project), "Tạo bản sửa" for an APPROVED design, nothing while it is reviewed.
+ */
+export function PrimaryAction() {
+  const actions = allowedActions(useStudio().design);
+  if (actions.includes("submit")) return <SubmitThroughProject />;
+  if (actions.includes("createRevision")) return <CreateRevision />;
+  return null;
 }

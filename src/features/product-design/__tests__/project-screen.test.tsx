@@ -303,12 +303,7 @@ describe("ProjectScreen", () => {
       await screen.findByText("Dự án đã đóng, chỉ để xem", undefined, WAIT),
     ).toBeInTheDocument();
     expect(await cardOf(n.draft)).toBeInTheDocument();
-    for (const name of [
-      "Tạo bản mới trong dự án",
-      "Thêm bản sẵn có",
-      "Đóng dự án",
-      "Gửi duyệt cả bộ",
-    ]) {
+    for (const name of ["Tạo bản mới trong dự án", "Thêm bản sẵn có", "Đóng dự án", "Gửi duyệt"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
       expect(screen.queryByRole("link", { name })).toBeNull();
     }
@@ -321,26 +316,29 @@ describe("ProjectScreen", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the selection bar once a draft is chosen, locked with its reason below 2", async () => {
+  it("shows the selection bar once a draft is chosen; one draft alone is sent (BR-19, 2026-12-01)", async () => {
     const project = await projectWith(draft, returned);
     const n = await names();
     show(project.id);
 
     // Nothing chosen: no bar over the designs, the steps say how to send the set (sf-12).
     expect(
-      await screen.findByText(/bấm “Gửi duyệt cả bộ” ở cuối trang/, undefined, WAIT),
+      await screen.findByText(/bấm “Gửi duyệt” ở cuối trang/, undefined, WAIT),
     ).toBeInTheDocument();
     expect(screen.queryByText("Đã chọn 0 bản nháp")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Gửi duyệt cả bộ" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gửi duyệt" })).toBeNull();
 
     await userEvent.click(within(await cardOf(n.draft)).getByRole("checkbox"));
     expect(screen.getByText("Đã chọn 1 bản nháp")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gửi duyệt cả bộ" })).toBeDisabled();
-    expect(screen.getByText("Chọn ít nhất 2 bản nháp để gửi cả bộ")).toBeInTheDocument();
+    const alone = new URL(
+      screen.getByRole("link", { name: "Gửi duyệt" }).getAttribute("href")!,
+      "http://localhost",
+    );
+    expect(alone.searchParams.get("ids")).toBe(draft);
 
     await userEvent.click(within(await cardOf(n.returned)).getByRole("checkbox"));
     expect(screen.getByText("Đã chọn 2 bản nháp")).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: "Gửi duyệt cả bộ" });
+    const link = screen.getByRole("link", { name: "Gửi duyệt" });
     // Adding a design to the project moves its version and time (the BE saves the draft), so the
     // page lists them in the order of those times: the set is what counts, not its order.
     const href = new URL(link.getAttribute("href")!, "http://localhost");
@@ -349,7 +347,7 @@ describe("ProjectScreen", () => {
       [draft, returned].toSorted(),
     );
     // A device the studio takes (the test DOM is one) is not told; a tablet is, whatever its width.
-    expect(screen.queryByText("Cần máy tính để gửi duyệt cả bộ")).not.toBeInTheDocument();
+    expect(screen.queryByText("Cần máy tính để gửi duyệt")).not.toBeInTheDocument();
   });
 
   it("offers a check box on drafts only", async () => {
@@ -540,9 +538,7 @@ describe("OpenRoundBanner", () => {
 
   it("says how many designs still wait, and since when, while the designs are not read", () => {
     renderWithProviders(<OpenRoundBanner round={round} designs={undefined} />);
-    expect(
-      screen.getByText(/^Lượt duyệt cả bộ gửi lúc .+: còn 3 bản đang chờ\.$/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^Lượt duyệt gửi lúc .+: còn 3 bản đang chờ\.$/)).toBeInTheDocument();
   });
 
   it("counts only the round's designs that are still PENDING_REVIEW", () => {

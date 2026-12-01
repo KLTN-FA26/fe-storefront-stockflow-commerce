@@ -22,13 +22,13 @@ const NEEDS_COMPUTER = "Gửi duyệt trên máy tính (màn hình từ 1024 px)
 /** The first reason that stops the set from going: the project's, else too few chosen. */
 const blockedReason = (gate: Gate, chosen: number) => {
   if (!gate.allowed) return gate.reason ?? null;
-  return chosen < MIN_SET_SIZE ? `Chọn ít nhất ${MIN_SET_SIZE} bản nháp để gửi cả bộ` : null;
+  return chosen < MIN_SET_SIZE ? `Chọn ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt` : null;
 };
 
 /**
  * Sticky at the bottom of the project page (spec 2026-11-12 §8): how many drafts are chosen and
- * "Gửi duyệt cả bộ", which opens the desktop submit page for them. Locked, with its reason, below
- * two drafts. A customer cannot submit on a phone or tablet at all (decision 2026-11-21): there the
+ * "Gửi duyệt", which opens the desktop submit page for them. Locked, with its reason, while no
+ * draft is chosen. A customer cannot submit on a phone or tablet at all (decision 2026-11-21): there the
  * button is locked and says to use a computer; while the device is unknown it is locked quietly.
  */
 export function SubmitSetBar({ projectId, chosen, gate }: SubmitSetBarProps) {
@@ -53,7 +53,7 @@ export function SubmitSetBar({ projectId, chosen, gate }: SubmitSetBarProps) {
         </p>
         {canOpen ? (
           <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
-            <Link href={STORE_ROUTES.design.projectSubmit(projectId, chosen)}>Gửi duyệt cả bộ</Link>
+            <Link href={STORE_ROUTES.design.projectSubmit(projectId, chosen)}>Gửi duyệt</Link>
           </Button>
         ) : (
           <Button
@@ -62,7 +62,7 @@ export function SubmitSetBar({ projectId, chosen, gate }: SubmitSetBarProps) {
             aria-describedby={describedBy}
             className="min-h-11 rounded-[var(--r-md)] px-5"
           >
-            Gửi duyệt cả bộ
+            Gửi duyệt
           </Button>
         )}
       </div>

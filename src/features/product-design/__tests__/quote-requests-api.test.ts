@@ -9,19 +9,13 @@ import {
   addDesignToProject,
   archiveProject,
   createProject,
-  getDesign,
-  getDesignDocument,
   getProject,
   listDesignQuoteRequests,
   listProjectQuoteRequests,
   requestDesignQuote,
   requestProjectQuote,
-  requestReview,
 } from "../api";
-import { pngBytes } from "../engine/__tests__/fixtures";
-import type { SubmissionFiles } from "../types";
 import { designBackend, type DesignBackend } from "./design-backend";
-import { submitDesign } from "./submit-helper";
 
 // A customer's quote requests (plan WF-02 Phụ lục B area A) through the real client, the mock
 // adapter and the design route table over a seeded store: the BE's paths, bodies, statuses (201 a
@@ -53,20 +47,6 @@ async function errorOf(request: Promise<unknown>) {
   expect(error).toBeInstanceOf(ApiError);
   return error as ApiError;
 }
-
-const bundle = (): SubmissionFiles => ({
-  CUSTOMER_PREVIEW: { name: "preview.png", type: "image/png", bytes: pngBytes(1600, 900) },
-  PRINT_READY: {
-    name: "print-ready.pdf",
-    type: "application/pdf",
-    bytes: new TextEncoder().encode("%PDF print"),
-  },
-  TECHNICAL_SPEC: {
-    name: "technical-spec.pdf",
-    type: "application/pdf",
-    bytes: new TextEncoder().encode("%PDF spec"),
-  },
-});
 
 describe("a design's quote request (A-1, A-3)", () => {
   it("shows the seeded approved design's open request, with the customer's SKU", async () => {
@@ -128,7 +108,7 @@ describe("a design's quote request (A-1, A-3)", () => {
   it("refuses a design that is not approved with 409 DESIGN_NOT_APPROVED, and tells nobody", async () => {
     const error = await errorOf(requestDesignQuote(draft, { cartons: 10 }));
     expect(error).toMatchObject({ status: 409, code: "DESIGN_NOT_APPROVED" });
-    expect(error.message).toContain("Gửi duyệt và yêu cầu báo giá");
+    expect(error.message).toContain("gửi duyệt kèm yêu cầu báo giá trong dự án");
     expect(events).toEqual([]);
   });
 
@@ -158,76 +138,6 @@ describe("a design's quote request (A-1, A-3)", () => {
       requestDesignQuote("7d51f000-0000-4000-8000-0000000000ff", { cartons: 1 }),
     );
     expect(error).toMatchObject({ status: 404, code: "NOT_FOUND" });
-  });
-});
-
-describe("submitting with a quote request (A-2)", () => {
-  it("sends `quoteRequest` with the request for review; the request is read back with A-3", async () => {
-    const { checksum } = await getDesignDocument(draft);
-    const submitted = await submitDesign(draft, {
-      documentChecksum: checksum,
-      files: bundle(),
-      runNonce: "run-1",
-      quoteRequest: { cartons: 30, desiredDeliveryDate: "2026-12-01" },
-    });
-    expect(submitted.status).toBe("PENDING_REVIEW");
-    expect(backend.post.mock.calls.at(-1)).toEqual([
-      `/designs/${draft}/technical-review-requests`,
-      { version: 5, quoteRequest: { cartons: 30, desiredDeliveryDate: "2026-12-01" } },
-    ]);
-    const [request] = await listDesignQuoteRequests(draft);
-    expect(request).toMatchObject({ designStatus: "PENDING_REVIEW", cartons: 30, status: "OPEN" });
-    // No customer SKU before approval.
-    expect(request).not.toHaveProperty("customerSku");
-    expect(events).toEqual([
-      expect.objectContaining({ type: "DESIGN_QUOTE_REQUESTED", created: true }),
-    ]);
-  });
-
-  it("refuses the whole submission when the request is wrong, naming `quoteRequest.*`", async () => {
-    const { version } = await getDesign(draft);
-    const error = await errorOf(
-      requestReview(draft, version, { cartons: 5, desiredDeliveryDate: "2026-01-01" }),
-    );
-    expect(error).toMatchObject({ status: 400, code: "VALIDATION_FAILED" });
-    expect(error.fieldErrors).toEqual({ "quoteRequest.desiredDeliveryDate": expect.any(String) });
-    expect((await getDesign(draft)).status).toBe("DRAFT");
-    expect(await listDesignQuoteRequests(draft)).toEqual([]);
-  });
-
-  it("keeps the request open on a returned design, and a resubmission changes that same request (B40)", async () => {
-    const { checksum } = await getDesignDocument(draft);
-    const send = (cartons: number, runNonce: string) =>
-      submitDesign(draft, {
-        documentChecksum: checksum,
-        files: bundle(),
-        runNonce,
-        quoteRequest: { cartons },
-      });
-    await send(30, "run-1");
-    settle(await backend.store.simulateReturn(draft, { reason: "Chữ quá sát mép." }));
-
-    const [returned] = await listDesignQuoteRequests(draft);
-    expect(returned).toMatchObject({
-      designStatus: "DRAFT",
-      status: "OPEN",
-      returnReason: "Chữ quá sát mép.",
-    });
-
-    await send(45, "run-2");
-    const after = await listDesignQuoteRequests(draft);
-    expect(after).toHaveLength(1);
-    expect(after[0]).toMatchObject({
-      id: returned!.id,
-      cartons: 45,
-      designStatus: "PENDING_REVIEW",
-    });
-  });
-
-  it("a plain submission sends no `quoteRequest`", async () => {
-    const { version } = await getDesign(draft);
-    await requestReview(draft, version).catch(() => undefined);
-    expect(backend.post.mock.calls.at(-1)?.[1]).toEqual({ version });
   });
 });
 

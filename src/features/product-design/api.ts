@@ -62,7 +62,6 @@ export {
   listDesignFiles,
   readDesignVersion,
   recordPreflightFailure,
-  requestReview,
   uploadDesignFile,
   uploadDesignFiles,
 } from "./api-submission";

@@ -1,5 +1,5 @@
 /**
- * "Gửi duyệt cả bộ" in the design mock (part E spec §4, §8; docs 12 §4.10): the browser uploads
+ * "Gửi duyệt" in the design mock (part E spec §4, §8; docs 12 §4.10): the browser uploads
  * each design's three files (`submission-uploads`), then opens one review round over them, all or
  * nothing (BR-19). Each operation runs as an operation of `design-store.ts`, over `StoreContext`.
  *

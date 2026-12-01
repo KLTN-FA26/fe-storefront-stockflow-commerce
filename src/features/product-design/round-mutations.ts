@@ -11,7 +11,7 @@ import type {
   SubmissionFiles,
 } from "./types";
 
-// "Gửi duyệt cả bộ" (docs 12 BR-19): each design's files go up on their own, as a single
+// "Gửi duyệt" (docs 12 BR-19): each design's files go up on their own, as a single
 // submission's do, then one call opens the round over every `{ id, version }`. The project's
 // history records a failed check of the set.
 
