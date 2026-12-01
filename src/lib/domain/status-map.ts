@@ -200,7 +200,8 @@ export const INSTALLMENT_MILESTONE: Readonly<Record<InstallmentMilestoneKey, str
   AFTER_DELIVERY: "Sau khi giao hàng",
   // Khoản phí lập khi huỷ đơn hoặc khi đóng phần còn lại; nhãn của từng khoản theo tên BE (`installmentMilestoneLabel`)
   CANCELLATION_FEE: "Phí huỷ đơn / đóng phần còn lại",
-  FAILED_TRIP_FEE: "Phí chuyến giao không thành",
+  // D58: phí giao lại hàng hoàn (gồm VAT, đến hạn ngay khi chuyến giao lại có kết quả)
+  FAILED_TRIP_FEE: "Phí giao lại hàng",
   // The surcharge Sales agreed for moving the delivery address after signing (QUYET-DINH C3). Its
   // amount already includes VAT, so it is shown as one figure with no tax split.
   ADDRESS_CHANGE_FEE: "Phụ phí đổi địa điểm giao",
