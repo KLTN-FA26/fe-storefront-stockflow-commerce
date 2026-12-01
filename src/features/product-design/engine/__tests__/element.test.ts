@@ -691,26 +691,26 @@ describe("snapping", () => {
     expect(snapPlacement({ u: 100, v: 43.5 }, targets, 3).snappedV).toBeNull();
   });
 
-  it("offers the centre, the safe edges and the other elements as targets", () => {
+  it("offers the centre, the print area's edges and the other elements as targets", () => {
     const targets = surfaceSnapTargets(bagFront, [placement({ u: 70, v: 90 })]);
     const us = targets.flatMap((t) => (t.u === undefined ? [] : [t.u])).sort((a, b) => a - b);
     const vs = targets.flatMap((t) => (t.v === undefined ? [] : [t.v])).sort((a, b) => a - b);
-    // safe margin 5 mm on a 260 × 280 face
-    expect(us.map((x) => Math.round(x * 1e6) / 1e6)).toEqual([5, 70, 130, 255]);
-    expect(vs.map((x) => Math.round(x * 1e6) / 1e6)).toEqual([5, 90, 140, 275]);
+    // a 260 × 280 face, no safe margin
+    expect(us.map((x) => Math.round(x * 1e6) / 1e6)).toEqual([0, 70, 130, 260]);
+    expect(vs.map((x) => Math.round(x * 1e6) / 1e6)).toEqual([0, 90, 140, 280]);
   });
 
-  it("finds the safe edges and visible centre of the cup, leaving the seam out", () => {
+  it("finds the band's edges and centre of the cup, round to its end", () => {
     const s = cupSector(cup12oz.model as CupModel);
     const targets = surfaceSnapTargets(cupBody, []);
     const us = targets.flatMap((t) => (t.u === undefined ? [] : [t.u]));
     const vs = targets.flatMap((t) => (t.v === undefined ? [] : [t.v]));
-    // the safe band is inset 3 mm radially: v spans [vRange0 + 3, vRange1 − 3]
-    expect(Math.min(...vs)).toBeCloseTo(cupBody.vRange[0] + 3, 6);
-    expect(Math.max(...vs)).toBeCloseTo(cupBody.vRange[1] - 3, 6);
-    // the printed front (without the seam flap) is centred on u = sweep · Rm / 2
+    // v spans the whole band
+    expect(Math.min(...vs)).toBeCloseTo(cupBody.vRange[0], 6);
+    expect(Math.max(...vs)).toBeCloseTo(cupBody.vRange[1], 6);
+    // the front is centred on u = sweep · Rm / 2, the band ends at sweep · Rm
     const centre = (s.sweepRad * s.midRadiusMm) / 2;
     expect(us.some((u) => Math.abs(u - centre) < 1e-6)).toBe(true);
-    expect(Math.max(...us)).toBeLessThan(s.sweepRad * s.midRadiusMm);
+    expect(Math.max(...us)).toBeCloseTo(s.sweepRad * s.midRadiusMm, 6);
   });
 });

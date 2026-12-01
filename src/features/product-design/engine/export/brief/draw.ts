@@ -1,5 +1,4 @@
 import { BRIEF_PAGE_MM, type BriefPage } from "./layout";
-import { drawSheetPage } from "./draw-sheet";
 import type { BriefArea, BriefElement, DesignBrief } from "./model";
 import { createPen, type BriefCtx, type BriefStyle, type Pen } from "./pen";
 
@@ -81,7 +80,7 @@ function kv(
 
 function overview(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefCtx) {
   const areas = brief.areas
-    .map((a) => `${a.name} ${mm(a.trimMm.width)} × ${mm(a.trimMm.height)} mm`)
+    .map((a) => `${a.name} ${mm(a.areaMm.width)} × ${mm(a.areaMm.height)} mm`)
     .join("; ");
   let y = kv(
     pen,
@@ -222,16 +221,10 @@ function areaPage(
       pen.px(flatBounds.height * scale),
     );
   for (const guide of area.surface.guides()) {
-    if (guide.kind === "bleed") continue;
-    const kind = guide.kind;
     pen.path(guide.path, origin, scale, {
-      color: style.guides[kind],
-      widthMm: kind === "trim" ? 0.35 : 0.3,
-      ...(kind === "safe"
-        ? { dash: [1.4, 0.9] }
-        : kind === "crease"
-          ? { dash: [2, 0.8, 0.4, 0.8] }
-          : {}),
+      color: style.guides[guide.kind],
+      widthMm: guide.kind === "area" ? 0.35 : 0.3,
+      ...(guide.kind === "product" ? { dash: [1.4, 0.9] } : {}),
     });
   }
   for (const el of area.elements) {
@@ -246,10 +239,8 @@ function areaPage(
   const legendY = origin[1] + flatBounds.height * scale + 6;
   let lx = M;
   for (const [kind, label, dash] of [
-    ["trim", brief.formed ? "Mép vùng in (không bế)" : "Đường cắt thành phẩm", undefined],
-    ["safe", "Vùng an toàn", [1.4, 0.9]],
-    ["seam", "Mép dán", undefined],
-    ["crease", "Nếp gấp", [2, 0.8, 0.4, 0.8]],
+    ["product", "Thân sản phẩm", [1.4, 0.9]],
+    ["area", "Vùng in", undefined],
   ] as const) {
     pen.stroke(
       [
@@ -330,9 +321,7 @@ function notesPage(pen: Pen, brief: DesignBrief) {
   for (const [name, what] of [
     [
       "print-ready.pdf",
-      brief.formed
-        ? "File in PDF/X-4: kích thước thật, lớp lót trắng (mực White) dưới phần có màu, không có đường cắt (in lên ly đã thành hình); mỗi phần tử một lớp"
-        : "File in PDF/X-4: kích thước thật, lề tràn, đường cắt CutContour; mỗi phần tử một lớp, đánh số như tài liệu này",
+      "File mô tả thiết kế PDF/X-4: mỗi vùng in một trang đúng kích thước thật, hình đặt đúng chỗ khách chọn; mỗi phần tử một lớp, đánh số như tài liệu này. Lề tràn, đường bế, mép dán, lót trắng do đơn vị sản xuất dựng",
     ],
     ["Tài liệu này", "Ý đồ thiết kế: vị trí, kích thước, màu từng phần tử"],
     ["Tệp gốc", "Ảnh và logo khách tải lên, độ phân giải gốc"],
@@ -421,23 +410,12 @@ export function drawBriefPage(
         count,
         `Vùng in ${n} · ${area?.name ?? ""}${page.continued ? " (tiếp)" : ""}`,
         area
-          ? `Thành phẩm ${mm(area.trimMm.width)} × ${mm(area.trimMm.height)} mm · lề tràn ${mm(area.bleedMm)} mm · vùng an toàn cách mép ${mm(area.safeMm)} mm. Hình thu nhỏ; số đo là mm thật.`
+          ? `Vùng in ${mm(area.areaMm.width)} × ${mm(area.areaMm.height)} mm. Hình thu nhỏ; số đo là mm thật.`
           : "",
       );
       areaPage(pen, brief, page, images, ctx, style);
       break;
     }
-    case "sheet":
-      frame(
-        pen,
-        brief,
-        index,
-        count,
-        "Tấm trải phẳng (file in)",
-        "File in của túi là một tấm: bốn mặt khách thiết kế được đặt lên tấm như dưới đây. Hình thu nhỏ; số đo là mm thật.",
-      );
-      if (brief.sheet) drawSheetPage(pen, ctx, brief, brief.sheet, images.art, style);
-      break;
     case "colors":
       frame(
         pen,

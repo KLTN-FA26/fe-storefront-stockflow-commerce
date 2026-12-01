@@ -271,8 +271,10 @@ describe("bag meshes", () => {
     ]);
     for (const code of ["FRONT", "BACK", "LEFT", "RIGHT"] as const) {
       const { x, y } = uvRange(g.panels[code]);
-      expect(Math.min(x[0], y[0])).toBeGreaterThan(0); // the bleed margin stays outside the trim
-      expect(Math.max(x[1], y[1])).toBeLessThan(1);
+      // The area spans the side's width; the 40 mm top fold of the 320 mm side stays above it.
+      expect(x[0]).toBeCloseTo(0, 6);
+      expect(x[1]).toBeCloseTo(1, 6);
+      expect(y[1]).toBeCloseTo(1 - 40 / 320, 6);
     }
   });
 
@@ -375,7 +377,7 @@ describe("bag meshes", () => {
     const g = buildBagGeometry(bagModel, createSurfaces(frontOnly));
     const { x, y } = uvRange(g.panels.BACK);
     expect([x[0], x[1], y[0], y[1]]).toEqual([0, 1, 0, 1]);
-    expect(Math.min(...Object.values(uvRange(g.panels.FRONT)).map((r) => r[0]))).toBeGreaterThan(0);
+    expect(uvRange(g.panels.FRONT).y[1]).toBeLessThan(1);
   });
 
   it("maps a picked UV back to the bag face", () => {

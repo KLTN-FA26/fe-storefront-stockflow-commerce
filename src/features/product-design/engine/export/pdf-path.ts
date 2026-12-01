@@ -27,7 +27,7 @@ function canvasSweep(start: number, end: number, ccw: boolean): number {
 }
 
 /**
- * Flat dieline path (mm, y down, origin at the bleed box's top-left) as PDF path operators (pt, y up,
+ * Flat dieline path (mm, y down, origin at the page's top-left) as PDF path operators (pt, y up,
  * origin at the page's bottom-left). Arcs become cubic Béziers of at most 90° each; like a canvas path,
  * an arc that does not start at the current point is joined to it with a line.
  */

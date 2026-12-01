@@ -34,7 +34,7 @@ export async function renderDesignBrief(
   const chrome = readChromeColors();
   const style = {
     ink,
-    guides: { trim: chrome.guide, safe: chrome.safe, seam: chrome.seam, crease: chrome.crease },
+    guides: { product: chrome.product, area: chrome.area },
   };
   const previewImage = await decode(preview);
   const arts = new Map<string, HTMLCanvasElement>();

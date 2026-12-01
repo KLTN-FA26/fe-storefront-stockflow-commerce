@@ -30,11 +30,8 @@ const photo = { name: "photo" } as unknown as CanvasImageSource;
 
 /** Distinct fake strings: the executor owns no colours, the studio supplies them from CSS. */
 const chrome: RenderEnv["chrome"] = {
-  guide: "chrome-guide",
-  safe: "chrome-safe",
-  bleed: "chrome-bleed",
-  seam: "chrome-seam",
-  crease: "chrome-crease",
+  product: "chrome-product",
+  area: "chrome-area",
   shade: "chrome-shade",
   placeholder: "chrome-placeholder",
 };
@@ -141,11 +138,11 @@ describe("execute: base transform, structure and paths", () => {
     expect(names.at(-2)).toBe("restore");
   });
 
-  it("draws guides over the shaded outside of the trim without throwing", () => {
+  it("draws guides over the shaded outside of the print area without throwing", () => {
     const rec = recordingCtx();
     const guides = [
-      { kind: "trim" as const, path: sq(2, 2, 6) },
-      { kind: "seam" as const, path: sq(3, 3, 1) },
+      { kind: "product" as const, path: sq(1, 1, 8) },
+      { kind: "area" as const, path: sq(2, 2, 6) },
     ];
     expect(() =>
       execute([{ op: "guides", guides, shadeOutside: sq(2, 2, 6) }], rec.ctx, makeEnv().env),
@@ -157,17 +154,11 @@ describe("execute: base transform, structure and paths", () => {
 
   it("takes every guide and shade colour from the environment", () => {
     const rec = recordingCtx();
-    const kinds = ["bleed", "trim", "safe", "seam", "crease"] as const;
+    const kinds = ["product", "area"] as const;
     const guides = kinds.map((kind) => ({ kind, path: sq(2, 2, 6) }));
     execute([{ op: "guides", guides, shadeOutside: sq(2, 2, 6) }], rec.ctx, makeEnv().env);
     expect(rec.sets.fillStyle).toEqual(["chrome-shade"]);
-    expect(rec.sets.strokeStyle).toEqual([
-      "chrome-bleed",
-      "chrome-guide",
-      "chrome-safe",
-      "chrome-seam",
-      "chrome-crease",
-    ]);
+    expect(rec.sets.strokeStyle).toEqual(["chrome-product", "chrome-area"]);
   });
 
   it("skips the outside shade when there is no outline to shade around", () => {

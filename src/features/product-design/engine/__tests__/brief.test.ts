@@ -85,7 +85,7 @@ describe("buildDesignBrief", () => {
     expect(name?.rotationDeg).toBe(5);
     expect(name?.content).toBe("“Cà Phê Mộc An”");
     expect(name?.font).toMatch(/, đậm, 40 pt$/);
-    expect(body?.background).toBe("Màu trơn #F3E7D3 phủ toàn vùng in, tràn ra lề");
+    expect(body?.background).toBe("Màu trơn #F3E7D3 phủ toàn vùng in");
   });
 
   it("lists every printed colour once, with where it is used (never a hidden element's)", () => {
@@ -163,35 +163,17 @@ describe("briefPages", () => {
   });
 });
 
-describe("a bag's flat sheet in the brief", () => {
-  it("gives the sheet its own page after the overview, its folds named as assumed", () => {
+describe("a bag in the brief", () => {
+  it("has no flat sheet page: the producer lays out the sheet (owner decision 2026-12-01)", () => {
     const result = brief(bagM, emptyDocument(bagM));
-
-    expect(result.sheet).toMatchObject({ trimWidthMm: 780, trimHeightMm: 392, assumed: true });
-    expect(result.dimensions).toContain("mép dán 20 mm, gấp đáy 72 mm (giả định)");
-    expect(briefPages(result).slice(0, 2)).toEqual([{ kind: "overview" }, { kind: "sheet" }]);
-    expect(briefPages(brief(cup12oz, cupDocument())).map((p) => p.kind)).not.toContain("sheet");
-  });
-
-  it("draws each side's art, the die line and the folds, with the sheet's sizes", () => {
-    const result = brief(bagM, emptyDocument(bagM));
-    const pages = briefPages(result);
-    const rec = recordingCtx({ glyphWidth: (text) => text.length * 5 });
-    const style = {
-      ink: "ink",
-      guides: { trim: "trim-c", safe: "safe-c", seam: "seam-c", crease: "crease-c" },
-    };
-    const art = {} as CanvasImageSource;
-    drawBriefPage(rec.ctx, result, pages, 1, 4, style, { art: () => art });
-
-    const texts = rec.calls.filter(([m]) => m === "fillText").map(([, t]) => String(t));
-    expect(texts).toContain("Tấm trải phẳng (file in)");
-    expect(texts).toContain("Tấm trải phẳng 780 × 392 mm");
-    expect(texts).toEqual(
-      expect.arrayContaining(["Mặt trước", "Hông phải", "Mặt sau", "Hông trái"]),
-    );
-    expect(rec.calls.filter(([m]) => m === "drawImage")).toHaveLength(4);
-    expect(rec.sets.strokeStyle).toEqual(expect.arrayContaining(["trim-c", "crease-c"]));
+    expect(result.dimensions).toBe("Rộng 260 · hông 120 · cao 320 mm; gấp miệng 40 mm");
+    expect(briefPages(result).map((p) => p.kind)).not.toContain("sheet");
+    expect(result.areas.map((a) => a.areaMm)).toEqual([
+      { width: 260, height: 280 },
+      { width: 260, height: 280 },
+      { width: 120, height: 280 },
+      { width: 120, height: 280 },
+    ]);
   });
 });
 
@@ -202,7 +184,7 @@ describe("drawBriefPage", () => {
     const rec = recordingCtx({ glyphWidth: (text) => text.length * 5 });
     const style = {
       ink: "ink",
-      guides: { trim: "trim-c", safe: "safe-c", seam: "seam-c", crease: "crease-c" },
+      guides: { product: "product-c", area: "area-c" },
     };
     pages.forEach((_, i) =>
       drawBriefPage(rec.ctx, result, pages, i, 4, style, { art: () => undefined }),
@@ -211,7 +193,7 @@ describe("drawBriefPage", () => {
     expect(texts).toContain(`Trang 1/${pages.length}`);
     expect(texts.join(" ")).toContain("Cách miệng ly 55 mm;");
     expect(texts.join(" ")).toContain("40 mm về trái so với giữa mặt trước");
-    expect(rec.sets.strokeStyle).toEqual(expect.arrayContaining(["trim-c", "safe-c", "seam-c"]));
+    expect(rec.sets.strokeStyle).toEqual(expect.arrayContaining(["product-c", "area-c"]));
     expect(rec.sets.fillStyle).toContain("#5B3A1E");
   });
 });

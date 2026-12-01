@@ -20,7 +20,7 @@ import { useElementSize, useSurfacePaint } from "./use-surface-paint";
 const STAGE_GUTTER_PX = 24;
 const ZOOM_STEP = 1.25;
 
-/** CSS px per mm that fits the whole bleed box in `box` with the gutter around it. */
+/** CSS px per mm that fits the product body in `box` with the gutter around it. */
 function fitScale(box: { width: number; height: number }, bounds: RectMm) {
   const room = (length: number) => Math.max(length - 2 * STAGE_GUTTER_PX, 0);
   return Math.min(room(box.width) / bounds.width, room(box.height) / bounds.height);
@@ -28,8 +28,8 @@ function fitScale(box: { width: number; height: number }, bounds: RectMm) {
 
 /**
  * The 2D editor view of the active print area: its dieline at `fitScale × zoom` (the canvas bitmap
- * at device resolution, within the edge and area caps of `stagePxPerMm`), with the bleed, trim,
- * safe, seam and crease guides, the selection overlay and the zoom controls. The stage takes the
+ * at device resolution, within the edge and area caps of `stagePxPerMm`), with the product and
+ * print-area guides, the selection overlay and the zoom controls. The stage takes the
  * studio's keyboard shortcuts while focus is inside it; its view is focusable for that. On a touch
  * screen one finger is the tool's and two fingers pinch to zoom and pan (`useStagePinch`), so the
  * view takes no touch scrolling of its own.

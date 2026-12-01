@@ -56,12 +56,13 @@ describe("compose", () => {
     ]);
   });
 
-  it("clips and fills the background over the bleed outline", () => {
+  it("clips the print to the print area, the editor to the product's outline, and fills the background", () => {
     const ops = base("print");
-    expect(opOf(ops, "clip")!.path).toEqual(cupBody.outline("bleed"));
+    expect(opOf(ops, "clip")!.path).toEqual(cupBody.outline());
+    expect(opOf(base("editor"), "clip")!.path).toEqual(cupBody.productOutline());
     expect(opOf(ops, "fill")).toEqual({
       op: "fill",
-      path: cupBody.outline("bleed"),
+      path: cupBody.productOutline(),
       color: "#FFFFFF",
     });
   });
@@ -118,7 +119,7 @@ describe("compose", () => {
     expect(opOf(ops, "guides")).toEqual({
       op: "guides",
       guides: cupBody.guides(),
-      shadeOutside: cupBody.outline("trim"),
+      shadeOutside: cupBody.outline(),
     });
   });
 
@@ -145,7 +146,7 @@ describe("compose", () => {
       ]);
       expect(opOf(ops, "multiply")).toEqual({
         op: "multiply",
-        path: cupBody.outline("bleed"),
+        path: cupBody.outline(),
         color: KRAFT_INK_TINT,
       });
     }
@@ -273,10 +274,10 @@ describe("compose", () => {
         const ops = composed(el);
         expect(ops.some((o) => o.op === "image")).toBe(false);
         const { sheetRadiiMm, ...op } = opOf(ops, "warpedImage")!;
-        // The radii the bleed spans about the apex: what of the element the sheet can show.
+        // The radii the whole wall spans about the apex: what of the element the sheet can show.
         const sector = cupSector(cup12oz.model as CupModel);
-        expect(sheetRadiiMm[0]).toBeCloseTo(sector.trimInnerMm - cupBody.bleedMm, 9);
-        expect(sheetRadiiMm[1]).toBeCloseTo(sector.trimOuterMm + cupBody.bleedMm, 9);
+        expect(sheetRadiiMm[0]).toBeCloseTo(sector.innerRadiusMm, 9);
+        expect(sheetRadiiMm[1]).toBeCloseTo(sector.outerRadiusMm, 9);
         expect(op).toEqual({
           op: "warpedImage",
           id: "w",

@@ -216,11 +216,8 @@ describe("print layers", () => {
     const env: RenderEnv = {
       pxPerMm: 1,
       chrome: {
-        guide: "#000000",
-        safe: "#000000",
-        bleed: "#000000",
-        seam: "#000000",
-        crease: "#000000",
+        product: "chrome-product",
+        area: "chrome-area",
         shade: "#000000",
         placeholder: "#000000",
       },

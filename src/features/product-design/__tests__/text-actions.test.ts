@@ -95,7 +95,7 @@ function setup(template: CustomizationTemplate = cup12oz, fonts: FontRegistry = 
       .getState()
       .document.surfaces[code]!.elements.filter((el): el is TextElement => el.type === "text");
   const insideSafe = (el: TextElement) =>
-    elementOutline(el, surface, sizer(el)).every((p) => surface.contains(p, "safe"));
+    elementOutline(el, surface, sizer(el)).every((p) => surface.contains(p));
   return { services, editor, surface, texts, insideSafe, announce, code };
 }
 

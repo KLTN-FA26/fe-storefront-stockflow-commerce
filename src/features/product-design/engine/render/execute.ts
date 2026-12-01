@@ -52,12 +52,11 @@ export type Ctx2D = Pick<
  * owns no colour of its own. `guide` is the trim line.
  */
 export type ChromeColors = {
-  guide: string;
-  safe: string;
-  bleed: string;
-  seam: string;
-  crease: string;
-  /** Veil over everything outside the trim. */
+  /** The product's outline (gray). */
+  product: string;
+  /** The print area's outline (red). */
+  area: string;
+  /** Veil over everything outside the print area. */
   shade: string;
   /** Fill of an image that is not decoded yet. */
   placeholder: string;

@@ -40,9 +40,7 @@ function insideSafe(surface: PrintSurface, widthMm: number, heightMm: number, sc
     placement: { u, v, rotationDeg: 0, scale },
   });
   const box = { x: -widthMm / 2, y: -heightMm / 2, width: widthMm, height: heightMm };
-  return alongEdges(elementOutline(element, surface, box)).every((p) =>
-    surface.contains(p, "safe"),
-  );
+  return alongEdges(elementOutline(element, surface, box)).every((p) => surface.contains(p));
 }
 
 /** Places `asset` on the template's first print area and returns what was added. */
@@ -65,22 +63,20 @@ function placed(template: CustomizationTemplate, asset_: DesignAsset) {
 }
 
 describe("safeBox", () => {
-  it("is the safe area of a flat face: 5 mm in from every edge", () => {
+  it("is the whole print area of a flat face: no safe margin (owner decision 2026-12-01)", () => {
     const { u, v, width, height } = safeBox(bagFront); // the edges are found by bisection
     expect([u, v]).toEqual([130, 140]);
-    expect(width).toBeCloseTo(250, 6);
-    expect(height).toBeCloseTo(270, 6);
+    expect(width).toBeCloseTo(260, 6);
+    expect(height).toBeCloseTo(280, 6);
   });
 
-  it("is centred on the band of a cup, short of the seam flap", () => {
+  it("is the whole band of a cup, round to its end: no glue flap", () => {
     const { u, v, width, height } = safeBox(cupBody);
     const [u0, u1] = cupBody.uRange;
     expect(u).toBeGreaterThan(u0);
     expect(u).toBeLessThan(u1);
-    expect(width).toBeGreaterThan(200);
-    expect(width).toBeLessThan(u1 - u0);
-    expect(height).toBeGreaterThan(80);
-    expect(height).toBeLessThan(cupBody.vRange[1] - cupBody.vRange[0]);
+    expect(width).toBeCloseTo(u1 - u0, 6);
+    expect(height).toBeCloseTo(cupBody.vRange[1] - cupBody.vRange[0], 6);
     expect(v).toBeCloseTo((cupBody.vRange[0] + cupBody.vRange[1]) / 2, 0);
   });
 });
@@ -88,13 +84,13 @@ describe("safeBox", () => {
 describe("svgRasterWidthPx", () => {
   it("is 2000 px unless 300 DPI over 60 % of the safe width needs more", () => {
     expect(svgRasterWidthPx(cupBody)).toBe(2000);
-    expect(svgRasterWidthPx(bagFront)).toBe(2000); // 0.6 × 250 mm = 1772 px
+    expect(svgRasterWidthPx(bagFront)).toBe(2000); // 0.6 × 260 mm = 1843 px
     const wide = createSurfaces({
       ...bagM,
       printAreas: bagM.printAreas.map((area) => ({ ...area, widthMm: 400 })),
     }).byCode.FRONT!;
-    // 0.6 × 390 mm at 300 DPI
-    expect(svgRasterWidthPx(wide)).toBe(Math.ceil(((0.6 * 390) / 25.4) * 300));
+    // 0.6 × 400 mm at 300 DPI
+    expect(svgRasterWidthPx(wide)).toBe(Math.ceil(((0.6 * 400) / 25.4) * 300));
   });
 });
 
@@ -106,12 +102,12 @@ describe("fitPlacement", () => {
       bagFront,
     );
     expect(wide).toMatchObject({ u: 130, v: 140, rotationDeg: 0 });
-    expect(wide.scale).toBeCloseTo(2.5, 6); // 250 mm wide is the tighter side
+    expect(wide.scale).toBeCloseTo(2.6, 6); // 260 mm wide is the tighter side
     const tall = fitPlacement(
-      imageEl("b", { widthMm: 40, heightMm: 270, placement: turned }),
+      imageEl("b", { widthMm: 40, heightMm: 280, placement: turned }),
       bagFront,
     );
-    expect(tall.scale).toBeCloseTo(1, 6); // 270 mm tall is
+    expect(tall.scale).toBeCloseTo(1, 6); // 280 mm tall is
   });
 
   it("keeps the outline inside a cup's safe sector, as large as it can", () => {
@@ -171,34 +167,39 @@ describe("placeImage", () => {
     ["3:1", 3000, 1000],
   ])("keeps a %s image wholly inside the cup's safe area", (_ratio, widthPx, heightPx) => {
     const { element, surface, outline } = placed(cup12oz, asset(widthPx!, heightPx!));
-    expect(outline().every((point) => surface.contains(point, "safe"))).toBe(true);
+    expect(outline().every((point) => surface.contains(point))).toBe(true);
     expect(element.placement).toMatchObject({ rotationDeg: 0, scale: 1 }); // the DPI stays the frame's own
     expect(element.widthMm / element.heightMm).toBeCloseTo(widthPx! / heightPx!, 9);
   });
 
   it("makes the frame as large as the safe area lets it, up to 60 % of the safe width", () => {
     const { width, height } = safeBox(cupBody);
+    // 3:2 and wider reach 60 % of the width before the band's height.
     for (const [widthPx, heightPx] of [
       [1000, 1000],
       [1200, 900],
-      [1500, 1000],
       [500, 1000],
     ] as const) {
       // Bent along the body, the frame follows the sector, so it may reach the full safe height...
       const { element, outline } = placed(cup12oz, asset(widthPx, heightPx));
       expect(element.heightMm).toBeLessThanOrEqual(height + 1e-9);
-      expect(outline(1.02).some((point) => !cupBody.contains(point, "safe"))).toBe(true); // ...and no further
+      expect(outline(1.02).some((point) => !cupBody.contains(point))).toBe(true); // ...and no further
     }
-    const wide = placed(cup12oz, asset(3000, 1000)).element; // fits as it is: the 60 % rule
-    expect(wide.widthMm).toBeCloseTo(0.6 * width, 6);
+    for (const [widthPx, heightPx] of [
+      [1500, 1000],
+      [3000, 1000],
+    ] as const) {
+      const wide = placed(cup12oz, asset(widthPx, heightPx)).element; // fits as it is: the 60 % rule
+      expect(wide.widthMm).toBeCloseTo(0.6 * width, 6);
+    }
   });
 
   it("keeps the 60 % / safe-height rule on a flat face, where the safe area is a rectangle", () => {
     const tall = placed(bagM, asset(500, 1000)).element;
-    expect(tall.heightMm).toBeCloseTo(270, 6); // the safe height
-    expect(tall.widthMm).toBeCloseTo(135, 6);
+    expect(tall.heightMm).toBeCloseTo(280, 6); // the area's height
+    expect(tall.widthMm).toBeCloseTo(140, 6);
     const wide = placed(bagM, asset(3000, 1000)).element;
-    expect(wide.widthMm).toBeCloseTo(150, 6); // 60 % of the 250 mm safe width
+    expect(wide.widthMm).toBeCloseTo(156, 6); // 60 % of the 260 mm area width
   });
 
   it("bends a new image along the cup body and keeps it rigid on a flat face", () => {

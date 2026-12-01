@@ -1,13 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import {
+  areaFramedSet,
   compose,
-  drawSlug,
   ImageCache,
   printBands,
   relativeLuminance,
   renderSurface,
-  SLUG_HEIGHT_MM,
   surfacePx,
   type DesignDocument,
   type Hex,
@@ -18,7 +17,6 @@ import {
   type VectorPage,
 } from "../../engine";
 import {
-  canvasOf,
   describeImageLoadFailure,
   EXPORT_MESSAGES as MESSAGES,
   ExportError,
@@ -26,7 +24,7 @@ import {
 } from "./export-canvas";
 import { renderDesignBrief } from "./brief-render";
 import { exportPreview, type PreviewDeps } from "./preview-export";
-import { printVectorArt, rasterSheetArt, type SheetPlacement } from "./print-vector";
+import { printVectorArt } from "./print-vector";
 import { createLayer, materialOf, readChromeColors } from "./studio-paint";
 import { downloadAsset } from "./use-asset-images";
 
@@ -45,8 +43,8 @@ export type ExportRenderer = {
    */
   preview(size: number, signal?: AbortSignal): Promise<Uint8Array>;
   /**
-   * One print area over its bleed box at `pxPerMm`, with every image at full resolution: its
-   * bands, top to bottom (one, unless the page is more than a canvas may hold).
+   * One print area over its own box at `pxPerMm` (the design file's page), with every image at full
+   * resolution: its bands, top to bottom (one, unless the page is more than a canvas may hold).
    */
   printSurface(
     code: PrintAreaCode,
@@ -61,21 +59,7 @@ export type ExportRenderer = {
     code: PrintAreaCode,
     document: DesignDocument,
     pxPerMm: number,
-    options?: { underlay?: boolean },
   ): Promise<VectorPage | null>;
-  /**
-   * One print area laid onto a page it shares (a bag's side on its flat sheet, `placement`): as
-   * vectors, each element on its own layer named after the side, or as its raster where it cannot
-   * be drawn as vectors. Always in the shared page's coordinates.
-   */
-  printSheetFace(
-    code: PrintAreaCode,
-    document: DesignDocument,
-    pxPerMm: number,
-    placement: SheetPlacement,
-  ): Promise<VectorPage>;
-  /** The print file's slug under a page `widthMm` wide: `lines` on a transparent strip. */
-  printSlug(lines: readonly string[], widthMm: number, pxPerMm: number): Promise<Uint8Array>;
   /** The design brief's pages (the TECHNICAL_SPEC file), A4 landscape, with the 3D `preview` on its overview. */
   designBrief(brief: DesignBrief, preview: Uint8Array): Promise<Uint8Array[]>;
   /** Lets go of what the print surfaces loaded (the full-resolution images and their layers). */
@@ -112,7 +96,9 @@ function paperInk(): string {
 
 /** The studio's export renderer over real canvases. */
 export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
-  const { surfaces, template } = deps;
+  const { template } = deps;
+  // The design file is drawn on each print area's own box, not the product's (BE `PrintFileGeometry`).
+  const surfaces = areaFramedSet(deps.surfaces);
   // The print's own images and layers, never the screen proxies: a surface's images are pinned while
   // it is drawn so a big one loaded after them cannot evict them.
   let drawing = new Set<string>();
@@ -208,45 +194,12 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
       }
     },
 
-    async printVector(code, doc, pxPerMm, options) {
+    async printVector(code, doc, pxPerMm) {
       const { surface, content, ops, env } = await prepare(code, doc, pxPerMm);
       try {
-        return await printVectorArt(ops, surface, content, env, deps.fonts, options);
+        return await printVectorArt(ops, surface, content, env, deps.fonts);
       } finally {
         letGo();
-      }
-    },
-
-    async printSheetFace(code, doc, pxPerMm, placement) {
-      const { surface, content, ops, env } = await prepare(code, doc, pxPerMm);
-      try {
-        const vector = await printVectorArt(ops, surface, content, env, deps.fonts, { placement });
-        if (vector) return vector;
-        const { width, height } = surfacePx(surface.flatBounds, pxPerMm);
-        const canvas = canvasOf(width, height);
-        if (!canvas.getContext("2d")) throw new ExportError(MESSAGES.canvas);
-        try {
-          renderSurface(canvas, ops, env, surface.flatBounds, { y0Px: 0, heightPx: height });
-          return await rasterSheetArt(canvas, surface, pxPerMm, placement);
-        } finally {
-          canvas.width = 0;
-          canvas.height = 0;
-        }
-      } finally {
-        letGo();
-      }
-    },
-
-    async printSlug(lines, widthMm, pxPerMm) {
-      const canvas = canvasOf(Math.round(widthMm * pxPerMm), Math.round(SLUG_HEIGHT_MM * pxPerMm));
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new ExportError(MESSAGES.canvas);
-      drawSlug(ctx, lines, widthMm, pxPerMm, { ink: paperInk() });
-      try {
-        return await pngOf(canvas);
-      } finally {
-        canvas.width = 0;
-        canvas.height = 0;
       }
     },
 
