@@ -96,9 +96,6 @@ export function registerProjectRoutes(route: Route): void {
   route("POST", "/design-projects/:id/designs", async (s, config) =>
     thenProject(s, id(config), await s.addToProject(id(config), bodyOf(config))),
   );
-  route("DELETE", "/design-projects/:id/designs/:designId", async (s, config) =>
-    thenProject(s, id(config), await s.removeFromProject(id(config), param(config, "designId"))),
-  );
   route("GET", "/design-projects/:id/history", async (s, config) => {
     const result = await s.projectHistory(id(config));
     return succeeded(result)

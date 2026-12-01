@@ -25,7 +25,7 @@ const REASONS = {
   full: `Dự án đã đủ ${PROJECT_DESIGN_LIMIT} bản`,
   pending: "Còn bản đang chờ duyệt",
   tooSmall: `Cần ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt`,
-  designPending: "Bản đang chờ duyệt, chưa thể gỡ",
+  designPending: "Bản đang chờ duyệt, chưa thể chuyển dự án",
 } as const;
 
 /**
@@ -55,10 +55,11 @@ export function projectActions(
 }
 
 /**
- * docs 12 BR-17: a design under review cannot leave its project. A closed project keeps its
- * designs (BR-22; the mock and the server refuse with DESIGN_PROJECT_ARCHIVED).
+ * docs 12 BR-17, BR-23.4: a design under review cannot move to another project. A closed project
+ * keeps its designs (BR-22; the mock and the server refuse with DESIGN_PROJECT_ARCHIVED). One named
+ * by an open quote request is refused by the server only (the list does not say it).
  */
-export function canRemoveFromProject(design: Pick<Design, "status" | "project">): Gate {
+export function canMoveFromProject(design: Pick<Design, "status" | "project">): Gate {
   if (design.project?.status === "ARCHIVED") return refuse(REASONS.closed);
   return design.status === "PENDING_REVIEW" ? refuse(REASONS.designPending) : ALLOWED;
 }

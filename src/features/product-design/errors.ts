@@ -38,7 +38,9 @@ const BE_MESSAGE_BY_CODE: Record<string, string> = {
   DESIGN_PROJECT_ARCHIVED: "Dự án đã đóng.",
   DESIGN_PROJECT_HAS_PENDING: "Còn bản đang chờ duyệt, chưa thể đóng dự án.",
   DESIGN_IN_ANOTHER_PROJECT: "Thiết kế này đã thuộc một dự án khác.",
-  DESIGN_PENDING_IN_PROJECT: "Bản đang chờ duyệt, chưa thể gỡ khỏi dự án.",
+  DESIGN_PENDING_IN_PROJECT: "Bản đang chờ duyệt, chưa thể chuyển sang dự án khác.",
+  DESIGN_IN_OPEN_QUOTE_REQUEST:
+    "Bản đang nằm trong một yêu cầu báo giá chưa được trả lời, chưa thể chuyển sang dự án khác.",
   DESIGN_PROJECT_LIBRARY_FULL: `Thư viện đã đủ số lượng cho phép (${LIBRARY_LIMIT} ảnh, ${LIBRARY_LIMIT} mẫu chữ).`,
   DESIGN_CLONE_TARGET_INVALID: "Không nhân bản được sang quy cách này. Hãy chọn quy cách khác.",
   DESIGN_BATCH_PREFLIGHT_FAILED: "Có bản chưa đạt kiểm tra nên chưa bản nào được gửi.",

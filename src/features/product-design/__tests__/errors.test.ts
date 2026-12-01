@@ -59,7 +59,7 @@ describe("describeDesignError", () => {
     ["DESIGN_PROJECT_ARCHIVED", 409, "Dự án đã đóng."],
     ["DESIGN_PROJECT_HAS_PENDING", 409, "Còn bản đang chờ duyệt, chưa thể đóng dự án."],
     ["DESIGN_IN_ANOTHER_PROJECT", 409, "Thiết kế này đã thuộc một dự án khác."],
-    ["DESIGN_PENDING_IN_PROJECT", 409, "Bản đang chờ duyệt, chưa thể gỡ khỏi dự án."],
+    ["DESIGN_PENDING_IN_PROJECT", 409, "Bản đang chờ duyệt, chưa thể chuyển sang dự án khác."],
     ["DESIGN_PROJECT_LIBRARY_FULL", 409, "Thư viện đã đủ số lượng cho phép (30 ảnh, 30 mẫu chữ)."],
     [
       "DESIGN_CLONE_TARGET_INVALID",

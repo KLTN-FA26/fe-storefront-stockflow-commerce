@@ -21,7 +21,6 @@ export {
   listProjects,
   openReviewRound,
   recordSetPreflightFailure,
-  removeDesignFromProject,
   updateProject,
 } from "./api-projects";
 export {

@@ -17,7 +17,6 @@ import {
   listProjectLibrary,
   listProjects,
   placeFromLibrary,
-  removeDesignFromProject,
   saveImageToLibrary,
   saveTextStyle,
   updateProject,
@@ -70,7 +69,11 @@ describe("the project mock, read through the feature's API layer", () => {
     const renamed = await updateProject(created.id, { name: "Bộ ly mới", version: detail.version });
     expect(renamed.version).toBe(detail.version + 1);
 
-    const left = await removeDesignFromProject(created.id, returned);
+    // Moved to another project (BR-23.4): the BE answers the project it joined, and it left this one.
+    const other = await createProject({ name: "Bộ ly khác" });
+    const moved = await addDesignToProject(other.id, returned);
+    expect(moved.designs.map((d) => d.id)).toEqual([returned]);
+    const left = await getProject(created.id);
     expect(left.designs.map((d) => d.id)).toEqual([draft]);
 
     const closed = await archiveProject(created.id, { version: renamed.version });

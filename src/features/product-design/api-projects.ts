@@ -98,22 +98,14 @@ export async function archiveProject(
 
 /**
  * POST /design-projects/{id}/designs `{ designId }` — puts an existing design in the project (docs
- * 12 BR-17). The BE answers the project (F-31); 409 `DESIGN_IN_ANOTHER_PROJECT`,
- * `DESIGN_PROJECT_FULL`, `DESIGN_PROJECT_ARCHIVED`, and an archived design is a 404.
+ * 12 BR-17), or moves it here from another of the customer's open projects (BR-23.4: a design is
+ * never left without a project, so moving is how it changes project). The BE answers the project
+ * (F-31); 409 `DESIGN_PROJECT_FULL`, `DESIGN_PROJECT_ARCHIVED` (this project, or the one it leaves),
+ * `DESIGN_PENDING_IN_PROJECT` (under review), `DESIGN_IN_OPEN_QUOTE_REQUEST` (named by an open quote
+ * request of the project it leaves), and an archived design is a 404.
  */
 export async function addDesignToProject(id: string, designId: string): Promise<DesignProject> {
   const { data } = await api.post<unknown>(projectPath(id, "/designs"), { designId });
-  return toProject(projectDtoSchema.parse(data));
-}
-
-/** DELETE /design-projects/{id}/designs/{designId} — answers the project (F-31); 409 `DESIGN_PENDING_IN_PROJECT` while under review. */
-export async function removeDesignFromProject(
-  id: string,
-  designId: string,
-): Promise<DesignProject> {
-  const { data } = await api.delete<unknown>(
-    projectPath(id, `/designs/${encodeURIComponent(designId)}`),
-  );
   return toProject(projectDtoSchema.parse(data));
 }
 

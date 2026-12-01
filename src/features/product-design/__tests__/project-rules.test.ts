@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  canRemoveFromProject,
+  canMoveFromProject,
   projectActions,
   projectStage,
   PROJECT_DESIGN_LIMIT,
@@ -70,26 +70,26 @@ describe("projectActions", () => {
   });
 });
 
-describe("canRemoveFromProject", () => {
+describe("canMoveFromProject", () => {
   it("allows a DRAFT or APPROVED design", () => {
-    expect(canRemoveFromProject(design({ status: "DRAFT" }))).toEqual({ allowed: true });
-    expect(canRemoveFromProject(design({ status: "APPROVED" })).allowed).toBe(true);
+    expect(canMoveFromProject(design({ status: "DRAFT" }))).toEqual({ allowed: true });
+    expect(canMoveFromProject(design({ status: "APPROVED" })).allowed).toBe(true);
   });
 
   it("refuses any design of a closed project, as the server does", () => {
     const closed = { id: design().id, name: "B", status: "ARCHIVED" as const };
-    expect(canRemoveFromProject(design({ status: "DRAFT", project: closed }))).toEqual({
+    expect(canMoveFromProject(design({ status: "DRAFT", project: closed }))).toEqual({
       allowed: false,
       reason: "Dự án đã đóng",
     });
     const open = { ...closed, status: "ACTIVE" as const };
-    expect(canRemoveFromProject(design({ status: "DRAFT", project: open })).allowed).toBe(true);
+    expect(canMoveFromProject(design({ status: "DRAFT", project: open })).allowed).toBe(true);
   });
 
   it("refuses a design under review, with the reason", () => {
-    expect(canRemoveFromProject(design({ status: "PENDING_REVIEW" }))).toEqual({
+    expect(canMoveFromProject(design({ status: "PENDING_REVIEW" }))).toEqual({
       allowed: false,
-      reason: "Bản đang chờ duyệt, chưa thể gỡ",
+      reason: "Bản đang chờ duyệt, chưa thể chuyển dự án",
     });
   });
 });
