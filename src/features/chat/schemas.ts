@@ -196,12 +196,10 @@ export const sendTextInputSchema = z.object({
   clientMessageId: clientMessageIdSchema,
 });
 
-/** C10 ACCEPT: cartons per quote LINE id (`payload.lines[].id`); lines not named keep the proposal. */
 /**
- * The pricing of a quote, read from `GET /quotes/{id}` (BE QuoteResponse) when the QUOTE card's acceptance dialog
- * opens: the card payload (B.7.3) has no MOQ, tiers, tax rate or fees, so without it the dialog could not show
- * the MOQ or a total until the BE refused (WF-02 audit, item 4). Only what the preview needs; the quote page
- * parses the whole response.
+ * What the QUOTE card's acceptance dialog reads from `GET /quotes/{id}` (BE QuoteResponse): the card payload
+ * (B.7.3) has neither whether each line may still be bought, nor the design printed on it, nor the delivery
+ * address the fee was priced for. Only what the dialog shows; the quote page parses the whole response.
  */
 export const quotePricingDtoSchema = z.object({
   id,
@@ -210,43 +208,25 @@ export const quotePricingDtoSchema = z.object({
       id,
       lineNo: z.number().int(),
       sku: z.string(),
-      // The design printed on the goods and its preview image, as on the quote page (SF#67): the card payload has
-      // only the SKU, so the acceptance dialog names the line from here.
+      // The design printed on the goods and its preview image, as on the quote page (SF#67).
       designName: z.string().nullish(),
       previewUrl: z.string().nullish(),
-      cartons: z.number().int().nullish(),
       unitsPerCarton: z.number().int().nullish(),
-      moq: z.number().int().nullish(),
-      tiers: z
-        .array(z.object({ minQuantity: z.number().int().positive(), unitPrice: z.number() }))
-        .nullish()
-        .transform((tiers) => tiers ?? []),
-      taxRate: z.number().nullish(),
       // WF-02 FE-1: whether the SKU may still be bought (PURCHASABLE, PRODUCT_DISCONTINUED, …);
-      // null on a legacy line. The card's own payload does not carry it, so the card reads it here.
+      // null on a legacy line.
       purchasability: z.string().nullish(),
     }),
   ),
-  fees: z
-    .array(
-      z.object({
-        amount: z.number().nullish(),
-        tax: z.number().nullish(),
-        taxRate: z.number().nullish(),
-      }),
-    )
-    .nullish()
-    .transform((fees) => fees ?? []),
   // VC-8: the delivery address the offer was priced for; accepting confirms it. Absent on an older quote.
   deliveryAddress: quoteDeliveryAddressDtoSchema.nullish(),
 });
 
+/**
+ * C10 ACCEPT: the quote as proposed. The BE still takes `cartons` per line id, a line left out at its
+ * proposed cartons, and refuses any other quantity (VC-16, QUOTE_ACCEPTANCE_CARTONS_FIXED), so none is sent.
+ */
 export const acceptQuoteInputSchema = z.object({
   version: z.number().int().nonnegative(),
-  cartons: z.record(
-    z.string(),
-    z.number().int("Số thùng phải là số nguyên.").min(1, "Số thùng tối thiểu là 1."),
-  ),
 });
 
 /** C10 REQUEST_CHANGES: the note is required (BE refusal.chat.changesNote). */

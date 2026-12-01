@@ -10,7 +10,7 @@ import { PERM } from "@/lib/auth/permission-codes";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { QuoteDetailScreen } from "../components/quote-detail-screen";
-import { beSentQuote, beTwoLineQuote, cupLineId, quoteId } from "./fixtures";
+import { beSentQuote, beTwoLineQuote, quoteId } from "./fixtures";
 
 const notFound = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -31,21 +31,6 @@ function backend(quote: Record<string, unknown> | (() => Record<string, unknown>
   });
 }
 
-const belowMoq = () =>
-  new ApiError(
-    409,
-    "QUOTE_BELOW_MOQ",
-    "Dòng 2 (NAP-LY-DEMO-90-TRANG): 5 thùng thấp hơn số lượng đặt tối thiểu (MOQ) là 10 thùng.",
-    undefined,
-    "corr-1",
-    { lineNo: 2, sku: "NAP-LY-DEMO-90-TRANG", cartons: 5, moq: 10 },
-  );
-
-const cartonsOf = (lineNo: number) =>
-  screen
-    .getAllByRole("spinbutton", { name: /^Số thùng – dòng \d+ \(/ })
-    .find((input) => input.closest("li")?.getAttribute("data-line-no") === String(lineNo))!;
-
 beforeEach(() => {
   signIn();
   permissions = [PERM.quotesRead, PERM.quotesApprove];
@@ -57,27 +42,37 @@ afterEach(() => {
 });
 
 describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", () => {
-  it("names each carton input by its line and SKU", async () => {
+  it("shows each line's quantity read only: the customer does not choose cartons (VC-16)", async () => {
     backend(beTwoLineQuote);
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    expect(await screen.findByText("60 thùng = 60.000 cái")).toBeInTheDocument();
+    expect(screen.getByText("30 thùng = 60.000 cái")).toBeInTheDocument();
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("spinbutton", { name: "Số thùng – dòng 1 (LY-GIAY-DEMO-12OZ-XANH)" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("spinbutton", { name: "Số thùng – dòng 2 (NAP-LY-DEMO-90-TRANG)" }),
+      screen.getByText(/Số thùng do Sale chốt: bạn chấp nhận đúng số thùng trên báo giá/),
     ).toBeInTheDocument();
   });
 
-  it("announces the live total and says nothing is paid when accepting", async () => {
+  it("gives the BE's total with tax and says nothing is paid when accepting", async () => {
     backend(beSentQuote);
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    const total = (await screen.findByText("Tổng có VAT (tạm tính)")).parentElement!;
-    expect(total).toHaveAttribute("aria-live", "polite");
+    const accept = within(await screen.findByRole("region", { name: "Chấp nhận báo giá" }));
+    expect(accept.getByText("Tổng có VAT").nextElementSibling).toHaveTextContent(/76\.140\.000/);
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(/Tổng có VAT 76\.140\.000/);
     expect(dialog).toHaveTextContent(/Bạn chưa phải thanh toán ở bước này/);
+  });
+
+  it("opens the change request from 'Yêu cầu sửa báo giá' to change a quantity", async () => {
+    backend(beSentQuote);
+    const user = userEvent.setup();
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    await user.click(await screen.findByRole("button", { name: "Yêu cầu sửa báo giá" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/Nội dung cần sửa/)).toBeInTheDocument();
   });
 
   it("puts the validity and the days left in the header of a SENT quote", async () => {
@@ -104,44 +99,24 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
 });
 
 describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
-  it("shows the lines with pieces, MOQ, the tier that applies and the total with tax", async () => {
+  it("shows the lines with pieces, MOQ and the tier the proposal reached", async () => {
     backend(beSentQuote);
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
     const line = (await screen.findByText("LY-GIAY-DEMO-12OZ-XANH", { selector: "span" })).closest(
       "li",
     )!;
-    expect(within(line).getByText("= 60.000 cái")).toBeInTheDocument();
-    expect(within(line).getByText("Số thùng tối thiểu: 20 thùng")).toBeInTheDocument();
+    expect(within(line).getByText("60 thùng = 60.000 cái")).toBeInTheDocument();
+    expect(within(line).getByText("20 thùng")).toBeInTheDocument();
     expect(
       within(line)
         .getByText(/Từ 50 thùng/)
         .closest("li"),
     ).toHaveAttribute("aria-current", "true");
     expect(within(line).getByText(/69\.000\.000/)).toBeInTheDocument();
-    expect(screen.getByText("Tổng có VAT (tạm tính)").nextElementSibling).toHaveTextContent(
-      /76\.140\.000/,
-    );
   });
 
-  it("blocks cartons below the MOQ in the form: no request reaches the BE", async () => {
-    backend(beSentQuote);
-    const post = vi.spyOn(api, "post");
-    const user = userEvent.setup();
-    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-
-    const input = await screen.findByRole("spinbutton", { name: /^Số thùng – dòng \d+ \(/ });
-    await user.clear(input);
-    await user.type(input, "10");
-    await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
-
-    expect(await screen.findByText("Dòng 1: tối thiểu 20 thùng (MOQ).")).toBeInTheDocument();
-    expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(post).not.toHaveBeenCalled();
-  });
-
-  it("sends { version, lines } after confirming, at the cartons chosen", async () => {
+  it("sends { version } after confirming: the quote as proposed, no lines", async () => {
     let current: Record<string, unknown> = beSentQuote;
     backend(() => current);
     const post = vi.spyOn(api, "post").mockImplementation(async () => {
@@ -151,39 +126,32 @@ describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    const input = await screen.findByRole("spinbutton", { name: /^Số thùng – dòng \d+ \(/ });
-    await user.clear(input);
-    await user.type(input, "100");
-    expect(screen.getByText("= 100.000 cái")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
+    await user.click(await screen.findByRole("button", { name: "Chấp nhận báo giá" }));
     await user.click(await screen.findByRole("button", { name: "Chấp nhận" }));
 
     await waitFor(() =>
-      expect(post).toHaveBeenCalledWith(`/quotes/${quoteId}/acceptance`, {
-        version: 3,
-        lines: [{ lineId: cupLineId, cartons: 100 }],
-      }),
+      expect(post).toHaveBeenCalledWith(`/quotes/${quoteId}/acceptance`, { version: 3 }),
     );
     expect(await screen.findByText("Đã chấp nhận")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Chấp nhận báo giá" })).not.toBeInTheDocument();
   });
 
-  it("shows the BE's QUOTE_BELOW_MOQ message and marks line details.lineNo", async () => {
-    backend(beTwoLineQuote);
-    vi.spyOn(api, "post").mockRejectedValue(belowMoq());
+  it("says QUOTE_ACCEPTANCE_CARTONS_FIXED in the FE's words (VC-16)", async () => {
+    backend(beSentQuote);
+    vi.spyOn(api, "post").mockRejectedValue(
+      new ApiError(409, "QUOTE_ACCEPTANCE_CARTONS_FIXED", "The quantities are set by Sales"),
+    );
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    await screen.findAllByRole("spinbutton", { name: /^Số thùng – dòng \d+ \(/ });
-    await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
+    await user.click(await screen.findByRole("button", { name: "Chấp nhận báo giá" }));
     await user.click(await screen.findByRole("button", { name: "Chấp nhận" }));
 
     expect(
-      await screen.findByText(/Dòng 2 \(NAP-LY-DEMO-90-TRANG\): 5 thùng thấp hơn/),
+      await screen.findByText(
+        "Số lượng do Sale chốt: chấp nhận đúng báo giá đã gửi, hoặc yêu cầu Sale sửa báo giá.",
+      ),
     ).toBeInTheDocument();
-    expect(cartonsOf(2).closest("li")).toHaveAttribute("data-refused", "true");
-    expect(cartonsOf(2)).toHaveAttribute("aria-invalid", "true");
-    expect(cartonsOf(1).closest("li")).not.toHaveAttribute("data-refused");
   });
 
   it("on OPTIMISTIC_LOCK re-reads the quote and never sends the answer again", async () => {
@@ -205,7 +173,7 @@ describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
       </>,
     );
 
-    await screen.findByRole("spinbutton", { name: /^Số thùng – dòng \d+ \(/ });
+    await screen.findByRole("button", { name: "Chấp nhận báo giá" });
     const reads = () => get.mock.calls.filter(([url]) => url === `/quotes/${quoteId}`).length;
     const before = reads();
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
@@ -245,7 +213,7 @@ describe("QuoteDetailScreen — read only (TC-F03-03)", () => {
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    await screen.findByRole("spinbutton", { name: /^Số thùng – dòng \d+ \(/ });
+    await screen.findByRole("button", { name: "Chấp nhận báo giá" });
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     await user.click(await screen.findByRole("button", { name: "Chấp nhận" }));
 
@@ -329,7 +297,6 @@ describe("QuoteDetailScreen — a line that can no longer be bought (WF-02 FE-1)
     expect(await screen.findByText(NOTICE)).toBeInTheDocument();
     expect(screen.getByText("Đã ngừng bán")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Chấp nhận báo giá" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Yêu cầu sửa" }));
     const dialog = await screen.findByRole("dialog");
@@ -502,7 +469,7 @@ describe("QuoteDetailScreen — a quote Sale is revising (PR #388)", () => {
       </>,
     );
 
-    await screen.findByRole("spinbutton", { name: /^Số thùng – dòng \d+ \(/ });
+    await screen.findByRole("button", { name: "Chấp nhận báo giá" });
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     await user.click(await screen.findByRole("button", { name: "Chấp nhận" }));
 
@@ -524,7 +491,7 @@ describe("QuoteDetailScreen — a quote Sale is revising (PR #388)", () => {
       </>,
     );
 
-    await screen.findByRole("spinbutton", { name: /^Số thùng – dòng \d+ \(/ });
+    await screen.findByRole("button", { name: "Chấp nhận báo giá" });
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     await user.click(await screen.findByRole("button", { name: "Chấp nhận" }));
 

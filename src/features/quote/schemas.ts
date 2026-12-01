@@ -192,16 +192,14 @@ export const quotePageDtoSchema = pageResponseSchema(quoteRowDtoSchema);
 // ── Input — POST /quotes/{id}/acceptance and /change-request (BE QuoteRequests) ──
 
 export const QUOTE_FEEDBACK_MAX = 2000;
-/** BE QuoteRequests.Acceptance: at most 50 lines. */
-export const QUOTE_LINES_MAX = 50;
 
-/** `{ version, lines: [{ lineId, cartons ≥ 1 }] }`; a line left out keeps its proposed cartons. */
+/**
+ * `{ version }`: the BE takes `lines` as optional and a line left out at the proposed cartons, which is
+ * all the customer may accept (VC-16), so none is sent.
+ */
 export const quoteAcceptanceInputSchema = z.object({
   quoteId: quoteIdSchema,
   version: z.number().int().nonnegative(),
-  lines: z
-    .array(z.object({ lineId: beId(), cartons: z.number().int().min(1) }))
-    .max(QUOTE_LINES_MAX),
 });
 
 /** `{ version, feedback }`: feedback 1–2000 characters once trimmed (BE Quote.requestChanges). */
@@ -219,51 +217,3 @@ export const quoteFeedbackFormSchema = z.object({
     .min(1, "Hãy ghi rõ bạn muốn sửa gì trong báo giá.")
     .max(QUOTE_FEEDBACK_MAX, `Tối đa ${QUOTE_FEEDBACK_MAX} ký tự.`),
 });
-
-/** What the acceptance form needs to know of a line to check it before the BE does. */
-export interface AcceptableLine {
-  lineId: string;
-  lineNo: number;
-  sku: string;
-  moq: number | null;
-}
-
-/**
- * The acceptance form (14 §4.1 step 4, BR-07): whole cartons, at least 1, and — per SKU, summed
- * over every line of it, as the BE picks tiers and checks the MOQ (Quote.accept) — not below the
- * line's MOQ. Built per quote because the MOQ comes with the data. The BE checks again.
- */
-export function quoteAcceptanceFormSchema(lines: readonly AcceptableLine[]) {
-  return z
-    .object({
-      lines: z.array(
-        z.object({
-          lineId: beId(),
-          cartons: z
-            .number({ error: "Nhập số thùng." })
-            .int("Số thùng phải là số nguyên.")
-            .min(1, "Ít nhất 1 thùng.")
-            .max(1_000_000, "Số thùng quá lớn."),
-        }),
-      ),
-    })
-    .superRefine((form, ctx) => {
-      const bySku = new Map<string, number>();
-      form.lines.forEach((entry, index) => {
-        const sku = lines[index]?.sku;
-        if (sku) bySku.set(sku, (bySku.get(sku) ?? 0) + (entry.cartons || 0));
-      });
-      form.lines.forEach((entry, index) => {
-        const line = lines[index];
-        if (!line || line.moq == null) return;
-        const total = bySku.get(line.sku) ?? entry.cartons;
-        if (total < line.moq) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["lines", index, "cartons"],
-            message: `Dòng ${line.lineNo}: tối thiểu ${line.moq} thùng (MOQ).`,
-          });
-        }
-      });
-    });
-}

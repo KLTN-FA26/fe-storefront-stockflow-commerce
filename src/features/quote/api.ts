@@ -57,12 +57,12 @@ export async function getQuoteDocument(quoteId: string): Promise<Blob> {
 }
 
 /**
- * POST /quotes/{id}/acceptance `{ version, lines: [{ lineId, cartons }] }` (14 §4.1 step 4). The BE
- * picks each line's tier from the accepted cartons of its SKU and answers the accepted quote.
+ * POST /quotes/{id}/acceptance `{ version }` (14 §4.1 step 4): the quote as Sales proposed it, every
+ * line at its proposed cartons (VC-16); the BE answers the accepted quote.
  */
 export async function acceptQuote(input: QuoteAcceptanceInput): Promise<Quote> {
-  const { quoteId, version, lines } = quoteAcceptanceInputSchema.parse(input);
-  const { data } = await api.post<unknown>(`${path(quoteId)}/acceptance`, { version, lines });
+  const { quoteId, version } = quoteAcceptanceInputSchema.parse(input);
+  const { data } = await api.post<unknown>(`${path(quoteId)}/acceptance`, { version });
   return quoteDtoSchema.parse(data);
 }
 

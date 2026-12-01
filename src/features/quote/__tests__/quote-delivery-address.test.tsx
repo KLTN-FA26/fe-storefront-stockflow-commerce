@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { QuoteAcceptForm } from "../components/quote-accept-form";
+import { QuoteAcceptPanel } from "../components/quote-accept-panel";
 import { QuoteInfoCard } from "../components/quote-summary";
 import { quoteDtoSchema } from "../schemas";
 import { deliveryAddressText, deliveryPlanText } from "../selectors";
@@ -16,7 +16,7 @@ const legacy = () => parse(beSentQuote);
 
 function acceptForm(quote = addressed(), onRequestChanges = vi.fn()) {
   render(
-    <QuoteAcceptForm
+    <QuoteAcceptPanel
       quote={quote}
       pending={false}
       error={null}
@@ -80,7 +80,7 @@ describe("địa chỉ giao trên trang báo giá", () => {
   });
 });
 
-describe("địa chỉ giao trong form chấp nhận (VC-8)", () => {
+describe("địa chỉ giao khi chấp nhận trên trang báo giá (VC-8)", () => {
   it("nói chấp nhận là đồng ý giao tới địa chỉ này, và mở yêu cầu sửa khi muốn địa chỉ khác", async () => {
     const user = userEvent.setup();
     const onRequestChanges = acceptForm();
@@ -90,7 +90,7 @@ describe("địa chỉ giao trong form chấp nhận (VC-8)", () => {
       within(block).getByText(/Chấp nhận báo giá là đồng ý giao tới địa chỉ này/),
     ).toBeInTheDocument();
     expect(within(block).getByText(/Muốn giao tới địa chỉ khác/)).toBeInTheDocument();
-    await user.click(within(block).getByRole("button", { name: "Yêu cầu sửa báo giá" }));
+    await user.click(screen.getByRole("button", { name: "Yêu cầu sửa báo giá" }));
     expect(onRequestChanges).toHaveBeenCalledTimes(1);
   });
 
@@ -103,7 +103,7 @@ describe("địa chỉ giao trong form chấp nhận (VC-8)", () => {
     );
   });
 
-  it("báo giá cũ không có địa chỉ: form và hộp xác nhận như trước", async () => {
+  it("báo giá cũ không có địa chỉ: phần chấp nhận và hộp xác nhận không nói gì về địa chỉ", async () => {
     const user = userEvent.setup();
     acceptForm(legacy());
     expect(screen.queryByRole("region", { name: "Địa chỉ giao hàng" })).not.toBeInTheDocument();

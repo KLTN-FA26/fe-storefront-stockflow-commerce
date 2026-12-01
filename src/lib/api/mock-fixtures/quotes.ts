@@ -7,8 +7,9 @@
  *  - a SENT quote past `validUntil` reads EXPIRED on every read and in the status filter;
  *  - answering: CANCELLED → INVALID_QUOTE_TRANSITION, then the version (OPTIMISTIC_LOCK), then
  *    QUOTE_EXPIRED, then any other status → INVALID_QUOTE_TRANSITION;
- *  - accepting picks each line's tier from the accepted cartons of its SKU over every line, and
- *    refuses below the MOQ with QUOTE_BELOW_MOQ `details { lineNo, sku, cartons, moq }`;
+ *  - accepting takes every line at its proposed cartons: a line named at other cartons is refused
+ *    QUOTE_ACCEPTANCE_CARTONS_FIXED (VC-16); each line's tier comes from its SKU's cartons over every
+ *    line, and below the MOQ is refused QUOTE_BELOW_MOQ `details { lineNo, sku, cartons, moq }`;
  *  - VAT per line = net × rate % rounded half up (BE Vat), rate a percentage;
  *  - the delivery address (VC-7/VC-8) is the snapshot Sales took from the customer's address book; the
  *    customer's copy carries nothing of the shipping budget (HOP-DONG-API §1.6, §3.3 Q2).
@@ -416,16 +417,27 @@ export function createMockQuoteBook(
     return ok(mockQuoteView(quote, now()));
   }
 
-  /** The accepted cartons per line id, or the refusal (BE Quote.accept). */
+  /**
+   * The quote accepted as proposed, or the refusal (BE Quote.accept). A line may be named only at its
+   * proposed cartons: Sales alone decide the quantities (VC-16, QUOTE_ACCEPTANCE_CARTONS_FIXED).
+   */
   function accept(quoteId: string, version: unknown, asked: Map<string, number>): MockResult {
     const { quote, refusal } = answerable(quoteId, version);
     if (refusal) return refusal;
-    for (const lineId of asked.keys()) {
-      if (!quote.lines.some((line) => line.id === lineId)) {
+    for (const [lineId, cartons] of asked) {
+      const index = quote.lines.findIndex((line) => line.id === lineId);
+      if (index < 0) {
         return fail(400, "VALIDATION_FAILED", `Có dòng không thuộc báo giá ${quote.quoteNumber}.`);
       }
+      if (cartons !== quote.lines[index]!.cartons) {
+        const message =
+          "Số lượng do Sale chốt: chấp nhận đúng báo giá đã gửi, hoặc yêu cầu Sale sửa báo giá.";
+        return fail(409, "QUOTE_ACCEPTANCE_CARTONS_FIXED", message, {
+          fieldErrors: [{ field: `lines[${index}].cartons`, message, code: "CartonsFixed" }],
+        });
+      }
     }
-    const chosen = (line: MockQuoteLine) => asked.get(line.id) ?? line.cartons;
+    const chosen = (line: MockQuoteLine) => line.cartons;
     const totals = bySku(quote.lines, chosen);
     for (const line of quote.lines) {
       const cartons = totals.get(line.sku)!;
@@ -515,7 +527,7 @@ export function createMockQuoteBook(
       };
     },
 
-    /** POST /quotes/{id}/acceptance `{ version, lines?: [{ lineId, cartons }] }`. */
+    /** POST /quotes/{id}/acceptance `{ version, lines?: [{ lineId, cartons }] }`; lines only at the proposal. */
     accept(quoteId: string, body: Record<string, unknown> = {}): MockResult {
       const lines = body.lines;
       const fieldErrors: FieldError[] = [];

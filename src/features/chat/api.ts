@@ -156,8 +156,8 @@ export async function reopenConversation(id: string): Promise<ChatConversation> 
 export function cardActionBody(body: CardActionBody): Record<string, unknown> {
   switch (body.action) {
     case "ACCEPT": {
-      const { version, cartons } = acceptQuoteInputSchema.parse(body);
-      return { action: "ACCEPT", version, cartons };
+      const { version } = acceptQuoteInputSchema.parse(body);
+      return { action: "ACCEPT", version };
     }
     case "REQUEST_CHANGES": {
       const { version, note } = requestChangesInputSchema.parse(body);
@@ -176,7 +176,7 @@ export function cardActionBody(body: CardActionBody): Record<string, unknown> {
   }
 }
 
-/** C10: act on a card. The document's own refusals come back as they are (QUOTE_BELOW_MOQ…). */
+/** C10: act on a card. The document's own refusals come back as they are (SKU_NOT_SELLABLE…). */
 export async function actOnCard(
   id: string,
   messageId: string,

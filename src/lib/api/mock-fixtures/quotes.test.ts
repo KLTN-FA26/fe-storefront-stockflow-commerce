@@ -63,35 +63,33 @@ describe("mock quotes mirror the BE quote rules", () => {
     expect(await (result.data as Blob).text()).toMatch(/^%PDF-1\.4/);
   });
 
-  it("refuses below the MOQ with details { lineNo, sku, cartons, moq }", () => {
+  it("refuses other cartons than proposed with QUOTE_ACCEPTANCE_CARTONS_FIXED (VC-16)", () => {
     const quote = quoteOf(book().get(IDS.sent));
     const result = book().accept(IDS.sent, {
       version: quote.version,
-      lines: [{ lineId: quote.lines[0]!.id, cartons: 10 }],
+      lines: [{ lineId: quote.lines[0]!.id, cartons: 100 }],
     });
     expect(result.status).toBe(409);
     expect(body(result)).toMatchObject({
-      errorCode: "QUOTE_BELOW_MOQ",
-      message:
-        "Dòng 1 (LY-GIAY-DEMO-16OZ-DO): 10 thùng thấp hơn số lượng đặt tối thiểu (MOQ) là 20 thùng.",
-      details: { lineNo: 1, sku: "LY-GIAY-DEMO-16OZ-DO", cartons: 10, moq: 20 },
+      errorCode: "QUOTE_ACCEPTANCE_CARTONS_FIXED",
+      fieldErrors: [expect.objectContaining({ field: "lines[0].cartons" })],
     });
   });
 
-  it("accepts at the cartons asked, the others at the proposed ones, at the tier of the SKU", () => {
+  it("accepts the quote as proposed, a line named at its proposed cartons too", () => {
     const b = book();
     const quote = quoteOf(b.get(IDS.sent));
     const result = b.accept(IDS.sent, {
       version: quote.version,
-      lines: [{ lineId: quote.lines[0]!.id, cartons: 100 }],
+      lines: [{ lineId: quote.lines[0]!.id, cartons: 60 }],
     });
     expect(result.status).toBe(200);
     const accepted = quoteOf(result);
     expect(accepted.status).toBe("ACCEPTED");
     expect(accepted.version).toBe(quote.version + 1);
-    expect(accepted.lines[0]).toMatchObject({ acceptedCartons: 100, acceptedUnitPrice: 1050 });
+    expect(accepted.lines[0]).toMatchObject({ acceptedCartons: 60, acceptedUnitPrice: 1150 });
     expect(accepted.lines[1]).toMatchObject({ acceptedCartons: 30, acceptedUnitPrice: 180 });
-    expect(accepted.accepted?.total).toBe(105_000_000 + 10_800_000 + 1_500_000 + 9_384_000);
+    expect(accepted.accepted?.total).toBe(quote.proposed?.total);
     // Answered once: a second answer is a stale version.
     expect(body(b.accept(IDS.sent, { version: quote.version })).errorCode).toBe("OPTIMISTIC_LOCK");
     expect(body(b.accept(IDS.sent, { version: accepted.version })).errorCode).toBe(
@@ -152,7 +150,7 @@ describe("mock quotes mirror the BE quote rules", () => {
       version: 3,
       cartons: { [lines[0]!.id]: 5 },
     });
-    expect(body(refused).errorCode).toBe("QUOTE_BELOW_MOQ");
+    expect(body(refused).errorCode).toBe("QUOTE_ACCEPTANCE_CARTONS_FIXED");
     expect(b.cardAction(IDS.sent, "REQUEST_CHANGES", { version: 3 }).status).toBe(400);
     expect(quoteOf(b.cardAction(IDS.sent, "ACCEPT", { version: 3 })).status).toBe("ACCEPTED");
     expect(b.cardPayload(IDS.sent)).toMatchObject({

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -21,12 +21,8 @@ const pricingJson = (deliveryAddress?: Record<string, unknown>) => ({
       sku: "LY-GIAY-DEMO-12OZ-XANH",
       cartons: 60,
       unitsPerCarton: 1000,
-      moq: 20,
-      tiers: [{ minQuantity: 20, unitPrice: 1150 }],
-      taxRate: 8,
     },
   ],
-  fees: [],
   ...(deliveryAddress ? { deliveryAddress } : {}),
 });
 
@@ -41,7 +37,10 @@ async function openAcceptDialog(pricing: Record<string, unknown>) {
   );
   await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
   const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByText("Số thùng tối thiểu");
+  // Accepting waits for the quote to be read (SF-UX-21).
+  await waitFor(() =>
+    expect(within(dialog).getByRole("button", { name: "Chấp nhận báo giá" })).toBeEnabled(),
+  );
   return dialog;
 }
 

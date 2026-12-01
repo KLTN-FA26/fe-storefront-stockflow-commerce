@@ -49,7 +49,7 @@ function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: b
         unitsPerCarton={line.unitsPerCarton}
       />
       {markUnsellable && isUnsellable(line.purchasability) ? <UnsellableTag /> : null}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Fact label="Số lượng">{cartonsText(shown.cartons, shown.units)}</Fact>
         <Fact label="Số thùng tối thiểu">{moq == null ? "—" : `${formatNumber(moq)} thùng`}</Fact>
         <Fact label="Đơn giá / cái">{money(shown.unitPrice)}</Fact>
