@@ -116,7 +116,7 @@ function insideSafe(services: { current?: StudioServices }, element: ImageElemen
     width: element.widthMm,
     height: element.heightMm,
   };
-  return elementOutline(element, surface, box).every((point) => surface.contains(point, "safe"));
+  return elementOutline(element, surface, box).every((point) => surface.contains(point));
 }
 
 describe("tool panel", () => {
@@ -339,13 +339,13 @@ describe("uploading an image", () => {
   });
 
   // The print configuration's minDpi is 300 (docs B34): under it is blurry, from there fine (no
-  // middle band). 3:1 pictures are placed at 60 % of the safe width, so the DPI follows from the
-  // picture's width: 1500 px is about 280 DPI there, 1800 px about 330 (before the bend's stretch, which
-  // takes about 8 % off: 1800 px still reads 307).
+  // middle band). 3:1 pictures are placed at 60 % of the band's width (141 mm), so the DPI follows
+  // from the picture's width: 1500 px is about 270 DPI there, 2000 px about 360 (before the bend's
+  // stretch, which takes about 8 % off: 2000 px still reads over 330).
   it.each([
     [600, "danger"],
     [1500, "danger"],
-    [1800, "positive"],
+    [2000, "positive"],
     [3000, "positive"],
   ] as const)("reads a %i px wide picture as %s", async (width, tone) => {
     const user = userEvent.setup();
@@ -627,7 +627,7 @@ describe("image properties", () => {
     const user = userEvent.setup();
     const { services } = await selectLogo(user, [logo()]);
 
-    await user.click(screen.getByRole("button", { name: "Vừa vùng an toàn" }));
+    await user.click(screen.getByRole("button", { name: "Vừa vùng in" }));
 
     const { placement } = element(services);
     const safe = safeArea(services);
@@ -679,7 +679,7 @@ describe("image properties", () => {
     const user = userEvent.setup();
     await selectLogo(user, [logo({ locked: true })]);
 
-    for (const name of ["Lật ngang", "Lật dọc", "Vừa vùng an toàn", "Thay ảnh"]) {
+    for (const name of ["Lật ngang", "Lật dọc", "Vừa vùng in", "Thay ảnh"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
     }
     expect(screen.getByRole("switch", { name: "Uốn theo thân ly" })).toBeDisabled();

@@ -10,6 +10,7 @@ import { formatNumber } from "@/lib/format/number";
 import { DELIVERY_STATE_LABEL } from "../labels";
 import type { Order, OrderAddress, OrderLine } from "../types";
 import { LineProduction } from "./line-production";
+import { OrderDeliveryDecisions } from "./order-delivery-decisions";
 import { OrderDeliveryFailures } from "./order-delivery-failures";
 
 const CARD =
@@ -150,7 +151,7 @@ export function OrderDeliveryCard({
   contractNumber?: string | undefined;
 }) {
   const ship = order.shippingAddress;
-  if (!ship && !order.deliveryState) return null;
+  if (!ship && !order.deliveryState && !order.deliveryFailures?.length) return null;
 
   return (
     <section className={`${CARD} space-y-3`} aria-labelledby="order-delivery-heading">
@@ -166,6 +167,7 @@ export function OrderDeliveryCard({
         </p>
       ) : null}
       <OrderDeliveryFailures shipments={order.shipments ?? []} />
+      <OrderDeliveryDecisions failures={order.deliveryFailures ?? []} currency={order.currency} />
       {ship ? (
         <div className="flex gap-3">
           <MapPin aria-hidden className="text-ink-tertiary mt-0.5 size-5 shrink-0" />

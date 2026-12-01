@@ -1,6 +1,6 @@
 /**
- * Fitting an element to a surface's safe area: the image and text tools place new elements with
- * it, and the bar's "Vừa vùng an toàn" fits an image with it.
+ * Fitting an element to a surface's print area: the image and text tools place new elements with
+ * it, and the bar's "Vừa vùng in" fits an image with it.
  */
 import {
   containmentPoints,
@@ -17,12 +17,12 @@ import { SCALE_RANGE } from "./element-actions";
 /** Halvings of a search: the answer is found to 2⁻³⁰ of the range searched. */
 const FIT_STEPS = 30;
 
-/** The safe area of a surface as the studio reads it: its centre and its extent in `u` and `v`. */
+/** The print area of a surface as the studio reads it: its centre and its extent in `u` and `v`. */
 export type SafeBox = { u: number; v: number; width: number; height: number };
 
 /**
- * `surfaceSnapTargets` lists the centre lines (across, down), then the safe edges (left, right,
- * top, bottom), measured along the surface's own centre lines, so a cup's seam flap is outside.
+ * `surfaceSnapTargets` lists the centre lines (across, down), then the print-area edges (left, right,
+ * top, bottom), measured along the surface's own centre lines.
  */
 export function safeBox(surface: PrintSurface): SafeBox {
   const targets = surfaceSnapTargets(surface, []);
@@ -43,7 +43,7 @@ export const frameOf = (element: ImageElement): RectMm => ({
   height: element.heightMm,
 });
 
-/** Whether the whole outline of `element`, put at `placement`, is inside the safe area. */
+/** Whether the whole outline of `element`, put at `placement`, is inside the print area. */
 function insideSafe(
   element: DesignElement,
   box: RectMm,
@@ -52,14 +52,12 @@ function insideSafe(
 ): boolean {
   const placed = { ...element, placement };
   const outline = elementOutline(placed, surface, box);
-  return containmentPoints(placed, surface, outline).every((point) =>
-    surface.contains(point, "safe"),
-  );
+  return containmentPoints(placed, surface, outline).every((point) => surface.contains(point));
 }
 
 /**
- * The centre nearest `target` (along the line from the safe area centre) at which the image,
- * upright at its own scale, lies wholly inside the safe area: `target` itself when it does, else
+ * The centre nearest `target` (along the line from the print area centre) at which the image,
+ * upright at its own scale, lies wholly inside the print area: `target` itself when it does, else
  * found by halving. The safe centre, where the image was shrunk to fit, is the fallback.
  */
 export function pullIntoSafe(
@@ -88,8 +86,8 @@ export function pullIntoSafe(
 
 /**
  * The largest scale in `[low, high]` at which the element, whose local `box` is given, centred and
- * upright on the safe area, has its whole outline inside it: `high` when that fits, else found by
- * halving (`low` when nothing larger does). Halving, not arithmetic, because a cup's safe area is a
+ * upright on the print area, has its whole outline inside it: `high` when that fits, else found by
+ * halving (`low` when nothing larger does). Halving, not arithmetic, because a cup's print area is a
  * sector: a flat box as wide as the safe width at its middle sticks out at the bottom corners, and
  * one as tall as the safe height at the top ones; and the middle of its bottom edge leaves the
  * concave foot before its corners do, so the test reads `containmentPoints`, not only corners. A
@@ -117,8 +115,8 @@ export function largestScaleInSafe(
 }
 
 /**
- * The placement that fits the image in the safe area: centred, upright, and as large as keeps its
- * whole outline inside (found by halving, because a cup's safe area is a sector: a flat image as
+ * The placement that fits the image in the print area: centred, upright, and as large as keeps its
+ * whole outline inside (found by halving, because a cup's print area is a sector: a flat image as
  * wide as the safe width at its middle would stick out at the bottom corners). Within the scale
  * range the handles allow.
  */

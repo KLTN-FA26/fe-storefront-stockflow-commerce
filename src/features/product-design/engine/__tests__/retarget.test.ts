@@ -19,7 +19,6 @@ function bigCup(): CustomizationTemplate {
       innerRadiusMm: s.innerRadiusMm,
       outerRadiusMm: s.outerRadiusMm,
       sweepRad: s.sweepRad,
-      seamMm: model.seamMm,
     },
   };
   return { ...cup12oz, code: "CUP16-BODY", sku: "CUP-PAPER-16OZ-WHT", model, printAreas: [area] };

@@ -137,7 +137,7 @@ describe("installment selectors", () => {
 
     it("falls back to the milestone's label when the BE sent no name", () => {
       const trip = fee({ milestone: "FAILED_TRIP_FEE", name: "" });
-      expect(installmentTitle(trip)).toBe("Phí chuyến giao không thành");
+      expect(installmentTitle(trip)).toBe("Phí giao lại hàng");
     });
 
     it("keeps an ordinary installment's number", () => {

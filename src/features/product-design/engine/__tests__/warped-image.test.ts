@@ -116,11 +116,8 @@ function makeEnv(
   const env: RenderEnv = {
     pxPerMm: 4,
     chrome: {
-      guide: "",
-      safe: "",
-      bleed: "",
-      seam: "",
-      crease: "",
+      product: "chrome-product",
+      area: "chrome-area",
       shade: "",
       placeholder: PLACEHOLDER,
     },

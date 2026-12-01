@@ -1,25 +1,21 @@
 import { formatDateTime } from "@/lib/format";
 
 import {
+  areaFramedSet,
   BRIEF_PAGE_MM,
   buildDesignBrief,
   buildPrintPdf,
   buildSheetPdf,
   mmToPx,
-  pathBounds,
   printDpi,
-  printGuides,
-  printSlugLines,
   type CustomizationTemplate,
   type DesignDocument,
   type ElementSizer,
   type FontRegistry,
   type PreflightReport,
-  type PrintJobInfo,
   type PrintPage,
   type SurfaceSet,
 } from "../../engine";
-import { bagSheetPage } from "./bag-sheet-page";
 import { ExportError } from "./export-canvas";
 import type { ExportRenderer } from "./export-renderer";
 import { loadPrintProfiles } from "./print-profiles";
@@ -57,16 +53,17 @@ const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
  * The three files of a submission (spec §6.4), drawn from plain inputs: the customer preview PNG,
- * the print-ready PDF/X-4 (one page per print area at `max(minDpi, 300)` DPI: its artwork as
- * vectors, each element on its own layer, where the page allows, else its raster; its cut path,
- * guides and slug) and the design brief (the TECHNICAL_SPEC file: what the customer meant, element
- * by element, beside the print file).
+ * the design file (`PRINT_READY`, PDF/X-4: one page per print area, the page the area's own box, at
+ * `max(minDpi, 300)` DPI: its artwork as vectors, each element on its own layer, where the page
+ * allows, else its raster; the product's and the area's outlines on a layer that is off — no bleed,
+ * die line, glue flap, flat sheet or white underlay, the producer builds those, docs 12 §3) and the
+ * design brief (the TECHNICAL_SPEC file: what the customer meant, element by element).
  * `onStep` says where the work is (`fraction` 0–1 within the step). The renderer lets go of the
  * print images when the print step ends, however it ends.
  */
 export async function buildSubmissionBundle(input: {
   name: string;
-  /** The design's version, named in the print file's slug. */
+  /** The design's version, named in the design brief. */
   version: number;
   document: DesignDocument;
   template: CustomizationTemplate;
@@ -97,75 +94,24 @@ export async function buildSubmissionBundle(input: {
   const profiles = await loadPrintProfiles();
   const createdAt = new Date();
   const title = name.trim() || template.name;
-  const info: PrintJobInfo = {
-    title,
-    sku: template.sku,
-    version: input.version,
-    exportedAt: formatDateTime(createdAt.toISOString()),
-    checksum,
-    profileName: profiles.output.info,
-  };
-  const areaNames = new Map(template.printAreas.map((area) => [area.code, area.name]));
-  const seamMm = template.model.kind === "parametric-cup" ? template.model.seamMm : undefined;
-  // A clear PET cup is printed after it is formed: no die-cut, and white ink under the colours.
-  const formed =
-    template.model.kind === "parametric-cup" && template.model.material === "pet-clear";
+  const framed = areaFramedSet(surfaces);
   const pages: PrintPage[] = [];
   try {
-    // A paper bag prints as one flat sheet with its four sides on it (spec 2026-11-18 §3).
-    if (template.model.kind === "parametric-bag") {
-      pages.push(
-        await bagSheetPage({
-          model: template.model,
-          template,
-          surfaces,
-          document,
-          renderer,
-          pxPerMm,
-          info,
-          onSide: async (i, count) => {
-            onStep?.("print", i / count);
-            await breathe();
-          },
-        }),
-      );
-    }
-    // Any other product: one page per print area.
-    const perArea = template.model.kind === "parametric-bag" ? [] : [...surfaces.order.entries()];
-    for (const [i, code] of perArea) {
+    for (const [i, code] of surfaces.order.entries()) {
       onStep?.("print", i / surfaces.order.length);
       await breathe();
-      const surface = surfaces.byCode[code]!;
+      const surface = framed.byCode[code]!;
       // Vectors, each element on its own layer, where the page allows; else the raster.
-      const vector = await renderer.printVector(code, document, pxPerMm, { underlay: formed });
+      const vector = await renderer.printVector(code, document, pxPerMm);
       const bands = vector ? [] : await renderer.printSurface(code, document, pxPerMm);
       const { width: widthMm, height: heightMm } = surface.flatBounds;
-      const guides = printGuides(surface.guides(), { cut: !formed });
-      const cutPath = surface.outline("trim");
-      const slugLines = printSlugLines(info, {
-        code,
-        name: areaNames.get(code) ?? code,
-        page: i + 1,
-        pages: surfaces.order.length,
-        trimMm: pathBounds(cutPath),
-        bleedMm: surface.bleedMm,
-        ...(seamMm !== undefined && guides.some((guide) => guide.kind === "seam")
-          ? { seamMm }
-          : {}),
-        guideKinds: guides.map((guide) => guide.kind),
-        ...(formed ? { formed, underlay: Boolean(vector?.underlay) } : {}),
-      });
-      const slug = await renderer.printSlug(slugLines, widthMm, pxPerMm);
       pages.push({
         code,
         widthMm,
         heightMm,
         bands,
         ...(vector ? { vector } : {}),
-        cutPath,
-        cut: !formed,
-        guides,
-        slug,
+        guides: surface.guides(),
       });
     }
   } finally {

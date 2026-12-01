@@ -1,7 +1,6 @@
 // @vitest-environment node
 import {
   PDFArray,
-  PDFBool,
   PDFDict,
   PDFDocument,
   PDFHexString,
@@ -10,7 +9,6 @@ import {
   PDFRawStream,
   PDFString,
   decodePDFRawStream,
-  type PDFRef,
 } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 
@@ -23,25 +21,22 @@ import { ISO_COATED_V2, pdfxMetadata, type PrintProfiles } from "../export/pdfx"
 import {
   buildPrintPdf,
   buildSheetPdf,
-  PAGE_MARGIN_MM,
-  printGuides,
-  WHITE_LAYER_NAME,
+  GUIDES_LAYER_NAME,
   type PrintJob,
   type PrintPage,
 } from "../export/print-pdf";
-import { drawSlug, GUIDES_LAYER_NAME, printSlugLines, SLUG_HEIGHT_MM } from "../export/slug";
 import { buildSpecSummary, specText } from "../export/summary";
 import type { PathCmd } from "../geometry/types";
 import { mmToPt } from "../geometry/units";
 import type { PreflightReport } from "../preflight/types";
-import { createSurfaces } from "../surfaces";
-import { bagM, cup12oz, drawingEl, imageEl, PNG_1x1, recordingCtx, textEl } from "./fixtures";
+import { areaFramed, createSurfaces } from "../surfaces";
+import { bagM, cup12oz, drawingEl, imageEl, PNG_1x1, textEl } from "./fixtures";
 
 const rectPath: PathCmd[] = [
   { c: "M", x: 0, y: 0 },
-  { c: "L", x: 266, y: 0 },
-  { c: "L", x: 266, y: 286 },
-  { c: "L", x: 0, y: 286 },
+  { c: "L", x: 260, y: 0 },
+  { c: "L", x: 260, y: 280 },
+  { c: "L", x: 0, y: 280 },
   { c: "Z" },
 ];
 
@@ -55,8 +50,8 @@ const PROFILES: PrintProfiles = {
 const CREATED_AT = new Date("2026-11-18T03:04:05.678Z");
 const DOCUMENT_ID = "0123456789abcdef0123456789abcdef";
 
-/** A page as the tests write it: guides and slug default to none and a 1 × 1 PNG. */
-type PageInput = Omit<PrintPage, "guides" | "slug"> & Partial<Pick<PrintPage, "guides" | "slug">>;
+/** A page as the tests write it: guides default to none. */
+type PageInput = Omit<PrintPage, "guides"> & Partial<Pick<PrintPage, "guides">>;
 
 /** A print job of `pages` with a fixed title, id, date and the stand-in profiles. */
 const job = (pages: PageInput[], title = "Ly quán A"): PrintJob => ({
@@ -64,7 +59,7 @@ const job = (pages: PageInput[], title = "Ly quán A"): PrintJob => ({
   documentId: DOCUMENT_ID,
   createdAt: CREATED_AT,
   profiles: PROFILES,
-  pages: pages.map((page) => ({ guides: [], slug: PNG_1x1, ...page })),
+  pages: pages.map((page) => ({ guides: [], ...page })),
 });
 
 /** A bag document with a mix of visible and hidden elements on FRONT, and a few on BACK. */
@@ -368,26 +363,32 @@ function pageContent(pdf: PDFDocument, index = 0): string {
 
 type PdfOp = { op: string; args: number[] };
 
-/** The path operators between `/CutContour CS` and the stroke, as `{ op, args }`. */
-function cutOperators(content: string): PdfOp[] {
-  const start = content.indexOf("/CutContour CS");
+/** The path operators inside the guides layer (`/OC /OCGuides BDC` … `EMC`), as `{ op, args }`. */
+function guideOperators(content: string): PdfOp[] {
+  const start = content.indexOf("/OC /OCGuides BDC");
   expect(start).toBeGreaterThanOrEqual(0);
   return content
-    .slice(start)
+    .slice(start, content.indexOf("EMC", start))
     .split("\n")
     .map((line) => line.trim().split(/\s+/))
     .filter((tokens) => ["m", "l", "c", "h"].includes(tokens.at(-1) ?? ""))
     .map((tokens) => ({ op: tokens.at(-1)!, args: tokens.slice(0, -1).map(Number) }));
 }
 
-/** A cut path on a `widthMm × heightMm` page (default 100 × 100), as the PDF operators it produces. */
+/** A print-area line on a `widthMm × heightMm` page (default 100 × 100), as the PDF operators it produces. */
 async function pathOperators(path: PathCmd[], widthMm = 100, heightMm = 100): Promise<PdfOp[]> {
   const bytes = await buildPrintPdf(
     job([
-      { code: "FRONT", widthMm, heightMm, bands: [{ png: PNG_1x1, heightPx: 1 }], cutPath: path },
+      {
+        code: "FRONT",
+        widthMm,
+        heightMm,
+        bands: [{ png: PNG_1x1, heightPx: 1 }],
+        guides: [{ kind: "area", path }],
+      },
     ]),
   );
-  return cutOperators(pageContent(await PDFDocument.load(bytes)));
+  return guideOperators(pageContent(await PDFDocument.load(bytes)));
 }
 
 /** Flat mm → PDF pt on a page `heightMm` tall (y flips: PDF y grows upwards). */
@@ -396,153 +397,67 @@ const toPdf = (x: number, y: number, heightMm: number): [number, number] => [
   mmToPt(heightMm) - mmToPt(y),
 ];
 
-/** A coordinate as the content stream prints it (rounded to 1/10000 pt). */
-const pt = (mm: number) => String(Math.round(mmToPt(mm) * 1e4) / 1e4);
-
 function expectArgs(actual: number[], expected: number[]) {
   expect(actual).toHaveLength(expected.length);
   expected.forEach((value, i) => expect(actual[i]).toBeCloseTo(value, 3));
 }
 
-describe("print PDF", () => {
-  it("sizes the bleed box in pt, puts the slug under it and carries a CutContour cut path", async () => {
-    const bytes = await buildPrintPdf(
-      job([
-        {
-          code: "FRONT",
-          widthMm: 266,
-          heightMm: 286,
-          bands: [{ png: PNG_1x1, heightPx: 1 }],
-          cutPath: rectPath,
-        },
-      ]),
-    );
+const frontPage = (overrides: Partial<PageInput> = {}): PageInput => ({
+  code: "FRONT",
+  widthMm: 260,
+  heightMm: 280,
+  bands: [{ png: PNG_1x1, heightPx: 1 }],
+  ...overrides,
+});
+
+describe("design file PDF (one page per print area, the page the area's size)", () => {
+  it("makes the page the print area: MediaBox, BleedBox and TrimBox all of it, nothing for the press", async () => {
+    const bytes = await buildPrintPdf(job([frontPage()]));
     const pdf = await PDFDocument.load(bytes);
     const page = pdf.getPage(0);
-    const [width, height, slug] = [(266 * 72) / 25.4, (286 * 72) / 25.4, mmToPt(SLUG_HEIGHT_MM)];
-    expectArgs(Object.values(page.getBleedBox()), [0, 0, width, height]);
-    // The MediaBox leaves blank paper around the bleed box, and the slug strip under it.
-    const margin = mmToPt(PAGE_MARGIN_MM);
-    expectArgs(Object.values(page.getMediaBox()), [
-      -margin,
-      -slug,
-      width + 2 * margin,
-      height + margin + slug,
-    ]);
-    expect(Buffer.from(bytes).toString("latin1")).toContain("/CutContour");
+    const area = [0, 0, mmToPt(260), mmToPt(280)];
+    // BE `PrintFileGeometry`: the page is the area's size (±0.5 mm); no bleed, no slug, no margin.
+    expectArgs(Object.values(page.getMediaBox()), area);
+    expectArgs(Object.values(page.getBleedBox()), area);
+    expectArgs(Object.values(page.getTrimBox()), area);
+    // No die line, no white underlay: the producer builds those (docs 12 §3, owner decision 2026-12-01).
+    const raw = Buffer.from(bytes).toString("latin1");
+    expect(raw).not.toContain("/CutContour");
+    expect(raw).not.toContain("/White");
   });
 
-  it("writes one page per area, each with its own size", async () => {
-    const pages: PageInput[] = [
-      {
-        code: "FRONT",
-        widthMm: 266,
-        heightMm: 286,
-        bands: [{ png: PNG_1x1, heightPx: 1 }],
-        cutPath: rectPath,
-      },
-      {
-        code: "LEFT",
-        widthMm: 126,
-        heightMm: 286,
-        bands: [{ png: PNG_1x1, heightPx: 1 }],
-        cutPath: rectPath,
-      },
-    ];
+  it("writes one page per area, each with its own size and only its artwork", async () => {
+    const pages: PageInput[] = [frontPage(), frontPage({ code: "LEFT", widthMm: 120 })];
     const pdf = await PDFDocument.load(await buildPrintPdf(job(pages)));
     expect(pdf.getPageCount()).toBe(2);
-    expect(pdf.getPage(1).getBleedBox().width).toBeCloseTo(mmToPt(126), 2);
-    // The raster and the slug are on every page, each drawn as an image XObject.
+    expect(pdf.getPage(1).getMediaBox().width).toBeCloseTo(mmToPt(120), 2);
     for (const index of [0, 1]) {
       const resources = pdf.getPage(index).node.Resources()!;
       const xObjects = resources.lookup(PDFName.of("XObject"), PDFDict);
-      expect(xObjects.keys()).toHaveLength(2);
+      expect(xObjects.keys()).toHaveLength(1); // the raster alone
     }
   });
 
-  it("registers a CutContour Separation colour space with a CMYK magenta tint", async () => {
+  it("draws the product's line gray and dashed, the print area's red and solid, on the guides layer", async () => {
     const pdf = await PDFDocument.load(
       await buildPrintPdf(
         job([
-          {
-            code: "FRONT",
-            widthMm: 266,
-            heightMm: 286,
-            bands: [{ png: PNG_1x1, heightPx: 1 }],
-            cutPath: rectPath,
-          },
-        ]),
-      ),
-    );
-    const resources = pdf.getPage(0).node.Resources()!;
-    const spaces = resources.lookup(PDFName.of("ColorSpace"), PDFDict);
-    const separation = spaces.lookup(PDFName.of("CutContour"), PDFArray);
-
-    expect(separation.size()).toBe(4);
-    expect(separation.lookup(0, PDFName).decodeText()).toBe("Separation");
-    expect(separation.lookup(1, PDFName).decodeText()).toBe("CutContour");
-    expect(separation.lookup(2, PDFName).decodeText()).toBe("DeviceCMYK");
-    const fn = separation.lookup(3, PDFDict);
-    expect(fn.toString()).toBe(
-      "<<\n/FunctionType 2\n/Domain [ 0 1 ]\n/C0 [ 0 0 0 0 ]\n/C1 [ 0 1 0 0 ]\n/N 1\n>>",
-    );
-  });
-
-  it("overprints the cut line, so a RIP that skips it leaves no hairline in the artwork", async () => {
-    const pdf = await PDFDocument.load(
-      await buildPrintPdf(
-        job([
-          {
-            code: "FRONT",
-            widthMm: 266,
-            heightMm: 286,
-            bands: [{ png: PNG_1x1, heightPx: 1 }],
-            cutPath: rectPath,
-          },
-        ]),
-      ),
-    );
-    const resources = pdf.getPage(0).node.Resources()!;
-    const state = resources
-      .lookup(PDFName.of("ExtGState"), PDFDict)
-      .lookup(PDFName.of("GSCut"), PDFDict);
-
-    expect(state.toString()).toBe("<<\n/Type /ExtGState\n/OP true\n/op true\n/OPM 1\n>>");
-    const content = pageContent(pdf);
-    expect(content.indexOf("/GSCut gs")).toBeGreaterThan(-1);
-    expect(content.indexOf("/GSCut gs")).toBeLessThan(content.indexOf("/CutContour CS"));
-  });
-
-  it("selects the spot colour and strokes the cut path at 0.25 pt inside q … Q", async () => {
-    const pdf = await PDFDocument.load(
-      await buildPrintPdf(
-        job([
-          {
-            code: "FRONT",
-            widthMm: 266,
-            heightMm: 286,
-            bands: [{ png: PNG_1x1, heightPx: 1 }],
-            cutPath: rectPath,
-          },
+          frontPage({
+            guides: [
+              { kind: "product", path: rectPath },
+              { kind: "area", path: rectPath },
+            ],
+          }),
         ]),
       ),
     );
     const content = pageContent(pdf);
-    const cut = content.slice(content.lastIndexOf("q\n", content.indexOf("/CutContour CS")));
-    expect(cut.split("\n").filter(Boolean)).toEqual([
-      "q",
-      "/GSCut gs",
-      "/CutContour CS",
-      "1 SCN",
-      "0.25 w",
-      `0 ${pt(286)} m`,
-      `${pt(266)} ${pt(286)} l`,
-      `${pt(266)} 0 l`,
-      "0 0 l",
-      "h",
-      "S",
-      "Q",
-    ]);
+    const begin = content.indexOf("/OC /OCGuides BDC");
+    const guides = content.slice(begin, content.indexOf("EMC", begin)).split("\n");
+    expect(guides).toContain("0.5 w");
+    expect(guides.filter((line) => line.endsWith(" K"))).toEqual(["0 0 0 0.5 K", "0 1 1 0 K"]);
+    expect(guides.filter((line) => line.endsWith(" d"))).toEqual(["[ 4 2 ] 0 d", "[ ] 0 d"]);
+    expect(guides.filter((line) => line === "S")).toHaveLength(2);
   });
 
   it("flips y into PDF space for a rect: the top-left corner is the top of the page", async () => {
@@ -614,13 +529,13 @@ describe("print PDF", () => {
     expectArgs(ops[1]!.args, toPdf(70, 50, 100));
   });
 
-  it("traces a real cup sector exactly: corners match the unrolled dieline", async () => {
-    const surface = createSurfaces(cup12oz).byCode.BODY!;
+  it("traces the cup's band exactly on its own page: corners match the unrolled band, edge to edge", async () => {
+    const surface = areaFramed(createSurfaces(cup12oz).byCode.BODY!);
     const { width, height } = surface.flatBounds;
-    const ops = await pathOperators(surface.outline("trim"), width, height);
+    expect(width).toBeCloseTo(269.39, 2);
+    expect(height).toBeCloseTo(117.43, 2);
+    const ops = await pathOperators(surface.outline(), width, height);
 
-    // Trim corners from the surface's own mapping: top-left, then the far end of the outer arc,
-    // finally the inner arc closes back on the top-left's inner counterpart.
     const [u0, u1] = surface.uRange;
     const [v0, v1] = surface.vRange;
     const corner = (u: number, v: number) => {
@@ -630,20 +545,20 @@ describe("print PDF", () => {
 
     expect(ops[0]!.op).toBe("m");
     expectArgs(ops[0]!.args, corner(u0, v0));
-
     const line = ops.find((o) => o.op === "l")!;
     expectArgs(line.args, corner(u1, v1));
-
     const curves = ops.filter((o) => o.op === "c");
     expectArgs(curves.at(-1)!.args.slice(4), corner(u0, v1));
     expect(ops.at(-1)!.op).toBe("h");
 
-    // One segment per arc (each sweeps ~0.88 rad), and every point the curve passes through lies
-    // on its circle about the apex, on the page.
+    // One segment per arc, every point on its circle about the apex, and the band fills the page:
+    // nothing past its edges, its extremes on them.
     expect(curves).toHaveLength(2);
-    const arcs = surface.outline("trim").filter((cmd) => cmd.c === "A");
+    const arcs = surface.outline().filter((cmd) => cmd.c === "A");
     const apex = toPdf(arcs[0]!.cx, arcs[0]!.cy, height);
     let from = [ops[0]!.args[0]!, ops[0]!.args[1]!] as const;
+    const xs: number[] = [];
+    const ys: number[] = [];
     for (const [i, curve] of ops.filter((o) => o.op !== "h").entries()) {
       if (curve.op === "l") {
         from = [curve.args[0]!, curve.args[1]!];
@@ -663,17 +578,16 @@ describe("print PDF", () => {
         const m = 1 - t;
         const x = m ** 3 * from[0] + 3 * m * m * t * x1 + 3 * m * t * t * x2 + t ** 3 * x3;
         const y = m ** 3 * from[1] + 3 * m * m * t * y1 + 3 * m * t * t * y2 + t ** 3 * y3;
-        // A cubic over ~50° strays from the circle by < 1e-5 of its radius (a flipped y or a wrong
-        // direction would be off by hundreds of pt).
         const drift = Math.abs(Math.hypot(x - apex[0], y - apex[1]) - radius);
         expect(drift, `curve ${i} at t=${t}`).toBeLessThan(radius * 2e-5);
-        expect(x).toBeGreaterThanOrEqual(-0.01);
-        expect(x).toBeLessThanOrEqual(mmToPt(width) + 0.01);
-        expect(y).toBeGreaterThanOrEqual(-0.01);
-        expect(y).toBeLessThanOrEqual(mmToPt(height) + 0.01);
+        xs.push(x);
+        ys.push(y);
       }
       from = [x3, y3];
     }
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(-0.01);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(mmToPt(width) + 0.01);
+    expect(Math.max(...ys)).toBeCloseTo(mmToPt(height), 1); // the outer arc's top touches the page's top
   });
 
   it("refuses an empty page list rather than writing an unreadable PDF", async () => {
@@ -692,8 +606,8 @@ describe("print PDF", () => {
         ),
       ].map(([, x, y, w, h]) => [x, y, w, h].map(Number));
 
-    it("stacks the bands from the top over the same page, with the same cut path", async () => {
-      const [widthMm, heightMm] = [279.4, 444]; // a bag face at 300 DPI: 3300 × 5244 px, 17.3 MP
+    it("stacks the bands from the top over the same page", async () => {
+      const [widthMm, heightMm] = [279.4, 444]; // 3300 × 5244 px at 300 DPI, 17.3 MP
       const bands = [
         { png: PNG_1x1, heightPx: 2622 },
         { png: PNG_1x1, heightPx: 2622 },
@@ -703,7 +617,6 @@ describe("print PDF", () => {
         widthMm,
         heightMm,
         bands: b,
-        cutPath: rectPath,
       });
       const banded = await PDFDocument.load(await buildPrintPdf(job([page(bands)])));
       const whole = await PDFDocument.load(
@@ -713,14 +626,10 @@ describe("print PDF", () => {
       expect(banded.getPage(0).getSize()).toEqual(whole.getPage(0).getSize());
       const [w, h] = [mmToPt(widthMm), mmToPt(heightMm)];
       const placements = imagePlacements(pageContent(banded));
-      expect(placements).toHaveLength(3);
+      expect(placements).toHaveLength(2);
       expectArgs(placements[0]!, [0, h / 2, w, h / 2]); // the first band is the top half
       expectArgs(placements[1]!, [0, 0, w, h / 2]);
-      // Last, the slug: as wide as the page, under the bleed box.
-      const slug = mmToPt(SLUG_HEIGHT_MM);
-      expectArgs(placements[2]!, [0, -slug, w, slug]);
       expectArgs(imagePlacements(pageContent(whole))[0]!, [0, 0, w, h]);
-      expect(cutOperators(pageContent(banded))).toEqual(cutOperators(pageContent(whole)));
     });
 
     it("draws every band over its own share only, so translucent ink at a join keeps its opacity", async () => {
@@ -735,7 +644,6 @@ describe("print PDF", () => {
                 { png: PNG_1x1, heightPx: 2 },
                 { png: PNG_1x1, heightPx: 2 },
               ],
-              cutPath: rectPath,
             },
           ]),
         ),
@@ -760,7 +668,6 @@ describe("print PDF", () => {
                 { png: PNG_1x1, heightPx: 3 },
                 { png: PNG_1x1, heightPx: 1 },
               ],
-              cutPath: rectPath,
             },
           ]),
         ),
@@ -779,15 +686,14 @@ function rawStream(object: unknown): PDFRawStream {
   return object as PDFRawStream;
 }
 
-describe("print PDF/X-4", () => {
-  const cup = createSurfaces(cup12oz).byCode.BODY!;
+describe("design file PDF/X-4", () => {
+  const cup = areaFramed(createSurfaces(cup12oz).byCode.BODY!);
   const cupPage = (overrides: Partial<PageInput> = {}): PageInput => ({
     code: "BODY",
     widthMm: cup.flatBounds.width,
     heightMm: cup.flatBounds.height,
     bands: [{ png: PNG_1x1, heightPx: 1 }],
-    cutPath: cup.outline("trim"),
-    guides: printGuides(cup.guides()),
+    guides: cup.guides(),
     ...overrides,
   });
   const load = async (pages: PageInput[] = [cupPage()], title?: string) => {
@@ -812,64 +718,17 @@ describe("print PDF/X-4", () => {
     expect(image.dict.lookup(PDFName.of("ColorSpace"), PDFArray).lookup(0)).toBe(
       PDFName.of("ICCBased"),
     );
-    expect(sub("ExtGState").lookup(PDFName.of("VGs0"), PDFDict).get(PDFName.of("ca"))).toEqual(
-      PDFNumber.of(0.5),
-    );
+    const state = sub("ExtGState").lookup(PDFName.of("VGs0"), PDFDict);
+    expect(state.get(PDFName.of("ca"))).toEqual(PDFNumber.of(0.5));
+    // Nothing overprints: there is no white plate under the art.
+    expect(state.get(PDFName.of("OP"))).toBeUndefined();
     expect(sub("ColorSpace").get(PDFName.of("VCs"))).toBeDefined();
     expect(sub("Properties").get(PDFName.of("VL0"))).toBeDefined();
-    // The art is the page's first content stream: the slug, guides and cut line come after it.
+    // The art is the page's first content stream: the guides come after it.
     const contents = page.Contents();
     expect(contents).toBeInstanceOf(PDFArray);
     const first = rawStream(pdf.context.lookup((contents as PDFArray).get(0)));
     expect(new TextDecoder().decode(decodePDFRawStream(first).decode())).toBe(vector.content);
-  });
-
-  it("prints white ink under the art of clear stock: a White plate the art overprints", async () => {
-    const vector = {
-      content: "/OC /VL0 BDC\nq\n/VGs0 gs\n/VIm0 Do\nQ\nEMC",
-      images: [PNG_1x1],
-      alphas: [1],
-      layers: ["1 · Ảnh / logo"],
-      underlay: {
-        content: "q\n/VWg0 gs\n/VMk0 Do\nQ",
-        alphas: [1],
-        masks: [{ width: 2, height: 1, alpha: new Uint8Array([255, 0]) }],
-      },
-    };
-    const { pdf, raw } = await load([cupPage({ bands: [], vector, cut: false })]);
-    const page = pdf.getPage(0).node;
-    const sub = (key: string) => page.Resources()!.lookup(PDFName.of(key), PDFDict);
-    const mask = rawStream(sub("XObject").lookup(PDFName.of("VMk0")));
-    const space = mask.dict.lookup(PDFName.of("ColorSpace"), PDFArray);
-    expect(space.lookup(0)).toBe(PDFName.of("Separation"));
-    expect(space.lookup(1)).toBe(PDFName.of("White"));
-    const shape = rawStream(mask.dict.lookup(PDFName.of("SMask")));
-    expect([...decodePDFRawStream(shape).decode()]).toEqual([255, 0]);
-    // The art overprints, so the White plate is kept under it.
-    const art = sub("ExtGState").lookup(PDFName.of("VGs0"), PDFDict);
-    expect(art.get(PDFName.of("OP"))).toBe(PDFBool.True);
-    // Under the art: the underlay is the page's first content stream, on a layer that prints.
-    const contents = page.Contents() as PDFArray;
-    const first = rawStream(pdf.context.lookup(contents.get(0)));
-    expect(new TextDecoder().decode(decodePDFRawStream(first).decode())).toMatch(/^\/OC \/VWL BDC/);
-    const properties = pdf.catalog.lookup(PDFName.of("OCProperties"), PDFDict);
-    const layers = properties.lookup(PDFName.of("OCGs"), PDFArray).asArray();
-    const nameOf = (ref: unknown) =>
-      pdf.context
-        .lookup(ref as PDFRef, PDFDict)
-        .lookup(PDFName.of("Name"), PDFHexString)
-        .decodeText();
-    expect(nameOf(layers[0])).toBe(WHITE_LAYER_NAME);
-    const off = properties.lookup(PDFName.of("D"), PDFDict).lookup(PDFName.of("OFF"), PDFArray);
-    expect(off.asArray().map(nameOf)).not.toContain(WHITE_LAYER_NAME);
-    // Not die-cut: no CutContour line is drawn.
-    expect(raw).not.toContain("/CutContour CS");
-  });
-
-  it("makes the trim an edge guide where the piece is not die-cut", () => {
-    const kinds = (cut: boolean) => printGuides(cup.guides(), { cut }).map((g) => g.kind);
-    expect(kinds(true)).not.toContain("edge");
-    expect(kinds(false)).toContain("edge");
   });
 
   it("refuses a page with neither bands nor vectors", async () => {
@@ -941,14 +800,13 @@ describe("print PDF/X-4", () => {
   });
 
   it("tags every image with the sRGB profile (ICCBased), never DeviceRGB", async () => {
-    const { pdf, raw } = await load();
+    const { pdf, raw } = await load([cupPage(), frontPage()]);
     expect(raw).not.toContain("/DeviceRGB");
-    const xObjects = pdf.getPage(0).node.Resources()!.lookup(PDFName.of("XObject"), PDFDict);
-    const spaces = xObjects.keys().map((key) => {
-      const image = rawStream(xObjects.lookup(key));
-      return image.dict.lookup(PDFName.of("ColorSpace"), PDFArray);
+    const spaces = [0, 1].map((index) => {
+      const xObjects = pdf.getPage(index).node.Resources()!.lookup(PDFName.of("XObject"), PDFDict);
+      const [key] = xObjects.keys();
+      return rawStream(xObjects.lookup(key!)).dict.lookup(PDFName.of("ColorSpace"), PDFArray);
     });
-    expect(spaces).toHaveLength(2); // the raster and the slug
     for (const space of spaces) {
       expect(space.lookup(0)).toBe(PDFName.of("ICCBased"));
       const profile = space.lookup(1, PDFRawStream);
@@ -959,12 +817,10 @@ describe("print PDF/X-4", () => {
     expect(spaces[0]!.get(1)).toBe(spaces[1]!.get(1));
   });
 
-  it("boxes a cup page: TrimBox around the trim sector, inside the BleedBox", async () => {
+  it("boxes a cup page: the page is the band's bounding box, as BE `CupGeometry.box`", async () => {
     const { pdf } = await load();
     const page = pdf.getPage(0);
-    const { width, height } = cup.flatBounds;
-
-    // The trim sector sampled finely through the surface's own mapping: its two arcs end to end.
+    // The band sampled finely through the surface's own mapping fills the page edge to edge.
     const [u0, u1] = cup.uRange;
     const [v0, v1] = cup.vRange;
     const points = Array.from({ length: 4001 }, (_, i) => u0 + ((u1 - u0) * i) / 4000).flatMap(
@@ -972,39 +828,21 @@ describe("print PDF/X-4", () => {
     );
     const xs = points.map((p) => p.x);
     const ys = points.map((p) => p.y);
-    const sampled = {
-      x: Math.min(...xs),
-      y: Math.min(...ys),
-      width: Math.max(...xs) - Math.min(...xs),
-      height: Math.max(...ys) - Math.min(...ys),
-    };
-    const bounds = pathBounds(cup.outline("trim"));
-    for (const key of ["x", "y", "width", "height"] as const) {
-      expect(bounds[key]).toBeCloseTo(sampled[key], 3);
+    expect(Math.min(...xs)).toBeCloseTo(0, 2);
+    expect(Math.min(...ys)).toBeCloseTo(0, 2);
+    expect(Math.max(...xs)).toBeCloseTo(cup.flatBounds.width, 2);
+    expect(Math.max(...ys)).toBeCloseTo(cup.flatBounds.height, 2);
+    const bounds = pathBounds(cup.outline());
+    expect(bounds.width).toBeCloseTo(cup.flatBounds.width, 3);
+    for (const box of [page.getMediaBox(), page.getBleedBox(), page.getTrimBox()]) {
+      expectArgs(
+        [box.x, box.y, box.width, box.height],
+        [0, 0, mmToPt(cup.flatBounds.width), mmToPt(cup.flatBounds.height)],
+      );
     }
-
-    const trim = page.getTrimBox();
-    expectArgs(
-      [trim.x, trim.y, trim.width, trim.height],
-      [
-        mmToPt(bounds.x),
-        mmToPt(height - bounds.y - bounds.height),
-        mmToPt(bounds.width),
-        mmToPt(bounds.height),
-      ],
-    );
-    const bleed = page.getBleedBox();
-    expectArgs(
-      [bleed.x, bleed.y, bleed.width, bleed.height],
-      [0, 0, mmToPt(width), mmToPt(height)],
-    );
-    expect(trim.x).toBeGreaterThan(bleed.x);
-    expect(trim.y).toBeGreaterThan(bleed.y);
-    expect(trim.x + trim.width).toBeLessThan(bleed.x + bleed.width);
-    expect(trim.y + trim.height).toBeLessThan(bleed.y + bleed.height);
   });
 
-  it("puts the safe area and the seam on a layer that is off, so the press never prints them", async () => {
+  it("puts the product's and the area's lines on a layer that is off, so the press never prints them", async () => {
     const { pdf } = await load();
     const properties = pdf.catalog.lookup(PDFName.of("OCProperties"), PDFDict);
     const layer = properties.lookup(PDFName.of("OCGs"), PDFArray).get(0);
@@ -1021,116 +859,15 @@ describe("print PDF/X-4", () => {
       layer,
     );
     const content = pageContent(pdf);
-    const [begin, end] = [content.indexOf("/OC /OCGuides BDC"), content.indexOf("EMC")];
+    const begin = content.indexOf("/OC /OCGuides BDC");
     expect(begin).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(begin);
-    // The cut line is drawn after the layer ends: it stays on the printed page.
-    expect(content.indexOf("/CutContour CS")).toBeGreaterThan(end);
-    const guides = content.slice(begin, end).split("\n");
-    expect(guides).toContain("1 0 0 0 K");
-    expect(guides).toContain("0.5 w");
-    // The safe area dashed, then the seam solid: one stroke each.
-    expect(guides.filter((line) => line.endsWith(" d"))).toEqual(["[ 4 2 ] 0 d", "[ ] 0 d"]);
-    expect(guides.filter((line) => line === "S")).toHaveLength(2);
+    expect(content.indexOf("EMC", begin)).toBeGreaterThan(begin);
   });
 
   it("writes no layer when no page has guides", async () => {
     const { pdf } = await load([cupPage({ guides: [] })]);
     expect(pdf.catalog.has(PDFName.of("OCProperties"))).toBe(false);
     expect(pageContent(pdf)).not.toContain("BDC");
-  });
-
-  it("takes a surface's guides without its bleed and trim (they are the boxes and the cut)", () => {
-    expect(printGuides(cup.guides()).map((guide) => guide.kind)).toEqual(["safe", "seam"]);
-  });
-});
-
-describe("print slug", () => {
-  const info = {
-    title: "Ly quán A",
-    sku: "CUP-PAPER-12OZ-WHT",
-    version: 7,
-    exportedAt: "18 thg 11, 2026 10:04",
-    checksum: "ab".repeat(32),
-    profileName: "ISO Coated v2 (ECI)",
-  };
-
-  it("names the job, the page with its sizes, and how to see its guide layer", () => {
-    const lines = printSlugLines(info, {
-      code: "BODY",
-      name: "Thân ly",
-      page: 1,
-      pages: 1,
-      trimMm: { width: 279.6649, height: 120.8531 },
-      bleedMm: 3,
-      seamMm: 8,
-      guideKinds: ["safe", "seam", "safe"],
-    });
-    expect(lines).toEqual([
-      "Ly quán A · SKU CUP-PAPER-12OZ-WHT · Phiên bản 7 · Xuất 18 thg 11, 2026 10:04 · SHA-256 abababababababab",
-      "Vùng in Thân ly (BODY) · Trang 1/1 · Thành phẩm 279,7 × 120,9 mm · Lề tràn 3 mm · Mép dán 8 mm · PDF/X-4, ISO Coated v2 (ECI)",
-      `Bật lớp “${GUIDES_LAYER_NAME}” trong trình xem PDF để xem: nét đứt = vùng an toàn, nét liền = mép dán`,
-    ]);
-  });
-
-  it("says a formed cup is printed on the cup, not die-cut, and whether it has its white ink", () => {
-    const area = {
-      code: "BODY" as const,
-      name: "Thân ly",
-      page: 1,
-      pages: 1,
-      trimMm: { width: 284.78, height: 148.64 },
-      bleedMm: 2,
-      guideKinds: ["edge" as const],
-      formed: true,
-    };
-    const [, withInk, legend] = printSlugLines(info, { ...area, underlay: true });
-    expect(withInk).toContain("Vùng in trải phẳng 284,8 × 148,6 mm");
-    expect(withInk).toContain("In lên ly đã thành hình, không bế · Lót trắng: lớp White");
-    expect(legend).toContain("chấm = mép vùng in");
-    expect(printSlugLines(info, { ...area, underlay: false })[1]).toContain(
-      "Chưa có lớp lót trắng",
-    );
-  });
-
-  it("leaves out the seam and the legend when the page has neither", () => {
-    const lines = printSlugLines(info, {
-      code: "FRONT",
-      name: "Mặt trước",
-      page: 2,
-      pages: 4,
-      trimMm: { width: 280, height: 444.25 },
-      bleedMm: 2.5,
-      guideKinds: [],
-    });
-    expect(lines).toHaveLength(2);
-    expect(lines[1]).toBe(
-      "Vùng in Mặt trước (FRONT) · Trang 2/4 · Thành phẩm 280 × 444,3 mm · Lề tràn 2,5 mm · PDF/X-4, ISO Coated v2 (ECI)",
-    );
-  });
-
-  it("draws each line from the margin in the caller's ink, inside save … restore", () => {
-    const rec = recordingCtx({ glyphWidth: (text) => [...text].length });
-    drawSlug(rec.ctx, ["một", "hai"], 100, 1, { ink: "ink" });
-    const drawn = rec.calls.filter(([m]) => m === "fillText");
-    expect(drawn).toEqual([
-      ["fillText", "một", 3, 1.6],
-      ["fillText", "hai", 3, 1.6 + 3.6],
-    ]);
-    expect(rec.sets.fillStyle).toEqual(["ink"]);
-    expect(rec.calls[0]![0]).toBe("save");
-    expect(rec.calls.at(-1)![0]).toBe("restore");
-    // Both lines fit: set at the full size, 2.4 mm.
-    expect((rec.sets.font as string[]).every((font) => font.includes(" 2.4px "))).toBe(true);
-  });
-
-  it("sets a line too wide for the strip smaller, then cuts it with …", () => {
-    // 1 px per char at 1 px per mm: a 46 mm strip leaves 40 px between the margins.
-    const rec = recordingCtx({ glyphWidth: (text) => [...text].length });
-    drawSlug(rec.ctx, ["x".repeat(60)], 46, 1, { ink: "ink" });
-    const [, text] = rec.calls.find(([m]) => m === "fillText")!;
-    expect(text).toBe(`${"x".repeat(39)}…`);
-    expect((rec.sets.font as string[]).at(-1)).toContain(" 1.6px ");
   });
 });
 

@@ -36,10 +36,10 @@ const FLIPS = [
 describe("outlineRadii", () => {
   it("spans the radii of a sector region about the apex: its arcs and its corners", () => {
     const apex = cupBody.apexMm!;
-    const bleed = outlineRadii(cupBody.outline("bleed"), apex);
-    expect(bleed[0]).toBeCloseTo(sector.trimInnerMm - cupBody.bleedMm, 9);
-    expect(bleed[1]).toBeCloseTo(sector.trimOuterMm + cupBody.bleedMm, 9);
-    const trim = outlineRadii(cupBody.outline("trim"), apex);
+    const wall = outlineRadii(cupBody.productOutline(), apex);
+    expect(wall[0]).toBeCloseTo(sector.innerRadiusMm, 9);
+    expect(wall[1]).toBeCloseTo(sector.outerRadiusMm, 9);
+    const trim = outlineRadii(cupBody.outline(), apex);
     expect(trim[0]).toBeCloseTo(sector.trimInnerMm, 9);
     expect(trim[1]).toBeCloseTo(sector.trimOuterMm, 9);
   });

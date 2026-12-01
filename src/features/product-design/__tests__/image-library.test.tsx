@@ -376,8 +376,6 @@ describe("dropping an image tile on the stage", () => {
       width: placed.widthMm,
       height: placed.heightMm,
     };
-    expect(elementOutline(placed, surface, box).every((p) => surface.contains(p, "safe"))).toBe(
-      true,
-    );
+    expect(elementOutline(placed, surface, box).every((p) => surface.contains(p))).toBe(true);
   });
 });

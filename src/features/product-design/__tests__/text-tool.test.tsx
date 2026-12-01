@@ -195,7 +195,7 @@ describe("adding text", () => {
     expect(text.placement.u).toBeCloseTo(centreU!.u!, 6);
     expect(text.placement.v).toBeCloseTo(centreV!.v!, 6);
     const box = services.current!.sizer(text);
-    expect(elementOutline(text, surface, box).every((p) => surface.contains(p, "safe"))).toBe(true);
+    expect(elementOutline(text, surface, box).every((p) => surface.contains(p))).toBe(true);
     // The pointer goes back to the select tool, where the text can be moved and resized.
     expect(services.current!.editor.store.getState().tool).toBe("select");
   });

@@ -14,7 +14,6 @@ import {
   emptyDocument,
   ImageCache,
   MAX_BAND_PIXELS,
-  SLUG_HEIGHT_MM,
   type DesignDocument,
   type Model3dRef,
   type ProductViewer,
@@ -115,15 +114,15 @@ function renderer(
 describe("the print surfaces", () => {
   it("draws a page over 16 MP in bands that each fit a canvas and keep the page's rows", async () => {
     const doc = bagDesign();
-    // The bag front's bleed box is 266 × 286 mm: at 16 px/mm, 4256 × 4576 px (19.5 MP).
+    // The bag front's print area is 260 × 280 mm: at 16 px/mm, 4160 × 4480 px (18.6 MP).
     const bands = await renderer(doc).printSurface("FRONT", doc, 16);
 
-    expect(bands.map(({ heightPx }) => heightPx)).toEqual([2288, 2288]);
+    expect(bands.map(({ heightPx }) => heightPx)).toEqual([2240, 2240]);
     // Each band holds its own rows only: no row is drawn twice in the PDF.
     expect(bands.every((band) => !("overlapPx" in band))).toBe(true);
     expect(encoded).toEqual([
-      { width: 4256, height: 2288 },
-      { width: 4256, height: 2288 },
+      { width: 4160, height: 2240 },
+      { width: 4160, height: 2240 },
     ]);
     expect(encoded.every(({ width, height }) => width * height <= MAX_BAND_PIXELS)).toBe(true);
   });
@@ -336,18 +335,5 @@ describe("the customer preview", () => {
     await renderer(bagDesign(), () => viewer).preview(1600);
     expect(viewer.dispose).toHaveBeenCalled();
     expect(encoded).toEqual([{ width: 1600, height: 1600 }]);
-  });
-});
-
-describe("the print slug", () => {
-  it("draws the strip as wide as the page and SLUG_HEIGHT_MM tall at the print's resolution", async () => {
-    const png = await renderer(bagDesign()).printSlug(["Ly quán A · SKU X"], 286.5, 300 / 25.4);
-    expect(png).toEqual(PNG_1x1);
-    expect(encoded).toEqual([
-      {
-        width: Math.round((286.5 * 300) / 25.4),
-        height: Math.round((SLUG_HEIGHT_MM * 300) / 25.4),
-      },
-    ]);
   });
 });

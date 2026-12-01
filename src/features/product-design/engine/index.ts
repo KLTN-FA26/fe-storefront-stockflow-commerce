@@ -17,6 +17,8 @@ export {
   type ProductModel,
 } from "./template/schema";
 export {
+  areaFramed,
+  areaFramedSet,
   createSurfaces,
   cupSector,
   isCylindricalCup,
@@ -25,21 +27,8 @@ export {
   type Guide,
   type PrintSurface,
   type SurfacePoint,
-  type SurfaceRegion,
   type SurfaceSet,
 } from "./surfaces";
-export {
-  BAG_SIDES,
-  bagSheet,
-  DEFAULT_BOTTOM_FOLD_SHARE,
-  DEFAULT_GLUE_FLAP_MM,
-  defaultBottomFoldMm,
-  onSheet,
-  sheetFlatSize,
-  sheetLines,
-  type BagSheet,
-  type BagSide,
-} from "./surfaces/bag-sheet";
 
 // Design document
 export {
@@ -185,11 +174,10 @@ export {
   A4_WIDTH_MM,
   buildPrintPdf,
   buildSheetPdf,
-  PAGE_MARGIN_MM,
-  WHITE_LAYER_NAME,
-  printGuides,
+  GUIDES_LAYER_NAME,
   type PrintBand,
   type PrintGuide,
+  type PrintGuideKind,
   type PrintJob,
   type PrintPage,
 } from "./export/print-pdf";
@@ -202,17 +190,8 @@ export {
   type TextOutline,
   type VectorArt,
 } from "./export/pdf-canvas";
-export type { AlphaMask, VectorPage } from "./export/vector-page";
-export { mergeVectorPages } from "./export/vector-merge";
+export type { VectorPage } from "./export/vector-page";
 export { elementLayerName, printLayerNames } from "./export/print-layers";
-export {
-  drawSlug,
-  GUIDES_LAYER_NAME,
-  printSlugLines,
-  SLUG_HEIGHT_MM,
-  type PrintJobInfo,
-  type SlugArea,
-} from "./export/slug";
 export { MAX_BAND_PIXELS, printBands, type BandRows } from "./export/print-bands";
 export {
   buildDesignBrief,
