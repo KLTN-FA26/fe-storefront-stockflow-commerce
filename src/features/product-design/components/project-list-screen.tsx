@@ -117,7 +117,7 @@ function SignedInProjectList() {
   return (
     <PageShell
       title={TITLE}
-      subtitle="Gom các bản thiết kế của một bộ sản phẩm và gửi duyệt cả bộ."
+      subtitle="Gom các bản thiết kế của một bộ sản phẩm và gửi duyệt."
       actions={
         <Button
           type="button"

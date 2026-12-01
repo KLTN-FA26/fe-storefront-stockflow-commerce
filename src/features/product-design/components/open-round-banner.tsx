@@ -32,9 +32,8 @@ export function OpenRoundBanner({
   if (round === null) return null;
   const since = Number.isNaN(Date.parse(round.openedAt)) ? null : formatDateTime(round.openedAt);
   return (
-    <Alert tone="info" title="Đang chờ duyệt cả bộ">
-      Lượt duyệt cả bộ{since ? ` gửi lúc ${since}` : ""}: còn {waitingIn(round, designs)} bản đang
-      chờ.
+    <Alert tone="info" title="Đang chờ duyệt">
+      Lượt duyệt{since ? ` gửi lúc ${since}` : ""}: còn {waitingIn(round, designs)} bản đang chờ.
     </Alert>
   );
 }

@@ -13,7 +13,7 @@ export default function SubmitSetError({ error, reset }: { error: Error; reset: 
   const id = useParams<{ id?: string }>()?.id;
   return (
     <main className="mx-auto w-full max-w-xl space-y-5 p-4 sm:p-6">
-      <Alert tone="danger" title="Không mở được trang gửi duyệt cả bộ">
+      <Alert tone="danger" title="Không mở được trang gửi duyệt">
         {describeDesignError(error)}
       </Alert>
       <div className="flex flex-wrap gap-3">

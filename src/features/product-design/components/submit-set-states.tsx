@@ -59,7 +59,7 @@ export function SetHeader({
           {name}
         </Link>
       </Button>
-      <h1 className="font-display text-ink-primary text-2xl font-semibold">Gửi duyệt cả bộ</h1>
+      <h1 className="font-display text-ink-primary text-2xl font-semibold">Gửi duyệt</h1>
       <p className="text-ink-secondary text-sm">
         {count} bản nháp được kiểm tra và gửi cùng lúc: bản nào chưa đạt thì không bản nào được gửi.
       </p>
@@ -73,7 +73,7 @@ const STEPS = ["Kiểm tra", "Xác nhận", "Dựng và tải lên", "Mở lư�
 /** The four steps of a set submission (spec §8), the one reached marked. */
 export function SetSteps({ step }: { step: SetState["step"] }) {
   return (
-    <ol aria-label="Các bước gửi duyệt cả bộ" className="flex flex-wrap gap-x-5 gap-y-2">
+    <ol aria-label="Các bước gửi duyệt" className="flex flex-wrap gap-x-5 gap-y-2">
       {STEPS.map((label, i) => {
         const at = i + 1;
         const state = at < step ? "done" : at === step ? "current" : "todo";
@@ -137,7 +137,7 @@ export function SetClosed({ projectId }: { projectId: string }) {
   return (
     <EmptyState
       title="Dự án đã đóng"
-      description="Dự án đã đóng nên không gửi duyệt cả bộ được nữa. Các bản bên trong vẫn gửi lẻ được."
+      description="Dự án đã đóng nên không gửi duyệt được nữa. Muốn gửi một bản, hãy tạo bản sửa vào một dự án đang mở."
       action={backTo(projectId)}
     />
   );
@@ -148,7 +148,7 @@ export function SetTooSmall({ projectId }: { projectId: string }) {
   return (
     <EmptyState
       title={`Cần ít nhất ${MIN_SET_SIZE} bản nháp`}
-      description="Chỉ bản nháp của dự án mới gửi duyệt cả bộ được. Hãy chọn lại trên trang dự án."
+      description="Chỉ bản nháp của dự án mới gửi duyệt được. Hãy chọn lại trên trang dự án."
       action={backTo(projectId)}
     />
   );

@@ -25,7 +25,6 @@ import {
   listDesigns,
   readDesignVersion,
   recordPreflightFailure,
-  requestReview,
   renameDesign,
   saveDesignDocument,
   uploadDesignAsset,
@@ -34,11 +33,10 @@ import {
 import { plainBytes } from "../api-submission";
 import { pngBytes, textEl } from "../engine/__tests__/fixtures";
 import { sha256Hex } from "../engine/export/checksum";
-import { describeFileDownloadError, outdatedRolesOf, preflightIssuesOf } from "../errors";
+import { describeFileDownloadError } from "../errors";
 import type { SubmissionFiles } from "../types";
 import { designBackend, type DesignBackend } from "./design-backend";
 import { designDraftDto } from "./fixtures";
-import { submitDesign } from "./submit-helper";
 
 // Through the real client, the mock adapter and the design route table, over a seeded store in
 // memory (spec 2026-11-09 §5): what the screens get while the design module runs on the mock.
@@ -275,16 +273,14 @@ describe("submitting", () => {
     },
   });
 
-  it("sends the BE's flow: each file as an artifact bound to the saved layout, the version read again, then the request for review", async () => {
+  // The request for review itself is a project's round (docs 12 BR-19, 2026-12-01): see
+  // `design-store-rounds.test.ts` and the `submit-set-*` tests.
+  it("uploads each file as an artifact bound to the saved layout, and the version moves with each", async () => {
     const files = bundle();
     const { checksum } = await getDesignDocument(draft);
-    const submitted = await submitDesign(draft, {
-      documentChecksum: checksum,
-      files,
-      runNonce: RUN,
-    });
-    // Three uploads moved the version on from 2; the request carries the one read after them.
-    expect(submitted).toMatchObject({ id: draft, status: "PENDING_REVIEW", version: 6 });
+    await uploadDesignFiles(draft, files, checksum, RUN);
+    // Three uploads moved the version on from 2.
+    expect(await readDesignVersion(draft)).toBe(5);
 
     const posts = backend.post.mock.calls;
     const uploads = posts.filter(([url]) => url === `/designs/${draft}/artifacts`);
@@ -300,9 +296,9 @@ describe("submitting", () => {
       });
       expect((body as FormData).get("file")).toMatchObject({ name: expect.any(String) });
     }
-    expect(posts.at(-1)).toEqual([`/designs/${draft}/technical-review-requests`, { version: 5 }]);
-    // No second call to record a refusal, and the old one-call submission is gone.
+    // No call to record a refusal, and no request for review of one design alone.
     expect(posts.some(([url]) => String(url).endsWith("/preflight-failures"))).toBe(false);
+    expect(posts.some(([url]) => String(url).endsWith("/technical-review-requests"))).toBe(false);
     expect(posts.some(([url]) => String(url).endsWith("/submissions"))).toBe(false);
 
     // What the BE stored is what was sent, the newest file of each role.
@@ -351,48 +347,14 @@ describe("submitting", () => {
     );
     try {
       const { checksum } = await getDesignDocument(draft);
-      await submitDesign(draft, { documentChecksum: checksum, files, runNonce: RUN });
+      await uploadDesignFiles(draft, files, checksum, RUN);
     } finally {
       vi.unstubAllGlobals();
     }
     expect(wrapped).toContain(print);
   });
 
-  it("lets the BE's own preflight Fail through, in the studio's issue list, and never records it again", async () => {
-    // A new design is an empty layout: the BE's preflight refuses it (EMPTY_DESIGN).
-    const created = await createDesign({ ...BAG, name: "Túi trống" });
-    const { checksum } = await getDesignDocument(created.id);
-    const error = await submitDesign(created.id, {
-      documentChecksum: checksum,
-      files: bundle(),
-      runNonce: RUN,
-    }).catch((err: unknown) => err);
-    expect(error).toMatchObject({ status: 422, code: "DESIGN_PREFLIGHT_FAILED" });
-    expect(preflightIssuesOf(error)).toEqual([
-      { ruleId: "EMPTY_DESIGN", level: "fail", message: "Thiết kế chưa có nội dung." },
-    ]);
-    // The BE put it on the history itself; the version did not move.
-    expect((await getDesignHistory(created.id)).map((event) => event.type)).toEqual([
-      "CREATED",
-      "PREFLIGHT_FAILED",
-    ]);
-    expect(
-      backend.post.mock.calls.some(([url]) => String(url).endsWith("/preflight-failures")),
-    ).toBe(false);
-  });
-
-  it("answers 409 DESIGN_FILES_OUTDATED, with the roles, when a file was drawn from another layout", async () => {
-    const { checksum } = await getDesignDocument(draft);
-    await uploadDesignFiles(draft, bundle(), checksum, RUN);
-    await backend.store.simulateOutdatedFiles(draft, ["PRINT_READY"]);
-    const error = await requestReview(draft, await readDesignVersion(draft)).catch(
-      (err: unknown) => err,
-    );
-    expect(error).toMatchObject({ status: 409, code: "DESIGN_FILES_OUTDATED" });
-    expect(outdatedRolesOf(error)).toEqual(["PRINT_READY"]);
-  });
-
-  it("replays a repeated key without making that artifact current: the same run's repair loops, a new run's does not", async () => {
+  it("replays a repeated key without making that artifact current: the same run's repair adds nothing, a new run's does", async () => {
     const { checksum } = await getDesignDocument(draft);
     await uploadDesignFiles(draft, bundle(), checksum, RUN);
     // The current print file reads as drawn from another layout (a template edited since).
@@ -402,29 +364,10 @@ describe("submitting", () => {
     const version = await readDesignVersion(draft);
     await uploadDesignFiles(draft, bundle(), checksum, RUN, ["PRINT_READY"]);
     expect(await readDesignVersion(draft)).toBe(version);
-    const loop = await requestReview(draft, version).catch((err: unknown) => err);
-    expect(outdatedRolesOf(loop)).toEqual(["PRINT_READY"]);
 
     // Another run (a redraw): the very same bytes are a new upload, now the current file.
     await uploadDesignFiles(draft, bundle(), checksum, "run-2", ["PRINT_READY"]);
-    const sent = await requestReview(draft, await readDesignVersion(draft));
-    expect(sent.status).toBe("PENDING_REVIEW");
-  });
-
-  it("answers a print file that is not a PDF with the BE's PRINT_FILE_INVALID finding", async () => {
-    const files = bundle();
-    files.PRINT_READY = { name: "print.png", type: "image/png", bytes: pngBytes(10, 10) };
-    const { checksum } = await getDesignDocument(draft);
-    const error = await submitDesign(draft, {
-      documentChecksum: checksum,
-      files,
-      runNonce: RUN,
-    }).catch((err: unknown) => err);
-    expect(error).toMatchObject({ status: 422, code: "DESIGN_PREFLIGHT_FAILED" });
-    expect(preflightIssuesOf(error)?.[0]).toMatchObject({
-      ruleId: "PRINT_FILE_INVALID",
-      message: expect.stringContaining("PDF"),
-    });
+    expect(await readDesignVersion(draft)).toBe(version + 1);
   });
 
   it("records a preflight the browser refused: findings by rule, no message, at the version it checked", async () => {

@@ -11,9 +11,9 @@ import {
 import { storedVersionOf } from "./submission-checks";
 import { preflightVariant } from "./use-preflight";
 
-// The steps of "Gửi duyệt" before anything is sent, shared by its two users (spec §8): the
-// studio's button, on the design it has open (`useDesignSubmission`), and a submission of a set,
-// on designs it loads itself (`loadDesignSession`). Check: the preflight on the stored document.
+// The steps of "Gửi duyệt" before anything is sent (spec §8), for each design of a project's
+// submission, on designs it loads itself (`loadDesignSession`) — the only way a design is submitted
+// (docs 12 BR-19, owner decision 2026-12-01). Check: the preflight on the stored document.
 // Draw: the three files of the bundle.
 
 /** What the check and the drawing read of one design: the studio's services, or a session. */

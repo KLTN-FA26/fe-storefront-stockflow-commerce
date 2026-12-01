@@ -370,7 +370,7 @@ describe("design mock routes", () => {
     expect(uploaded.data).toMatchObject({ designId: id, originalName: "logo.png", sizeBytes: 64 });
   });
 
-  it("the BE's flow: POST …/preflight-failures by rule, then artifacts one by one, the request for review, the files, a link, and the reviewer simulation", async () => {
+  it("the BE's flow: POST …/preflight-failures by rule, then artifacts one by one, the files and a link; no request for review of one design alone", async () => {
     const id = MOCK_DESIGN_IDS.draft;
     const { data: design } = await api.get<Draft>(`/designs/${id}`);
 
@@ -400,19 +400,12 @@ describe("design mock routes", () => {
     };
     const pdf = (name: string) => new File(["%PDF"], name, { type: "application/pdf" });
 
-    // Nothing to send yet: the files are missing.
-    const missing = await api
-      .post(`/designs/${id}/technical-review-requests`, { version: design.version })
-      .then(
-        () => {
-          throw new Error("a refusal was expected");
-        },
-        (err: unknown) => err as ApiError,
-      );
-    expect(missing).toMatchObject({ status: 409, code: "DESIGN_FILES_OUTDATED" });
-    expect(missing.details).toEqual({
-      roles: ["CUSTOMER_PREVIEW", "PRINT_READY", "TECHNICAL_SPEC"],
-    });
+    // A design is submitted only through its project (docs 12 BR-19, 2026-12-01): no route for one alone.
+    expect(
+      await codeOf(
+        api.post(`/designs/${id}/technical-review-requests`, { version: design.version }),
+      ),
+    ).toEqual({ status: 404, code: "HTTP_404" });
 
     const preview = await upload("CUSTOMER_PREVIEW", png());
     expect(preview.status).toBe(201);
@@ -432,22 +425,6 @@ describe("design mock routes", () => {
     // Each upload moved the version on (three of them, the replay none).
     const { data: after } = await api.get<Draft>(`/designs/${id}`);
     expect(after.version).toBe(design.version + 3);
-    expect(
-      await codeOf(
-        api.post(`/designs/${id}/technical-review-requests`, { version: design.version }),
-      ),
-    ).toEqual({ status: 409, code: "CONFLICT" });
-
-    const submitted = await api.post<Draft>(`/designs/${id}/technical-review-requests`, {
-      version: after.version,
-    });
-    expect(submitted.status).toBe(200);
-    expect(submitted.data).toMatchObject({ status: "PENDING_REVIEW", version: after.version + 1 });
-    expect(
-      await codeOf(
-        api.post(`/designs/${id}/technical-review-requests`, { version: after.version + 1 }),
-      ),
-    ).toEqual({ status: 409, code: "DESIGN_NOT_DRAFT" });
 
     const { data: listed } = await api.get<Array<{ artifactId: string; role: string }>>(
       `/designs/${id}/artifacts`,
@@ -463,79 +440,6 @@ describe("design mock routes", () => {
     expect(link).toEqual({
       url: expect.stringContaining("blob:test/"),
       expiresAt: expect.any(String),
-    });
-
-    // The reviewer simulation returns what was just submitted.
-    const { data: returned } = await api.post<DesignDto>(`/__mock/designs/${id}/return`, {
-      reason: "Logo bị mờ",
-    });
-    expect(returned).toMatchObject({ status: "DRAFT", lastReturn: { reason: "Logo bị mờ" } });
-  });
-
-  it("the request for review is refused as the BE does: its own preflight with findings (nothing sent twice), a print file that is not a PDF, files drawn from another layout", async () => {
-    const created = await api.post<Draft>("/designs/mine", startBody("Ly trống"));
-    const id = created.data.id;
-    const { data: record } = await api.get<DesignDocumentRecordDto>(`/designs/${id}/document`);
-    const upload = async (role: string, file: File, documentChecksum = record.checksum) => {
-      const body = new FormData();
-      body.append("file", file, file.name);
-      await api.post(`/designs/${id}/artifacts`, body, {
-        ...multipart,
-        params: { role, documentChecksum },
-      });
-    };
-    const pdf = (name: string) => new File(["%PDF"], name, { type: "application/pdf" });
-    await upload("CUSTOMER_PREVIEW", png());
-    await upload("PRINT_READY", pdf("p.pdf"));
-    await upload("TECHNICAL_SPEC", pdf("s.pdf"));
-    const { data: now } = await api.get<Draft>(`/designs/${id}`);
-
-    // An empty layout: the BE's preflight refuses it, and writes that on the history itself.
-    const refused = await api
-      .post(`/designs/${id}/technical-review-requests`, { version: now.version })
-      .then(
-        () => {
-          throw new Error("a refusal was expected");
-        },
-        (err: unknown) => err as ApiError,
-      );
-    expect(refused).toMatchObject({ status: 422, code: "DESIGN_PREFLIGHT_FAILED" });
-    expect(refused.details).toEqual({
-      issues: [expect.objectContaining({ rule: "EMPTY_DESIGN", message: expect.any(String) })],
-    });
-    const { data: history } = await api.get<Page<{ decision: string; notes?: string }>>(
-      `/designs/${id}/history`,
-    );
-    expect(history.items[0]).toMatchObject({ decision: "PREFLIGHT_FAILED", notes: "EMPTY_DESIGN" });
-    expect((await api.get<Draft>(`/designs/${id}`)).data.version).toBe(now.version); // did not move
-
-    // A print file that is not a PDF (on a layout that passes).
-    const ready = MOCK_DESIGN_IDS.draft;
-    const doc = (await api.get<DesignDocumentRecordDto>(`/designs/${ready}/document`)).data;
-    const send = (role: string, file: File) => {
-      const body = new FormData();
-      body.append("file", file, file.name);
-      return api.post(`/designs/${ready}/artifacts`, body, {
-        ...multipart,
-        params: { role, documentChecksum: doc.checksum },
-      });
-    };
-    await send("CUSTOMER_PREVIEW", png());
-    await send("PRINT_READY", png());
-    await send("TECHNICAL_SPEC", pdf("s.pdf"));
-    const notPdf = await api
-      .post(`/designs/${ready}/technical-review-requests`, {
-        version: (await api.get<Draft>(`/designs/${ready}`)).data.version,
-      })
-      .then(
-        () => {
-          throw new Error("a refusal was expected");
-        },
-        (err: unknown) => err as ApiError,
-      );
-    expect(notPdf).toMatchObject({ status: 422, code: "DESIGN_PREFLIGHT_FAILED" });
-    expect(notPdf.details).toEqual({
-      issues: [expect.objectContaining({ rule: "PRINT_FILE_INVALID" })],
     });
   });
 

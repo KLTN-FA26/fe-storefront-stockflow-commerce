@@ -2,8 +2,6 @@ import { z } from "zod";
 
 import { api } from "@/lib/api/client";
 
-import { designFromAnswer } from "./api-designs";
-import { quoteRequestBody } from "./api-quote-requests";
 import { designPath, multipart, withSignal } from "./api-request";
 import {
   designArtifactDtoSchema,
@@ -16,13 +14,11 @@ import { toDesignEvent, toDesignFiles } from "./design-mappers";
 import { beRuleOf } from "./preflight-messages";
 import { designFileRoleSchema, downloadLinkDtoSchema } from "./schemas";
 import type {
-  Design,
   DesignEvent,
   DesignFile,
   DesignFileRole,
   DownloadLink,
   PreflightFailureInput,
-  QuoteRequestInput,
   SubmissionFile,
   SubmissionFiles,
 } from "./types";
@@ -94,28 +90,6 @@ export async function uploadDesignFiles(
 export async function readDesignVersion(id: string, signal?: AbortSignal): Promise<number> {
   const { data } = await api.get<unknown>(designPath(id), withSignal(signal));
   return designDraftDtoSchema.parse(data).version;
-}
-
-/**
- * POST /designs/{id}/technical-review-requests `{ version, quoteRequest? }` — DRAFT → PENDING_REVIEW.
- * The BE runs the preflight itself on the saved layout and writes a failure into the design's
- * history (422 `DESIGN_PREFLIGHT_FAILED`: the studio must not record it again); 409
- * `DESIGN_FILES_OUTDATED` names the roles to draw again. With `quoteRequest` it is "Gửi duyệt và
- * yêu cầu báo giá" (A-2, docs 12 §4.8.24): the request is checked before the preflight (400
- * `VALIDATION_FAILED` on `quoteRequest.cartons` / `quoteRequest.desiredDeliveryDate` refuses the
- * whole submission) and opened only when the design is sent. The answer does not carry it: read it
- * with `listDesignQuoteRequests`.
- */
-export async function requestReview(
-  id: string,
-  version: number,
-  quoteRequest?: QuoteRequestInput,
-): Promise<Design> {
-  const { data } = await api.post<unknown>(designPath(id, "/technical-review-requests"), {
-    version,
-    ...(quoteRequest ? { quoteRequest: quoteRequestBody(quoteRequest) } : {}),
-  });
-  return designFromAnswer(data);
 }
 
 /**

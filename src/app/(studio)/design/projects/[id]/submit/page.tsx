@@ -3,7 +3,7 @@ import { SubmitSetLoader } from "./submit-set-loader";
 
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Gửi duyệt cả bộ" };
+export const metadata: Metadata = { title: "Gửi duyệt" };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -23,7 +23,7 @@ function idsOf(value: string | string[] | undefined): string[] {
 }
 
 /**
- * "Gửi duyệt cả bộ" of a project (spec 2026-11-12 §8): in the studio route group (planning
+ * "Gửi duyệt" of a project (spec 2026-11-12 §8): in the studio route group (planning
  * decision Q1) for the studio's fonts, which the check and the files are made with, and its
  * computer-only gate.
  */

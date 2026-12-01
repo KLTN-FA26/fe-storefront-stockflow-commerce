@@ -249,15 +249,6 @@ function ask(ctx: StoreContext, design: DesignRow, asked: Ask) {
   return { request, created: true };
 }
 
-/**
- * The request a submission carries (A-2), asked once the design is PENDING_REVIEW; saved by the
- * submission. Answers what to tell the chat once it is saved.
- */
-export function askOnSubmit(ctx: StoreContext, design: DesignRow, asked: Ask): () => void {
-  const { request, created } = ask(ctx, design, asked);
-  return () => tellDesignAsked(ctx, request, created);
-}
-
 /** A deleted draft's open request closes, by nobody (`DesignQuoteRequestService.closeOpen`). */
 export function closeOpenQuote(ctx: StoreContext, designId: string): void {
   const open = openOf(ctx, designId);
@@ -271,7 +262,7 @@ const notApproved = (design: DesignRow) =>
   fail(
     409,
     "DESIGN_NOT_APPROVED",
-    `Thiết kế đang ở trạng thái ${design.status}: chỉ yêu cầu báo giá cho thiết kế đã duyệt, hoặc chọn "Gửi duyệt và yêu cầu báo giá".`,
+    `Thiết kế đang ở trạng thái ${design.status}: chỉ yêu cầu báo giá cho thiết kế đã duyệt, hoặc gửi duyệt kèm yêu cầu báo giá trong dự án.`,
   );
 
 type LineAsk = { designId: string; cartons: number };

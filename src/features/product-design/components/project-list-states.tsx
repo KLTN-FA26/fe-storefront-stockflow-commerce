@@ -47,7 +47,7 @@ export function NoProjectsYet() {
     <EmptyState
       icon={<FolderOpen />}
       title="Bạn chưa có dự án nào"
-      description="Dự án gom các bản thiết kế của một bộ sản phẩm, dùng chung ảnh và mẫu chữ, rồi gửi duyệt cả bộ cùng lúc."
+      description="Dự án gom các bản thiết kế của một bộ sản phẩm, dùng chung ảnh và mẫu chữ, rồi gửi duyệt cùng lúc."
     />
   );
 }

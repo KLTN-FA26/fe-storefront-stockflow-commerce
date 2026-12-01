@@ -45,7 +45,7 @@ type Options = {
 };
 
 /**
- * The run of "Gửi duyệt cả bộ" for this page (`createSetRun`): it starts checking once on screen
+ * The run of "Gửi duyệt" for this page (`createSetRun`): it starts checking once on screen
  * and stops when the page goes (nothing more is sent). While a step works through the designs
  * (1 and 3), leaving the page asks the browser to confirm first.
  */

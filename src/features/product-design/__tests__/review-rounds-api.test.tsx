@@ -44,7 +44,7 @@ import {
 } from "./design-backend";
 import { ids } from "./fixtures";
 
-// "Gửi duyệt cả bộ" through the real client, the mock adapter and the design route table, the BE's
+// "Gửi duyệt" through the real client, the mock adapter and the design route table, the BE's
 // way: each design's files go up as artifacts bound to its layout, then one request names every
 // `{ id, version }` (docs 12 BR-19, F-32).
 
@@ -240,20 +240,20 @@ describe("openReviewRound", () => {
     expect(batchRefusalOf(outdated)).toEqual([{ designId: b, issues: [], roles: ["PRINT_READY"] }]);
   });
 
-  it("refuses before sending: fewer than 2 designs, more than 20, a design twice", async () => {
+  it("refuses before sending: no design, more than 20, a design twice; one alone is a round (BR-19)", async () => {
     const entries = (n: number) =>
       Array.from({ length: n }, (_, i) => ({
         id: `7d51f000-0000-4000-8000-${String(i).padStart(12, "0")}`,
         version: 1,
       }));
-    expect(openReviewRoundInputSchema.safeParse({ designs: entries(2) }).success).toBe(true);
+    expect(openReviewRoundInputSchema.safeParse({ designs: entries(1) }).success).toBe(true);
     expect(openReviewRoundInputSchema.safeParse({ designs: entries(20) }).success).toBe(true);
-    expect(openReviewRoundInputSchema.safeParse({ designs: entries(1) }).success).toBe(false);
+    expect(openReviewRoundInputSchema.safeParse({ designs: entries(0) }).success).toBe(false);
     expect(openReviewRoundInputSchema.safeParse({ designs: entries(21) }).success).toBe(false);
     const [first] = entries(1);
     expect(openReviewRoundInputSchema.safeParse({ designs: [first, first] }).success).toBe(false);
 
-    await expect(openReviewRound(ids.project, { designs: entries(1) })).rejects.toThrow();
+    await expect(openReviewRound(ids.project, { designs: entries(0) })).rejects.toThrow();
     expect(backend.post).not.toHaveBeenCalled();
   });
 

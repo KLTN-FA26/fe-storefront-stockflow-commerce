@@ -45,23 +45,20 @@ describe("projectActions", () => {
     expect(projectActions(project(), withArchived).createDesign.allowed).toBe(true);
   });
 
-  it("blocks archive while a design awaits review, and the set needs 2 DRAFT designs", () => {
+  it("blocks archive while a design awaits review; one DRAFT is enough to send (BR-19, 2026-12-01)", () => {
     const list = [design({ status: "PENDING_REVIEW" }), ...drafts(1)];
     const actions = projectActions(project(), list);
     expect(actions.archive).toEqual({ allowed: false, reason: "Còn bản đang chờ duyệt" });
-    expect(actions.submitSet).toEqual({
+    expect(actions.submitSet.allowed).toBe(true);
+    expect(projectActions(project(), [design({ status: "PENDING_REVIEW" })]).submitSet).toEqual({
       allowed: false,
-      reason: "Cần ít nhất 2 bản nháp để gửi cả bộ",
+      reason: "Cần ít nhất 1 bản nháp để gửi duyệt",
     });
     expect(actions.createDesign.allowed).toBe(true);
   });
 
   it("does not count APPROVED or PENDING_REVIEW designs as drafts for the set", () => {
-    const list = [
-      ...drafts(1),
-      design({ status: "APPROVED" }),
-      design({ status: "PENDING_REVIEW" }),
-    ];
+    const list = [design({ status: "APPROVED" }), design({ status: "PENDING_REVIEW" })];
     expect(projectActions(project(), list).submitSet.allowed).toBe(false);
   });
 

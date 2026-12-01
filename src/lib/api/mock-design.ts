@@ -256,9 +256,6 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
   route("GET", "/designs/:id/artifacts/:artifactId/download-url", async (s, config) =>
     viaBe(await s.artifactLink(id(config), param(config, "artifactId")), artifact),
   );
-  route("POST", "/designs/:id/technical-review-requests", async (s, config) =>
-    viaBe(await s.requestReview(id(config), bodyOf(config)), draft),
-  );
   // The studio's own refusal on the record (row 18): findings are `{rule, surfaceCode?, elementId?}`.
   route("POST", "/designs/:id/preflight-failures", async (s, config) => {
     const { version, issues } = asRecord(bodyOf(config));
