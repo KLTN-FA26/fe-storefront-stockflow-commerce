@@ -11,7 +11,8 @@ import { holdReasonSchema } from "../schemas";
 
 const parse = (patch: Record<string, unknown>) =>
   customerDeliveryFailureDtoSchema.parse({
-    shipmentId: "s-1",
+    // The schema takes the BE's ids only (`beId()`): a GUID, as a shipment's id is.
+    shipmentId: "7d51f000-0000-4000-8000-000000000001",
     state: "AWAITING_DECISION",
     ...patch,
   });
