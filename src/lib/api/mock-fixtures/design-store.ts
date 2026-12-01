@@ -134,7 +134,6 @@ export async function createDesignMockStore(deps: DesignMockDeps) {
     uploadArtifact: operation(artifacts.upload),
     listArtifacts: operation(artifacts.list),
     artifactLink: operation(artifacts.link),
-    requestReview: operation(artifacts.requestReview),
     snapshot: operation(artifacts.snapshot),
     simulateOutdatedFiles: operation(artifacts.simulateOutdatedFiles),
     simulateCorruptFile: operation(artifacts.simulateCorruptFile),

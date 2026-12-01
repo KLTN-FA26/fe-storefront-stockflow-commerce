@@ -37,10 +37,10 @@ const current = () =>
   within(screen.getByRole("list")).getByRole("listitem", { current: "step" }).textContent;
 
 describe("ProjectSteps", () => {
-  it("starts at Thiết kế and points at the header's buttons while there are too few drafts", () => {
-    renderWithProviders(<ProjectSteps {...base} stage="design" designs={drafts(1)} />);
+  it("starts at Thiết kế and points at the header's buttons while there is no draft", () => {
+    renderWithProviders(<ProjectSteps {...base} stage="design" designs={[]} />);
     expect(current()).toMatch(/Thiết kế/);
-    expect(screen.getByText(/Từ 2 bản nháp, bạn gửi duyệt cả bộ/)).toBeInTheDocument();
+    expect(screen.getByText(/rồi chọn bản nháp để gửi duyệt/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -57,9 +57,9 @@ describe("ProjectSteps", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("tells how to send the set once there are enough drafts", () => {
-    renderWithProviders(<ProjectSteps {...base} stage="design" designs={drafts(2)} />);
-    expect(screen.getByText(/bấm “Gửi duyệt cả bộ” ở cuối trang/)).toBeInTheDocument();
+  it("tells how to send once there is a draft, one alone included (BR-19, 2026-12-01)", () => {
+    renderWithProviders(<ProjectSteps {...base} stage="design" designs={drafts(1)} />);
+    expect(screen.getByText(/bấm “Gửi duyệt” ở cuối trang/)).toBeInTheDocument();
   });
 
   it("marks Thiết kế done while the shop reviews", () => {

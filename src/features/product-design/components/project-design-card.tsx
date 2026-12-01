@@ -50,7 +50,7 @@ export function ProjectDesignCard({
           <label className="bg-bg-surface border-border-default flex size-11 cursor-pointer items-center justify-center rounded-[var(--r-md)] border shadow-[var(--sh-sm)]">
             <Checkbox
               checked={checked}
-              aria-label={`Chọn ${design.name} để gửi duyệt cả bộ`}
+              aria-label={`Chọn ${design.name} để gửi duyệt`}
               onCheckedChange={(next) => onCheckedChange(design, next === true)}
             />
           </label>

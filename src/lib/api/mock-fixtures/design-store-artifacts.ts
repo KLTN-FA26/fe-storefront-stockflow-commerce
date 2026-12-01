@@ -18,12 +18,10 @@
  */
 
 import { sha256Hex } from "@/features/product-design/engine/export/checksum";
-import { vnDateOf } from "@/features/product-design/quote-request-rules";
 
 import {
   BUNDLE_ROLES,
   artifactIdOf,
-  asRecord,
   fail,
   fileBlobKey,
   fileKey,
@@ -31,15 +29,12 @@ import {
   invalidState,
   notFound,
   ok,
-  versionConflict,
-  isVersion,
   type BundleRole,
   type DesignRow,
   type FileRow,
   type MockResult,
 } from "./design-rows";
 import type { StoreContext } from "./design-store-context";
-import { askOnSubmit, readAsk, type Ask } from "./design-store-quotes";
 import { hashOf, mimeOf, nameOf, withBlobs, type DesignFiles } from "./design-store-files";
 import { recheck } from "./design-store-submission";
 
@@ -62,17 +57,6 @@ export const beIssue = (issue: { ruleId: string; surfaceCode?: string; elementId
   message: `The design fails the check ${beRule(issue.ruleId)}`,
 });
 
-/** 422 `DESIGN_PREFLIGHT_FAILED`: the BE's refusal of a submission, its findings in `details.issues`. */
-export const bePreflightFailed = (issues: ReadonlyArray<ReturnType<typeof beIssue>>) =>
-  fail(
-    422,
-    "DESIGN_PREFLIGHT_FAILED",
-    `The design did not pass preflight: ${issues.length} problem(s)`,
-    {
-      details: { issues: [...issues] },
-    },
-  );
-
 /** `DesignArtifactResponse` of a file. */
 export const artifactDto = (file: FileRow) => ({
   artifactId: artifactIdOf(file),
@@ -87,12 +71,6 @@ export const artifactDto = (file: FileRow) => ({
 });
 
 type BeIssue = ReturnType<typeof beIssue>;
-
-/** 409 `DESIGN_FILES_OUTDATED`: a file missing or drawn from another layout, the roles to draw again. */
-export const filesOutdated = (roles: readonly BundleRole[]) =>
-  fail(409, "DESIGN_FILES_OUTDATED", `Render the files again: ${roles.join(", ")}`, {
-    details: { roles: roles.toSorted() },
-  });
 
 /**
  * What the BE checks of a draft before it goes to review (`DesignSubmissionService.plan`): the saved
@@ -218,48 +196,6 @@ export function createArtifactOps(ctx: StoreContext, files: DesignFiles) {
           : notFound();
       }
       return ok({ url, expiresAt: new Date(ctx.now().getTime() + LINK_TTL_MS).toISOString() });
-    },
-
-    /**
-     * POST /designs/{id}/technical-review-requests `{ version }` — DRAFT → PENDING_REVIEW after the
-     * BE's own checks of the saved layout and of the files it was drawn into.
-     */
-    async requestReview(id: string, body: unknown): Promise<MockResult> {
-      const row = ctx.find(id);
-      if (!row) return notFound();
-      const { version, quoteRequest } = asRecord(body);
-      if (!isVersion(version)) return invalid("version", "version must be a whole number ≥ 0");
-      // Status first, as the BE (S-6, `requireSubmittable`): a design sent elsewhere says so
-      // rather than CONFLICT, whatever version the caller holds.
-      if (row.status !== "DRAFT") return invalidState();
-      if (row.version !== version) return versionConflict();
-      // "Gửi duyệt và yêu cầu báo giá" (A-2): the request is checked before the preflight, so a
-      // request that could not be asked refuses the whole submission.
-      let quote: Ask | null = null;
-      if (quoteRequest !== undefined && quoteRequest !== null) {
-        const read = readAsk(quoteRequest, vnDateOf(ctx.now()), "quoteRequest.");
-        if ("refused" in read) return read.refused;
-        quote = read.ask;
-      }
-
-      const refuse = async (found: Array<ReturnType<typeof beIssue>>) => {
-        // On the record, the design and its version untouched (the studio must not record it again).
-        ctx.record(row, "PREFLIGHT_FAILED", found.map((i) => i.rule).join(", "), row.version);
-        await ctx.persist();
-        return bePreflightFailed(found);
-      };
-      const plan = await planOf(ctx, row);
-      if (plan && "issues" in plan) return refuse(plan.issues);
-      if (plan) return filesOutdated(plan.roles);
-
-      row.status = "PENDING_REVIEW";
-      ctx.advance(row, "SUBMITTED_FOR_REVIEW", null);
-      row.submittedAt = row.updatedAt;
-      // Opened only once the design is sent; one still open from a return is changed (B40).
-      const tellChat = quote ? askOnSubmit(ctx, row, quote) : null;
-      await ctx.persist();
-      tellChat?.();
-      return ok(await files.toDto(row));
     },
 
     /** GET /designs/{id}/snapshot — the design and, for the BE's snapshot, its files. */

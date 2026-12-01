@@ -7,7 +7,7 @@ import type { DesignStatus, ReportedPreflightIssue } from "../types";
 import { ExportError } from "./studio/export-renderer";
 import type { BundleStep } from "./studio/submission-bundle";
 
-// What the run of "Gửi duyệt cả bộ" (`submit-set-run.ts`) shows: where each design stands, the
+// What the run of "Gửi duyệt" (`submit-set-run.ts`) shows: where each design stands, the
 // phase, what it announces, and how a stop is worded.
 
 /** Where one design of the set stands. */
@@ -88,7 +88,7 @@ export class SetStopError extends Error {
 /** The run's own words for a stop at step 4. */
 export const STOP_TEXT = {
   changed: (count: number) =>
-    `${count} bản vừa thay đổi ở nơi khác. Bấm Thử lại để gửi lại cả bộ — các bản đó được dựng lại theo nội dung mới — hoặc mở lại để xem.`,
+    `${count} bản vừa thay đổi ở nơi khác. Bấm Thử lại để gửi lại — các bản đó được dựng lại theo nội dung mới — hoặc mở lại để xem.`,
   notDraft: (count: number) =>
     `${count} bản không còn là bản nháp nên không gửi cùng bộ được. Hãy về dự án và chọn lại các bản.`,
   cannotSend:

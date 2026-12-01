@@ -27,7 +27,7 @@ describe("SubmitSetBar: no submit on a phone or tablet", () => {
 
   it("is a link to the submit page on a computer", () => {
     render(bar);
-    expect(screen.getByRole("link", { name: "Gửi duyệt cả bộ" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Gửi duyệt" })).toHaveAttribute(
       "href",
       expect.stringContaining("/submit"),
     );
@@ -37,12 +37,10 @@ describe("SubmitSetBar: no submit on a phone or tablet", () => {
   it("is locked on a tablet, whatever its width, and says to use a computer", () => {
     vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(IPAD);
     render(bar);
-    expect(screen.queryByRole("link", { name: "Gửi duyệt cả bộ" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gửi duyệt cả bộ" })).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Gửi duyệt" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gửi duyệt" })).toBeDisabled();
     expect(screen.getByText(NOTE)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gửi duyệt cả bộ" })).toHaveAccessibleDescription(
-      NOTE,
-    );
+    expect(screen.getByRole("button", { name: "Gửi duyệt" })).toHaveAccessibleDescription(NOTE);
   });
 
   it("describes both the project's reason and the computer note on a tablet", () => {
@@ -54,7 +52,7 @@ describe("SubmitSetBar: no submit on a phone or tablet", () => {
         gate={{ allowed: false, reason: "Dự án đang chờ duyệt" }}
       />,
     );
-    expect(screen.getByRole("button", { name: "Gửi duyệt cả bộ" })).toHaveAccessibleDescription(
+    expect(screen.getByRole("button", { name: "Gửi duyệt" })).toHaveAccessibleDescription(
       `Dự án đang chờ duyệt ${NOTE}`,
     );
   });
@@ -73,9 +71,9 @@ describe("SubmitSetBar: no submit on a phone or tablet", () => {
         gate={{ allowed: false, reason: "Dự án đang chờ duyệt" }}
       />,
     );
-    const button = screen.getByRole("button", { name: "Gửi duyệt cả bộ" });
+    const button = screen.getByRole("button", { name: "Gửi duyệt" });
     expect(button).toBeDisabled();
-    expect(screen.queryByRole("link", { name: "Gửi duyệt cả bộ" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Gửi duyệt" })).not.toBeInTheDocument();
     expect(screen.getByText("Dự án đang chờ duyệt")).toBeInTheDocument();
     expect(button).toHaveAccessibleDescription(`Dự án đang chờ duyệt ${NOTE}`);
   });
@@ -88,7 +86,7 @@ describe("SubmitSetBar: no submit on a phone or tablet", () => {
       removeEventListener: vi.fn(),
     }));
     render(bar);
-    expect(screen.getByRole("button", { name: "Gửi duyệt cả bộ" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Gửi duyệt" })).toBeDisabled();
     expect(screen.getByText(NOTE)).toBeInTheDocument();
   });
 });

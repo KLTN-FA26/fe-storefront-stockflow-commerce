@@ -28,7 +28,7 @@ vi.mock(
   async () => (await import("./print-profiles-stub")).printProfilesStub,
 );
 
-// "Gửi duyệt cả bộ" (spec 2026-11-12 §8) over the design mock: each design is loaded by itself,
+// "Gửi duyệt" (spec 2026-11-12 §8) over the design mock: each design is loaded by itself,
 // checked, drawn (a stand-in renderer: jsdom has no canvas) and uploaded, then one round opens.
 
 const env = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -153,7 +153,7 @@ const historyOf = async (store: DesignMockStore, projectId: string) =>
 const lost = () =>
   new ApiError(0, "NETWORK_ERROR", "Không kết nối được máy chủ. Vui lòng kiểm tra mạng.");
 
-describe("Gửi duyệt cả bộ", () => {
+describe("Gửi duyệt", () => {
   it("sends nothing when one design fails: its row shows what to fix and a studio link, the failure is in its history", async () => {
     const { store } = backend;
     const projectId = await newProject(store);
@@ -494,7 +494,7 @@ describe("Gửi duyệt cả bộ", () => {
   });
 });
 
-describe("Gửi duyệt cả bộ: what the customer is told", () => {
+describe("Gửi duyệt: what the customer is told", () => {
   it("finds the round open when its answer was lost on the way, and goes to the project", async () => {
     const { store } = backend;
     const projectId = await newProject(store);
@@ -588,7 +588,7 @@ function refuseRound(error: () => ApiError) {
 const reopenLink = (row: HTMLElement) =>
   within(row).queryByRole("link", { name: "Mở lại thiết kế" });
 
-describe("Gửi duyệt cả bộ: a round the BE refuses for some of its designs (BE-4)", () => {
+describe("Gửi duyệt: a round the BE refuses for some of its designs (BE-4)", () => {
   it("re-reads only the designs details.designIds names: one edited elsewhere is named, with its studio, and Thử lại draws only it again", async () => {
     const { store } = backend;
     const projectId = await newProject(store);
@@ -844,7 +844,7 @@ describe("Gửi duyệt cả bộ: a round the BE refuses for some of its design
   });
 });
 
-describe("Gửi duyệt cả bộ: refusals the run cannot act on", () => {
+describe("Gửi duyệt: refusals the run cannot act on", () => {
   it("stops on a 422 it cannot read, and Thử lại draws and uploads every design anew, once", async () => {
     const { store } = backend;
     const projectId = await newProject(store);
@@ -966,18 +966,19 @@ describe("Gửi duyệt cả bộ: refusals the run cannot act on", () => {
   });
 });
 
-describe("Gửi duyệt cả bộ: when there is no set to send", () => {
-  it("explains that fewer than 2 drafts cannot be sent together, with a way back", async () => {
+describe("Gửi duyệt: when there is no set to send", () => {
+  it("explains that no draft is left to send, with a way back", async () => {
     const { store } = backend;
     const projectId = await newProject(store);
     const a = await draftOf(store, projectId, "Ly A");
     const b = await draftOf(store, projectId, "Ly B");
+    await submitElsewhere(store, a);
     await submitElsewhere(store, b);
 
     open(projectId, [a, b], renderers().factory);
 
     expect(
-      await screen.findByRole("heading", { name: "Cần ít nhất 2 bản nháp" }, SLOW),
+      await screen.findByRole("heading", { name: "Cần ít nhất 1 bản nháp" }, SLOW),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Về dự án" })).toHaveAttribute(
       "href",

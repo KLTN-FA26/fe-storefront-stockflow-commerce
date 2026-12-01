@@ -40,7 +40,7 @@ type Props = {
 };
 
 /**
- * `/design/projects/[id]/submit?ids=…` — "Gửi duyệt cả bộ" (spec 2026-11-12 §8, docs 12 §4.10,
+ * `/design/projects/[id]/submit?ids=…` — "Gửi duyệt" (spec 2026-11-12 §8, docs 12 §4.10,
  * BR-19), a computer-only page of the studio route group (planning decision Q1). Of the chosen
  * designs, the project's drafts are sent; an ACTIVE project and 2 drafts at least are needed.
  */

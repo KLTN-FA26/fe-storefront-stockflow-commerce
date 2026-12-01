@@ -273,6 +273,24 @@ describe("the studio per status", () => {
     expect(screen.queryByRole("button", { name: "Lưu" })).not.toBeInTheDocument();
   });
 
+  it("Gửi duyệt opens its project's submission with this design alone, once saved (BR-19, 2026-12-01)", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend();
+    const project = settle(await store.createProject({ name: "Quán Hoa" })).data as { id: string };
+    const created = settle(
+      await store.create({ ...STUDIO_PRODUCTS.cup, name: "Ly A", projectId: project.id }),
+    ).data as { id: string };
+    await openStudio(created.id);
+
+    await user.click(screen.getByRole("button", { name: "Gửi duyệt" }));
+
+    await waitFor(() =>
+      expect(env.push).toHaveBeenCalledWith(
+        `/design/projects/${project.id}/submit?ids=${created.id}`,
+      ),
+    );
+  });
+
   it("Tạo bản sửa makes a new draft from the approved design and opens it", async () => {
     const user = userEvent.setup();
     const { store, post } = await designBackend();

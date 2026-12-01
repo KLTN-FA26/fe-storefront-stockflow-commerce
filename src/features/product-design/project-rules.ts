@@ -24,7 +24,7 @@ const REASONS = {
   closed: "Dự án đã đóng",
   full: `Dự án đã đủ ${PROJECT_DESIGN_LIMIT} bản`,
   pending: "Còn bản đang chờ duyệt",
-  tooSmall: `Cần ít nhất ${MIN_SET_SIZE} bản nháp để gửi cả bộ`,
+  tooSmall: `Cần ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt`,
   designPending: "Bản đang chờ duyệt, chưa thể gỡ",
 } as const;
 
