@@ -44,6 +44,7 @@ import {
   OrderWaitingNotice,
 } from "./order-states";
 import { OrderStatusHero } from "./order-status-hero";
+import type { Order } from "../types";
 
 /** From the Shipped step on the goods are on vehicles (17 §4.9): before it there is nothing to track, so nothing is asked. */
 const TRACKED_GROUPS: ReadonlySet<OrderDisplayGroup> = new Set([
@@ -55,6 +56,14 @@ const TRACKED_GROUPS: ReadonlySet<OrderDisplayGroup> = new Set([
   "PARTIALLY_RETURNED",
   "CLOSED",
 ]);
+
+/**
+ * A delivery batch already handed over (17 BR-27, 09 §4.2 step 8): the BE reports the order as in transit even while
+ * a multi-batch order is still "Đang chuẩn bị hàng", so the vehicle card shows then too. It hides itself when empty.
+ */
+function hasGoodsOnTheRoad(order: Pick<Order, "deliveryState">): boolean {
+  return Boolean(order.deliveryState) && order.deliveryState !== "NOT_SHIPPED";
+}
 
 function BackToOrders() {
   return (
@@ -184,7 +193,9 @@ export function OrderDetailScreen({ orderId: rawOrderId }: { orderId: string }) 
             }
           />
           {/* Right under the step: who carries the goods, the waybill and plate (17 BR-27), without scrolling to the rail. */}
-          {TRACKED_GROUPS.has(group) ? <OrderVehiclesCard orderId={order.orderId} /> : null}
+          {TRACKED_GROUPS.has(group) || hasGoodsOnTheRoad(order) ? (
+            <OrderVehiclesCard orderId={order.orderId} />
+          ) : null}
           {paymentFirst ? payment : null}
           <OrderCompletionHint order={order} windowDays={returnWindow.days} />
           <OrderLinesCard order={order} />

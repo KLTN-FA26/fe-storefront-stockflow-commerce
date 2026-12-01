@@ -103,6 +103,38 @@ describe("delivery tracking under the status step (17 §5.2, BR-27)", () => {
     );
   });
 
+  it("shows the vehicle while the group is still 'Đang chuẩn bị hàng' once a batch has been handed over", async () => {
+    const get = backend({
+      order: {
+        ...beOrder,
+        status: "PREPARING",
+        statusGroup: "PREPARING",
+        deliveryState: "IN_TRANSIT",
+      },
+    });
+    renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+
+    expect(await screen.findByRole("heading", { name: "Đang chuẩn bị hàng" })).toBeInTheDocument();
+    expect(await screen.findByText("Xe 1")).toBeInTheDocument();
+    expect(screen.getByText("Vận tải Minh Phát")).toBeInTheDocument();
+    expect(get.mock.calls.map(([url]) => url)).toContain(
+      `/fulfillment/orders/me/${orderId}/vehicles`,
+    );
+  });
+
+  it("does not ask for vehicles while preparing and nothing has been shipped", async () => {
+    const get = backend({
+      order: { ...beOrder, status: "PREPARING", statusGroup: "PREPARING" },
+    });
+    renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+
+    await screen.findByRole("heading", { name: "Đang chuẩn bị hàng" });
+    expect(screen.queryByRole("heading", { name: "Theo dõi giao hàng" })).not.toBeInTheDocument();
+    expect(get.mock.calls.map(([url]) => url)).not.toContain(
+      `/fulfillment/orders/me/${orderId}/vehicles`,
+    );
+  });
+
   it("neither shows nor reads it before the goods are on a vehicle", async () => {
     const get = backend({
       order: { ...beOrder, status: "PENDING_PAYMENT", statusGroup: "AWAITING_PAYMENT" },
