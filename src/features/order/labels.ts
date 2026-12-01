@@ -42,9 +42,14 @@ export const DELIVERY_STATE_LABEL: Record<DeliveryState, string> = {
 export const CREDIT_HOLD_REFUND =
   "Nếu hạn mức không được duyệt, hợp đồng bị huỷ bỏ và bạn được hoàn toàn bộ số tiền đã trả.";
 
-/** Why an ON_HOLD order waits (BE holdReasonPublic): the only two things a customer is told. */
+/** D58 §2.K: đơn giữ vì hàng giao chưa thành công — khách trao đổi với Sale, không thao tác trong hệ thống. */
+export const DELIVERY_DECISION_HOLD =
+  "Lần giao hàng chưa thành công. Vui lòng liên hệ Sale để chọn giao lại hoặc huỷ phần chưa giao.";
+
+/** Why an ON_HOLD order waits (BE holdReasonPublic): the only things a customer is told. */
 export const HOLD_REASON_LABEL: Record<HoldReason, string> = {
   AWAITING_CREDIT_APPROVAL: `Đơn đang chờ duyệt hạn mức công nợ. ${CREDIT_HOLD_REFUND}`,
+  AWAITING_DELIVERY_DECISION: DELIVERY_DECISION_HOLD,
   UNDER_REVIEW: "Đơn đang được chúng tôi xem xét.",
   UNKNOWN: "Đơn đang được chúng tôi xem xét.",
 };
@@ -87,6 +92,12 @@ export function requestReason(
     return {
       help: `Đơn đang chờ duyệt hạn mức công nợ, chưa chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Bạn có thể gửi yêu cầu huỷ để Sale xử lý, hoặc chat với Sale.`,
       dialog: `Đơn đang chờ duyệt hạn mức công nợ và chưa được chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Yêu cầu huỷ của bạn sẽ được Sale xem xét; đơn giữ nguyên cho đến khi có quyết định.`,
+    };
+  }
+  if (status === "ON_HOLD" && holdReason === "AWAITING_DELIVERY_DECISION") {
+    return {
+      help: `${DELIVERY_DECISION_HOLD} Bạn cũng có thể gửi yêu cầu huỷ để Sale xử lý.`,
+      dialog: `${DELIVERY_DECISION_HOLD} Yêu cầu huỷ của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; phần đã giao giữ nguyên.`,
     };
   }
   if (status === "ON_HOLD") {

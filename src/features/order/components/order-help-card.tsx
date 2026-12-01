@@ -8,7 +8,7 @@ import { RETURN_WINDOW_DAYS, lastReturnDay } from "@/lib/domain/return-window";
 import { formatDate } from "@/lib/format/date";
 
 import { allowedCancellation, isCancellationRequestable, isOrderTerminal } from "../lifecycle";
-import { requestReason } from "../labels";
+import { DELIVERY_DECISION_HOLD, requestReason } from "../labels";
 import { ORDER_STATUS_UNKNOWN } from "../schemas";
 import type { Order } from "../types";
 
@@ -59,6 +59,10 @@ function helpText(
   mayCancel: boolean,
   returnWindow: { days: number; deliveredAt: string | undefined } | null,
 ) {
+  // D58 §2.K: đơn giữ vì hàng giao chưa thành công — việc của khách là trả lời Sale, nói điều đó trước
+  if (order.holdReasonPublic === "AWAITING_DELIVERY_DECISION" && mode !== "request") {
+    return DELIVERY_DECISION_HOLD;
+  }
   if (returnWindow) return returnWindowText(returnWindow.days, returnWindow.deliveredAt);
   if (mode === "cancel") {
     return "Bạn có thể huỷ đơn khi đơn chưa chuyển cho kho hoặc sản xuất, hoặc chat với Sale nếu cần đổi thông tin.";

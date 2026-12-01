@@ -4,6 +4,8 @@ import { pageResponseSchema } from "@/lib/api/page-response";
 import { beId } from "@/lib/validation/primitives";
 import { tolerantEnum } from "@/lib/validation/tolerant-enum";
 
+import { customerDeliveryFailureDtoSchema } from "./delivery-failure-schemas";
+
 // BE OrderController takes `@PathVariable UUID orderId`; anything else answers
 // 400 UNSUPPORTED_PARAMETER, so an id from the URL is checked before it is sent.
 export const orderIdSchema = beId();
@@ -127,7 +129,12 @@ export const PRODUCTION_STATES = [
 export const productionStateSchema = tolerantEnum(PRODUCTION_STATES);
 
 /** What an ON_HOLD order is waiting for, as the customer may be told (never the internal reason). */
-export const HOLD_REASONS = ["AWAITING_CREDIT_APPROVAL", "UNDER_REVIEW"] as const;
+// D58: AWAITING_DELIVERY_DECISION — đơn giữ vì hàng giao chưa thành công, chờ khách chọn giao lại / huỷ phần chưa giao
+export const HOLD_REASONS = [
+  "AWAITING_CREDIT_APPROVAL",
+  "UNDER_REVIEW",
+  "AWAITING_DELIVERY_DECISION",
+] as const;
 export const holdReasonSchema = tolerantEnum(HOLD_REASONS);
 
 /** BE order.api.CancellationReasonCode (SCRUM-460). */
@@ -364,6 +371,8 @@ export const orderDtoSchema = z.object({
   deliveryMode: deliveryModeSchema.nullish(),
   // Oldest first; empty until the first handover. Absent on an older BE.
   shipments: z.array(orderShipmentDtoSchema).nullish(),
+  // D58 §3.6: one entry per lot the carrier brought back; empty when none. Absent on an older BE.
+  deliveryFailures: z.array(customerDeliveryFailureDtoSchema).nullish(),
 });
 
 export const orderPageDtoSchema = pageResponseSchema(orderCardDtoSchema);

@@ -9,9 +9,9 @@ import { tolerantEnum } from "@/lib/validation/tolerant-enum";
 
 /**
  * When an installment falls due (15 §4.1 step 2). CANCELLATION_FEE is a fee the customer pays like an
- * installment (15 §4.6 step 18). FAILED_TRIP_FEE is no longer charged (WF-05 Q-19, BE-53: a failed
- * trip costs the customer nothing, and a carrier return waives its share of the shipping fee); it
- * stays readable for rows charged before. ADDRESS_CHANGE_FEE (QUYET-DINH C3): the surcharge for moving
+ * installment (15 §4.6 step 18). FAILED_TRIP_FEE is the redelivery fee
+ * (D58): charged, VAT included and due at once, when a redelivery of goods the carrier brought back
+ * (for a reason on the customer's side) has its result. ADDRESS_CHANGE_FEE (QUYET-DINH C3): the surcharge for moving
  * the delivery address after signing, a fee item like CANCELLATION_FEE whose amount already includes
  * its VAT (taxed as the shipping fee line and invoiced with the order's other invoices).
  */
