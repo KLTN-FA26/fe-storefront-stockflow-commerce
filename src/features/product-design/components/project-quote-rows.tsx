@@ -61,10 +61,15 @@ export function QuoteRowItem({
             />
           )}
         />
-        <Label htmlFor={`${rowId}-chosen`} className="min-w-0 flex-1 cursor-pointer">
+        <Label htmlFor={`${rowId}-chosen`} className="grid min-w-0 flex-1 cursor-pointer gap-1">
           <span className="text-ink-primary block truncate">{row.name}</span>
           {row.detail ? (
-            <span className="text-ink-tertiary block text-xs font-normal">{row.detail}</span>
+            <span
+              className="text-ink-tertiary block truncate text-xs font-normal"
+              title={row.detail}
+            >
+              {row.detail}
+            </span>
           ) : null}
         </Label>
         {row.status === "APPROVED" ? null : (
