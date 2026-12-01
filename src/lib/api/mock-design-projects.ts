@@ -155,10 +155,14 @@ export function registerProjectRoutes(route: Route): void {
 
   /* ── The library: images and texts apart (F-33 … F-36) ── */
 
-  // Quote requests over approved designs of the project (WF-02 D1, plan A-6, A-7): 201 / 200.
+  // The project's quote request (`design-store-quotes.ts`, BE PR #560): 201 a new request, 200 the
+  // open one changed or unchanged; `quote-request-lines` adds, `quote-requests` edits.
   const asIs = (data: unknown) => data;
+  route("POST", "/design-projects/:id/quote-request-lines", async (s, config) =>
+    viaBe(await s.addProjectQuoteLines(id(config), bodyOf(config)), asIs),
+  );
   route("POST", "/design-projects/:id/quote-requests", async (s, config) =>
-    viaBe(await s.requestProjectQuote(id(config), bodyOf(config)), asIs),
+    viaBe(await s.editProjectQuote(id(config), bodyOf(config)), asIs),
   );
   route("GET", "/design-projects/:id/quote-requests", async (s, config) =>
     viaBe(await s.projectQuoteRequests(id(config)), asIs),

@@ -185,13 +185,15 @@ const approved = (design: Payload) =>
   typeof design.customerSku === "string" &&
   design.customerSku.trim() !== "";
 
+/**
+ * Sales may draw the quote once every line is approved. A card of the single design's request
+ * (`scope: DESIGN`) is never quotable again: that request is gone and closed (BE PR #560).
+ */
 function quotable(payload: Payload): boolean {
   if (payload.quoteId !== undefined && payload.quoteId !== null) return false;
-  if (payload.scope === "PROJECT") {
-    const lines = Array.isArray(payload.lines) ? (payload.lines as Payload[]) : [];
-    return payload.status === "OPEN" && lines.length > 0 && lines.every(approved);
-  }
-  return payload.requestStatus === "OPEN" && approved(payload);
+  if (payload.scope !== "PROJECT") return false;
+  const lines = Array.isArray(payload.lines) ? (payload.lines as Payload[]) : [];
+  return payload.status === "OPEN" && lines.length > 0 && lines.every(approved);
 }
 
 /** 16 BR-08: card numbers are masked before storage. */
@@ -1122,10 +1124,11 @@ export function createMockChatStore(deps: MockChatDeps) {
       .flatMap((c) => c.messages.map((m) => ({ c, m })))
       .filter(({ m }) => m.card?.kind === kind && m.card.payload[field] === value);
 
-  function quoteRequested(scope: "DESIGN" | "DESIGN_PROJECT", payload: Payload) {
+  /** A project's quote request opened or changed: its card is posted once, then refreshed. */
+  function quoteRequested(payload: Payload) {
     const requestId = String(payload.requestId ?? "");
-    const refId = String((scope === "DESIGN" ? payload.designId : payload.projectId) ?? "");
-    const name = String((scope === "DESIGN" ? payload.designName : payload.projectName) ?? "");
+    const refId = String(payload.projectId ?? "");
+    const name = String(payload.projectName ?? "");
     const existing = cardsOf("QUOTE_REQUEST", "requestId", requestId)[0];
     if (existing?.m.card) {
       const card = existing.m.card;
@@ -1134,8 +1137,7 @@ export function createMockChatStore(deps: MockChatDeps) {
         fresh.quoteId = card.payload.quoteId;
         fresh.quoteNumber = card.payload.quoteNumber;
       }
-      const closed =
-        (fresh.requestStatus ?? fresh.status) === "CLOSED" || fresh.designStatus === "ARCHIVED";
+      const closed = fresh.status === "CLOSED";
       existing.m.card = {
         ...card,
         payload: fresh,
@@ -1144,12 +1146,12 @@ export function createMockChatStore(deps: MockChatDeps) {
       };
       return;
     }
-    const c = routeCard(scope, refId, name);
+    const c = routeCard("DESIGN_PROJECT", refId, name);
     post(c, {
       kind: "CARD",
       visibility: "CUSTOMER",
       senderType: "SYSTEM",
-      body: scope === "DESIGN" ? `Yêu cầu báo giá: ${name}` : `Yêu cầu báo giá cả dự án: ${name}`,
+      body: `Yêu cầu báo giá cả dự án: ${name}`,
       card: { kind: "QUOTE_REQUEST", state: "OPEN", payload: { ...payload } },
     });
   }
@@ -1191,8 +1193,7 @@ export function createMockChatStore(deps: MockChatDeps) {
   function onEvent(event: MockChatEvent) {
     ensureSeeded();
     if (event.type === "QUOTE_CHANGED") quoteChanged(event.quoteId);
-    else if (event.type === "DESIGN_QUOTE_REQUESTED") quoteRequested("DESIGN", event.payload);
-    else quoteRequested("DESIGN_PROJECT", event.payload);
+    else quoteRequested(event.payload);
   }
 
   return {

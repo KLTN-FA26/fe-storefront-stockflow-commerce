@@ -28,8 +28,8 @@
  * simulation (`design-store-simulation.ts`), images and file reads (`design-store-files.ts`) and
  * the submission (`design-store-submission.ts`), the projects (`design-store-projects.ts`), their
  * library (`design-store-library.ts`) and review rounds (`design-store-rounds.ts`), and copies to
- * another variant (`design-store-clones.ts`), and the quote requests of designs and projects
- * (`design-store-quotes.ts`, WF-02 D1), over what they share (`design-store-context.ts`);
+ * another variant (`design-store-clones.ts`), and the projects' quote requests
+ * (`design-store-quotes.ts`, WF-02 D1, BE PR #560), over what they share (`design-store-context.ts`);
  * rows and envelope are in `design-rows.ts`.
  *
  * The mock runs the product-design engine's own rules (document schema, checksum, the variant
@@ -161,9 +161,8 @@ export async function createDesignMockStore(deps: DesignMockDeps) {
     openReviewRound: operation(rounds.openRound),
     submitBatch: operation(rounds.submitBatch),
     recordSetPreflightFailure: operation(rounds.recordFailures),
-    requestQuote: operation(quotes.requestDesign),
-    designQuoteRequests: operation(quotes.listDesign),
-    requestProjectQuote: operation(quotes.requestProject),
+    addProjectQuoteLines: operation(quotes.addLines),
+    editProjectQuote: operation(quotes.replace),
     projectQuoteRequests: operation(quotes.listProject),
     simulateApprove: operation(simulation.simulateApprove),
     simulateReturn: operation(simulation.simulateReturn),

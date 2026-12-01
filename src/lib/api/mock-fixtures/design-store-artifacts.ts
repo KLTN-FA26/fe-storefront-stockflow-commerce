@@ -8,7 +8,7 @@
  *    even when a later upload has replaced it (`state.artifactUploads` keeps every keyed upload),
  *    and does not make it current again (`DesignArtifactService.upload`: `attachArtifact` runs only
  *    for a new artifact); with other bytes or another layout it is 422 `IDEMPOTENCY_KEY_REUSED`;
- *  - the request (`{ version, quoteRequest? }`; the quote request in `design-store-quotes.ts`) is refused with 409 `CONFLICT` for a stale version, 409
+ *  - the request (`{ version }`) is refused with 409 `CONFLICT` for a stale version, 409
  *    `DESIGN_NOT_DRAFT`, 422 `DESIGN_PREFLIGHT_FAILED` (on the record, issues in the BE's shape:
  *    `{rule, surfaceCode?, elementId?, message}`) when the saved layout fails its checks or a print
  *    or spec file is not a PDF, and 409 `DESIGN_FILES_OUTDATED` with `details.roles` when a file is

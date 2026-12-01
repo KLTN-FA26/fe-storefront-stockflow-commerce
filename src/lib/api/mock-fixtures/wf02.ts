@@ -31,9 +31,7 @@ export const MOCK_CONTRACT_ORDER_IDS = {
 
 /** What the document mocks report to the chat mock. Payload shapes: plan Phụ lục B §B.7. */
 export type MockChatEvent =
-  /** A design quote request was opened (`created`) or asked again; payload = B.7.1. */
-  | { type: "DESIGN_QUOTE_REQUESTED"; created: boolean; payload: Record<string, unknown> }
-  /** A project quote request was opened or asked again; payload = B.7.2. */
+  /** A project quote request was opened (`created`) or changed; payload = B.7.2. */
   | { type: "PROJECT_QUOTE_REQUESTED"; created: boolean; payload: Record<string, unknown> }
   /** A quote changed state outside the chat (accepted / changes asked on the quote page). */
   | { type: "QUOTE_CHANGED"; quoteId: string };
