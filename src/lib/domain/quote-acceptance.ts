@@ -4,10 +4,10 @@
 /**
  * VC-16 (owner 2026-12-01): Sales alone decide the quantities. The customer accepts exactly the cartons
  * proposed, since the vehicles were estimated for them; another quantity is a change request and a new
- * revision.
+ * revision. The sentence names the "Yêu cầu sửa" button next to "Chấp nhận báo giá" (page and card).
  */
 export const QUOTE_FIXED_QUANTITIES_HINT =
-  "Số thùng do Sale chốt: bạn chấp nhận đúng số thùng trên báo giá. Muốn đổi số lượng, hãy yêu cầu Sale sửa báo giá.";
+  "Số thùng do Sale chốt: bạn chấp nhận đúng số thùng trên báo giá. Muốn đổi số lượng, hãy bấm Yêu cầu sửa để Sale cập nhật báo giá.";
 
 /** BE 409 QUOTE_ACCEPTANCE_CARTONS_FIXED (HOP-DONG-API §1.6): an acceptance naming other cartons. */
 export const QUOTE_CARTONS_FIXED_MESSAGE =

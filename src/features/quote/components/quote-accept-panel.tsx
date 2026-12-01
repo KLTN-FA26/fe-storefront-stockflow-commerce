@@ -60,15 +60,6 @@ export function QuoteAcceptPanel({
           <p className="text-ink-secondary text-sm">{QUOTE_OTHER_ADDRESS_HINT}</p>
         </AcceptDeliveryAddress>
       ) : null}
-      <Button
-        type="button"
-        variant="ghost"
-        className="text-accent hover:text-accent -my-2 -ml-2 h-11 rounded-[var(--r-md)] px-2 text-sm font-medium hover:bg-transparent hover:underline"
-        disabled={pending}
-        onClick={onRequestChanges}
-      >
-        Yêu cầu sửa báo giá
-      </Button>
       <dl className="border-border-default flex items-baseline justify-between gap-4 border-t pt-3 text-sm">
         <dt className="text-ink-primary font-semibold">Tổng có VAT</dt>
         <dd className="font-display text-ink-primary text-lg font-bold tabular-nums">{money}</dd>

@@ -66,11 +66,13 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
     expect(dialog).toHaveTextContent(/Bạn chưa phải thanh toán ở bước này/);
   });
 
-  it("opens the change request from 'Yêu cầu sửa báo giá' to change a quantity", async () => {
+  it("points a quantity change to the one 'Yêu cầu sửa' button, which opens the change request", async () => {
     backend(beSentQuote);
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    await user.click(await screen.findByRole("button", { name: "Yêu cầu sửa báo giá" }));
+    expect(await screen.findByText(/Muốn đổi số lượng, hãy bấm Yêu cầu sửa/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Yêu cầu sửa/ })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Yêu cầu sửa" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText(/Nội dung cần sửa/)).toBeInTheDocument();
   });

@@ -90,7 +90,10 @@ describe("địa chỉ giao khi chấp nhận trên trang báo giá (VC-8)", () 
       within(block).getByText(/Chấp nhận báo giá là đồng ý giao tới địa chỉ này/),
     ).toBeInTheDocument();
     expect(within(block).getByText(/Muốn giao tới địa chỉ khác/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Yêu cầu sửa báo giá" }));
+    // One change-request button, the one beside "Chấp nhận báo giá", which the hints name.
+    expect(within(block).getByText(/hãy bấm Yêu cầu sửa/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Yêu cầu sửa/ })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Yêu cầu sửa" }));
     expect(onRequestChanges).toHaveBeenCalledTimes(1);
   });
 

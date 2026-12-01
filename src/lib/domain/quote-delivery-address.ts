@@ -45,6 +45,6 @@ export const QUOTE_DELIVERY_ADDRESS_LABEL = "Địa chỉ giao hàng";
 export const QUOTE_ACCEPT_CONFIRMS_ADDRESS =
   "Chấp nhận báo giá là đồng ý giao tới địa chỉ này. Phí vận chuyển trên báo giá được tính cho địa chỉ này.";
 
-/** VC-8: another address is a new offer, so the customer asks Sales to revise the quote. */
+/** VC-8: another address is a new offer, so the customer asks for changes with the "Yêu cầu sửa" button. */
 export const QUOTE_OTHER_ADDRESS_HINT =
-  "Muốn giao tới địa chỉ khác, hãy yêu cầu Sale sửa báo giá để tính lại phí vận chuyển.";
+  "Muốn giao tới địa chỉ khác, hãy bấm Yêu cầu sửa để Sale cập nhật báo giá và tính lại phí vận chuyển.";

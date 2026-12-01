@@ -63,7 +63,9 @@ describe("địa chỉ giao trong hộp chấp nhận báo giá trên chat (VC-8
     expect(
       within(block).getByText(/Chấp nhận báo giá là đồng ý giao tới địa chỉ này/),
     ).toBeInTheDocument();
-    expect(within(block).getByText(/yêu cầu Sale sửa báo giá/)).toBeInTheDocument();
+    expect(
+      within(block).getByText(/hãy bấm Yêu cầu sửa để Sale cập nhật báo giá/),
+    ).toBeInTheDocument();
   });
 
   it("báo giá cũ không có địa chỉ: hộp chấp nhận không hiện gì thêm", async () => {
