@@ -1,4 +1,5 @@
 import { LineGoods } from "@/components/storefront/line-goods";
+import { quoteFeeLabel } from "@/lib/domain/quote-fees";
 import { isUnsellable, UNSELLABLE_LINE_TAG } from "@/lib/domain/quote-purchasability";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
@@ -65,12 +66,6 @@ function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: b
   );
 }
 
-export const FEE_LABEL: Record<QuoteFee["kind"], string> = {
-  PLATE_FEE: "Phí khuôn / bản in",
-  SHIPPING_FEE: "Phí vận chuyển",
-  UNKNOWN: "Phí khác",
-};
-
 /** Fee lines: plate fee of a SKU produced for the first time, shipping (14 BR-17, BR-20). */
 export function QuoteFees({ fees }: { fees: readonly QuoteFee[] }) {
   if (fees.length === 0) return null;
@@ -81,7 +76,7 @@ export function QuoteFees({ fees }: { fees: readonly QuoteFee[] }) {
         {fees.map((fee) => (
           <li key={fee.id} className="flex items-start justify-between gap-4 py-2 text-sm">
             <div className="min-w-0">
-              <p className="text-ink-primary">{FEE_LABEL[fee.kind]}</p>
+              <p className="text-ink-primary">{quoteFeeLabel(fee.kind)}</p>
               {fee.sku ? <p className="text-ink-tertiary font-mono text-xs">{fee.sku}</p> : null}
             </div>
             <div className="text-right tabular-nums">

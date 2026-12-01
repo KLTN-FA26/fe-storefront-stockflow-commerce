@@ -63,9 +63,39 @@ describe("địa chỉ giao trong hộp chấp nhận báo giá trên chat (VC-8
     expect(
       within(block).getByText(/Chấp nhận báo giá là đồng ý giao tới địa chỉ này/),
     ).toBeInTheDocument();
-    expect(
-      within(block).getByText(/hãy bấm Yêu cầu sửa để Sale cập nhật báo giá/),
-    ).toBeInTheDocument();
+    // Another quantity or address: the hint's "Yêu cầu sửa" swaps to the change-request dialog.
+    const user = userEvent.setup();
+    const hint = within(dialog)
+      .getByText(/Muốn đổi số lượng hoặc địa chỉ giao, hãy bấm/)
+      .closest("p")!;
+    await user.click(within(hint).getByRole("button", { name: "Yêu cầu sửa" }));
+    expect(await screen.findByRole("button", { name: "Gửi yêu cầu sửa" })).toBeInTheDocument();
+  });
+
+  it("đọc được địa chỉ thiếu trường: hiện phần có, không lỗi", async () => {
+    const dialog = await openAcceptDialog(
+      pricingJson({ recipientName: "Trần Thu Hà", provinceName: "Thành phố Hà Nội" }),
+    );
+    const block = within(dialog).getByRole("region", { name: "Địa chỉ giao hàng" });
+    expect(within(block).getByText("Trần Thu Hà")).toBeInTheDocument();
+    expect(within(block).getByText("Thành phố Hà Nội")).toBeInTheDocument();
+  });
+
+  it("chia rõ tiền hàng, từng khoản phí (có phí vận chuyển), VAT và tổng (14 BR-09)", async () => {
+    const dialog = await openAcceptDialog({
+      ...pricingJson(),
+      fees: [
+        { id: "fee-1", kind: "PLATE_FEE", amount: 1_500_000 },
+        { id: "fee-2", kind: "SHIPPING_FEE", amount: 2_000_000 },
+      ],
+      proposed: { subtotal: 69_000_000, fees: 3_500_000, tax: 5_800_000, total: 78_300_000 },
+    });
+    const row = (label: string) => within(dialog).getByText(label).nextElementSibling;
+    expect(row("Tiền hàng")).toHaveTextContent(/69\.000\.000/);
+    expect(row("Phí khuôn / bản in")).toHaveTextContent(/1\.500\.000/);
+    expect(row("Phí vận chuyển")).toHaveTextContent(/2\.000\.000/);
+    expect(row("Thuế VAT")).toHaveTextContent(/5\.800\.000/);
+    expect(row("Tổng có VAT")).toHaveTextContent(/78\.300\.000/);
   });
 
   it("báo giá cũ không có địa chỉ: hộp chấp nhận không hiện gì thêm", async () => {

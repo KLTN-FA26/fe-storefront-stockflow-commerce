@@ -1,4 +1,7 @@
-import { QUOTE_DELIVERY_ADDRESS_LABEL } from "@/lib/domain/quote-delivery-address";
+import {
+  hasDeliveryAddress,
+  QUOTE_DELIVERY_ADDRESS_LABEL,
+} from "@/lib/domain/quote-delivery-address";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 
@@ -74,7 +77,7 @@ export function QuoteInfoCard({ quote, status }: { quote: Quote; status: QuoteSt
         <Fact label="Ngày gửi">{quote.sentAt ? formatDate(quote.sentAt) : "—"}</Fact>
         <Fact label="Bản sửa">Số {quote.revision}</Fact>
       </dl>
-      {quote.deliveryAddress ? (
+      {quote.deliveryAddress && hasDeliveryAddress(quote.deliveryAddress) ? (
         <div>
           <h3 className="text-ink-tertiary mb-1 text-xs">{QUOTE_DELIVERY_ADDRESS_LABEL}</h3>
           <DeliveryAddress address={quote.deliveryAddress} />

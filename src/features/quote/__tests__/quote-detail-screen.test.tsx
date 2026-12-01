@@ -31,6 +31,10 @@ function backend(quote: Record<string, unknown> | (() => Record<string, unknown>
   });
 }
 
+/** The action row's "Yêu cầu sửa", after the hint's link of the same name on a SENT quote. */
+const changeRequestButton = async () =>
+  (await screen.findAllByRole("button", { name: "Yêu cầu sửa" })).at(-1)!;
+
 beforeEach(() => {
   signIn();
   permissions = [PERM.quotesRead, PERM.quotesApprove];
@@ -66,15 +70,43 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
     expect(dialog).toHaveTextContent(/Bạn chưa phải thanh toán ở bước này/);
   });
 
-  it("points a quantity change to the one 'Yêu cầu sửa' button, which opens the change request", async () => {
+  it("opens the change request from the hint's 'Yêu cầu sửa', beside one action button", async () => {
     backend(beSentQuote);
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    expect(await screen.findByText(/Muốn đổi số lượng, hãy bấm Yêu cầu sửa/)).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Yêu cầu sửa/ })).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Yêu cầu sửa" }));
+    const hint = (await screen.findByText(/Muốn đổi số lượng, hãy bấm/)).closest("p")!;
+    // The hint's words and the action row's button: one control each, the same dialog.
+    expect(screen.getAllByRole("button", { name: "Yêu cầu sửa" })).toHaveLength(2);
+    await user.click(within(hint).getByRole("button", { name: "Yêu cầu sửa" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText(/Nội dung cần sửa/)).toBeInTheDocument();
+  });
+
+  it("breaks the money down as the BE gave it: goods, each fee by name, VAT, total (14 BR-09)", async () => {
+    backend({
+      ...beSentQuote,
+      fees: [
+        ...beSentQuote.fees,
+        {
+          id: "5a1e2200-0000-4000-8000-000000000002",
+          kind: "SHIPPING_FEE",
+          amount: 2000000,
+          taxClass: "STANDARD",
+          taxRate: 8,
+          tax: 160000,
+        },
+      ],
+      proposed: { subtotal: 69000000, fees: 3500000, tax: 5800000, total: 78300000 },
+    });
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    const accept = within(await screen.findByRole("region", { name: "Chấp nhận báo giá" }));
+    expect(accept.getByText("Tiền hàng").nextElementSibling).toHaveTextContent(/69\.000\.000/);
+    expect(accept.getByText("Phí khuôn / bản in").nextElementSibling).toHaveTextContent(
+      /1\.500\.000/,
+    );
+    expect(accept.getByText("Phí vận chuyển").nextElementSibling).toHaveTextContent(/2\.000\.000/);
+    expect(accept.getByText("Thuế VAT").nextElementSibling).toHaveTextContent(/5\.800\.000/);
+    expect(accept.getByText("Tổng có VAT").nextElementSibling).toHaveTextContent(/78\.300\.000/);
   });
 
   it("puts the validity and the days left in the header of a SENT quote", async () => {
@@ -361,7 +393,7 @@ describe("QuoteDetailScreen — asking for changes", () => {
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    await user.click(await screen.findByRole("button", { name: "Yêu cầu sửa" }));
+    await user.click(await changeRequestButton());
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu sửa" }));
     expect(
@@ -394,7 +426,7 @@ describe("QuoteDetailScreen — asking for changes", () => {
           <QuoteDetailScreen quoteId={quoteId} />
         </>,
       );
-      await user.click(await screen.findByRole("button", { name: "Yêu cầu sửa" }));
+      await user.click(await changeRequestButton());
       const dialog = await screen.findByRole("dialog");
       await user.type(within(dialog).getByLabelText(/Nội dung cần sửa/), "Giảm giá");
       await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu sửa" }));

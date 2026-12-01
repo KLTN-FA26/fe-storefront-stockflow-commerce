@@ -7,18 +7,19 @@ import { z } from "zod";
 /**
  * BE QuoteResponse.deliveryAddress: the snapshot Sales took when choosing the address, as the offer was
  * last sent. The snapshot, not the address book, is what the customer accepts and what the order gets.
- * The BE refuses an address without recipient, phone and ward (QUOTE_DELIVERY_ADDRESS_INCOMPLETE), and an
- * address-book entry always has line 1 and a province; Jackson NON_NULL drops every other empty field.
+ * The BE refuses to send a quote whose address lacks recipient, phone or ward
+ * (QUOTE_DELIVERY_ADDRESS_INCOMPLETE), yet every field stays `.nullish()` (HOP-DONG-API §6): one
+ * incomplete snapshot must not make the whole quote unreadable, so the page shows what there is.
  */
 export const quoteDeliveryAddressDtoSchema = z.object({
-  recipientName: z.string().min(1),
-  phone: z.string().min(1),
-  line1: z.string().min(1),
+  recipientName: z.string().nullish(),
+  phone: z.string().nullish(),
+  line1: z.string().nullish(),
   line2: z.string().nullish(),
   wardCode: z.string().nullish(),
-  wardName: z.string().min(1),
+  wardName: z.string().nullish(),
   provinceCode: z.string().nullish(),
-  provinceName: z.string().min(1),
+  provinceName: z.string().nullish(),
   countryCode: z.string().nullish(),
   postalCode: z.string().nullish(),
   latitude: z.number().nullish(),
@@ -28,7 +29,10 @@ export const quoteDeliveryAddressDtoSchema = z.object({
 
 export type QuoteDeliveryAddress = z.infer<typeof quoteDeliveryAddressDtoSchema>;
 
-/** "12 Nguyễn Huệ, Toà Saigon Centre, Phường Sài Gòn, Thành phố Hồ Chí Minh": the order page's shape. */
+/**
+ * "12 Nguyễn Huệ, Toà Saigon Centre, Phường Sài Gòn, Thành phố Hồ Chí Minh": the order page's shape; a
+ * part the snapshot lacks is left out.
+ */
 export function deliveryAddressLine(
   address: Pick<QuoteDeliveryAddress, "line1" | "line2" | "wardName" | "provinceName">,
 ): string {
@@ -38,13 +42,25 @@ export function deliveryAddressLine(
     .join(", ");
 }
 
+/** Whether the snapshot has anything to show: a recipient, a phone or a part of the address. */
+export function hasDeliveryAddress(
+  address:
+    | Pick<
+        QuoteDeliveryAddress,
+        "recipientName" | "phone" | "line1" | "line2" | "wardName" | "provinceName"
+      >
+    | null
+    | undefined,
+): boolean {
+  if (!address) return false;
+  return Boolean(
+    address.recipientName?.trim() || address.phone?.trim() || deliveryAddressLine(address),
+  );
+}
+
 /** The heading of the address on the quote and in both acceptance forms. */
 export const QUOTE_DELIVERY_ADDRESS_LABEL = "Địa chỉ giao hàng";
 
 /** VC-8: accepting the quote confirms delivery to that address; the fee was priced for it. */
 export const QUOTE_ACCEPT_CONFIRMS_ADDRESS =
   "Chấp nhận báo giá là đồng ý giao tới địa chỉ này. Phí vận chuyển trên báo giá được tính cho địa chỉ này.";
-
-/** VC-8: another address is a new offer, so the customer asks for changes with the "Yêu cầu sửa" button. */
-export const QUOTE_OTHER_ADDRESS_HINT =
-  "Muốn giao tới địa chỉ khác, hãy bấm Yêu cầu sửa để Sale cập nhật báo giá và tính lại phí vận chuyển.";

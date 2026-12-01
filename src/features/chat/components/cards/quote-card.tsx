@@ -48,6 +48,9 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
   const acceptOffered = buttons.some(
     ({ action: name, disabled }) => name === "ACCEPT" && !disabled,
   );
+  const changesOffered = buttons.some(
+    ({ action: name, disabled }) => name === "REQUEST_CHANGES" && !disabled,
+  );
   const pricing = useQuotePricing(payload.quoteId, acceptOffered || dialog === "ACCEPT");
   const unsellable = hasUnsellableLine(pricing.data?.lines ?? []);
   const close = (open: boolean) => {
@@ -176,6 +179,14 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
         currency={payload.currency}
         onAccept={() =>
           action.submit({ action: "ACCEPT", version: payload.version }, () => setDialog(null))
+        }
+        onRequestChanges={
+          changesOffered
+            ? () => {
+                action.clear();
+                setDialog("REQUEST_CHANGES");
+              }
+            : undefined
         }
       />
       <RequestChangesDialog

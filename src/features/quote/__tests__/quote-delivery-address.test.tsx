@@ -34,13 +34,14 @@ describe("địa chỉ giao trên báo giá — schema (VC-8)", () => {
     expect(parse({ ...beSentQuote, deliveryAddress: null }).deliveryAddress).toBeNull();
   });
 
-  it("từ chối địa chỉ thiếu người nhận, số điện thoại hay phường / xã (BE không gửi được báo giá như vậy)", () => {
-    for (const field of ["recipientName", "phone", "wardName"]) {
-      const { [field]: _dropped, ...rest } = beDeliveryAddress as Record<string, unknown>;
-      expect(quoteDtoSchema.safeParse({ ...beSentQuote, deliveryAddress: rest }).success).toBe(
-        false,
-      );
-    }
+  it("đọc được địa chỉ thiếu trường: báo giá vẫn mở, chỉ hiện phần có (HOP-DONG-API §6)", () => {
+    const incomplete = parse({
+      ...beSentQuote,
+      deliveryAddress: { recipientName: "Nguyễn Hoài Nam", provinceName: "Thành phố Hồ Chí Minh" },
+    });
+    expect(incomplete.deliveryAddress).toMatchObject({ recipientName: "Nguyễn Hoài Nam" });
+    expect(deliveryAddressText(incomplete)).toBe("Nguyễn Hoài Nam · Thành phố Hồ Chí Minh");
+    expect(deliveryAddressText(parse({ ...beSentQuote, deliveryAddress: {} }))).toBeNull();
   });
 });
 
@@ -89,11 +90,9 @@ describe("địa chỉ giao khi chấp nhận trên trang báo giá (VC-8)", () 
     expect(
       within(block).getByText(/Chấp nhận báo giá là đồng ý giao tới địa chỉ này/),
     ).toBeInTheDocument();
-    expect(within(block).getByText(/Muốn giao tới địa chỉ khác/)).toBeInTheDocument();
-    // One change-request button, the one beside "Chấp nhận báo giá", which the hints name.
-    expect(within(block).getByText(/hãy bấm Yêu cầu sửa/)).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Yêu cầu sửa/ })).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Yêu cầu sửa" }));
+    // Another address or quantity: the hint's "Yêu cầu sửa" opens the change request.
+    const hint = screen.getByText(/Muốn đổi số lượng hoặc địa chỉ giao, hãy bấm/).closest("p")!;
+    await user.click(within(hint).getByRole("button", { name: "Yêu cầu sửa" }));
     expect(onRequestChanges).toHaveBeenCalledTimes(1);
   });
 
@@ -111,6 +110,7 @@ describe("địa chỉ giao khi chấp nhận trên trang báo giá (VC-8)", () 
     acceptForm(legacy());
     expect(screen.queryByRole("region", { name: "Địa chỉ giao hàng" })).not.toBeInTheDocument();
     expect(screen.queryByText(/đồng ý giao tới địa chỉ này/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Muốn đổi số lượng, hãy bấm/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     expect(await screen.findByRole("dialog")).not.toHaveTextContent("Giao tới:");
   });

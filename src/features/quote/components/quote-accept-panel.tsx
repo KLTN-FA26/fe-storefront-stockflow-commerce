@@ -3,14 +3,16 @@
 import { useState } from "react";
 
 import { Alert, ConfirmDialog } from "@/components/shared";
+import { ChangeRequestHint } from "@/components/storefront/change-request-hint";
 import { AcceptDeliveryAddress } from "@/components/storefront/delivery-address";
+import { QuoteMoneyBreakdown } from "@/components/storefront/quote-money-breakdown";
 import { Button } from "@/components/ui/button";
-import { QUOTE_FIXED_QUANTITIES_HINT } from "@/lib/domain/quote-acceptance";
-import { QUOTE_OTHER_ADDRESS_HINT } from "@/lib/domain/quote-delivery-address";
+import { QUOTE_FIXED_QUANTITIES_NOTE, quoteChangeRequestHint } from "@/lib/domain/quote-acceptance";
+import { hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
 import { formatMoney } from "@/lib/format/money";
 
 import { describeQuoteError, isToastedQuoteError } from "../errors";
-import { deliveryAddressText, shownTotals } from "../selectors";
+import { breakdownFees, deliveryAddressText, shownTotals } from "../selectors";
 import type { Quote } from "../types";
 import { QUOTE_CARD } from "./quote-lines";
 
@@ -30,7 +32,8 @@ export const ACCEPT_NOTHING_PAID =
 /**
  * Accepting a SENT quote (14 §4.1 step 4, plan D2) as Sales proposed it: the lines above are read only,
  * since Sales alone decide the quantities (VC-16), and accepting also confirms the delivery address the
- * fee was priced for (VC-8). Another quantity or address is a change request; the total is the BE's.
+ * fee was priced for (VC-8). Another quantity or address is a change request: the hint's "Yêu cầu sửa"
+ * opens it, as the action row's button does. The money is the BE's, broken down (14 BR-09, VC-1).
  */
 export function QuoteAcceptPanel({
   quote,
@@ -40,9 +43,10 @@ export function QuoteAcceptPanel({
   onRequestChanges,
 }: QuoteAcceptPanelProps) {
   const [confirming, setConfirming] = useState(false);
-  const total = shownTotals(quote)?.total;
-  const money = total == null ? "—" : formatMoney(total);
+  const totals = shownTotals(quote);
+  const total = totals?.total == null ? "—" : formatMoney(totals.total);
   const deliveryAddress = deliveryAddressText(quote);
+  const address = hasDeliveryAddress(quote.deliveryAddress) ? quote.deliveryAddress : null;
 
   return (
     <section className={`${QUOTE_CARD} space-y-4`} aria-labelledby="quote-accept-heading">
@@ -53,17 +57,22 @@ export function QuoteAcceptPanel({
         >
           Chấp nhận báo giá
         </h2>
-        <p className="text-ink-secondary mt-1 text-sm">{QUOTE_FIXED_QUANTITIES_HINT}</p>
+        <p className="text-ink-secondary mt-1 text-sm">{QUOTE_FIXED_QUANTITIES_NOTE}</p>
       </div>
-      {quote.deliveryAddress ? (
-        <AcceptDeliveryAddress address={quote.deliveryAddress}>
-          <p className="text-ink-secondary text-sm">{QUOTE_OTHER_ADDRESS_HINT}</p>
-        </AcceptDeliveryAddress>
-      ) : null}
-      <dl className="border-border-default flex items-baseline justify-between gap-4 border-t pt-3 text-sm">
-        <dt className="text-ink-primary font-semibold">Tổng có VAT</dt>
-        <dd className="font-display text-ink-primary text-lg font-bold tabular-nums">{money}</dd>
-      </dl>
+      {address ? <AcceptDeliveryAddress address={address} /> : null}
+      <ChangeRequestHint
+        hint={quoteChangeRequestHint(address !== null)}
+        onRequestChanges={onRequestChanges}
+        disabled={pending}
+      />
+      <QuoteMoneyBreakdown
+        subtotal={totals?.subtotal}
+        fees={breakdownFees(quote.fees)}
+        tax={totals?.tax}
+        total={totals?.total}
+        money={formatMoney}
+        className="border-border-default border-t pt-3"
+      />
       {error && !isToastedQuoteError(error) ? (
         <div role="alert">
           <Alert tone="danger" title="Chưa chấp nhận được báo giá.">
@@ -94,7 +103,7 @@ export function QuoteAcceptPanel({
         open={confirming}
         onOpenChange={setConfirming}
         title={`Chấp nhận báo giá ${quote.quoteNumber}?`}
-        description={`Tổng có VAT ${money}.${deliveryAddress ? ` Giao tới: ${deliveryAddress}.` : ""} Sau khi bạn chấp nhận, Sale sẽ lập đơn và gửi hợp đồng để ký. ${ACCEPT_NOTHING_PAID}`}
+        description={`Tổng có VAT ${total}.${deliveryAddress ? ` Giao tới: ${deliveryAddress}.` : ""} Sau khi bạn chấp nhận, Sale sẽ lập đơn và gửi hợp đồng để ký. ${ACCEPT_NOTHING_PAID}`}
         confirmLabel="Chấp nhận"
         variant="default"
         onConfirm={onAccept}

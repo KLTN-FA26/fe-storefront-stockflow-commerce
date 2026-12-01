@@ -1,8 +1,9 @@
-import { deliveryAddressLine } from "@/lib/domain/quote-delivery-address";
+import { deliveryAddressLine, hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
+import { quoteFeeLabel } from "@/lib/domain/quote-fees";
 import { tierFor } from "@/lib/domain/quote-pricing";
 import { formatNumber } from "@/lib/format/number";
 
-import type { Quote, QuoteLine, QuoteTransition } from "./types";
+import type { Quote, QuoteFee, QuoteLine, QuoteTransition } from "./types";
 
 // The MOQ and tier helpers live in `lib/domain/quote-pricing`; the quote screens import them from here.
 export { moqOf, tierFor } from "@/lib/domain/quote-pricing";
@@ -55,7 +56,9 @@ export function customerHistory(
 export function deliveryPlanText(
   quote: Pick<Quote, "plannedDeliveryBatches" | "deliveryProvinceName" | "deliveryAddress">,
 ): string | null {
-  const province = quote.deliveryAddress ? null : quote.deliveryProvinceName?.trim();
+  const province = hasDeliveryAddress(quote.deliveryAddress)
+    ? null
+    : quote.deliveryProvinceName?.trim();
   const parts = [
     quote.plannedDeliveryBatches != null
       ? `Dự kiến giao ${formatNumber(quote.plannedDeliveryBatches)} đợt`
@@ -67,10 +70,17 @@ export function deliveryPlanText(
 
 /**
  * The delivery address the offer was priced for, in one line (VC-8): "Nguyễn Hoài Nam · 0908111222 ·
- * 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh"; null on a quote sent without one.
+ * 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh", a part the snapshot lacks left out; null on a
+ * quote sent without one.
  */
 export function deliveryAddressText(quote: Pick<Quote, "deliveryAddress">): string | null {
   const address = quote.deliveryAddress;
-  if (!address) return null;
-  return [address.recipientName, address.phone, deliveryAddressLine(address)].join(" · ");
+  if (!address || !hasDeliveryAddress(address)) return null;
+  return [address.recipientName?.trim(), address.phone?.trim(), deliveryAddressLine(address)]
+    .filter(Boolean)
+    .join(" · ");
 }
+
+/** The fee lines as the money breakdown names them: the shipping fee is one of them (VC-1). */
+export const breakdownFees = (fees: readonly QuoteFee[]) =>
+  fees.map((fee) => ({ id: fee.id, label: quoteFeeLabel(fee.kind), amount: fee.amount }));

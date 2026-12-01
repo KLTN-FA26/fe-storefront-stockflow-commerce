@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { MapPin } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -14,7 +13,10 @@ type ShownAddress = Pick<
   "recipientName" | "phone" | "line1" | "line2" | "wardName" | "provinceName"
 >;
 
-/** Who receives the goods, their phone and where: the order page's delivery block, as one piece. */
+/**
+ * Who receives the goods, their phone and where: the order page's delivery block, as one piece. A part
+ * the snapshot lacks is left out rather than shown empty.
+ */
 export function DeliveryAddress({
   address,
   className,
@@ -22,13 +24,21 @@ export function DeliveryAddress({
   address: ShownAddress;
   className?: string | undefined;
 }) {
+  const recipient = address.recipientName?.trim();
+  const phone = address.phone?.trim();
+  const line = deliveryAddressLine(address);
   return (
     <div className={cn("flex gap-3", className)}>
       <MapPin aria-hidden className="text-ink-tertiary mt-0.5 size-5 shrink-0" />
       <address className="text-sm not-italic">
-        <span className="text-ink-primary font-semibold">{address.recipientName}</span>
-        <span className="text-ink-secondary tabular-nums"> · {address.phone}</span>
-        <span className="text-ink-secondary block">{deliveryAddressLine(address)}</span>
+        {recipient ? <span className="text-ink-primary font-semibold">{recipient}</span> : null}
+        {phone ? (
+          <span className="text-ink-secondary tabular-nums">
+            {recipient ? " · " : null}
+            {phone}
+          </span>
+        ) : null}
+        {line ? <span className="text-ink-secondary block">{line}</span> : null}
       </address>
     </div>
   );
@@ -36,15 +46,9 @@ export function DeliveryAddress({
 
 /**
  * The address the quote's shipping fee was priced for, where the customer accepts it (VC-8): accepting
- * confirms delivery there. `children` says how to ask for another address from where it is shown.
+ * confirms delivery there.
  */
-export function AcceptDeliveryAddress({
-  address,
-  children,
-}: {
-  address: ShownAddress;
-  children?: ReactNode;
-}) {
+export function AcceptDeliveryAddress({ address }: { address: ShownAddress }) {
   return (
     <section
       aria-label={QUOTE_DELIVERY_ADDRESS_LABEL}
@@ -53,7 +57,6 @@ export function AcceptDeliveryAddress({
       <h3 className="text-ink-primary text-sm font-semibold">{QUOTE_DELIVERY_ADDRESS_LABEL}</h3>
       <DeliveryAddress address={address} />
       <p className="text-ink-secondary text-sm">{QUOTE_ACCEPT_CONFIRMS_ADDRESS}</p>
-      {children}
     </section>
   );
 }

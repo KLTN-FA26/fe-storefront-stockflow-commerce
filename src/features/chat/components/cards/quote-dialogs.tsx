@@ -2,13 +2,16 @@
 
 import type { FormEvent } from "react";
 
-import { QUOTE_FIXED_QUANTITIES_HINT } from "@/lib/domain/quote-acceptance";
-import { QUOTE_OTHER_ADDRESS_HINT } from "@/lib/domain/quote-delivery-address";
+import { QUOTE_FIXED_QUANTITIES_NOTE, quoteChangeRequestHint } from "@/lib/domain/quote-acceptance";
+import { hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
+import { quoteFeeLabel } from "@/lib/domain/quote-fees";
 import { UNSELLABLE_QUOTE_NOTICE } from "@/lib/domain/quote-purchasability";
 import { formatNumber } from "@/lib/format/number";
 
+import { ChangeRequestHint } from "@/components/storefront/change-request-hint";
 import { AcceptDeliveryAddress } from "@/components/storefront/delivery-address";
 import { LineGoods } from "@/components/storefront/line-goods";
+import { QuoteMoneyBreakdown } from "@/components/storefront/quote-money-breakdown";
 
 import type { QuoteCardLine } from "../../card-payloads";
 import type { QuotePricing } from "../../types";
@@ -31,14 +34,17 @@ interface AcceptDialogProps {
   unsellable?: boolean | undefined;
   currency?: string | null | undefined;
   onAccept: () => void;
+  /** Opens the card's change request; absent when the card does not offer it. */
+  onRequestChanges?: (() => void) | undefined;
 }
 
 /**
  * ACCEPT (16 §4.3 step 7, plan B.2 C10): the quote as Sales proposed it. The lines are read only, since
- * Sales alone decide the quantities (VC-16); the delivery address the fee was priced for comes with the
- * quote read from the BE, and accepting confirms it (VC-8). Another quantity or address is the card's
- * "Yêu cầu sửa". Accepting waits for that read (SF-UX-21); if it fails, the customer is told and may
- * still accept: the quote page shows the same.
+ * Sales alone decide the quantities (VC-16). The money breakdown (goods, each fee line, VAT, total; 14
+ * BR-09, VC-1) and the delivery address the fee was priced for (VC-8) come with the quote read from the
+ * BE. Another quantity or address is a change request, which the hint's "Yêu cầu sửa" opens. Accepting
+ * waits for that read (SF-UX-21); if it fails, the customer is told and may still accept: the quote page
+ * shows the same.
  */
 export function AcceptQuoteDialog({
   open,
@@ -52,9 +58,13 @@ export function AcceptQuoteDialog({
   unsellable = false,
   currency,
   onAccept,
+  onRequestChanges,
 }: AcceptDialogProps) {
   const money = (amount: number | null | undefined) =>
     amount == null ? "—" : cardMoney(amount, currency);
+  const address = hasDeliveryAddress(pricing?.deliveryAddress)
+    ? (pricing?.deliveryAddress ?? null)
+    : null;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onAccept();
@@ -65,7 +75,7 @@ export function AcceptQuoteDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Chấp nhận báo giá"
-      description={QUOTE_FIXED_QUANTITIES_HINT}
+      description={QUOTE_FIXED_QUANTITIES_NOTE}
       confirm="Chấp nhận báo giá"
       pending={pending}
       confirmDisabled={unsellable || (!pricing && !pricingFailed)}
@@ -105,22 +115,38 @@ export function AcceptQuoteDialog({
           );
         })}
       </ul>
-      {pricing?.deliveryAddress ? (
-        <AcceptDeliveryAddress address={pricing.deliveryAddress}>
-          <p className="text-ink-secondary text-sm">{QUOTE_OTHER_ADDRESS_HINT}</p>
-        </AcceptDeliveryAddress>
-      ) : null}
-      {pricing ? null : (
-        <p className="text-ink-secondary text-sm" role="status">
-          {pricingFailed
-            ? "Chưa tải được chi tiết báo giá. Bạn có thể xem địa chỉ giao trên trang báo giá trước khi chấp nhận."
-            : "Đang tải chi tiết báo giá…"}
-        </p>
+      {address ? <AcceptDeliveryAddress address={address} /> : null}
+      <ChangeRequestHint
+        hint={quoteChangeRequestHint(address !== null)}
+        onRequestChanges={onRequestChanges}
+        disabled={pending}
+      />
+      {pricing ? (
+        <QuoteMoneyBreakdown
+          subtotal={pricing.proposed?.subtotal}
+          fees={pricing.fees.map((fee, index) => ({
+            id: fee.id ?? `${fee.kind ?? "fee"}-${index}`,
+            label: quoteFeeLabel(fee.kind),
+            amount: fee.amount,
+          }))}
+          tax={pricing.proposed?.tax}
+          total={pricing.proposed?.total ?? total}
+          money={(amount) => cardMoney(amount, currency)}
+          className="border-border-default border-t pt-3"
+        />
+      ) : (
+        <>
+          <p className="text-ink-secondary text-sm" role="status">
+            {pricingFailed
+              ? "Chưa tải được chi tiết báo giá (các khoản phí, địa chỉ giao). Bạn có thể xem trên trang báo giá trước khi chấp nhận."
+              : "Đang tải chi tiết báo giá…"}
+          </p>
+          <dl className="border-border-default flex justify-between gap-4 border-t pt-3 text-sm">
+            <dt className="text-ink-primary font-semibold">Tổng có VAT</dt>
+            <dd className="text-ink-primary font-semibold tabular-nums">{money(total)}</dd>
+          </dl>
+        </>
       )}
-      <dl className="border-border-default flex justify-between gap-4 border-t pt-3 text-sm">
-        <dt className="text-ink-primary font-semibold">Tổng có VAT</dt>
-        <dd className="text-ink-primary font-semibold tabular-nums">{money(total)}</dd>
-      </dl>
     </CardDialog>
   );
 }
