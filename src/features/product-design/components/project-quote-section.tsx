@@ -19,6 +19,7 @@ import { addRowsOf } from "../quote-request-rules";
 import type { Design, DesignProject, ProjectQuoteRequest } from "../types";
 import { DesignStatusBadge } from "./design-status-badge";
 import { ProjectQuoteDialog } from "./project-quote-dialog";
+import { useProjectQuoteWithdraw } from "./project-quote-withdraw";
 import {
   ACTION_BUTTON,
   AnsweringQuoteLink,
@@ -78,7 +79,7 @@ function ProjectQuoteFacts({ request }: { request: ProjectQuoteRequest }) {
 /**
  * The project's quote request on its page (docs 12 §4.11; only a project asks a quote, BE PR #560):
  * the one open now (else the latest), "Yêu cầu báo giá cả dự án" while none is open, and "Thêm bản
- * vào yêu cầu" / "Sửa yêu cầu báo giá cả dự án" while one is. A closed project still asks, over its
+ * vào yêu cầu" / "Sửa yêu cầu báo giá cả dự án" / "Rút yêu cầu báo giá" while one is. A closed project still asks, over its
  * approved designs only. With nothing to ask over and nothing asked it is not shown: the page's
  * steps say what comes first (UI/UX 27/11, sf-12).
  */
@@ -108,6 +109,8 @@ export function ProjectQuoteSection({
   const read = requests.isSuccess;
   // Nothing left to add: every design that can join is on the open request already.
   const locked = designs === undefined || addRowsOf(designs, open, project.status).length === 0;
+  // "Rút yêu cầu báo giá": only while a request is open (Sales have not quoted it yet).
+  const withdraw = useProjectQuoteWithdraw(project, open);
   const dialogs = offered ? (
     <>
       <ProjectQuoteDialog
@@ -182,9 +185,11 @@ export function ProjectQuoteSection({
                 Yêu cầu báo giá cả dự án
               </Button>
             )}
+            {withdraw.button}
           </div>
         ) : null}
       </div>
+      {withdraw.notices}
       {requests.isPending ? (
         <Skeleton className="h-16 w-full rounded-[var(--r-md)]" />
       ) : requests.isError ? (

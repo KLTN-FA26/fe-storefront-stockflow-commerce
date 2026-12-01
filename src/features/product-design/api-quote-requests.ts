@@ -68,6 +68,18 @@ export function editProjectQuoteRequest(
   });
 }
 
+/**
+ * "Rút yêu cầu báo giá" (BR-25.3): the same edit with no line, `{lines: [], requestId, version}`,
+ * closes the open request (BE PR #560). Apart from `editProjectQuoteRequest`, whose form wants a
+ * line at least.
+ */
+export function withdrawProjectQuoteRequest(
+  projectId: string,
+  { requestId, version }: { requestId: string; version: number },
+): Promise<QuoteRequestOutcome<ProjectQuoteRequest>> {
+  return asked(projectPath(projectId, "/quote-requests"), { lines: [], requestId, version });
+}
+
 /** `GET /design-projects/{id}/quote-requests` — the project's requests, newest first (owner only). */
 export async function listProjectQuoteRequests(
   projectId: string,

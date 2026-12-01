@@ -15,6 +15,7 @@ import {
   archiveProject,
   createProject,
   getProject,
+  editProjectQuoteRequest,
   listProjectQuoteRequests,
 } from "../api";
 import { ProjectQuoteSection } from "../components/project-quote-section";
@@ -75,6 +76,12 @@ async function renderSection(projectId: string) {
   backend.post.mockClear();
   renderWithProviders(<ProjectQuoteSection project={project} designs={project.designs} />);
   return project;
+}
+
+/** As `renderSection`, answering the rendered view. */
+async function renderSectionView(projectId: string) {
+  const project = await getProject(projectId);
+  return renderWithProviders(<ProjectQuoteSection project={project} designs={project.designs} />);
 }
 
 const openDialog = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
@@ -484,5 +491,131 @@ describe("ProjectQuoteSection", () => {
       requestId: asked.request.id,
       version: asked.request.version,
     });
+  });
+});
+
+describe("Rút yêu cầu báo giá (BR-25.3)", () => {
+  const WITHDRAW = "Rút yêu cầu báo giá";
+  const withdrawCalls = () =>
+    backend.post.mock.calls.filter(
+      ([url, body]) =>
+        String(url).endsWith("/quote-requests") &&
+        Array.isArray((body as { lines?: unknown[] }).lines) &&
+        (body as { lines: unknown[] }).lines.length === 0,
+    );
+
+  it("is offered only while a request is open: not before one, nor once it is closed or quoted", async () => {
+    const { id } = await projectWith(approved, returned);
+    const view = await renderSectionView(id);
+    await screen.findByText("Dự án chưa có yêu cầu báo giá nào.", undefined, FIRST_READ);
+    expect(screen.queryByRole("button", { name: WITHDRAW })).toBeNull();
+    view.unmount();
+
+    const asked = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
+    const open = await renderSectionView(id);
+    expect(await screen.findByRole("button", { name: WITHDRAW }, FIRST_READ)).toBeInTheDocument();
+    open.unmount();
+
+    // Closed by the customer's own edit to no line: nothing to withdraw.
+    await editProjectQuoteRequest(id, {
+      lines: [],
+      requestId: asked.request.id,
+      version: asked.request.version,
+    });
+    const closed = await renderSectionView(id);
+    await screen.findByText("Đã đóng", undefined, FIRST_READ);
+    expect(screen.queryByRole("button", { name: WITHDRAW })).toBeNull();
+    closed.unmount();
+
+    // Quoted by Sales: nothing to withdraw either.
+    const again = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 3 }] });
+    settle(await backend.store.simulateQuoteProjectRequest(again.request.id));
+    await renderSectionView(id);
+    await screen.findByText("Sale đang soạn báo giá", undefined, FIRST_READ);
+    expect(screen.queryByRole("button", { name: WITHDRAW })).toBeNull();
+  });
+
+  it("asks first; kept, it sends nothing", async () => {
+    const user = userEvent.setup();
+    const { id } = await projectWith(approved);
+    await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
+    await renderSection(id);
+    await user.click(await screen.findByRole("button", { name: WITHDRAW }, FIRST_READ));
+    const confirm = await screen.findByRole("dialog", { name: "Rút yêu cầu báo giá?" });
+    expect(within(confirm).getByText(/sẽ được đóng/)).toBeInTheDocument();
+    await user.click(within(confirm).getByRole("button", { name: "Giữ yêu cầu" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(withdrawCalls()).toEqual([]);
+    expect((await listProjectQuoteRequests(id))[0]).toMatchObject({ status: "OPEN" });
+  });
+
+  it("confirmed, sends lines: [] with the request's id and version, and the section has no open request", async () => {
+    const user = userEvent.setup();
+    const { id } = await projectWith(approved);
+    const asked = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
+    await renderSection(id);
+    await user.click(await screen.findByRole("button", { name: WITHDRAW }, FIRST_READ));
+    const confirm = await screen.findByRole("dialog", { name: "Rút yêu cầu báo giá?" });
+    await user.click(within(confirm).getByRole("button", { name: "Rút yêu cầu" }));
+
+    expect(await screen.findByText("Đã đóng", undefined, FIRST_READ)).toBeInTheDocument();
+    expect(withdrawCalls()).toEqual([
+      [
+        `/design-projects/${id}/quote-requests`,
+        { lines: [], requestId: asked.request.id, version: asked.request.version },
+      ],
+    ]);
+    expect(screen.queryByRole("button", { name: WITHDRAW })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sửa yêu cầu báo giá cả dự án" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Yêu cầu báo giá cả dự án" })).toBeInTheDocument();
+    expect((await listProjectQuoteRequests(id))[0]).toMatchObject({ status: "CLOSED" });
+  });
+
+  it("on a stale version (409 CONFLICT) reads the request again, says so, and closes nothing", async () => {
+    const user = userEvent.setup();
+    const { id } = await projectWith(approved, returned);
+    const first = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
+    await renderSection(id);
+    await screen.findByText("10 thùng", undefined, FIRST_READ);
+    // Another tab adds a design meanwhile.
+    const other = await addProjectQuoteLines(id, { lines: [{ designId: returned, cartons: 3 }] });
+
+    await user.click(screen.getByRole("button", { name: WITHDRAW }));
+    const confirm = await screen.findByRole("dialog", { name: "Rút yêu cầu báo giá?" });
+    await user.click(within(confirm).getByRole("button", { name: "Rút yêu cầu" }));
+
+    expect(
+      await screen.findByText("Yêu cầu vừa thay đổi, vui lòng xem lại.", undefined, FIRST_READ),
+    ).toBeInTheDocument();
+    expect(withdrawCalls()[0]?.[1]).toEqual({
+      lines: [],
+      requestId: first.request.id,
+      version: first.request.version,
+    });
+    // Read again: the line added elsewhere shows, and the request is still open.
+    expect(await screen.findByText("Đã duyệt 1/2", undefined, FIRST_READ)).toBeInTheDocument();
+    expect((await listProjectQuoteRequests(id))[0]).toMatchObject({
+      status: "OPEN",
+      version: other.request.version,
+    });
+    expect(screen.getByRole("button", { name: WITHDRAW })).toBeEnabled();
+  });
+
+  it("says a request Sales quoted meanwhile cannot be withdrawn, and offers it no more", async () => {
+    const user = userEvent.setup();
+    const { id } = await projectWith(approved);
+    const asked = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
+    await renderSection(id);
+    await user.click(await screen.findByRole("button", { name: WITHDRAW }, FIRST_READ));
+    settle(await backend.store.simulateQuoteProjectRequest(asked.request.id));
+    const confirm = await screen.findByRole("dialog", { name: "Rút yêu cầu báo giá?" });
+    await user.click(within(confirm).getByRole("button", { name: "Rút yêu cầu" }));
+
+    expect(
+      await screen.findByText(/Sale đã lập báo giá cho yêu cầu này/, undefined, FIRST_READ),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: WITHDRAW })).toBeNull());
+    expect(screen.getByText("Sale đang soạn báo giá")).toBeInTheDocument();
   });
 });

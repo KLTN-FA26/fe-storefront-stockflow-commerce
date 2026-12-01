@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-q
 
 import { hasErrorCode } from "@/lib/api/describe-error";
 
-import { addProjectQuoteLines, editProjectQuoteRequest } from "./api";
+import { addProjectQuoteLines, editProjectQuoteRequest, withdrawProjectQuoteRequest } from "./api";
 import { isDesignGone } from "./errors";
 import { projectKeys } from "./project-queries";
 import { designKeys } from "./queries";
@@ -61,6 +61,23 @@ export function useAddProjectQuoteLines(projectId: string) {
     mutationFn: (input: ProjectQuoteRequestInput) => addProjectQuoteLines(projectId, input),
     onSuccess: (outcome) => asked(client, projectId, outcome),
     onError: (error) => refused(client, projectId, error),
+  });
+}
+
+/**
+ * "Rút yêu cầu báo giá": the open request closes (`lines: []` with its `requestId` and `version`).
+ * A stale version or a request no longer open is read again by the caller, as for an edit.
+ */
+export function useWithdrawProjectQuoteRequest(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: { requestId: string; version: number }) =>
+      withdrawProjectQuoteRequest(projectId, request),
+    onSuccess: (outcome) => asked(client, projectId, outcome),
+    onError: (error) => {
+      if (isQuoteRequestConflict(error) || isQuoteRequestClosed(error)) return;
+      refused(client, projectId, error);
+    },
   });
 }
 

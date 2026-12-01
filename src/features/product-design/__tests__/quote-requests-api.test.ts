@@ -14,6 +14,7 @@ import {
   editProjectQuoteRequest,
   getProject,
   listProjectQuoteRequests,
+  withdrawProjectQuoteRequest,
 } from "../api";
 import { designBackend, type DesignBackend } from "./design-backend";
 
@@ -255,6 +256,34 @@ describe("quote-requests: the customer's edit", () => {
     );
     expect(error).toMatchObject({ status: 400, code: "VALIDATION_FAILED" });
     expect(error.fieldErrors).toEqual({ requestId: expect.any(String) });
+  });
+
+  it("withdraws the open request with lines: [] and its version: closed, with no outcome", async () => {
+    const id = await project();
+    const asked = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
+    const withdrawn = await withdrawProjectQuoteRequest(id, {
+      requestId: asked.request.id,
+      version: asked.request.version,
+    });
+    expect(backend.post).toHaveBeenLastCalledWith(`/design-projects/${id}/quote-requests`, {
+      lines: [],
+      requestId: asked.request.id,
+      version: asked.request.version,
+    });
+    expect(withdrawn.request).toMatchObject({ status: "CLOSED", lineCount: 0, version: 1 });
+    expect(withdrawn.request.closedOutcome ?? null).toBeNull();
+    // A stale version withdraws nothing.
+    const other = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 4 }] });
+    await addProjectQuoteLines(id, { lines: [{ designId: returned, cartons: 2 }] });
+    expect(
+      await errorOf(
+        withdrawProjectQuoteRequest(id, {
+          requestId: other.request.id,
+          version: other.request.version,
+        }),
+      ),
+    ).toMatchObject({ status: 409, code: "CONFLICT" });
+    expect((await listProjectQuoteRequests(id))[0]).toMatchObject({ status: "OPEN", lineCount: 2 });
   });
 
   it("closes the request on an empty edit; editing it again is 409 DESIGN_QUOTE_REQUEST_CLOSED", async () => {
