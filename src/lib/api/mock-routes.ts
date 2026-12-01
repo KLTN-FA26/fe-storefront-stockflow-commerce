@@ -12,6 +12,7 @@ import { registerAuthMockRoutes } from "./mock-auth";
 import { registerCatalogMockRoutes } from "./mock-catalog";
 import { MOCK_CUSTOMER_ID, registerCustomerAddressMockRoutes } from "./mock-customer-addresses";
 import { createMockCatalog, seedMockCatalog } from "./mock-fixtures/catalog";
+import { registerGeoMockRoutes } from "./mock-geo";
 import {
   createMockAddressBook,
   seedMockAddresses,
@@ -161,6 +162,8 @@ export function registerAllMockRoutes(): void {
   // the same book, so an order is delivered to an address that really is in it.
   const addressBook = createMockAddressBook(MOCK_CUSTOMER_ID, seedMockAddresses(MOCK_CUSTOMER_ID));
   registerCustomerAddressMockRoutes(addressBook);
+  // kltn-docs 18 BR-13: Goong address suggestions for the address book's street field.
+  registerGeoMockRoutes();
 
   // Module 13 — B2B catalogue (BE-shaped fixture, see mock-catalog.ts). Checkout prices and
   // reserves from the same stock, so an order moves what the catalogue shows.

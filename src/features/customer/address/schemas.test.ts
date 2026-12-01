@@ -5,6 +5,9 @@ import {
   EMPTY_ADDRESS_FORM,
   formatAddressLine,
   groupAddressesByType,
+  matchSingleOption,
+  placeToGeoPoint,
+  toAddressFormInput,
   toSaveAddressRequest,
 } from "./selectors";
 import type { CustomerAddressDto } from "./types";
@@ -117,5 +120,106 @@ describe("address ids the dev BE really sends", () => {
         addressId: "e5c50b95-014a-18a3-7a2b-5fd7a1dcb8ed",
       }).success,
     ).toBe(true);
+  });
+});
+
+// kltn-docs 18 BR-13: latitude, longitude and geoSource travel together, inside Vietnam.
+describe("address coordinates (BR-13)", () => {
+  const point = { latitude: 21.180561, longitude: 105.76239, geoSource: "GOONG" as const };
+  const request = toSaveAddressRequest(addressFormSchema.parse(validForm), null);
+
+  it("parses an older response without the three fields, and one with nulls", () => {
+    expect(customerAddressDtoSchema.safeParse(dto).success).toBe(true);
+    expect(
+      customerAddressDtoSchema.safeParse({
+        ...dto,
+        latitude: null,
+        longitude: null,
+        geoSource: null,
+      }).success,
+    ).toBe(true);
+    expect(customerAddressDtoSchema.parse({ ...dto, ...point })).toMatchObject(point);
+  });
+
+  it.each([
+    ["latitude only", { latitude: 21.18 }],
+    ["latitude and longitude", { latitude: 21.18, longitude: 105.76 }],
+    ["geoSource only", { geoSource: "GOONG" }],
+  ])("refuses a partial point in the form and the request: %s", (_case, partial) => {
+    expect(addressFormSchema.safeParse({ ...validForm, ...partial }).success).toBe(false);
+    expect(saveAddressRequestSchema.safeParse({ ...request, ...partial }).success).toBe(false);
+  });
+
+  it("accepts all three or none", () => {
+    expect(addressFormSchema.safeParse(validForm).success).toBe(true);
+    expect(addressFormSchema.safeParse({ ...validForm, ...point }).success).toBe(true);
+    expect(saveAddressRequestSchema.safeParse({ ...request, ...point }).success).toBe(true);
+  });
+
+  it.each([
+    { latitude: 5.9 },
+    { latitude: 24.1 },
+    { longitude: 101.9 },
+    { longitude: 118.1 },
+    { geoSource: "GOOGLE" },
+  ])("refuses a point outside Vietnam or from another source: %o", (change) => {
+    expect(saveAddressRequestSchema.safeParse({ ...request, ...point, ...change }).success).toBe(
+      false,
+    );
+  });
+
+  it("leaves the three keys out of the request when there is no point (never nulls)", () => {
+    for (const key of ["latitude", "longitude", "geoSource"])
+      expect(request).not.toHaveProperty(key);
+    expect(saveAddressRequestSchema.parse(request)).not.toHaveProperty("latitude");
+  });
+
+  it("sends the point when the form has one", () => {
+    const body = toSaveAddressRequest(addressFormSchema.parse({ ...validForm, ...point }), 1);
+    expect(body).toMatchObject(point);
+    expect(saveAddressRequestSchema.parse(body)).toMatchObject(point);
+  });
+
+  it("carries a saved point into the edit form", () => {
+    expect(toAddressFormInput({ ...dto, ...point })).toMatchObject(point);
+    expect(toAddressFormInput({ ...dto, latitude: null, longitude: null })).not.toHaveProperty(
+      "latitude",
+    );
+  });
+
+  it("keeps a place's point only when the BE would accept it", () => {
+    expect(placeToGeoPoint({ lat: 21.180561, lng: 105.76239 })).toEqual(point);
+    expect(placeToGeoPoint({ lat: 48.85, lng: 2.35 })).toBeNull();
+    expect(placeToGeoPoint(null)).toBeNull();
+  });
+});
+
+// BR-13: province / ward pre-selected only on exactly one match (trim + NFC + Vietnamese lower case).
+describe("matchSingleOption (BR-13)", () => {
+  const options = [
+    { value: "01", label: "Thành phố Hà Nội" },
+    { value: "79", label: "Thành phố Hồ Chí Minh" },
+  ];
+
+  it("matches after trim, NFC and lower case", () => {
+    expect(matchSingleOption(options, "  thành phố hà nội ")?.value).toBe("01");
+    // Decomposed (NFD) input still equals the composed label.
+    expect(matchSingleOption(options, "Thành phố Hà Nội".normalize("NFD"))?.value).toBe("01");
+  });
+
+  it("does not strip prefixes nor match fuzzily", () => {
+    expect(matchSingleOption(options, "Hà Nội")).toBeUndefined();
+    expect(matchSingleOption(options, "Thanh pho Ha Noi")).toBeUndefined();
+  });
+
+  it("gives nothing for no name or for two matching entries", () => {
+    expect(matchSingleOption(options, null)).toBeUndefined();
+    expect(matchSingleOption(options, " ")).toBeUndefined();
+    expect(
+      matchSingleOption(
+        [...options, { value: "99", label: "THÀNH PHỐ HÀ NỘI" }],
+        "Thành phố Hà Nội",
+      ),
+    ).toBeUndefined();
   });
 });
