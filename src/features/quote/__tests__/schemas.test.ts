@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  quoteAcceptanceFormSchema,
   quoteAcceptanceInputSchema,
   quoteChangeRequestInputSchema,
   quoteDtoSchema,
   quotePageDtoSchema,
 } from "../schemas";
-import { beQuoteRow, beSentQuote, bePage, cupLineId, quoteId } from "./fixtures";
+import { beQuoteRow, beSentQuote, bePage, quoteId } from "./fixtures";
 
 describe("quote DTO schemas", () => {
   it("parses a BE QuoteResponse whose null fields are absent (NON_NULL)", () => {
@@ -69,13 +68,12 @@ describe("quote DTO schemas", () => {
 });
 
 describe("quote input schemas", () => {
-  it("accepts { version, lines: [{ lineId, cartons ≥ 1 }] } and refuses 0 cartons", () => {
-    const body = { quoteId, version: 3, lines: [{ lineId: cupLineId, cartons: 60 }] };
-    expect(quoteAcceptanceInputSchema.safeParse(body).success).toBe(true);
-    expect(
-      quoteAcceptanceInputSchema.safeParse({ ...body, lines: [{ lineId: cupLineId, cartons: 0 }] })
-        .success,
-    ).toBe(false);
+  it("accepts { quoteId, version } and carries no lines: the quote as proposed (VC-16)", () => {
+    expect(quoteAcceptanceInputSchema.parse({ quoteId, version: 3 })).toEqual({
+      quoteId,
+      version: 3,
+    });
+    expect(quoteAcceptanceInputSchema.safeParse({ quoteId, version: -1 }).success).toBe(false);
   });
 
   it("requires feedback of 1–2000 characters once trimmed", () => {
@@ -89,18 +87,5 @@ describe("quote input schemas", () => {
     expect(quoteChangeRequestInputSchema.parse({ ...base, feedback: " Giảm giá " }).feedback).toBe(
       "Giảm giá",
     );
-  });
-
-  it("refuses cartons below the MOQ of the line's SKU, summed over its lines (14 BR-07)", () => {
-    const schema = quoteAcceptanceFormSchema([
-      { lineId: cupLineId, lineNo: 1, sku: "CUP", moq: 20 },
-    ]);
-    const below = schema.safeParse({ lines: [{ lineId: cupLineId, cartons: 10 }] });
-    expect(below.success).toBe(false);
-    expect(below.error?.issues[0]).toMatchObject({
-      path: ["lines", 0, "cartons"],
-      message: "Dòng 1: tối thiểu 20 thùng (MOQ).",
-    });
-    expect(schema.safeParse({ lines: [{ lineId: cupLineId, cartons: 20 }] }).success).toBe(true);
   });
 });

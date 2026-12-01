@@ -19,7 +19,7 @@ import { allowedQuoteActions, effectiveStatus, quoteStatusHint } from "../lifecy
 import { useAcceptQuote, useRequestQuoteChanges } from "../mutations";
 import { useQuote } from "../queries";
 import { isValidQuoteId } from "../schemas";
-import { QuoteAcceptForm } from "./quote-accept-form";
+import { QuoteAcceptPanel } from "./quote-accept-panel";
 import { QuoteChangeRequestDialog } from "./quote-change-request-dialog";
 import { QuoteDocumentButton } from "./quote-document-button";
 import { QuoteLinesCard } from "./quote-lines";
@@ -153,32 +153,27 @@ export function QuoteDetailScreen({ quoteId: rawQuoteId }: { quoteId: string }) 
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
         <div className="min-w-0 space-y-5">
+          {unsellable ? (
+            <QuoteUnsellableNotice
+              refusal={
+                hasErrorCode(accept.error, "SKU_NOT_SELLABLE")
+                  ? describeQuoteError(accept.error)
+                  : undefined
+              }
+              pending={answering}
+              onRequestChanges={actions.requestChanges ? askForChanges : undefined}
+            />
+          ) : null}
+          <QuoteLinesCard quote={quote} markUnsellable={unsellable} />
           {actions.accept ? (
-            <QuoteAcceptForm
+            <QuoteAcceptPanel
               quote={quote}
               pending={answering}
               error={accept.error}
               onRequestChanges={askForChanges}
-              onAccept={(lines) =>
-                accept.mutate({ quoteId: quote.id, version: quote.version, lines })
-              }
+              onAccept={() => accept.mutate({ quoteId: quote.id, version: quote.version })}
             />
-          ) : (
-            <>
-              {unsellable ? (
-                <QuoteUnsellableNotice
-                  refusal={
-                    hasErrorCode(accept.error, "SKU_NOT_SELLABLE")
-                      ? describeQuoteError(accept.error)
-                      : undefined
-                  }
-                  pending={answering}
-                  onRequestChanges={actions.requestChanges ? askForChanges : undefined}
-                />
-              ) : null}
-              <QuoteLinesCard quote={quote} markUnsellable={unsellable} />
-            </>
-          )}
+          ) : null}
           <QuoteHistory quote={quote} />
         </div>
         <div className="space-y-5">

@@ -3,6 +3,7 @@
  * value the table does not know keeps a neutral label instead of showing the BE's enum name.
  */
 
+import { QUOTE_CARTONS_FIXED_MESSAGE } from "@/lib/domain/quote-acceptance";
 import {
   CONTRACT_STATUS,
   QUOTE_STATUS,
@@ -112,4 +113,6 @@ export const CHAT_MESSAGE_BY_CODE: Record<string, string> = {
     "Không tìm thấy chứng từ này trong tài khoản của bạn, hoặc chứng từ chưa được gửi cho bạn. Bạn vẫn có thể chat với Sale mà không gắn chứng từ.",
   CHAT_CONVERSATION_NOT_FOUND: "Không tìm thấy cuộc trò chuyện này trong tài khoản của bạn.",
   CHAT_CONVERSATION_ENDED: "Cuộc trò chuyện đã kết thúc. Hãy mở lại để nhắn tiếp cho Sale.",
+  // VC-16: as on the quote page.
+  QUOTE_ACCEPTANCE_CARTONS_FIXED: QUOTE_CARTONS_FIXED_MESSAGE,
 };

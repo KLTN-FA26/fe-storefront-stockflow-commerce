@@ -9,7 +9,6 @@ import {
   openConversationInputSchema,
 } from "../schemas";
 import {
-  LINE_ID,
   cardMessageJson,
   conversationJson,
   designRequestPayload,
@@ -117,11 +116,10 @@ describe("internal notes never pass the boundary (16 BR-07)", () => {
 });
 
 describe("request bodies", () => {
-  it("ACCEPT sends {action, version, cartons: {<quote line id>: n}}", () => {
-    expect(cardActionBody({ action: "ACCEPT", version: 3, cartons: { [LINE_ID]: 60 } })).toEqual({
+  it("ACCEPT sends {action, version} only: the quote as proposed (VC-16)", () => {
+    expect(cardActionBody({ action: "ACCEPT", version: 3 })).toEqual({
       action: "ACCEPT",
       version: 3,
-      cartons: { [LINE_ID]: 60 },
     });
   });
 

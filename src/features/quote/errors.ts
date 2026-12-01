@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/api/error";
 import { describeBeRefusal, hasErrorCode } from "@/lib/api/describe-error";
+import { QUOTE_CARTONS_FIXED_MESSAGE } from "@/lib/domain/quote-acceptance";
 
 /**
  * The BE words its quote refusals in Vietnamese and names the facts (the line, the MOQ, the date),
@@ -12,6 +13,8 @@ const QUOTE_MESSAGE_BY_CODE: Record<string, string> = {
   OPTIMISTIC_LOCK: "Dữ liệu vừa thay đổi, đã tải lại. Hãy xem lại báo giá rồi thử lại.",
   // The PDF's 503: describeBeRefusal never shows the BE's own text for a 5xx.
   SELLER_PROFILE_UNAVAILABLE: "Chưa tạo được file PDF lúc này. Vui lòng thử lại sau.",
+  // VC-16: the acceptance named other cartons than the offer; the answer is the same on every quote.
+  QUOTE_ACCEPTANCE_CARTONS_FIXED: QUOTE_CARTONS_FIXED_MESSAGE,
 };
 
 export function describeQuoteError(error: unknown): string {
@@ -31,27 +34,3 @@ export const isToastedQuoteError = (error: unknown): boolean =>
 /** The quote is missing or someone else's: the BE answers 404 NOT_FOUND for both. */
 export const isQuoteNotFound = (error: unknown): error is ApiError =>
   hasErrorCode(error, "NOT_FOUND");
-
-/**
- * QUOTE_BELOW_MOQ carries `details { lineNo, sku, cartons, moq }` (BE QuoteLine.belowMoq) so the
- * form can mark the line; null for any other failure.
- */
-export function belowMoqLineNo(error: unknown): number | null {
-  if (!hasErrorCode(error, "QUOTE_BELOW_MOQ")) return null;
-  const lineNo = error.details?.lineNo;
-  return typeof lineNo === "number" ? lineNo : null;
-}
-
-/**
- * Field errors of a 400 VALIDATION_FAILED on the acceptance (`lines[0].cartons`), as the index of
- * the line and its message.
- */
-export function lineFieldErrors(error: unknown): Map<number, string> {
-  const found = new Map<number, string>();
-  if (!isApiError(error)) return found;
-  for (const fieldError of error.fieldErrorDetails) {
-    const match = /^lines\[(\d+)\]\.cartons$/.exec(fieldError.field);
-    if (match) found.set(Number(match[1]), fieldError.message);
-  }
-  return found;
-}

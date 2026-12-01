@@ -176,25 +176,18 @@ describe("C10 card actions", () => {
     expect(body(staff).errorCode).toBe("CHAT_CARD_ACTION_NOT_ALLOWED");
   });
 
-  it("passes QUOTE_BELOW_MOQ through with details, then accepts", () => {
+  it("refuses other cartons than proposed (VC-16), then accepts the quote as proposed", () => {
     const { chat } = store();
     const card = quoteCard(chat);
-    const below = chat.act(MOCK_CHAT_IDS.quoteThread, card.id, {
+    const other = chat.act(MOCK_CHAT_IDS.quoteThread, card.id, {
       action: "accept",
       version: 3,
-      cartons: { [MOCK_QUOTE_LINE_ID]: 10 },
+      cartons: { [MOCK_QUOTE_LINE_ID]: 80 },
     });
-    expect(below.status).toBe(409);
-    expect(body(below)).toMatchObject({
-      errorCode: "QUOTE_BELOW_MOQ",
-      details: { lineNo: 1, cartons: 10, moq: 20 },
-    });
+    expect(other.status).toBe(409);
+    expect(body(other).errorCode).toBe("QUOTE_ACCEPTANCE_CARTONS_FIXED");
     const accepted = data<Message>(
-      chat.act(MOCK_CHAT_IDS.quoteThread, card.id, {
-        action: "ACCEPT",
-        version: 3,
-        cartons: { [MOCK_QUOTE_LINE_ID]: 60 },
-      }),
+      chat.act(MOCK_CHAT_IDS.quoteThread, card.id, { action: "ACCEPT", version: 3 }),
     );
     expect(accepted.card).toMatchObject({ state: "ACTED", customerActions: [] });
     expect(accepted.card?.payload).toMatchObject({ status: "ACCEPTED", acceptedTotal: 76_140_000 });

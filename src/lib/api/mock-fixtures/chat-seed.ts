@@ -34,8 +34,7 @@ export const MOCK_AGENT = {
   name: "Nguyễn Minh (Sale)",
 };
 
-/** The quote mock's MOQ and price tiers for the demo SKU (plan §0.2): 20 / 50 / 100 cartons. */
-export const MOCK_LOCAL_MOQ = 20;
+/** The quote mock's price tiers for the demo SKU (plan §0.2): 20 / 50 / 100 cartons. */
 const UNITS_PER_CARTON = 1000;
 const PLATE_FEE = 1_500_000;
 const VAT = 0.08;
@@ -139,13 +138,14 @@ export function localQuoteAction(
         message: `Dòng ${line.lineNo}: số thùng phải là số nguyên từ 1.`,
       };
     }
-    if (asked < MOCK_LOCAL_MOQ) {
+    // VC-16: Sales alone decide the quantities; a line is accepted only at its proposed cartons.
+    if (asked !== line.cartons) {
       return {
         ok: false,
         status: 409,
-        code: "QUOTE_BELOW_MOQ",
-        message: `Dòng ${line.lineNo} (${line.sku}): ${asked} thùng thấp hơn số lượng đặt tối thiểu (MOQ) là ${MOCK_LOCAL_MOQ} thùng.`,
-        details: { lineNo: line.lineNo, sku: line.sku, cartons: asked, moq: MOCK_LOCAL_MOQ },
+        code: "QUOTE_ACCEPTANCE_CARTONS_FIXED",
+        message:
+          "Số lượng do Sale chốt: chấp nhận đúng báo giá đã gửi, hoặc yêu cầu Sale sửa báo giá.",
       };
     }
     const { total } = quoteTotals(asked);

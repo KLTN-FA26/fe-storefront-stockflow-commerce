@@ -45,6 +45,31 @@ describe("quote and contract mocks satisfy the FE contract", () => {
     }
   });
 
+  it("carries the delivery address the fee was priced for (VC-8), nothing of the budget; older quotes none", () => {
+    const view = (id: string) =>
+      quoteDtoSchema.parse(dataOf(call("GET /quotes/:id", { _mockParams: { id } })));
+    expect(view(IDS.sent).deliveryAddress).toMatchObject({
+      recipientName: "Nguyễn Hoài Nam",
+      wardName: "Phường Sài Gòn",
+      provinceName: "Thành phố Hồ Chí Minh",
+    });
+    expect(view(IDS.changesRequested).deliveryAddress).toMatchObject({
+      provinceName: "Thành phố Hà Nội",
+    });
+    expect(view(IDS.converted).deliveryAddress).toBeUndefined();
+    const raw = dataOf(call("GET /quotes/:id", { _mockParams: { id: IDS.sent } })) as Record<
+      string,
+      unknown
+    >;
+    for (const hidden of [
+      "deliveryAddressId",
+      "originWarehouseId",
+      "freight",
+      "shippingFeeDerived",
+    ])
+      expect(raw).not.toHaveProperty(hidden);
+  });
+
   it("answers GET /orders/me/{id}/contract with a body the contract schema accepts", () => {
     for (const orderId of Object.values(MOCK_CONTRACT_ORDER_IDS)) {
       const result = call("GET /orders/me/:orderId/contract", { _mockParams: { orderId } });

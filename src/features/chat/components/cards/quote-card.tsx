@@ -7,7 +7,6 @@ import { STORE_ROUTES } from "@/constants";
 import { hasUnsellableLine, UNSELLABLE_QUOTE_NOTICE } from "@/lib/domain/quote-purchasability";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import { formatNumber } from "@/lib/format/number";
-import { cn } from "@/lib/cn";
 
 import { Button } from "@/components/ui/button";
 
@@ -43,13 +42,14 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
       ? quoteStatusMeta("EXPIRED")
       : quoteStatusMeta(payload.status));
   const buttons = canAct ? quoteButtonsOf(card, payload.validUntil) : [];
-  const cartonLines = payload.lines.filter(
-    (line) => line.cartons !== null && line.cartons !== undefined,
-  );
-  // The card has no MOQ / tiers / fees, nor whether each line may still be bought: read them from
-  // the quote while ACCEPT is offered (WF-02 FE-1), and again when the acceptance dialog opens.
+  // The card has neither whether each line may still be bought, nor the design names, nor the delivery
+  // address: read them from the quote while ACCEPT is offered (WF-02 FE-1), and again when the
+  // acceptance dialog opens.
   const acceptOffered = buttons.some(
     ({ action: name, disabled }) => name === "ACCEPT" && !disabled,
+  );
+  const changesOffered = buttons.some(
+    ({ action: name, disabled }) => name === "REQUEST_CHANGES" && !disabled,
   );
   const pricing = useQuotePricing(payload.quoteId, acceptOffered || dialog === "ACCEPT");
   const unsellable = hasUnsellableLine(pricing.data?.lines ?? []);
@@ -102,11 +102,7 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
       </Facts>
       <ul className="divide-border-default border-border-default divide-y rounded-[var(--r-md)] border">
         {payload.lines.map((line) => (
-          <li
-            key={line.id}
-            data-refused={action.badLine === line.lineNo || undefined}
-            className={cn("space-y-0.5 p-2.5", action.badLine === line.lineNo && "bg-danger/5")}
-          >
+          <li key={line.id} className="space-y-0.5 p-2.5">
             <p className="text-ink-primary font-medium">
               Dòng {line.lineNo} · <span className="font-mono">{line.sku}</span>
             </p>
@@ -173,18 +169,24 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
       <AcceptQuoteDialog
         open={dialog === "ACCEPT"}
         onOpenChange={close}
-        lines={cartonLines}
+        lines={payload.lines}
+        total={payload.proposedTotal}
         pending={action.pending}
         error={action.error}
-        badLine={action.badLine}
         pricing={pricing.data}
         pricingFailed={pricing.isError}
         unsellable={unsellable}
         currency={payload.currency}
-        onAccept={(cartons) =>
-          action.submit({ action: "ACCEPT", version: payload.version, cartons }, () =>
-            setDialog(null),
-          )
+        onAccept={() =>
+          action.submit({ action: "ACCEPT", version: payload.version }, () => setDialog(null))
+        }
+        onRequestChanges={
+          changesOffered
+            ? () => {
+                action.clear();
+                setDialog("REQUEST_CHANGES");
+              }
+            : undefined
         }
       />
       <RequestChangesDialog

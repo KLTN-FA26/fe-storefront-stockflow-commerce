@@ -1,21 +1,12 @@
+import { deliveryAddressLine, hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
+import { quoteFeeLabel } from "@/lib/domain/quote-fees";
 import { tierFor } from "@/lib/domain/quote-pricing";
 import { formatNumber } from "@/lib/format/number";
 
-import type { Quote, QuoteLine, QuoteTransition } from "./types";
+import type { Quote, QuoteFee, QuoteLine, QuoteTransition } from "./types";
 
-// The preview math lives in `lib/domain/quote-pricing` (shared with the chat QUOTE card's acceptance
-// dialog); the quote screens keep importing it from here.
-export {
-  cartonsBySku,
-  feeTotals,
-  moqOf,
-  previewAcceptance,
-  tierFor,
-  unitsOf,
-  vatOf,
-  type LinePreview,
-  type QuotePreview,
-} from "@/lib/domain/quote-pricing";
+// The MOQ and tier helpers live in `lib/domain/quote-pricing`; the quote screens import them from here.
+export { moqOf, tierFor } from "@/lib/domain/quote-pricing";
 
 /** What a line shows read only: the accepted figures once accepted, the proposed ones before. */
 export function shownLine(line: QuoteLine) {
@@ -59,16 +50,37 @@ export function customerHistory(
 
 /**
  * The delivery plan the quote was sent with (E-SF4, QF): "Dự kiến giao 2 đợt · Giao tại Bình Dương",
- * each part only when its field is set; null when neither is.
+ * each part only when its field is set; null when neither is. A quote with a delivery address (VC-7)
+ * shows the address itself, so the province is not said twice.
  */
 export function deliveryPlanText(
-  quote: Pick<Quote, "plannedDeliveryBatches" | "deliveryProvinceName">,
+  quote: Pick<Quote, "plannedDeliveryBatches" | "deliveryProvinceName" | "deliveryAddress">,
 ): string | null {
+  const province = hasDeliveryAddress(quote.deliveryAddress)
+    ? null
+    : quote.deliveryProvinceName?.trim();
   const parts = [
     quote.plannedDeliveryBatches != null
       ? `Dự kiến giao ${formatNumber(quote.plannedDeliveryBatches)} đợt`
       : null,
-    quote.deliveryProvinceName?.trim() ? `Giao tại ${quote.deliveryProvinceName.trim()}` : null,
+    province ? `Giao tại ${province}` : null,
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
+
+/**
+ * The delivery address the offer was priced for, in one line (VC-8): "Nguyễn Hoài Nam · 0908111222 ·
+ * 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh", a part the snapshot lacks left out; null on a
+ * quote sent without one.
+ */
+export function deliveryAddressText(quote: Pick<Quote, "deliveryAddress">): string | null {
+  const address = quote.deliveryAddress;
+  if (!address || !hasDeliveryAddress(address)) return null;
+  return [address.recipientName?.trim(), address.phone?.trim(), deliveryAddressLine(address)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The fee lines as the money breakdown names them: the shipping fee is one of them (VC-1). */
+export const breakdownFees = (fees: readonly QuoteFee[]) =>
+  fees.map((fee) => ({ id: fee.id, label: quoteFeeLabel(fee.kind), amount: fee.amount }));
