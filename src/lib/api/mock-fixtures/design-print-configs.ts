@@ -64,7 +64,6 @@ interface CupSpec {
   sku: string;
   /** Top diameter, bottom diameter and height of the cup. */
   size: [top: number, bottom: number, height: number];
-  seamMm: number;
   /** Print band offsets from the rim and from the base. */
   band: [top: number, bottom: number];
   material: CupModel["material"];
@@ -91,7 +90,6 @@ function cupTemplate(spec: CupSpec): CustomizationTemplate {
       bottomDiameterMm,
       heightMm,
       rimMm: 3,
-      seamMm: spec.seamMm,
       bandTopOffsetMm,
       bandBottomOffsetMm,
       material: spec.material,
@@ -104,14 +102,11 @@ function cupTemplate(spec: CupSpec): CustomizationTemplate {
         yMm: 0,
         widthMm,
         heightMm: boxHeightMm,
-        safeMarginMm: 3,
-        bleedMm: 2,
         shape: {
           type: "annular-sector",
           innerRadiusMm: spec.sector.innerMm,
           outerRadiusMm: spec.sector.outerMm,
           sweepRad: spec.sector.sweepRad,
-          seamMm: spec.seamMm,
         },
         uvMapping: { meshPart: "body" },
       },
@@ -126,9 +121,6 @@ interface BagSpec {
   /** Width, gusset and height of the bag; the printable height is the height minus the top fold. */
   size: [width: number, gusset: number, height: number];
   topFoldMm: number;
-  /** The flat sheet's glue flap and bottom fold; left out, the template reads as one saved before them. */
-  glueFlapMm?: number;
-  bottomFoldMm?: number;
   material: BagModel["material"];
 }
 
@@ -142,8 +134,6 @@ function bagTemplate(spec: BagSpec): CustomizationTemplate {
     yMm: 0,
     widthMm: faceWidthMm,
     heightMm: printableMm,
-    safeMarginMm: 5,
-    bleedMm: 3,
     shape: { type: "rect" },
     uvMapping: { meshPart: code.toLowerCase() },
   });
@@ -162,8 +152,6 @@ function bagTemplate(spec: BagSpec): CustomizationTemplate {
       gussetMm,
       heightMm,
       topFoldMm: spec.topFoldMm,
-      ...(spec.glueFlapMm === undefined ? {} : { glueFlapMm: spec.glueFlapMm }),
-      ...(spec.bottomFoldMm === undefined ? {} : { bottomFoldMm: spec.bottomFoldMm }),
       handle: "twisted",
       material: spec.material,
     },
@@ -178,19 +166,17 @@ function bagTemplate(spec: BagSpec): CustomizationTemplate {
 
 const cup8oz = {
   size: [80, 56, 92],
-  seamMm: 8,
   band: [6, 8],
   sector: { innerMm: 224.49, outerMm: 303.26, sweepRad: 0.81266 },
-  box: [249.57, 100.35],
+  box: [239.73, 97.06],
 } satisfies Partial<CupSpec>;
 
 const cup12oz = {
   size: [90, 60, 110],
-  seamMm: 8,
   band: [6, 8],
   material: "paper-white",
   sector: { innerMm: 230.04, outerMm: 327.05, sweepRad: 0.84894 },
-  box: [279.67, 120.85],
+  box: [269.39, 117.43],
 } satisfies Partial<CupSpec>;
 
 /** Shown when the variant has no carton spec yet (submitting fails with NO_CARTON_SPEC). */
@@ -232,18 +218,16 @@ const TEMPLATES: CustomizationTemplate[] = [
     name: "Ly giấy kraft 16oz – thân ly",
     sku: MOCK_BLOCKED_SKU,
     size: [90, 60, 135],
-    seamMm: 8,
     band: [6, 8],
     material: "kraft",
     sector: { innerMm: 279.66, outerMm: 401.49, sweepRad: 0.69386 },
-    box: [283.77, 141.32],
+    box: [273.03, 138.49],
   }),
   cupTemplate({
     code: "PET500-BODY",
     name: "Ly nhựa PET 500ml – thân ly",
     sku: "CUP-PET-500ML",
     size: [95, 60, 150],
-    seamMm: 0,
     band: [10, 10],
     material: "pet-clear",
     sector: { innerMm: 268.89, outerMm: 399.9, sweepRad: 0.7281 },
@@ -255,8 +239,6 @@ const TEMPLATES: CustomizationTemplate[] = [
     sku: "BAG-KRAFT-M",
     size: [260, 120, 320],
     topFoldMm: 40,
-    glueFlapMm: 20,
-    bottomFoldMm: 72,
     material: "kraft-brown",
   }),
 ];

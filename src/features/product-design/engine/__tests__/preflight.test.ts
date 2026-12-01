@@ -26,7 +26,7 @@ const bagModel = bagM.model;
 if (cupModel.kind !== "parametric-cup" || bagModel.kind !== "parametric-bag") {
   throw new Error("The fixtures must be a cup and a bag");
 }
-const { sweepRad, seamRad, midRadiusMm } = cupSector(cupModel);
+const { sweepRad, midRadiusMm } = cupSector(cupModel);
 /** The centre of the cup's front: `u` is arc length at the mid radius, half the sweep from the left. */
 const cupPlacement = {
   u: (sweepRad * midRadiusMm) / 2,
@@ -110,7 +110,7 @@ describe("runPreflight result", () => {
     expect(runPreflight(input(withLowDpi(200), { colorMode: "CMYK" })).result).toBe("Fail");
   });
 
-  it("fails a long single-line text that runs past the bleed", () => {
+  it("fails a long single-line text that runs past the print area", () => {
     const report = runPreflight(
       input(withText("THƯƠNG HIỆU CÀ PHÊ SỮA ĐÁ SÀI GÒN ".repeat(4), 48)),
     );
@@ -120,17 +120,17 @@ describe("runPreflight result", () => {
   });
 
   it("is a Fail whenever any issue fails, whatever order the rules emit them in", () => {
-    // Crosses the safe line (emitted first) and is about 100 DPI (emitted after): both fail.
+    // Reaches past the area's left edge (emitted first) and is about 100 DPI (emitted after): both fail.
     const doc = onFront(
       imageEl("img", {
         naturalWidthPx: 236,
         naturalHeightPx: 157,
-        placement: { u: 32, v: 140, rotationDeg: 0, scale: 1 },
+        placement: { u: 25, v: 140, rotationDeg: 0, scale: 1 },
       }),
     );
     const report = runPreflight(input(doc));
     expect(report.result).toBe("Fail");
-    expect(ruleIds(report.issues)).toEqual(["CROSSES_SAFE_AREA", "DPI_BELOW_MIN"]);
+    expect(ruleIds(report.issues)).toEqual(["OUTSIDE_PRINT_AREA", "DPI_BELOW_MIN"]);
   });
 
   it("lists the fails before the notes", () => {
@@ -138,7 +138,7 @@ describe("runPreflight result", () => {
       imageEl("img", {
         naturalWidthPx: 236,
         naturalHeightPx: 157,
-        placement: { u: 32, v: 140, rotationDeg: 0, scale: 1 },
+        placement: { u: 25, v: 140, rotationDeg: 0, scale: 1 },
       }),
     );
     const report = runPreflight(input(doc, { colorMode: "CMYK", maxColors: 1 }));
@@ -166,9 +166,9 @@ describe("runPreflight result", () => {
   });
 });
 
-describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
-  it("fails an element that extends past the bleed edge", () => {
-    // 60 mm wide centred on u = 10 → left edge at u = -20, bleed is 3 mm.
+describe("OUTSIDE_PRINT_AREA (BR-05: the print area is the one line to stay inside)", () => {
+  it("fails an element that extends past the area's edge", () => {
+    // 60 mm wide centred on u = 10 → left edge at u = -20.
     const doc = onFront(imageEl("img", { placement: { u: 10, v: 140, rotationDeg: 0, scale: 1 } }));
     expect(only(runPreflight(input(doc)).issues, "OUTSIDE_PRINT_AREA")).toEqual([
       {
@@ -181,8 +181,7 @@ describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
     ]);
   });
 
-  it("fails an element entirely beyond the bleed box", () => {
-    // 2 × 2 mm at u = -10: flat x -11…-9, the bleed box starts at 0.
+  it("fails an element entirely beyond the area", () => {
     const doc = onFront(
       imageEl("speck", {
         widthMm: 2,
@@ -195,36 +194,21 @@ describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
     expect(ruleIds(runPreflight(input(doc)).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
   });
 
-  it("element past print area + bleed fails OUTSIDE_PRINT_AREA; an element wholly in the bleed strip (image, or text anchored there) fails OUTSIDE too", () => {
-    // Inside the left bleed strip (u = -1.5 → flat x ≈ 1.5; trim starts at 3): nothing of an image
-    // there is in the trim, so it covers none of it (BE overlapsTrim) and is cut off.
-    const speck = onFront(
-      imageEl("speck", {
-        widthMm: 2,
-        heightMm: 2,
-        naturalWidthPx: 400,
-        naturalHeightPx: 400,
-        placement: { u: -1.5, v: 140, rotationDeg: 0, scale: 1 },
+  it("has no safe line: an element 2 mm from the edge passes, as does text anchored near it", () => {
+    const doc = onFront(imageEl("img", { placement: { u: 32, v: 140, rotationDeg: 0, scale: 1 } }));
+    expect(runPreflight(input(doc)).issues).toEqual([]);
+    const word = onFront(
+      textEl("word", {
+        content: "A",
+        sizePt: 8,
+        placement: { u: 3, v: 140, rotationDeg: 0, scale: 1 },
       }),
     );
-    expect(ruleIds(runPreflight(input(speck)).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
-
-    const word = (u: number) =>
-      onFront(
-        textEl("word", {
-          content: "A",
-          sizePt: 8,
-          placement: { u, v: 140, rotationDeg: 0, scale: 1 },
-        }),
-      );
-    const inBleed = runPreflight(input(word(-1.5)));
-    expect(ruleIds(inBleed.issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
-    expect(inBleed.result).toBe("Fail");
-    expect(ruleIds(runPreflight(input(word(-10))).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
+    expect(runPreflight(input(word)).issues).toEqual([]);
   });
 
-  it("text anchored in the bleed strip but reaching into the trim fails OUTSIDE_PRINT_AREA, as BE anchorIssue (C11)", () => {
-    // "A" at 8 pt centred on u = -0.5: anchored 0.5 mm into the bleed, its right edge inside the trim.
+  it("text anchored off the area fails OUTSIDE_PRINT_AREA though its lines reach onto it, as BE anchorIssue (C11)", () => {
+    // "A" at 8 pt centred on u = -0.5: anchored 0.5 mm off the area, its right edge on it.
     const doc = onFront(
       textEl("word", {
         content: "A",
@@ -235,30 +219,14 @@ describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
     expect(ruleIds(runPreflight(input(doc)).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
   });
 
-  it("fails an element that reaches into the bleed as CROSSES_SAFE_AREA, not OUTSIDE_PRINT_AREA", () => {
-    // 262 × 40 mm: 1 mm into the 3 mm bleed on each side, so no corner is inside the trim yet its
-    // edges cross it.
-    const doc = onFront(
-      imageEl("bg", {
-        widthMm: 262,
-        naturalWidthPx: 6000,
-        naturalHeightPx: 3000,
-        placement: { u: 130, v: 140, rotationDeg: 0, scale: 1 },
-      }),
-    );
-    const report = runPreflight(input(doc));
-    expect(ruleIds(report.issues)).toEqual(["CROSSES_SAFE_AREA"]);
-    expect(report.result).toBe("Fail");
-  });
-
-  it("accepts a background that fills the bleed box, and tolerates float noise on its edges", () => {
-    // The bag front's bleed box is 266 × 286 mm: every corner is outside the trim, which the
-    // element encloses — a background, which may reach the bleed (Q5 / SD-2: BE `areaIssue`).
+  it("accepts a background covering the whole area, larger than it or not, float noise included", () => {
+    // The bag front's area is 260 × 280 mm: an element enclosing it is a background, cut to the area
+    // (Q5 / SD-2: BE `areaIssue`).
     const fill = (extraMm: number) =>
       onFront(
         imageEl("bg", {
-          widthMm: 266 + extraMm,
-          heightMm: 286,
+          widthMm: 260 + extraMm,
+          heightMm: 280 + extraMm,
           naturalWidthPx: 8000,
           naturalHeightPx: 8000,
           placement: { u: 130, v: 140, rotationDeg: 0, scale: 1 },
@@ -266,99 +234,57 @@ describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
       );
     expect(ruleIds(runPreflight(input(fill(0))).issues)).toEqual([]);
     expect(ruleIds(runPreflight(input(fill(1e-9))).issues)).toEqual([]);
-    expect(ruleIds(runPreflight(input(fill(0.05))).issues)).toContain("OUTSIDE_PRINT_AREA");
+    expect(ruleIds(runPreflight(input(fill(20))).issues)).toEqual([]);
   });
 
-  it("an image leaving the trim's right-hand samples uncovered is no background: CROSSES_SAFE_AREA", () => {
-    // 261 mm wide at u = 129: from u = -1.5 (in the bleed) to u = 259.5, short of the trim's right
-    // edge (u = 260), so the right-hand trim samples are not covered.
+  it("an image past one edge that does not cover the rest is no background: OUTSIDE_PRINT_AREA", () => {
+    // 262 × 40 mm at u = 129: from u = -2 to 260, only 40 mm of the area's height.
     const doc = onFront(
       imageEl("bg", {
-        widthMm: 261,
-        heightMm: 286,
-        naturalWidthPx: 8000,
-        naturalHeightPx: 8000,
+        widthMm: 262,
+        naturalWidthPx: 6000,
+        naturalHeightPx: 3000,
         placement: { u: 129, v: 140, rotationDeg: 0, scale: 1 },
       }),
     );
-    expect(ruleIds(runPreflight(input(doc)).issues)).toEqual(["CROSSES_SAFE_AREA"]);
+    expect(ruleIds(runPreflight(input(doc)).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
   });
 
-  it("a background image covering every trim sample on the cup passes, ON_SEAM included", () => {
-    // Wrapped round the cup over the whole band and its glue flap, half the bleed past each edge.
-    const bleed = cup12oz.printAreas[0]!.bleedMm;
+  it("a wrapped background covering the cup's whole band passes; one short of its end does not", () => {
     const band = cupBody.vRange[1] - cupBody.vRange[0];
-    const arc = (sweepRad + seamRad) * midRadiusMm;
-    const background = (extraMm: number) =>
+    const arc = sweepRad * midRadiusMm;
+    const wrapped = (widthMm: number, u: number) =>
       docOf(
         {
           BODY: content([
             imageEl("bg", {
-              widthMm: arc + extraMm,
-              heightMm: band + bleed,
+              widthMm,
+              heightMm: band + 2,
               naturalWidthPx: 8000,
               naturalHeightPx: 4000,
               wrap: true,
-              placement: { ...cupPlacement, u: arc / 2 },
+              placement: { ...cupPlacement, u },
             }),
           ]),
         },
         cup12oz,
       );
-    expect(ruleIds(runPreflight(input(background(bleed), { ...cup12oz })).issues)).toEqual([]);
-    // Into half of the glue flap, its top and bottom edges inside the band (a wrapped image is tested on those
-    // edges): not a background, so the flap (ON_SEAM) and the safe line count, as for any image.
-    const halfFlapRight = (sweepRad + seamRad / 2) * midRadiusMm;
-    const halfFlap = docOf(
-      {
-        BODY: content([
-          imageEl("bg", {
-            widthMm: halfFlapRight + bleed / 2,
-            heightMm: band / 2,
-            naturalWidthPx: 8000,
-            naturalHeightPx: 4000,
-            wrap: true,
-            placement: { ...cupPlacement, u: (halfFlapRight - bleed / 2) / 2 },
-          }),
-        ]),
-      },
-      cup12oz,
+    expect(ruleIds(runPreflight(input(wrapped(arc + 2, arc / 2), { ...cup12oz })).issues)).toEqual(
+      [],
     );
-    expect(ruleIds(runPreflight(input(halfFlap, { ...cup12oz })).issues)).toEqual([
-      "CROSSES_SAFE_AREA",
-      "ON_SEAM",
-    ]);
-    // Everything but the glue flap: not a background (the flap's samples are uncovered), so the safe line counts.
-    const shortOfFlap = docOf(
-      {
-        BODY: content([
-          imageEl("bg", {
-            widthMm: sweepRad * midRadiusMm + bleed,
-            heightMm: band + bleed,
-            naturalWidthPx: 8000,
-            naturalHeightPx: 4000,
-            wrap: true,
-            placement: { ...cupPlacement, u: (sweepRad * midRadiusMm) / 2 - bleed / 2 },
-          }),
-        ]),
-      },
-      cup12oz,
-    );
-    expect(ruleIds(runPreflight(input(shortOfFlap, { ...cup12oz })).issues)).toContain(
-      "CROSSES_SAFE_AREA",
-    );
-    // Short of the flap's end: no longer a background, so the flap and the safe line count again.
-    const short = ruleIds(runPreflight(input(background(-bleed), { ...cup12oz })).issues);
-    expect(short).toContain("CROSSES_SAFE_AREA");
+    // From 2 mm before the band's start to 4 mm short of its end: past one edge, not covering.
+    expect(
+      ruleIds(runPreflight(input(wrapped(arc - 2, (arc - 2) / 2 - 2), { ...cup12oz })).issues),
+    ).toEqual(["OUTSIDE_PRINT_AREA"]);
   });
 
-  it("fails wrapped text on the cup whose arc runs past the bleed", () => {
+  it("fails wrapped text on the cup whose arc runs past the area", () => {
     const doc = docOf(
       {
         BODY: content([
           textEl("wide", {
             content: "x".repeat(60),
-            sizePt: 40, // 60 × 0.5 × 14.1 mm = 423 mm, the trim arc is about 237 mm
+            sizePt: 40, // 60 × 0.5 × 14.1 mm = 423 mm, the band's arc is about 237 mm
             wrap: true,
             placement: cupPlacement,
           }),
@@ -370,13 +296,22 @@ describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
       expect.objectContaining({ level: "fail", surfaceCode: "BODY", elementId: "wide" }),
     ]);
   });
+
+  it("the cup's band closes once round the cup: no glue flap, its end is printable", () => {
+    const cupInput = (el: DesignElement) => input(docOf({ BODY: content([el]) }, cup12oz), cup12oz);
+    const mark = (u: number) =>
+      textEl("mark", { content: "A", sizePt: 8, placement: { ...cupPlacement, u } });
+    expect(runPreflight(cupInput(mark(sweepRad * midRadiusMm - 3))).issues).toEqual([]);
+    expect(ruleIds(runPreflight(cupInput(mark(sweepRad * midRadiusMm + 3))).issues)).toEqual([
+      "OUTSIDE_PRINT_AREA",
+    ]);
+  });
 });
 
-describe("the cup's concave foot (BR-02)", () => {
+describe("the cup's concave foot (BR-05)", () => {
   // The band's inner (bottom) arc bulges up towards a flat element: the middle of a wide upright
   // logo's bottom edge leaves the area before its corners do.
   const { trimInnerMm, outerRadiusMm } = cupSector(cupModel);
-  const safeInnerMm = trimInnerMm + cup12oz.printAreas[0]!.safeMarginMm;
   /** A `widthMm` × 20 mm upright logo on the cup's front whose bottom-edge middle is `footMm` from the apex. */
   const lowLogo = (widthMm: number, footMm: number) =>
     imageEl("logo", {
@@ -387,144 +322,18 @@ describe("the cup's concave foot (BR-02)", () => {
       placement: { ...cupPlacement, v: outerRadiusMm - (footMm + 10) },
     });
   const corners = (el: DesignElement) =>
-    elementOutline(el, cupBody, sizer(el)).filter((p) => cupBody.contains(p, "safe"));
+    elementOutline(el, cupBody, sizer(el)).filter((p) => cupBody.contains(p));
   const cupIssues = (el: DesignElement) =>
     ruleIds(runPreflight(input(docOf({ BODY: content([el]) }, cup12oz), cup12oz)).issues);
 
-  it("fails a 120 mm logo whose corners are safe but whose bottom edge passes the bleed", () => {
-    const logo = lowLogo(120, trimInnerMm - 3.5);
-    expect(corners(logo)).toHaveLength(4); // all four corners are inside the safe area
+  it("fails a 120 mm logo whose corners are on the band but whose bottom edge leaves it", () => {
+    const logo = lowLogo(120, trimInnerMm - 0.5);
+    expect(corners(logo)).toHaveLength(4);
     expect(cupIssues(logo)).toEqual(["OUTSIDE_PRINT_AREA"]);
   });
 
-  it("fails an 80 mm logo cut at the trim, its corners still inside the safe area", () => {
-    const logo = lowLogo(80, trimInnerMm - 0.2);
-    expect(corners(logo)).toHaveLength(4);
-    expect(cupIssues(logo)).toEqual(["CROSSES_SAFE_AREA"]);
-  });
-
-  it("fails a 160 mm logo whose bottom edge dips into the safe margin", () => {
-    const logo = lowLogo(160, safeInnerMm - 1);
-    expect(corners(logo)).toHaveLength(4);
-    expect(cupIssues(logo)).toEqual(["CROSSES_SAFE_AREA"]);
-  });
-
-  it("does not fail the same logo once its bottom edge clears the safe line", () => {
-    expect(cupIssues(lowLogo(160, safeInnerMm + 0.5))).toEqual([]);
-  });
-});
-
-describe("CROSSES_SAFE_AREA", () => {
-  const crosses = {
-    ruleId: "CROSSES_SAFE_AREA",
-    level: "fail",
-    message: "Phần tử vượt vùng an toàn, có thể bị xén khi cắt.",
-    surfaceCode: "FRONT",
-    elementId: "img",
-  } as const;
-
-  it("fails an element inside the trim that enters the safe margin", () => {
-    // Left edge at u = 2: inside the trim, but the safe margin is 5 mm.
-    const doc = onFront(imageEl("img", { placement: { u: 32, v: 140, rotationDeg: 0, scale: 1 } }));
-    expect(only(runPreflight(input(doc)).issues, "CROSSES_SAFE_AREA")).toEqual([crosses]);
-  });
-
-  it("text 1 mm past the safe line fails CROSSES_SAFE_AREA; image and drawing the same; background colour and pattern never do", () => {
-    // Left edge of the 60 mm image at u = 2 (the safe line is at u = 5): 3 mm past it; at u = 6 clear.
-    const image = (leftU: number) =>
-      onFront(imageEl("img", { placement: { u: leftU + 30, v: 140, rotationDeg: 0, scale: 1 } }));
-    expect(ruleIds(runPreflight(input(image(4))).issues)).toEqual(["CROSSES_SAFE_AREA"]);
-    expect(runPreflight(input(image(6))).issues).toEqual([]);
-
-    // A one-letter text is centred on `u`, so its left edge is just under u.
-    const text = (u: number) =>
-      onFront(
-        textEl("txt", {
-          content: "A",
-          sizePt: 8,
-          placement: { u, v: 140, rotationDeg: 0, scale: 1 },
-        }),
-      );
-    expect(ruleIds(runPreflight(input(text(4.5))).issues)).toEqual(["CROSSES_SAFE_AREA"]);
-    expect(runPreflight(input(text(30))).issues).toEqual([]);
-
-    const solid = docOf({ FRONT: content([textEl("t")], { kind: "color", color: "#336699" }) });
-    expect(runPreflight(input(solid)).issues).toEqual([]);
-    const pattern = docOf({
-      FRONT: content([textEl("t")], {
-        kind: "pattern",
-        patternId: "dots",
-        colors: ["#336699", "#222222"],
-        scale: 1,
-        rotationDeg: 0,
-      }),
-    });
-    expect(runPreflight(input(pattern)).issues).toEqual([]);
-
-    // A drawing in the safe margin (3 mm in from the trim line): as an image (Q5 / SD-3, BE checks
-    // "an image or a drawing").
-    const drawing = onFront(
-      drawingEl("pen", {
-        strokes: [
-          {
-            mode: "draw",
-            color: "#000000",
-            sizeMm: 2,
-            points: [
-              [-1, 0, 0.5],
-              [1, 0, 0.5],
-            ],
-          },
-        ],
-        placement: { u: 3, v: 140, rotationDeg: 0, scale: 1 },
-      }),
-    );
-    expect(ruleIds(runPreflight(input(drawing)).issues)).toEqual(["CROSSES_SAFE_AREA"]);
-  });
-
-  it("a drawing wholly inside the bleed strip fails OUTSIDE_PRINT_AREA; one crossing the safe line fails CROSSES_SAFE_AREA", () => {
-    const pen = (u: number) =>
-      onFront(
-        drawingEl("pen", {
-          strokes: [
-            {
-              mode: "draw",
-              color: "#000000",
-              sizeMm: 0.5,
-              points: [
-                [0, -2, 0.5],
-                [0, 2, 0.5],
-              ],
-            },
-          ],
-          placement: { u, v: 140, rotationDeg: 0, scale: 1 },
-        }),
-      );
-    // u = -1.5: the stroke (±0.4 mm reach) sits in the 3 mm bleed strip, none of it in the trim.
-    expect(ruleIds(runPreflight(input(pen(-1.5))).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
-    // u = 5: across the safe line (at u = 5).
-    expect(ruleIds(runPreflight(input(pen(5))).issues)).toEqual(["CROSSES_SAFE_AREA"]);
-    expect(runPreflight(input(pen(30))).issues).toEqual([]);
-  });
-
-  it("fails an element that crosses the trim line into the bleed as CROSSES_SAFE_AREA", () => {
-    // Left edge at u = -1 (flat x 2): past the trim line, still inside the 3 mm bleed, so it is cut
-    // off at the trim but is not outside the print area.
-    const doc = onFront(imageEl("img", { placement: { u: 29, v: 140, rotationDeg: 0, scale: 1 } }));
-    const report = runPreflight(input(doc));
-    expect(report.issues).toEqual([crosses]);
-    expect(report.result).toBe("Fail");
-  });
-
-  it("leaves an element already failed as outside the print area to that failure", () => {
-    const doc = onFront(imageEl("img", { placement: { u: 10, v: 140, rotationDeg: 0, scale: 1 } }));
-    const ids = ruleIds(runPreflight(input(doc)).issues);
-    expect(ids).toContain("OUTSIDE_PRINT_AREA");
-    expect(ids).not.toContain("CROSSES_SAFE_AREA");
-  });
-
-  it("does not fail an element well inside the safe area", () => {
-    expect(ruleIds(runPreflight(input(cleanDoc)).issues)).not.toContain("CROSSES_SAFE_AREA");
+  it("does not fail the same logo once its bottom edge clears the band's edge", () => {
+    expect(cupIssues(lowLogo(120, trimInnerMm + 0.5))).toEqual([]);
   });
 });
 
@@ -780,54 +589,6 @@ describe("EMPTY_DESIGN", () => {
       placement: { u: 130, v: 140, rotationDeg: 0, scale: 1 },
     });
     expect(ruleIds(runPreflight(input(onFront(pen))).issues)).not.toContain("EMPTY_DESIGN");
-  });
-});
-
-describe("ON_SEAM", () => {
-  const cupInput = (el: DesignElement) => input(docOf({ BODY: content([el]) }, cup12oz), cup12oz);
-  const small = (u: number) =>
-    textEl("mark", { content: "A", sizePt: 8, placement: { ...cupPlacement, u } });
-
-  it("text on the cup seam fails ON_SEAM; a drawing on the seam too (Q5 / SD-3: as an image)", () => {
-    const seamU = (sweepRad + seamRad / 2) * midRadiusMm; // the flap starts at u = sweepRad × mid
-    const { issues } = runPreflight(cupInput(small(seamU)));
-    expect(only(issues, "ON_SEAM")).toEqual([
-      {
-        ruleId: "ON_SEAM",
-        level: "fail",
-        message: "Phần tử nằm trên mép dán của ly và sẽ bị che.",
-        surfaceCode: "BODY",
-        elementId: "mark",
-      },
-    ]);
-    // The safe area stops at the seam, so the flap crosses the safe line too.
-    expect(ruleIds(issues)).toEqual(["CROSSES_SAFE_AREA", "ON_SEAM"]);
-
-    const pen = drawingEl("pen", {
-      strokes: [
-        {
-          mode: "draw",
-          color: "#000000",
-          sizeMm: 2,
-          points: [
-            [-1, 0, 0.5],
-            [1, 0, 0.5],
-          ],
-        },
-      ],
-      placement: { ...cupPlacement, u: seamU },
-    });
-    // The BE's safe line stops at the flap ("CROSSES_SAFE_AREA"); the studio also names the flap.
-    expect(ruleIds(runPreflight(cupInput(pen)).issues)).toEqual(["CROSSES_SAFE_AREA", "ON_SEAM"]);
-  });
-
-  it("does not warn for an element on the front of the cup", () => {
-    const report = runPreflight(cupInput(small(cupPlacement.u)));
-    expect(report.issues).toEqual([]);
-  });
-
-  it("never fires on a bag, which has no seam", () => {
-    expect(ruleIds(runPreflight(input(cleanDoc)).issues)).not.toContain("ON_SEAM");
   });
 });
 

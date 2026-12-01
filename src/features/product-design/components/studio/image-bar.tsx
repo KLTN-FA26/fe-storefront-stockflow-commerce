@@ -17,7 +17,7 @@ import { acceptedFormats, firstFile, UPLOAD_MESSAGES, useAssetPicker } from "./u
 
 /**
  * The image's controls in the context bar: the resolution it reaches where it sits (DPI badge),
- * flipping, fitting the safe area, replacing the file ("Thay ảnh": the new image keeps the place and
+ * flipping, fitting the print area, replacing the file ("Thay ảnh": the new image keeps the place and
  * fills as much of the old frame as its ratio lets it) and bending around the cup ("Uốn theo thân
  * ly", a cup body's sector only). When the bar is narrow, the upload's progress or error moves into
  * "Thêm" first, then the flips and the wrap switch; the error is also said in the studio's live
@@ -65,7 +65,7 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
         </BarIconButton>
       </BarGroup>
       <BarIconButton
-        label="Vừa vùng an toàn"
+        label="Vừa vùng in"
         disabled={locked}
         onClick={() => patch({ placement: fitPlacement(element, surface) })}
       >

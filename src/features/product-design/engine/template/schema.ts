@@ -18,7 +18,6 @@ export const cupModelSchema = z.object({
   bottomDiameterMm: lengthMm,
   heightMm: lengthMm,
   rimMm: offsetMm,
-  seamMm: offsetMm,
   bandTopOffsetMm: offsetMm,
   bandBottomOffsetMm: offsetMm,
   material: z.enum(["paper-white", "kraft", "pet-clear"]),
@@ -30,12 +29,6 @@ export const bagModelSchema = z.object({
   gussetMm: lengthMm,
   heightMm: lengthMm,
   topFoldMm: offsetMm,
-  /**
-   * The flat sheet's glue flap and bottom fold (spec 2026-11-18 §2). Optional so a template written
-   * before them still reads; `bagSheet` then uses the defaults the backend fills in.
-   */
-  glueFlapMm: offsetMm.optional(),
-  bottomFoldMm: offsetMm.optional(),
   handle: z.enum(["twisted", "flat", "none"]),
   material: z.enum(["kraft-brown", "kraft-white"]),
 });
@@ -53,7 +46,10 @@ export const productModelSchema = z.discriminatedUnion("kind", [
   gltfModelSchema,
 ]);
 
-/** `shape_json`: a cup's sector keeps a prepress copy of the trim values derived in §4.3. */
+/**
+ * `shape_json`: a cup's sector keeps a copy of the band derived in §4.3. No glue flap, safe margin or
+ * bleed: the template says where the artwork sits, the producer adds the rest (BE contract 2026-12-01).
+ */
 const printAreaShapeSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("rect") }),
   z.object({
@@ -61,7 +57,6 @@ const printAreaShapeSchema = z.discriminatedUnion("type", [
     innerRadiusMm: lengthMm,
     outerRadiusMm: lengthMm,
     sweepRad: z.number().positive(),
-    seamMm: offsetMm,
   }),
 ]);
 
@@ -73,8 +68,6 @@ export const printAreaSchema = z.object({
   yMm: z.number(),
   widthMm: lengthMm,
   heightMm: lengthMm,
-  safeMarginMm: offsetMm,
-  bleedMm: offsetMm,
   shape: printAreaShapeSchema,
   uvMapping: z.object({ meshPart: z.string().min(1) }),
 });
@@ -92,8 +85,7 @@ function shapeMatchesCup(shape: PrintArea["shape"], model: CupModel): boolean {
   return (
     near(shape.innerRadiusMm, sector.trimInnerMm, SECTOR_RADIUS_TOLERANCE_MM) &&
     near(shape.outerRadiusMm, sector.trimOuterMm, SECTOR_RADIUS_TOLERANCE_MM) &&
-    near(shape.sweepRad, sector.sweepRad, SECTOR_SWEEP_TOLERANCE_RAD) &&
-    near(shape.seamMm, model.seamMm, SECTOR_RADIUS_TOLERANCE_MM)
+    near(shape.sweepRad, sector.sweepRad, SECTOR_SWEEP_TOLERANCE_RAD)
   );
 }
 

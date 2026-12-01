@@ -55,7 +55,7 @@ export type DrawOp =
   | { op: "arcText"; source: TextOp; glyphs: ArcGlyph[] }
   /**
    * A wrapped image, remapped exactly through `warp` (spec §5.1); `source` is its rigid op, `id` its
-   * element's (one cache entry each), `sheetRadiiMm` the radii about the apex the bleed spans.
+   * element's (one cache entry each), `sheetRadiiMm` the radii about the apex the sheet spans.
    */
   | {
       op: "warpedImage";

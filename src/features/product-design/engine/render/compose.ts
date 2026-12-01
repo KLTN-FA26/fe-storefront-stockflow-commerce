@@ -66,7 +66,7 @@ function wrappedOrRigidImage(el: ImageElement, input: ComposeInput): DrawOp {
   const source = imageOp(el, input);
   const warp = polarWarp(el, input.surface, source.box);
   if (warp === undefined) return source;
-  const sheetRadiiMm = outlineRadii(input.surface.outline("bleed"), warp.apex);
+  const sheetRadiiMm = outlineRadii(input.surface.productOutline(), warp.apex);
   return { op: "warpedImage", id: el.id, source, warp, sheetRadiiMm };
 }
 
@@ -94,7 +94,7 @@ function backgroundOps({ content, surface }: ComposeInput): DrawOp[] {
     case "none":
       return [];
     case "color":
-      return [{ op: "fill", path: surface.outline("bleed"), color: background.color }];
+      return [{ op: "fill", path: surface.productOutline(), color: background.color }];
     case "pattern":
       return [
         {
@@ -110,27 +110,28 @@ function backgroundOps({ content, surface }: ComposeInput): DrawOp[] {
 }
 
 /**
- * Turns one surface's content into draw ops in flat mm: clip to the bleed, paint the background,
- * then each visible element in array (z) order (`warpedImage`, or `arcText`, where it wraps the
- * cup), tint kraft for the 3D model, and finally the editor's guides outside the clip. Pure:
- * no canvas, no DOM.
+ * Turns one surface's content into draw ops in flat mm: clip, paint the background, then each
+ * visible element in array (z) order (`warpedImage`, or `arcText`, where it wraps the cup), tint
+ * kraft for the 3D model, and finally the editor's two lines outside the clip. The editor clips to
+ * the product's outline (what reaches past the print area stays visible under the veil); the 3D
+ * texture and the design file to the print area, the only part printed. Pure: no canvas, no DOM.
  */
 export function compose(input: ComposeInput): DrawOp[] {
   const { surface, content, target, material } = input;
-  const bleed = surface.outline("bleed");
+  const clip = target === "editor" ? surface.productOutline() : surface.outline();
 
   const ops: DrawOp[] = [
     { op: "save" },
-    { op: "clip", path: bleed },
+    { op: "clip", path: clip },
     ...backgroundOps(input),
     ...content.elements.filter((el) => !el.hidden).map((el) => drawElement(el, input)),
   ];
   if (isKraft(material) && tintsInk(target)) {
-    ops.push({ op: "multiply", path: bleed, color: KRAFT_INK_TINT });
+    ops.push({ op: "multiply", path: clip, color: KRAFT_INK_TINT });
   }
   ops.push({ op: "restore" });
   if (target === "editor") {
-    ops.push({ op: "guides", guides: surface.guides(), shadeOutside: surface.outline("trim") });
+    ops.push({ op: "guides", guides: surface.guides(), shadeOutside: surface.outline() });
   }
   return ops;
 }

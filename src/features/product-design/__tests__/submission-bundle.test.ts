@@ -17,13 +17,6 @@ const fakeRenderer = () => ({
   preview: vi.fn<ExportRenderer["preview"]>(async () => PNG_1x1),
   printSurface: vi.fn<ExportRenderer["printSurface"]>(async () => [{ png: PNG_1x1, heightPx: 1 }]),
   printVector: vi.fn<ExportRenderer["printVector"]>(async () => null),
-  printSheetFace: vi.fn<ExportRenderer["printSheetFace"]>(async () => ({
-    content: "",
-    images: [],
-    alphas: [],
-    layers: [],
-  })),
-  printSlug: vi.fn<ExportRenderer["printSlug"]>(async () => PNG_1x1),
   designBrief: vi.fn<ExportRenderer["designBrief"]>(async () => [PNG_1x1]),
   release: vi.fn<ExportRenderer["release"]>(),
 });
@@ -89,43 +82,40 @@ describe("buildSubmissionBundle", () => {
     args.surfaces.order.forEach((code, i) => {
       expect(renderer.printSurface).toHaveBeenNthCalledWith(i + 1, code, args.document, pxPerMm);
     });
-    expect(renderer.printSheetFace).not.toHaveBeenCalled();
   });
 
-  it("prints a paper bag as one flat sheet with its four sides laid on it (spec 2026-11-18)", async () => {
+  it("prints a paper bag one page per side, each page the side's print area (BE PrintFileGeometry)", async () => {
     const renderer = fakeRenderer();
     const args = input(renderer, bagM);
 
     const bundle = await buildSubmissionBundle(args);
 
-    const pxPerMm = mmToPx(1, printDpi(bagM.minDpi));
-    expect(renderer.printSurface).not.toHaveBeenCalled();
-    expect(renderer.printVector).not.toHaveBeenCalled();
-    expect(renderer.printSheetFace.mock.calls.map(([code]) => code)).toEqual([
+    expect(renderer.printSurface.mock.calls.map(([code]) => code)).toEqual([
       "FRONT",
-      "RIGHT",
       "BACK",
       "LEFT",
+      "RIGHT",
     ]);
-    // FRONT sits after the 20 mm glue flap, under the 40 mm top fold, both inside the 3 mm bleed;
-    // its clip is its trim plus the bleed below it.
-    const [, document, scale, front] = renderer.printSheetFace.mock.calls[0]!;
-    expect(document).toBe(args.document);
-    expect(scale).toBe(pxPerMm);
-    expect(front.clipMm).toEqual({ x: 3, y: 3, width: 260, height: 283 });
-    expect(front.layerPrefix).toBe("Mặt trước");
-    const left = renderer.printSheetFace.mock.calls[3]![3];
-    expect(left.clipMm).toEqual({ x: 3, y: 3, width: 123, height: 283 });
+    // No flat sheet, no bleed: 260 × 280 mm for a face, 120 × 280 mm for a gusset.
+    const pdf = await PDFDocument.load(bundle.PRINT_READY.bytes);
+    expect(pdf.getPageCount()).toBe(4);
+    const sizes = pdf.getPages().map((page) => {
+      const box = page.getMediaBox();
+      return [box.width, box.height];
+    });
+    for (const [i, width] of [260, 260, 120, 120].entries()) {
+      expect(sizes[i]![0]).toBeCloseTo(mmToPt(width), 3);
+      expect(sizes[i]![1]).toBeCloseTo(mmToPt(280), 3);
+    }
+  });
 
-    // One page: the sheet's bleed box, 786 × 398 mm.
+  it("prints a cup on one page the band's box, 269.39 × 117.43 mm, no glue flap", async () => {
+    const bundle = await buildSubmissionBundle(input(fakeRenderer()));
     const pdf = await PDFDocument.load(bundle.PRINT_READY.bytes);
     expect(pdf.getPageCount()).toBe(1);
-    const bleed = pdf.getPage(0).getBleedBox();
-    expect(bleed.width).toBeCloseTo(mmToPt(786), 3);
-    expect(bleed.height).toBeCloseTo(mmToPt(398), 3);
-    const [slug] = renderer.printSlug.mock.lastCall!;
-    expect(slug[1]).toContain("Tấm trải phẳng (4 mặt túi) · Trang 1/1 · Thành phẩm 780 × 392 mm");
-    expect(slug[1]).toContain("Gấp đáy 72 mm (mép dán, gấp đáy: giả định)");
+    const box = pdf.getPage(0).getMediaBox();
+    expect(box.width).toBeCloseTo(mmToPt(269.39), 1);
+    expect(box.height).toBeCloseTo(mmToPt(117.43), 1);
   });
 
   it("reports preview, then print, then spec", async () => {
@@ -141,7 +131,7 @@ describe("buildSubmissionBundle", () => {
     expect(steps).toEqual(["preview", "print", "spec"]);
   });
 
-  it("prints a clear PET cup with white ink under its art and no cut line", async () => {
+  it("prints a clear PET cup like any cup: no white ink and no cut line, the producer adds them", async () => {
     const renderer = fakeRenderer();
     const petCup = {
       ...cup12oz,
@@ -154,12 +144,10 @@ describe("buildSubmissionBundle", () => {
       "BODY",
       expect.anything(),
       expect.any(Number),
-      { underlay: true },
     );
     const raw = new TextDecoder("latin1").decode(bundle.PRINT_READY.bytes);
-    expect(raw).not.toContain("/CutContour CS");
-    const [slug] = renderer.printSlug.mock.lastCall!;
-    expect(slug[1]).toContain("In lên ly đã thành hình, không bế · Chưa có lớp lót trắng");
+    expect(raw).not.toContain("/CutContour");
+    expect(raw).not.toContain("/White");
   });
 
   it("lets go of the print images even when a surface fails", async () => {

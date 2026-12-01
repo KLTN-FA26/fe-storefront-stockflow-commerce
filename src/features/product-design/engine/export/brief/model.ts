@@ -1,5 +1,4 @@
 import type { DesignDocument, DesignElement, Hex, SurfaceContent } from "../../document/schema";
-import { bagSheet, type BagSheet } from "../../surfaces/bag-sheet";
 import { elementOutline, type ElementSizer } from "../../geometry/element";
 import type { PointMm } from "../../geometry/types";
 import type { PreflightLevel, PreflightReport } from "../../preflight/types";
@@ -33,9 +32,8 @@ export type BriefArea = {
   code: string;
   name: string;
   surface: PrintSurface;
-  trimMm: { width: number; height: number };
-  bleedMm: number;
-  safeMm: number;
+  /** The print area's size: the design file's page for it. */
+  areaMm: { width: number; height: number };
   /** "miệng ly" or "mép trên vùng in": what `fromTopMm` is measured from. */
   topLabel: string;
   /** "giữa mặt trước" or "giữa <area>": what `acrossMm` is measured from. */
@@ -55,14 +53,7 @@ export type DesignBrief = {
   sku: string;
   material: string;
   materialNote: string;
-  /**
-   * Printed on the formed product (a clear PET cup): not die-cut, and the print file carries a
-   * white-ink underlay under the colours.
-   */
-  formed: boolean;
   dimensions: string;
-  /** A paper bag's flat sheet: its print file is one page with the four sides laid on it. */
-  sheet?: BagSheet;
   version: number;
   exportedAt: string;
   checksum: string;
@@ -99,23 +90,22 @@ const mm = (value: number) => (Math.round(value * 10) / 10).toLocaleString("vi-V
 function dimensionsOf(template: CustomizationTemplate): string {
   const { model } = template;
   if (model.kind === "parametric-cup") {
-    return `Miệng Ø${mm(model.topDiameterMm)} · đáy Ø${mm(model.bottomDiameterMm)} · cao ${mm(model.heightMm)} mm; dải in cách miệng ${mm(model.bandTopOffsetMm)} mm, cách đáy ${mm(model.bandBottomOffsetMm)} mm; mép dán ${mm(model.seamMm)} mm`;
+    return `Miệng Ø${mm(model.topDiameterMm)} · đáy Ø${mm(model.bottomDiameterMm)} · cao ${mm(model.heightMm)} mm; dải in cách miệng ${mm(model.bandTopOffsetMm)} mm, cách đáy ${mm(model.bandBottomOffsetMm)} mm`;
   }
   if (model.kind === "parametric-bag") {
-    const sheet = bagSheet(model, template.printAreas);
-    return `Rộng ${mm(model.widthMm)} · hông ${mm(model.gussetMm)} · cao ${mm(model.heightMm)} mm; gấp miệng ${mm(model.topFoldMm)} mm, mép dán ${mm(sheet.glueFlapMm)} mm, gấp đáy ${mm(sheet.bottomFoldMm)} mm${sheet.assumed ? " (giả định)" : ""}`;
+    return `Rộng ${mm(model.widthMm)} · hông ${mm(model.gussetMm)} · cao ${mm(model.heightMm)} mm; gấp miệng ${mm(model.topFoldMm)} mm`;
   }
   return "Theo mô hình của mẫu";
 }
 
 /** The `u` of the centre line: the cup's front (where the sector's upright is 0), a face's middle. */
-function centreU(surface: PrintSurface, seamMm: number): number {
+function centreU(surface: PrintSurface): number {
   if (surface.kind === "sector") {
     // `upright` grows linearly with `u`: two samples give the `u` where it is 0.
     const [a, b] = [surface.toFlat(0, 0).uprightRad, surface.toFlat(1, 0).uprightRad];
     return -a / (b - a);
   }
-  return (surface.uRange[0] + surface.uRange[1] - seamMm) / 2;
+  return (surface.uRange[0] + surface.uRange[1]) / 2;
 }
 
 function describe(el: DesignElement, fonts: FontRegistry) {
@@ -144,8 +134,7 @@ function describe(el: DesignElement, fonts: FontRegistry) {
 function backgroundOf(content: SurfaceContent | undefined): string {
   const background = content?.background;
   if (!background || background.kind === "none") return "Không có nền (để màu vật liệu)";
-  if (background.kind === "color")
-    return `Màu trơn ${background.color} phủ toàn vùng in, tràn ra lề`;
+  if (background.kind === "color") return `Màu trơn ${background.color} phủ toàn vùng in`;
   return `Hoạ tiết ${background.patternId}, màu ${background.colors.join(" và ")}`;
 }
 
@@ -179,7 +168,7 @@ export function buildDesignBrief(input: {
     const surface = surfaces.byCode[area.code];
     if (!surface) return [];
     const content = document.surfaces[area.code];
-    const u0 = centreU(surface, cup?.seamMm ?? 0);
+    const u0 = centreU(surface);
     const top = cup ? 0 : surface.vRange[0];
     const background = content?.background;
     if (background?.kind === "color") use(background.color, `Nền · ${area.name}`);
@@ -212,15 +201,13 @@ export function buildDesignBrief(input: {
           centre: { x: at.x, y: at.y },
         };
       });
-    const trim = pathBounds(surface.outline("trim"));
+    const box = pathBounds(surface.outline());
     return [
       {
         code: area.code,
         name: area.name,
         surface,
-        trimMm: { width: trim.width, height: trim.height },
-        bleedMm: area.bleedMm,
-        safeMm: area.safeMarginMm,
+        areaMm: { width: box.width, height: box.height },
         topLabel: cup ? "miệng ly" : "mép trên vùng in",
         centreLabel: cup ? "giữa mặt trước" : `giữa ${area.name.toLocaleLowerCase("vi")}`,
         background: backgroundOf(content),
@@ -237,11 +224,7 @@ export function buildDesignBrief(input: {
     sku: template.sku,
     material: material?.label ?? "Theo mẫu",
     materialNote: material?.note ?? "",
-    formed: cup?.material === "pet-clear",
     dimensions: dimensionsOf(template),
-    ...(template.model.kind === "parametric-bag"
-      ? { sheet: bagSheet(template.model, template.printAreas) }
-      : {}),
     version: input.version,
     exportedAt: input.exportedAt,
     checksum: input.checksum,

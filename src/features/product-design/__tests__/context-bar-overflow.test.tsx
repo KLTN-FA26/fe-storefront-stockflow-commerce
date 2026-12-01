@@ -231,7 +231,7 @@ describe("a bar too narrow for its groups", () => {
     const user = userEvent.setup();
     layout.available = 100; // less than the fixed part: every group is in Thêm
     renderBar([imageEl("i")]);
-    for (const name of ["Vị trí", "Nhân bản", "Xoá", "Vừa vùng an toàn", "Thêm"]) {
+    for (const name of ["Vị trí", "Nhân bản", "Xoá", "Vừa vùng in", "Thêm"]) {
       expect(inline("button", name), name).toBeInTheDocument();
     }
     for (const name of ["Lật ngang", "Độ mờ", "Lên lớp"]) {

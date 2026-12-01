@@ -8,23 +8,17 @@ import { createBagSurface } from "./bag";
 import { createCupSurface } from "./cup";
 import type { PrintSurface, SurfaceSet } from "./types";
 
+export { areaFramed, areaFramedSet } from "./area-frame";
 export { createBagSurface } from "./bag";
 export { createCupSurface, cupSector, isCylindricalCup, type CupSector } from "./cup";
-export type {
-  FlatPoint,
-  Guide,
-  PrintSurface,
-  SurfacePoint,
-  SurfaceRegion,
-  SurfaceSet,
-} from "./types";
+export type { FlatPoint, Guide, PrintSurface, SurfacePoint, SurfaceSet } from "./types";
 
 function createSurface(model: ProductModel, area: PrintArea): PrintSurface {
   switch (model.kind) {
     case "parametric-cup":
       return createCupSurface(model, area);
     case "parametric-bag":
-      return createBagSurface(area);
+      return createBagSurface(model, area);
     case "gltf":
       throw new Error(`glTF templates are not enabled yet (print area ${area.code})`);
   }

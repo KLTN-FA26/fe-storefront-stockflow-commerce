@@ -48,7 +48,6 @@ const cupModel: PrintModel = {
   bottomDiameterMm: 60,
   heightMm: 110,
   rimMm: 3,
-  seamMm: 8,
   bandTopOffsetMm: 6,
   bandBottomOffsetMm: 8,
   material: "paper-white",
@@ -72,16 +71,13 @@ const cupBodyArea: Area = {
   name: "Thân ly",
   xMm: 0,
   yMm: 0,
-  widthMm: 279.67,
-  heightMm: 120.85,
-  safeMarginMm: 3,
-  bleedMm: 2,
+  widthMm: 269.39,
+  heightMm: 117.43,
   shape: {
     type: "annular-sector",
     innerRadiusMm: 230.04,
     outerRadiusMm: 327.05,
     sweepRad: 0.84894,
-    seamMm: 8,
   },
   uvMapping: { meshPart: "body" },
 };
@@ -94,8 +90,6 @@ function bagFace(code: Code, name: string, widthMm: number): Area {
     yMm: 0,
     widthMm,
     heightMm: 280,
-    safeMarginMm: 5,
-    bleedMm: 3,
     shape: { type: "rect" },
     uvMapping: { meshPart: code.toLowerCase() },
   };
@@ -303,33 +297,27 @@ describe("the sample cup with the 12 oz template (numbers typed here)", () => {
     const geometry = mapped(body, cupTemplate, cupModel, "BODY");
     expect(triangles(geometry)).toBe(1024);
     // [x, y, z, u, v] of the nearest vertex: front centre, a point each side of the seam, top, bottom
-    expectClose(pointNear(geometry, [0, 56, 37.6]), [0, 55.990829, 37.635113, 0.482025, 0.597641]);
+    expectClose(pointNear(geometry, [0, 56, 37.6]), [0, 55.990829, 37.635113, 0.5, 0.583016]);
     expectClose(
       pointNear(geometry, [-3.7, 56, -37.4]),
-      [-3.688886, 55.990829, -37.453888, 0.093461, 0.412671],
+      [-3.688886, 55.990829, -37.453888, 0.094142, 0.40539],
     );
     expectClose(
       pointNear(geometry, [3.7, 56, -37.4]),
-      [3.688886, 55.990829, -37.453888, 0.870589, 0.412671],
+      [3.688886, 55.990829, -37.453888, 0.905858, 0.40539],
     );
-    expectClose(
-      pointNear(geometry, [0, 104.055, 44.2]),
-      [0, 104.055016, 44.18932, 0.482025, 0.984068],
-    );
-    expectClose(
-      pointNear(geometry, [0, 7.927, 31.1]),
-      [0, 7.926641, 31.080906, 0.482025, 0.211215],
-    );
+    expectClose(pointNear(geometry, [0, 104.055, 44.2]), [0, 104.055016, 44.18932, 0.5, 0.954101]);
+    expectClose(pointNear(geometry, [0, 7.927, 31.1]), [0, 7.926641, 31.080906, 0.5, 0.211932]);
   });
 
   it("builds the sector surface of the 12 oz cup", () => {
     const surface = surfaceOf(cupTemplate, "BODY");
     expect(surface.kind).toBe("sector");
-    expectClose([surface.flatBounds.width, surface.flatBounds.height], [286.538984, 125.532256]);
-    expectClose([...surface.uRange, ...surface.vRange], [0, 245.271677, 6, 103.018017]);
-    expectClose(surface.uvOf(10, 20), [0.034899, 0.840678]);
+    expectClose([surface.flatBounds.width, surface.flatBounds.height], [274.328938, 130.72219]);
+    expectClose([...surface.uRange, ...surface.vRange], [0, 235.619449, 6, 103.018017]);
+    expectClose(surface.uvOf(10, 20), [0.036453, 0.847004]);
     const flat = surface.toFlat(100, 50);
-    expectClose([flat.x, flat.y, flat.uprightRad ?? 0], [119.968199, 46.582556, -0.064169]);
+    expectClose([flat.x, flat.y, flat.uprightRad ?? 0], [119.013701, 50.582556, -0.064169]);
   });
 });
 
@@ -346,12 +334,12 @@ describe("a cup body with no vertex on the seam (its triangles are cut there)", 
     const geometry = cut(0.5, false);
     expect(triangles(geometry)).toBe(100);
     expectRows(seamVertices(geometry), [
-      [0, 7.927, -31.014408, 0.151397, 0.048597],
-      [0, 7.927, -31.014408, 0.812653, 0.048597],
-      [0, 47.620625, -36.415585, 0.093818, 0.339405],
-      [0, 47.620625, -36.415585, 0.870232, 0.339405],
-      [0, 104.055, -44.094704, 0.011955, 0.752862],
-      [0, 104.055, -44.094704, 0.952095, 0.752862],
+      [0, 7.927, -31.014408, 0.154656, 0.05577],
+      [0, 7.927, -31.014408, 0.845344, 0.05577],
+      [0, 47.620625, -36.415585, 0.094514, 0.335033],
+      [0, 47.620625, -36.415585, 0.905486, 0.335033],
+      [0, 104.055, -44.094704, 0.009008, 0.732074],
+      [0, 104.055, -44.094704, 0.990992, 0.732074],
     ]);
   });
 
@@ -359,10 +347,10 @@ describe("a cup body with no vertex on the seam (its triangles are cut there)", 
     const geometry = cut(0, false);
     expect(triangles(geometry)).toBe(96);
     expectRows(seamVertices(geometry), [
-      [0, 7.927, -31.080954, 0.151397, 0.048597],
-      [0, 7.927, -31.080954, 0.812653, 0.048597],
-      [0, 104.055, -44.18932, 0.011955, 0.752862],
-      [0, 104.055, -44.18932, 0.952095, 0.752862],
+      [0, 7.927, -31.080954, 0.154656, 0.05577],
+      [0, 7.927, -31.080954, 0.845344, 0.05577],
+      [0, 104.055, -44.18932, 0.009008, 0.732074],
+      [0, 104.055, -44.18932, 0.990992, 0.732074],
     ]);
   });
 
@@ -374,37 +362,37 @@ describe("a cup body with no vertex on the seam (its triangles are cut there)", 
     expectClose(windingOf(cut(0.5, false), 0), [-0.129334, -0.134829, -0.982392]);
     expectClose(
       pointNear(geometry, [-2, 7.927, 31]),
-      [-2.032792, 7.927, 31.014408, 0.474926, 0.211146],
+      [-2.032792, 7.927, 31.014408, 0.492585, 0.211866],
     );
     expect(seamVertices(geometry)).toHaveLength(6);
   });
 });
 
 describe("a near-cylindrical cup (top 80, bottom 79.6): the rect surface", () => {
-  it("unrolls to a rectangle of the top circumference plus the seam, and maps onto it", () => {
+  it("unrolls to a rectangle of the top circumference, closing once round the cup, and maps onto it", () => {
     const surface = surfaceOf(straightCupTemplate, "BODY");
     expect(surface.kind).toBe("rect");
-    expectClose([surface.flatBounds.width, surface.flatBounds.height], [263.327412, 100.000182]);
-    expectClose([...surface.uRange, ...surface.vRange], [0, 259.327412, 6, 102.000182]);
+    expectClose([surface.flatBounds.width, surface.flatBounds.height], [251.327412, 110.000182]);
+    expectClose([...surface.uRange, ...surface.vRange], [0, 251.327412, 6, 102.000182]);
 
     const mesh = ring("print:BODY", 7.927, 104.055, 48, 0.5, false, straightCupModel);
     const geometry = mapped(mesh, straightCupTemplate, straightCupModel, "BODY");
     expect(triangles(geometry)).toBe(100);
     expectClose(
       pointNear(geometry, [-1, 104.055, 39.9]),
-      [-2.615418, 104.055, 39.903572, 0.474868, 0.98055],
+      [-2.615418, 104.055, 39.903572, 0.489583, 0.945955],
     );
     expectClose(
       pointNear(geometry, [-1, 7.927, 39.7]),
-      [-2.603987, 7.927, 39.729168, 0.474868, 0.01927],
+      [-2.603987, 7.927, 39.729168, 0.489583, 0.072064],
     );
     expectRows(seamVertices(geometry), [
-      [0, 7.927, -39.729168, 0.007595, 0.01927],
-      [0, 7.927, -39.729168, 0.962024, 0.01927],
-      [0, 55.885735, -39.816177, 0.007595, 0.498857],
-      [0, 55.885735, -39.816177, 0.962024, 0.498857],
-      [0, 104.055, -39.903572, 0.007595, 0.98055],
-      [0, 104.055, -39.903572, 0.962024, 0.98055],
+      [0, 7.927, -39.729168, 0, 0.072064],
+      [0, 7.927, -39.729168, 1, 0.072064],
+      [0, 55.885735, -39.816177, 0, 0.508052],
+      [0, 55.885735, -39.816177, 1, 0.508052],
+      [0, 104.055, -39.903572, 0, 0.945955],
+      [0, 104.055, -39.903572, 1, 0.945955],
     ]);
   });
 });
@@ -414,10 +402,10 @@ describe("a four-face bag, 260 x 120 x 280", () => {
     const faces = bagFaces(false);
     // [x, y, z, u, v] of the top-left corner seen from outside, per face
     const corners: [Code, number[]][] = [
-      ["FRONT", [-130, 280, 60, 0.011278, 0.98951]],
-      ["BACK", [130, 280, -60, 0.011278, 0.98951]],
-      ["LEFT", [-130, 280, -60, 0.02381, 0.98951]],
-      ["RIGHT", [130, 280, 60, 0.02381, 0.98951]],
+      ["FRONT", [-130, 280, 60, 0, 0.875]],
+      ["BACK", [130, 280, -60, 0, 0.875]],
+      ["LEFT", [-130, 280, -60, 0, 0.875]],
+      ["RIGHT", [130, 280, 60, 0, 0.875]],
     ];
     for (const [code, expected] of corners) {
       const geometry = mapped(faces[code] as Mesh, bagTemplate, bagModel, code);
@@ -432,11 +420,11 @@ describe("a four-face bag, 260 x 120 x 280", () => {
   it("builds the rect surface of the front face", () => {
     const front = surfaceOf(bagTemplate, "FRONT");
     expect(front.kind).toBe("rect");
-    expectClose([front.flatBounds.width, front.flatBounds.height], [266, 286]);
+    expectClose([front.flatBounds.width, front.flatBounds.height], [260, 320]);
     expectClose([...front.uRange, ...front.vRange], [0, 260, 0, 280]);
-    expectClose(front.uvOf(10, 20), [0.037594, 0.93007]);
+    expectClose(front.uvOf(10, 20), [0.038462, 0.9375]);
     const flat = front.toFlat(100, 50);
-    expectClose([flat.x, flat.y, flat.uprightRad ?? 0], [103, 53, 0]);
+    expectClose([flat.x, flat.y, flat.uprightRad ?? 0], [100, 90, 0]);
   });
 
   it("turns faces wound inward outward: winding and normals face FRONT +Z, BACK -Z, LEFT -X, RIGHT +X", () => {

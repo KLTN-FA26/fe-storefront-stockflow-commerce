@@ -4,7 +4,7 @@ import type { PathCmd } from "../geometry/types";
 import { mmToPt } from "../geometry/units";
 import type { Guide } from "../surfaces/types";
 import type { PrintAreaCode } from "../template/schema";
-import { pathBounds, pathToPdf } from "./pdf-path";
+import { pathToPdf } from "./pdf-path";
 import {
   asPdf16,
   makePdfx,
@@ -13,19 +13,28 @@ import {
   type PdfxInfo,
   type PrintProfiles,
 } from "./pdfx";
-import { GUIDES_LAYER_NAME, SLUG_HEIGHT_MM, type PrintGuideKind } from "./slug";
-import { addVectorArt, resourceDict, type VectorPage, type WhiteInk } from "./vector-page";
+import { addVectorArt, resourceDict, type VectorPage } from "./vector-page";
 
 /** A horizontal slice of a page's raster, as a PNG of its own `heightPx` rows (`printBands`). */
 export type PrintBand = { png: Uint8Array; heightPx: number };
 
+/** The two lines of the 2D template, on the file's non-printing layer (owner decision 2026-12-01). */
+export type PrintGuideKind = Guide["kind"];
+
 /** A guide line on the non-printing layer, in the raster's flat mm. */
 export type PrintGuide = { kind: PrintGuideKind; path: PathCmd[] };
 
-/** One print area ready for the press: its raster, the die-cut line over it, its guides and slug. */
+/** The name of the non-printing layer that carries the product's and the print area's outlines. */
+export const GUIDES_LAYER_NAME = "Đường thân sản phẩm và vùng in (không in)";
+
+/**
+ * One print area of the design file: its artwork at its true size, on a page exactly the area's
+ * bounding box (BE `PrintFileGeometry`: one page per print area, the page the area's size). No
+ * bleed, die line, glue flap or white underlay: the producer builds those (docs 12 §3).
+ */
 export type PrintPage = {
   code: PrintAreaCode;
-  /** The bleed box of the surface, in mm: the raster covers all of it. */
+  /** The print area's bounding box, in mm: the page, and the raster covers all of it. */
   widthMm: number;
   heightMm: number;
   /**
@@ -36,54 +45,22 @@ export type PrintPage = {
   bands: PrintBand[];
   /** The artwork as vectors, each element on its own layer: drawn instead of `bands`. */
   vector?: VectorPage;
-  /** The trim outline in the same flat mm space as the raster (`PrintSurface.outline("trim")`). */
-  cutPath: PathCmd[];
-  /**
-   * Whether the press die-cuts the piece along `cutPath` (the `CutContour` line). `false` for a piece
-   * printed after it is formed (a clear PET cup): the trim is then a guide, never a cut line.
-   */
-  cut?: boolean;
-  /** Safe area, seam and creases (`PrintSurface.guides()` without bleed and trim). */
+  /** The product's and the print area's outlines (`PrintSurface.guides()`), in the page's flat mm. */
   guides: PrintGuide[];
-  /** The slug, a PNG `widthMm × SLUG_HEIGHT_MM` drawn under the bleed box. */
-  slug: Uint8Array;
 };
 
-/** The whole print file: its pages, the profiles it embeds and what identifies it. */
+/** The whole design file: its pages, the profiles it embeds and what identifies it. */
 export type PrintJob = PdfxInfo & { profiles: PrintProfiles; pages: PrintPage[] };
 
-/**
- * The spot colour the press's cutter reads: a Separation named `CutContour` that falls back to
- * 100 % magenta (CMYK `0 1 0 0`) for viewers that cannot print spot colours.
- */
-const CUT_COLOR_NAME = "CutContour";
-const CUT_LINE_PT = 0.25;
-/**
- * The cut line overprints (Q11): a RIP that cuts along the `CutContour` separation and leaves it
- * unprinted must not find a white hairline knocked out of the artwork beneath it. `OPM 1` keeps the
- * process inks under the line as they are.
- */
-const CUT_GRAPHICS_STATE = "GSCut";
-/**
- * Blank paper around the bleed box on the left, right and top (the slug strip is the bottom
- * margin): the page is not cut to the artwork, and the press has room for its own marks. The press
- * sheet itself is the printer's (imposition onto its die layout); the file stays one-up.
- */
-export const PAGE_MARGIN_MM = 5;
 /** The guides' optional-content tag in a page's `/Properties`. */
 const GUIDES_TAG = "OCGuides";
 const GUIDE_LINE_PT = 0.5;
-/** Guides are 100 % cyan, told apart by their dash (pt): the slug's legend names them. */
-const GUIDE_CMYK = [1, 0, 0, 0];
-const GUIDE_DASH: Record<PrintGuideKind, number[]> = {
-  safe: [4, 2],
-  seam: [],
-  crease: [6, 2, 1, 2],
-  edge: [1, 1.5],
+/** The product's line gray (dashed), the print area's red (solid), as the studio draws them. */
+const GUIDE_CMYK: Record<PrintGuideKind, number[]> = {
+  product: [0, 0, 0, 0.5],
+  area: [0, 1, 1, 0],
 };
-/** The spot ink printed under the colours on clear stock, and the name of its (printing) layer. */
-const WHITE_INK_NAME = "White";
-export const WHITE_LAYER_NAME = "Lót trắng (mực White)";
+const GUIDE_DASH: Record<PrintGuideKind, number[]> = { product: [4, 2], area: [] };
 /** ISO A4 portrait, in mm: the default sheet page. */
 export const A4_WIDTH_MM = 210;
 export const A4_HEIGHT_MM = 297;
@@ -91,8 +68,8 @@ export const A4_HEIGHT_MM = 297;
 const COORDINATE_SCALE = 1e4;
 
 /**
- * Plain objects, no object streams: older prepress RIPs and preflight tools that cannot open
- * compressed object streams still read the file, and the spot colour name stays visible in the raw bytes.
+ * Plain objects, no object streams: older prepress tools that cannot open compressed object streams
+ * still read the file.
  */
 const SAVE_OPTIONS = { useObjectStreams: false } as const;
 
@@ -112,64 +89,40 @@ async function addPngPage(
 }
 
 /**
- * A page whose BleedBox is `widthMm × heightMm` (in pt) from the origin, with `PAGE_MARGIN_MM` of
- * blank paper on the left, right and top, the slug strip under it (the MediaBox reaches down to
- * `−SLUG_HEIGHT_MM`) and the TrimBox around the cut path. The artwork is the page's vectors, else its
- * bands stacked from the top, each as wide as the bleed box and as tall as its share of the rows;
- * bands meet edge to edge and never cover each other, so every row is painted once (`BandRows`).
- * Returns the page and the optional-content groups of its vector layers.
+ * A page `widthMm × heightMm` (in pt): MediaBox, BleedBox and TrimBox all the print area's box. The
+ * artwork is the page's vectors, else its bands stacked from the top, each as wide as the page and
+ * as tall as its share of the rows; bands meet edge to edge and never cover each other, so every
+ * row is painted once (`BandRows`). Returns the page and the optional-content groups of its layers.
  */
 async function addPrintPage(
   pdf: PdfDocument,
   lib: PdfLib,
   srgb: PDFRef,
-  { bands, vector, widthMm, heightMm, cutPath, slug }: PrintPage,
-  white: WhiteInk | undefined,
+  { bands, vector, widthMm, heightMm }: PrintPage,
 ): Promise<{ page: PDFPage; layers: PDFRef[] }> {
-  const [width, height, slugHeight, margin] = [
-    widthMm,
-    heightMm,
-    SLUG_HEIGHT_MM,
-    PAGE_MARGIN_MM,
-  ].map(mmToPt) as [number, number, number, number];
+  const [width, height] = [mmToPt(widthMm), mmToPt(heightMm)];
   const page = pdf.addPage([width, height]);
-  page.setMediaBox(-margin, -slugHeight, width + 2 * margin, height + margin + slugHeight);
   page.setBleedBox(0, 0, width, height);
-  const trim = pathBounds(cutPath);
-  page.setTrimBox(
-    mmToPt(trim.x),
-    height - mmToPt(trim.y + trim.height),
-    mmToPt(trim.width),
-    mmToPt(trim.height),
-  );
+  page.setTrimBox(0, 0, width, height);
 
-  const draw = async (png: Uint8Array, y: number, h: number) => {
-    const image = await pdf.embedPng(png);
+  if (vector) return { page, layers: await addVectorArt(pdf, lib, page, srgb, vector) };
+  const rows = bands.reduce((sum, band) => sum + band.heightPx, 0);
+  let top = 0;
+  for (const band of bands) {
+    const share = (height * band.heightPx) / rows;
+    const image = await pdf.embedPng(band.png);
     await tagSrgb(pdf, lib, image, srgb);
-    page.drawImage(image, { x: 0, y, width, height: h });
-  };
-  let layers: PDFRef[] = [];
-  if (vector) {
-    layers = await addVectorArt(pdf, lib, page, srgb, vector, white);
-  } else {
-    const rows = bands.reduce((sum, band) => sum + band.heightPx, 0);
-    let top = 0;
-    for (const band of bands) {
-      const share = (height * band.heightPx) / rows;
-      // PDF y grows upwards: a band's bottom edge is the page height less its top and its height.
-      await draw(band.png, height - top - share, share);
-      top += share;
-    }
+    // PDF y grows upwards: a band's bottom edge is the page height less its top and its height.
+    page.drawImage(image, { x: 0, y: height - top - share, width, height: share });
+    top += share;
   }
-  await draw(slug, -slugHeight, slugHeight);
-  return { page, layers };
+  return { page, layers: [] };
 }
 
 /**
- * The print file (PDF/X-4, ISO 15930-7): one page per print area, each with its raster over the
- * bleed box (sRGB, converted by the RIP to the OutputIntent), the slug under it, the guides on a
- * layer that is off (so never printed) and the `CutContour` line on top (not on a page that is not
- * die-cut). Pages with an underlay get the `White` ink under their artwork, on a layer that is on.
+ * The design file (PDF/X-4, ISO 15930-7, `PRINT_READY`): one page per print area, each its artwork
+ * at true size over the area's box (sRGB, converted by the RIP to the OutputIntent), with the
+ * product's and the area's outlines on a layer that is off, so never printed (docs 12 §3).
  */
 export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
   const { pages, profiles } = job;
@@ -181,34 +134,6 @@ export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
   makePdfx(pdf, lib, job, profiles.output);
   const { context } = pdf;
   const srgb = srgbColorSpace(pdf, lib, profiles.rgb);
-  const cutColorSpace = context.register(
-    context.obj([
-      "Separation",
-      CUT_COLOR_NAME,
-      "DeviceCMYK",
-      { FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: [0, 1, 0, 0], N: 1 },
-    ]),
-  );
-  const cutGraphicsState = context.register(
-    context.obj({ Type: "ExtGState", OP: true, op: true, OPM: 1 }),
-  );
-  // White ink under the artwork of clear stock: a `White` separation whose alternate is no ink at
-  // all (a press without a white plate prints nothing for it), on a layer that is on.
-  const white: WhiteInk | undefined = pages.some((page) => page.vector?.underlay)
-    ? {
-        space: context.register(
-          context.obj([
-            "Separation",
-            WHITE_INK_NAME,
-            "DeviceCMYK",
-            { FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: [0, 0, 0, 0], N: 1 },
-          ]),
-        ),
-        layer: context.register(
-          context.obj({ Type: "OCG", Name: PDFHexString.fromText(WHITE_LAYER_NAME) }),
-        ),
-      }
-    : undefined;
   // The guides' layer is listed but off in the default configuration: viewers can show it, and a
   // PDF/X RIP (which prints the default configuration) leaves it out. The artwork's layers are on.
   const hasGuides = pages.some((page) => page.guides.length > 0);
@@ -231,24 +156,20 @@ export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
     pathToPdf(path, heightMm).map(({ op: name, args }) => op(pathOperators[name], args.map(num)));
 
   for (const printPage of pages) {
-    const { bands, vector, heightMm, cutPath, guides, cut = true } = printPage;
+    const { bands, vector, heightMm, guides } = printPage;
     if (bands.length === 0 && !vector) throw new Error("A print page needs its raster");
-    const { page, layers } = await addPrintPage(pdf, lib, srgb, printPage, white);
+    const { page, layers } = await addPrintPage(pdf, lib, srgb, printPage);
     artLayers.push(...layers);
 
-    // `/Resources /ColorSpace`, `/ExtGState` and `/Properties` are not created on demand by pdf-lib.
-    const resources = (key: string) => resourceDict(pdf, lib, page, key);
-    resources("ColorSpace").set(PDFName.of(CUT_COLOR_NAME), cutColorSpace);
-    resources("ExtGState").set(PDFName.of(CUT_GRAPHICS_STATE), cutGraphicsState);
-
     if (guidesLayer && guides.length > 0) {
-      resources("Properties").set(PDFName.of(GUIDES_TAG), guidesLayer);
+      // `/Resources /Properties` is not created on demand by pdf-lib.
+      resourceDict(pdf, lib, page, "Properties").set(PDFName.of(GUIDES_TAG), guidesLayer);
       page.pushOperators(
         op(names.BeginMarkedContentSequence, [PDFName.of("OC"), PDFName.of(GUIDES_TAG)]),
         op(names.PushGraphicsState),
-        op(names.StrokingColorCmyk, GUIDE_CMYK.map(num)),
         op(names.SetLineWidth, [num(GUIDE_LINE_PT)]),
         ...guides.flatMap(({ kind, path }) => [
+          op(names.StrokingColorCmyk, GUIDE_CMYK[kind].map(num)),
           op(names.SetLineDashPattern, [context.obj(GUIDE_DASH[kind]), num(0)]),
           ...pathOps(path, heightMm),
           op(names.StrokePath),
@@ -257,24 +178,8 @@ export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
         op(names.EndMarkedContent),
       );
     }
-
-    if (!cut) continue;
-    page.pushOperators(
-      op(names.PushGraphicsState),
-      op(names.SetGraphicsStateParams, [PDFName.of(CUT_GRAPHICS_STATE)]),
-      op(names.StrokingColorspace, [PDFName.of(CUT_COLOR_NAME)]),
-      op(names.StrokingColorN, [num(1)]),
-      op(names.SetLineWidth, [num(CUT_LINE_PT)]),
-      ...pathOps(cutPath, heightMm),
-      op(names.StrokePath),
-      op(names.PopGraphicsState),
-    );
   }
-  const layers = [
-    ...(white ? [white.layer] : []),
-    ...artLayers,
-    ...(guidesLayer ? [guidesLayer] : []),
-  ];
+  const layers = [...artLayers, ...(guidesLayer ? [guidesLayer] : [])];
   if (layers.length > 0) {
     pdf.catalog.set(
       PDFName.of("OCProperties"),
@@ -290,20 +195,6 @@ export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
   }
   return asPdf16(await pdf.save(SAVE_OPTIONS));
 }
-
-/**
- * The guides of a surface that go on the print file's guide layer: not the bleed, and not the trim
- * where it is the cut line; on a piece that is not die-cut (`cut: false`) the trim is an `edge` guide.
- */
-export const printGuides = (
-  guides: Guide[],
-  { cut = true }: { cut?: boolean } = {},
-): PrintGuide[] =>
-  guides.flatMap(({ kind, path }): PrintGuide[] => {
-    if (kind === "bleed") return [];
-    if (kind === "trim") return cut ? [] : [{ kind: "edge", path }];
-    return [{ kind, path }];
-  });
 
 /**
  * A sheet of `pngs`, one page each, `widthMm × heightMm` (A4 portrait by default), every picture over

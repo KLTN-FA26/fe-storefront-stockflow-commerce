@@ -10,7 +10,7 @@ import { FALLBACK_FONT_FAMILY, fontCss } from "../../render/fonts";
 export type BriefStyle = {
   ink: string;
   family?: string;
-  guides: { trim: string; safe: string; seam: string; crease: string };
+  guides: { product: string; area: string };
 };
 
 /** A 2D context, with dashes where the context has them (a recording fake may not). */

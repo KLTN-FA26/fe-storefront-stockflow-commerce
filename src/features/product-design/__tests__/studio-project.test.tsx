@@ -343,7 +343,7 @@ describe("placing a saved text style", () => {
     expect(text!.placement.scale).toBeLessThan(1);
     const surface = services.surfaces.byCode.BODY!;
     const outline = elementOutline(text!, surface, services.sizer(text!));
-    expect(outline.every((point) => surface.contains(point, "safe"))).toBe(true);
+    expect(outline.every((point) => surface.contains(point))).toBe(true);
     expect(safeBox(surface).width).toBeGreaterThan(0);
   });
 

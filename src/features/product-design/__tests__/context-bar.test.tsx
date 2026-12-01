@@ -210,7 +210,7 @@ describe("an image", () => {
     await user.click(screen.getByRole("button", { name: "Lật dọc" }));
     expect(imageOf(h).flipY).toBe(true);
 
-    expect(screen.getByRole("button", { name: "Vừa vùng an toàn" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Vừa vùng in" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Thay ảnh" })).toBeEnabled();
     await user.click(screen.getByRole("switch", { name: "Uốn theo thân ly" }));
     expect(imageOf(h).wrap).toBe(true);
@@ -221,7 +221,7 @@ describe("an image", () => {
     const h = renderBar([imageEl("i", { widthMm: 900, heightMm: 600 })], { template: bagM });
     const surface = createSurfaces(bagM).byCode[h.code]!;
     const expected = fitPlacement(imageOf(h), surface);
-    await user.click(screen.getByRole("button", { name: "Vừa vùng an toàn" }));
+    await user.click(screen.getByRole("button", { name: "Vừa vùng in" }));
     expect(imageOf(h).placement).toEqual(expected);
   });
 
@@ -251,7 +251,7 @@ describe("an image", () => {
 
   it("keeps a locked image as it is", () => {
     renderBar([imageEl("i", { locked: true })]);
-    for (const name of ["Lật ngang", "Lật dọc", "Vừa vùng an toàn", "Thay ảnh", "Xoá"]) {
+    for (const name of ["Lật ngang", "Lật dọc", "Vừa vùng in", "Thay ảnh", "Xoá"]) {
       expect(screen.getByRole("button", { name }), name).toBeDisabled();
     }
     expect(screen.getByRole("switch", { name: "Uốn theo thân ly" })).toBeDisabled();

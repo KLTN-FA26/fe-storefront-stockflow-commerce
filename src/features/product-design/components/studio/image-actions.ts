@@ -42,11 +42,11 @@ function newImageSize(asset: DesignAsset, safe: SafeBox) {
 type Services = Pick<StudioServices, "editor" | "surfaces" | "announce">;
 
 /**
- * Adds the stored image to the active surface, centred on its safe area and selected, as one undo
+ * Adds the stored image to the active surface, centred on its print area and selected, as one undo
  * step, and hands the pointer back to the select tool (only it moves and resizes). `false` when
  * nothing was added: the design is read-only or the surface already holds the most it may. With
  * `at` (a point of the surface, `u` and `v`) it is centred there instead, pulled in as far as its
- * whole outline needs to stay inside the safe area.
+ * whole outline needs to stay inside the print area.
  */
 export function placeImage(
   { editor, surfaces, announce }: Services,
@@ -75,7 +75,7 @@ export function placeImage(
     flipY: false,
     ...bendOnSurface(surface),
   };
-  // Then shrunk, ratio and all, until its whole outline is inside the safe area: a tall frame on
+  // Then shrunk, ratio and all, until its whole outline is inside the print area: a tall frame on
   // the cup would poke its top corners past the outer arc. The placement scale stays 1, so the DPI
   // reading is the frame's own.
   const shrink = largestScaleInSafe(sized, frameOf(sized), surface, SCALE_RANGE.min, 1);

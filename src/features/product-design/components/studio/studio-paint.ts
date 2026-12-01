@@ -31,11 +31,8 @@ const NO_CONTENT: SurfaceContent = { background: { kind: "none" }, elements: [] 
  * the bleed into the stage instead of hiding it). A canvas cannot read CSS custom properties.
  */
 const CHROME_TOKENS: Record<keyof ChromeColors, { token: string; alpha?: number }> = {
-  guide: { token: "--accent" },
-  safe: { token: "--positive" },
-  bleed: { token: "--danger" },
-  seam: { token: "--warning" },
-  crease: { token: "--ink-tertiary" },
+  product: { token: "--ink-tertiary" },
+  area: { token: "--danger" },
   shade: { token: "--bg-subtle", alpha: 0.72 },
   placeholder: { token: "--bg-muted" },
 };
@@ -57,11 +54,8 @@ export function readChromeColors(): ChromeColors {
     return alpha === undefined || value === "" ? value : withAlpha(value, alpha);
   };
   return {
-    guide: read(CHROME_TOKENS.guide),
-    safe: read(CHROME_TOKENS.safe),
-    bleed: read(CHROME_TOKENS.bleed),
-    seam: read(CHROME_TOKENS.seam),
-    crease: read(CHROME_TOKENS.crease),
+    product: read(CHROME_TOKENS.product),
+    area: read(CHROME_TOKENS.area),
     shade: read(CHROME_TOKENS.shade),
     placeholder: read(CHROME_TOKENS.placeholder),
   };
