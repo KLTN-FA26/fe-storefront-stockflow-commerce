@@ -22,7 +22,6 @@ import type {
   textStyleSchema,
 } from "./library-schemas";
 import type {
-  designQuoteRequestDtoSchema,
   projectQuoteFormSchema,
   projectQuoteRequestDtoSchema,
   projectQuoteRequestInputSchema,
@@ -106,18 +105,25 @@ export type PreflightFailureInput = Versioned & { issues: PreflightIssue[] };
 export type SubmissionFile = { name: string; type: string; bytes: Uint8Array };
 export type SubmissionFiles = Record<DesignFileRole, SubmissionFile>;
 export type QuoteRequestStatus = z.infer<typeof quoteRequestStatusSchema>;
-/** A design's quote request and the design as it is now (plan WF-02 §A.3). */
-export type DesignQuoteRequest = z.infer<typeof designQuoteRequestDtoSchema>;
-/** A project's quote request: one line per approved design, one delivery date. */
+/** A project's quote request: one line per design, one delivery date, its `version`. */
 export type ProjectQuoteRequest = z.infer<typeof projectQuoteRequestDtoSchema>;
+export type ProjectQuoteRequestLine = ProjectQuoteRequest["lines"][number];
 export type QuoteRequestInput = z.infer<typeof quoteRequestInputSchema>;
 export type ProjectQuoteRequestInput = z.infer<typeof projectQuoteRequestInputSchema>;
+/**
+ * The customer's edit of the open request (drop a line, change cartons or the date): every line
+ * kept, and the `requestId` and `version` of the request as last read (BE PR #560).
+ */
+export type ProjectQuoteEditInput = ProjectQuoteRequestInput & {
+  requestId: string;
+  version: number;
+};
 /** What the quote fields hold while typed: text, turned into `QuoteRequestInput` on submit. */
 export type QuoteRequestFormValues = z.input<typeof quoteRequestFormSchema>;
 export type ProjectQuoteFormValues = z.input<typeof projectQuoteFormSchema>;
 /**
- * The answer to an ask: 201 opened a new request (`created`), 200 changed the one still open —
- * one open request per design or project (A-1, A-6).
+ * The answer to an ask: 201 opened a new request (`created`), 200 changed the one still open (or
+ * found it already asking exactly that) — one open request per project.
  */
 export type QuoteRequestOutcome<T> = { request: T; created: boolean };
 

@@ -31,6 +31,7 @@ interface Message {
     state: string;
     payload: Record<string, unknown>;
     customerActions: string[];
+    staffActions: string[];
   };
 }
 interface Page {
@@ -216,36 +217,66 @@ describe("C10 card actions", () => {
 });
 
 describe("document events (B.6 routing)", () => {
-  it("posts a design quote request card once, then refreshes the same card", () => {
-    const { chat } = store();
-    const payload = {
-      scope: "DESIGN",
-      requestId: "r-1",
-      designId: "d-1",
-      designName: "Hộp giấy logo đỏ",
-      designStatus: "PENDING_REVIEW",
-      customerSku: null,
-      requestStatus: "OPEN",
-      cartons: 30,
-    };
-    chat.onEvent({ type: "DESIGN_QUOTE_REQUESTED", created: true, payload });
-    chat.onEvent({
-      type: "DESIGN_QUOTE_REQUESTED",
-      created: false,
-      payload: { ...payload, designStatus: "APPROVED", customerSku: "HOP-DO" },
-    });
-    const all = data<{ items: Row[] }>(chat.list({ size: 100 })).items;
-    const cards = all.flatMap((row) =>
+  const cardsOf = (chat: ReturnType<typeof store>["chat"], requestId: string) =>
+    data<{ items: Row[] }>(chat.list({ size: 100 })).items.flatMap((row) =>
       data<Page>(chat.messages(row.id, { limit: 100 })).items.filter(
-        (m) => m.card?.kind === "QUOTE_REQUEST" && m.card.payload.requestId === "r-1",
+        (m) => m.card?.kind === "QUOTE_REQUEST" && m.card.payload.requestId === requestId,
       ),
     );
+
+  it("posts a project quote request card once, then refreshes the same card", () => {
+    const { chat } = store();
+    const line = { designId: "d-1", designName: "Hộp giấy logo đỏ", cartons: 30 };
+    const payload = {
+      scope: "PROJECT",
+      requestId: "r-1",
+      projectId: "p-1",
+      projectName: "Bộ hộp tiệm bánh",
+      status: "OPEN",
+      lines: [{ ...line, designStatus: "PENDING_REVIEW" }],
+    };
+    chat.onEvent({ type: "PROJECT_QUOTE_REQUESTED", created: true, payload });
+    chat.onEvent({
+      type: "PROJECT_QUOTE_REQUESTED",
+      created: false,
+      payload: {
+        ...payload,
+        lines: [{ ...line, designStatus: "APPROVED", customerSku: "HOP-DO" }],
+      },
+    });
+    const cards = cardsOf(chat, "r-1");
     expect(cards).toHaveLength(1);
     expect(cards[0]?.card?.payload).toMatchObject({
-      designStatus: "APPROVED",
-      customerSku: "HOP-DO",
+      lines: [{ designStatus: "APPROVED", customerSku: "HOP-DO" }],
     });
     // Quotable now: Sales get CREATE_QUOTE; the customer still has nothing.
+    expect(cards[0]?.card?.staffActions).toEqual(["CREATE_QUOTE"]);
     expect(cards[0]?.card?.customerActions).toEqual([]);
+  });
+
+  it("never offers CREATE_QUOTE on an old single-design card, even one left open (BE PR #560)", () => {
+    const { chat } = store();
+    chat.postAs(MOCK_CHAT_IDS.quoteThread, {
+      kind: "CARD",
+      visibility: "CUSTOMER",
+      senderType: "SYSTEM",
+      card: {
+        kind: "QUOTE_REQUEST",
+        state: "OPEN",
+        payload: {
+          scope: "DESIGN",
+          requestId: "r-old",
+          designId: "d-1",
+          designName: "Ly giấy",
+          designStatus: "APPROVED",
+          customerSku: "LY-1",
+          requestStatus: "OPEN",
+        },
+      },
+    });
+    const [card] = cardsOf(chat, "r-old");
+    expect(card?.card?.state).toBe("OPEN");
+    expect(card?.card?.staffActions).toEqual([]);
+    expect(card?.card?.customerActions).toEqual([]);
   });
 });

@@ -22,13 +22,23 @@ type Props = {
   quoteRequest: ProjectQuoteRequest | null;
   /** The customer may ask for a project quote here (permission, project open). */
   mayAskQuote: boolean;
+  /** The project's requests are not read (yet): an ask could not tell a new request from the open one. */
+  askDisabled?: boolean;
   onAskQuote: () => void;
 };
 
 const ACTION = "min-h-11 rounded-[var(--r-md)] px-4";
 
 /** What the current step asks of the customer: one sentence and at most one primary action. */
-function CurrentStep({ stage, designs, createGate, quoteRequest, mayAskQuote, onAskQuote }: Props) {
+function CurrentStep({
+  stage,
+  designs,
+  createGate,
+  quoteRequest,
+  mayAskQuote,
+  askDisabled = false,
+  onAskQuote,
+}: Props) {
   if (stage === "design") {
     const drafts = designs.filter((design) => design.status === "DRAFT").length;
     if (drafts >= MIN_SET_SIZE) {
@@ -70,9 +80,13 @@ function CurrentStep({ stage, designs, createGate, quoteRequest, mayAskQuote, on
     );
   }
   if (quoteRequest?.status === "OPEN") {
+    // Sales quote the request once every line is approved (`approvedCount == lineCount`).
+    const waiting = quoteRequest.lineCount - quoteRequest.approvedCount;
     return (
       <p className="text-ink-secondary text-sm">
-        Đã gửi yêu cầu báo giá. Sale sẽ lập báo giá cho cả bộ và gửi cho bạn.
+        {waiting > 0
+          ? `Đã gửi yêu cầu báo giá, đã duyệt ${formatNumber(quoteRequest.approvedCount)}/${formatNumber(quoteRequest.lineCount)} bản. Sale sẽ lập báo giá khi ${formatNumber(waiting)} bản còn lại được duyệt.`
+          : "Đã gửi yêu cầu báo giá. Sale sẽ lập báo giá cho cả bộ và gửi cho bạn."}
       </p>
     );
   }
@@ -86,7 +100,7 @@ function CurrentStep({ stage, designs, createGate, quoteRequest, mayAskQuote, on
           : "Chat với Sale để nhận báo giá cho các bản đã duyệt."}
       </p>
       {mayAskQuote ? (
-        <Button type="button" className={ACTION} onClick={onAskQuote}>
+        <Button type="button" className={ACTION} disabled={askDisabled} onClick={onAskQuote}>
           Yêu cầu báo giá cả dự án
         </Button>
       ) : null}

@@ -40,6 +40,10 @@ function QuoteDrawnUp({ quoteNumber }: { quoteNumber: string | null | undefined 
 const cartonsText = (cartons: number | null | undefined) =>
   cartons ? `${formatNumber(cartons)} thùng` : "—";
 
+/**
+ * A card of a single design's request, from before only a project asked a quote (BE PR #560): the
+ * BE closed those requests, so the card only tells what was asked, with no promise of a quote.
+ */
 export function DesignQuoteRequestCard({ payload }: { payload: DesignQuoteRequestPayload }) {
   const returned = Boolean(payload.returnReason);
   const design = designStatusMeta(payload.designStatus, returned);
@@ -73,9 +77,6 @@ export function DesignQuoteRequestCard({ payload }: { payload: DesignQuoteReques
           <span className="font-semibold">Lý do trả lại: </span>
           {payload.returnReason}
         </p>
-      ) : null}
-      {payload.designStatus === "PENDING_REVIEW" ? (
-        <p className="text-ink-secondary">Sale sẽ lập báo giá ngay khi bản thiết kế được duyệt.</p>
       ) : null}
       {payload.quoteId ? <QuoteDrawnUp quoteNumber={payload.quoteNumber} /> : null}
     </CardFrame>

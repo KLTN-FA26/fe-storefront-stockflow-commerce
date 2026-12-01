@@ -19,7 +19,7 @@ import {
 } from "../errors";
 import { isReturned } from "../lifecycle";
 import { useDeleteDesign } from "../mutations";
-import { openQuoteRequest, useDesignQuoteRequests } from "../quote-request-queries";
+import { openQuoteRequest, useProjectQuoteRequests } from "../quote-request-queries";
 import type { Design } from "../types";
 
 /**
@@ -43,10 +43,11 @@ export function DeleteDesignDialog({
   onClose: () => void;
 }) {
   const remove = useDeleteDesign();
-  // A returned draft keeps the quote request it was sent with (BE B40); deleting it closes that
-  // request (BE `archive` → `closeOpen`). A plain draft has none, so it reads none.
-  const requests = useDesignQuoteRequests(design?.id ?? "", !!design && isReturned(design));
+  // A returned draft may be a line of its project's open quote request (BE B40); deleting it leaves
+  // the request, which closes when no line is left. A plain draft was never asked, so it reads none.
+  const requests = useProjectQuoteRequests(design && isReturned(design) ? design.projectId : null);
   const openRequest = openQuoteRequest(requests.data);
+  const asked = !!design && !!openRequest?.lines.some((line) => line.designId === design.id);
   const stale = isStale(remove.error);
   const close = () => {
     remove.reset();
@@ -63,8 +64,12 @@ export function DeleteDesignDialog({
             {design ? `“${design.name}” sẽ bị xoá và không khôi phục được.` : null}
           </DialogDescription>
         </DialogHeader>
-        {openRequest ? (
-          <Alert tone="warning">Xoá nháp sẽ đóng yêu cầu báo giá đang mở.</Alert>
+        {asked ? (
+          <Alert tone="warning">
+            {openRequest?.lineCount === 1
+              ? "Xoá nháp sẽ bỏ bản này khỏi yêu cầu báo giá của dự án. Yêu cầu chỉ có bản này nên sẽ đóng."
+              : "Xoá nháp sẽ bỏ bản này khỏi yêu cầu báo giá đang mở của dự án."}
+          </Alert>
         ) : null}
         {remove.error ? <Alert tone="danger">{describeDesignError(remove.error)}</Alert> : null}
         <DialogFooter className="gap-2">

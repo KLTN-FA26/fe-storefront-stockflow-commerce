@@ -33,7 +33,7 @@ export type DesignEventType =
   | "ARCHIVED"
   | "ADDED_TO_PROJECT"
   | "REMOVED_FROM_PROJECT"
-  /** A quote asked on the design, on its own or with its submission (BE `QUOTE_REQUESTED`). */
+  /** The design asked in its project's quote request (BE `QUOTE_REQUESTED`). */
   | "QUOTE_REQUESTED";
 
 /** docs 12 §5.4 (part E spec §2). */
@@ -251,33 +251,26 @@ export type ArtifactUploadRow = { designId: string; key: string; file: FileRow }
 export type QuoteRequestStatus = "OPEN" | "CLOSED";
 
 /**
- * A quote request on one design (BE `design_quote_request`, docs 12 §4.8): at most one OPEN per
- * design; asked again while open, its cartons and date change. The design's name, status, SKU and
- * return reason are read from the design when it is answered: the request shows the design as it
- * is now (16 BR-11).
+ * A project's quote request (docs 12 §4.11; the only kind since BE PR #560): one OPEN per project.
+ * The designs' names, statuses, SKUs and return reasons are read from the designs when it is
+ * answered: the request shows them as they are now (16 BR-11).
  */
-export type QuoteRequestRow = {
-  id: string;
-  designId: string;
-  cartons: number;
-  /** `yyyy-MM-dd`; null when none was asked. */
-  desiredDeliveryDate: string | null;
-  status: QuoteRequestStatus;
-  requestedAt: string;
-  closedAt: string | null;
-  /** Null while OPEN, and when it closed because its draft was deleted. */
-  closedBy: string | null;
-};
-
-/** A quote request over approved designs of a project (docs 12 §4.11): one OPEN per project. */
 export type ProjectQuoteRequestRow = {
   id: string;
   projectId: string;
+  /** `yyyy-MM-dd`; null when none was asked. */
   desiredDeliveryDate: string | null;
   status: QuoteRequestStatus;
+  /** Moves with every change of the request or of its lines; a new request starts at 0. */
+  version: number;
   requestedAt: string;
   closedAt: string | null;
   closedBy: string | null;
+  /**
+   * How it closed: `QUOTED` (Sales drew the quote), `CLOSED_BY_STAFF`, or null (open, or emptied
+   * by the customer or by deleted drafts).
+   */
+  closedOutcome: "QUOTED" | "CLOSED_BY_STAFF" | null;
   /** In the order asked; the answer sorts them by design id, as the BE does. */
   lines: Array<{ designId: string; cartons: number }>;
 };
@@ -298,9 +291,7 @@ export type DesignMockState = {
   submissionUploads: SubmissionUploadRow[];
   /** Designs whose next approval fails (the reviewer simulation, Q5); each failure clears its entry. */
   failNextApproval: string[];
-  /** Quote requests on designs (A-1, A-2), oldest first. */
-  quoteRequests: QuoteRequestRow[];
-  /** Quote requests on projects (A-6), oldest first. */
+  /** Quote requests on projects, oldest first. */
   projectQuoteRequests: ProjectQuoteRequestRow[];
   seq: { design: number; project: number };
 };

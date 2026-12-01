@@ -18,7 +18,7 @@ export const PERM = {
   designsUpdate: "design-designs:UPDATE",
   /** Technical review of a design (staff). */
   designsApprove: "design-designs:APPROVE",
-  /** Ask Sales for a quote on an approved design or a project (BE design-quote-requests). */
+  /** Ask Sales for a quote on a project's designs (BE design-quote-requests; the code is kept). */
   designQuoteRequest: "design-quote-requests:CREATE",
   /** The quotes Sales sent: GET /quotes, /quotes/{id}, the PDF. */
   quotesRead: "sales-quotes:READ",

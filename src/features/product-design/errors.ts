@@ -45,7 +45,9 @@ const BE_MESSAGE_BY_CODE: Record<string, string> = {
   // The rest of what the design endpoints can answer (SF5 sweep of the BE's `ErrorCode`).
   PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm này.",
   MALFORMED_REQUEST: "Không đọc được nội dung thiết kế. Hãy tải lại trang rồi thử lại.",
-  DESIGN_NOT_APPROVED: "Chỉ bản đã được duyệt mới gửi yêu cầu báo giá được.",
+  // A quote request's line names a draft never sent for review (BE PR #560: pending, returned and
+  // approved designs may be asked).
+  DESIGN_NOT_APPROVED: "Bản nháp chưa gửi duyệt nên chưa thêm vào yêu cầu báo giá được.",
   IDEMPOTENT_REQUEST_IN_PROGRESS:
     "Yêu cầu trước vẫn đang được xử lý. Vui lòng đợi vài giây rồi thử lại.",
   STORAGE_ERROR: "Chưa lưu được tệp lúc này. Vui lòng thử lại sau ít phút.",

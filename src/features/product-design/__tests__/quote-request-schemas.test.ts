@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/error";
 
 import { projectQuoteFieldErrorsOf, quoteFieldErrorsOf } from "../quote-request-errors";
-import { mayHaveQuoteRequest, vnDateOf, vnToday } from "../quote-request-rules";
+import { mayJoinProjectQuote, vnDateOf, vnToday, wouldHoldQuote } from "../quote-request-rules";
 import {
-  designQuoteRequestDtoSchema,
   projectQuoteFormSchema,
+  projectQuoteRequestDtoSchema,
   projectQuoteRequestInputSchema,
   quoteRequestFormSchema,
   quoteRequestInputSchema,
@@ -131,36 +131,61 @@ describe("project requests", () => {
 });
 
 describe("the BE's answer", () => {
-  it("parses a request with its nulls left out", () => {
-    const parsed = designQuoteRequestDtoSchema.parse({
-      id: "7d51f000-0000-4000-8000-0000000000a1",
-      designId: D1,
-      designName: "Ly",
-      designStatus: "PENDING_REVIEW",
-      customerId: D2,
-      sku: "CUP-12",
-      cartons: 120,
-      status: "OPEN",
-      requestedBy: D2,
-      requestedAt: "2026-11-18T03:04:05Z",
-    });
-    expect(parsed).toMatchObject({ cartons: 120, status: "OPEN" });
-    expect(parsed.customerSku).toBeUndefined();
+  const answer = {
+    id: "7d51f000-0000-4000-8000-0000000000a1",
+    projectId: D2,
+    projectName: "Bộ ly",
+    customerId: D2,
+    status: "OPEN",
+    version: 3,
+    approvedCount: 1,
+    lineCount: 2,
+    requestedBy: D2,
+    requestedAt: "2026-11-18T03:04:05Z",
+    lines: [
+      {
+        designId: D1,
+        designName: "Ly",
+        designStatus: "APPROVED",
+        customerSku: "LY-1",
+        cartons: 120,
+      },
+      {
+        designId: D2,
+        designName: "Túi",
+        designStatus: "DRAFT",
+        returnReason: "Logo bị mờ",
+        cartons: 5,
+      },
+    ],
+  };
+
+  it("parses a project request with its version, its counts and a line's return reason", () => {
+    const parsed = projectQuoteRequestDtoSchema.parse(answer);
+    expect(parsed).toMatchObject({ version: 3, approvedCount: 1, lineCount: 2, status: "OPEN" });
+    expect(parsed.lines[1]).toMatchObject({ designStatus: "DRAFT", returnReason: "Logo bị mờ" });
+    // The BE leaves a null out.
     expect(parsed.desiredDeliveryDate).toBeUndefined();
+    expect(parsed.lines[0]?.returnReason).toBeUndefined();
+  });
+
+  it("refuses an answer without the version an edit must send back (BE PR #560)", () => {
+    const { version: _version, ...older } = answer;
+    expect(projectQuoteRequestDtoSchema.safeParse(older).success).toBe(false);
   });
 });
 
 describe("field errors of a refusal", () => {
-  it("names the fields of A-1 and, under `quoteRequest.`, of a submission", () => {
+  it("names a design's ask by its one line, `lines[0]`", () => {
     const refusal = (field: string) =>
       new ApiError(400, "VALIDATION_FAILED", "Dữ liệu không hợp lệ.", [
         { field, message: "Sai", code: "Min" },
       ]);
-    expect(quoteFieldErrorsOf(refusal("cartons"))).toEqual({ cartons: "Sai" });
-    expect(
-      quoteFieldErrorsOf(refusal("quoteRequest.desiredDeliveryDate"), "quoteRequest."),
-    ).toEqual({ desiredDeliveryDate: "Sai" });
-    expect(quoteFieldErrorsOf(refusal("quoteRequest.cartons"))).toBeNull();
+    expect(quoteFieldErrorsOf(refusal("lines[0].cartons"))).toEqual({ cartons: "Sai" });
+    expect(quoteFieldErrorsOf(refusal("desiredDeliveryDate"))).toEqual({
+      desiredDeliveryDate: "Sai",
+    });
+    expect(quoteFieldErrorsOf(refusal("cartons"))).toBeNull();
     expect(quoteFieldErrorsOf(new Error("x"))).toBeNull();
   });
 
@@ -175,12 +200,32 @@ describe("field errors of a refusal", () => {
   });
 });
 
-describe("which designs can carry a request", () => {
-  it("an approved one, one waiting for review, a returned draft; never a plain draft", () => {
-    const returned = { reason: "Sửa", returnedAt: "2026-11-17T00:00:00Z" };
-    expect(mayHaveQuoteRequest({ status: "APPROVED", lastReturn: null })).toBe(true);
-    expect(mayHaveQuoteRequest({ status: "PENDING_REVIEW", lastReturn: null })).toBe(true);
-    expect(mayHaveQuoteRequest({ status: "DRAFT", lastReturn: returned })).toBe(true);
-    expect(mayHaveQuoteRequest({ status: "DRAFT", lastReturn: null })).toBe(false);
+describe("which designs can join a project's request (BR-25, BE PR #560)", () => {
+  const returned = { reason: "Sửa", returnedAt: "2026-11-17T00:00:00Z" };
+
+  it("in an open project: an approved one, one waiting for review, a returned draft; never a plain draft", () => {
+    expect(mayJoinProjectQuote({ status: "APPROVED", lastReturn: null }, "ACTIVE")).toBe(true);
+    expect(mayJoinProjectQuote({ status: "PENDING_REVIEW", lastReturn: null }, "ACTIVE")).toBe(
+      true,
+    );
+    expect(mayJoinProjectQuote({ status: "DRAFT", lastReturn: returned }, "ACTIVE")).toBe(true);
+    expect(mayJoinProjectQuote({ status: "DRAFT", lastReturn: null }, "ACTIVE")).toBe(false);
+  });
+
+  it("in a closed project: approved designs only", () => {
+    expect(mayJoinProjectQuote({ status: "APPROVED", lastReturn: null }, "ARCHIVED")).toBe(true);
+    expect(mayJoinProjectQuote({ status: "PENDING_REVIEW", lastReturn: null }, "ARCHIVED")).toBe(
+      false,
+    );
+    expect(mayJoinProjectQuote({ status: "DRAFT", lastReturn: returned }, "ARCHIVED")).toBe(false);
+  });
+
+  it("warns only when a design not yet approved would hold a request ready to quote", () => {
+    const ready = { approvedCount: 2, lineCount: 2 };
+    expect(wouldHoldQuote(ready, { status: "PENDING_REVIEW" })).toBe(true);
+    expect(wouldHoldQuote(ready, { status: "DRAFT" })).toBe(true);
+    expect(wouldHoldQuote(ready, { status: "APPROVED" })).toBe(false);
+    expect(wouldHoldQuote({ approvedCount: 1, lineCount: 2 }, { status: "DRAFT" })).toBe(false);
+    expect(wouldHoldQuote(null, { status: "DRAFT" })).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ import { formatDate, formatNumber } from "@/lib/format";
 
 import { MAX_QUOTE_CARTONS, vnToday } from "../quote-request-rules";
 import type {
-  DesignQuoteRequest,
+  ProjectQuoteRequest,
   QuoteRequestFormValues,
   QuoteRequestInput,
   QuoteRequestStatus,
@@ -40,7 +40,7 @@ const DRAFTING_META = { label: "Sale đang soạn báo giá", tone: "info" } as 
 
 /** What a request's closing says about it (R5-5): the fields the BE may not send yet. */
 type ClosedOutcome = Pick<
-  DesignQuoteRequest,
+  ProjectQuoteRequest,
   "status" | "closedOutcome" | "quoteId" | "quoteNumber"
 >;
 
@@ -75,23 +75,9 @@ export function QuoteRequestStatusBadge({ request }: { request: ClosedOutcome })
  * "QT-… → Xem báo giá" beside the "Đã có báo giá" badge of a request Sales answered (SF-UX-10): a
  * closed request read alone looks refused. Nothing when the BE does not name the quote.
  */
-export function AnsweringQuoteLink({
-  request,
-  link = true,
-}: {
-  request: ClosedOutcome;
-  /** False where the page already has a "Xem báo giá" button (the design card's primary action): only the number is shown. */
-  link?: boolean;
-}) {
+export function AnsweringQuoteLink({ request }: { request: ClosedOutcome }) {
   const quote = answeringQuote(request);
   if (!quote) return null;
-  if (!link) {
-    return quote.number ? (
-      <p className="text-ink-secondary text-sm">
-        Báo giá <span className="text-ink-primary font-mono">{quote.number}</span>
-      </p>
-    ) : null;
-  }
   return (
     <p className="text-ink-secondary flex flex-wrap items-center gap-x-2 text-sm">
       {quote.number ? <span className="text-ink-primary font-mono">{quote.number}</span> : null}
@@ -112,6 +98,18 @@ export const cartonsLabel = (cartons: number) => `${formatNumber(cartons)} thùn
 /** A `yyyy-MM-dd` as the customer reads it (Asia/Ho_Chi_Minh); "Chưa chọn" without one. */
 export const desiredDateLabel = (date: string | null | undefined) =>
   date ? formatDate(date) : "Chưa chọn";
+
+/** The date field of an add: it is the project request's one date, shared by every design. */
+export const SHARED_DATE_LABEL = "Ngày giao mong muốn chung của dự án (không bắt buộc)";
+
+/**
+ * Under the date of an add (`quote-request-lines`): a date left blank keeps the open request's, so
+ * the field starts blank and says which date is kept. Blank with no request: there is no date.
+ */
+export const sharedDateHint = (kept: string | null | undefined) =>
+  kept
+    ? `Yêu cầu của dự án đang có ngày giao ${formatDate(kept)}. Để trống thì giữ ngày này; chọn ngày khác thì đổi cho cả yêu cầu.`
+    : "Từ hôm nay trở đi, dùng chung cho mọi bản trong yêu cầu. Sale chép ngày này vào báo giá.";
 
 /** The red asterisk of a required field, drawn after the label (the label's text stays what the field is called). */
 export const REQUIRED_MARK = "after:text-danger after:ml-1 after:content-['*']";
@@ -166,6 +164,7 @@ export function QuoteRequestFields({
   disabled = false,
   unitsPerCarton,
   cartons,
+  keptDate,
 }: {
   register: UseFormRegister<QuoteRequestFormValues>;
   /** The date is a dd/MM/yyyy picker (SF-UX-3), a controlled field. */
@@ -177,6 +176,8 @@ export function QuoteRequestFields({
   unitsPerCarton?: number | null | undefined;
   /** The cartons as typed, for the live count of pieces. */
   cartons?: string | undefined;
+  /** The open request's date, kept when the field is left blank. */
+  keptDate?: string | null | undefined;
 }) {
   const cartonsId = `${idPrefix}-cartons`;
   const dateId = `${idPrefix}-date`;
@@ -221,7 +222,7 @@ export function QuoteRequestFields({
         ) : null}
       </div>
       <div className="grid gap-2">
-        <Label htmlFor={dateId}>Ngày giao mong muốn (không bắt buộc)</Label>
+        <Label htmlFor={dateId}>{SHARED_DATE_LABEL}</Label>
         <Controller
           control={control}
           name="desiredDeliveryDate"
@@ -241,7 +242,7 @@ export function QuoteRequestFields({
           )}
         />
         <p id={`${dateId}-hint`} className="text-ink-tertiary text-xs">
-          Từ hôm nay trở đi. Sale chép ngày này vào báo giá.
+          {sharedDateHint(keptDate)}
         </p>
         {dateError ? (
           <p id={`${dateId}-error`} role="alert" className={FIELD_ERROR}>
@@ -255,16 +256,10 @@ export function QuoteRequestFields({
 
 /**
  * The ask went through: a new request ("Đã gửi yêu cầu, Sale sẽ liên hệ qua chat"), or the open one
- * changed ("Đã cập nhật yêu cầu"); "Chat với Sale" opens the conversation about `chat` (the design or the
- * project the request is for), where the BE posts the request's card (16 §4.2).
+ * changed ("Đã cập nhật yêu cầu"); "Chat với Sale" opens the conversation about the project the
+ * request is for, where the BE posts the request's card (16 §4.2).
  */
-export function QuoteRequestSent({
-  updated,
-  chat,
-}: {
-  updated: boolean;
-  chat: { kind: "DESIGN" | "DESIGN_PROJECT"; id: string };
-}) {
+export function QuoteRequestSent({ updated, projectId }: { updated: boolean; projectId: string }) {
   return (
     <div className="grid gap-3">
       <div
@@ -282,7 +277,7 @@ export function QuoteRequestSent({
         </p>
       </div>
       <Button asChild variant="outline" className={cn(ACTION_BUTTON, "justify-self-start")}>
-        <Link href={STORE_ROUTES.chat.about(chat.kind, chat.id)}>
+        <Link href={STORE_ROUTES.chat.about("DESIGN_PROJECT", projectId)}>
           <MessageCircle aria-hidden className="size-4" />
           {CHAT_WITH_SALES}
         </Link>

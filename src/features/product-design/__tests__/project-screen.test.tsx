@@ -154,6 +154,9 @@ describe("ProjectScreen", () => {
       WAIT,
     );
     expect(screen.getAllByRole("button", { name: "Yêu cầu báo giá cả dự án" })).toHaveLength(1);
+    // Enabled once the project's requests are read: until then an ask cannot tell a new request
+    // from the open one.
+    await waitFor(() => expect(ask).toBeEnabled(), WAIT);
     await userEvent.click(ask);
     expect(await screen.findByRole("dialog", undefined, WAIT)).toBeInTheDocument();
   });

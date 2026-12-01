@@ -38,7 +38,6 @@ type LaterCollection =
   | "submissionUploads"
   | "artifactUploads"
   | "failNextApproval"
-  | "quoteRequests"
   | "projectQuoteRequests";
 
 /**
@@ -46,7 +45,11 @@ type LaterCollection =
  * later collections and no `seq.project`; `completed` adds them, empty.
  */
 type StoredState = Omit<DesignMockState, LaterCollection | "seq"> &
-  Partial<Pick<DesignMockState, LaterCollection>> & { seq: { design: number; project?: number } };
+  Partial<Pick<DesignMockState, LaterCollection>> & {
+    seq: { design: number; project?: number };
+    /** The single design's requests, gone with BE PR #560: dropped when read. */
+    quoteRequests?: unknown;
+  };
 
 const hasSeq = (project: unknown) =>
   typeof project === "object" &&
@@ -65,7 +68,6 @@ function isState(rows: Record<string, unknown>): rows is StoredState {
     (rows.submissionUploads === undefined || Array.isArray(rows.submissionUploads)) &&
     (rows.artifactUploads === undefined || Array.isArray(rows.artifactUploads)) &&
     (rows.failNextApproval === undefined || Array.isArray(rows.failNextApproval)) &&
-    (rows.quoteRequests === undefined || Array.isArray(rows.quoteRequests)) &&
     (rows.projectQuoteRequests === undefined || Array.isArray(rows.projectQuoteRequests)) &&
     (projects === undefined || projects.every(hasSeq)) &&
     typeof documents === "object" &&
@@ -76,7 +78,7 @@ function isState(rows: Record<string, unknown>): rows is StoredState {
 }
 
 /** The stored state with the collections of later parts present: empty when it predates them. */
-function completed(stored: StoredState): DesignMockState {
+function completed({ quoteRequests: _gone, ...stored }: StoredState): DesignMockState {
   const projects = stored.projects ?? [];
   const projectSeq = Math.max(stored.seq.project ?? 0, ...projects.map((project) => project.seq));
   return {
@@ -88,8 +90,12 @@ function completed(stored: StoredState): DesignMockState {
     submissionUploads: stored.submissionUploads ?? [],
     artifactUploads: stored.artifactUploads ?? [],
     failNextApproval: stored.failNextApproval ?? [],
-    quoteRequests: stored.quoteRequests ?? [],
-    projectQuoteRequests: stored.projectQuoteRequests ?? [],
+    // A request stored before `version` (BE PR #560) reads as never changed.
+    projectQuoteRequests: (stored.projectQuoteRequests ?? []).map((request) => ({
+      ...request,
+      version: request.version ?? 0,
+      closedOutcome: request.closedOutcome ?? null,
+    })),
     seq: { ...stored.seq, project: projectSeq },
   };
 }

@@ -2,84 +2,85 @@ import { z } from "zod";
 
 import { api } from "@/lib/api/client";
 
-import { designPath, withSignal } from "./api-request";
-import { designQuoteRequestDtoSchema, projectQuoteRequestDtoSchema } from "./quote-request-schemas";
+import { withSignal } from "./api-request";
+import { projectQuoteRequestDtoSchema } from "./quote-request-schemas";
 import type {
-  DesignQuoteRequest,
+  ProjectQuoteEditInput,
   ProjectQuoteRequest,
   ProjectQuoteRequestInput,
-  QuoteRequestInput,
   QuoteRequestOutcome,
 } from "./types";
 
-// A customer's quote requests (plan WF-02 Phụ lục B, area A; BE `DesignQuoteRequestController`,
-// `DesignProjectController`), re-exported by `api.ts`. The card the sales chat shows is posted by
-// the BE after commit (§B.7): nothing here talks to the chat.
+// A customer's quote requests, re-exported by `api.ts`. Only a project asks a quote (owner decision
+// 2026-12-01, BE PR #560): `POST/GET /designs/{id}/quote-requests` are gone. The card the sales chat
+// shows is posted by the BE after commit (§B.7): nothing here talks to the chat.
 
 const projectPath = (id: string, tail = "") => `/design-projects/${encodeURIComponent(id)}${tail}`;
 
 /** 201: a new request; 200: the open one now asks this (the controllers' `asked.created()`). */
 const CREATED = 201;
 
-/** The body of a request: no date is no key (the BE reads a missing date as none). */
-export const quoteRequestBody = (input: QuoteRequestInput) => ({
-  cartons: input.cartons,
+const linesBody = (input: ProjectQuoteRequestInput) => ({
+  lines: input.lines.map((line) => ({ designId: line.designId, cartons: line.cartons })),
   ...(input.desiredDeliveryDate ? { desiredDeliveryDate: input.desiredDeliveryDate } : {}),
 });
 
-/**
- * A-1 `POST /designs/{id}/quote-requests` `{cartons, desiredDeliveryDate?}` — an APPROVED design
- * only (409 `DESIGN_NOT_APPROVED`). Asked again while one is open, that one changes and the answer
- * is 200, not 201.
- */
-export async function requestDesignQuote(
-  designId: string,
-  input: QuoteRequestInput,
-): Promise<QuoteRequestOutcome<DesignQuoteRequest>> {
-  const response = await api.post<unknown>(
-    designPath(designId, "/quote-requests"),
-    quoteRequestBody(input),
-  );
-  return {
-    request: designQuoteRequestDtoSchema.parse(response.data),
-    created: response.status === CREATED,
-  };
-}
-
-/** A-3 `GET /designs/{id}/quote-requests` — every request of the design, newest first, not paged. */
-export async function listDesignQuoteRequests(
-  designId: string,
-  signal?: AbortSignal,
-): Promise<DesignQuoteRequest[]> {
-  const { data } = await api.get<unknown>(
-    designPath(designId, "/quote-requests"),
-    withSignal(signal),
-  );
-  return z.array(designQuoteRequestDtoSchema).parse(data);
-}
-
-/**
- * A-6 `POST /design-projects/{id}/quote-requests` `{lines: [{designId, cartons}], desiredDeliveryDate?}`
- * — 1 to 20 APPROVED designs of the project, one date for all. 200 while a request of the project
- * is open (the same ask changes nothing; another one replaces its lines and date). 409
- * `DESIGN_PROJECT_ARCHIVED` once the project is closed. There is no "submit and ask" for a project
- * (docs 12 §4.11.36).
- */
-export async function requestProjectQuote(
-  projectId: string,
-  input: ProjectQuoteRequestInput,
+async function asked(
+  path: string,
+  body: object,
 ): Promise<QuoteRequestOutcome<ProjectQuoteRequest>> {
-  const response = await api.post<unknown>(projectPath(projectId, "/quote-requests"), {
-    lines: input.lines.map((line) => ({ designId: line.designId, cartons: line.cartons })),
-    ...(input.desiredDeliveryDate ? { desiredDeliveryDate: input.desiredDeliveryDate } : {}),
-  });
+  const response = await api.post<unknown>(path, body);
   return {
     request: projectQuoteRequestDtoSchema.parse(response.data),
     created: response.status === CREATED,
   };
 }
 
-/** A-7 `GET /design-projects/{id}/quote-requests` — the project's requests, newest first (owner only). */
+/**
+ * `POST /design-projects/{id}/quote-request-lines` `{lines: [{designId, cartons}], desiredDeliveryDate?}`
+ * — "Thêm vào yêu cầu báo giá của dự án", on one design or several from the project page. It ADDS:
+ * a design already on the open request takes the cartons sent now, every other line stays, and a
+ * date left out keeps the request's. 201 opens a request, 200 adds to the open one (or it already
+ * asked exactly that). 409 `DESIGN_NOT_APPROVED` / `DESIGN_PROJECT_ARCHIVED` name `details.designIds`.
+ */
+export function addProjectQuoteLines(
+  projectId: string,
+  input: ProjectQuoteRequestInput,
+): Promise<QuoteRequestOutcome<ProjectQuoteRequest>> {
+  return asked(projectPath(projectId, "/quote-request-lines"), linesBody(input));
+}
+
+/**
+ * `POST /design-projects/{id}/quote-requests` `{lines, desiredDeliveryDate?, requestId, version}` —
+ * the customer's edit of the open request: it REPLACES every line (a line left out is dropped) and
+ * the date (left out: none). `requestId` and `version` are always sent together, from the latest
+ * read: 409 `CONFLICT` when the request changed since (another tab, a submission, the add button),
+ * and nothing is written. Adding a design goes through `addProjectQuoteLines`.
+ */
+export function editProjectQuoteRequest(
+  projectId: string,
+  input: ProjectQuoteEditInput,
+): Promise<QuoteRequestOutcome<ProjectQuoteRequest>> {
+  return asked(projectPath(projectId, "/quote-requests"), {
+    ...linesBody(input),
+    requestId: input.requestId,
+    version: input.version,
+  });
+}
+
+/**
+ * "Rút yêu cầu báo giá" (BR-25.3): the same edit with no line, `{lines: [], requestId, version}`,
+ * closes the open request (BE PR #560). Apart from `editProjectQuoteRequest`, whose form wants a
+ * line at least.
+ */
+export function withdrawProjectQuoteRequest(
+  projectId: string,
+  { requestId, version }: { requestId: string; version: number },
+): Promise<QuoteRequestOutcome<ProjectQuoteRequest>> {
+  return asked(projectPath(projectId, "/quote-requests"), { lines: [], requestId, version });
+}
+
+/** `GET /design-projects/{id}/quote-requests` — the project's requests, newest first (owner only). */
 export async function listProjectQuoteRequests(
   projectId: string,
   signal?: AbortSignal,

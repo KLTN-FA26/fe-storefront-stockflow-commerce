@@ -201,16 +201,8 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
 
   /* ── Images ── */
 
-  /* ── Quote requests (WF-02 D1, plan Phụ lục B A-1, A-3; `design-store-quotes.ts`) ── */
-
-  // 201 a new request, 200 the open one asked again: the store's status goes out as it is.
-  const asIs = (data: unknown) => data;
-  route("POST", "/designs/:id/quote-requests", async (s, config) =>
-    viaBe(await s.requestQuote(id(config), bodyOf(config)), asIs),
-  );
-  route("GET", "/designs/:id/quote-requests", async (s, config) =>
-    viaBe(await s.designQuoteRequests(id(config)), asIs),
-  );
+  // No `/designs/{id}/quote-requests`: only a project asks a quote (BE PR #560), so the adapter
+  // answers 404 as the BE does now (`mock-design-projects.ts` has the project's).
 
   // The BE's contract (rows 12-15): refusals of a file are 415 / 413 with a message only.
   const asset = (data: unknown) => data;

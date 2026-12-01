@@ -1,0 +1,177 @@
+"use client";
+
+import { Controller, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
+
+import { DatePicker } from "@/components/shared/DatePicker";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+import { MAX_QUOTE_CARTONS, vnToday, type QuoteRow } from "../quote-request-rules";
+import type { ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
+import { DesignStatusBadge } from "./design-status-badge";
+import {
+  CartonsInPieces,
+  FIELD_ERROR,
+  SHARED_DATE_LABEL,
+  sharedDateHint,
+} from "./quote-request-parts";
+
+// The fields of the project quote dialog: a row (`addRowsOf` / `editRowsOf` in
+// `quote-request-rules.ts`), a check box and its cartons; and the request's one date.
+
+/** One row: the check box with the design's name, its status unless approved, then its cartons. */
+export function QuoteRowItem({
+  row,
+  index,
+  control,
+  register,
+  errors,
+  chosen,
+  cartons,
+  pending,
+  note,
+}: {
+  row: QuoteRow;
+  index: number;
+  control: Control<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>;
+  register: UseFormRegister<ProjectQuoteFormValues>;
+  errors: FieldErrors<ProjectQuoteFormValues>;
+  /** The row as typed now. */
+  chosen: boolean;
+  cartons: string | undefined;
+  pending: boolean;
+  /** Why the row cannot be chosen (the BE refused it), under its name. */
+  note?: string | undefined;
+}) {
+  const rowId = `project-quote-${row.designId}`;
+  const cartonsError = errors.lines?.[index]?.cartons?.message;
+  return (
+    <li className="border-border-default grid gap-2 rounded-[var(--r-md)] border p-3">
+      <div className="flex min-h-11 items-center gap-3">
+        <Controller
+          control={control}
+          name={`lines.${index}.chosen`}
+          render={({ field: check }) => (
+            <Checkbox
+              id={`${rowId}-chosen`}
+              checked={check.value}
+              onCheckedChange={(next) => check.onChange(next === true)}
+              disabled={pending || row.disabled}
+            />
+          )}
+        />
+        <Label htmlFor={`${rowId}-chosen`} className="grid min-w-0 flex-1 cursor-pointer gap-1">
+          <span className="text-ink-primary block truncate">{row.name}</span>
+          {row.detail ? (
+            <span
+              className="text-ink-tertiary block truncate text-xs font-normal"
+              title={row.detail}
+            >
+              {row.detail}
+            </span>
+          ) : null}
+        </Label>
+        {row.status === "APPROVED" ? null : (
+          <DesignStatusBadge status={row.status} returned={row.returned} className="shrink-0" />
+        )}
+      </div>
+      {note ? <p className="text-ink-tertiary text-xs">{note}</p> : null}
+      {row.returnReason ? (
+        <p className="text-ink-secondary text-sm">Lý do trả lại: {row.returnReason}</p>
+      ) : null}
+      {chosen ? (
+        <div className="grid gap-1">
+          <Label htmlFor={`${rowId}-cartons`} className="text-sm">
+            Số thùng mong muốn
+          </Label>
+          <Input
+            id={`${rowId}-cartons`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_QUOTE_CARTONS}
+            step={1}
+            className="min-h-11 tabular-nums"
+            disabled={pending}
+            aria-invalid={cartonsError ? true : undefined}
+            aria-describedby={
+              [
+                row.unitsPerCarton ? `${rowId}-cartons-pieces` : "",
+                cartonsError ? `${rowId}-cartons-error` : "",
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
+            {...register(`lines.${index}.cartons`)}
+          />
+          <CartonsInPieces
+            id={`${rowId}-cartons-pieces`}
+            unitsPerCarton={row.unitsPerCarton}
+            cartons={cartons}
+          />
+          {cartonsError ? (
+            <p id={`${rowId}-cartons-error`} role="alert" className={FIELD_ERROR}>
+              {cartonsError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The request's one delivery date. On an add (`keptDate` given, null when no request is open) it
+ * starts blank and says which date blank keeps; on an edit it holds the request's date.
+ */
+export function ProjectQuoteDateField({
+  control,
+  error,
+  disabled,
+  keptDate,
+}: {
+  control: Control<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>;
+  error: string | undefined;
+  disabled: boolean;
+  keptDate?: string | null | undefined;
+}) {
+  const id = "project-quote-date";
+  const hinted = keptDate !== undefined;
+  const describedBy = [hinted ? `${id}-hint` : "", error ? `${id}-error` : ""]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{SHARED_DATE_LABEL}</Label>
+      <Controller
+        control={control}
+        name="desiredDeliveryDate"
+        render={({ field }) => (
+          <DatePicker
+            id={id}
+            value={field.value ?? ""}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            ref={field.ref}
+            min={vnToday()}
+            clearable
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy || undefined}
+          />
+        )}
+      />
+      {hinted ? (
+        <p id={`${id}-hint`} className="text-ink-tertiary text-xs">
+          {sharedDateHint(keptDate)}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={`${id}-error`} role="alert" className={FIELD_ERROR}>
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

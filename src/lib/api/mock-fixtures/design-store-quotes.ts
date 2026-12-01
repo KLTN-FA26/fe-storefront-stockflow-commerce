@@ -1,20 +1,24 @@
 /**
- * Quote requests on designs and projects, the BE's way (plan WF-02 Phụ lục B area A; BE
- * `QuoteRequestRules`, `DesignQuoteRequestService`, `DesignProjectQuoteRequestService`):
- *  - `cartons` 1 to 1,000,000 (400 `VALIDATION_FAILED` on `cartons`, `quoteRequest.cartons` in a
- *    submission, `lines[i].cartons` in a project request); a desired date, if any, not before today
- *    in Vietnam (`FutureOrPresent`, on `desiredDeliveryDate` / `quoteRequest.desiredDeliveryDate`);
- *  - asked on its own, the design must be APPROVED (409 `DESIGN_NOT_APPROVED`); a draft asks with its
- *    submission (`askOnSubmit`); a project asks over APPROVED designs of its own only, and not once
- *    it is closed (409 `DESIGN_PROJECT_ARCHIVED`);
- *  - one OPEN request per design and per project: asking again changes it and answers 200 (a
- *    project's identical ask changes nothing and tells nobody), a new one answers 201;
- *  - a returned design keeps its open request (it follows the design, B40); a deleted draft closes
- *    it (`closeOpenQuote`, no `closedBy`); a closed project keeps its own open;
- *  - a request shows the design as it is now: its status, `customerSku` only once APPROVED, the
- *    return reason while it is a draft again.
+ * A project's quote requests, the BE's way (docs 12 §4.8, §4.11; BE PR #560 — only a project asks a
+ * quote: `POST/GET /designs/{id}/quote-requests` are gone, so the mock has no route for them and
+ * answers 404):
+ *  - `cartons` 1 to 1,000,000 (400 `VALIDATION_FAILED` on `lines[i].cartons`); a desired date, if
+ *    any, not before today in Vietnam (`FutureOrPresent`, on `desiredDeliveryDate`);
+ *  - a line names a design of the project waiting for review, returned, or approved; a draft never
+ *    sent is 409 `DESIGN_NOT_APPROVED` with `details.designIds`. A closed project asks over approved
+ *    designs only, on every line kept or added: anything else is 409 `DESIGN_PROJECT_ARCHIVED` with
+ *    `details.designIds`;
+ *  - one OPEN request per project. `quote-request-lines` ADDS: a design already on it takes the
+ *    cartons sent, every other line stays, a date left out keeps the request's; 201 a new request,
+ *    200 added, 200 unchanged when it already asks exactly that (nothing written, nobody told);
+ *  - `quote-requests` REPLACES every line (a line left out is dropped; `lines: []` closes it), with
+ *    the date (left out: none). `version` is only read with its `requestId` (400 without), a stale
+ *    one is 409 `CONFLICT`; a request Sales quoted is 409 `QUOTE_REQUEST_ALREADY_QUOTED`, one
+ *    closed otherwise 409 `DESIGN_QUOTE_REQUEST_CLOSED`;
+ *  - `version` moves with every change of the request or of its lines; a new request starts at 0;
+ *  - a deleted draft leaves the open request (`dropFromOpenQuote`); one left with no line closes.
  * After every ask that changed something the chat mock is told (`emitMockChatEvent`), with the card
- * payload of plan §B.7.1 / §B.7.2, as the BE posts its card after commit.
+ * payload of plan §B.7.2, as the BE posts its card after commit.
  */
 
 import { vnDateOf } from "@/features/product-design/quote-request-rules";
@@ -22,7 +26,6 @@ import { vnDateOf } from "@/features/product-design/quote-request-rules";
 import {
   asRecord,
   fail,
-  notFound,
   ok,
   projectNotFound,
   stableGuid,
@@ -31,14 +34,13 @@ import {
   type MockResult,
   type ProjectQuoteRequestRow,
   type ProjectRow,
-  type QuoteRequestRow,
 } from "./design-rows";
 import type { StoreContext } from "./design-store-context";
-import { emitMockChatEvent, type MockChatEvent } from "./wf02";
+import { emitMockChatEvent } from "./wf02";
 
 /** BE `QuoteRequestRules.MAX_CARTONS`. */
 const MAX_CARTONS = 1_000_000;
-/** BE `ProjectQuoteRequest.lines`: `@Size(min = 1, max = 20)`. */
+/** BE `@Size(max = 20)` on a request's `lines`. */
 const MAX_LINES = 20;
 
 /** The one mock customer, as a request names it (mock only). */
@@ -47,9 +49,6 @@ const MOCK_CUSTOMER = {
   name: "Khách hàng mẫu",
   userId: stableGuid("user:USER-CUS-0010"),
 };
-
-/** What a customer asks: the cartons and, if any, the date (`yyyy-MM-dd`). */
-export type Ask = { cartons: number; desiredDeliveryDate: string | null };
 
 const invalidFields = (fieldErrors: FieldError[], message = "Dữ liệu không hợp lệ.") =>
   fail(400, "VALIDATION_FAILED", message, { fieldErrors });
@@ -76,64 +75,27 @@ function readDate(value: unknown): string | null | "malformed" {
   return typeof value === "string" && isLocalDate(value) ? value : "malformed";
 }
 
-/**
- * A request's body (`{cartons, desiredDeliveryDate?}`) checked as the BE does, its fields named
- * under `prefix` (`quoteRequest.` in a submission).
- */
-export function readAsk(
-  body: unknown,
-  today: string,
-  prefix = "",
-): { ask: Ask } | { refused: MockResult } {
-  const { cartons, desiredDeliveryDate } = asRecord(body);
-  const date = readDate(desiredDeliveryDate);
-  const wrong = cartonsError(cartons, `${prefix}cartons`);
-  if (wrong === "malformed" || date === "malformed") return { refused: malformed() };
-  if (wrong) return { refused: invalidFields([wrong]) };
-  if (date !== null && date < today) {
-    const field = `${prefix}desiredDeliveryDate`;
-    return {
-      refused: invalidFields([{ field, message: DATE_PAST, code: "FutureOrPresent" }], DATE_PAST),
-    };
-  }
-  return { ask: { cartons: cartons as number, desiredDeliveryDate: date } };
-}
-
-/** The design's open request, if any. */
-const openOf = (ctx: StoreContext, designId: string) =>
-  ctx.state().quoteRequests.find((r) => r.designId === designId && r.status === "OPEN");
-
 /** A design whatever its status: a request outlives its deleted draft. */
 const designOf = (ctx: StoreContext, id: string) => ctx.state().designs.find((d) => d.id === id);
 
 const customerSkuOf = (design: DesignRow | undefined) =>
   design?.status === "APPROVED" ? (design.approval?.skuCode ?? null) : null;
 
-/** `DesignQuoteRequestResponse` (nulls are dropped on the way out, as the BE's `non_null`). */
-function designView(ctx: StoreContext, row: QuoteRequestRow) {
-  const design = designOf(ctx, row.designId);
-  return {
-    id: row.id,
-    designId: row.designId,
-    designName: design?.name ?? "",
-    designStatus: design?.status ?? "ARCHIVED",
-    customerId: MOCK_CUSTOMER.id,
-    customerName: MOCK_CUSTOMER.name,
-    sku: design?.variant.sku ?? null,
-    customerSku: customerSkuOf(design),
-    returnReason: design?.status === "DRAFT" ? (design.lastReturn?.reason ?? null) : null,
-    cartons: row.cartons,
-    desiredDeliveryDate: row.desiredDeliveryDate,
-    status: row.status,
-    requestedBy: MOCK_CUSTOMER.userId,
-    requestedAt: row.requestedAt,
-    closedAt: row.closedAt,
-    closedBy: row.closedBy,
-  };
-}
-
 /** `DesignProjectQuoteRequestResponse`: the lines sorted by design id, as the BE answers them. */
 function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: ProjectRow) {
+  const lines = row.lines
+    .toSorted((a, b) => a.designId.localeCompare(b.designId))
+    .map((line) => {
+      const design = designOf(ctx, line.designId);
+      return {
+        designId: line.designId,
+        designName: design?.name ?? "",
+        designStatus: design?.status ?? "ARCHIVED",
+        customerSku: customerSkuOf(design),
+        returnReason: design?.status === "DRAFT" ? (design.lastReturn?.reason ?? null) : null,
+        cartons: line.cartons,
+      };
+    });
   return {
     id: row.id,
     projectId: row.projectId,
@@ -144,53 +106,14 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
     requestedBy: MOCK_CUSTOMER.userId,
     requestedAt: row.requestedAt,
     status: row.status,
+    version: row.version,
+    approvedCount: lines.filter((line) => line.designStatus === "APPROVED").length,
+    lineCount: lines.length,
     closedAt: row.closedAt,
     closedBy: row.closedBy,
-    lines: row.lines
-      .toSorted((a, b) => a.designId.localeCompare(b.designId))
-      .map((line) => {
-        const design = designOf(ctx, line.designId);
-        return {
-          designId: line.designId,
-          designName: design?.name ?? "",
-          designStatus: design?.status ?? "ARCHIVED",
-          customerSku: customerSkuOf(design),
-          cartons: line.cartons,
-        };
-      }),
+    closedOutcome: row.closedOutcome,
+    lines,
   };
-}
-
-/** Tells the chat mock; a listener that throws must not undo an ask that is saved. */
-function tellChat(event: MockChatEvent) {
-  try {
-    emitMockChatEvent(event);
-  } catch (error) {
-    console.error("[mock-design] The chat mock failed on a quote request event.", error);
-  }
-}
-
-/** The design-scope card (plan §B.7.1): every key present, `null` when there is nothing. */
-function tellDesignAsked(ctx: StoreContext, row: QuoteRequestRow, created: boolean) {
-  const view = designView(ctx, row);
-  tellChat({
-    type: "DESIGN_QUOTE_REQUESTED",
-    created,
-    payload: {
-      scope: "DESIGN",
-      requestId: view.id,
-      designId: view.designId,
-      designName: view.designName,
-      designStatus: view.designStatus,
-      sku: view.sku,
-      customerSku: view.customerSku,
-      returnReason: view.returnReason,
-      cartons: view.cartons,
-      desiredDeliveryDate: view.desiredDeliveryDate,
-      requestStatus: view.status,
-      requestedAt: view.requestedAt,
-    },
-  });
 }
 
 /** The project-scope card (plan §B.7.2): `status`, not `requestStatus`; a line's null SKU is left out. */
@@ -201,78 +124,37 @@ function tellProjectAsked(
   created: boolean,
 ) {
   const view = projectView(ctx, row, project);
-  tellChat({
-    type: "PROJECT_QUOTE_REQUESTED",
-    created,
-    payload: {
-      scope: "PROJECT",
-      requestId: view.id,
-      projectId: view.projectId,
-      projectName: view.projectName,
-      status: view.status,
-      desiredDeliveryDate: view.desiredDeliveryDate,
-      requestedAt: view.requestedAt,
-      lines: view.lines.map(({ customerSku, ...line }) =>
-        customerSku ? { ...line, customerSku } : line,
-      ),
-    },
-  });
-}
-
-const askNote = (ask: Ask) =>
-  `${ask.cartons} carton(s)${ask.desiredDeliveryDate ? `, delivery by ${ask.desiredDeliveryDate}` : ""}`;
-
-/**
- * Opens a request on `design`, or changes the one still open (B40: it follows a returned design),
- * and writes `QUOTE_REQUESTED` on its history. The caller saves, then `tellDesignAsked`.
- */
-function ask(ctx: StoreContext, design: DesignRow, asked: Ask) {
-  const open = openOf(ctx, design.id);
-  if (open) {
-    open.cartons = asked.cartons;
-    open.desiredDeliveryDate = asked.desiredDeliveryDate;
-    ctx.record(design, "QUOTE_REQUESTED", `Asked again: ${askNote(asked)}`, design.version);
-    return { request: open, created: false };
+  try {
+    emitMockChatEvent({
+      type: "PROJECT_QUOTE_REQUESTED",
+      created,
+      payload: {
+        scope: "PROJECT",
+        requestId: view.id,
+        projectId: view.projectId,
+        projectName: view.projectName,
+        status: view.status,
+        desiredDeliveryDate: view.desiredDeliveryDate,
+        requestedAt: view.requestedAt,
+        lines: view.lines.map(({ customerSku, returnReason: _reason, ...line }) =>
+          customerSku ? { ...line, customerSku } : line,
+        ),
+      },
+    });
+  } catch (error) {
+    // A listener that throws must not undo an ask that is saved.
+    console.error("[mock-design] The chat mock failed on a quote request event.", error);
   }
-  const request: QuoteRequestRow = {
-    id: ctx.newId(),
-    designId: design.id,
-    cartons: asked.cartons,
-    desiredDeliveryDate: asked.desiredDeliveryDate,
-    status: "OPEN",
-    requestedAt: ctx.stamp(),
-    closedAt: null,
-    closedBy: null,
-  };
-  ctx.state().quoteRequests.push(request);
-  ctx.record(design, "QUOTE_REQUESTED", askNote(asked), design.version);
-  return { request, created: true };
 }
-
-/** A deleted draft's open request closes, by nobody (`DesignQuoteRequestService.closeOpen`). */
-export function closeOpenQuote(ctx: StoreContext, designId: string): void {
-  const open = openOf(ctx, designId);
-  if (!open) return;
-  open.status = "CLOSED";
-  open.closedAt = ctx.stamp();
-  open.closedBy = null;
-}
-
-const notApproved = (design: DesignRow) =>
-  fail(
-    409,
-    "DESIGN_NOT_APPROVED",
-    `Thiết kế đang ở trạng thái ${design.status}: chỉ yêu cầu báo giá cho thiết kế đã duyệt, hoặc gửi duyệt kèm yêu cầu báo giá trong dự án.`,
-  );
 
 type LineAsk = { designId: string; cartons: number };
 
-/** The bean validation of a project request's `lines`, then each design named once. */
-function readLines(value: unknown): { lines: LineAsk[] } | { refused: MockResult } {
-  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_LINES) {
+/** The bean validation of a request's `lines` (`min` 1 for an add, 0 for an edit), each design once. */
+function readLines(value: unknown, min: 0 | 1): { lines: LineAsk[] } | { refused: MockResult } {
+  if (!Array.isArray(value) || value.length < min || value.length > MAX_LINES) {
     return {
       refused: invalidFields([
-        { field: "lines", message: "Chọn từ 1 đến 20 thiết kế.", code: "Size" },
+        { field: "lines", message: `Chọn từ ${min} đến ${MAX_LINES} thiết kế.`, code: "Size" },
       ]),
     };
   }
@@ -301,103 +183,280 @@ function readLines(value: unknown): { lines: LineAsk[] } | { refused: MockResult
   return { lines };
 }
 
-const sameAsk = (open: ProjectQuoteRequestRow, lines: LineAsk[], date: string | null) =>
-  open.desiredDeliveryDate === date &&
-  open.lines.length === lines.length &&
+/** The date of a request's body: none, or today in Vietnam or later. */
+function readAskedDate(
+  value: unknown,
+  today: string,
+): { date: string | null } | { refused: MockResult } {
+  const date = readDate(value);
+  if (date === "malformed") return { refused: malformed() };
+  if (date !== null && date < today) {
+    return {
+      refused: invalidFields(
+        [{ field: "desiredDeliveryDate", message: DATE_PAST, code: "FutureOrPresent" }],
+        DATE_PAST,
+      ),
+    };
+  }
+  return { date };
+}
+
+/** A design that can be a line (BR-25): waiting for review, returned, or approved. */
+const mayBeAsked = (design: DesignRow) =>
+  design.status === "APPROVED" ||
+  design.status === "PENDING_REVIEW" ||
+  (design.status === "DRAFT" && design.lastReturn !== null);
+
+/**
+ * The designs of `lines` as the BE checks them: each the project's (404), none a draft never sent
+ * (409 `DESIGN_NOT_APPROVED`), and in a closed project every one of `kept` and `lines` approved
+ * (409 `DESIGN_PROJECT_ARCHIVED`). Both refusals name the designs in `details.designIds`.
+ */
+function checkDesigns(
+  ctx: StoreContext,
+  project: ProjectRow,
+  lines: readonly LineAsk[],
+  kept: readonly LineAsk[],
+): { designs: DesignRow[] } | { refused: MockResult } {
+  const designs: DesignRow[] = [];
+  for (const line of lines) {
+    const design = ctx.find(line.designId);
+    if (!design || design.projectId !== project.id) {
+      return { refused: fail(404, "NOT_FOUND", "Design not found") };
+    }
+    designs.push(design);
+  }
+  const drafts = designs.filter((design) => !mayBeAsked(design)).map((design) => design.id);
+  if (drafts.length) {
+    return {
+      refused: fail(
+        409,
+        "DESIGN_NOT_APPROVED",
+        "Bản nháp chưa gửi duyệt nên chưa yêu cầu báo giá được. Hãy gửi duyệt bản này trước.",
+        { details: { designIds: drafts } },
+      ),
+    };
+  }
+  if (project.status !== "ACTIVE") {
+    const named = new Set([...kept, ...lines].map((line) => line.designId));
+    const notApproved = [...named].filter((id) => designOf(ctx, id)?.status !== "APPROVED");
+    if (notApproved.length) {
+      return {
+        refused: fail(
+          409,
+          "DESIGN_PROJECT_ARCHIVED",
+          "Dự án đã đóng: chỉ yêu cầu báo giá được cho bản đã duyệt.",
+          { details: { designIds: notApproved } },
+        ),
+      };
+    }
+  }
+  return { designs };
+}
+
+const sameLines = (had: readonly LineAsk[], lines: readonly LineAsk[]) =>
+  had.length === lines.length &&
   lines.every((line) =>
-    open.lines.some((had) => had.designId === line.designId && had.cartons === line.cartons),
+    had.some((was) => was.designId === line.designId && was.cartons === line.cartons),
   );
+
+/** A deleted draft leaves the open requests it is a line of; one left with no line closes. */
+export function dropFromOpenQuote(ctx: StoreContext, designId: string): void {
+  for (const request of ctx.state().projectQuoteRequests) {
+    if (request.status !== "OPEN") continue;
+    if (!request.lines.some((line) => line.designId === designId)) continue;
+    request.lines = request.lines.filter((line) => line.designId !== designId);
+    request.version += 1;
+    if (request.lines.length === 0) {
+      request.status = "CLOSED";
+      request.closedAt = ctx.stamp();
+      request.closedBy = null;
+    }
+  }
+}
 
 export function createQuoteOps(ctx: StoreContext) {
   const today = () => vnDateOf(ctx.now());
+  const openOf = (projectId: string) =>
+    ctx.state().projectQuoteRequests.find((r) => r.projectId === projectId && r.status === "OPEN");
+
+  /** Opens a request (version 0) on the project. */
+  function opened(projectId: string, date: string | null): ProjectQuoteRequestRow {
+    const request: ProjectQuoteRequestRow = {
+      id: ctx.newId(),
+      projectId,
+      desiredDeliveryDate: date,
+      status: "OPEN",
+      version: 0,
+      requestedAt: ctx.stamp(),
+      closedAt: null,
+      closedBy: null,
+      closedOutcome: null,
+      lines: [],
+    };
+    ctx.state().projectQuoteRequests.push(request);
+    return request;
+  }
+
+  /** History rows of a change (each design asked, the project's row), then saved and told. */
+  async function asked(
+    project: ProjectRow,
+    request: ProjectQuoteRequestRow,
+    designs: readonly DesignRow[],
+    lines: readonly LineAsk[],
+    created: boolean,
+  ): Promise<MockResult> {
+    for (const [index, design] of designs.entries()) {
+      const cartons = lines[index]!.cartons;
+      const date = request.desiredDeliveryDate;
+      ctx.record(
+        design,
+        "QUOTE_REQUESTED",
+        `${cartons} carton(s)${date ? `, delivery by ${date}` : ""}, project request ${request.id}`,
+        design.version,
+      );
+    }
+    const note = lines.map((line) => `${line.designId} x${line.cartons}`).join(", ");
+    ctx.recordProject(
+      project,
+      "PROJECT_QUOTE_REQUESTED",
+      `Request ${request.id}${created ? "" : " asked again"}: ${note}`,
+    );
+    await ctx.persist();
+    tellProjectAsked(ctx, request, project, created);
+    return ok(projectView(ctx, request, project), created ? 201 : 200);
+  }
 
   return {
-    /** POST /designs/{id}/quote-requests (A-1): 201 a new request, 200 the open one changed. */
-    async requestDesign(id: string, body: unknown): Promise<MockResult> {
-      const read = readAsk(body, today());
+    /** POST /design-projects/{id}/quote-request-lines: adds to the open request, or opens one. */
+    async addLines(id: string, body: unknown): Promise<MockResult> {
+      const raw = asRecord(body);
+      const read = readLines(raw.lines, 1);
       if ("refused" in read) return read.refused;
-      const design = ctx.find(id);
-      if (!design) return notFound();
-      if (design.status !== "APPROVED") return notApproved(design);
-      const { request, created } = ask(ctx, design, read.ask);
-      await ctx.persist();
-      tellDesignAsked(ctx, request, created);
-      return ok(designView(ctx, request), created ? 201 : 200);
-    },
-
-    /** GET /designs/{id}/quote-requests (A-3): newest first; a deleted design is not found. */
-    async listDesign(id: string): Promise<MockResult> {
-      if (!ctx.find(id)) return notFound();
-      const rows = ctx.state().quoteRequests.filter((r) => r.designId === id);
-      return ok(rows.toReversed().map((row) => designView(ctx, row)));
-    },
-
-    /** POST /design-projects/{id}/quote-requests (A-6). */
-    async requestProject(id: string, body: unknown): Promise<MockResult> {
-      const { lines: rawLines, desiredDeliveryDate } = asRecord(body);
-      const read = readLines(rawLines);
-      if ("refused" in read) return read.refused;
-      const date = readDate(desiredDeliveryDate);
-      if (date === "malformed") return malformed();
-      if (date !== null && date < today()) {
-        return invalidFields(
-          [{ field: "desiredDeliveryDate", message: DATE_PAST, code: "FutureOrPresent" }],
-          DATE_PAST,
-        );
-      }
+      const when = readAskedDate(raw.desiredDeliveryDate, today());
+      if ("refused" in when) return when.refused;
       const project = ctx.findProject(id);
       if (!project) return projectNotFound();
-      if (project.status !== "ACTIVE") {
-        return fail(409, "DESIGN_PROJECT_ARCHIVED", "Dự án thiết kế đã đóng");
-      }
-      const designs: DesignRow[] = [];
-      for (const line of read.lines) {
-        const design = ctx.find(line.designId);
-        if (!design || design.projectId !== id) return notFound();
-        if (design.status !== "APPROVED") return notApproved(design);
-        designs.push(design);
-      }
+      const open = openOf(id);
+      const checked = checkDesigns(ctx, project, read.lines, open?.lines ?? []);
+      if ("refused" in checked) return checked.refused;
 
-      const state = ctx.state();
-      const open = state.projectQuoteRequests.find(
-        (r) => r.projectId === id && r.status === "OPEN",
-      );
-      // A second click on the same ask: the request as it is, told to nobody again.
-      if (open && sameAsk(open, read.lines, date)) return ok(projectView(ctx, open, project), 200);
-      const request: ProjectQuoteRequestRow = open ?? {
-        id: ctx.newId(),
-        projectId: id,
-        desiredDeliveryDate: date,
-        status: "OPEN",
-        requestedAt: ctx.stamp(),
-        closedAt: null,
-        closedBy: null,
-        lines: [],
-      };
-      request.lines = read.lines;
-      request.desiredDeliveryDate = date;
-      if (!open) state.projectQuoteRequests.push(request);
-      for (const [index, design] of designs.entries()) {
-        const asked = { cartons: read.lines[index]!.cartons, desiredDeliveryDate: date };
-        ctx.record(
-          design,
-          "QUOTE_REQUESTED",
-          `${askNote(asked)}, project request ${request.id}`,
-          design.version,
-        );
+      if (open) {
+        const merged = [
+          ...open.lines.map((line) => read.lines.find((n) => n.designId === line.designId) ?? line),
+          ...read.lines.filter((line) => !open.lines.some((had) => had.designId === line.designId)),
+        ];
+        const date = raw.desiredDeliveryDate === undefined ? open.desiredDeliveryDate : when.date;
+        // Asked again exactly: the request as it is, written by nobody and told to nobody.
+        if (sameLines(open.lines, merged) && date === open.desiredDeliveryDate) {
+          return ok(projectView(ctx, open, project), 200);
+        }
+        open.lines = merged;
+        open.desiredDeliveryDate = date;
+        open.version += 1;
+        return asked(project, open, checked.designs, read.lines, false);
       }
-      const note = read.lines.map((line) => `${line.designId} x${line.cartons}`).join(", ");
-      ctx.recordProject(
-        project,
-        "PROJECT_QUOTE_REQUESTED",
-        `Request ${request.id}${open ? " asked again" : ""}: ${note}`,
-      );
-      await ctx.persist();
-      tellProjectAsked(ctx, request, project, !open);
-      return ok(projectView(ctx, request, project), open ? 200 : 201);
+      const request = opened(id, when.date);
+      request.lines = read.lines;
+      return asked(project, request, checked.designs, read.lines, true);
     },
 
-    /** GET /design-projects/{id}/quote-requests (A-7): newest first, a closed project's too. */
+    /**
+     * POST /design-projects/{id}/quote-requests: the customer's edit of the open request (every
+     * line kept, the date), checked against `requestId` and `version` when sent; opens one when none
+     * is open and no `requestId` is named (the old behaviour).
+     */
+    async replace(id: string, body: unknown): Promise<MockResult> {
+      const raw = asRecord(body);
+      const { requestId, version } = raw;
+      if (
+        version !== undefined &&
+        version !== null &&
+        (typeof requestId !== "string" || !requestId)
+      ) {
+        return invalidFields([
+          {
+            field: "requestId",
+            message: "requestId là bắt buộc khi gửi version.",
+            code: "NotNull",
+          },
+        ]);
+      }
+      const read = readLines(raw.lines, 0);
+      if ("refused" in read) return read.refused;
+      const when = readAskedDate(raw.desiredDeliveryDate, today());
+      if ("refused" in when) return when.refused;
+      const project = ctx.findProject(id);
+      if (!project) return projectNotFound();
+
+      const open = openOf(id);
+      if (typeof requestId === "string" && requestId) {
+        const named = ctx
+          .state()
+          .projectQuoteRequests.find((r) => r.id === requestId && r.projectId === id);
+        if (!named) return fail(404, "NOT_FOUND", "Quote request not found");
+        if (named.status !== "OPEN" && named.closedOutcome === "QUOTED") {
+          return fail(
+            409,
+            "QUOTE_REQUEST_ALREADY_QUOTED",
+            "Sale đã lập báo giá cho yêu cầu này, không sửa được nữa.",
+          );
+        }
+        if (named.status !== "OPEN") {
+          return fail(409, "DESIGN_QUOTE_REQUEST_CLOSED", "Yêu cầu báo giá này đã đóng.");
+        }
+        if (typeof version === "number" && version !== named.version) {
+          return fail(409, "CONFLICT", "Yêu cầu báo giá đã thay đổi. Hãy tải lại.");
+        }
+      }
+      if (!open && read.lines.length === 0) {
+        return invalidFields([
+          { field: "lines", message: "Chọn từ 1 đến 20 thiết kế.", code: "Size" },
+        ]);
+      }
+      const checked = checkDesigns(ctx, project, read.lines, []);
+      if ("refused" in checked) return checked.refused;
+
+      if (open) {
+        if (sameLines(open.lines, read.lines) && open.desiredDeliveryDate === when.date) {
+          return ok(projectView(ctx, open, project), 200);
+        }
+        open.lines = read.lines;
+        open.desiredDeliveryDate = when.date;
+        open.version += 1;
+        if (read.lines.length === 0) {
+          open.status = "CLOSED";
+          open.closedAt = ctx.stamp();
+          open.closedBy = null;
+        }
+        return asked(project, open, checked.designs, read.lines, false);
+      }
+      const request = opened(id, when.date);
+      request.lines = read.lines;
+      return asked(project, request, checked.designs, read.lines, true);
+    },
+
+    /**
+     * Mock only (the back office's `POST /design-project-quote-requests/{id}/quote`): Sales draw the
+     * quote, and the request closes as `QUOTED`.
+     */
+    async simulateQuoted(requestId: string): Promise<MockResult> {
+      const request = ctx.state().projectQuoteRequests.find((r) => r.id === requestId);
+      if (!request) return fail(404, "NOT_FOUND", "Quote request not found");
+      if (request.status !== "OPEN") {
+        return fail(409, "DESIGN_QUOTE_REQUEST_CLOSED", "Yêu cầu báo giá này đã đóng.");
+      }
+      request.status = "CLOSED";
+      request.closedOutcome = "QUOTED";
+      request.closedAt = ctx.stamp();
+      request.closedBy = stableGuid("user:mock-sales");
+      request.version += 1;
+      await ctx.persist();
+      const project = ctx.findProject(request.projectId);
+      return project ? ok(projectView(ctx, request, project)) : projectNotFound();
+    },
+
+    /** GET /design-projects/{id}/quote-requests: newest first, a closed project's too. */
     async listProject(id: string): Promise<MockResult> {
       const project = ctx.findProject(id);
       if (!project) return projectNotFound();

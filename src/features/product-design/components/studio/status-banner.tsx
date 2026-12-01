@@ -4,7 +4,7 @@ import { formatDateTime } from "@/lib/format";
 
 import { isReturned } from "../../lifecycle";
 import { ChatAboutButton } from "../chat-about-button";
-import { RequestQuoteButton } from "../design-quote-request";
+import { AddToProjectQuoteButton } from "../quote-request-dialog";
 import type { Design } from "../../types";
 import { ReadOnlyBanner } from "./read-only-banner";
 import { StatusStrip } from "./status-strip";
@@ -34,7 +34,8 @@ function ApprovedLine({ design }: { design: Design }) {
  * Where the design stands, under the studio's header (spec §6.4): why a returned draft came back
  * and when; that a submitted design waits for the reviewer (Production Coordinator) since it was sent; when an
  * approved one was approved. A sent design also offers the files it was sent with, an approved
- * one "Yêu cầu báo giá" too (docs 12 §4.8.23). Nothing for a plain draft.
+ * one "Thêm vào yêu cầu báo giá của dự án" too (only a project asks a quote, BE PR #560). Nothing
+ * for a plain draft.
  */
 export function StatusBanner({ design }: { design: Design }) {
   if (isReturned(design) && design.lastReturn) {
@@ -53,7 +54,7 @@ export function StatusBanner({ design }: { design: Design }) {
       <ReadOnlyBanner
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <RequestQuoteButton design={design} className="px-3" />
+            <AddToProjectQuoteButton design={design} className="px-3" />
             <ChatAboutButton kind="DESIGN" id={design.id} name={design.name} className="px-3" />
             <SubmittedFiles designId={design.id} approved />
           </div>
