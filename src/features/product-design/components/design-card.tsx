@@ -67,7 +67,7 @@ type DesignCardProps = {
   hideProject?: boolean;
   /** Over the preview's top-left corner (the project page's check box). */
   selection?: ReactNode;
-  /** More buttons, after the card's own (the project page's "Xem 3D", "Gỡ khỏi dự án"). */
+  /** More buttons, after the card's own (the project page's "Xem 3D", "Chuyển dự án"). */
   extraActions?: ReactNode;
   /** Short lines under the title (why a button is locked). */
   notes?: ReactNode;

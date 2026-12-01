@@ -262,11 +262,19 @@ export function createProjectOps(ctx: StoreContext, files: DesignFiles) {
         return fail(422, "DESIGN_ARCHIVED", "An ARCHIVED design cannot join a project");
       }
       if (row.projectId === project.id) return ok(await files.toDto(row));
-      if (row.projectId !== null) {
-        return fail(422, "DESIGN_IN_OTHER_PROJECT", "The design already belongs to a project");
+      // A move from another project (BE `DesignProjectService.addDesign`, BR-23.4): the source open,
+      // the design not under review. shortcut: the BE's DESIGN_IN_OPEN_QUOTE_REQUEST is not mocked.
+      const source = row.projectId === null ? null : ctx.findProject(row.projectId);
+      if (source && source.status !== "ACTIVE") return projectArchived();
+      if (source && row.status === "PENDING_REVIEW") {
+        return fail(409, "DESIGN_PENDING", "A design waiting for review stays in its project");
       }
       const refused = joinRefusal(ctx, project);
       if (refused) return refused;
+      if (source) {
+        ctx.record(row, "REMOVED_FROM_PROJECT", source.name, row.version);
+        source.updatedAt = ctx.stamp();
+      }
       joinProject(ctx, row, project);
       ctx.touch(row); // the BE saves the draft: its version moves on
       await ctx.persist();

@@ -1,23 +1,22 @@
 "use client";
 
-import { Box } from "lucide-react";
+import { ArrowRightLeft, Box } from "lucide-react";
+import { useState } from "react";
 
-import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
-import { describeDesignError } from "../errors";
-import { useRemoveDesignFromProject } from "../mutations";
-import { canRemoveFromProject } from "../project-rules";
+import { canMoveFromProject } from "../project-rules";
 import type { Design } from "../types";
 import { DesignCard } from "./design-card";
+import { MoveDesignDialog } from "./move-design-dialog";
 
 const ACTION_CLASS = "min-h-11 rounded-[var(--r-md)] px-4";
 
 type Props = {
   design: Design;
   projectId: string;
-  /** The project is open: designs can be chosen for a set and taken out. */
+  /** The project is open: designs can be chosen for a set and moved to another project. */
   open: boolean;
   checked: boolean;
   onCheckedChange: (design: Design, checked: boolean) => void;
@@ -35,9 +34,9 @@ export function ProjectDesignCard({
   onView3D,
   onClone,
 }: Props) {
-  const remove = useRemoveDesignFromProject(projectId);
-  const gate = canRemoveFromProject(design);
-  const reasonId = `remove-${design.id}-reason`;
+  const [moving, setMoving] = useState(false);
+  const gate = canMoveFromProject(design);
+  const reasonId = `move-${design.id}-reason`;
   // Only a draft can go in a set (docs 12 BR-19).
   const selectable = open && design.status === "DRAFT";
   return (
@@ -63,9 +62,6 @@ export function ProjectDesignCard({
               {gate.reason}
             </p>
           ) : null}
-          {remove.isError && gate.allowed ? (
-            <Alert tone="danger">{describeDesignError(remove.error)}</Alert>
-          ) : null}
         </>
       }
       extraActions={
@@ -85,16 +81,22 @@ export function ProjectDesignCard({
               type="button"
               variant="ghost"
               className={ACTION_CLASS}
-              disabled={!gate.allowed || remove.isPending}
-              aria-label={`Gỡ ${design.name} khỏi dự án`}
+              disabled={!gate.allowed}
+              aria-label={`Chuyển ${design.name} sang dự án khác`}
               aria-describedby={gate.allowed ? undefined : reasonId}
-              onClick={() => {
-                remove.reset();
-                remove.mutate(design.id);
-              }}
+              onClick={() => setMoving(true)}
             >
-              {remove.isPending ? "Đang gỡ..." : "Gỡ khỏi dự án"}
+              <ArrowRightLeft aria-hidden className="mr-2 size-4" />
+              Chuyển dự án
             </Button>
+          ) : null}
+          {moving ? (
+            <MoveDesignDialog
+              design={design}
+              fromId={projectId}
+              open={moving}
+              onOpenChange={setMoving}
+            />
           ) : null}
         </>
       }

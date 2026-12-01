@@ -1,12 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import {
-  addDesignToProject,
-  archiveProject,
-  createProject,
-  removeDesignFromProject,
-  updateProject,
-} from "./api";
+import { addDesignToProject, archiveProject, createProject, updateProject } from "./api";
 import { designKeys, projectKeys } from "./queries";
 import type { ArchiveProjectInput, DesignProject, UpdateProjectInput } from "./types";
 
@@ -113,12 +107,20 @@ export function useAddDesignToProject(projectId: string) {
   });
 }
 
-/** Takes a design out of the project (`mutate(designId)`); the design stays, on its own. */
-export function useRemoveDesignFromProject(projectId: string) {
+/**
+ * Moves a design of project `fromId` into another open project (`mutate({ designId, toId })`, BR-23.4):
+ * the same write as adding (`POST /design-projects/{toId}/designs`), the BE takes it out of its project.
+ * Both projects are re-read, whichever way it ends.
+ */
+export function useMoveDesign(fromId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (designId: string) => removeDesignFromProject(projectId, designId),
-    onSuccess: (_design, designId) => reReadMembership(client, projectId, designId),
-    onError: () => reReadProject(client, projectId), // under review meanwhile, or the project closed
+    mutationFn: ({ designId, toId }: { designId: string; toId: string }) =>
+      addDesignToProject(toId, designId),
+    onSuccess: (_project, { designId, toId }) =>
+      Promise.all([reReadMembership(client, toId, designId), reReadProject(client, fromId)]),
+    // under review or quoted meanwhile, a project closed or full: both lists are stale
+    onError: (_error, { toId }) =>
+      Promise.all([reReadProject(client, fromId), reReadProject(client, toId)]),
   });
 }

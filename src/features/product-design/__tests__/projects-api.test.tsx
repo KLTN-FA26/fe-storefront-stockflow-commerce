@@ -13,7 +13,6 @@ import {
   getProject,
   getProjectHistory,
   listProjects,
-  removeDesignFromProject,
   updateProject,
 } from "../api";
 import { describeDesignError } from "../errors";
@@ -25,7 +24,7 @@ import {
   useCreateProject,
   useCreateRevision,
   useDeleteDesign,
-  useRemoveDesignFromProject,
+  useMoveDesign,
   useRenameDesign,
   useUpdateProject,
 } from "../mutations";
@@ -188,7 +187,7 @@ describe("the project mappers (F-26 … F-30)", () => {
       DESIGN_IN_ANOTHER_PROJECT: "Thiết kế này đã thuộc một dự án khác.",
       DESIGN_PROJECT_FULL: "Dự án đã đủ 20 bản.",
       DESIGN_PROJECT_ARCHIVED: "Dự án đã đóng.",
-      DESIGN_PENDING_IN_PROJECT: "Bản đang chờ duyệt, chưa thể gỡ khỏi dự án.",
+      DESIGN_PENDING_IN_PROJECT: "Bản đang chờ duyệt, chưa thể chuyển sang dự án khác.",
     };
     for (const [code, text] of Object.entries(texts)) {
       expect(describeDesignError(new ApiError(409, code, "dev text"))).toBe(text);
@@ -329,18 +328,14 @@ describe("the API calls", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
-  it("adds and removes a design: the BE answers the project (F-31), the design in or out of its designs", async () => {
+  it("adds a design: the BE answers the project (F-31), the design among its designs", async () => {
     const post = vi
       .spyOn(api, "post")
       .mockResolvedValueOnce({ data: projectDto({ designs: [memberDto()] }) });
-    const del = vi.spyOn(api, "delete").mockResolvedValueOnce({ data: projectDto() });
     const added = await addDesignToProject(pid, did);
     expect(added.designs.map((d) => d.id)).toEqual([did]);
     expect(added.designs[0]?.projectId).toBe(pid);
-    const removed = await removeDesignFromProject(pid, did);
-    expect(removed.designs).toEqual([]);
     expect(post).toHaveBeenCalledWith(`/design-projects/${pid}/designs`, { designId: did });
-    expect(del).toHaveBeenCalledWith(`/design-projects/${pid}/designs/${did}`);
   });
 });
 
@@ -559,14 +554,17 @@ describe("the write hooks re-read what changed (spec §4)", () => {
     expect(keys).toContainEqual({ queryKey: designKeys.history(did) });
   });
 
-  it("useRemoveDesignFromProject re-reads the project, the design and the lists", async () => {
-    vi.spyOn(api, "delete").mockResolvedValueOnce({ data: projectDto() });
+  it("useMoveDesign posts to the target, and re-reads both projects, the design and the lists", async () => {
+    const to = "00000000-0000-4000-8000-0000000000f2";
+    const post = vi.spyOn(api, "post").mockResolvedValueOnce({ data: projectDto() });
     const { invalidate, wrapper } = setup();
-    const { result } = renderHook(() => useRemoveDesignFromProject(pid), { wrapper });
-    result.current.mutate(did);
+    const { result } = renderHook(() => useMoveDesign(pid), { wrapper });
+    result.current.mutate({ designId: did, toId: to });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(post).toHaveBeenCalledWith(`/design-projects/${to}/designs`, { designId: did });
     const keys = invalidated(invalidate);
     expect(keys).toContainEqual({ queryKey: projectKeys.detail(pid) });
+    expect(keys).toContainEqual({ queryKey: projectKeys.detail(to) });
     expect(keys).toContainEqual({ queryKey: projectKeys.lists() });
     expect(keys).toContainEqual({ queryKey: designKeys.lists() });
     expect(keys).toContainEqual({ queryKey: designKeys.detail(did), exact: true });
@@ -592,15 +590,17 @@ describe("the write hooks re-read what changed (spec §4)", () => {
     expect(invalidated(invalidate)).toContainEqual({ queryKey: projectKeys.lists() });
   });
 
-  it("useRemoveDesignFromProject re-reads the project when the write is refused", async () => {
-    vi.spyOn(api, "delete").mockRejectedValueOnce(
-      new ApiError(409, "DESIGN_PENDING_IN_PROJECT", "x"),
+  it("useMoveDesign re-reads both projects when the move is refused", async () => {
+    const to = "00000000-0000-4000-8000-0000000000f2";
+    vi.spyOn(api, "post").mockRejectedValueOnce(
+      new ApiError(409, "DESIGN_IN_OPEN_QUOTE_REQUEST", "x"),
     );
     const { invalidate, wrapper } = setup();
-    const { result } = renderHook(() => useRemoveDesignFromProject(pid), { wrapper });
-    result.current.mutate(did);
+    const { result } = renderHook(() => useMoveDesign(pid), { wrapper });
+    result.current.mutate({ designId: did, toId: to });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(invalidated(invalidate)).toContainEqual({ queryKey: projectKeys.detail(pid) });
+    expect(invalidated(invalidate)).toContainEqual({ queryKey: projectKeys.detail(to) });
   });
 
   it("useCreateDesign without a project leaves the project queries alone", async () => {

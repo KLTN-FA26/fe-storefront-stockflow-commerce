@@ -576,7 +576,7 @@ describe("design mock routes", () => {
     });
   });
 
-  it("the /design-projects routes, in the BE's contract: create, list, read, put, add, remove, history, archive", async () => {
+  it("the /design-projects routes, in the BE's contract: create, list, read, put, add, move, history, archive", async () => {
     const created = (await api.post("/design-projects", { name: "Quán Hoa", description: "Bộ" }))
       .data;
     // `DesignProjectResponse`: designs and an image count, no designCount or open round.
@@ -602,7 +602,7 @@ describe("design mock routes", () => {
     });
 
     const design = (await api.post("/designs/mine", startBody("Ly"))).data as Draft;
-    // Add and remove answer the project (F-31), designs in it (F-30).
+    // Add and move answer the project (F-31), designs in it (F-30).
     const added = (await api.post(`${base}/designs`, { designId: design.id })).data as {
       designs: Array<{ id: string }>;
     };
@@ -616,15 +616,15 @@ describe("design mock routes", () => {
       status: 409,
       code: "CONFLICT",
     });
-    const removed = (await api.delete(`${base}/designs/${design.id}`)).data as {
-      designs: Array<{ id: string }>;
-    };
-    expect(removed.designs.map((d) => d.id)).toEqual([inProject.id]);
-    expect(await codeOf(api.delete(`${base}/designs/${design.id}`))).toEqual({
-      status: 404,
-      code: "NOT_FOUND",
-    });
-    expect((await api.delete(`${base}/designs/${inProject.id}`)).status).toBe(200);
+    // A design leaves its project only by moving to another (BR-23.4): the BE has no DELETE.
+    expect(await codeOf(api.delete(`${base}/designs/${design.id}`))).toMatchObject({ status: 404 });
+    const other = (await api.post("/design-projects", { name: "Quán Lan" })).data as { id: string };
+    const moved = (await api.post(`/design-projects/${other.id}/designs`, { designId: design.id }))
+      .data as { designs: Array<{ id: string }> };
+    expect(moved.designs.map((d) => d.id)).toEqual([design.id]);
+    const left = (await api.get(base)).data as { designs: Array<{ id: string }> };
+    expect(left.designs.map((d) => d.id)).toEqual([inProject.id]);
+    await api.post(`/design-projects/${other.id}/designs`, { designId: inProject.id });
     expect((await api.post(`${base}/archive`, { version: 1 })).data).toMatchObject({
       status: "ARCHIVED",
       version: 2,

@@ -116,17 +116,28 @@ describe("ProjectScreen", () => {
     expect(within(await cardOf(n.pending)).getByText("Chờ duyệt")).toBeInTheDocument();
   });
 
-  it("locks 'Gỡ khỏi dự án' for a design under review, with the reason, and removes a draft", async () => {
+  it("locks 'Chuyển dự án' for a design under review, with the reason, and moves a draft to another project", async () => {
     const project = await projectWith(draft, pending);
+    await createProject({ name: "Bộ ly quán Lan" });
     const n = await names();
     show(project.id);
 
     const pendingCard = within(await cardOf(n.pending));
-    expect(pendingCard.getByRole("button", { name: /Gỡ .* khỏi dự án/ })).toBeDisabled();
-    expect(pendingCard.getByText("Bản đang chờ duyệt, chưa thể gỡ")).toBeInTheDocument();
+    expect(pendingCard.getByRole("button", { name: /Chuyển .* sang dự án khác/ })).toBeDisabled();
+    expect(pendingCard.getByText("Bản đang chờ duyệt, chưa thể chuyển dự án")).toBeInTheDocument();
+    // The old way out is gone: a design always belongs to a project (BR-23.4).
+    expect(screen.queryByRole("button", { name: /khỏi dự án/ })).toBeNull();
 
     const draftCard = within(await cardOf(n.draft));
-    await userEvent.click(draftCard.getByRole("button", { name: /Gỡ .* khỏi dự án/ }));
+    await userEvent.click(draftCard.getByRole("button", { name: /Chuyển .* sang dự án khác/ }));
+    const dialog = within(await screen.findByRole("dialog", undefined, WAIT));
+    const targets = within(
+      await dialog.findByRole("list", { name: "Dự án có thể chuyển sang" }, WAIT),
+    );
+    // the project the design is in is not offered
+    expect(targets.queryByText("Bộ ly quán Hoa")).toBeNull();
+    await userEvent.click(targets.getByRole("button", { name: "Chuyển sang Bộ ly quán Lan" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), WAIT);
     await waitFor(() => expect(screen.queryByRole("heading", { name: n.draft })).toBeNull(), WAIT);
     expect(await screen.findByText("1/20 bản", undefined, WAIT)).toBeInTheDocument();
   });

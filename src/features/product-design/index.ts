@@ -20,7 +20,6 @@ export {
   listProjects,
   openReviewRound,
   recordSetPreflightFailure,
-  removeDesignFromProject,
   updateProject,
   cloneDesign,
   createDesign,
@@ -77,7 +76,7 @@ export {
   useCloneDesign,
   useCreateDesign,
   useCreateProject,
-  useRemoveDesignFromProject,
+  useMoveDesign,
   useUpdateProject,
   useCreateRevision,
   useDeleteDesign,
@@ -122,7 +121,7 @@ export {
   textStyleSchema,
 } from "./library-schemas";
 export {
-  canRemoveFromProject,
+  canMoveFromProject,
   MIN_SET_SIZE,
   PROJECT_DESIGN_LIMIT,
   projectActions,

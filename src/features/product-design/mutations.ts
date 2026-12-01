@@ -39,7 +39,7 @@ export {
   useAddDesignToProject,
   useArchiveProject,
   useCreateProject,
-  useRemoveDesignFromProject,
+  useMoveDesign,
   useUpdateProject,
 } from "./project-mutations";
 

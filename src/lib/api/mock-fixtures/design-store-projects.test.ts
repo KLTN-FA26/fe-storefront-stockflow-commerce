@@ -218,7 +218,7 @@ describe("design projects: adding and removing designs (BR-17)", () => {
     expect(page.items.find((d) => d.id === MOCK_DESIGN_IDS.draft)?.project).toBeNull();
   });
 
-  it("adding twice to the same project is idempotent; to another project is 422 DESIGN_IN_OTHER_PROJECT", async () => {
+  it("adding twice to the same project is idempotent; to another project moves it (BR-23.4)", async () => {
     const store = await makeStore();
     const one = await newProject(store, "Một");
     const two = await newProject(store, "Hai");
@@ -227,10 +227,23 @@ describe("design projects: adding and removing designs (BR-17)", () => {
 
     expect((await store.addToProject(one.id, { designId: design.id })).status).toBe(200);
     expect(await designHistory(store, design.id)).toEqual(["CREATED", "ADDED_TO_PROJECT"]);
-    expect(refusal(await store.addToProject(two.id, { designId: design.id }))).toEqual([
-      422,
-      "DESIGN_IN_OTHER_PROJECT",
+    expect((await store.addToProject(two.id, { designId: design.id })).status).toBe(200);
+    expect(await designHistory(store, design.id)).toEqual([
+      "CREATED",
+      "ADDED_TO_PROJECT",
+      "REMOVED_FROM_PROJECT",
+      "ADDED_TO_PROJECT",
     ]);
+  });
+
+  it("does not move a design under review, nor out of a closed project", async () => {
+    const store = await makeStore();
+    const one = await newProject(store, "Một");
+    const two = await newProject(store, "Hai");
+    await store.addToProject(one.id, { designId: MOCK_DESIGN_IDS.pending });
+    expect(
+      refusal(await store.addToProject(two.id, { designId: MOCK_DESIGN_IDS.pending })),
+    ).toEqual([409, "DESIGN_PENDING"]);
   });
 
   it("refuses an ARCHIVED design (422 DESIGN_ARCHIVED), an unknown one (404) and a missing designId (422)", async () => {
