@@ -1,4 +1,4 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
@@ -37,6 +37,17 @@ export function useProjectQuoteRequests(
     ...options,
   });
 }
+
+/**
+ * Reads a project's requests now, whatever the cache holds, into the cache every observer reads;
+ * rejects when the read fails (no retry), so the caller can say so and offer another try.
+ */
+export const fetchProjectQuoteRequests = (client: QueryClient, projectId: string) =>
+  client.fetchQuery({
+    queryKey: projectKeys.quoteRequests(projectId),
+    queryFn: ({ signal }) => listProjectQuoteRequests(projectId, signal),
+    staleTime: 0,
+  });
 
 /**
  * The request a card shows: the open one (at most one per project), else the newest closed one;

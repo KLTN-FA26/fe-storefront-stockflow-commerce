@@ -15,6 +15,7 @@ import {
   createProject,
   getDesign,
   getProject,
+  listProjectQuoteRequests,
 } from "../api";
 import { DesignCard } from "../components/design-card";
 import type { Design } from "../types";
@@ -34,6 +35,7 @@ const LABEL = "Thêm vào yêu cầu báo giá của dự án";
 vi.setConfig({ testTimeout: 15_000 });
 
 const FIRST_READ = { timeout: 3000 } as const;
+const DATE_LABEL = "Ngày giao mong muốn chung của dự án (không bắt buộc)";
 
 let backend: DesignBackend;
 beforeEach(async () => {
@@ -93,7 +95,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "50");
     await pickDate(
       user,
-      within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)"),
+      within(dialog).getByLabelText("Ngày giao mong muốn chung của dự án (không bắt buộc)"),
       FUTURE_DAY,
     );
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
@@ -264,6 +266,115 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     await waitFor(() => expect(cartons).toHaveAttribute("aria-invalid", "true"));
     expect(within(dialog).getByText("Số thùng từ 1 đến 1.000.000.")).toBeInTheDocument();
     expect(within(dialog).queryByText("Dữ liệu không hợp lệ.")).not.toBeInTheDocument();
+  });
+
+  it("starts the date blank and keeps the open request's date when left so (no date sent)", async () => {
+    const user = userEvent.setup();
+    const { id, designs } = await projectWith(approved, returned);
+    await addProjectQuoteLines(id, {
+      lines: [{ designId: returned, cartons: 4 }],
+      desiredDeliveryDate: FUTURE_DAY,
+    });
+    renderCard(designs[0]!);
+    const dialog = await openDialog(user, designs[0]!);
+
+    const date = within(dialog).getByLabelText(DATE_LABEL);
+    expect(date).toHaveTextContent("Chọn ngày");
+    const [y, m, d] = FUTURE_DAY.split("-");
+    expect(
+      within(dialog).getByText(
+        `Yêu cầu của dự án đang có ngày giao ${d}/${m}/${y}. Để trống thì giữ ngày này; chọn ngày khác thì đổi cho cả yêu cầu.`,
+      ),
+    ).toBeInTheDocument();
+    expect(date).toHaveAccessibleDescription(/Để trống thì giữ ngày này/);
+
+    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "9");
+    await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
+    expect(
+      await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
+    ).toBeInTheDocument();
+    expect(lineCalls()).toEqual([
+      [
+        `/design-projects/${id}/quote-request-lines`,
+        { lines: [{ designId: approved, cartons: 9 }] },
+      ],
+    ]);
+    expect((await listProjectQuoteRequests(id))[0]?.desiredDeliveryDate).toBe(FUTURE_DAY);
+  });
+
+  it("is not stopped by an open request's date already past: it is not filled in, so not checked", async () => {
+    const user = userEvent.setup();
+    const { id, designs } = await projectWith(approved);
+    // The open request as the BE answers it once its day has passed.
+    registerMockRoute("GET", "/design-projects/:id/quote-requests", () => ({
+      status: 200,
+      data: {
+        success: true,
+        data: [
+          {
+            id: "7d51f000-0000-4000-8000-0000000000a7",
+            projectId: id,
+            projectName: "Bộ ly quán Nhà Mình",
+            status: "OPEN",
+            version: 2,
+            approvedCount: 1,
+            lineCount: 1,
+            desiredDeliveryDate: "2020-01-15",
+            requestedAt: "2019-12-01T00:00:00Z",
+            lines: [{ designId: approved, designName: "Ly", designStatus: "APPROVED", cartons: 3 }],
+          },
+        ],
+      },
+      headers: {},
+    }));
+    renderCard(designs[0]!);
+    const dialog = await openDialog(user, designs[0]!);
+    expect(within(dialog).getByText(/đang có ngày giao 15\/01\/2020/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+    await waitFor(() => expect(lineCalls()).toHaveLength(1), FIRST_READ);
+    expect(lineCalls()[0]?.[1]).toEqual({ lines: [{ designId: approved, cartons: 3 }] });
+    expect(within(dialog).queryByText(/phải từ hôm nay trở đi/)).not.toBeInTheDocument();
+  });
+
+  it("says a closed project takes approved designs only (409 DESIGN_PROJECT_ARCHIVED) and asks no more", async () => {
+    const user = userEvent.setup();
+    const { id, designs } = await projectWith(approved, returned);
+    renderCard(designs[1]!);
+    const dialog = await openDialog(user, designs[1]!);
+    // The project is closed meanwhile, in another tab.
+    await archiveProject(id, { version: (await getProject(id)).version });
+    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "5");
+    await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
+
+    expect(
+      await within(dialog).findByText(
+        /Dự án đã đóng nên chỉ yêu cầu báo giá được cho bản đã duyệt\./,
+        undefined,
+        FIRST_READ,
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" })).toBeDisabled();
+    expect(await listProjectQuoteRequests(id)).toEqual([]);
+  });
+
+  it("shows the BE's words for 409 DESIGN_NOT_APPROVED and asks no more", async () => {
+    const user = userEvent.setup();
+    const { designs } = await projectWith(approved);
+    renderCard(designs[0]!);
+    const message =
+      "Bản nháp chưa gửi duyệt nên chưa yêu cầu báo giá được. Hãy gửi duyệt bản này trước.";
+    backend.post.mockRejectedValueOnce(
+      new ApiError(409, "DESIGN_NOT_APPROVED", message, undefined, undefined, {
+        designIds: [approved],
+      }),
+    );
+    const dialog = await openDialog(user, designs[0]!);
+    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "5");
+    await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
+
+    expect(await within(dialog).findByText(new RegExp(message))).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" })).toBeDisabled();
   });
 
   it("shows the BE's words for CUSTOMER_NOT_ACTIVE and does not let the customer ask again", async () => {

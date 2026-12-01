@@ -90,6 +90,35 @@ describe("ProjectSteps", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
+  it("does not let the ask open while the project's requests are not read", () => {
+    renderWithProviders(
+      <ProjectSteps
+        {...base}
+        askDisabled
+        stage="quote"
+        designs={[design({ status: "APPROVED" })]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Yêu cầu báo giá cả dự án" })).toBeDisabled();
+  });
+
+  it("says the quote waits for the designs not yet approved, and how many are", () => {
+    renderWithProviders(
+      <ProjectSteps
+        {...base}
+        stage="quote"
+        designs={[design({ status: "APPROVED" })]}
+        quoteRequest={request({ approvedCount: 1, lineCount: 3 })}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Đã gửi yêu cầu báo giá, đã duyệt 1/3 bản. Sale sẽ lập báo giá khi 2 bản còn lại được duyệt.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/lập báo giá cho cả bộ/)).toBeNull();
+  });
+
   it("says the request is with Sale while it is open", () => {
     renderWithProviders(
       <ProjectSteps

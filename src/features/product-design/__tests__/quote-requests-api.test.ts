@@ -4,6 +4,7 @@ import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
 import { onMockChatEvent, type MockChatEvent } from "@/lib/api/mock-fixtures/wf02";
+import { settle } from "@/test/fake-backend";
 
 import {
   addDesignToProject,
@@ -278,6 +279,23 @@ describe("quote-requests: the customer's edit", () => {
     const next = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 1 }] });
     expect(next).toMatchObject({ created: true, request: { version: 0 } });
     expect(next.request.id).not.toBe(asked.request.id);
+  });
+
+  it("refuses an edit of a request Sales quoted with 409 QUOTE_REQUEST_ALREADY_QUOTED", async () => {
+    const id = await project();
+    const asked = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
+    settle(await backend.store.simulateQuoteProjectRequest(asked.request.id));
+    const [quoted] = await listProjectQuoteRequests(id);
+    expect(quoted).toMatchObject({ status: "CLOSED", closedOutcome: "QUOTED" });
+    expect(
+      await errorOf(
+        editProjectQuoteRequest(id, {
+          lines: [{ designId: approved, cartons: 11 }],
+          requestId: asked.request.id,
+          version: quoted!.version,
+        }),
+      ),
+    ).toMatchObject({ status: 409, code: "QUOTE_REQUEST_ALREADY_QUOTED" });
   });
 
   it("in a closed project keeps approved lines only (409 DESIGN_PROJECT_ARCHIVED names the others)", async () => {

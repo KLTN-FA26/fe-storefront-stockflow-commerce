@@ -164,6 +164,7 @@ export async function createDesignMockStore(deps: DesignMockDeps) {
     addProjectQuoteLines: operation(quotes.addLines),
     editProjectQuote: operation(quotes.replace),
     projectQuoteRequests: operation(quotes.listProject),
+    simulateQuoteProjectRequest: operation(quotes.simulateQuoted),
     simulateApprove: operation(simulation.simulateApprove),
     simulateReturn: operation(simulation.simulateReturn),
     simulateApproveRound: operation(simulation.simulateApproveRound),

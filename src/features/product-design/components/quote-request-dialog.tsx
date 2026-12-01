@@ -81,10 +81,9 @@ function AddToProjectQuoteForm({ design, current, onClose }: FormProps) {
     formState: { errors },
   } = useForm<QuoteRequestFormValues, unknown, QuoteRequestInput>({
     resolver: zodResolver(quoteRequestFormSchema),
-    defaultValues: {
-      cartons: line ? String(line.cartons) : "",
-      desiredDeliveryDate: current?.desiredDeliveryDate ?? "",
-    },
+    // The date starts blank: an add sends one only when the customer picks it, so the open
+    // request's date (perhaps past, perhaps just changed in another tab) is kept, not re-sent.
+    defaultValues: { cartons: line ? String(line.cartons) : "", desiredDeliveryDate: "" },
   });
   const cartons = useWatch({ control, name: "cartons" });
 
@@ -151,6 +150,7 @@ function AddToProjectQuoteForm({ design, current, onClose }: FormProps) {
         disabled={add.isPending}
         unitsPerCarton={design.unitsPerCarton}
         cartons={cartons}
+        keptDate={current?.desiredDeliveryDate}
       />
       {error && !onFields ? (
         <div role="alert">

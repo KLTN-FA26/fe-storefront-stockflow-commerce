@@ -94,6 +94,7 @@ function completed({ quoteRequests: _gone, ...stored }: StoredState): DesignMock
     projectQuoteRequests: (stored.projectQuoteRequests ?? []).map((request) => ({
       ...request,
       version: request.version ?? 0,
+      closedOutcome: request.closedOutcome ?? null,
     })),
     seq: { ...stored.seq, project: projectSeq },
   };

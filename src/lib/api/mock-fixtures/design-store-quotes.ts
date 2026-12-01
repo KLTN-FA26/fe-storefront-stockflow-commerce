@@ -13,7 +13,8 @@
  *    200 added, 200 unchanged when it already asks exactly that (nothing written, nobody told);
  *  - `quote-requests` REPLACES every line (a line left out is dropped; `lines: []` closes it), with
  *    the date (left out: none). `version` is only read with its `requestId` (400 without), a stale
- *    one is 409 `CONFLICT`, a request no longer open 409 `DESIGN_QUOTE_REQUEST_CLOSED`;
+ *    one is 409 `CONFLICT`; a request Sales quoted is 409 `QUOTE_REQUEST_ALREADY_QUOTED`, one
+ *    closed otherwise 409 `DESIGN_QUOTE_REQUEST_CLOSED`;
  *  - `version` moves with every change of the request or of its lines; a new request starts at 0;
  *  - a deleted draft leaves the open request (`dropFromOpenQuote`); one left with no line closes.
  * After every ask that changed something the chat mock is told (`emitMockChatEvent`), with the card
@@ -110,6 +111,7 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
     lineCount: lines.length,
     closedAt: row.closedAt,
     closedBy: row.closedBy,
+    closedOutcome: row.closedOutcome,
     lines,
   };
 }
@@ -289,6 +291,7 @@ export function createQuoteOps(ctx: StoreContext) {
       requestedAt: ctx.stamp(),
       closedAt: null,
       closedBy: null,
+      closedOutcome: null,
       lines: [],
     };
     ctx.state().projectQuoteRequests.push(request);
@@ -392,6 +395,13 @@ export function createQuoteOps(ctx: StoreContext) {
           .state()
           .projectQuoteRequests.find((r) => r.id === requestId && r.projectId === id);
         if (!named) return fail(404, "NOT_FOUND", "Quote request not found");
+        if (named.status !== "OPEN" && named.closedOutcome === "QUOTED") {
+          return fail(
+            409,
+            "QUOTE_REQUEST_ALREADY_QUOTED",
+            "Sale đã lập báo giá cho yêu cầu này, không sửa được nữa.",
+          );
+        }
         if (named.status !== "OPEN") {
           return fail(409, "DESIGN_QUOTE_REQUEST_CLOSED", "Yêu cầu báo giá này đã đóng.");
         }
@@ -424,6 +434,26 @@ export function createQuoteOps(ctx: StoreContext) {
       const request = opened(id, when.date);
       request.lines = read.lines;
       return asked(project, request, checked.designs, read.lines, true);
+    },
+
+    /**
+     * Mock only (the back office's `POST /design-project-quote-requests/{id}/quote`): Sales draw the
+     * quote, and the request closes as `QUOTED`.
+     */
+    async simulateQuoted(requestId: string): Promise<MockResult> {
+      const request = ctx.state().projectQuoteRequests.find((r) => r.id === requestId);
+      if (!request) return fail(404, "NOT_FOUND", "Quote request not found");
+      if (request.status !== "OPEN") {
+        return fail(409, "DESIGN_QUOTE_REQUEST_CLOSED", "Yêu cầu báo giá này đã đóng.");
+      }
+      request.status = "CLOSED";
+      request.closedOutcome = "QUOTED";
+      request.closedAt = ctx.stamp();
+      request.closedBy = stableGuid("user:mock-sales");
+      request.version += 1;
+      await ctx.persist();
+      const project = ctx.findProject(request.projectId);
+      return project ? ok(projectView(ctx, request, project)) : projectNotFound();
     },
 
     /** GET /design-projects/{id}/quote-requests: newest first, a closed project's too. */

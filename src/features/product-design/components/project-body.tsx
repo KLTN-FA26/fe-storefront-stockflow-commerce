@@ -95,6 +95,7 @@ export function ProjectBody({ project, designs, catalogue, loadFonts }: BodyProp
           createGate={createGate}
           quoteRequest={currentQuoteRequest(quoteRequests.data)}
           mayAskQuote={mayAskQuote}
+          askDisabled={!quoteRequests.isSuccess}
           onAskQuote={() => setAskingQuote(true)}
         />
       ) : null}

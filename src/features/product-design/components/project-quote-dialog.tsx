@@ -4,10 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { RotateCw } from "lucide-react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { Alert } from "@/components/shared";
-import { DatePicker } from "@/components/shared/DatePicker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,11 +17,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { STORE_ROUTES } from "@/constants";
+import { hasErrorCode } from "@/lib/api/describe-error";
 import { cn } from "@/lib/cn";
 
-import { projectKeys } from "../project-queries";
 import {
   QUOTE_REQUEST_CHANGED,
   describeQuoteRequestError,
@@ -33,8 +32,8 @@ import {
   refusedQuoteDesignIdsOf,
 } from "../quote-request-errors";
 import { useAddProjectQuoteLines, useEditProjectQuoteRequest } from "../quote-request-mutations";
-import { openQuoteRequest } from "../quote-request-queries";
-import { vnToday, wouldHoldQuote } from "../quote-request-rules";
+import { fetchProjectQuoteRequests, openQuoteRequest } from "../quote-request-queries";
+import { addRowsOf, editRowsOf, formValuesOf, wouldHoldQuote } from "../quote-request-rules";
 import { projectQuoteFormSchema } from "../quote-request-schemas";
 import type {
   Design,
@@ -43,7 +42,7 @@ import type {
   ProjectQuoteRequest,
   ProjectQuoteRequestInput,
 } from "../types";
-import { addRowsOf, editRowsOf, formValuesOf, QuoteRowItem } from "./project-quote-rows";
+import { ProjectQuoteDateField, QuoteRowItem } from "./project-quote-rows";
 import {
   ACTION_BUTTON,
   DIALOG_CONTENT,
@@ -79,6 +78,12 @@ const COPY = {
   },
 } as const;
 
+/** Why a row the BE refused (`details.designIds`) cannot be chosen again. */
+const refusalNote = (error: unknown) =>
+  hasErrorCode(error, "DESIGN_PROJECT_ARCHIVED")
+    ? "Dự án đã đóng: chỉ chọn được bản đã duyệt."
+    : "Bản nháp chưa gửi duyệt nên chưa chọn được.";
+
 function ProjectQuoteForm({ project, mode, designs, current, onClose }: Props) {
   const add = useAddProjectQuoteLines(project.id);
   const edit = useEditProjectQuoteRequest(project.id);
@@ -89,6 +94,11 @@ function ProjectQuoteForm({ project, mode, designs, current, onClose }: Props) {
   // version (409 CONFLICT) moves it to the request as read again.
   const [base, setBase] = useState(current);
   const [notice, setNotice] = useState<string | null>(null);
+  // A re-read under way, or the notice it owes when it failed (the customer tries it again).
+  const [rereading, setRereading] = useState(false);
+  const [rereadFailed, setRereadFailed] = useState<string | null>(null);
+  // The designs the BE refused (`details.designIds`), each with why: unchecked and locked.
+  const [refusedRows, setRefusedRows] = useState<ReadonlyMap<string, string>>(new Map());
   // An add's rows are fixed once open: a re-read of the page must not shift them under the form.
   const [addRows] = useState(() => addRowsOf(designs, current, project.status));
   const rows = mode === "add" ? addRows : base ? editRowsOf(designs, base, project.status) : [];
@@ -96,35 +106,52 @@ function ProjectQuoteForm({ project, mode, designs, current, onClose }: Props) {
   const { control, register, handleSubmit, getValues, setValue, setError, reset, formState } =
     useForm<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>({
       resolver: zodResolver(projectQuoteFormSchema),
-      defaultValues: formValuesOf(rows, base?.desiredDeliveryDate),
+      // An add's date starts blank and is sent only when picked: blank keeps the request's own (a
+      // past one, or one just changed in another tab), which an add cannot check by a version.
+      defaultValues: formValuesOf(rows, mode === "edit" ? base?.desiredDeliveryDate : null),
     });
   const errors = formState.errors;
   const { fields } = useFieldArray({ control, name: "lines" });
   const typed = useWatch({ control, name: "lines" });
 
-  /** The edit was refused because the request moved on: start again from it as read now. */
-  const reread = (message: string) => {
-    const fresh = openQuoteRequest(
-      client.getQueryData<ProjectQuoteRequest[]>(projectKeys.quoteRequests(project.id)),
-    );
-    setBase(fresh);
-    if (fresh)
-      reset(formValuesOf(editRowsOf(designs, fresh, project.status), fresh.desiredDeliveryDate));
-    setNotice(message);
+  /**
+   * The edit was refused because the request moved on: read it again and start from it. A failed
+   * read keeps the form as it was (its version is stale, so it is not sent) and offers another.
+   */
+  const reread = async (message: string) => {
+    setRereading(true);
+    setRereadFailed(null);
+    setNotice(null);
+    try {
+      const fresh = openQuoteRequest(await fetchProjectQuoteRequests(client, project.id));
+      setBase(fresh);
+      if (fresh) {
+        reset(formValuesOf(editRowsOf(designs, fresh, project.status), fresh.desiredDeliveryDate));
+      }
+      setNotice(message);
+    } catch {
+      setRereadFailed(message);
+    } finally {
+      setRereading(false);
+    }
   };
 
   const refused = (error: unknown, sent: readonly number[]) => {
     if (mode === "edit" && (isQuoteRequestConflict(error) || isQuoteRequestClosed(error))) {
-      reread(
+      void reread(
         isQuoteRequestConflict(error) ? QUOTE_REQUEST_CHANGED : describeQuoteRequestError(error),
       );
       return;
     }
-    // A closed project's designs not approved (or drafts never sent) are unchecked (BE PR #560).
+    // A closed project's designs not approved (or drafts never sent) are unchecked and locked.
     const named = refusedQuoteDesignIdsOf(error);
-    rows.forEach((row, index) => {
-      if (named.includes(row.designId)) setValue(`lines.${index}.chosen`, false);
-    });
+    if (named.length > 0) {
+      const note = refusalNote(error);
+      setRefusedRows((now) => new Map([...now, ...named.map((id) => [id, note] as const)]));
+      rows.forEach((row, index) => {
+        if (named.includes(row.designId)) setValue(`lines.${index}.chosen`, false);
+      });
+    }
     const found = projectQuoteFieldErrorsOf(error);
     if (found?.desiredDeliveryDate) {
       setError("desiredDeliveryDate", { message: found.desiredDeliveryDate });
@@ -179,7 +206,7 @@ function ProjectQuoteForm({ project, mode, designs, current, onClose }: Props) {
   const movedOn = mode === "edit" && (isQuoteRequestConflict(error) || isQuoteRequestClosed(error));
   const onFields = error !== null && projectQuoteFieldErrorsOf(error) !== null;
   const gone = mode === "edit" && !base;
-  const blocked = isCustomerInactive(error) || gone;
+  const blocked = isCustomerInactive(error) || gone || rereading || rereadFailed !== null;
   const listError = errors.lines?.root?.message ?? errors.lines?.message;
   const dateError = errors.desiredDeliveryDate?.message;
   const holds =
@@ -201,6 +228,23 @@ function ProjectQuoteForm({ project, mode, designs, current, onClose }: Props) {
           <Alert tone="warning">{notice}</Alert>
         </div>
       ) : null}
+      {rereadFailed !== null ? (
+        <div role="alert" className="grid gap-2">
+          <Alert tone="danger">
+            Yêu cầu vừa thay đổi nhưng chưa tải lại được. Hãy tải lại rồi xem lại trước khi gửi.
+          </Alert>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(ACTION_BUTTON, "justify-self-start")}
+            disabled={rereading}
+            onClick={() => void reread(rereadFailed)}
+          >
+            <RotateCw aria-hidden className="size-4" />
+            Tải lại yêu cầu
+          </Button>
+        </div>
+      ) : null}
       {gone ? null : (
         <>
           {holds ? (
@@ -218,10 +262,12 @@ function ProjectQuoteForm({ project, mode, designs, current, onClose }: Props) {
               {fields.map((field, index) => {
                 const row = rows[index];
                 if (!row) return null;
+                const refusal = refusedRows.get(row.designId);
                 return (
                   <QuoteRowItem
                     key={field.id}
-                    row={row}
+                    row={refusal ? { ...row, disabled: true } : row}
+                    note={refusal}
                     index={index}
                     control={control}
                     register={register}
@@ -244,32 +290,12 @@ function ProjectQuoteForm({ project, mode, designs, current, onClose }: Props) {
                 : "Dự án đã đóng nên chỉ chọn được bản đã duyệt. Số thùng chỉ là gợi ý."}
             </p>
           </fieldset>
-          <div className="grid gap-2">
-            <Label htmlFor="project-quote-date">Ngày giao mong muốn chung (không bắt buộc)</Label>
-            <Controller
-              control={control}
-              name="desiredDeliveryDate"
-              render={({ field }) => (
-                <DatePicker
-                  id="project-quote-date"
-                  value={field.value ?? ""}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  ref={field.ref}
-                  min={vnToday()}
-                  clearable
-                  disabled={ask.isPending}
-                  aria-invalid={dateError ? true : undefined}
-                  aria-describedby={dateError ? "project-quote-date-error" : undefined}
-                />
-              )}
-            />
-            {dateError ? (
-              <p id="project-quote-date-error" role="alert" className={FIELD_ERROR}>
-                {dateError}
-              </p>
-            ) : null}
-          </div>
+          <ProjectQuoteDateField
+            control={control}
+            error={dateError}
+            disabled={ask.isPending}
+            keptDate={mode === "add" ? (base?.desiredDeliveryDate ?? null) : undefined}
+          />
         </>
       )}
       {error && !onFields && !movedOn ? (

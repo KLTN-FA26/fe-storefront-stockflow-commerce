@@ -15,9 +15,9 @@ import {
   openQuoteRequest,
   useProjectQuoteRequests,
 } from "../quote-request-queries";
+import { addRowsOf } from "../quote-request-rules";
 import type { Design, DesignProject, ProjectQuoteRequest } from "../types";
 import { DesignStatusBadge } from "./design-status-badge";
-import { addRowsOf } from "./project-quote-rows";
 import { ProjectQuoteDialog } from "./project-quote-dialog";
 import {
   ACTION_BUTTON,
@@ -103,6 +103,9 @@ export function ProjectQuoteSection({
   const setAsking = onAskingChange ?? setAskingOwn;
   const current = currentQuoteRequest(requests.data);
   const open = openQuoteRequest(requests.data);
+  // Until the requests are read, an add could not tell a new request from the open one (and its
+  // lines' cartons): nothing is offered, and a failed read says so with "Thử lại" below.
+  const read = requests.isSuccess;
   // Nothing left to add: every design that can join is on the open request already.
   const locked = designs === undefined || addRowsOf(designs, open, project.status).length === 0;
   const dialogs = offered ? (
@@ -112,7 +115,7 @@ export function ProjectQuoteSection({
         project={project}
         designs={designs ?? []}
         current={open}
-        open={asking}
+        open={asking && read}
         onOpenChange={setAsking}
       />
       <ProjectQuoteDialog
@@ -126,10 +129,12 @@ export function ProjectQuoteSection({
     </>
   ) : null;
   // Nothing to ask over yet and nothing asked: the page's steps say what comes first (sf-12).
-  if (!current && (!offered || locked)) return null;
+  if (!current && !requests.isError && (!offered || locked)) return null;
   // Nothing asked yet on an open project whose steps hold the ask: no second "Yêu cầu báo giá" card,
   // only the dialog those steps open. A closed project has no steps: its ask is here.
-  if (!current && onAskingChange && project.status === "ACTIVE") return dialogs;
+  if (!current && !requests.isError && onAskingChange && project.status === "ACTIVE") {
+    return dialogs;
+  }
   return (
     <section
       aria-labelledby="project-quote-title"
@@ -145,7 +150,7 @@ export function ProjectQuoteSection({
             mọi bản đã được duyệt.
           </p>
         </div>
-        {offered ? (
+        {offered && read ? (
           <div className="flex flex-wrap gap-2">
             {open && !locked ? (
               <Button

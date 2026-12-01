@@ -66,19 +66,16 @@ export function useAddProjectQuoteLines(projectId: string) {
 
 /**
  * "Sửa yêu cầu báo giá cả dự án": every kept line, with the `requestId` and `version` last read.
- * A stale version (409 `CONFLICT`) or a request no longer open re-reads the requests: the dialog
- * starts again from the request as it is now.
+ * A stale version (409 `CONFLICT`) or a request no longer open is read again by the dialog itself
+ * (`fetchProjectQuoteRequests`), which starts again from the request as it is now.
  */
 export function useEditProjectQuoteRequest(projectId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: ProjectQuoteEditInput) => editProjectQuoteRequest(projectId, input),
     onSuccess: (outcome) => asked(client, projectId, outcome),
-    onError: async (error) => {
-      if (isQuoteRequestConflict(error) || isQuoteRequestClosed(error)) {
-        await client.invalidateQueries({ queryKey: projectKeys.quoteRequests(projectId) });
-        return;
-      }
+    onError: (error) => {
+      if (isQuoteRequestConflict(error) || isQuoteRequestClosed(error)) return;
       refused(client, projectId, error);
     },
   });

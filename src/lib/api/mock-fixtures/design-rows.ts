@@ -266,6 +266,11 @@ export type ProjectQuoteRequestRow = {
   requestedAt: string;
   closedAt: string | null;
   closedBy: string | null;
+  /**
+   * How it closed: `QUOTED` (Sales drew the quote), `CLOSED_BY_STAFF`, or null (open, or emptied
+   * by the customer or by deleted drafts).
+   */
+  closedOutcome: "QUOTED" | "CLOSED_BY_STAFF" | null;
   /** In the order asked; the answer sorts them by design id, as the BE does. */
   lines: Array<{ designId: string; cartons: number }>;
 };

@@ -2,101 +2,23 @@
 
 import { Controller, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
 
+import { DatePicker } from "@/components/shared/DatePicker";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { isReturned } from "../lifecycle";
-import { MAX_QUOTE_CARTONS, mayJoinProjectQuote } from "../quote-request-rules";
-import type {
-  Design,
-  DesignProject,
-  DesignStatus,
-  ProjectQuoteFormValues,
-  ProjectQuoteRequest,
-  ProjectQuoteRequestInput,
-} from "../types";
+import { MAX_QUOTE_CARTONS, vnToday, type QuoteRow } from "../quote-request-rules";
+import type { ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
 import { DesignStatusBadge } from "./design-status-badge";
-import { CartonsInPieces, FIELD_ERROR } from "./quote-request-parts";
+import {
+  CartonsInPieces,
+  FIELD_ERROR,
+  SHARED_DATE_LABEL,
+  sharedDateHint,
+} from "./quote-request-parts";
 
-// The rows of the project quote dialog: the designs that can join the request ("add"), or the
-// lines of the open request ("edit"), each a check box and its cartons.
-
-export type QuoteRow = {
-  designId: string;
-  name: string;
-  /** The variant, when the project's designs name it. */
-  detail?: string | undefined;
-  status: DesignStatus;
-  returned: boolean;
-  returnReason?: string | null | undefined;
-  unitsPerCarton?: number | null | undefined;
-  /** Not to be chosen: a design not approved in a closed project. */
-  disabled: boolean;
-  /** The row's starting values. */
-  chosen: boolean;
-  cartons: string;
-};
-
-/**
- * The designs that can join the request and are not on it yet, in the page's order (an approved,
- * waiting or returned design; approved only in a closed project). A single one starts chosen.
- */
-export function addRowsOf(
-  designs: readonly Design[],
-  open: ProjectQuoteRequest | null,
-  projectStatus: DesignProject["status"],
-): QuoteRow[] {
-  const rows = designs
-    .filter((design) => mayJoinProjectQuote(design, projectStatus))
-    .filter((design) => !open?.lines.some((line) => line.designId === design.id));
-  return rows.map((design) => ({
-    designId: design.id,
-    name: design.name,
-    detail: design.variant.label,
-    status: design.status,
-    returned: isReturned(design),
-    unitsPerCarton: design.unitsPerCarton,
-    disabled: false,
-    chosen: rows.length === 1,
-    cartons: "",
-  }));
-}
-
-/**
- * The lines of the open request, each kept with its cartons. In a closed project a line whose
- * design is not approved cannot be kept (409 `DESIGN_PROJECT_ARCHIVED`): it starts unchosen, locked.
- */
-export function editRowsOf(
-  designs: readonly Design[],
-  request: ProjectQuoteRequest,
-  projectStatus: DesignProject["status"],
-): QuoteRow[] {
-  return request.lines.map((line) => {
-    const design = designs.find((candidate) => candidate.id === line.designId);
-    const locked = projectStatus !== "ACTIVE" && line.designStatus !== "APPROVED";
-    return {
-      designId: line.designId,
-      name: line.designName,
-      detail: design?.variant.label,
-      status: line.designStatus,
-      returned: line.designStatus === "DRAFT" && !!line.returnReason,
-      returnReason: line.returnReason,
-      unitsPerCarton: design?.unitsPerCarton,
-      disabled: locked,
-      chosen: !locked,
-      cartons: String(line.cartons),
-    };
-  });
-}
-
-export const formValuesOf = (
-  rows: readonly QuoteRow[],
-  desiredDeliveryDate: string | null | undefined,
-): ProjectQuoteFormValues => ({
-  lines: rows.map(({ designId, chosen, cartons }) => ({ designId, chosen, cartons })),
-  desiredDeliveryDate: desiredDeliveryDate ?? "",
-});
+// The fields of the project quote dialog: a row (`addRowsOf` / `editRowsOf` in
+// `quote-request-rules.ts`), a check box and its cartons; and the request's one date.
 
 /** One row: the check box with the design's name, its status unless approved, then its cartons. */
 export function QuoteRowItem({
@@ -108,6 +30,7 @@ export function QuoteRowItem({
   chosen,
   cartons,
   pending,
+  note,
 }: {
   row: QuoteRow;
   index: number;
@@ -118,6 +41,8 @@ export function QuoteRowItem({
   chosen: boolean;
   cartons: string | undefined;
   pending: boolean;
+  /** Why the row cannot be chosen (the BE refused it), under its name. */
+  note?: string | undefined;
 }) {
   const rowId = `project-quote-${row.designId}`;
   const cartonsError = errors.lines?.[index]?.cartons?.message;
@@ -146,6 +71,7 @@ export function QuoteRowItem({
           <DesignStatusBadge status={row.status} returned={row.returned} className="shrink-0" />
         )}
       </div>
+      {note ? <p className="text-ink-tertiary text-xs">{note}</p> : null}
       {row.returnReason ? (
         <p className="text-ink-secondary text-sm">Lý do trả lại: {row.returnReason}</p>
       ) : null}
@@ -187,5 +113,60 @@ export function QuoteRowItem({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * The request's one delivery date. On an add (`keptDate` given, null when no request is open) it
+ * starts blank and says which date blank keeps; on an edit it holds the request's date.
+ */
+export function ProjectQuoteDateField({
+  control,
+  error,
+  disabled,
+  keptDate,
+}: {
+  control: Control<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>;
+  error: string | undefined;
+  disabled: boolean;
+  keptDate?: string | null | undefined;
+}) {
+  const id = "project-quote-date";
+  const hinted = keptDate !== undefined;
+  const describedBy = [hinted ? `${id}-hint` : "", error ? `${id}-error` : ""]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{SHARED_DATE_LABEL}</Label>
+      <Controller
+        control={control}
+        name="desiredDeliveryDate"
+        render={({ field }) => (
+          <DatePicker
+            id={id}
+            value={field.value ?? ""}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            ref={field.ref}
+            min={vnToday()}
+            clearable
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy || undefined}
+          />
+        )}
+      />
+      {hinted ? (
+        <p id={`${id}-hint`} className="text-ink-tertiary text-xs">
+          {sharedDateHint(keptDate)}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={`${id}-error`} role="alert" className={FIELD_ERROR}>
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }

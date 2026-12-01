@@ -113,11 +113,11 @@ describe("an answered quote request (SF-UX-10, R5-5)", () => {
   const QUOTE_ID = "01a2043f-3d65-706a-9d7b-dcc7bff017d6";
   type Outcome = Pick<ProjectQuoteRequest, "status" | "closedOutcome" | "quoteId" | "quoteNumber">;
   const closed = (over: Partial<Outcome>): Outcome => ({ status: "CLOSED", ...over });
-  const renderOutcome = (request: Outcome, link = true) =>
+  const renderOutcome = (request: Outcome) =>
     renderWithProviders(
       <>
         <QuoteRequestStatusBadge request={request} />
-        <AnsweringQuoteLink request={request} link={link} />
+        <AnsweringQuoteLink request={request} />
       </>,
     );
 
@@ -132,15 +132,6 @@ describe("an answered quote request (SF-UX-10, R5-5)", () => {
       "href",
       `/account/quotes/${QUOTE_ID}`,
     );
-  });
-
-  it("without a link (the page has its own button) it still names the quote", () => {
-    renderOutcome(
-      closed({ closedOutcome: "QUOTED", quoteId: QUOTE_ID, quoteNumber: "QT-20261123-0001" }),
-      false,
-    );
-    expect(screen.getByText("QT-20261123-0001")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Xem báo giá" })).not.toBeInTheDocument();
   });
 
   it("WF-02 FE-2: closed as QUOTED before the quote is sent reads 'Sale đang soạn báo giá', no link", () => {
