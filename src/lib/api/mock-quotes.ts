@@ -15,7 +15,7 @@ import { emitMockChatEvent } from "./mock-fixtures/wf02";
 
 export interface MockQuoteCardActionBody {
   version?: number;
-  /** ACCEPT: quote line id → cartons; lines not named keep the proposed cartons. */
+  /** ACCEPT: quote line id → cartons, only at the proposal (VC-16); lines not named keep it. */
   cartons?: Record<string, number>;
   /** REQUEST_CHANGES: the feedback (required). */
   note?: string;
@@ -33,7 +33,7 @@ export function resetMockQuotes(next?: MockQuoteBook): void {
 /**
  * A customer's QUOTE card action (chat C10), run through the same rules as POST /acceptance and
  * /change-request. The answer is the updated QuoteResponse envelope, or the quote's own refusal
- * envelope (QUOTE_BELOW_MOQ with `details { lineNo, sku, cartons, moq }`, QUOTE_EXPIRED,
+ * envelope (QUOTE_ACCEPTANCE_CARTONS_FIXED, QUOTE_BELOW_MOQ, QUOTE_EXPIRED,
  * OPTIMISTIC_LOCK, INVALID_QUOTE_TRANSITION, VALIDATION_FAILED…).
  */
 export function mockQuoteCardAction(

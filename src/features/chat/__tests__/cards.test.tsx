@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,8 +6,6 @@ import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { renderWithProviders } from "@/test/render";
 
-import { quoteCardPayloadSchema } from "../card-payloads";
-import { AcceptQuoteDialog } from "../components/cards/quote-dialogs";
 import { MessageItem } from "../components/message-item";
 import { chatMessageDtoSchema } from "../schemas";
 import {
@@ -114,41 +112,21 @@ describe("TC-F13-02: card buttons are the customer's only", () => {
   });
 });
 
-/** GET /quotes/{id} as the BE answers it for the DS-02a quote: MOQ 20, tiers 20/50/100, VAT 8 %, plate fee. */
+/** GET /quotes/{id} for the acceptance dialog: the design and whether the SKU may still be bought. */
 const quotePricingJson = () => ({
   id: QUOTE_ID,
-  lines: [
-    {
-      id: LINE_ID,
-      lineNo: 1,
-      sku: "LY-GIAY-DEMO-12OZ-XANH",
-      cartons: 60,
-      unitsPerCarton: 1000,
-      moq: 20,
-      tiers: [
-        { minQuantity: 20, unitPrice: 1250 },
-        { minQuantity: 50, unitPrice: 1150 },
-        { minQuantity: 100, unitPrice: 1050 },
-      ],
-      taxRate: 8,
-    },
-  ],
-  fees: [{ amount: 1_500_000, tax: 120_000, taxRate: 8 }],
+  lines: [{ id: LINE_ID, lineNo: 1, sku: "LY-GIAY-DEMO-12OZ-XANH", unitsPerCarton: 1000 }],
 });
 
-/** SF-UX-21: accepting waits for the pricing; once it failed, the dialog says so and lets the customer accept. */
+/** SF-UX-21: accepting waits for the quote; once its read failed, the dialog says so and lets the customer accept. */
 const pricingFailed = async () => {
   expect(
-    await screen.findByText(
-      /Chưa tải được số thùng tối thiểu và giá tạm tính/,
-      {},
-      { timeout: 4000 },
-    ),
+    await screen.findByText(/Chưa tải được chi tiết báo giá/, {}, { timeout: 4000 }),
   ).toBeInTheDocument();
 };
 
 describe("accepting a quote on its card (C10)", () => {
-  // Without the quote's pricing the dialog still works: the BE checks the MOQ.
+  // Without the quote read the dialog still works: the BE has the delivery address.
   beforeEach(() => {
     vi.spyOn(api, "get").mockRejectedValue(new ApiError(503, "SERVICE_UNAVAILABLE", "offline"));
   });
@@ -157,70 +135,51 @@ describe("accepting a quote on its card (C10)", () => {
       cardMessageJson("QUOTE", quotePayload(), { customerActions: ["ACCEPT", "REQUEST_CHANGES"] }),
     );
 
-  it("posts {action: ACCEPT, version, cartons: {<line id>: n}}", async () => {
+  it("posts {action: ACCEPT, version}: the quote as proposed (VC-16)", async () => {
     const user = userEvent.setup();
     const post = vi.spyOn(api, "post").mockResolvedValue({
       data: cardMessageJson("QUOTE", quotePayload({ status: "ACCEPTED" }), { state: "ACTED" }),
     });
     open();
     await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
-    const input = await screen.findByLabelText(/Dòng 1/);
-    expect(input).toHaveValue(60);
     await pricingFailed();
-    await user.clear(input);
-    await user.type(input, "80");
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0]?.[0]).toMatch(
       new RegExp(`^/chat/me/conversations/${CONVERSATION_ID}/cards/[^/]+/actions$`),
     );
-    expect(post.mock.calls[0]?.[1]).toEqual({
-      action: "ACCEPT",
-      version: 3,
-      cartons: { [LINE_ID]: 80 },
-    });
+    expect(post.mock.calls[0]?.[1]).toEqual({ action: "ACCEPT", version: 3 });
   });
 
-  it("on QUOTE_BELOW_MOQ shows the BE message and highlights details.lineNo", async () => {
+  it("shows each line's quantity, price and total read only, with nothing to type (VC-16)", async () => {
     const user = userEvent.setup();
-    const message =
-      "Dòng 1 (LY-GIAY-DEMO-12OZ-XANH): 10 thùng thấp hơn số lượng đặt tối thiểu (MOQ) là 20 thùng.";
+    open();
+    await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("60 thùng = 60.000 cái")).toBeInTheDocument();
+    expect(within(dialog).getByText(/69\.000\.000/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/76\.140\.000/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Số thùng do Sale chốt: bạn chấp nhận đúng số thùng trên báo giá/),
+    ).toBeInTheDocument();
+  });
+
+  it("says QUOTE_ACCEPTANCE_CARTONS_FIXED in the FE's words (VC-16)", async () => {
+    const user = userEvent.setup();
     vi.spyOn(api, "post").mockRejectedValue(
-      new ApiError(409, "QUOTE_BELOW_MOQ", message, undefined, undefined, {
-        lineNo: 1,
-        sku: "LY-GIAY-DEMO-12OZ-XANH",
-        cartons: 10,
-        moq: 20,
-      }),
+      new ApiError(409, "QUOTE_ACCEPTANCE_CARTONS_FIXED", "The quantities are set by Sales"),
     );
     open();
     await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
-    const input = await screen.findByLabelText(/Dòng 1/);
     await pricingFailed();
-    await user.clear(input);
-    await user.type(input, "10");
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText(message)).toBeInTheDocument();
-    expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(input.closest("[data-refused]")).not.toBeNull();
-  });
-
-  it("WF-02 audit item 4: shows the MOQ, tier price, line total and total with tax from the quote", async () => {
-    const user = userEvent.setup();
-    const get = vi.spyOn(api, "get").mockResolvedValue({ data: quotePricingJson() });
-    open();
-    await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(get.mock.calls[0]?.[0]).toBe(`/quotes/${QUOTE_ID}`);
-    expect(await within(dialog).findByText("20 thùng")).toBeInTheDocument();
-    // The minimum is named in words, never the bare "MOQ" (S04-8).
-    expect(within(dialog).getByText("Số thùng tối thiểu")).toBeInTheDocument();
-    expect(within(dialog).queryByText("MOQ")).not.toBeInTheDocument();
-    // 60 cartons × 1.000 × 1.150 = 69.000.000; + plate fee 1.500.000; VAT 5.520.000 + 120.000 → 76.140.000.
-    // Line total and goods subtotal.
-    expect(within(dialog).getAllByText(/69\.000\.000/)).toHaveLength(2);
-    expect(within(dialog).getByText(/76\.140\.000/)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(
+        "Số lượng do Sale chốt: chấp nhận đúng báo giá đã gửi, hoặc yêu cầu Sale sửa báo giá.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("names each line by its design, with the picture, once the quote is read (SF#67), the SKU until then", async () => {
@@ -249,72 +208,14 @@ describe("accepting a quote on its card (C10)", () => {
     expect(within(dialog).getByText("LY-GIAY-DEMO-12OZ-XANH")).toBeInTheDocument();
   });
 
-  it("WF-02 audit item 4: below the MOQ is refused in the dialog before anything is sent", async () => {
-    const user = userEvent.setup();
-    vi.spyOn(api, "get").mockResolvedValue({ data: quotePricingJson() });
-    const post = vi.spyOn(api, "post");
-    open();
-    await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
-    const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText("20 thùng");
-    const input = within(dialog).getByLabelText(/Dòng 1/);
-    await user.clear(input);
-    await user.type(input, "10");
-    await user.click(within(dialog).getByRole("button", { name: "Chấp nhận báo giá" }));
-    expect(
-      await within(dialog).findByText("Dòng 1: số thùng tối thiểu là 20 thùng."),
-    ).toBeInTheDocument();
-    expect(post).not.toHaveBeenCalled();
-  });
-
-  it("SF-UX-21: shows each line's price tiers, the applying one marked, as the quote page does", async () => {
-    const user = userEvent.setup();
-    vi.spyOn(api, "get").mockResolvedValue({ data: quotePricingJson() });
-    open();
-    await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
-    const dialog = await screen.findByRole("dialog");
-    const tiers = await within(dialog).findByRole("list", { name: "Bậc giá" });
-    expect(within(tiers).getAllByRole("listitem")).toHaveLength(3);
-    // 60 cartons: the 50-carton break applies.
-    expect(
-      within(tiers)
-        .getByText(/Từ 50 thùng/)
-        .closest("li"),
-    ).toHaveAttribute("aria-current", "true");
-  });
-
-  it("SF-UX-21: 'Chấp nhận báo giá' waits while the pricing loads", async () => {
+  it("SF-UX-21: 'Chấp nhận báo giá' waits while the quote is read", async () => {
     const user = userEvent.setup();
     vi.spyOn(api, "get").mockReturnValue(new Promise(() => undefined) as never);
     open();
     await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
     const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText("Đang tải số thùng tối thiểu và giá tạm tính…"),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Đang tải chi tiết báo giá…")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Chấp nhận báo giá" })).toBeDisabled();
-  });
-
-  it("keeps the typed cartons when polling refreshes the card while the dialog is open", async () => {
-    const user = userEvent.setup();
-    const linesOf = () => quoteCardPayloadSchema.parse(quotePayload()).lines;
-    const props = {
-      open: true,
-      onOpenChange: () => undefined,
-      pending: false,
-      error: null,
-      badLine: null,
-      pricing: undefined,
-      pricingFailed: false,
-      onAccept: () => undefined,
-    };
-    const view = render(<AcceptQuoteDialog {...props} lines={linesOf()} />);
-    const input = await screen.findByLabelText(/Dòng 1/);
-    await user.clear(input);
-    await user.type(input, "25");
-    // A poll parses the card again: same content, new array.
-    view.rerender(<AcceptQuoteDialog {...props} lines={linesOf()} />);
-    expect(screen.getByLabelText(/Dòng 1/)).toHaveValue(25);
   });
 
   describe("WF-02 FE-1: a line no longer for sale", () => {
@@ -358,7 +259,9 @@ describe("accepting a quote on its card (C10)", () => {
       open();
       await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
       const dialog = await screen.findByRole("dialog");
-      await within(dialog).findByText("20 thùng");
+      await waitFor(() =>
+        expect(within(dialog).getByRole("button", { name: "Chấp nhận báo giá" })).toBeEnabled(),
+      );
       await user.click(within(dialog).getByRole("button", { name: "Chấp nhận báo giá" }));
 
       expect(await within(dialog).findByText(message)).toBeInTheDocument();

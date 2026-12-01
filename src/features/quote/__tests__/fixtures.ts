@@ -93,6 +93,30 @@ export const beTwoLineQuote = {
   ],
 };
 
+/**
+ * QuoteResponse.deliveryAddress (VC-7/VC-8, HOP-DONG-API §3.3 Q2) as the customer's copy carries it: the
+ * snapshot of the address the fee was priced for, NON_NULL (no line 2, no postal code, no point here).
+ */
+export const beDeliveryAddress = {
+  recipientName: "Nguyễn Hoài Nam",
+  phone: "0908111222",
+  line1: "12 Nguyễn Huệ",
+  wardCode: "26734",
+  wardName: "Phường Sài Gòn",
+  provinceCode: "79",
+  provinceName: "Thành phố Hồ Chí Minh",
+  countryCode: "VN",
+};
+
+/** The DS-02a quote sent with its delivery address (a quote sent after VC-7). */
+export const beAddressedQuote = {
+  ...beSentQuote,
+  plannedDeliveryBatches: 2,
+  deliveryProvinceCode: "79",
+  deliveryProvinceName: "Thành phố Hồ Chí Minh",
+  deliveryAddress: beDeliveryAddress,
+};
+
 export const beQuoteRow = {
   id: quoteId,
   quoteNumber: "QT-20261120-9001",

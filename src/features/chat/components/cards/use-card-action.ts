@@ -23,29 +23,22 @@ const STALE_CODES = new Set([
 ]);
 
 /**
- * C10 for one card: the refusal's text (the BE's Vietnamese `message`, plan §1.2) and, for
- * QUOTE_BELOW_MOQ, the line to highlight (`details.lineNo`). A stale card is refetched, never
- * re-sent (plan §1.4).
+ * C10 for one card: the refusal's text (the BE's Vietnamese `message`, plan §1.2, or the FE's words for
+ * the codes CHAT_MESSAGE_BY_CODE names). A stale card is refetched, never re-sent (plan §1.4).
  */
 export function useCardActionState(conversationId: string, messageId: string) {
   const client = useQueryClient();
   const mutation = useCardAction(conversationId);
   const [error, setError] = useState<string | null>(null);
-  const [badLine, setBadLine] = useState<number | null>(null);
 
   const submit = (body: CardActionBody, onDone?: () => void) => {
     setError(null);
-    setBadLine(null);
     mutation.mutate(
       { messageId, body },
       {
         onSuccess: () => onDone?.(),
         onError: (failure) => {
           setError(describeBeRefusal(failure, CHAT_MESSAGE_BY_CODE));
-          if (failure instanceof ApiError && failure.code === "QUOTE_BELOW_MOQ") {
-            const lineNo = Number(failure.details?.lineNo);
-            setBadLine(Number.isInteger(lineNo) ? lineNo : null);
-          }
           // WF-02 FE-1: a line can no longer be bought. Re-read the quote so the card blocks
           // accepting and says why; the BE's own words stay on screen.
           if (failure instanceof ApiError && failure.code === "SKU_NOT_SELLABLE") {
@@ -60,10 +53,7 @@ export function useCardActionState(conversationId: string, messageId: string) {
     );
   };
 
-  const clear = () => {
-    setError(null);
-    setBadLine(null);
-  };
+  const clear = () => setError(null);
 
-  return { submit, clear, pending: mutation.isPending, error, badLine };
+  return { submit, clear, pending: mutation.isPending, error };
 }
