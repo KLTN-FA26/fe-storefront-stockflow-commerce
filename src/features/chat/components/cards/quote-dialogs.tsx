@@ -5,11 +5,13 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
+import { QUOTE_OTHER_ADDRESS_HINT } from "@/lib/domain/quote-delivery-address";
 import { previewAcceptance, type QuotePreview } from "@/lib/domain/quote-pricing";
 import { UNSELLABLE_QUOTE_NOTICE } from "@/lib/domain/quote-purchasability";
 import { formatNumber } from "@/lib/format/number";
 import { cn } from "@/lib/cn";
 
+import { AcceptDeliveryAddress } from "@/components/storefront/delivery-address";
 import { LineGoods } from "@/components/storefront/line-goods";
 import { PriceTierList } from "@/components/storefront/price-tier-list";
 import { Input } from "@/components/ui/input";
@@ -58,6 +60,8 @@ const cartonsOf = (lines: readonly QuoteCardLine[], values: AcceptForm["lines"] 
  * MOQ, tier price, line total and total with tax as the quote page (F-03.1: below the MOQ is refused here first; the
  * BE refuses it too). The figures are a preview: the BE's are the official ones. Accepting waits for the pricing to
  * load (SF-UX-21); if it cannot be read, the customer is told and may still accept (the BE checks the MOQ).
+ * The delivery address the fee was priced for comes with the pricing: accepting confirms it (VC-8); another
+ * address is the card's "Yêu cầu sửa".
  */
 export function AcceptQuoteDialog({
   open,
@@ -201,6 +205,11 @@ export function AcceptQuoteDialog({
           </div>
         );
       })}
+      {pricing?.deliveryAddress ? (
+        <AcceptDeliveryAddress address={pricing.deliveryAddress}>
+          <p className="text-ink-secondary text-sm">{QUOTE_OTHER_ADDRESS_HINT}</p>
+        </AcceptDeliveryAddress>
+      ) : null}
       {preview ? (
         <dl className="border-border-default space-y-1 border-t pt-3 text-sm">
           <div className="flex justify-between gap-4">

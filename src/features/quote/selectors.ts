@@ -1,3 +1,4 @@
+import { deliveryAddressLine } from "@/lib/domain/quote-delivery-address";
 import { tierFor } from "@/lib/domain/quote-pricing";
 import { formatNumber } from "@/lib/format/number";
 
@@ -59,16 +60,28 @@ export function customerHistory(
 
 /**
  * The delivery plan the quote was sent with (E-SF4, QF): "Dự kiến giao 2 đợt · Giao tại Bình Dương",
- * each part only when its field is set; null when neither is.
+ * each part only when its field is set; null when neither is. A quote with a delivery address (VC-7)
+ * shows the address itself, so the province is not said twice.
  */
 export function deliveryPlanText(
-  quote: Pick<Quote, "plannedDeliveryBatches" | "deliveryProvinceName">,
+  quote: Pick<Quote, "plannedDeliveryBatches" | "deliveryProvinceName" | "deliveryAddress">,
 ): string | null {
+  const province = quote.deliveryAddress ? null : quote.deliveryProvinceName?.trim();
   const parts = [
     quote.plannedDeliveryBatches != null
       ? `Dự kiến giao ${formatNumber(quote.plannedDeliveryBatches)} đợt`
       : null,
-    quote.deliveryProvinceName?.trim() ? `Giao tại ${quote.deliveryProvinceName.trim()}` : null,
+    province ? `Giao tại ${province}` : null,
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/**
+ * The delivery address the offer was priced for, in one line (VC-8): "Nguyễn Hoài Nam · 0908111222 ·
+ * 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh"; null on a quote sent without one.
+ */
+export function deliveryAddressText(quote: Pick<Quote, "deliveryAddress">): string | null {
+  const address = quote.deliveryAddress;
+  if (!address) return null;
+  return [address.recipientName, address.phone, deliveryAddressLine(address)].join(" · ");
 }

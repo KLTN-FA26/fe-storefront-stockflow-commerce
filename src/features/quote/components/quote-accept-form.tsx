@@ -6,7 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 
 import { Alert, ConfirmDialog } from "@/components/shared";
+import { AcceptDeliveryAddress } from "@/components/storefront/delivery-address";
 import { Button } from "@/components/ui/button";
+import { QUOTE_OTHER_ADDRESS_HINT } from "@/lib/domain/quote-delivery-address";
 import { formatMoney } from "@/lib/format/money";
 
 import {
@@ -16,7 +18,7 @@ import {
   lineFieldErrors,
 } from "../errors";
 import { quoteAcceptanceFormSchema } from "../schemas";
-import { moqOf, previewAcceptance } from "../selectors";
+import { deliveryAddressText, moqOf, previewAcceptance } from "../selectors";
 import type { Quote } from "../types";
 import { QuoteAcceptLine } from "./quote-accept-line";
 import { QUOTE_CARD } from "./quote-lines";
@@ -45,7 +47,8 @@ export const ACCEPT_NOTHING_PAID =
  * Accepting a SENT quote (14 §4.1 step 4, plan D2): cartons per line, proposed by default; live
  * pieces, MOQ, tier, line total and total with tax as a preview only — the BE's numbers are the
  * official ones. Below the MOQ is refused here first (F-03.1); the BE refuses it too, and its
- * QUOTE_BELOW_MOQ marks line `details.lineNo`.
+ * QUOTE_BELOW_MOQ marks line `details.lineNo`. Accepting also confirms the delivery address the fee
+ * was priced for (VC-8): it is shown here and in the confirmation; another address is a change request.
  */
 export function QuoteAcceptForm({
   quote,
@@ -84,6 +87,7 @@ export function QuoteAcceptForm({
     Object.fromEntries((values ?? []).map((entry) => [entry.lineId, entry.cartons])),
   );
   const refusedLineNo = belowMoqLineNo(error);
+  const deliveryAddress = deliveryAddressText(quote);
   const beFieldErrors = lineFieldErrors(error);
 
   return (
@@ -143,6 +147,22 @@ export function QuoteAcceptForm({
         <p className="text-ink-tertiary mt-2 text-xs">
           Số tiền chính thức là số trên báo giá sau khi bạn chấp nhận.
         </p>
+        {quote.deliveryAddress ? (
+          <div className="mt-4">
+            <AcceptDeliveryAddress address={quote.deliveryAddress}>
+              <p className="text-ink-secondary text-sm">{QUOTE_OTHER_ADDRESS_HINT}</p>
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-accent hover:text-accent -ml-2 h-11 rounded-[var(--r-md)] px-2 text-sm font-medium hover:bg-transparent hover:underline"
+                disabled={pending}
+                onClick={onRequestChanges}
+              >
+                Yêu cầu sửa báo giá
+              </Button>
+            </AcceptDeliveryAddress>
+          </div>
+        ) : null}
         {error && !isToastedQuoteError(error) ? (
           <div role="alert" className="mt-3">
             <Alert tone="danger" title="Chưa chấp nhận được báo giá.">
@@ -175,7 +195,7 @@ export function QuoteAcceptForm({
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}
         title={`Chấp nhận báo giá ${quote.quoteNumber}?`}
-        description={`Tổng có VAT tạm tính ${money(preview.total)}. Sau khi bạn chấp nhận, Sale sẽ lập đơn và gửi hợp đồng để ký. ${ACCEPT_NOTHING_PAID}`}
+        description={`Tổng có VAT tạm tính ${money(preview.total)}.${deliveryAddress ? ` Giao tới: ${deliveryAddress}.` : ""} Sau khi bạn chấp nhận, Sale sẽ lập đơn và gửi hợp đồng để ký. ${ACCEPT_NOTHING_PAID}`}
         confirmLabel="Chấp nhận"
         variant="default"
         onConfirm={() => {

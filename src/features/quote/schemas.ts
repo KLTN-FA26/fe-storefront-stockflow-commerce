@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { pageResponseSchema } from "@/lib/api/page-response";
+import { quoteDeliveryAddressDtoSchema } from "@/lib/domain/quote-delivery-address";
 import { PURCHASABILITY_VALUES } from "@/lib/domain/quote-purchasability";
 import { beId, isoDate } from "@/lib/validation/primitives";
 import { tolerantEnum } from "@/lib/validation/tolerant-enum";
@@ -104,6 +105,9 @@ export const quoteConvertedOrderDtoSchema = z.object({
   total: amountSchema,
 });
 
+// VC-7/VC-8 (HOP-DONG-API §3.3 Q2): the address the shipping fee was priced for, shared with the chat card.
+export { quoteDeliveryAddressDtoSchema };
+
 export const quoteTransitionDtoSchema = z.object({
   revision: z.number().int(),
   fromStatus: quoteStatusSchema.nullish(),
@@ -128,6 +132,9 @@ export const quoteDtoSchema = z.object({
   plannedDeliveryBatches: z.number().int().positive().nullish(),
   deliveryProvinceCode: z.string().nullish(),
   deliveryProvinceName: z.string().nullish(),
+  // VC-8: the delivery address of the offer as last sent; accepting confirms it. Absent on a quote sent
+  // before VC-7 (and on an older BE): the page then shows nothing more than it did.
+  deliveryAddress: quoteDeliveryAddressDtoSchema.nullish(),
   legacy: z.boolean().catch(false),
   lines: z.array(quoteLineDtoSchema),
   fees: z

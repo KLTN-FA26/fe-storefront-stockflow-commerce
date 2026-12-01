@@ -10,6 +10,7 @@
 import { z } from "zod";
 
 import { pageResponseSchema } from "@/lib/api/page-response";
+import { quoteDeliveryAddressDtoSchema } from "@/lib/domain/quote-delivery-address";
 
 import { cardViewOf } from "./card-payloads";
 
@@ -236,6 +237,8 @@ export const quotePricingDtoSchema = z.object({
     )
     .nullish()
     .transform((fees) => fees ?? []),
+  // VC-8: the delivery address the offer was priced for; accepting confirms it. Absent on an older quote.
+  deliveryAddress: quoteDeliveryAddressDtoSchema.nullish(),
 });
 
 export const acceptQuoteInputSchema = z.object({

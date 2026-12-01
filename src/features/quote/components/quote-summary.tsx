@@ -1,5 +1,8 @@
+import { QUOTE_DELIVERY_ADDRESS_LABEL } from "@/lib/domain/quote-delivery-address";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
+
+import { DeliveryAddress } from "@/components/storefront/delivery-address";
 
 import { QUOTE_STATUS_META } from "../lifecycle";
 import { customerHistory, deliveryPlanText, shownTotals } from "../selectors";
@@ -50,9 +53,9 @@ export function QuoteTotalsCard({ quote }: { quote: Pick<Quote, "accepted" | "pr
 }
 
 /**
- * Validity, requested delivery date, the delivery plan the offer was sent with (E-SF4), terms; what
- * the customer asked, why Sales cancelled. The order
- * made from the quote is linked from the page header.
+ * Validity, requested delivery date, the delivery address and plan the offer was sent with (VC-8,
+ * E-SF4), terms; what the customer asked, why Sales cancelled. The order made from the quote is
+ * linked from the page header.
  */
 export function QuoteInfoCard({ quote, status }: { quote: Quote; status: QuoteStatus }) {
   const deliveryPlan = deliveryPlanText(quote);
@@ -71,6 +74,12 @@ export function QuoteInfoCard({ quote, status }: { quote: Quote; status: QuoteSt
         <Fact label="Ngày gửi">{quote.sentAt ? formatDate(quote.sentAt) : "—"}</Fact>
         <Fact label="Bản sửa">Số {quote.revision}</Fact>
       </dl>
+      {quote.deliveryAddress ? (
+        <div>
+          <h3 className="text-ink-tertiary mb-1 text-xs">{QUOTE_DELIVERY_ADDRESS_LABEL}</h3>
+          <DeliveryAddress address={quote.deliveryAddress} />
+        </div>
+      ) : null}
       {deliveryPlan ? <p className="text-ink-primary text-sm">{deliveryPlan}</p> : null}
       {status === "CHANGES_REQUESTED" ? (
         <p className="text-ink-secondary text-sm">

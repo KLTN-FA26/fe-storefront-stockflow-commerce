@@ -2,6 +2,7 @@ import type { z } from "zod";
 
 import type {
   quoteAcceptanceInputSchema,
+  quoteDeliveryAddressDtoSchema,
   quoteChangeRequestInputSchema,
   quoteDtoSchema,
   quoteFeeDtoSchema,
@@ -17,6 +18,7 @@ export type QuoteStatus = z.infer<typeof quoteStatusSchema>;
 export type QuoteTier = z.infer<typeof quoteTierDtoSchema>;
 export type QuoteLine = z.infer<typeof quoteLineDtoSchema>;
 export type QuoteFee = z.infer<typeof quoteFeeDtoSchema>;
+export type QuoteDeliveryAddress = z.infer<typeof quoteDeliveryAddressDtoSchema>;
 export type QuoteTotals = z.infer<typeof quoteTotalsDtoSchema>;
 export type QuoteTransition = z.infer<typeof quoteTransitionDtoSchema>;
 /** One quote in full (BE QuoteResponse). */

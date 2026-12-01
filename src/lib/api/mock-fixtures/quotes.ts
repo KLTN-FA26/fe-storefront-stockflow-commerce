@@ -9,10 +9,13 @@
  *    QUOTE_EXPIRED, then any other status → INVALID_QUOTE_TRANSITION;
  *  - accepting picks each line's tier from the accepted cartons of its SKU over every line, and
  *    refuses below the MOQ with QUOTE_BELOW_MOQ `details { lineNo, sku, cartons, moq }`;
- *  - VAT per line = net × rate % rounded half up (BE Vat), rate a percentage.
+ *  - VAT per line = net × rate % rounded half up (BE Vat), rate a percentage;
+ *  - the delivery address (VC-7/VC-8) is the snapshot Sales took from the customer's address book; the
+ *    customer's copy carries nothing of the shipping budget (HOP-DONG-API §1.6, §3.3 Q2).
  * NON_NULL serialisation: absent optional fields are omitted, never sent as null.
  */
 
+import { seedMockAddresses, type MockAddress } from "./customer-addresses";
 import { MOCK_PENDING_CONTRACT_ORDER_ID, type MockResult } from "./orders";
 import { MOCK_QUOTE_IDS } from "./wf02";
 
@@ -43,6 +46,25 @@ export interface MockQuoteFee {
   taxRate?: number;
 }
 
+/** The address snapshot a quote holds (BE QuoteResponse.deliveryAddress): the book entry, no id or type. */
+export type MockQuoteDeliveryAddress = Omit<
+  MockAddress,
+  "addressId" | "customerId" | "type" | "defaultAddress" | "version"
+>;
+
+/** The snapshot Sales takes of an address-book entry when choosing it for a quote (VC-7). */
+export function mockDeliveryAddressSnapshot(address: MockAddress): MockQuoteDeliveryAddress {
+  const {
+    addressId: _addressId,
+    customerId: _customerId,
+    type: _type,
+    defaultAddress: _defaultAddress,
+    version: _version,
+    ...snapshot
+  } = address;
+  return snapshot;
+}
+
 export type MockQuoteStatus =
   "DRAFT" | "SENT" | "CHANGES_REQUESTED" | "ACCEPTED" | "EXPIRED" | "CANCELLED" | "CONVERTED";
 
@@ -56,6 +78,8 @@ export interface MockQuote {
   validUntil: string;
   terms?: string;
   requestedDeliveryDate?: string;
+  /** QuoteResponse.deliveryAddress: absent on a quote sent before VC-7. */
+  deliveryAddress?: MockQuoteDeliveryAddress;
   lines: MockQuoteLine[];
   fees: MockQuoteFee[];
   sentAt?: string;
@@ -233,6 +257,7 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
     validUntil: quote.validUntil,
     ...(quote.terms ? { terms: quote.terms } : {}),
     ...(quote.requestedDeliveryDate ? { requestedDeliveryDate: quote.requestedDeliveryDate } : {}),
+    ...(quote.deliveryAddress ? { deliveryAddress: quote.deliveryAddress } : {}),
     legacy: false,
     lines,
     fees,
@@ -638,6 +663,8 @@ export function mockQuoteSeed(
 ): MockQuote[] {
   const at = (days: number) => new Date(now.getTime() + days * DAY).toISOString();
   const day = (days: number) => at(days).slice(0, 10);
+  // The customer's two shipping addresses (mock-fixtures/customer-addresses.ts): HCMC (default), Hà Nội.
+  const [hcmc, hanoi] = seedMockAddresses(customerId).filter((a) => a.type === "SHIPPING");
   const sent = (days: number, validDays: number) => ({
     createdAt: at(days - 1),
     sentAt: at(days),
@@ -654,6 +681,7 @@ export function mockQuoteSeed(
       ...sent(-1, 14),
       terms: "Giá đã gồm in 2 màu theo thiết kế đã duyệt. Giao tại kho của khách trong TP.HCM.",
       requestedDeliveryDate: day(21),
+      ...(hcmc ? { deliveryAddress: mockDeliveryAddressSnapshot(hcmc) } : {}),
       lines: [
         {
           id: lineId(1),
@@ -695,6 +723,7 @@ export function mockQuoteSeed(
       ...sent(-6, 14),
       respondedAt: at(-4),
       customerFeedback: "Xin giảm đơn giá bậc 50 thùng xuống 1.100 đ/cái.",
+      ...(hanoi ? { deliveryAddress: mockDeliveryAddressSnapshot(hanoi) } : {}),
       lines: [
         {
           id: lineId(3),
