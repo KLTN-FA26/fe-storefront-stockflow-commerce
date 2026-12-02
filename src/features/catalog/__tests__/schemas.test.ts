@@ -133,11 +133,12 @@ describe("catalogue schemas follow the BE DTOs", () => {
     expect(skuAvailabilitiesDtoSchema.parse([{ sku: "A", availability: "BACKORDER" }])).toEqual([
       { sku: "A", availability: "UNKNOWN" },
     ]);
+    // A variant has no stock (kltn-docs 13 BR-11): an older BE's field is dropped, never failing the page.
     const product = catalogProductDtoSchema.parse({
       ...beProduct,
       variants: [{ ...beProduct.variants[0], availability: "PRE_ORDER" }],
     });
-    expect(product.variants[0]?.availability).toBe("UNKNOWN");
+    expect(product.variants[0]).not.toHaveProperty("availability");
   });
 
   it("still rejects an availability that is missing or not a string", () => {

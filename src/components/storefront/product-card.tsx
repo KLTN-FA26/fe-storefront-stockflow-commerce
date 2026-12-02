@@ -1,10 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { cn } from "@/lib/cn";
 import { productShapeOf, realImage } from "@/lib/product-image";
 import { isRemoteImage } from "@/lib/remote-image";
 
-import { AvailabilityBadge } from "./availability-badge";
 import { ProductIllustration } from "./product-illustration";
 
 export interface ProductCardProps {
@@ -12,10 +10,9 @@ export interface ProductCardProps {
   name: string;
   imageSrc?: string | undefined;
   imageAlt?: string | undefined;
-  availability?: "in-stock" | "low-stock" | "out-of-stock" | undefined;
 }
 
-export function ProductCard({ href, name, imageSrc, imageAlt, availability }: ProductCardProps) {
+export function ProductCard({ href, name, imageSrc, imageAlt }: ProductCardProps) {
   // A placeholder service's grey box with the SKU on it counts as no image (sf-01).
   const src = realImage(imageSrc);
   return (
@@ -31,23 +28,16 @@ export function ProductCard({ href, name, imageSrc, imageAlt, availability }: Pr
             fill
             unoptimized={isRemoteImage(src)}
             sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, 50vw"
-            className={cn(
-              "object-contain p-6 transition-transform duration-300 group-hover:scale-105 sm:p-8",
-              availability === "out-of-stock" && "opacity-60",
-            )}
+            className="object-contain p-6 transition-transform duration-300 group-hover:scale-105 sm:p-8"
           />
         ) : (
-          <ProductIllustration
-            shape={productShapeOf(name)}
-            className={cn("absolute inset-0", availability === "out-of-stock" && "opacity-60")}
-          />
+          <ProductIllustration shape={productShapeOf(name)} className="absolute inset-0" />
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3">
         <h3 className="text-ink-primary group-hover:text-accent line-clamp-2 text-sm font-medium transition-colors">
           {name}
         </h3>
-        {availability ? <AvailabilityBadge status={availability} /> : null}
       </div>
     </Link>
   );
