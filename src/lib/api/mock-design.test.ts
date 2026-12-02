@@ -232,13 +232,15 @@ describe("design mock routes", () => {
     });
   });
 
-  it("GET /catalog/products/:slug/customization lists a template per usable variant, nulls left out", async () => {
+  it("GET /catalog/variants/:slug/customization lists the variant's template and its page title, nulls left out", async () => {
     const { data } = await api.get<{
       productId: string;
+      productTitle: string;
       templates: Array<{ sku: string; code: string; hasCartonSpec: boolean; maxColors?: number }>;
-    }>(`/catalog/products/${CUP12.productSlug}/customization`);
+    }>(`/catalog/variants/${CUP12.sku.toLowerCase()}/customization`);
     expect(data.productId).toBe(startBody("x").productId);
-    expect(data.templates.map((t) => t.sku)).toContain(CUP12.sku);
+    expect(data.templates.map((t) => t.sku)).toEqual([CUP12.sku]);
+    expect(data.productTitle).toBe(`Ly giấy 2 lớp 12oz · ${CUP12.sku}`);
     for (const template of data.templates) {
       expect(template).toMatchObject({
         code: expect.any(String),
@@ -249,26 +251,24 @@ describe("design mock routes", () => {
     // Each template carries its own `.glb`, and only the variant that has one.
     const withGlb = data.templates.filter((t) => "model3d" in t);
     expect(withGlb.map((t) => t.sku)).toEqual(["CUP-PAPER-12OZ-WHT"]);
-    // A STANDARD product cannot be customized; a product the BE does not know is not found.
-    expect(await codeOf(api.get("/catalog/products/nap-ly-90mm/customization"))).toEqual({
+    // A variant of a STANDARD product cannot be customized.
+    expect(await codeOf(api.get("/catalog/variants/lid-90mm-blk/customization"))).toEqual({
       status: 409,
       code: "PRODUCT_NOT_CUSTOMIZABLE",
     });
   });
 
-  it("answers a product the mock catalogue does not know with the default configuration for the sku hint (design-only mock over the real catalogue)", async () => {
-    const answer = async (slug: string, sku?: string) =>
+  it("answers a variant the mock catalogue does not know with the default configuration (design-only mock over the real catalogue)", async () => {
+    const answer = async (slug: string) =>
       (
         await api.get<{ productId: string; templates: Array<{ sku: string; code: string }> }>(
-          `/catalog/products/${slug}/customization`,
-          sku ? { params: { sku } } : {},
+          `/catalog/variants/${slug}/customization`,
         )
       ).data;
 
-    const cup = await answer("ly-thuc-te", "REAL-CUP-1");
+    const cup = await answer("real-cup-1");
     expect(cup.templates).toMatchObject([{ sku: "REAL-CUP-1", code: "PET500-BODY" }]);
-    expect((await answer("tui-thuc-te", "REAL-BAG-1")).templates[0]?.code).toBe("BAGM-4F");
-    expect((await answer("ly-thuc-te")).templates).toEqual([]); // no hint, nothing to list
+    expect((await answer("tui-thuc-te")).templates[0]?.code).toBe("BAGM-4F");
 
     // A design can then be started on it, as before, under the id the read named.
     const created = await api.post<Draft>("/designs/mine", {
@@ -277,7 +277,7 @@ describe("design mock routes", () => {
       templateCode: "PET500-BODY",
       name: "Ly thật",
     });
-    expect(created.data).toMatchObject({ productSlug: "ly-thuc-te", sku: "REAL-CUP-1" });
+    expect(created.data).toMatchObject({ variantSlug: "real-cup-1", sku: "REAL-CUP-1" });
   });
 
   it("GET and PUT /designs/:id/document", async () => {
@@ -646,9 +646,9 @@ describe("design mock routes", () => {
       ),
     ).toEqual({ status: 404, code: "HTTP_404" }); // no route at all
     const { data } = await api.get<{ templates: Array<{ sku: string }> }>(
-      "/catalog/products/tui-giay-kraft/customization",
+      `/catalog/variants/${MOCK_SKU_WITHOUT_PRINT_CONFIG.toLowerCase()}/customization`,
     );
-    expect(data.templates.map((t) => t.sku)).not.toContain(MOCK_SKU_WITHOUT_PRINT_CONFIG);
+    expect(data.templates).toEqual([]);
 
     const { data: created } = await api.post<Draft>("/designs/mine", startBody("Ly"));
     expect((await api.post("/__mock/reset")).status).toBe(200);

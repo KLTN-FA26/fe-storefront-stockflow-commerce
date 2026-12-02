@@ -42,9 +42,10 @@ import { designDraftDto } from "./fixtures";
 // memory (spec 2026-11-09 §5): what the screens get while the design module runs on the mock.
 
 const { draft, returned, pending, approved, archived, approvedSnapshot } = MOCK_DESIGN_IDS;
-const BAG = { productSlug: "tui-giay-kraft", sku: "BAG-KRAFT-M" };
-// What the BE wants beside the SKU: the product's id and the template's code, read from the
-// product's customization (F-12).
+// The medium kraft bag's storefront page (kltn-docs 13 chốt lại 2026-12-02).
+const BAG = { productSlug: "tui-giay-kraft", variantSlug: "bag-kraft-m", sku: "BAG-KRAFT-M" };
+// What the BE wants: the product's id, the SKU and the template's code, read from the variant's
+// customization (F-12).
 const BAG_PRODUCT_ID = seedMockCatalog().find((p) => p.slug === BAG.productSlug)!.productId;
 const BAG_TEMPLATE = printConfigFor(BAG.productSlug, BAG.sku)!.template.code;
 
@@ -108,19 +109,17 @@ describe("reads", () => {
     await expect(getDesign(draft)).rejects.toBeInstanceOf(z.ZodError);
   });
 
-  it("reads a variant's print configuration from the product's customization, and 404 for one without", async () => {
-    const config = await getPrintConfig(BAG.productSlug, BAG.sku);
+  it("reads a variant's print configuration from its customization, and 404 for one without", async () => {
+    const config = await getPrintConfig(BAG.variantSlug);
     expect(config).toMatchObject({ sku: BAG.sku, variantStatus: "ACTIVE", hasCartonSpec: true });
     expect(config.template.model.kind).toBe("parametric-bag");
     expect(config.fileRules.formats).toEqual(["image/png", "image/jpeg"]);
-    expect(backend.get).toHaveBeenCalledWith("/catalog/products/tui-giay-kraft/customization", {
-      params: { sku: BAG.sku },
-    });
-    // The title comes from the catalogue's detail (F-7).
-    expect(config.product.title).toBe("Túi giấy kraft quai xoắn");
+    expect(backend.get).toHaveBeenCalledWith("/catalog/variants/bag-kraft-m/customization", {});
+    // The title comes with the customization (F-7): the variant page's.
+    expect(config.product.title).toBe("Túi giấy kraft quai xoắn · BAG-KRAFT-M");
 
     // A variant the BE does not list has no template: the old 404, in the BE's words.
-    expect(await errorOf(getPrintConfig(BAG.productSlug, MOCK_SKU_WITHOUT_PRINT_CONFIG))).toEqual({
+    expect(await errorOf(getPrintConfig(MOCK_SKU_WITHOUT_PRINT_CONFIG.toLowerCase()))).toEqual({
       status: 404,
       code: "PRINT_CONFIG_NOT_FOUND",
     });
@@ -140,11 +139,9 @@ describe("reads", () => {
 
 describe("create, rename, revise", () => {
   it("creates a DRAFT from a variant with the trimmed input", async () => {
-    const created = await createDesign({ ...BAG, name: "  Túi quán  " });
+    const created = await createDesign({ variantSlug: BAG.variantSlug, name: "  Túi quán  " });
     expect(created).toMatchObject({ status: "DRAFT", version: 0, name: "Túi quán" });
-    expect(backend.get).toHaveBeenCalledWith("/catalog/products/tui-giay-kraft/customization", {
-      params: { sku: BAG.sku },
-    });
+    expect(backend.get).toHaveBeenCalledWith("/catalog/variants/bag-kraft-m/customization", {});
     expect(backend.post).toHaveBeenCalledWith("/designs/mine", {
       productId: BAG_PRODUCT_ID,
       sku: BAG.sku,
@@ -155,16 +152,19 @@ describe("create, rename, revise", () => {
   });
 
   it("refuses a name the server would refuse without calling it", async () => {
-    await expect(createDesign({ ...BAG, name: "x".repeat(201) })).rejects.toBeInstanceOf(
-      z.ZodError,
-    );
+    await expect(
+      createDesign({ variantSlug: BAG.variantSlug, name: "x".repeat(201) }),
+    ).rejects.toBeInstanceOf(z.ZodError);
     await expect(renameDesign(draft, { name: " ", version: 2 })).rejects.toBeInstanceOf(z.ZodError);
     expect(backend.post).not.toHaveBeenCalled();
     expect(backend.put).not.toHaveBeenCalled();
   });
 
   it("answers a variant without a template with PRINT_CONFIG_NOT_FOUND, before any design is made", async () => {
-    const request = createDesign({ ...BAG, sku: MOCK_SKU_WITHOUT_PRINT_CONFIG, name: "Túi" });
+    const request = createDesign({
+      variantSlug: MOCK_SKU_WITHOUT_PRINT_CONFIG.toLowerCase(),
+      name: "Túi",
+    });
     expect(await errorOf(request)).toEqual({ status: 404, code: "PRINT_CONFIG_NOT_FOUND" });
     expect(backend.post).not.toHaveBeenCalled();
   });
@@ -188,7 +188,7 @@ describe("create, rename, revise", () => {
     expect(revision).toMatchObject({
       status: "DRAFT",
       sourceSnapshotId: approvedSnapshot,
-      product: { slug: "ly-giay-2-lop-12oz" },
+      product: { slug: "cup-paper-12oz-wht" }, // the variant's storefront page
     });
     expect(backend.post).toHaveBeenCalledWith(`/designs/${approved}/revisions`);
     expect(await errorOf(createRevision(draft))).toEqual({ status: 409, code: "CONFLICT" });

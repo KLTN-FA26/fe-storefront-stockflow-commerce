@@ -6,7 +6,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 import type { Design } from "../types";
 import { CloneForm } from "./clone-design-form";
-import type { ProductSkusLoader } from "./clone-design-targets";
+import type { ProductVariantsLoader } from "./clone-design-targets";
 
 type CloneDesignDialogProps = {
   /** The design to copy; null while no dialog is wanted. */
@@ -14,7 +14,7 @@ type CloneDesignDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The page way to the variants of a product (the catalogue); without it nothing is offered. */
-  skusOf?: ProductSkusLoader | undefined;
+  variantsOf?: ProductVariantsLoader | undefined;
 };
 
 /**
@@ -22,7 +22,12 @@ type CloneDesignDialogProps = {
  * take designs; the layout is re-fitted to the one picked and the server makes the copy. While a
  * copy is being made the dialog cannot be closed, so the customer always reaches it.
  */
-export function CloneDesignDialog({ design, open, onOpenChange, skusOf }: CloneDesignDialogProps) {
+export function CloneDesignDialog({
+  design,
+  open,
+  onOpenChange,
+  variantsOf,
+}: CloneDesignDialogProps) {
   const [busy, setBusy] = useState(false);
   return (
     <Dialog
@@ -38,7 +43,7 @@ export function CloneDesignDialog({ design, open, onOpenChange, skusOf }: CloneD
         {design ? (
           <CloneForm
             design={design}
-            skusOf={skusOf}
+            variantsOf={variantsOf}
             busy={busy}
             onBusyChange={setBusy}
             onCancel={() => onOpenChange(false)}

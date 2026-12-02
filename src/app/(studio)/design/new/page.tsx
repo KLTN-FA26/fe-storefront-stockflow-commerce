@@ -20,9 +20,7 @@ export default async function NewDesignPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  const product = firstParam(params.product);
-  const sku = firstParam(params.sku);
-  if (!product || !sku)
-    return <NewDesignChooser projectId={firstParam(params.project) ?? undefined} />;
-  return <NewDesignScreen product={product} sku={sku} />;
+  const variant = firstParam(params.variant);
+  if (!variant) return <NewDesignChooser projectId={firstParam(params.project) ?? undefined} />;
+  return <NewDesignScreen variant={variant} />;
 }

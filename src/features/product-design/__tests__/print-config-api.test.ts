@@ -11,44 +11,36 @@ import { toPrintConfig } from "../print-config-mappers";
 import { isPrintConfigUsable } from "../selectors";
 import { customizationDto, design, ids, templateDto } from "./fixtures";
 
-// The BE has no print-config object: a variant's comes from the product's customization, a
+// The BE has no print-config object: a variant's comes from its customization, a
 // design's from its own template. What it does not give is decided in `print-config-mappers.ts`
 // and `api-print-config.ts` (F-22, F-23, F-7), as asserted here.
 
 afterEach(() => vi.restoreAllMocks());
 
 const SKU = templateDto().sku as string;
-const SLUG = "ly-giay-2-lop-12oz";
+const SLUG = "cup-paper-12oz-wht"; // the variant's storefront page
 const MODEL3D = {
   url: "https://files.example.vn/cup.glb?sig=abc",
   surfaces: [{ printAreaCode: "BODY", meshName: "print:BODY" }],
 };
 
-/** `api.get` answering by path: the customization, the product detail and the design's template. */
-function backend(answers: { customization?: unknown; product?: unknown; template?: unknown }) {
+/** `api.get` answering by path: the customization and the design's template. */
+function backend(answers: { customization?: unknown; template?: unknown }) {
   return vi.spyOn(api, "get").mockImplementation(async (url) => {
     const path = String(url);
-    const answer = path.endsWith("/customization")
-      ? answers.customization
-      : path.endsWith("/template")
-        ? answers.template
-        : answers.product;
+    const answer = path.endsWith("/customization") ? answers.customization : answers.template;
     if (answer instanceof Error) throw answer;
     return { data: answer };
   });
 }
 
-describe("a variant's print configuration, from the product's customization (F-22)", () => {
+describe("a variant's print configuration, from its customization (F-22)", () => {
   it("maps a template with its nulls omitted, and the fields the BE does not give", async () => {
     const get = backend({
-      customization: customizationDto([
-        templateDto({ sku: "OTHER", code: "OTHER" }),
-        templateDto({ hasCartonSpec: true }),
-      ]),
-      product: { title: "Ly giấy 2 lớp 12oz", slug: SLUG },
+      customization: customizationDto([templateDto({ hasCartonSpec: true })], "Ly giấy 2 lớp 12oz"),
     });
 
-    const config = await getPrintConfig(SLUG, SKU);
+    const config = await getPrintConfig(SLUG);
 
     expect(config).toMatchObject({
       sku: SKU,
@@ -66,31 +58,30 @@ describe("a variant's print configuration, from the product's customization (F-2
       },
       model3d: null, // omitted, not null, when the template has no file
     });
-    // The real BE gets the plain read: the `sku` hint is for the design mock only.
-    expect(get).toHaveBeenCalledWith(`/catalog/products/${SLUG}/customization`, {});
+    // One read, by the variant's slug: the title comes with it.
+    expect(get).toHaveBeenCalledWith(`/catalog/variants/${SLUG}/customization`, {});
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it("carries the template's own .glb to model3d, and drops an invalid one to null with a warning", async () => {
     backend({
       customization: customizationDto([templateDto({ hasCartonSpec: true, model3d: MODEL3D })]),
-      product: { title: "Ly" },
     });
-    expect((await getPrintConfig(SLUG, SKU)).model3d).toEqual(MODEL3D);
+    expect((await getPrintConfig(SLUG)).model3d).toEqual(MODEL3D);
 
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     backend({
       customization: customizationDto([
         templateDto({ hasCartonSpec: true, model3d: { url: "x", surfaces: [] } }),
       ]),
-      product: { title: "Ly" },
     });
-    expect((await getPrintConfig(SLUG, SKU)).model3d).toBeNull();
+    expect((await getPrintConfig(SLUG)).model3d).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("model3d ignored"));
   });
 
-  it("is a 404 PRINT_CONFIG_NOT_FOUND when the BE does not list the variant (no template, blocked, unpublished)", async () => {
-    backend({ customization: customizationDto([templateDto({ sku: "OTHER" })]), product: {} });
-    await expect(getPrintConfig(SLUG, SKU)).rejects.toMatchObject({
+  it("is a 404 PRINT_CONFIG_NOT_FOUND when the BE lists no template for the variant (none, blocked - Q14)", async () => {
+    backend({ customization: customizationDto([]) });
+    await expect(getPrintConfig(SLUG)).rejects.toMatchObject({
       status: 404,
       code: "PRINT_CONFIG_NOT_FOUND",
     });
@@ -99,34 +90,13 @@ describe("a variant's print configuration, from the product's customization (F-2
   it("lets the BE's 409 PRODUCT_NOT_CUSTOMIZABLE and 404 through", async () => {
     backend({
       customization: new ApiError(409, "PRODUCT_NOT_CUSTOMIZABLE", "x"),
-      product: { title: "Ly" },
     });
-    await expect(getPrintConfig(SLUG, SKU)).rejects.toMatchObject({ status: 409 });
+    await expect(getPrintConfig(SLUG)).rejects.toMatchObject({ status: 409 });
   });
 
-  it("takes the product title from the catalogue (F-7), the slug when it cannot be read", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    backend({
-      customization: customizationDto([templateDto({ hasCartonSpec: true })]),
-      product: new ApiError(500, "INTERNAL_ERROR", "x"),
-    });
-
-    const config = await getPrintConfig(SLUG, SKU);
-
-    expect(config.product.title).toBe(SLUG);
-    expect(warn).toHaveBeenCalled();
-  });
-
-  it("does not let one unreadable template hide the product's other variants", async () => {
-    backend({
-      customization: customizationDto([
-        { code: "BAD", sku: "BAD-SKU", model: { kind: "unknown" } },
-        templateDto({ hasCartonSpec: true }),
-      ]),
-      product: { title: "Ly" },
-    });
-    expect((await getPrintConfig(SLUG, SKU)).sku).toBe(SKU);
-    expect(() => templateDtoSchema.parse({ code: "BAD", sku: "BAD-SKU" })).toThrow();
+  it("takes the title the customization sends (F-7), the slug when it sends none", async () => {
+    backend({ customization: customizationDto([templateDto({ hasCartonSpec: true })]) });
+    expect((await getPrintConfig(SLUG)).product.title).toBe(SLUG);
   });
 
   it("refuses a template that breaks the cup geometry, like the engine's own schema", () => {

@@ -113,6 +113,81 @@ export const catalogProductDtoSchema = z.object({
   galleryUrl: z.string().nullish(),
 });
 
+/* ── The storefront by variant (kltn-docs 13 chốt lại 2026-12-02, BR-19): a card and a page are one variant ── */
+
+/** One card of GET /catalog/variants (CatalogVariantCardResponse): never a price or stock (13 BR-04, BR-11). */
+export const catalogVariantCardDtoSchema = z.object({
+  variantId: beId(),
+  productId: beId(),
+  sku: z.string().min(1),
+  slug: z.string().min(1),
+  /** "Product · variant". */
+  title: z.string().min(1),
+  seoTitle: z.string().nullish(),
+  primaryImageUrl: z.string().min(1).nullish(),
+});
+export const catalogVariantCardPageDtoSchema = pageResponseSchema(catalogVariantCardDtoSchema);
+/** GET /catalog/variants/{slug}/alternatives (13 Q8): the other variants of the product still on the storefront. */
+export const catalogAlternativesDtoSchema = z.array(catalogVariantCardDtoSchema);
+
+/** Another variant of the same product on the storefront, this one included (CatalogVariantResponse.Sibling). */
+export const catalogSiblingDtoSchema = z.object({
+  variantId: beId(),
+  sku: z.string().min(1),
+  slug: z.string().min(1),
+  name: z.string().nullish(),
+  options: z.array(catalogVariantOptionDtoSchema).nullish(),
+});
+
+/**
+ * GET /catalog/variants/{slug} (CatalogVariantResponse): the variant, the facts of its product and its siblings. A
+ * slug not on the storefront answers 404 NOT_FOUND (13 Q8). `descriptionHtml` is the variant's own, else its
+ * product's: render it through `RichTextView`.
+ */
+export const catalogVariantDetailDtoSchema = z.object({
+  variantId: beId(),
+  productId: beId(),
+  sku: z.string().min(1),
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  productName: z.string().min(1),
+  descriptionHtml: z.string().nullish(),
+  ownDescription: z.boolean().nullish(),
+  seoTitle: z.string().nullish(),
+  seoDescription: z.string().nullish(),
+  options: z.array(catalogVariantOptionDtoSchema).nullish(),
+  brand: catalogBrandDtoSchema.nullish(),
+  category: catalogCategoryDtoSchema.nullish(),
+  attributes: z.array(catalogAttributeDtoSchema).nullish(),
+  siblings: z.array(catalogSiblingDtoSchema),
+  galleryUrl: z.string().nullish(),
+  kind: productKindField,
+});
+
+/**
+ * One group of GET /catalog/designable-products (DesignableProductResponse; kltn-docs 13 §4.5, 12 §4.7, Q11): a
+ * product with the variants a design may start on - marked for the storefront, with an active template. The BE
+ * groups and filters; the storefront only shows it.
+ */
+export const designableProductDtoSchema = z.object({
+  productId: beId(),
+  productName: z.string().min(1),
+  imageUrl: z.string().min(1).nullish(),
+  variants: z.array(
+    z.object({
+      variantId: beId(),
+      sku: z.string().min(1),
+      slug: z.string().min(1),
+      name: z.string().nullish(),
+      imageUrl: z.string().min(1).nullish(),
+      templateCode: z.string().nullish(),
+    }),
+  ),
+});
+export const designableProductPageDtoSchema = pageResponseSchema(designableProductDtoSchema);
+/** BE DesignableProductsController: at most this many products per page. */
+export const DESIGNABLE_PAGE_SIZE_MAX = 50;
+
 export const galleryImageDtoSchema = z.object({
   id: beId(),
   variantId: beId().nullish(),

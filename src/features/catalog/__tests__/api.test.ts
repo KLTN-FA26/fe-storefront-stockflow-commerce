@@ -60,13 +60,22 @@ describe("catalogue API (BE StorefrontCatalogController / CatalogSearchControlle
     await expect(getCatalogProduct("ly-giay")).rejects.toBeInstanceOf(z.ZodError);
   });
 
-  it("asks 5 suggestions, and only for 2 characters or more", async () => {
-    const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: [] });
+  it("asks the first 5 variants the search finds, and only for 2 characters or more", async () => {
+    const empty = {
+      items: [],
+      page: 0,
+      size: 5,
+      totalElements: 0,
+      totalPages: 0,
+      hasNext: false,
+      hasPrevious: false,
+    };
+    const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: empty });
     await expect(getSearchSuggestions("l")).rejects.toBeInstanceOf(z.ZodError);
     expect(get).not.toHaveBeenCalled();
     await getSearchSuggestions(" ly ");
-    expect(get).toHaveBeenCalledWith("/catalog/search/suggestions", {
-      params: { q: "ly", limit: 5 },
+    expect(get).toHaveBeenCalledWith("/catalog/variants", {
+      params: { q: "ly", sort: "relevance", page: 0, size: 5 },
     });
   });
 });

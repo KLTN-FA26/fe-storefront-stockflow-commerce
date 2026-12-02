@@ -11,13 +11,17 @@ import { isRemoteImage } from "@/lib/remote-image";
 import { describeDesignError } from "../errors";
 import { RetryButton } from "./design-list-states";
 
-/** A printable product of the catalogue and the SKUs of its variants. */
+/** A variant a design may start on: its storefront page and SKU, and its name (volume, material) when it has one. */
+export type DesignableVariant = { slug: string; sku: string; name: string | null };
+
+/**
+ * A printable product and the variants a design may start on (BE `GET /catalog/designable-products`, kltn-docs 13
+ * §4.5, Q11: the BE groups and keeps only variants on the storefront with an active template).
+ */
 export type DesignableProduct = {
-  slug: string;
+  productId: string;
   title: string;
-  skus: string[];
-  /** The variants' names by SKU (volume, material), as the catalogue lists them. */
-  skuNames?: Record<string, string>;
+  variants: DesignableVariant[];
   /** The product's cover picture, when it has one. */
   image?: string | null;
 };
@@ -34,14 +38,11 @@ export type MoreProducts = { onLoad: () => void; loading: boolean; error: unknow
 export type DesignableCatalogue = {
   onSearch: (text: string | null) => void;
   /**
-   * The SKUs of one product's variants, read on demand: "Nhân bản sang quy cách khác" offers the other
-   * variants of a design's product, which the product list above does not cover (it is read only
-   * while "Thiết kế mới" is open). Without it nothing is offered.
+   * The variants of one product a design can be copied to, read on demand: "Nhân bản sang quy cách khác" offers the
+   * other variants of a design's product, which the product list above does not cover (it is read only while "Thiết
+   * kế mới" is open). Without it nothing is offered.
    */
-  skusOf?: (
-    productSlug: string,
-    signal?: AbortSignal,
-  ) => Promise<readonly (string | { sku: string; name?: string | null | undefined })[]>;
+  variantsOf?: (productId: string, signal?: AbortSignal) => Promise<readonly DesignableVariant[]>;
 } & (
   | { status: "loading" }
   | { status: "error"; error: unknown; onRetry: () => void; retrying: boolean }
@@ -95,7 +96,7 @@ export function ProductList({
   onPick,
 }: {
   catalogue: DesignableCatalogue;
-  /** The slug of the chosen product. */
+  /** The id of the chosen product. */
   picked: string | null;
   onPick: (product: DesignableProduct) => void;
 }) {
@@ -121,14 +122,14 @@ export function ProductList({
         className={cn("space-y-1", stale && "opacity-60")}
       >
         {products.map((p) => (
-          <li key={p.slug}>
+          <li key={p.productId}>
             <button
               type="button"
-              aria-pressed={p.slug === picked}
+              aria-pressed={p.productId === picked}
               onClick={() => onPick(p)}
               className={cn(
                 "text-ink-primary focus-visible:ring-accent flex min-h-16 w-full items-center gap-3 rounded-[var(--r-md)] border p-2 text-left text-sm outline-none focus-visible:ring-2",
-                p.slug === picked
+                p.productId === picked
                   ? "border-accent bg-bg-muted"
                   : "border-border-default hover:bg-bg-subtle",
               )}

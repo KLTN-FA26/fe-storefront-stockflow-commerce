@@ -44,6 +44,7 @@ export { DesignListScreen } from "./components/design-list-screen";
 export type {
   DesignableCatalogue,
   DesignableProduct,
+  DesignableVariant,
   MoreProducts,
 } from "./components/new-design-dialog";
 export {

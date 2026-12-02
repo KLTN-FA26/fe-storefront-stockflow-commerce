@@ -608,7 +608,7 @@ describe("the write hooks re-read what changed (spec §4)", () => {
     vi.spyOn(api, "post").mockResolvedValueOnce({ data: designDraftDto({ version: 0 }) });
     const { invalidate, wrapper } = setup();
     const { result } = renderHook(() => useCreateDesign(), { wrapper });
-    result.current.mutate({ productSlug: "ly", sku: "CUP-1", name: "Ly" });
+    result.current.mutate({ variantSlug: "cup-1", name: "Ly" });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const keys = invalidated(invalidate).map((f) => f?.queryKey?.[0]);
     expect(keys).not.toContain(projectKeys.all[0]);
@@ -623,7 +623,7 @@ describe("the write hooks re-read what changed (spec §4)", () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: projectDto() }); // the project the design is in
     const { invalidate, wrapper } = setup();
     const { result } = renderHook(() => useCreateDesign(), { wrapper });
-    result.current.mutate({ productSlug: "ly", sku: "CUP-1", name: "Ly", projectId: pid });
+    result.current.mutate({ variantSlug: "cup-1", name: "Ly", projectId: pid });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(post).toHaveBeenCalledWith("/designs/mine", {
       productId: did,

@@ -70,7 +70,7 @@ describe("query keys (spec §4.4)", () => {
     for (const part of ["history", "document", "assets", "files"] as const) {
       expect(designKeys[part]("d-1")).toEqual(["designs", "detail", "d-1", part]);
     }
-    expect(printConfigKeys.detail("ly", "CUP-1")).toEqual(["print-configs", "ly", "CUP-1"]);
+    expect(printConfigKeys.detail("ly")).toEqual(["print-configs", "ly"]);
   });
 
   it("keeps short-lived links out of a design's keys", () => {
@@ -274,7 +274,7 @@ describe("reads that wait for their caller", () => {
     ["document", (on: boolean) => useDesignDocument(id, on)],
     ["assets", (on: boolean) => useDesignAssets(id, on)],
     ["files", (on: boolean) => useDesignFiles(id, on)],
-    ["print config", (on: boolean) => usePrintConfig("ly", "CUP-1", on)],
+    ["print config", (on: boolean) => usePrintConfig("ly", on)],
   ])("%s: no request while disabled", async (_name, hook) => {
     const get = vi.spyOn(api, "get");
     const { wrapper } = setup();
@@ -361,55 +361,42 @@ describe("a design's project is read once, not on each read of the design (Data 
   });
 });
 
-describe("usePrintConfigs (Data M-7)", () => {
-  it("reads a product's customization and title once for all its SKUs", async () => {
-    const skus = ["CUP-A", "CUP-B", "CUP-C"];
+describe("usePrintConfigs", () => {
+  it("reads each variant's customization by its storefront slug, null for one that lists no template", async () => {
     const get = vi.spyOn(api, "get").mockImplementation(async (url) => ({
-      data: url.endsWith("/customization")
-        ? customizationDto(skus.map((sku) => templateDto({ sku, hasCartonSpec: true })))
-        : { title: "Ly giấy" },
+      data: url.includes("/cup-a/")
+        ? customizationDto([templateDto({ sku: "CUP-A", hasCartonSpec: true })], "Ly giấy · A")
+        : customizationDto([]),
     }));
     const { wrapper } = setup();
-    const { result } = renderHook(() => usePrintConfigs("ly-giay", skus), { wrapper });
+    const { result } = renderHook(() => usePrintConfigs(["cup-a", "cup-x"]), { wrapper });
 
     await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
-    expect(result.current.map((query) => query.data?.sku)).toEqual(skus);
-    expect(get.mock.calls.filter(([url]) => url.endsWith("/customization"))).toHaveLength(1);
-    expect(get.mock.calls.filter(([url]) => url === "/catalog/products/ly-giay")).toHaveLength(1);
-  });
-
-  it("answers null for a SKU the customization does not list, the others still read", async () => {
-    vi.spyOn(api, "get").mockImplementation(async (url) => ({
-      data: url.endsWith("/customization")
-        ? customizationDto([templateDto({ sku: "CUP-A", hasCartonSpec: true })])
-        : { title: "Ly giấy" },
-    }));
-    const { wrapper } = setup();
-    const { result } = renderHook(() => usePrintConfigs("ly-giay", ["CUP-A", "CUP-X"]), {
-      wrapper,
+    expect(result.current[0]!.data).toMatchObject({
+      sku: "CUP-A",
+      product: { title: "Ly giấy · A" },
     });
-
-    await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
-    expect(result.current[0]!.data?.sku).toBe("CUP-A");
     expect(result.current[1]!.data).toBeNull();
+    // One read per variant, and no catalogue detail for the title: it comes with the customization.
+    expect(get.mock.calls.map(([url]) => url)).toEqual([
+      "/catalog/variants/cup-a/customization",
+      "/catalog/variants/cup-x/customization",
+    ]);
   });
 });
 
 describe("usePrintConfig", () => {
   it("reads the variant's print configuration", async () => {
-    // The BE has no print-config read: the product's customization, by SKU (F-22), and its title.
-    const sku = templateDto().sku as string;
-    const get = vi.spyOn(api, "get").mockImplementation(async (url) => ({
-      data: url.endsWith("/customization")
-        ? customizationDto([templateDto({ hasCartonSpec: true })])
-        : { title: "Ly giấy" },
-    }));
+    // The BE has no print-config read: the variant's customization (F-22), by its storefront slug.
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      data: customizationDto([templateDto({ hasCartonSpec: true })]),
+    });
     const { wrapper } = setup();
-    const { result } = renderHook(() => usePrintConfig("ly giấy", sku, true), { wrapper });
+    const { result } = renderHook(() => usePrintConfig("ly giấy", true), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toMatchObject({ variantStatus: "ACTIVE", hasCartonSpec: true });
-    expect(get).toHaveBeenCalledWith("/catalog/products/ly%20gi%E1%BA%A5y/customization", {
-      signal: expect.any(AbortSignal), // no `sku` hint: that is for the design mock only
+    expect(get).toHaveBeenCalledWith("/catalog/variants/ly%20gi%E1%BA%A5y/customization", {
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -440,7 +427,7 @@ describe("usePrintConfig", () => {
       return { data: { title: "Ly" } };
     });
     const { wrapper } = setup();
-    const { result } = renderHook(() => usePrintConfig("ly", "CUP-1", true), { wrapper });
+    const { result } = renderHook(() => usePrintConfig("ly", true), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeNull();
   });
@@ -448,7 +435,7 @@ describe("usePrintConfig", () => {
   it("answers null for a variant without one (404): it is an answer, not a failure", async () => {
     vi.spyOn(api, "get").mockRejectedValueOnce(new ApiError(404, "NOT_FOUND", "x"));
     const { wrapper } = setup();
-    const { result } = renderHook(() => usePrintConfig("ly", "CUP-1", true), { wrapper });
+    const { result } = renderHook(() => usePrintConfig("ly", true), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeNull();
   });
@@ -456,7 +443,7 @@ describe("usePrintConfig", () => {
   it("keeps any other failure an error", async () => {
     vi.spyOn(api, "get").mockRejectedValue(new ApiError(403, "FORBIDDEN", "x"));
     const { wrapper } = setup();
-    const { result } = renderHook(() => usePrintConfig("ly", "CUP-1", true), { wrapper });
+    const { result } = renderHook(() => usePrintConfig("ly", true), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toMatchObject({ code: "FORBIDDEN" });
   });

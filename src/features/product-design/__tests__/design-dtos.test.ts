@@ -50,8 +50,8 @@ describe("a design as the BE sends it", () => {
       id: ids.design,
       name: "Ly giấy logo quán",
       status: "DRAFT",
-      // No product name or variant name: the slug and the SKU stand in (F-7).
-      product: { id: null, slug: "ly-giay-2-lop-12oz", title: "ly-giay-2-lop-12oz" },
+      // No product name or variant name: the SKU stands in (F-7); the link is the variant's page.
+      product: { id: null, slug: "cup-paper-12oz-wht", title: "CUP-PAPER-12OZ-WHT" },
       variant: { sku: "CUP-PAPER-12OZ-WHT", label: "CUP-PAPER-12OZ-WHT" },
       version: 3,
       projectId: null,
@@ -70,7 +70,7 @@ describe("a design as the BE sends it", () => {
     const design = toDesign(designDraftDtoSchema.parse(designDraftDto()), null);
     expect(design.product).toEqual({
       id: null,
-      slug: "ly-giay-2-lop-12oz",
+      slug: "cup-paper-12oz-wht",
       title: "Ly giấy 2 lớp 12oz",
     });
     expect(design.variant).toEqual({ sku: "CUP-PAPER-12OZ-WHT", label: "Trắng 12oz" });
@@ -150,9 +150,12 @@ describe("a design as the BE sends it", () => {
     refuses(designDraftDto({ version: -1 }));
   });
 
-  it("keeps a design whose product is gone (no productSlug) and the rest of its page, with no product link", () => {
+  it("keeps a design whose product is gone (no slug) and the rest of its page, with no product link", () => {
     const page = designDraftPageDtoSchema.parse(
-      pageDto([designDraftDto({ id: ids.design }), designDraftDto({ productSlug: undefined })]),
+      pageDto([
+        designDraftDto({ id: ids.design }),
+        designDraftDto({ productSlug: undefined, variantSlug: undefined }),
+      ]),
     );
     expect(page.items).toHaveLength(2);
     expect(toDesign(page.items[1]!, null).product).toEqual({
@@ -160,7 +163,8 @@ describe("a design as the BE sends it", () => {
       slug: null,
       title: "Ly giấy 2 lớp 12oz", // productName, kept once the product is gone
     });
-    expect(toDesign(page.items[0]!, null).product.slug).toEqual(expect.any(String));
+    // The link goes to the variant's storefront page (kltn-docs 13 chốt lại 2026-12-02).
+    expect(toDesign(page.items[0]!, null).product.slug).toBe("cup-paper-12oz-wht");
   });
 
   it("parses a page whose items carry no null, 0-based", () => {
@@ -359,15 +363,13 @@ describe("writes", () => {
         productId: ids.project,
         kind: "CUSTOMIZABLE",
         // Only what is needed is read: the rest of a template is the print configuration's (SF2).
-        templates: [
-          { templateId: ids.asset, code: "BAG-4F", sku: "BAG-KRAFT-M", minDpi: 300 },
-          { templateId: ids.snapshot, code: "CUP12-BODY", sku: "CUP-PAPER-12OZ-WHT" },
-        ],
+        // The variant's customization lists its own template: the SKU comes from it.
+        templates: [{ templateId: ids.snapshot, code: "CUP12-BODY", sku: "CUP-PAPER-12OZ-WHT" }],
       },
     });
     const post = vi.spyOn(api, "post").mockResolvedValueOnce({ data: designDraftDto() });
 
-    await createDesign({ productSlug: "ly", sku: "CUP-PAPER-12OZ-WHT", name: "Ly" });
+    await createDesign({ variantSlug: "cup-paper-12oz-wht", name: "Ly" });
 
     expect(post).toHaveBeenCalledWith("/designs/mine", {
       productId: ids.project,
@@ -380,13 +382,11 @@ describe("writes", () => {
     ).toEqual([]);
   });
 
-  it("answers a SKU the customization does not list with 404 PRINT_CONFIG_NOT_FOUND, and sends nothing", async () => {
-    vi.spyOn(api, "get").mockResolvedValueOnce({
-      data: { productId: ids.project, templates: [{ code: "BAG-4F", sku: "BAG-KRAFT-M" }] },
-    });
+  it("answers a variant whose customization lists no template with 404 PRINT_CONFIG_NOT_FOUND, and sends nothing", async () => {
+    vi.spyOn(api, "get").mockResolvedValueOnce({ data: { productId: ids.project, templates: [] } });
     const post = vi.spyOn(api, "post");
 
-    const error = await createDesign({ productSlug: "ly", sku: "CUP-X", name: "Ly" }).catch(
+    const error = await createDesign({ variantSlug: "cup-x", name: "Ly" }).catch(
       (err: unknown) => err,
     );
 

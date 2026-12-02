@@ -37,7 +37,10 @@ export const designSchema = z.object({
   id: beId(),
   name: z.string().min(1).max(NAME_MAX),
   status: designStatusSchema,
-  /** The slug is null once the product is gone (BE leaves `productSlug` out): no link, no catalogue read. */
+  /**
+   * `slug` is the storefront page of the design's variant (BE `variantSlug`, kltn-docs 13 chốt lại 2026-12-02); null
+   * once the product is gone: no link, no catalogue read.
+   */
   product: z.object({
     /**
      * The product's id, as the BE always sends it. No screen reads it now: "Chat với Sale" is about the design itself
@@ -204,8 +207,8 @@ const designName = z
 
 /** POST /designs: a design starts from a variant (docs 12 §4.1, BR-01, BR-02). */
 export const createDesignInputSchema = z.object({
-  productSlug: z.string().trim().min(1),
-  sku: z.string().trim().min(1),
+  /** The storefront page of the variant (kltn-docs 13 chốt lại 2026-12-02): its customization names the SKU. */
+  variantSlug: z.string().trim().min(1),
   name: designName,
   /** Part E: the design starts inside this project (the same checks as adding one). */
   projectId: beId().optional(),

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { loginUrl } from "@/lib/auth/safe-next";
 import { cn } from "@/lib/cn";
 
-import { useProductId } from "../queries";
+import { useVariantId } from "../queries";
 
 import { RetryButton } from "./design-list-states";
 
@@ -56,23 +56,24 @@ export function LauncherFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * "Chat với Sale" about the product of the launcher link (chat kind PRODUCT, 16 BR-02): the product's id is read by its
- * slug; until it is known (or if it cannot be read) the chat opens without a context rather than not at all.
+ * "Chat với Sale" about the variant of the launcher link (chat kind VARIANT, 16 BR-02; chốt 2026-12-02): the variant's
+ * id is read by its slug; until it is known (or if it cannot be read) the chat opens without a context rather than not
+ * at all.
  */
 export function ProductChatLink({
-  productSlug,
-  productId: knownId,
+  variantSlug,
+  variantId: knownId,
   variant = "default",
   className,
 }: {
-  productSlug: string;
-  /** The product's id when the page already has it (the product page): then nothing is read. */
-  productId?: string | undefined;
+  variantSlug: string;
+  /** The variant's id when the page already has it (the variant page): then nothing is read. */
+  variantId?: string | undefined;
   variant?: "default" | "outline";
   className?: string;
 }) {
-  const fetched = useProductId(productSlug, knownId === undefined);
-  const productId = knownId ?? fetched;
+  const fetched = useVariantId(variantSlug, knownId === undefined);
+  const variantId = knownId ?? fetched;
   return (
     <Button
       asChild
@@ -80,7 +81,7 @@ export function ProductChatLink({
       className={cn("min-h-11 rounded-[var(--r-md)] px-5", className)}
     >
       <Link
-        href={productId ? STORE_ROUTES.chat.about("PRODUCT", productId) : STORE_ROUTES.chat.new}
+        href={variantId ? STORE_ROUTES.chat.about("VARIANT", variantId) : STORE_ROUTES.chat.new}
       >
         <MessageCircle aria-hidden className="size-4" />
         {CHAT_WITH_SALES}
@@ -102,7 +103,7 @@ export function LauncherLoading({ label }: { label: string }) {
 export function LauncherNoPrintConfig({
   unavailable = false,
   backHref,
-  productSlug,
+  variantSlug,
 }: {
   /**
    * The variant has a print configuration but takes no designs: it is no longer ACTIVE (BLOCKED,
@@ -110,8 +111,8 @@ export function LauncherNoPrintConfig({
    */
   unavailable?: boolean;
   backHref: string;
-  /** The product, so the Sales chat is about it. */
-  productSlug: string;
+  /** The variant, so the Sales chat is about it. */
+  variantSlug: string;
 }) {
   return (
     <EmptyState
@@ -123,7 +124,7 @@ export function LauncherNoPrintConfig({
       description="Bạn vẫn có thể nhắn Sale để được tư vấn in theo yêu cầu."
       action={
         <div className="flex flex-wrap justify-center gap-3">
-          <ProductChatLink productSlug={productSlug} />
+          <ProductChatLink variantSlug={variantSlug} />
           <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
             <Link href={backHref}>Quay lại sản phẩm</Link>
           </Button>
@@ -210,7 +211,7 @@ export function LauncherError({
   retrying,
   backHref,
   backLabel = "Quay lại sản phẩm",
-  chatProductSlug,
+  chatVariantSlug,
 }: {
   title: string;
   message: string;
@@ -219,8 +220,8 @@ export function LauncherError({
   retrying?: boolean;
   backHref: string;
   backLabel?: string;
-  /** When trying again cannot help, the way on is Sales: a chat about this product. */
-  chatProductSlug?: string;
+  /** When trying again cannot help, the way on is Sales: a chat about this variant. */
+  chatVariantSlug?: string;
 }) {
   return (
     <div className="space-y-4">
@@ -229,7 +230,7 @@ export function LauncherError({
       </Alert>
       <div className="flex flex-wrap gap-3">
         {onRetry ? <RetryButton onRetry={onRetry} retrying={retrying ?? false} /> : null}
-        {!onRetry && chatProductSlug ? <ProductChatLink productSlug={chatProductSlug} /> : null}
+        {!onRetry && chatVariantSlug ? <ProductChatLink variantSlug={chatVariantSlug} /> : null}
         <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
           <Link href={backHref}>{backLabel}</Link>
         </Button>

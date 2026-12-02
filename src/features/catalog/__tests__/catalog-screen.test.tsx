@@ -28,35 +28,16 @@ afterEach(() => {
 
 const card = async (title: string) => await screen.findByRole("link", { name: new RegExp(title) });
 
-/** A BE that predates the card fields: list rows carry the title and slug only. */
-function stripCardFields() {
-  const real = vi.mocked(api.get).getMockImplementation()!;
-  vi.mocked(api.get).mockImplementation(async (url, config) => {
-    const answer = (await real(url, config)) as { data: unknown };
-    if (url !== "/catalog/products") return answer as never;
-    const page = answer.data as { items: Array<Record<string, unknown>> };
-    return {
-      data: {
-        ...page,
-        items: page.items.map(({ primaryImageUrl: _i, skus: _s, ...row }) => row),
-      },
-    } as never;
-  });
-}
-
 const callsTo = (url: string) => vi.mocked(api.get).mock.calls.filter(([u]) => u === url);
 const detailAndGalleryCalls = () =>
-  vi
-    .mocked(api.get)
-    .mock.calls.filter(([url]) => /^\/catalog\/products\/[^/]+(\/gallery)?$/.test(String(url)))
-    .filter(([url]) => !/\/availability$/.test(String(url)));
+  vi.mocked(api.get).mock.calls.filter(([url]) => /^\/catalog\/variants\/[^/]+/.test(String(url)));
 
 describe("CatalogScreen", () => {
-  it("lists a page of products with no price and no stock indicator (kltn-docs 13 BR-04, BR-11)", async () => {
+  it("lists a page of variants, each its own page, with no price and no stock indicator (kltn-docs 13 BR-04, BR-11, BR-19)", async () => {
     renderWithProviders(<CatalogScreen />);
 
-    const cup = await card("Ly giấy 2 lớp 8oz");
-    expect(cup).toHaveAttribute("href", "/catalog/products/ly-giay-2-lop-8oz");
+    const cup = await card("Ly 8oz trắng");
+    expect(cup).toHaveAttribute("href", "/catalog/variants/cup-paper-8oz-wht");
     expect(within(cup).queryByText(/₫/)).not.toBeInTheDocument();
     // A variant has no stock (chốt lại 2026-12-02): no card carries an indicator.
     expect(screen.queryByText(/Còn hàng|Sắp hết|Hết hàng/)).not.toBeInTheDocument();
@@ -66,43 +47,33 @@ describe("CatalogScreen", () => {
 
   it("asks the BE for page 0 of 12 and never for stock or prices", async () => {
     renderWithProviders(<CatalogScreen />);
-    await card("Ly giấy 2 lớp 8oz");
+    await card("Ly 8oz trắng");
 
     expect(api.get).toHaveBeenCalledWith(
-      "/catalog/products",
+      "/catalog/variants",
       expect.objectContaining({ params: { q: undefined, sort: undefined, page: 0, size: 12 } }),
     );
     expect(callsTo("/catalog/products/availability")).toHaveLength(0);
     expect(callsTo("/catalog/products/prices")).toHaveLength(0);
+    expect(callsTo("/catalog/products")).toHaveLength(0);
   });
 
   it("makes one list call for a whole page: no stock, no detail, no gallery", async () => {
     renderWithProviders(<CatalogScreen />);
-    const cup = await card("Ly giấy 2 lớp 8oz");
+    const cup = await card("Ly 8oz trắng");
 
-    expect(callsTo("/catalog/products")).toHaveLength(1);
+    expect(callsTo("/catalog/variants")).toHaveLength(1);
     expect(callsTo("/catalog/products/availability")).toHaveLength(0);
     expect(detailAndGalleryCalls()).toHaveLength(0);
     // The picture comes from the row's primaryImageUrl.
     expect(within(cup).getByRole("img")).toHaveAttribute("src", expect.stringContaining("logo"));
   });
 
-  it("falls back to one detail and one gallery per card when the rows carry no card fields", async () => {
-    stripCardFields();
-    renderWithProviders(<CatalogScreen />);
-    const cup = await card("Ly giấy 2 lớp 8oz");
-
-    expect(callsTo("/catalog/products")).toHaveLength(1);
-    await waitFor(() => expect(detailAndGalleryCalls().length).toBeGreaterThanOrEqual(24)); // 12 details + 12 galleries
-    expect(callsTo("/catalog/products/availability")).toHaveLength(0);
-    expect(await within(cup).findByRole("img")).toBeInTheDocument();
-  });
-
   it("shows a card for a product with no image without asking for a gallery", async () => {
     const real = vi.mocked(api.get).getMockImplementation()!;
     vi.mocked(api.get).mockImplementation(async (url, config) => {
       const answer = (await real(url, config)) as { data: unknown };
-      if (url !== "/catalog/products") return answer as never;
+      if (url !== "/catalog/variants") return answer as never;
       const page = answer.data as { items: Array<Record<string, unknown>> };
       return {
         data: {
@@ -112,7 +83,7 @@ describe("CatalogScreen", () => {
       } as never;
     });
     renderWithProviders(<CatalogScreen />);
-    const cup = await card("Ly giấy 2 lớp 8oz");
+    const cup = await card("Ly 8oz trắng");
     expect(detailAndGalleryCalls()).toHaveLength(0);
     expect(within(cup).queryByRole("img")).not.toBeInTheDocument();
   });
@@ -121,18 +92,6 @@ describe("CatalogScreen", () => {
     renderWithProviders(<CatalogScreen />);
     const custom = await card("Ly giấy in logo");
     expect(within(custom).queryByText(/₫/)).not.toBeInTheDocument();
-  });
-
-  it("lists a product whose detail the BE would refuse for want of a price, with no price and no error", async () => {
-    renderWithProviders(<CatalogScreen />, { searchParams: "?q=kraft" });
-    const cup = await card("Ly giấy kraft 16oz");
-    // The row carries its card fields, so the (refused) detail is never opened.
-    expect(api.get).not.toHaveBeenCalledWith(
-      "/catalog/products/ly-giay-kraft-16oz",
-      expect.anything(),
-    );
-    expect(within(cup).queryByText(/₫/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Chưa hiển thị được/)).not.toBeInTheDocument();
   });
 
   it("asks a visitor to sign in and calls nothing", async () => {
@@ -152,7 +111,7 @@ describe("CatalogScreen", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText(/sản phẩm phù hợp/)).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith(
-      "/catalog/products",
+      "/catalog/variants",
       expect.objectContaining({ params: expect.objectContaining({ q: "hoodie" }) }),
     );
   });
@@ -185,7 +144,7 @@ describe("CatalogScreen", () => {
     expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("page")).toBe("2");
     expect(await screen.findByText("Trang 2 / 2")).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith(
-      "/catalog/products",
+      "/catalog/variants",
       expect.objectContaining({ params: expect.objectContaining({ page: 1, size: 12 }) }),
     );
   });
@@ -199,9 +158,9 @@ describe("CatalogScreen", () => {
 
   it("sends only a sort the BE accepts, whatever the URL says", async () => {
     const { unmount } = renderWithProviders(<CatalogScreen />, { searchParams: "?sort=title" });
-    await card("Ly giấy 2 lớp 8oz");
+    await card("Ly 8oz trắng");
     expect(
-      vi.mocked(api.get).mock.calls.find(([url]) => url === "/catalog/products")?.[1],
+      vi.mocked(api.get).mock.calls.find(([url]) => url === "/catalog/variants")?.[1],
     ).toMatchObject({
       params: { sort: "title" },
     });
@@ -209,9 +168,9 @@ describe("CatalogScreen", () => {
     vi.mocked(api.get).mockClear();
 
     renderWithProviders(<CatalogScreen />, { searchParams: "?sort=price" });
-    await card("Ly giấy 2 lớp 8oz");
+    await card("Ly 8oz trắng");
     expect(
-      vi.mocked(api.get).mock.calls.find(([url]) => url === "/catalog/products")?.[1],
+      vi.mocked(api.get).mock.calls.find(([url]) => url === "/catalog/variants")?.[1],
     ).toMatchObject({
       params: { sort: undefined },
     });
@@ -229,31 +188,13 @@ describe("CatalogScreen", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Too many requests")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Thử lại/ }));
-    expect(await card("Ly giấy 2 lớp 8oz")).toBeInTheDocument();
-  });
-
-  it("hides a product that was unpublished after the list was built (fallback: detail answers 404)", async () => {
-    stripCardFields();
-    const real = vi.mocked(api.get).getMockImplementation()!;
-    vi.mocked(api.get).mockImplementation(async (url, config) => {
-      if (url === "/catalog/products/tui-canvas") throw new ApiError(404, "NOT_FOUND", "gone");
-      return real(url, config);
-    });
-    renderWithProviders(<CatalogScreen />, { searchParams: "?q=canvas" });
-
-    await screen.findByText(/sản phẩm phù hợp/);
-    await waitFor(() =>
-      expect(api.get).toHaveBeenCalledWith("/catalog/products/tui-canvas", expect.anything()),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole("link", { name: /Túi canvas/ })).not.toBeInTheDocument(),
-    );
+    expect(await card("Ly 8oz trắng")).toBeInTheDocument();
   });
 });
 
 describe("CatalogScreen on /search (SCRUM-469)", () => {
   const listCalls = () =>
-    vi.mocked(api.get).mock.calls.filter(([url]) => url === "/catalog/products");
+    vi.mocked(api.get).mock.calls.filter(([url]) => url === "/catalog/variants");
 
   it("asks for a search text instead of listing the whole catalogue", async () => {
     renderWithProviders(<CatalogScreen scope="search" />);
@@ -307,7 +248,7 @@ describe("CatalogScreen on /search (SCRUM-469)", () => {
   it("tells the header nothing from the plain catalogue", async () => {
     const header = renderHook(() => useCurrentSearch());
     renderWithProviders(<CatalogScreen />);
-    expect(await card("Ly giấy 2 lớp 8oz")).toBeInTheDocument();
+    expect(await card("Ly 8oz trắng")).toBeInTheDocument();
     expect(header.result.current).toBeUndefined();
   });
 
@@ -344,7 +285,7 @@ describe("FeaturedProducts (home)", () => {
     expect(await screen.findByRole("heading", { name: "Sản phẩm mới" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(4));
     expect(api.get).toHaveBeenCalledWith(
-      "/catalog/products",
+      "/catalog/variants",
       expect.objectContaining({ params: expect.objectContaining({ sort: "newest", size: 4 }) }),
     );
   });

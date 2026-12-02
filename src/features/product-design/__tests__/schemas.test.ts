@@ -44,7 +44,7 @@ describe("a design as the screens read it", () => {
     expect(designSchema.parse(designDto())).toMatchObject({
       status: "DRAFT",
       version: 3,
-      product: { slug: "ly-giay-2-lop-12oz" },
+      product: { slug: "cup-paper-12oz-wht" },
       variant: { sku: "CUP-PAPER-12OZ-WHT" },
       projectId: null,
       lastReturn: null,
@@ -288,11 +288,10 @@ describe("inputs", () => {
     expect(message("x".repeat(201))).toBe("Tên tối đa 200 ký tự");
   });
 
-  it("creates from a product slug, a SKU and a name", () => {
-    const input = { productSlug: "ly-giay-2-lop-12oz", sku: "CUP-PAPER-12OZ-WHT", name: "  a  " };
+  it("creates from a variant's storefront slug and a name", () => {
+    const input = { variantSlug: "cup-paper-12oz-wht", name: "  a  " };
     expect(createDesignInputSchema.parse(input)).toEqual({ ...input, name: "a" });
-    refuses(createDesignInputSchema, { ...input, productSlug: "" });
-    refuses(createDesignInputSchema, { ...input, sku: " " });
+    refuses(createDesignInputSchema, { ...input, variantSlug: " " });
     refuses(createDesignInputSchema, { ...input, name: "x".repeat(201) });
   });
 

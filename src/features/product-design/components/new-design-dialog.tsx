@@ -17,8 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
-import { usePrintConfig, usePrintConfigs } from "../queries";
-import { isPrintConfigUsable } from "../selectors";
 import {
   ProductList,
   type DesignableCatalogue,
@@ -29,6 +27,7 @@ import { VariantChoice } from "./variant-choice";
 export type {
   DesignableCatalogue,
   DesignableProduct,
+  DesignableVariant,
   MoreProducts,
 } from "./new-design-dialog-products";
 
@@ -39,8 +38,8 @@ const SEARCH_FROM = 8;
 const SEARCH_DEBOUNCE_MS = 300;
 
 /**
- * "Thiết kế mới" (spec §6.3): product (searched in the catalogue), then one of its variants that
- * has a usable print configuration; the launcher opens for it.
+ * "Thiết kế mới" (spec §6.3): product (searched in the catalogue), then one of its variants a design may start on
+ * (the BE lists only those, Q11); the launcher opens for it.
  */
 export function NewDesignDialog({
   catalogue,
@@ -79,9 +78,10 @@ function NewDesignForm({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  // The product itself, not its slug: a later search may leave it out of the list.
+  // The product itself, not its id: a later search may leave it out of the list.
   const [picked, setPicked] = useState<DesignableProduct | null>(null);
-  const [sku, setSku] = useState<string | null>(null);
+  // The chosen variant's storefront slug.
+  const [variant, setVariant] = useState<string | null>(null);
   const searched = useDebouncedValue(query, SEARCH_DEBOUNCE_MS).trim();
   const search = useEffectEvent((text: string | null) => catalogue.onSearch(text));
   useEffect(() => {
@@ -105,29 +105,13 @@ function NewDesignForm({
     query !== "" ||
     (catalogue.status === "ready" &&
       (catalogue.more !== null || catalogue.products.length >= SEARCH_FROM));
-  // The variant list read this configuration already: the cache answers it.
-  const config = usePrintConfig(product?.slug ?? "", sku ?? "", Boolean(product && sku));
-  const accepted = config.data != null && isPrintConfigUsable(config.data);
-  // What is still missing, named under the button (R7). The variants' checks are the ones the list below already runs
-  // (the cache answers them): nothing is said while they are under way, and a product none of whose variants takes
-  // designs is said so instead of asking for a choice there is none to make.
-  const checks = usePrintConfigs(product?.slug ?? "", product?.skus ?? []);
-  const checking = checks.some((check) => check.isPending);
-  const noneTakesDesigns =
-    product !== null &&
-    !checking &&
-    checks.every((check) => check.data == null || !isPrintConfigUsable(check.data));
+  const accepted = product !== null && variant !== null;
+  // What is still missing, named under the button (R7).
   const missing = accepted
     ? null
     : !product
       ? "Chọn sản phẩm và quy cách để tiếp tục"
-      : checking
-        ? null
-        : noneTakesDesigns
-          ? "Sản phẩm này chưa có quy cách nhận thiết kế"
-          : sku === null
-            ? "Chọn quy cách để tiếp tục"
-            : null;
+      : "Chọn quy cách để tiếp tục";
 
   return (
     <>
@@ -160,23 +144,21 @@ function NewDesignForm({
         )}
         <ProductList
           catalogue={catalogue}
-          picked={product?.slug ?? null}
+          picked={product?.productId ?? null}
           onPick={(next) => {
             setPicked(next);
-            setSku(null);
+            setVariant(null);
           }}
         />
       </div>
 
       {product ? (
         <VariantChoice
-          key={product.slug}
-          productSlug={product.slug}
+          key={product.productId}
           productTitle={product.title}
-          skus={product.skus}
-          names={product.skuNames}
-          value={sku}
-          onChange={setSku}
+          variants={product.variants}
+          value={variant}
+          onChange={setVariant}
         />
       ) : null}
 
@@ -194,8 +176,7 @@ function NewDesignForm({
           className="min-h-11 rounded-[var(--r-md)] px-4"
           disabled={!accepted}
           onClick={() => {
-            if (product && sku)
-              router.push(STORE_ROUTES.design.newFor(product.slug, sku, projectId));
+            if (variant) router.push(STORE_ROUTES.design.newFor(variant, projectId));
           }}
         >
           Bắt đầu
