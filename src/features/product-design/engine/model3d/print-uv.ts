@@ -178,14 +178,16 @@ export function printGeometry(
     const [u0, u1] = surface.uRange;
     const [v0, v1] = surface.vRange;
     const [hw, hg] = [model.widthMm / 2, model.gussetMm / 2];
-    const panelHeight = model.heightMm - model.topFoldMm;
+    // The printed panel runs from the bottom margin up to the top fold (kltn-docs 01 §4.10, 2026-12-03).
+    const panelTop = model.heightMm - model.topFoldMm;
+    const panelHeight = panelTop - model.bottomMarginMm;
     // Plan span of the face, as in `segmentsOf`: start and length along its axis.
     const span =
       axis === "x" ? { from: -hw, length: model.widthMm } : { from: -hg, length: model.gussetMm };
     uvOfVertex = (p) => {
       const along = (p[axis] - span.from) / span.length;
       const s = rising ? along : 1 - along;
-      const t = (panelHeight - p.y) / panelHeight;
+      const t = (panelTop - p.y) / panelHeight;
       return toUv(u0 + (u1 - u0) * s, v0 + (v1 - v0) * t);
     };
   }

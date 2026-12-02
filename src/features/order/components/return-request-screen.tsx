@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -14,10 +14,13 @@ import { formatDate } from "@/lib/format/date";
 import { lastReturnDay } from "@/lib/domain/return-window";
 import {
   describeReturnError,
+  isReturnEligibilityChange,
   returnEligibility,
-  useAddMyReturnPhoto,
+  useEvidenceUploads,
   useMyOrderReturns,
   useOpenMyReturn,
+  type CustomerReturn,
+  type EvidenceRunSummary,
   type ReturnClosedReason,
   type ReturnEligibility,
 } from "@/lib/returns";
@@ -30,6 +33,7 @@ import { isValidOrderId } from "../schemas";
 import { deliveredAtOf } from "./order-completion-hint";
 import { OrderDetailSkeleton, OrderLoadError } from "./order-states";
 import { ReturnRequestForm } from "./return-request-form";
+import { ReturnSubmissionProgress } from "./return-submission-progress";
 
 /** Why the customer cannot open a return themselves (BE `ReturnRequest.requireReturnable`). */
 const CLOSED_TEXT: Record<ReturnClosedReason, (days: number) => string> = {
@@ -71,6 +75,40 @@ function Closed({ orderId, children }: { orderId: string; children: React.ReactN
   );
 }
 
+function ReturnHeader({
+  orderId,
+  orderNumber,
+  lastDay = null,
+}: {
+  orderId: string;
+  orderNumber: string | null;
+  lastDay?: string | null;
+}) {
+  return (
+    <div className="border-border-default border-b pb-3.5">
+      <Link
+        href={STORE_ROUTES.account.orders.detail(orderId)}
+        className="text-ink-secondary hover:text-ink-primary focus-visible:ring-accent -ml-2 inline-flex min-h-11 items-center rounded-full px-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ChevronLeft aria-hidden className="mr-1 size-4" />
+        {orderNumber ? (
+          <>
+            Đơn <span className="ml-1 font-mono">{orderNumber}</span>
+          </>
+        ) : (
+          "Về đơn hàng"
+        )}
+      </Link>
+      <h1 className="font-display text-ink-primary mt-1 text-xl font-bold sm:text-2xl">
+        Yêu cầu trả hàng
+      </h1>
+      {lastDay ? (
+        <p className="text-ink-secondary mt-1 text-sm">Hạn đổi / trả đến hết ngày {lastDay}.</p>
+      ) : null}
+    </div>
+  );
+}
+
 /** Trang mở yêu cầu trả hàng cho một đơn đã giao (17 §4.10; BR-RMA-001, BR-RMA-002). */
 export function ReturnRequestScreen({ orderId: raw }: { orderId: string }) {
   const orderId = raw.toLowerCase();
@@ -82,8 +120,11 @@ export function ReturnRequestScreen({ orderId: raw }: { orderId: string }) {
   const returns = useMyOrderReturns(orderId, valid);
   const mayCreate = useHasPermission(RETURN_CREATE_PERMISSION);
   const open = useOpenMyReturn();
-  const photo = useAddMyReturnPhoto();
-  const [uploading, setUploading] = useState(false);
+  const uploads = useEvidenceUploads();
+  // The return once opened: from then on only its photos are sent, never the return again.
+  const [created, setCreated] = useState<CustomerReturn | null>(null);
+  // Guards a second submit while the first is still on its way (double click, Enter twice).
+  const submitting = useRef(false);
   const returnWindow = useReturnWindowDays(orderId);
   const orderLines = order.data?.lines;
   const orderShipments = order.data?.shipments;
@@ -103,7 +144,36 @@ export function ReturnRequestScreen({ orderId: raw }: { orderId: string }) {
     [orderLines, orderShipments, returns.data],
   );
 
-  if (!valid || isNotFound(order.error)) notFound();
+  /** Every photo attached: the return's page. Otherwise this page stays to retry the failed ones. */
+  const settle = (opened: CustomerReturn, summary: EvidenceRunSummary) => {
+    if (summary.remaining > 0) return;
+    toast.success(`Đã gửi yêu cầu ${opened.rmaNumber}`, "Sale sẽ xem xét và phản hồi bạn.");
+    router.push(STORE_ROUTES.account.returns.detail(opened.id));
+  };
+
+  const retryPhotos = async (key?: string) => {
+    if (!created) return;
+    settle(created, await uploads.retry(created.id, key));
+  };
+
+  if (!valid) notFound();
+  // Once opened, the return's photos are this page's only business: a refetch of the order (or its
+  // error) after the return changed it must not take the upload progress away.
+  if (created) {
+    return (
+      <div className="space-y-5">
+        <ReturnHeader orderId={created.orderId} orderNumber={created.orderNumber ?? null} />
+        <ReturnSubmissionProgress
+          request={created}
+          items={uploads.items}
+          busy={uploads.busy}
+          onRetry={(key) => void retryPhotos(key)}
+          onDiscard={uploads.discard}
+        />
+      </div>
+    );
+  }
+  if (isNotFound(order.error)) notFound();
   if (
     order.isPending ||
     (returns.isPending && returns.fetchStatus !== "idle") ||
@@ -140,58 +210,48 @@ export function ReturnRequestScreen({ orderId: raw }: { orderId: string }) {
       : undefined;
 
   const submit = async (values: ReturnFormValues) => {
-    const chosen = Object.entries(values.quantities)
-      .filter(([, quantity]) => quantity > 0)
-      .map(([orderLineId, quantity]) => ({ orderLineId, quantity }));
-    const opened = await open
-      .mutateAsync({
-        orderId: current.orderId,
-        requestId,
-        reasonCode: values.reasonCode,
-        description: values.description || undefined,
-        lines: chosen,
-        shipmentId: values.shipmentId || undefined,
-      })
-      .catch(() => null);
-    if (!opened) return;
-    setUploading(true);
-    let failed = 0;
-    for (const file of values.photos) {
-      await photo.mutateAsync({ returnId: opened.id, file }).catch(() => {
-        failed += 1;
-      });
+    if (submitting.current || created) return;
+    submitting.current = true;
+    try {
+      const chosen = Object.entries(values.quantities)
+        .filter(([, quantity]) => quantity > 0)
+        .map(([orderLineId, quantity]) => ({ orderLineId, quantity }));
+      // The same requestId on every attempt: a timeout whose return was in fact opened is answered
+      // with that return (BE idempotent), never a second one.
+      const opened = await open
+        .mutateAsync({
+          orderId: current.orderId,
+          requestId,
+          reasonCode: values.reasonCode,
+          description: values.description || undefined,
+          lines: chosen,
+          shipmentId: values.shipmentId || undefined,
+        })
+        .catch(() => null);
+      if (!opened) return;
+      setCreated(opened);
+      settle(opened, await uploads.start(opened.id, values.photos));
+    } finally {
+      submitting.current = false;
     }
-    setUploading(false);
-    if (failed > 0) {
-      toast.warning(
-        `Đã gửi yêu cầu ${opened.rmaNumber}`,
-        `${failed} ảnh chưa tải được — hãy thêm lại ở trang yêu cầu.`,
-      );
-    } else {
-      toast.success(`Đã gửi yêu cầu ${opened.rmaNumber}`, "Sale sẽ xem xét và phản hồi bạn.");
-    }
-    router.push(STORE_ROUTES.account.returns.detail(opened.id));
   };
 
+  const openError = open.error
+    ? isReturnEligibilityChange(open.error)
+      ? `${describeReturnError(open.error)} Thông tin đơn đã được tải lại — hãy kiểm tra số lượng còn trả được.`
+      : describeReturnError(open.error)
+    : undefined;
+
   const header = (
-    <div className="border-border-default border-b pb-3.5">
-      <Link
-        href={STORE_ROUTES.account.orders.detail(current.orderId)}
-        className="text-ink-secondary hover:text-ink-primary focus-visible:ring-accent -ml-2 inline-flex min-h-11 items-center rounded-full px-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <ChevronLeft aria-hidden className="mr-1 size-4" />
-        Đơn <span className="ml-1 font-mono">{current.orderNumber}</span>
-      </Link>
-      <h1 className="font-display text-ink-primary mt-1 text-xl font-bold sm:text-2xl">
-        Yêu cầu trả hàng
-      </h1>
-      {deliveredAt ? (
-        <p className="text-ink-secondary mt-1 text-sm">
-          Hạn đổi / trả đến hết ngày{" "}
-          {formatDate(lastReturnDay(deliveredAt, returnWindow.days).toISOString())}.
-        </p>
-      ) : null}
-    </div>
+    <ReturnHeader
+      orderId={current.orderId}
+      orderNumber={current.orderNumber}
+      lastDay={
+        deliveredAt
+          ? formatDate(lastReturnDay(deliveredAt, returnWindow.days).toISOString())
+          : null
+      }
+    />
   );
 
   if (!mayCreate) {
@@ -237,10 +297,15 @@ export function ReturnRequestScreen({ orderId: raw }: { orderId: string }) {
         shipments={eligibility.shipments}
         needsChoice={eligibility.needsChoice}
         defaultShipmentId={defaultDelivery(eligibility)}
-        pending={open.isPending || uploading}
-        error={open.error ? describeReturnError(open.error) : undefined}
+        pending={open.isPending || uploads.busy}
+        error={openError}
         onSubmit={(values) => void submit(values)}
       />
+      {open.isPaused ? (
+        <Alert tone="warning" title="Đang mất kết nối">
+          Yêu cầu sẽ được gửi khi có mạng trở lại. Đừng đóng trang này.
+        </Alert>
+      ) : null}
     </div>
   );
 }

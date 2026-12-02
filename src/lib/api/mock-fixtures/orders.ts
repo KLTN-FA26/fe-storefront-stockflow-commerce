@@ -58,6 +58,9 @@ export interface MockOrderLine {
   reservationIds: string[];
   designSnapshotId?: string;
   designChecksum?: string;
+  /** BE `CustomerOrderLine.productName` / `variantName`; absent for a SKU the catalogue does not know. */
+  productName?: string;
+  variantName?: string;
 }
 
 export type MockPaymentTerm = "PREPAID" | "DEPOSIT" | "CREDIT";
@@ -347,11 +350,15 @@ function toShipment(order: MockOrder, shipment: MockShipment, context: DetailCon
     ...(shipment.outcomeAt ? { outcomeAt: shipment.outcomeAt } : {}),
     lines: shipment.lines.map((line) => {
       const { open, max } = mockShipmentReturnable(order, shipment, line.lineId, context.claims);
+      const ordered = order.lines.find((l) => l.lineId === line.lineId);
       return {
         orderLineId: line.lineId,
-        sku: order.lines.find((l) => l.lineId === line.lineId)?.sku ?? "",
+        sku: ordered?.sku ?? "",
         quantity: line.quantity,
         returnableQuantity: windowOpen && !open ? max : 0,
+        // BE CustomerOrderShipmentLine (NON_NULL): the names of the order line, when known.
+        ...(ordered?.productName ? { productName: ordered.productName } : {}),
+        ...(ordered?.variantName ? { variantName: ordered.variantName } : {}),
       };
     }),
   };
@@ -407,6 +414,8 @@ const toDetail = (order: MockOrder, context: DetailContext) => {
       unitPrice: line.unitPrice,
       lineTotal: line.lineTotal,
       ...(line.designSnapshotId ? { designSnapshotId: line.designSnapshotId } : {}),
+      ...(line.productName ? { productName: line.productName } : {}),
+      ...(line.variantName ? { variantName: line.variantName } : {}),
       production: production(order, line),
       // Where the SKU is on sale today; NON_NULL drops them for a SKU that is not, and for a design line.
     })),
@@ -903,10 +912,30 @@ export const MOCK_SHIPPING_ADDRESS: MockOrderAddress = {
 const SHIPPING = MOCK_SHIPPING_ADDRESS;
 
 const PRODUCTS = [
-  { sku: "TEE-CLASSIC-WHT-M", unitPrice: 189000 },
-  { sku: "HOODIE-ESS-BLK-L", unitPrice: 459000 },
-  { sku: "MUG-CERAMIC-11OZ", unitPrice: 129000 },
-  { sku: "TOTE-CANVAS-NAT", unitPrice: 159000 },
+  {
+    sku: "TEE-CLASSIC-WHT-M",
+    unitPrice: 189000,
+    productName: "Áo thun Classic",
+    variantName: "Trắng / M",
+  },
+  {
+    sku: "HOODIE-ESS-BLK-L",
+    unitPrice: 459000,
+    productName: "Hoodie Essential",
+    variantName: "Đen / L",
+  },
+  {
+    sku: "MUG-CERAMIC-11OZ",
+    unitPrice: 129000,
+    productName: "Cốc sứ",
+    variantName: "11 oz",
+  },
+  {
+    sku: "TOTE-CANVAS-NAT",
+    unitPrice: 159000,
+    productName: "Túi tote canvas",
+    variantName: "Mộc",
+  },
 ];
 
 // Newest first after sorting: the first page shows every status with a cancel/no-cancel mix.
@@ -1012,6 +1041,8 @@ function seedOrder(n: number, customerId: string, status: MockOrderStatus): Mock
       quantity,
       unitPrice: product.unitPrice,
       lineTotal: product.unitPrice * quantity,
+      productName: product.productName,
+      variantName: product.variantName,
       reservationIds: status === "DRAFT" ? [] : [uuid("5e6f7a8b", n * 10 + i)],
       ...(i === 0 && (n % 4 === 0 || status === "IN_PRODUCTION")
         ? { designSnapshotId: uuid("9c0d1e2f", n), designChecksum: `sha256:mock${n}` }

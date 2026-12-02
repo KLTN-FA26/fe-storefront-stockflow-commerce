@@ -244,10 +244,10 @@ describe("cup meshes", () => {
 });
 
 describe("bag meshes", () => {
-  it("builds four bag panels and two handles", () => {
+  it("builds four bag panels and no handle (a handle is only a shape in the file)", () => {
     const g = buildBagGeometry(bagModel, createSurfaces(bagM));
     expect(Object.keys(g.panels)).toEqual(["FRONT", "BACK", "LEFT", "RIGHT"]);
-    expect(g.handles).toHaveLength(2);
+    expect(g).not.toHaveProperty("handles");
   });
 
   it("maps each panel's trim box into its surface texture", () => {
@@ -358,18 +358,14 @@ describe("bag meshes", () => {
     }
   });
 
-  it("raises the handles above the mouth, or omits them", () => {
+  // kltn-docs 01 §4.10 (2026-12-03): the band along the base is unprinted, like the top fold; no handle is drawn
+  it("lifts the panels over the bottom margin and closes it with a plain band", () => {
     const surfaces = createSurfaces(bagM);
-    for (const handle of ["twisted", "flat"] as const) {
-      const g = buildBagGeometry({ ...bagModel, handle }, surfaces);
-      expect(g.handles).toHaveLength(2);
-      for (const h of g.handles) expect(range(h, 1)[1]).toBeGreaterThan(320);
-      // One loop hangs on each of the front and back panels.
-      expect(g.handles.map((h) => Math.sign(range(h, 2)[0] + range(h, 2)[1])).sort()).toEqual([
-        -1, 1,
-      ]);
-    }
-    expect(buildBagGeometry({ ...bagModel, handle: "none" }, surfaces).handles).toEqual([]);
+    const g = buildBagGeometry({ ...bagModel, bottomMarginMm: 20 }, surfaces);
+    expect(range(g.panels.FRONT, 1)).toEqual([20, 280]);
+    expect(range(g.base, 1)).toEqual([0, 20]);
+    expect(range(g.fold, 1)).toEqual([280, 320]);
+    expect(buildBagGeometry(bagModel, surfaces).base.getAttribute("position").count).toBe(0);
   });
 
   it("keeps a plain 0..1 UV layout on faces that have no print area", () => {

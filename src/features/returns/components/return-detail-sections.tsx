@@ -29,7 +29,17 @@ export function ReturnLinesCard({ request }: { request: CustomerReturn }) {
       <ul className="divide-border-default divide-y">
         {request.lines.map((line) => (
           <li key={line.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
-            <p className="text-ink-primary font-mono text-sm font-semibold">{line.sku}</p>
+            {line.productName ? (
+              <div>
+                <p className="text-ink-primary text-sm font-semibold">{line.productName}</p>
+                <p className="text-ink-tertiary text-xs">
+                  {line.variantName ? `${line.variantName} · ` : ""}
+                  <span className="font-mono">{line.sku}</span>
+                </p>
+              </div>
+            ) : (
+              <p className="text-ink-primary font-mono text-sm font-semibold">{line.sku}</p>
+            )}
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
               {(
                 [
