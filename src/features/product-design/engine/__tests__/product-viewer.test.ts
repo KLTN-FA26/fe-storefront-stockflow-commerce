@@ -4,7 +4,6 @@ import path from "node:path";
 import {
   BackSide,
   BufferGeometry,
-  Color,
   type DirectionalLight,
   DoubleSide,
   FrontSide,
@@ -33,7 +32,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGlb, Model3dError, type Model3dRef } from "../model3d";
 import { createSurfaces, cupSector } from "../surfaces";
 import type { CupModel, CustomizationTemplate } from "../template/schema";
-import { createMaterials, printUnderlay } from "../viewer3d/materials";
+import { createMaterials } from "../viewer3d/materials";
 import type { LoadModel3d, Model3dState } from "../viewer3d/model3d-swap";
 import { ProductViewer, type ViewerOptions } from "../viewer3d/product-viewer";
 import { buildModelScene } from "../viewer3d/scene-parts";
@@ -231,26 +230,22 @@ describe("createMaterials", () => {
     expect(plain.onlySide(FrontSide)).toBe(plain.base);
   });
 
-  it("names the stock colour an opaque stock's print texture is painted on", () => {
-    // The base material's own colour, so the printed band meets the unprinted wall without a seam.
-    for (const kind of ["paper-white", "kraft-white"] as const) {
-      const base = createMaterials(kind).base as MeshStandardMaterial;
-      expect(new Color(printUnderlay(kind) ?? "").equals(base.color)).toBe(true);
+  // kltn-docs 01 §4.10 (2026-12-02): the artwork is a transparent layer over the stock, never a repaint of it.
+  it("makes every stock's print a transparent layer pulled in front of the surface it covers", () => {
+    for (const kind of ["paper-white", "kraft", "kraft-white", "pet-clear", "pp"] as const) {
+      const print = createMaterials(kind).print(printTexture());
+      expect(print.transparent).toBe(true);
+      expect(print.polygonOffset).toBe(true);
+      expect(print.polygonOffsetFactor).toBeLessThan(0);
     }
-    // `compose` already multiplies kraft-brown artwork onto kraft.
-    expect(printUnderlay("kraft")).toBeNull();
-    expect(printUnderlay("kraft-brown")).toBeNull();
   });
 
-  it("paints a PET print texture's empty pixels as the wall: its tint at its opacity", () => {
-    // Without it the printed band would be ink alone, floating, while the unprinted wall shows.
-    const base = createMaterials("pet-clear").base as MeshPhysicalMaterial;
-    const underlay = printUnderlay("pet-clear") ?? "";
-    const alpha = Number(/,\s*([\d.]+)\)$/.exec(underlay)?.[1]);
-    expect(alpha).toBe(base.opacity);
-    expect(
-      new Color(underlay.replace("hsla(", "hsl(").replace(/,\s*[\d.]+\)$/, ")")).equals(base.color),
-    ).toBe(true);
+  it("draws PP as a frosted plastic: see-through, more opaque and rougher than clear PET", () => {
+    const pp = createMaterials("pp").base as MeshPhysicalMaterial;
+    const pet = createMaterials("pet-clear").base as MeshPhysicalMaterial;
+    expect(pp.transparent).toBe(true);
+    expect(pp.opacity).toBeGreaterThan(pet.opacity);
+    expect(pp.roughness).toBeGreaterThan(pet.roughness);
   });
 
   it("disposes the base, every print material and the one-sided variants", () => {
@@ -349,8 +344,11 @@ describe("ProductViewer", () => {
     const scene = renderedScene(renderer);
 
     const printed = viewer["printMaterials"].get("BODY");
-    const body = meshNamed(scene, "body");
+    // kltn-docs 01 §4.10 (2026-12-02): the artwork is a layer over the band, which keeps its stock
+    const body = meshNamed(scene, "body-print");
     expect(body.material).toBe(printed);
+    expect(body.visible).toBe(true);
+    expect(meshNamed(scene, "body").material).not.toBe(printed);
     const base = meshNamed(scene, "wall").material;
     expect(base).not.toBe(printed);
     for (const name of ["rim", "bottom", "inner"])
@@ -372,7 +370,7 @@ describe("ProductViewer", () => {
     const printMaterials = viewer["printMaterials"];
     expect([...printMaterials.keys()].sort()).toEqual(["BACK", "FRONT", "LEFT", "RIGHT"]);
     for (const code of ["FRONT", "BACK", "LEFT", "RIGHT"] as const) {
-      expect(meshNamed(scene, `panel-${code}`).material).toBe(printMaterials.get(code));
+      expect(meshNamed(scene, `panel-${code}-print`).material).toBe(printMaterials.get(code));
     }
     const base = meshNamed(scene, "fold").material;
     for (const name of ["bottom", "handle-0", "handle-1"]) {
@@ -897,7 +895,7 @@ describe("ProductViewer with a .glb model", () => {
     expect(group).not.toBe(parametric);
     expect(group?.getObjectByName("body")).toBeUndefined();
     const printed = printMeshOf(viewer);
-    expect(printed?.name).toBe("print:BODY");
+    expect(printed?.name).toBe("print:BODY-print");
     expect(viewer["modelMeshes"]).toContain(printed);
     expect(printed?.geometry.getAttribute("uv")).toBeDefined();
     // The canvas set before the swap is on the new print mesh.
@@ -1118,7 +1116,7 @@ describe("ProductViewer with a .glb model", () => {
 
     await viewer.screenshot({ width: 64, height: 64 });
     const scene = renderer.render.mock.calls[0]![0] as Scene;
-    expect(scene.getObjectByName("print:BODY")).toBeInstanceOf(Mesh);
+    expect(scene.getObjectByName("print:BODY-print")).toBeInstanceOf(Mesh);
     expect(scene.getObjectByName("body")).toBeUndefined();
   });
 
@@ -1177,11 +1175,13 @@ describe("ProductViewer with a .glb model", () => {
     await viewer.whenModelReady();
 
     const [printed] = viewer["printMeshes"];
-    expect(printed?.mesh.name).toBe("print:BODY");
-    expect(viewer["model"]?.getObjectByName("print:BODY")).toBe(printed?.mesh);
+    expect(printed?.mesh.name).toBe("print:BODY-print");
+    expect(viewer["model"]?.getObjectByName("print:BODY-print")).toBe(printed?.mesh);
     const raycast = vi.spyOn(viewer["raycaster"], "intersectObjects");
     expect(viewer.pick(50, 50)?.surfaceCode).toBe("BODY");
-    expect(raycast.mock.results[0]?.value[0].object).toBe(printed?.mesh);
+    // the layer and the file's own band are hit at the same distance: the layer is the one picked
+    const hits = raycast.mock.results[0]?.value as { object: unknown }[];
+    expect(hits.map((h) => h.object)).toContain(printed?.mesh);
 
     // The front of the file's rim: a mesh that is not a print mesh, nearest on that ray.
     const rim = viewer["model"]?.getObjectByName("rim") as Mesh;
@@ -1229,7 +1229,7 @@ describe("ProductViewer with a .glb model", () => {
     const canvas = document.createElement("canvas");
     viewer.setSurfaceTexture("BODY", canvas);
     const printed = viewer["printMeshes"][0]?.mesh;
-    expect(printed?.name).toBe("print:BODY");
+    expect(printed?.name).toBe("print:BODY-print");
     expect((printed?.material as MeshStandardMaterial).map?.image).toBe(canvas);
   });
 

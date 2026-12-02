@@ -18,6 +18,8 @@ export const BE_PREFLIGHT_RULES = [
   "DPI_BELOW_MIN",
   "ASSET_INVALID",
   "FONT_NOT_ALLOWED",
+  // kltn-docs 12 BR-05 (2026-12-02): a black-only template refuses any colour a design sets but black
+  "COLOR_NOT_ALLOWED",
   "VARIANT_UNAVAILABLE",
   "CARTON_SPEC_MISSING",
   "PRINT_FILE_INVALID",
@@ -37,6 +39,7 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
       : "Ảnh có độ phân giải thấp hơn mức tối thiểu của quy cách này.",
   ASSET_INVALID: "Ảnh không hợp lệ hoặc không tải được.",
   FONT_NOT_ALLOWED: "Phông chữ này không được phép in.",
+  COLOR_NOT_ALLOWED: "Ly này chỉ in màu đen: chữ, viền chữ, nét vẽ và nền chỉ được dùng màu đen.",
   ELEMENT_INVALID: "Có phần tử trong thiết kế không đọc được. Hãy xoá phần tử đó và thêm lại.",
   VARIANT_UNAVAILABLE: "Quy cách này hiện không còn nhận thiết kế.",
   CARTON_SPEC_MISSING: "Sản phẩm này chưa có quy cách đóng thùng nên chưa gửi duyệt được.",

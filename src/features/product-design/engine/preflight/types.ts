@@ -1,5 +1,6 @@
 import type { DesignDocument, DesignElement, SurfaceContent } from "../document/schema";
 import type { ElementSizer } from "../geometry/element";
+import type { InkTones } from "../render/ink-tones";
 import type { PrintSurface, SurfaceSet } from "../surfaces/types";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
 
@@ -14,8 +15,8 @@ export type PreflightRuleId =
   | "ON_SEAM"
   | "TOO_THIN"
   | "WHITE_ON_KRAFT"
-  | "TOO_MANY_COLORS"
-  | "CMYK_CONVERSION"
+  | "COLOR_NOT_ALLOWED"
+  | "IMAGE_NOT_BLACK"
   | "VARIANT_UNAVAILABLE"
   | "NO_CARTON_SPEC";
 
@@ -23,8 +24,8 @@ export type PreflightLevel = "fail" | "note";
 
 /**
  * One finding. `surfaceCode` and `elementId` let the panel locate it: element rules carry both,
- * surface rules (background colour, colour count) only the surface, and the document-level
- * `EMPTY_DESIGN`, `CMYK_CONVERSION` and the variant rules neither.
+ * surface rules (the background's colour) only the surface, and the document-level `EMPTY_DESIGN` and the variant
+ * rules neither.
  */
 export type PreflightIssue = {
   ruleId: PreflightRuleId;
@@ -44,6 +45,8 @@ export type PreflightAsset = {
   contentType: string;
   sizeBytes: number;
   status: "ready" | "error";
+  /** Black and white only, or other tones (`inkTonesOf`); absent or null when not known - a black-only rule warns. */
+  inkTones?: InkTones | null;
 };
 
 /** What the engine knows about the chosen variant's print configuration (docs 12 BR-05, B25). */

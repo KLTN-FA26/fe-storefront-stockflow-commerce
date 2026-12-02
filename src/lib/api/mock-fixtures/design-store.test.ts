@@ -926,9 +926,9 @@ describe("design mock store", () => {
     const { version } = await design(store, id);
     const events = data<DesignEventDto[]>(await store.history(id));
     const note: PreflightIssue = {
-      ruleId: "CMYK_CONVERSION",
+      ruleId: "WHITE_ON_KRAFT",
       level: "note",
-      message: "Màu in có thể khác màu trên màn hình.",
+      message: "Giấy kraft không in được màu trắng.",
     };
 
     for (const issues of [[], [note]]) {

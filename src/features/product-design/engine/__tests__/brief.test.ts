@@ -108,7 +108,7 @@ describe("buildDesignBrief", () => {
           surfaceCode: "BODY",
           elementId: "name",
         },
-        { ruleId: "CMYK_CONVERSION", level: "note", message: "Màu đổi sang CMYK" },
+        { ruleId: "VARIANT_UNAVAILABLE", level: "note", message: "Toàn thiết kế" },
       ],
     };
     const result = brief(cup12oz, doc, report);
@@ -134,7 +134,9 @@ describe("buildDesignBrief", () => {
     expect(area.elements[0]?.fromTopMm).toBeCloseTo(30, 6);
     expect(area.elements[0]?.acrossMm).toBeCloseTo(-20, 6);
     expect(result.material).toBe("Giấy kraft nâu");
-    expect(result.materialNote).toMatch(/lót mực trắng/);
+    // a description only: no printing advice goes to the producer (kltn-docs 12 §3, 2026-12-02)
+    expect(result.printColor).toBe("In màu");
+    expect(JSON.stringify(result)).not.toMatch(/lót mực trắng|không in mực trắng/);
   });
 });
 

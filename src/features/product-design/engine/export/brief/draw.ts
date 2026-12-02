@@ -92,6 +92,7 @@ function overview(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefC
       ["SKU gốc", brief.sku],
       ["SKU riêng của khách", "Sinh khi duyệt"],
       ["Vật liệu", brief.material],
+      ["Màu in", brief.printColor],
       ["Kích thước", brief.dimensions],
       ["Vùng in (thành phẩm)", areas],
     ],
@@ -132,16 +133,6 @@ function overview(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefC
     { alpha: 0.7 },
     1,
   );
-  if (brief.materialNote)
-    pen.para(
-      px,
-      py + side + 11,
-      side,
-      `${brief.material}: ${brief.materialNote}`,
-      BODY,
-      { bold: true },
-      3,
-    );
 }
 
 function position(area: BriefArea, el: BriefElement) {
@@ -286,16 +277,6 @@ function colorsPage(pen: Pen, brief: DesignBrief, page: Extract<BriefPage, { kin
       { alpha: 0.15 },
     );
   }
-  if (brief.materialNote)
-    pen.para(
-      M,
-      Math.max(y + 8, 170),
-      W,
-      `Vật liệu: ${brief.material}. ${brief.materialNote}`,
-      BODY,
-      { bold: true },
-      2,
-    );
 }
 
 function notesPage(pen: Pen, brief: DesignBrief) {

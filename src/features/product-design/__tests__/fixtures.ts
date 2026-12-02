@@ -187,10 +187,10 @@ export const printConfigDto = (overrides: Record<string, unknown> = {}) => ({
 
 /**
  * One template as the BE sends it (`CatalogCustomizationResponse.Template`): the engine's 12 oz
- * cup with its nulls left out (`maxColors`, `allowedFontCodes`), a `templateId`, no `model3d`.
+ * cup with its nulls left out (`allowedFontCodes`), a `templateId`, no `model3d`.
  */
 export const templateDto = (overrides: Record<string, unknown> = {}) => {
-  const { maxColors: _colors, allowedFontCodes: _fonts, ...rest } = cup12oz;
+  const { allowedFontCodes: _fonts, ...rest } = cup12oz;
   return { ...rest, templateId: ids.snapshot, ...overrides };
 };
 

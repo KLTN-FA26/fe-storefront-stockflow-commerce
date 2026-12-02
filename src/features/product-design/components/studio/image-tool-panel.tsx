@@ -9,7 +9,7 @@ import type { DesignAsset } from "../../types";
 import { placeImage } from "./image-actions";
 import { ImageLibrary } from "./image-library";
 import { ProjectLibraryImages } from "./project-library-images";
-import { useEditorState, useStudio } from "./studio-context";
+import { useBlackOnly, useEditorState, useStudio } from "./studio-context";
 import {
   acceptedFormatNames,
   acceptedFormats,
@@ -30,6 +30,9 @@ const formatList = (names: readonly string[]) =>
  * uploaded to this design ("Ảnh của bạn", `ImageLibrary`). A picked, dropped or pasted file is
  * stored and placed on the active surface; picking an uploaded image places it again.
  */
+const BLACK_ONLY_IMAGE_HINT =
+  "Ly này chỉ in màu đen. Nên dùng logo màu đen trên nền trong suốt: ảnh giữ nguyên như bạn tải lên, Điều phối sản xuất kiểm khi duyệt.";
+
 export function ImageToolPanel() {
   const services = useStudio();
   const { design, template, stageRef } = services;
@@ -54,9 +57,12 @@ export function ImageToolPanel() {
     if (asset) place(asset);
   };
   usePasteImage(stageRef, readOnly ? null : (file) => void addFile(file));
+  const blackOnly = useBlackOnly();
 
   return (
     <div className="flex flex-col gap-4">
+      {/* kltn-docs 01 §4.10 (2026-12-02): an image is never recoloured; the coordinator judges it at review */}
+      {blackOnly ? <Alert tone="info">{BLACK_ONLY_IMAGE_HINT}</Alert> : null}
       <ImageDropzone
         accept={acceptedFormats(template)}
         hint={`${formatList(acceptedFormatNames(template))}, tối đa ${template.maxFileSizeMb} MB. Có thể dán ảnh (Ctrl+V) khi đang chọn khung vẽ.`}

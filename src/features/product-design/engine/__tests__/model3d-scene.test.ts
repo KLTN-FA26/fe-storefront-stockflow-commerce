@@ -3,10 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
-  BackSide,
   BufferAttribute,
   BufferGeometry,
-  DoubleSide,
   FrontSide,
   Group,
   Mesh,
@@ -194,32 +192,36 @@ describe("buildGlbScene (cup)", () => {
     expect(print!.mesh.matrixWorld.equals(new Mesh().matrixWorld)).toBe(true);
     expect(print!.mesh.parent).toBe(scene.group);
     expect(print!.mesh.material).toBe(scene.materials.base);
+    // kltn-docs 01 §4.10 (2026-12-02): a layer over the file's own band, hidden until the artwork arrives
+    expect(print!.mesh.name).toBe("print:BODY-print");
+    expect(print!.mesh.visible).toBe(false);
 
     expect(scene.meshes).toContain(print!.mesh);
     expect(scene.meshes.map((m) => m.name).sort()).toEqual([
       "bottom",
       "inner",
-      "print:BODY",
+      "print:BODY-print",
+      "printBODY", // the file's own band, as GLTFLoader names the node
       "rim",
       "wall",
     ]);
   });
 
-  it("on clear PET gives the meshes that are not printed the stock's wall, so the cup reads as one plastic", async () => {
+  it("keeps the file's own material on every mesh, the print band included, whatever the stock (2026-12-02)", async () => {
     const root = await loadGlb(sampleBytes());
+    const fileBand = root.getObjectByName("printBODY") as Mesh;
     const fileRim = root.getObjectByName("rim") as Mesh;
-    const fileMaterial = fileRim.material as MeshStandardMaterial;
-    const dispose = vi.spyOn(fileMaterial, "dispose");
+    const bandMaterial = fileBand.material;
+    const rimMaterial = fileRim.material as MeshStandardMaterial;
+    const dispose = vi.spyOn(rimMaterial, "dispose");
     const scene = buildGlbScene(root, bodyRef, { ...cupModel, material: "pet-clear" }, cupSurfaces);
 
-    const wall = scene.materials.onlySide(DoubleSide);
-    for (const name of ["rim", "bottom", "inner", "wall"]) {
-      expect(scene.meshes.find((m) => m.name === name)?.material).toBe(wall);
-    }
-    expect(wall.transparent).toBe(true);
-    // The print band keeps the base (it takes the print material once the artwork arrives).
-    expect(scene.printMeshes[0]?.mesh.material).toBe(scene.materials.base);
-    // The file's own material is no longer used, and is still freed with the scene.
+    // the file is the truth of what the cup is made of: nothing is repainted in a stock of our own
+    expect(fileBand.material).toBe(bandMaterial);
+    expect((fileBand.material as MeshStandardMaterial).name).toBe("stock:paper-white");
+    expect(fileBand.parent).not.toBeNull();
+    expect(fileRim.material).toBe(rimMaterial);
+    // the file's materials are freed with the scene
     disposeGlbScene(scene);
     expect(dispose).toHaveBeenCalled();
   });
@@ -415,9 +417,9 @@ describe("buildGlbScene (cup)", () => {
     holder.add(body);
     const scene = buildGlbScene(root, bodyRef, cupModel, cupSurfaces);
     expect(scene.printMeshes).toHaveLength(1);
-    expect(scene.printMeshes[0]?.mesh.name).toBe("print:BODY");
-    // the file's own mesh left the holder; the holder stays where it was
-    expect(holder.children).toHaveLength(0);
+    expect(scene.printMeshes[0]?.mesh.name).toBe("print:BODY-print");
+    // the file's own mesh stays in the holder, which stays where it was
+    expect(holder.children).toEqual([body]);
     expect(holder.parent).toBe(root);
     disposeGlbScene(scene);
   });
@@ -538,12 +540,10 @@ describe("buildGlbScene (bag)", () => {
     expect(scene.printMeshes.map((p) => p.code)).toEqual(["FRONT"]);
     const print = scene.printMeshes[0]!.mesh;
     expect(print.material).toBeDefined();
+    // the layer is front-side only; the file's own face stays for the inside, with no twin of ours
     expect((print.material as MeshStandardMaterial).side).toBe(FrontSide);
-    // a printed face is a sheet: an inside twin on the same geometry
-    const twin = scene.meshes.find((m) => m.name === "print:FRONT-inside")!;
-    expect(twin.geometry).toBe(print.geometry);
-    expect((twin.material as MeshStandardMaterial).side).toBe(BackSide);
-    expect(scene.meshes).toContain(twin);
+    expect(scene.meshes.map((m) => m.name)).toContain("print:FRONT");
+    expect(scene.meshes.find((m) => m.name === "print:FRONT-inside")).toBeUndefined();
   });
 });
 
@@ -727,7 +727,8 @@ describe("a print node with children", () => {
     };
     const scene = buildGlbScene(root, ref, bagModel, bagSurfaces);
     expect(scene.meshes).toContain(child);
-    expect(child.parent).toBe(root);
+    // the file's print mesh is kept, so its child stays under it, in place
+    expect(child.parent).toBe(print);
     expect(child.getWorldPosition(new Vector3()).toArray()).toEqual([5, 6, 7]);
   });
 });

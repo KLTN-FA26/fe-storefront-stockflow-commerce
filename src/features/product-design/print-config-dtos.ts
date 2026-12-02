@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { beId } from "@/lib/validation/primitives";
 
-import { printAreaSchema, productModelSchema } from "./engine/template/schema";
+import { PRINT_COLORS, printAreaSchema, productModelSchema } from "./engine/template/schema";
 
 // What the BE sends of a print configuration (`origin/develop` 85e6036a): there is no
 // "print-config" object. A product's templates come from `GET /catalog/products/{slug}/customization`
@@ -11,7 +11,8 @@ import { printAreaSchema, productModelSchema } from "./engine/template/schema";
 // `print-config-mappers.ts` builds the domain `PrintConfig` from them.
 
 /**
- * One template, as both reads send it. `maxColors` and `allowedFontCodes` are left out when null;
+ * One template, as both reads send it. `allowedFontCodes` is left out when null; `printColor` is In màu when a BE
+ * from before kltn-docs 01 §4.10 (2026-12-02) does not send it;
  * `model3d` is left out when the template has no `.glb` (it is read as `unknown` here: an invalid
  * one must never fail the template, see `print-config-schemas.ts`). `model` and `printAreas` are
  * the engine's own schemas: the BE sends exactly their fields.
@@ -22,10 +23,9 @@ export const templateDtoSchema = z.object({
   name: z.string().min(1),
   sku: z.string().min(1),
   minDpi: z.number().positive(),
-  colorMode: z.enum(["RGB", "CMYK"]),
+  printColor: z.enum(PRINT_COLORS).default("FULL_COLOR"),
   allowedFileFormats: z.array(z.string().min(1)),
   maxFileSizeMb: z.number().positive(),
-  maxColors: z.number().int().positive().nullish(),
   allowedFontCodes: z.array(z.string().min(1)).nullish(),
   model: productModelSchema,
   printAreas: z.array(printAreaSchema).min(1),

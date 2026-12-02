@@ -7,6 +7,12 @@ import { cupSector, isCylindricalCup } from "../surfaces/cup";
  * All lengths are millimetres.
  */
 
+/** BE `PrintColor`: what a design on a template may print in (kltn-docs 01 §4.10, 2026-12-02). */
+export const PRINT_COLORS = ["FULL_COLOR", "BLACK_ONLY"] as const;
+export type PrintColor = (typeof PRINT_COLORS)[number];
+/** The one colour a black-only design may set (BE `PrintColor.BLACK`): no white, the unprinted part is the product's. */
+export const BLACK_INK = "#000000";
+
 export const printAreaCodeSchema = z.enum(["BODY", "FRONT", "BACK", "LEFT", "RIGHT"]);
 
 const lengthMm = z.number().positive();
@@ -20,7 +26,8 @@ export const cupModelSchema = z.object({
   rimMm: offsetMm,
   bandTopOffsetMm: offsetMm,
   bandBottomOffsetMm: offsetMm,
-  material: z.enum(["paper-white", "kraft", "pet-clear"]),
+  // kltn-docs 01 §4.10: paper, kraft, PET and PP (PP added 2026-12-02), read from the `.glb`'s `stock:<code>`
+  material: z.enum(["paper-white", "kraft", "pet-clear", "pp"]),
 });
 
 export const bagModelSchema = z.object({
@@ -97,10 +104,13 @@ export const customizationTemplateSchema = z
     /** The template hangs off the variant (BE decision D5). */
     sku: z.string().min(1),
     minDpi: z.number().positive(),
-    colorMode: z.enum(["RGB", "CMYK"]),
+    /**
+     * kltn-docs 01 §4.10 (2026-12-02): In màu / Chỉ in đen, in place of the colour mode and count. Black only binds the
+     * colours a design sets (text, outline, strokes, background); an uploaded image is never recoloured.
+     */
+    printColor: z.enum(PRINT_COLORS),
     allowedFileFormats: z.array(z.string().min(1)),
     maxFileSizeMb: z.number().positive(),
-    maxColors: z.number().int().positive().nullable(),
     /** `null` = every font in the FE registry. */
     allowedFontCodes: z.array(z.string().min(1)).nullable(),
     model: productModelSchema,

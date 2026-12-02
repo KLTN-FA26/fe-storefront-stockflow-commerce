@@ -15,17 +15,28 @@ const meshOf = (group: { children: unknown[] }, name: string) =>
   group.children.find((child) => (child as Mesh).name === name) as Mesh | undefined;
 
 describe("buildModelScene: cup", () => {
-  it("builds the cup parts on the base material and marks the band as the print mesh", () => {
+  it("builds the cup parts on the base material and lays a hidden print layer over the band", () => {
     const { group, meshes, materials, printMeshes } = buildModelScene(
       cupModel,
       createSurfaces(cup12oz),
     );
 
-    expect(meshes.map((mesh) => mesh.name)).toEqual(["body", "wall", "rim", "bottom", "inner"]);
+    // kltn-docs 01 §4.10 (2026-12-02): the band keeps its stock; the artwork is a layer over it
+    expect(meshes.map((mesh) => mesh.name)).toEqual([
+      "body",
+      "body-print",
+      "wall",
+      "rim",
+      "bottom",
+      "inner",
+    ]);
     expect(group.children).toEqual(meshes);
     for (const mesh of meshes) expect(mesh.material).toBe(materials.base);
     expect(materials.base).toHaveProperty("side", FrontSide);
-    expect(printMeshes.map(({ code, mesh }) => [code, mesh.name])).toEqual([["BODY", "body"]]);
+    expect(printMeshes.map(({ code, mesh }) => [code, mesh.name])).toEqual([["BODY", "body-print"]]);
+    const [layer] = printMeshes;
+    expect(layer?.mesh.visible).toBe(false);
+    expect(layer?.mesh.geometry).toBe(meshOf(group, "body")?.geometry);
     expect(printMeshes[0]?.surface.code).toBe("BODY");
   });
 
@@ -37,7 +48,7 @@ describe("buildModelScene: cup", () => {
 });
 
 describe("buildModelScene: bag", () => {
-  it("splits each printed panel into a front-side outside and a back-side inside twin", () => {
+  it("splits each printed panel into a front-side outside and a back-side inside twin, the layer on the outside", () => {
     const { group, meshes, materials, printMeshes } = buildModelScene(
       bagModel,
       createSurfaces(bagM),
@@ -46,12 +57,16 @@ describe("buildModelScene: bag", () => {
     expect(group.children).toEqual(meshes);
     expect(printMeshes.map(({ code }) => code)).toEqual([...FACES]);
     for (const { code, mesh } of printMeshes) {
-      const inside = meshOf(group, `${mesh.name}-inside`);
-      expect(mesh.name).toBe(`panel-${code}`);
+      const outside = meshOf(group, `panel-${code}`);
+      const inside = meshOf(group, `panel-${code}-inside`);
+      expect(mesh.name).toBe(`panel-${code}-print`);
+      expect(mesh.visible).toBe(false);
       expect(mesh.material).toBe(materials.onlySide(FrontSide));
+      expect(outside?.material).toBe(materials.onlySide(FrontSide));
       expect(inside?.geometry).toBe(mesh.geometry);
       expect(inside?.material).toBe(materials.onlySide(BackSide));
       expect(printMeshes.map((print) => print.mesh)).not.toContain(inside);
+      expect(printMeshes.map((print) => print.mesh)).not.toContain(outside);
     }
     expect(materials.onlySide(FrontSide)).not.toBe(materials.base);
   });
