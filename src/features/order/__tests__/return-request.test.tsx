@@ -1,16 +1,25 @@
+import { webcrypto } from "node:crypto";
+
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AxiosError, type AxiosResponse } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
+import { storageClient } from "@/lib/api/storage-client";
 import { customerReturnDtoSchema } from "@/lib/returns";
 import { beReturn, RETURN_ID } from "@/lib/returns/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { OrderHelpCard } from "../components/order-help-card";
 import { ReturnRequestScreen } from "../components/return-request-screen";
-import { quantitiesFor, returnFormSchema, returnableLines } from "../return-form";
+import {
+  allowedReturnReasons,
+  quantitiesFor,
+  returnFormSchema,
+  returnableLines,
+} from "../return-form";
 import { orderDtoSchema } from "../schemas";
 import { beOrder, orderId } from "./fixtures";
 
@@ -51,9 +60,50 @@ function backend(order: unknown, permissions = ["sales-rmas:CREATE", "sales-rmas
   });
 }
 
-beforeEach(() => signIn());
+/** BE `UploadSlot`: a signed PUT whose headers include one the browser sets itself. */
+const UPLOAD_ID = "a91d0000-0000-4000-8000-000000000001";
+const SLOT = {
+  uploadId: UPLOAD_ID,
+  method: "PUT",
+  url: "https://store.example.test/incoming/x?X-Amz-Signature=sig",
+  headers: { "Content-Type": "image/jpeg", "content-length": "1", "x-amz-checksum-sha256": "c2ln" },
+  expiresAt: "2026-12-03T10:15:00Z",
+};
+
+/** The return endpoints a submission reaches: open, then slot → PUT → attach per photo. */
+function returnsApi(opened = beReturn({ status: "REQUESTED", orderId, evidence: [] })) {
+  return vi.spyOn(api, "post").mockImplementation(async (url: string) => {
+    if (url === `/orders/${orderId}/returns`) return { data: opened };
+    if (url === `/returns/${RETURN_ID}/evidence/uploads`) return { data: SLOT };
+    if (url === `/returns/${RETURN_ID}/evidence`) return { data: beReturn({ status: "REQUESTED" }) };
+    throw new ApiError(404, "NOT_FOUND", url);
+  });
+}
+
+const storeAnswers = () => vi.spyOn(storageClient, "request");
+const storeFailure = () =>
+  new AxiosError("Bad gateway", "ERR_BAD_RESPONSE", undefined, undefined, {
+    status: 502,
+  } as AxiosResponse);
+
+async function fillTeeDamagedWithPhoto() {
+  const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
+  await userEvent.click(within(teeRow).getByRole("button", { name: "Tăng số lượng" }));
+  await userEvent.click(screen.getByRole("radio", { name: /Hư hỏng khi vận chuyển/ }));
+  await userEvent.upload(
+    screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
+    new File(["x"], "mop.jpg", { type: "image/jpeg" }),
+  );
+}
+
+beforeEach(() => {
+  signIn();
+  // jsdom has no SubtleCrypto: the slot request needs the photo's SHA-256.
+  vi.stubGlobal("crypto", webcrypto);
+});
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   push.mockClear();
   signOut();
 });
@@ -100,6 +150,50 @@ describe("return form rules (BE ReturnRequest.open)", () => {
       description: "Không thích",
     });
     expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain("reasonCode");
+  });
+
+  it("offers only the named faults once a printed line is chosen, never SHORT_DELIVERY or CHANGED_MIND", () => {
+    expect(allowedReturnReasons(lines, { [TEE]: 1 })).toEqual([
+      "PRINT_DEFECT",
+      "DESIGN_MISMATCH",
+      "DAMAGED_IN_TRANSIT",
+      "WRONG_ITEM",
+      "OTHER",
+    ]);
+    expect(allowedReturnReasons(lines, { [TEE]: 1, [MUG]: 1 })).not.toContain("OTHER");
+  });
+
+  it("caps the description at 2000 characters", () => {
+    const schema = returnFormSchema(lines);
+    const paths = (values: unknown) =>
+      (schema.safeParse(values).error?.issues ?? []).map((issue) => issue.path.join("."));
+    expect(paths({ ...valid, description: "x".repeat(2000) })).not.toContain("description");
+    expect(paths({ ...valid, description: "x".repeat(2001) })).toContain("description");
+  });
+});
+
+describe("shipment line names (BE CustomerOrderShipmentLine.productName / variantName)", () => {
+  it("names each line by its product and variant, and keeps a missing name null", () => {
+    const order = orderDtoSchema.parse(delivered());
+    const lines = returnableLines(order.lines, [], {
+      shipmentId: "5e000000-0000-4000-8000-000000000001",
+      lines: [
+        {
+          orderLineId: TEE,
+          quantity: 2,
+          returnableQuantity: 2,
+          productName: "Áo thun Classic",
+          variantName: "Trắng / M",
+        },
+        { orderLineId: MUG, quantity: 1, returnableQuantity: 0, productName: null },
+      ],
+    });
+    expect(lines.find((l) => l.lineId === TEE)).toMatchObject({
+      productName: "Áo thun Classic",
+      variantName: "Trắng / M",
+      max: 2,
+    });
+    expect(lines.find((l) => l.lineId === MUG)).toMatchObject({ productName: null, max: 0 });
   });
 });
 
@@ -148,32 +242,118 @@ describe("per-shipment limits (BE CustomerOrderShipmentLine.returnableQuantity, 
 });
 
 describe("ReturnRequestScreen (kltn-docs 17 §4.10)", () => {
-  it("opens the return, sends its photo and goes to the return's page", async () => {
+  it("opens the return, uploads its photo through a signed URL and goes to the return's page", async () => {
     backend(delivered());
-    const post = vi.spyOn(api, "post").mockImplementation(async (url: string) => ({
-      data: beReturn({ status: "REQUESTED", orderId }),
-      url,
-    }));
+    const post = returnsApi();
+    const store = storeAnswers().mockResolvedValue({ status: 200 } as AxiosResponse);
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
 
-    const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
-    await userEvent.click(within(teeRow).getByRole("button", { name: "Tăng số lượng" }));
-    await userEvent.click(screen.getByRole("radio", { name: /Hư hỏng khi vận chuyển/ }));
-    await userEvent.upload(
-      screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
-      new File(["x"], "mop.jpg", { type: "image/jpeg" }),
-    );
+    await fillTeeDamagedWithPhoto();
     await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu trả hàng" }));
 
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith(`/account/returns/${RETURN_ID}`));
-    const [openUrl, body] = post.mock.calls[0]!;
-    expect(openUrl).toBe(`/orders/${orderId}/returns`);
-    expect(body).toMatchObject({
+    const urls = post.mock.calls.map(([url]) => url);
+    expect(urls).toEqual([
+      `/orders/${orderId}/returns`,
+      `/returns/${RETURN_ID}/evidence/uploads`,
+      `/returns/${RETURN_ID}/evidence`,
+    ]);
+    const openBody = post.mock.calls[0]![1] as Record<string, unknown>;
+    expect(openBody).toMatchObject({
       reasonCode: "DAMAGED_IN_TRANSIT",
       requestedResolution: "REFUND",
       lines: [{ orderLineId: TEE, quantity: 1 }],
     });
-    expect(post.mock.calls[1]?.[0]).toBe(`/returns/${RETURN_ID}/evidence`);
+    // Late claims are Sales' only; the customer never sends one.
+    expect(openBody).not.toHaveProperty("lateClaimReason");
+    expect(post.mock.calls[1]![1]).toMatchObject({
+      fileName: "mop.jpg",
+      contentType: "image/jpeg",
+      sizeBytes: 1,
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    expect(post.mock.calls[2]![1]).toEqual({ uploadId: UPLOAD_ID });
+    // The signed URL gets the file with its signed headers - never the app's bearer token.
+    const put = store.mock.calls[0]![0];
+    expect(put.url).toBe(SLOT.url);
+    expect(put.method).toBe("PUT");
+    expect(put.headers).toEqual({
+      "Content-Type": "image/jpeg",
+      "x-amz-checksum-sha256": "c2ln",
+    });
+    expect(JSON.stringify(put.headers)).not.toMatch(/authorization/i);
+  });
+
+  it("keeps the opened return and retries only the photo that failed", async () => {
+    backend(delivered());
+    const post = returnsApi();
+    const store = storeAnswers()
+      .mockRejectedValueOnce(storeFailure())
+      .mockResolvedValue({ status: 200 } as AxiosResponse);
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+
+    await fillTeeDamagedWithPhoto();
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu trả hàng" }));
+
+    expect(await screen.findByText(/nhưng ảnh chưa gửi đủ/)).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith(`/account/returns/${RETURN_ID}`));
+    expect(store).toHaveBeenCalledTimes(2);
+    // The return was opened once; only the photo was sent again.
+    expect(post.mock.calls.filter(([url]) => url === `/orders/${orderId}/returns`)).toHaveLength(1);
+  });
+
+  it("only attaches again a photo the store already holds", async () => {
+    backend(delivered());
+    let attachTries = 0;
+    const post = vi.spyOn(api, "post").mockImplementation(async (url: string) => {
+      if (url === `/orders/${orderId}/returns`) return { data: beReturn({ status: "REQUESTED", orderId }) };
+      if (url === `/returns/${RETURN_ID}/evidence/uploads`) return { data: SLOT };
+      attachTries += 1;
+      if (attachTries === 1) throw new ApiError(503, "SERVICE_UNAVAILABLE", "busy");
+      return { data: beReturn({ status: "REQUESTED" }) };
+    });
+    const store = storeAnswers().mockResolvedValue({ status: 200 } as AxiosResponse);
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+
+    await fillTeeDamagedWithPhoto();
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu trả hàng" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+
+    await vi.waitFor(() => expect(push).toHaveBeenCalled());
+    expect(store).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls.filter(([url]) => url === `/returns/${RETURN_ID}/evidence/uploads`)).toHaveLength(1);
+    expect(post.mock.calls.at(-1)?.[1]).toEqual({ uploadId: UPLOAD_ID });
+  });
+
+  it("offers no OTHER reason once goods printed to the customer's design are chosen (BR-RMA-002)", async () => {
+    backend(delivered());
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+
+    expect(await screen.findByRole("radio", { name: /^Khác/ })).toBeInTheDocument();
+    const mugRow = screen.getByText("MUG-CERAMIC-11OZ").closest("li")!;
+    await userEvent.click(within(mugRow).getByRole("button", { name: "Tăng số lượng" }));
+    expect(screen.queryByRole("radio", { name: /^Khác/ })).toBeNull();
+    expect(screen.getByText(/chỉ nhận trả khi có lỗi cụ thể/)).toBeInTheDocument();
+  });
+
+  it("refuses a video before anything is sent", async () => {
+    backend(delivered());
+    const post = vi.spyOn(api, "post");
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+
+    await screen.findByText("TEE-CLASSIC-WHT-M");
+    // As if the browser's picker let it through (drag and drop does not read `accept`).
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(
+        screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
+        new File(["x"], "clip.mp4", { type: "video/mp4" }),
+      );
+    expect(screen.getByText(/chưa nhận video/)).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
   });
 
   it("asks for a photo before anything is sent", async () => {

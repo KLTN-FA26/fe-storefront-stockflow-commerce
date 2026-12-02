@@ -7,7 +7,13 @@ import { STORE_ROUTES } from "@/constants";
 import { ToneBadge } from "@/components/storefront/tone-badge";
 import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
 import { formatDate } from "@/lib/format/date";
-import { returnStatusMeta, useMyOrderReturns } from "@/lib/returns";
+import { formatNumber } from "@/lib/format/number";
+import {
+  RETURN_REASON_LABEL,
+  returnStatusMeta,
+  useMyOrderReturns,
+  type CustomerReturn,
+} from "@/lib/returns";
 
 import type { Order } from "../types";
 
@@ -25,13 +31,19 @@ const SHIPPED_STATES = new Set([
   "RETURNED",
 ]);
 
+/** Số cái khách yêu cầu trả, mọi dòng (BE `CustomerReturnResponse.lines[].requestedQuantity`). */
+const requestedUnits = (request: CustomerReturn) =>
+  request.lines.reduce((sum, line) => sum + line.requestedQuantity, 0);
+
 /** Các yêu cầu trả hàng của đơn, mới nhất trước; mỗi cái dẫn tới trang theo dõi của nó. */
 export function OrderReturnsCard({ order }: { order: Order }) {
   const permissions = useMyPermissions();
   const allowed =
     useHasPermission(RETURNS_PERMISSION) &&
     !permissions.isPending &&
-    SHIPPED_STATES.has(order.deliveryState ?? "");
+    (SHIPPED_STATES.has(order.deliveryState ?? "") ||
+      // WF-05 TH-1: a delivered shipment of an order whose later ones are still on their way.
+      (order.shipments ?? []).some((shipment) => shipment.status === "DELIVERED"));
   const query = useMyOrderReturns(order.orderId, allowed);
   const returns = query.data ?? [];
   if (!allowed || returns.length === 0) return null;
@@ -42,7 +54,7 @@ export function OrderReturnsCard({ order }: { order: Order }) {
         id="order-returns-heading"
         className="font-display text-ink-primary text-base font-semibold"
       >
-        Trả hàng
+        Yêu cầu trả hàng
       </h2>
       <ul className="space-y-2">
         {returns.map((request) => {
@@ -57,8 +69,12 @@ export function OrderReturnsCard({ order }: { order: Order }) {
                   <span className="text-ink-primary block font-mono text-sm font-semibold">
                     {request.rmaNumber}
                   </span>
+                  <span className="text-ink-secondary block text-xs">
+                    {RETURN_REASON_LABEL[request.reasonCode]}
+                  </span>
                   <span className="text-ink-tertiary block text-xs tabular-nums">
-                    {formatDate(request.requestedAt)}
+                    Gửi {formatDate(request.requestedAt)} ·{" "}
+                    {formatNumber(requestedUnits(request))} cái
                   </span>
                 </span>
                 <ToneBadge label={meta.label} tone={meta.tone} size="sm" />

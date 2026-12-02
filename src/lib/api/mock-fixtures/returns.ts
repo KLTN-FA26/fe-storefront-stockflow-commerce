@@ -46,6 +46,9 @@ interface MockReturnLine {
   approvedQuantity: number | null;
   receivedQuantity: number | null;
   refundQuantity: number;
+  /** BE `CustomerReturnResponse.Line.productName` / `variantName`, from the order line. */
+  productName?: string | null;
+  variantName?: string | null;
 }
 
 export interface MockReturn {
@@ -81,6 +84,9 @@ const DAY = 86_400_000;
 const WINDOW_DAYS = MOCK_RETURN_WINDOW_DAYS;
 const DEADLINE_DAYS = 14;
 const MAX_EVIDENCE = 10;
+/** BE `FileCategory.RETURN_EVIDENCE`. */
+const EVIDENCE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const EVIDENCE_MAX_BYTES = 15 * 1024 * 1024;
 const OPEN: readonly Status[] = ["REQUESTED", "AWAITING_RETURN", "RECEIVED", "SETTLEMENT_PENDING"];
 const NAMED_FAULT = ["PRINT_DEFECT", "DESIGN_MISMATCH", "DAMAGED_IN_TRANSIT", "WRONG_ITEM"];
 const PORTAL_REASONS = [...NAMED_FAULT, "OTHER", "SHORT_DELIVERY", "CHANGED_MIND"];
@@ -129,6 +135,8 @@ function toCustomer(r: MockReturn) {
       receivedQuantity: l.receivedQuantity,
       refundQuantity: l.refundQuantity,
       refundAmount: l.refundQuantity > 0 ? money(l) : null,
+      ...(l.productName ? { productName: l.productName } : {}),
+      ...(l.variantName ? { variantName: l.variantName } : {}),
     })),
     discrepancies: [],
     evidence: r.evidence.map((e) => ({ ...e, thumbnailUrl: null })),
@@ -188,6 +196,19 @@ export function createMockReturnBook(
     `${prefix}-0000-4000-8000-${(0xa000 + sequence++).toString(16).padStart(12, "0")}`;
   const own = (id: string) => returns.find((r) => r.id === id && r.customerId === customerId);
   const missing = () => fail(404, "RETURN_REQUEST_NOT_FOUND", "No return request");
+  /** Signed uploads of claim photos (BE `StagedUploads`), by uploadId. */
+  const uploads = new Map<
+    string,
+    { returnId: string; name: string; received: boolean; attached: boolean }
+  >();
+  /** BE `ReturnRequest.requireEvidenceAllowed` for a CLAIM photo. */
+  const refuseEvidence = (r: MockReturn): MockResult | null => {
+    if (r.status !== "REQUESTED" && r.status !== "AWAITING_RETURN")
+      return fail(409, "RETURN_INVALID_TRANSITION", "Photos only while REQUESTED or AWAITING_RETURN");
+    if (r.evidence.length >= MAX_EVIDENCE)
+      return fail(409, "RETURN_EVIDENCE_LIMIT_REACHED", "Too many photos");
+    return null;
+  };
   const move = (r: MockReturn, status: Status) => {
     r.status = status;
     r.version += 1;
@@ -334,6 +355,8 @@ export function createMockReturnBook(
           approvedQuantity: null,
           receivedQuantity: null,
           refundQuantity: 0,
+          productName: line.productName ?? null,
+          variantName: line.variantName ?? null,
         });
       }
       if (reason === "CHANGED_MIND")
@@ -369,14 +392,80 @@ export function createMockReturnBook(
     addEvidence(id: string, name = "photo.jpg"): MockResult {
       const r = own(id);
       if (!r) return missing();
-      if (r.status !== "REQUESTED")
-        return fail(409, "RETURN_INVALID_TRANSITION", "Photos only while REQUESTED");
-      if (r.evidence.length >= MAX_EVIDENCE)
-        return fail(409, "RETURN_EVIDENCE_LIMIT_REACHED", "Too many photos");
+      const refused = refuseEvidence(r);
+      if (refused) return refused;
       r.evidence.push({
         id: nextId("e71d0000"),
         stage: "CLAIM",
         originalName: name,
+        uploadedAt: now().toISOString(),
+      });
+      r.version += 1;
+      return ok(toCustomer(r), 201);
+    },
+
+    /**
+     * POST /returns/{id}/evidence/uploads (BE `UploadSlotRequest` → `UploadSlot`): the same checks as
+     * the photo itself, then a slot whose URL is the mock's own storage route.
+     */
+    beginUpload(id: string, body: unknown): MockResult {
+      const r = own(id);
+      if (!r) return missing();
+      const refused = refuseEvidence(r);
+      if (refused) return refused;
+      const declared = (body ?? {}) as Record<string, unknown>;
+      const type = typeof declared.contentType === "string" ? declared.contentType : "";
+      const size = typeof declared.sizeBytes === "number" ? declared.sizeBytes : 0;
+      const name = typeof declared.fileName === "string" ? declared.fileName.trim() : "";
+      const sha = typeof declared.sha256 === "string" ? declared.sha256 : "";
+      if (!EVIDENCE_TYPES.includes(type))
+        return fail(415, "UNSUPPORTED_MEDIA_TYPE", "JPEG, PNG or WebP only");
+      if (size <= 0 || size > EVIDENCE_MAX_BYTES)
+        return fail(413, "PAYLOAD_TOO_LARGE", "At most 15 MB");
+      if (!name || !/^[0-9a-f]{64}$/.test(sha))
+        return fail(400, "VALIDATION_FAILED", "fileName and a lower-case hex sha256 are required");
+      const uploadId = nextId("a91d0000");
+      uploads.set(uploadId, { returnId: id, name, received: false, attached: false });
+      return ok(
+        {
+          uploadId,
+          method: "PUT",
+          url: `/__mock-storage/${uploadId}`,
+          headers: { "Content-Type": type },
+          expiresAt: new Date(now().getTime() + 15 * 60_000).toISOString(),
+        },
+        201,
+      );
+    },
+
+    /** PUT /__mock-storage/{uploadId}: the object store taking the bytes of a slot. */
+    receiveUpload(uploadId: string): MockResult {
+      const upload = uploads.get(uploadId);
+      if (!upload) return fail(403, "FORBIDDEN", "No such signed upload");
+      upload.received = true;
+      return { status: 200, data: "" };
+    },
+
+    /**
+     * POST /returns/{id}/evidence `{uploadId}`: keeps an uploaded photo; the same uploadId again
+     * answers with the return it was kept on (BE `addUploadedEvidence`).
+     */
+    attachUpload(id: string, body: unknown): MockResult {
+      const r = own(id);
+      if (!r) return missing();
+      const uploadId = String((body as { uploadId?: unknown } | null)?.uploadId ?? "");
+      const upload = uploads.get(uploadId);
+      if (!upload || upload.returnId !== id) return fail(404, "NOT_FOUND", "No upload");
+      if (upload.attached) return ok(toCustomer(r), 201);
+      if (!upload.received)
+        return fail(400, "VALIDATION_FAILED", `Upload ${uploadId} has not been received`);
+      const refused = refuseEvidence(r);
+      if (refused) return refused;
+      upload.attached = true;
+      r.evidence.push({
+        id: nextId("e71d0000"),
+        stage: "CLAIM",
+        originalName: upload.name,
         uploadedAt: now().toISOString(),
       });
       r.version += 1;
