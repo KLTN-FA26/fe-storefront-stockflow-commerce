@@ -8,17 +8,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import type { AddressFormInput, AddressFormValues } from "../types";
-import { AddressLine1Field } from "./address-line1-field";
 import { AddressRegionFields } from "./address-region-fields";
 
 type AddressForm = UseFormReturn<AddressFormInput, unknown, AddressFormValues>;
-type TextFieldName = "recipientName" | "phone" | "line2" | "postalCode";
+type TextFieldName = "recipientName" | "phone" | "line1" | "line2" | "postalCode";
 
 interface TextFieldConfig {
   name: TextFieldName;
   label: string;
   placeholder: string;
   inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
+  /** Spans both columns on wider screens. */
+  wide?: boolean;
 }
 
 const CONTACT_FIELDS: readonly TextFieldConfig[] = [
@@ -27,6 +28,7 @@ const CONTACT_FIELDS: readonly TextFieldConfig[] = [
 ];
 
 const STREET_FIELDS: readonly TextFieldConfig[] = [
+  { name: "line1", label: "Số nhà, tên đường", placeholder: "Ví dụ: 12 Nguyễn Huệ", wide: true },
   {
     name: "line2",
     label: "Toà nhà, tầng, căn hộ (không bắt buộc)",
@@ -48,8 +50,6 @@ export function AddressDetailFields({ form }: { form: AddressForm }) {
         <TextField key={field.name} form={form} {...field} />
       ))}
       <AddressRegionFields form={form} />
-      {/* kltn-docs 18 BR-13: the street field offers Goong suggestions and keeps the picked point. */}
-      <AddressLine1Field form={form} />
       {STREET_FIELDS.map((field) => (
         <TextField key={field.name} form={form} {...field} />
       ))}
@@ -63,12 +63,13 @@ function TextField({
   label,
   placeholder,
   inputMode,
+  wide,
 }: TextFieldConfig & { form: AddressForm }) {
   const error = form.formState.errors[name]?.message;
   const errorId = `${name}-error`;
 
   return (
-    <div className="space-y-2">
+    <div className={cn("space-y-2", wide && "sm:col-span-2")}>
       <Label htmlFor={name} className={cn(error && "text-danger")}>
         {label}
       </Label>

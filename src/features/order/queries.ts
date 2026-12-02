@@ -55,7 +55,7 @@ export function useOrder(orderId: string) {
   });
 }
 
-/** The order's vehicles (carrier, waybill, plate, journey). Polled lightly: a carrier reports while the page is open. */
+/** The order's vehicles (carrier, waybill, plate, journey). Polled lightly: a milestone may be recorded while the page is open. */
 export function useOrderVehicles(orderId: string, enabled = true) {
   return useQuery({
     queryKey: orderKeys.vehicles(orderId),

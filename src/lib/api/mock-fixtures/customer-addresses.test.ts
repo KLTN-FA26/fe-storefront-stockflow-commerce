@@ -100,21 +100,14 @@ describe("mock address book mirrors BE Customer rules", () => {
   });
 });
 
-// kltn-docs 18 BR-13 (BE SaveAddressRequest.isGeoWhole): the point is kept whole, or refused.
-describe("mock address book keeps the picked point", () => {
-  const point = { latitude: 21.180561, longitude: 105.76239, geoSource: "GOONG" };
-
-  it("stores and returns a whole point, and no point when none is sent", () => {
+// Decision 02/12/2026: coordinates are gone from the contract, so a stale client's are ignored.
+describe("mock address book without coordinates", () => {
+  it("never stores or returns a point", () => {
     const book = createMockAddressBook(CUSTOMER, []);
-    const withPoint = book.add(newBody(point)).data as { data: MockAddress };
-    expect(withPoint.data).toMatchObject(point);
-    const without = book.add(newBody()).data as { data: MockAddress };
-    expect(without.data).not.toHaveProperty("latitude");
-  });
-
-  it("refuses a partial or out-of-range point with 400", () => {
-    const book = createMockAddressBook(CUSTOMER, []);
-    expect(book.add(newBody({ latitude: 21.18 })).status).toBe(400);
-    expect(book.add(newBody({ ...point, latitude: 48.85 })).status).toBe(400);
+    const saved = book.add(
+      newBody({ latitude: 21.180561, longitude: 105.76239, geoSource: "GOONG" }),
+    ).data as { data: MockAddress };
+    expect(saved.data).not.toHaveProperty("latitude");
+    expect(saved.data).not.toHaveProperty("geoSource");
   });
 });

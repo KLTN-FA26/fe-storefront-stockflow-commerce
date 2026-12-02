@@ -157,7 +157,7 @@ export const CANCELLATION_REQUEST_META: Record<
   },
 };
 
-/** Journey milestones the carrier reports for a vehicle (kltn-docs 17 §5.2). */
+/** Journey milestones the Warehouse Manager recorded for a vehicle (kltn-docs 17 §5.2). */
 export const VEHICLE_MILESTONE_LABEL: Record<VehicleMilestone["milestone"], string> = {
   PICKED_UP: "Đã lấy hàng",
   IN_TRANSIT: "Đang giao",

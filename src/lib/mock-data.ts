@@ -3845,7 +3845,7 @@ export interface TrackingEvent {
   location: string;
   timestamp: ISODateTime;
   note?: string;
-  source: "carrier-webhook" | "manual" | "system";
+  source: "manual" | "system";
 }
 
 export interface Shipment {
@@ -3956,7 +3956,7 @@ export const shipments: Shipment[] = [
         status: "Out for Delivery",
         location: "GHN Hà Đông",
         timestamp: "2026-05-29T08:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0090-4",
@@ -3964,7 +3964,7 @@ export const shipments: Shipment[] = [
         status: "Delivered",
         location: "Hà Đông — ký tên: V.Đ.Long",
         timestamp: "2026-05-29T14:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4007,7 +4007,7 @@ export const shipments: Shipment[] = [
         status: "In Transit",
         location: "Hub VTP TP.HCM",
         timestamp: "2026-06-09T20:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4051,7 +4051,7 @@ export const shipments: Shipment[] = [
         status: "In Transit",
         location: "Hub GHN TP.HCM",
         timestamp: "2026-06-03T02:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0085-4",
@@ -4059,7 +4059,7 @@ export const shipments: Shipment[] = [
         status: "Out for Delivery",
         location: "GHN Nha Trang",
         timestamp: "2026-06-04T08:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0085-5",
@@ -4067,7 +4067,7 @@ export const shipments: Shipment[] = [
         status: "Delivered",
         location: "Nha Trang — ký tên: B.T.Hà",
         timestamp: "2026-06-04T15:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4199,7 +4199,7 @@ export const shipments: Shipment[] = [
         status: "Handed Over",
         location: "Điểm tập kết GHTK Đông Anh",
         timestamp: "2026-06-03T17:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4246,7 +4246,7 @@ export const shipments: Shipment[] = [
         status: "Handed Over",
         location: "Bưu cục J&T Tân Bình",
         timestamp: "2026-06-02T16:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0075-3",
@@ -4254,7 +4254,7 @@ export const shipments: Shipment[] = [
         status: "In Transit",
         location: "Trung tâm phân loại TP.HCM",
         timestamp: "2026-06-02T22:30:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4293,7 +4293,7 @@ export const shipments: Shipment[] = [
         status: "Handed Over",
         location: "Bưu cục GHN Hà Đông",
         timestamp: "2026-06-04T17:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0070-2",
@@ -4301,7 +4301,7 @@ export const shipments: Shipment[] = [
         status: "In Transit",
         location: "Hà Nội",
         timestamp: "2026-06-06T07:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0070-3",
@@ -4310,7 +4310,7 @@ export const shipments: Shipment[] = [
         location: "Bưu cục GHN Hà Đông",
         timestamp: "2026-06-07T08:00:00+07:00",
         note: "Đang giao — shipper Tuấn",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4349,7 +4349,7 @@ export const shipments: Shipment[] = [
         status: "In Transit",
         location: "Hải Phòng",
         timestamp: "2026-06-07T06:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0065-2",
@@ -4358,7 +4358,7 @@ export const shipments: Shipment[] = [
         location: "Bưu cục VTP Ngô Quyền",
         timestamp: "2026-06-08T11:00:00+07:00",
         note: "Không liên lạc được người nhận",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4398,7 +4398,7 @@ export const shipments: Shipment[] = [
         status: "Delivery Failed",
         location: "Hải Phòng",
         timestamp: "2026-06-08T11:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0060-2",
@@ -4407,7 +4407,7 @@ export const shipments: Shipment[] = [
         location: "Trung tâm VTP Hải Phòng",
         timestamp: "2026-06-09T09:00:00+07:00",
         note: "Đang hoàn về kho Hà Nội",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4447,7 +4447,7 @@ export const shipments: Shipment[] = [
         status: "Handed Over",
         location: "Bưu cục GHN Bình Thạnh",
         timestamp: "2026-06-01T10:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0050-2",
@@ -4455,7 +4455,7 @@ export const shipments: Shipment[] = [
         status: "Out for Delivery",
         location: "Bình Thạnh",
         timestamp: "2026-06-01T13:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0050-3",
@@ -4464,7 +4464,7 @@ export const shipments: Shipment[] = [
         location: "210 Điện Biên Phủ, Bình Thạnh",
         timestamp: "2026-06-01T16:30:00+07:00",
         note: "Người nhận ký xác nhận",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4504,7 +4504,7 @@ export const shipments: Shipment[] = [
         status: "Returning",
         location: "Hải Phòng",
         timestamp: "2026-05-30T09:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0045-2",
@@ -4513,7 +4513,7 @@ export const shipments: Shipment[] = [
         location: "Kho Hà Nội",
         timestamp: "2026-06-01T14:00:00+07:00",
         note: "Đã nhận hàng hoàn, chờ QC nhập lại tồn",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },
@@ -4552,7 +4552,7 @@ export const shipments: Shipment[] = [
         status: "In Transit",
         location: "Khánh Hòa",
         timestamp: "2026-06-11T06:00:00+07:00",
-        source: "carrier-webhook",
+        source: "manual",
       },
       {
         eventId: "TRK-0040-2",
@@ -4561,7 +4561,7 @@ export const shipments: Shipment[] = [
         location: "Bưu cục J&T Nha Trang",
         timestamp: "2026-06-11T15:00:00+07:00",
         note: "Kiện móp méo — mở tra soát bồi thường (E5)",
-        source: "carrier-webhook",
+        source: "manual",
       },
     ],
   },

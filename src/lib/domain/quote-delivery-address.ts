@@ -22,9 +22,6 @@ export const quoteDeliveryAddressDtoSchema = z.object({
   provinceName: z.string().nullish(),
   countryCode: z.string().nullish(),
   postalCode: z.string().nullish(),
-  latitude: z.number().nullish(),
-  longitude: z.number().nullish(),
-  geoSource: z.string().nullish(),
 });
 
 export type QuoteDeliveryAddress = z.infer<typeof quoteDeliveryAddressDtoSchema>;

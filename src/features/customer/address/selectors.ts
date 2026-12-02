@@ -1,11 +1,9 @@
-import { ADDRESS_TYPES, geoPointSchema } from "./schemas";
+import { ADDRESS_TYPES } from "./schemas";
 import type {
   AddressFormInput,
   AddressFormValues,
-  AddressPlace,
   AddressType,
   CustomerAddressDto,
-  GeoPoint,
   SaveAddressRequest,
 } from "./types";
 
@@ -28,47 +26,6 @@ export const EMPTY_ADDRESS_FORM: AddressFormInput = {
   defaultAddress: false,
 };
 
-/** A whole, in-bounds GOONG point, or null (kltn-docs 18 BR-13: all three or none). */
-function wholePoint(value: {
-  latitude?: number | null | undefined;
-  longitude?: number | null | undefined;
-  geoSource?: string | null | undefined;
-}): GeoPoint | null {
-  const point = geoPointSchema.safeParse({
-    latitude: value.latitude ?? undefined,
-    longitude: value.longitude ?? undefined,
-    geoSource: value.geoSource ?? undefined,
-  });
-  return point.success ? point.data : null;
-}
-
-/**
- * The point to keep for a picked suggestion's place (BR-13), or null when the place gives none the BE
- * would accept — the address is then saved without coordinates rather than refused.
- */
-export function placeToGeoPoint(place: AddressPlace | null): GeoPoint | null {
-  return place
-    ? wholePoint({ latitude: place.lat, longitude: place.lng, geoSource: "GOONG" })
-    : null;
-}
-
-const normalizeRegionName = (name: string) => name.trim().normalize("NFC").toLocaleLowerCase("vi");
-
-/**
- * The one option whose label equals `name` (trim + NFC + Vietnamese lower case), else undefined.
- * kltn-docs 18 BR-13: a province/ward is pre-selected only on exactly one match — no prefix
- * stripping, no fuzzy match.
- */
-export function matchSingleOption<T extends { label: string }>(
-  options: readonly T[],
-  name: string | null | undefined,
-): T | undefined {
-  if (!name?.trim()) return undefined;
-  const wanted = normalizeRegionName(name);
-  const found = options.filter((option) => normalizeRegionName(option.label) === wanted);
-  return found.length === 1 ? found[0] : undefined;
-}
-
 export function toAddressFormInput(address: CustomerAddressDto): AddressFormInput {
   return {
     type: address.type,
@@ -82,8 +39,6 @@ export function toAddressFormInput(address: CustomerAddressDto): AddressFormInpu
     wardName: address.wardName,
     postalCode: address.postalCode ?? "",
     defaultAddress: address.defaultAddress,
-    // BR-13: an address already on the map keeps its point until line1 is edited.
-    ...wholePoint(address),
   };
 }
 
@@ -91,15 +46,12 @@ export function toSaveAddressRequest(
   values: AddressFormValues,
   version: number | null,
 ): SaveAddressRequest {
-  const { latitude, longitude, geoSource, ...rest } = values;
   return {
-    ...rest,
+    ...values,
     line2: values.line2 || null,
     postalCode: values.postalCode || null,
     countryCode: "VN",
     version,
-    // BR-13: the three keys are sent together, or left out — never as nulls.
-    ...wholePoint({ latitude, longitude, geoSource }),
   };
 }
 

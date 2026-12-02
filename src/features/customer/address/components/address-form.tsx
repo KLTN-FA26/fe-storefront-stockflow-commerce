@@ -8,7 +8,7 @@ import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 
 import { describeError, isApiError } from "../errors";
-import { ADDRESS_FORM_FIELDS, GEO_FIELDS, addressFormSchema } from "../schemas";
+import { ADDRESS_FORM_FIELDS, addressFormSchema } from "../schemas";
 import { EMPTY_ADDRESS_FORM, toAddressFormInput } from "../selectors";
 import type { AddressFormInput, AddressFormValues, CustomerAddressDto } from "../types";
 import { AddressDetailFields } from "./address-detail-fields";
@@ -27,11 +27,7 @@ interface AddressFormProps {
 const isFormField = (field: string): field is keyof AddressFormInput =>
   (ADDRESS_FORM_FIELDS as readonly string[]).includes(field);
 // Fields that render their own error line; anything else falls back to the form-level alert.
-// The point (BR-13) has no input of its own either: a BE error on it must reach the alert.
-const isRenderedField = (field: string) =>
-  isFormField(field) &&
-  field !== "defaultAddress" &&
-  !(GEO_FIELDS as readonly string[]).includes(field);
+const isRenderedField = (field: string) => isFormField(field) && field !== "defaultAddress";
 
 export function AddressForm({
   snapshot,

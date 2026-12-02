@@ -260,8 +260,9 @@ export const orderShipmentDtoSchema = z.object({
  * BE fulfillment OrderShippingTracking (GET /fulfillment/orders/me/{orderId}/vehicles, kltn-docs 17
  * BR-27 / §5.2): one entry per vehicle that left with goods of the order. NON_NULL drops absent
  * fields (a carrier without a waybill yet, a vehicle without a plate). Never the driver, the waybill
- * files or the proof of delivery. Milestone and shipment status are strings the carrier / warehouse
- * set; a value newer than this FE falls back to "UNKNOWN" instead of failing the page.
+ * files or the proof of delivery. Milestones are entered by hand by the Warehouse Manager (no carrier
+ * feed). Milestone and shipment status are strings staff set; a value newer than this FE falls back to
+ * "UNKNOWN" instead of failing the page.
  */
 export const VEHICLE_MILESTONES = ["PICKED_UP", "IN_TRANSIT", "RETURNING"] as const;
 export const VEHICLE_SHIPMENT_STATUSES = [
