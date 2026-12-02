@@ -352,7 +352,8 @@ describe("ReturnRequestScreen (kltn-docs 17 §4.10)", () => {
         screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
         new File(["x"], "clip.mp4", { type: "video/mp4" }),
       );
-    expect(screen.getByText(/chưa nhận video/)).toBeInTheDocument();
+    // The field's hint also says no video is taken: the refusal is the alert naming the file.
+    expect(screen.getByRole("alert")).toHaveTextContent(/clip\.mp4: chưa nhận video/);
     expect(post).not.toHaveBeenCalled();
   });
 
