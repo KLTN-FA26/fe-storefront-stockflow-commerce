@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { toast } from "@/components/shared/Toast";
+import { isForbiddenError } from "@/lib/api/describe-error";
 import type { ApiError } from "@/lib/api/error";
+import { myPermissionKeys } from "@/lib/auth/my-permissions";
 import { ORDERS_QUERY_ROOT } from "@/lib/api/query-keys";
 
 import { addMyReturnPhoto, cancelMyReturn, openMyReturn } from "./api";
@@ -17,6 +19,11 @@ function useRefreshOrders() {
   return () => queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_ROOT });
 }
 
+/**
+ * Mở yêu cầu. Lỗi hay không cũng làm mới đơn và trả hàng của đơn (gốc `orders`): khi BE từ chối vì
+ * điều kiện đã đổi (hạn, số còn trả được, yêu cầu khác vừa mở) form đọc lại `returnableQuantity` mới.
+ * 403: quyền của tài khoản có thể vừa đổi — đọc lại quyền để trang ẩn thao tác.
+ */
 export function useOpenMyReturn() {
   const refresh = useRefreshOrders();
   const queryClient = useQueryClient();
@@ -24,6 +31,11 @@ export function useOpenMyReturn() {
     mutationFn: openMyReturn,
     onSuccess: (opened) => {
       queryClient.setQueryData(returnKeys.detail(opened.id), opened);
+    },
+    onError: (error) => {
+      if (isForbiddenError(error)) {
+        void queryClient.invalidateQueries({ queryKey: myPermissionKeys.all });
+      }
     },
     onSettled: refresh,
   });

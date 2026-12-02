@@ -125,10 +125,20 @@ export function registerReturnMockRoutes(returns: MockReturnBook): void {
   registerMockRoute("GET", "/returns/me/:returnId", (config) =>
     respond(returns.one(pathParams(config).returnId ?? "")),
   );
+  registerMockRoute("POST", "/returns/:returnId/evidence/uploads", (config) =>
+    respond(returns.beginUpload(pathParams(config).returnId ?? "", bodyOf(config))),
+  );
+  registerMockRoute("PUT", "/__mock-storage/:uploadId", (config) =>
+    respond(returns.receiveUpload(pathParams(config).uploadId ?? "")),
+  );
+  // One path, two bodies as on the BE: multipart `file`, or JSON `{uploadId}` of a signed upload.
   registerMockRoute("POST", "/returns/:returnId/evidence", (config) => {
-    const file = config.data instanceof FormData ? config.data.get("file") : null;
+    const returnId = pathParams(config).returnId ?? "";
+    if (!(config.data instanceof FormData))
+      return respond(returns.attachUpload(returnId, bodyOf(config)));
+    const file = config.data.get("file");
     const name = file instanceof File ? file.name : undefined;
-    return respond(returns.addEvidence(pathParams(config).returnId ?? "", name));
+    return respond(returns.addEvidence(returnId, name));
   });
   registerMockRoute("GET", "/returns/:returnId/evidence/:evidenceId/download-url", (config) =>
     respond(

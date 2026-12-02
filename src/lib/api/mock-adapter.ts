@@ -24,6 +24,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 import { api } from "./client";
+import { storageClient } from "./storage-client";
 import { setDesignMockMode } from "./design-mock-flag";
 
 /* ── Types ───────────────────────────────────────────────────────────── */
@@ -220,6 +221,7 @@ async function mockAdapter(
 
 /** The adapter in place before any mock: what `__resetMockAdapterForTests` puts back. */
 const adapterBeforeMock = api.defaults.adapter;
+const storageAdapterBeforeMock = storageClient.defaults.adapter;
 let mockActive = false;
 
 /**
@@ -242,6 +244,8 @@ export function activateMockAdapter(): void {
 
   const served: AxiosAdapter = (config) => mockAdapter(config) as ReturnType<AxiosAdapter>;
   api.defaults.adapter = served;
+  // Signed uploads (`UploadSlot`) PUT to the mock's own storage route instead of an object store.
+  storageClient.defaults.adapter = served;
   console.info("[mock-adapter] Activated — all API calls will be served from mock-data.ts");
 }
 
@@ -296,4 +300,6 @@ export function __resetMockAdapterForTests(): void {
   routes.clear();
   if (adapterBeforeMock) api.defaults.adapter = adapterBeforeMock;
   else delete api.defaults.adapter;
+  if (storageAdapterBeforeMock) storageClient.defaults.adapter = storageAdapterBeforeMock;
+  else delete storageClient.defaults.adapter;
 }

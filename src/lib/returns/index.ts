@@ -1,5 +1,7 @@
 export {
   addMyReturnPhoto,
+  attachMyEvidenceUpload,
+  beginMyEvidenceUpload,
   cancelMyReturn,
   getMyReturn,
   getReturnPhotoLink,
@@ -7,7 +9,23 @@ export {
   openMyReturn,
 } from "./api";
 export type { MyReturnsParams } from "./api";
-export { describeReturnError, isReturnNotFound } from "./errors";
+export {
+  describeEvidenceError,
+  describeEvidenceRefusal,
+  describeReturnError,
+  isReturnEligibilityChange,
+  isReturnNotFound,
+} from "./errors";
+export {
+  EvidenceUploadError,
+  evidenceContentType,
+  refuseEvidence,
+  sha256Hex,
+  uploadEvidencePhoto,
+} from "./evidence-upload";
+export type { EvidenceRefusal, EvidenceStage, UploadEvidenceOptions } from "./evidence-upload";
+export { evidenceItemView, useEvidenceUploads } from "./use-evidence-uploads";
+export type { EvidenceItem, EvidenceItemStatus, EvidenceRunSummary } from "./use-evidence-uploads";
 export { returnEligibility } from "./eligibility";
 export type {
   ReturnClosedReason,
@@ -34,6 +52,8 @@ export {
   openReturnInputSchema,
   returnPageDtoSchema,
   returnRowDtoSchema,
+  uploadSlotDtoSchema,
+  uploadSlotInputSchema,
 } from "./schemas";
 export type {
   CustomerReturn,
@@ -47,6 +67,8 @@ export type {
   ReturnRefusalReason,
   ReturnRow,
   ReturnStatus,
+  UploadSlot,
+  UploadSlotInput,
 } from "./schemas";
 export {
   RETURN_NOT_REFUNDED_META,

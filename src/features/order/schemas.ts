@@ -203,6 +203,10 @@ export const orderLineDtoSchema = z.object({
   // R5-3, optional: the design printed on it and a short-lived preview URL (null when none).
   designName: z.string().nullish(),
   previewUrl: z.string().nullish(),
+  // BE CustomerOrderLine: the product the SKU belongs to and the SKU's own (variant) name - the
+  // customer does not know their SKUs by code. Null for a SKU the catalogue does not know.
+  productName: z.string().nullish(),
+  variantName: z.string().nullish(),
   // Only a line printed to the customer's design carries production progress.
   production: z
     .object({ state: productionStateSchema, goodQuantity: z.number().int().nonnegative() })
@@ -231,6 +235,9 @@ export const orderShipmentLineDtoSchema = z.object({
   sku: z.string().nullish(),
   quantity: z.number().int().nonnegative(),
   returnableQuantity: z.number().int().nonnegative(),
+  // As on the order's lines[]: the return form names what it returns without a lookup.
+  productName: z.string().nullish(),
+  variantName: z.string().nullish(),
 });
 
 /**

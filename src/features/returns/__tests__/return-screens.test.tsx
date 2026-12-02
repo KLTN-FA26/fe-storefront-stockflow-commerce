@@ -1,8 +1,12 @@
+import { webcrypto } from "node:crypto";
+
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { AxiosResponse } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
+import { storageClient } from "@/lib/api/storage-client";
 import { ApiError } from "@/lib/api/error";
 import { beReturn, RETURN_ID } from "@/lib/returns/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
@@ -227,6 +231,41 @@ describe("ReturnDetailScreen (kltn-docs 17 §4.10)", () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: beReturn({ status: "REQUESTED" }) });
     renderWithProviders(<ReturnDetailScreen returnId={RETURN_ID} />);
     expect(await screen.findByText("Thêm ảnh", { selector: "label" })).toBeInTheDocument();
+  });
+
+  // A return opened without its photos (an upload failed after it was opened): they are added here.
+  it("resumes the photos of a return that has none, through a signed upload", async () => {
+    vi.stubGlobal("crypto", webcrypto);
+    vi.spyOn(api, "get").mockResolvedValue({ data: beReturn({ status: "REQUESTED", evidence: [] }) });
+    const post = vi.spyOn(api, "post").mockImplementation(async (url: string) =>
+      url.endsWith("/evidence/uploads")
+        ? {
+            data: {
+              uploadId: "a91d0000-0000-4000-8000-000000000001",
+              method: "PUT",
+              url: "https://store.example.test/incoming/x?X-Amz-Signature=sig",
+              headers: { "Content-Type": "image/jpeg" },
+            },
+          }
+        : { data: beReturn({ status: "REQUESTED" }) },
+    );
+    vi.spyOn(storageClient, "request").mockResolvedValue({ status: 200 } as AxiosResponse);
+    renderWithProviders(<ReturnDetailScreen returnId={RETURN_ID} />);
+
+    expect(await screen.findByText(/Chưa có ảnh nào/)).toBeInTheDocument();
+    await userEvent.upload(
+      screen.getByLabelText("Thêm ảnh"),
+      new File(["x"], "loi.jpg", { type: "image/jpeg" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Gửi 1 ảnh" }));
+
+    await vi.waitFor(() =>
+      expect(post.mock.calls.map(([url]) => url)).toEqual([
+        `/returns/${RETURN_ID}/evidence/uploads`,
+        `/returns/${RETURN_ID}/evidence`,
+      ]),
+    );
+    vi.unstubAllGlobals();
   });
 
   // SF-04: the BE takes claim photos while the goods are still on their way back.
