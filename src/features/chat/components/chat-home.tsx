@@ -22,7 +22,7 @@ export function ChatHome() {
         và đơn hàng.
       </p>
       <Button asChild className="mt-6 min-h-11 rounded-[var(--r-md)] px-5">
-        <Link href={STORE_ROUTES.chat.new}>Cuộc trò chuyện mới</Link>
+        <Link href={STORE_ROUTES.chat.newTopic}>Cuộc trò chuyện mới</Link>
       </Button>
     </div>
   );

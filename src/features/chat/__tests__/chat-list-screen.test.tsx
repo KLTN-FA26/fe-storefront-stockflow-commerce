@@ -25,7 +25,7 @@ const EMPTY_PAGE = {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ChatListScreen with no conversation yet (a phone shows only this list)", () => {
-  it("offers 'Nhắn cho Sale' in words, in the empty state and at the head of the list", async () => {
+  it("offers 'Nhắn cho Sale' in words, in the empty state and at the head of the list: a NEW conversation (D2)", async () => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
       data: url === "/identity/me/permissions" ? PERMISSIONS : EMPTY_PAGE,
     }));
@@ -34,7 +34,7 @@ describe("ChatListScreen with no conversation yet (a phone shows only this list)
     expect(await screen.findByText("Bạn chưa có cuộc trò chuyện nào")).toBeInTheDocument();
     const links = screen.getAllByRole("link", { name: "Nhắn cho Sale" });
     expect(links).toHaveLength(2);
-    for (const link of links) expect(link).toHaveAttribute("href", "/chat/new");
+    for (const link of links) expect(link).toHaveAttribute("href", "/chat/new?fresh=1");
   });
 
   it("lets a long conversation title run to two lines instead of cutting it at one (S04-5)", async () => {

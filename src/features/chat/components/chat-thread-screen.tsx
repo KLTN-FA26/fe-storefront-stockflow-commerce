@@ -17,15 +17,18 @@ import { CHAT_MESSAGE_BY_CODE } from "../labels";
 import { useMarkRead, useTakeBackMessage } from "../mutations";
 import { useConversation, useConversationMessages, useMessageCatchUp } from "../queries";
 import { useConversationLive } from "../realtime";
-import { acceptsMessages, isEnded, timelineOf } from "../selectors";
+import { acceptsMessages, conversationTitle, isEnded, timelineOf } from "../selectors";
 import { contractOrdersOf, signedCopiesOf } from "../thread-facts";
 import { LoadError, MessagesSkeleton, ThreadSkeleton } from "./chat-states";
+import { ContinuedNotice } from "./continued-notice";
 import { ThreadComposer } from "./thread-composer";
 import { CsatPanel, ReopenOffer } from "./thread-footer";
 import { ThreadHeader } from "./thread-header";
 import { ThreadLog } from "./thread-log";
+import { MergedBanner, MergedHistory, useFollowMerge } from "./thread-merge";
 
 const attachParser = parseAsStringLiteral(CHAT_ATTACH_INTENTS);
+const continuedParser = parseAsStringLiteral(["1"] as const);
 
 /**
  * One conversation (C3, C4): header, messages paged by `seq`, composer. New messages and changed cards come over the
@@ -52,6 +55,9 @@ export function ChatThreadScreen({ conversationId }: { conversationId: string })
   // `?attach=pdf` from the order page's "Gửi bản đã ký": cleared from the URL once dismissed or sent, so a reload
   // does not ask again.
   const [attach, setAttach] = useQueryState("attach", attachParser);
+  // `?continued=1`: "Chat với Sale" continued this conversation instead of opening one (D2).
+  const [continued, setContinued] = useQueryState("continued", continuedParser);
+  useFollowMerge(conversationId, detail.data ? (detail.data.mergedIntoId ?? null) : undefined);
   const marked = useRef(0);
   const newest = timeline.at(-1)?.seq ?? 0;
 
@@ -78,7 +84,8 @@ export function ChatThreadScreen({ conversationId }: { conversationId: string })
   }
 
   const conversation = detail.data;
-  const writable = acceptsMessages(conversation) && !endedByServer;
+  const merged = conversation.mergedIntoId ?? null;
+  const writable = !merged && acceptsMessages(conversation) && !endedByServer;
   const surveyOnScreen = timeline.some(
     (message) => message.card?.kind === "CSAT_SURVEY" && message.card.state === "OPEN",
   );
@@ -97,6 +104,12 @@ export function ChatThreadScreen({ conversationId }: { conversationId: string })
       <div className="bg-bg-surface border-border-default border-b px-4 py-3 sm:px-6">
         <ThreadHeader conversation={conversation} contractOrders={contractOrders} />
       </div>
+      {continued && !merged ? (
+        <ContinuedNotice
+          title={conversationTitle(conversation)}
+          onDismiss={() => void setContinued(null)}
+        />
+      ) : null}
       <ThreadLog
         conversationId={conversationId}
         timeline={timeline}
@@ -104,19 +117,22 @@ export function ChatThreadScreen({ conversationId }: { conversationId: string })
         onTakeBack={writable ? onTakeBack : undefined}
         signedCopies={signedCopies}
         before={
-          messages.hasNextPage ? (
-            <div className="flex justify-center">
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11 rounded-[var(--r-md)] px-4"
-                disabled={messages.isFetchingNextPage}
-                onClick={() => void messages.fetchNextPage()}
-              >
-                {messages.isFetchingNextPage ? "Đang tải..." : "Xem tin nhắn cũ hơn"}
-              </Button>
-            </div>
-          ) : null
+          <>
+            <MergedHistory sources={conversation.mergedFrom} />
+            {messages.hasNextPage ? (
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11 rounded-[var(--r-md)] px-4"
+                  disabled={messages.isFetchingNextPage}
+                  onClick={() => void messages.fetchNextPage()}
+                >
+                  {messages.isFetchingNextPage ? "Đang tải..." : "Xem tin nhắn cũ hơn"}
+                </Button>
+              </div>
+            ) : null}
+          </>
         }
         status={
           messages.isPending ? (
@@ -140,7 +156,9 @@ export function ChatThreadScreen({ conversationId }: { conversationId: string })
         }
       />
       <div className="bg-bg-surface border-border-default space-y-2 border-t px-4 py-2 sm:px-6">
-        {!canUpdate ? (
+        {merged ? (
+          <MergedBanner mergedIntoId={merged} />
+        ) : !canUpdate ? (
           <p className="text-ink-secondary text-sm">
             Tài khoản của bạn chỉ xem được cuộc trò chuyện, không gửi được tin nhắn.
           </p>

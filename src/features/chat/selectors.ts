@@ -137,6 +137,26 @@ export function quoteButtonsOf(
 /** The order page's contract section (sf-orders' `id="hop-dong"` on the order detail page). */
 export const ORDER_CONTRACT_ANCHOR = "hop-dong";
 
+/** The order page's "Cần hỗ trợ?" section, where the cancellation and return dialogs live (sf-orders' OrderHelpCard). */
+export const ORDER_HELP_ANCHOR = "order-help-heading";
+
+/**
+ * D11.6: the orders a conversation is about, each with the link to its page's help section, where the customer asks
+ * to cancel or return (17: "trên cổng hoặc qua chat" — the chat links there; the request comes back as a card). A
+ * DRAFT order is not the customer's to see yet, so it gets none.
+ */
+export function afterSalesLinksOf(
+  contexts: readonly Pick<ChatContext, "kind" | "refId" | "label" | "status">[],
+): Array<{ orderId: string; label: string | null; href: string }> {
+  return contexts
+    .filter((context) => context.kind === "ORDER" && context.status !== "DRAFT")
+    .map((context) => ({
+      orderId: context.refId,
+      label: context.label ?? null,
+      href: `${STORE_ROUTES.account.orders.detail(context.refId)}#${ORDER_HELP_ANCHOR}`,
+    }));
+}
+
 /**
  * Where a context of the conversation opens in the customer's own pages; null when nowhere. A DRAFT quote or order
  * is not the customer's to see yet (BE: a draft quote answers 404 to the customer; 17 §5.2 for orders), so its chip

@@ -7,6 +7,8 @@
 
 import { z } from "zod";
 
+import { afterSalesCardViewOf, type AfterSalesCardView } from "./card-payloads-after-sales";
+
 const id = z.string().min(1);
 const text = z.string().nullish();
 const count = z.number().int().nullish();
@@ -226,6 +228,7 @@ export type ChatCardView =
   | { type: "ORDER_STATUS"; payload: OrderStatusCardPayload }
   | { type: "INVOICE"; payload: InvoiceCardPayload }
   | { type: "SAMPLE_APPROVAL"; payload: SampleCardPayload }
+  | AfterSalesCardView
   | { type: "UNKNOWN" };
 
 const UNKNOWN: ChatCardView = { type: "UNKNOWN" };
@@ -276,6 +279,7 @@ export function cardViewOf(kind: string, payload: unknown): ChatCardView {
       return parsed.success ? { type: "SAMPLE_APPROVAL", payload: parsed.data } : UNKNOWN;
     }
     default:
-      return UNKNOWN;
+      // D11: cancellation request, return request, failed delivery, printing progress.
+      return afterSalesCardViewOf(kind, payload) ?? UNKNOWN;
   }
 }

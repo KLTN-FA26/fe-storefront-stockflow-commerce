@@ -18,6 +18,13 @@ import { chatMessageDtoSchema } from "../schemas";
 import { upsertMessages, type MessagePages } from "../selectors";
 import { CONVERSATION_ID, cardMessageJson, conversationJson, messageJson } from "./fixtures";
 
+// The thread follows a merge with the router (D7, `useFollowMerge`).
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, push: vi.fn() }),
+  usePathname: () => "/chat",
+}));
+
 const PERMISSIONS = {
   roles: ["CUSTOMER"],
   permissions: ["chat-conversations:READ", "chat-conversations:UPDATE"],

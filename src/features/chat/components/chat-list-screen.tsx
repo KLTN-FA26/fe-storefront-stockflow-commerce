@@ -34,7 +34,7 @@ function NewChatButton({ variant = "ghost" }: { variant?: "ghost" | "default" })
           : "min-h-11 rounded-[var(--r-md)] px-5"
       }
     >
-      <Link href={STORE_ROUTES.chat.new}>
+      <Link href={STORE_ROUTES.chat.newTopic}>
         <MessageCirclePlus aria-hidden className="size-5" />
         Nhắn cho Sale
       </Link>
