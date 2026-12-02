@@ -410,7 +410,7 @@ describe("submitting", () => {
 
   it("records only the failing checks: one fail among 60 notes is the one finding sent (SD-7)", async () => {
     const notes = Array.from({ length: 60 }, (_, i) => ({
-      ruleId: "TOO_MANY_COLORS" as const,
+      ruleId: "WHITE_ON_KRAFT" as const,
       level: "note" as const,
       message: `Lưu ý ${i}`,
     }));

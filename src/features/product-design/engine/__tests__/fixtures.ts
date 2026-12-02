@@ -15,10 +15,9 @@ export const cup12oz: CustomizationTemplate = {
   name: "Ly giấy 12oz – in thân ly",
   sku: "CUP-PAPER-12OZ-WHT",
   minDpi: 300,
-  colorMode: "RGB",
+  printColor: "FULL_COLOR",
   allowedFileFormats: ["image/png", "image/jpeg", "image/webp"],
   maxFileSizeMb: 20,
-  maxColors: null,
   allowedFontCodes: null,
   model: {
     kind: "parametric-cup",
@@ -69,10 +68,9 @@ export const bagM: CustomizationTemplate = {
   name: "Túi kraft size M – in 4 mặt",
   sku: "BAG-KRAFT-M",
   minDpi: 300,
-  colorMode: "RGB",
+  printColor: "FULL_COLOR",
   allowedFileFormats: ["image/png", "image/jpeg", "image/webp"],
   maxFileSizeMb: 20,
-  maxColors: null,
   allowedFontCodes: null,
   model: {
     kind: "parametric-bag",

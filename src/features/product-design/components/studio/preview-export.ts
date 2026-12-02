@@ -1,8 +1,8 @@
-import { isWebGLAvailable, printUnderlay, ProductViewer, type Model3dRef } from "../../engine";
+import { isWebGLAvailable, ProductViewer, type Model3dRef } from "../../engine";
 import { within } from "./deadline";
 import { blobBytes, canvasOf, EXPORT_MESSAGES, ExportError, pngOf } from "./export-canvas";
 import type { StudioServices } from "./studio-context";
-import { materialOf, paintSurface } from "./studio-paint";
+import { paintSurface } from "./studio-paint";
 import { IDLE_TEXTURE_PX } from "./use-surface-renderer";
 
 /** What the preview export uses of a 3D viewer. */
@@ -80,16 +80,13 @@ async function offscreenPreview(deps: PreviewDeps, size: number, signal?: AbortS
   const textures: HTMLCanvasElement[] = [];
   try {
     viewer.setModel(template, surfaces, deps.model3d ?? null);
-    const underlay = printUnderlay(materialOf(template));
     for (const code of surfaces.order) {
       const surface = surfaces.byCode[code];
       if (!surface) continue;
       const texture = document.createElement("canvas");
       textures.push(texture);
       const { width, height } = surface.flatBounds;
-      paintSurface(texture, deps, code, "texture", IDLE_TEXTURE_PX / Math.max(width, height), {
-        underlay,
-      });
+      paintSurface(texture, deps, code, "texture", IDLE_TEXTURE_PX / Math.max(width, height));
       viewer.setSurfaceTexture(code, texture);
     }
     await modelSettled(viewer, deps.model3d, signal);

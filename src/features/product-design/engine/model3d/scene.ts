@@ -1,10 +1,15 @@
-import { BackSide, DoubleSide, FrontSide, Group, Mesh, type Material } from "three";
+import { DoubleSide, FrontSide, Group, Mesh, type Material } from "three";
 
 import type { SurfaceSet } from "../surfaces";
 import type { BagModel, CupModel, PrintAreaCode } from "../template/schema";
 import { createMaterials, type ProductMaterials } from "../viewer3d/materials";
-import type { ModelScene, PrintMesh, PrintTarget } from "../viewer3d/scene-parts";
-import { disposeMaterials, materialsOf, texturesOf } from "./dispose";
+import {
+  printLayer,
+  type ModelScene,
+  type PrintMesh,
+  type PrintTarget,
+} from "../viewer3d/scene-parts";
+import { disposeMaterials, materialsOf } from "./dispose";
 import { findPrintObjects, type PrintObject } from "./find-print-meshes";
 import { Model3dError } from "./load";
 import { printGeometry } from "./print-uv";
@@ -88,15 +93,12 @@ function withFileMaterials(
  * success the scene owns it (`disposeGlbScene`, or `materials.dispose()` plus the geometries).
  * Children of a mapped print node are kept: they are re-attached to its parent, in place.
  *
- * Result: `group` holds the loaded tree as it is (rim, bottom, inner, ... keep their place, and the
- * file's materials except on clear PET, where they take the stock's wall so the cup reads as one
- * plastic) plus one new mesh per mapped print mesh, which carries the geometry of
- * `printGeometry` (world space, so on an identity transform; the file's own mesh of that name is
- * taken out and its geometry and material freed). Print meshes start on `materials.base` (a printed
- * bag face on `onlySide(FrontSide)` with an `-inside` twin, as `buildModelScene` does); the viewer
- * gives them the print material when the artwork arrives. `meshes` lists every mesh of the group,
- * the twins included; `printMeshes` only the new ones; `materials` is `createMaterials` for the
- * template's stock, whose `dispose()` also frees the file's own materials and textures.
+ * Result: `group` holds the loaded tree as it is - every mesh with the file's own material, print meshes included
+ * (kltn-docs 01 §4.10, 2026-12-02: the stock is the file's) - plus one `-print` layer per mapped print mesh, which
+ * carries the geometry of `printGeometry` (world space, so on an identity transform). A layer starts hidden; the viewer
+ * gives it the print material, a transparent layer of ink over the file's mesh, when the artwork arrives. `meshes`
+ * lists every mesh of the group; `printMeshes` only the layers; `materials` is `createMaterials` for the template's
+ * stock (its `print`), whose `dispose()` also frees the file's own materials and textures.
  */
 export function buildGlbScene(
   root: Group,
@@ -117,58 +119,33 @@ export function buildGlbScene(
     }
   });
 
-  // ---- nothing can fail from here: swap the print meshes in ---------------------------------
+  // ---- nothing can fail from here: lay the print layers over the file's meshes ----------------
+  // kltn-docs 01 §4.10 (2026-12-02): the file is the truth of what the product is made of. Its print meshes stay as
+  // they are, material and all; the artwork is a transparent layer over each, never a repaint in a stock of our own.
   const sheet = model.kind === "parametric-bag";
   const productMaterials = createMaterials(model.material, sheet ? { side: DoubleSide } : {});
-  const removed = mapped.map((m) => m.mesh);
-  // A print node's own children stay in the tree, where they were in the world.
-  for (const mesh of removed) {
-    const parent = mesh.parent;
-    if (parent) [...mesh.children].forEach((child) => parent.attach(child));
-    mesh.removeFromParent();
-  }
 
   const group = new Group();
   group.add(root);
   const printMeshes: PrintMesh[] = [];
   mapped.forEach(({ code, surface, name }, i) => {
-    const geometry = geometries[i]!;
-    const mesh = new Mesh(
-      geometry,
-      sheet ? productMaterials.onlySide(FrontSide) : productMaterials.base,
+    // A bag face's layer is front-side only, as its print: the inside never takes or picks the artwork.
+    const layer = printLayer(
+      new Mesh(
+        geometries[i]!,
+        sheet ? productMaterials.onlySide(FrontSide) : productMaterials.base,
+      ),
     );
-    mesh.name = name;
-    group.add(mesh);
-    printMeshes.push({ code, surface, mesh });
-    if (sheet) {
-      const inside = new Mesh(geometry, productMaterials.onlySide(BackSide));
-      inside.name = `${name}-inside`;
-      group.add(inside);
-    }
+    layer.name = `${name}-print`;
+    group.add(layer);
+    printMeshes.push({ code, surface, mesh: layer });
   });
 
-  // The file's own materials: those a mesh of the file still uses; the removed meshes' are freed.
+  // Every material of the file stays in use: freed with the scene.
   const fileMaterials = new Set<Material>();
   root.traverse((object) => {
     if (object instanceof Mesh) materialsOf(object).forEach((m) => fileMaterials.add(m));
   });
-  const keptTextures = new Set(Array.from(fileMaterials, texturesOf).flat());
-  const unused = new Set<Material>();
-  for (const mesh of removed) {
-    mesh.geometry.dispose();
-    materialsOf(mesh).forEach((m) => fileMaterials.has(m) || unused.add(m));
-  }
-  disposeMaterials(unused, keptTextures);
-
-  // Clear PET is one plastic: the file's rim and bottom take the stock's wall too, double-sided as a
-  // thin shell, instead of whatever the author set in Blender (a tint, an opacity of their own) that
-  // made the cup look like separate parts. Their own materials stay in `fileMaterials`, freed with it.
-  if (model.material === "pet-clear") {
-    const wall = productMaterials.onlySide(DoubleSide);
-    root.traverse((object) => {
-      if (object instanceof Mesh) object.material = wall;
-    });
-  }
 
   const meshes: Mesh[] = [];
   group.traverse((object) => {

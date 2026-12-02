@@ -30,7 +30,11 @@ export type ComposeInput = {
 const isKraft = (material: MaterialKind) => material === "kraft" || material === "kraft-brown";
 
 /** Ink is tinted on the 3D model only; the print file and the editor show the artwork as designed. */
-const tintsInk = (target: ComposeTarget) => target === "texture" || target === "preview";
+/**
+ * Only the flat 2D preview is tinted: on the 3D model the artwork is a transparent layer over the product's own
+ * material (kltn-docs 01 §4.10, 2026-12-02), so painting the whole area kraft would cover the file's stock.
+ */
+const tintsInk = (target: ComposeTarget) => target === "preview";
 
 function imageOp(el: ImageElement, { surface, sizer }: ComposeInput): ImageOp {
   return {

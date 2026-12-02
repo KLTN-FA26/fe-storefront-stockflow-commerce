@@ -16,7 +16,7 @@ export type PrintConfigParts = {
 
 /**
  * The domain print configuration of one template.
- *  - `sku`, `template`, `model3d` come from the template; `maxColors` / `allowedFontCodes` the BE
+ *  - `sku`, `template`, `model3d` come from the template; `allowedFontCodes` the BE
  *    leaves out are `null`; an absent `model3d` is `null` and an invalid one degrades to `null`
  *    with a warning (`printConfigSchema`);
  *  - `fileRules` are the template's own `minDpi`, `allowedFileFormats` (as `formats`) and
@@ -33,7 +33,6 @@ export function toPrintConfig({
   const { hasCartonSpec: _carton, active: _active, model3d, ...fields } = dto;
   const template = customizationTemplateSchema.parse({
     ...fields,
-    maxColors: fields.maxColors ?? null,
     allowedFontCodes: fields.allowedFontCodes ?? null,
   });
   return printConfigSchema.parse({

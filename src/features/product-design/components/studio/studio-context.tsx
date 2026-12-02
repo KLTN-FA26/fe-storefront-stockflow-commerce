@@ -159,6 +159,14 @@ export function StudioProvider({
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
 }
 
+/**
+ * Whether the open template prints black only (kltn-docs 01 §4.10, 2026-12-02); false outside a studio, so a colour
+ * field can be shown on its own.
+ */
+export function useBlackOnly(): boolean {
+  return useContext(StudioContext)?.template.printColor === "BLACK_ONLY";
+}
+
 export function useStudio(): StudioServices {
   const services = useContext(StudioContext);
   if (!services) throw new Error("useStudio must be used inside <StudioProvider>");

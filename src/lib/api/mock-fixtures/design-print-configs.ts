@@ -81,8 +81,7 @@ function cupTemplate(spec: CupSpec): CustomizationTemplate {
     name: spec.name,
     sku: spec.sku,
     ...templateRules(),
-    colorMode: "CMYK",
-    maxColors: null,
+    printColor: "FULL_COLOR",
     allowedFontCodes: null,
     model: {
       kind: "parametric-cup",
@@ -143,8 +142,7 @@ function bagTemplate(spec: BagSpec): CustomizationTemplate {
     name: spec.name,
     sku: spec.sku,
     ...templateRules(),
-    colorMode: "CMYK",
-    maxColors: 4,
+    printColor: "FULL_COLOR",
     allowedFontCodes: null,
     model: {
       kind: "parametric-bag",

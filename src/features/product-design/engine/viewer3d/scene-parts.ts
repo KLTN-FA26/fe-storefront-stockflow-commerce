@@ -68,14 +68,19 @@ function bagParts(model: BagModel, surfaces: SurfaceSet): Part[] {
 }
 
 /**
- * Builds the meshes and materials of a parametric cup or bag. Every mesh starts on the base
- * material (R4: the print material goes only to the print meshes, later, once their texture
- * exists). A bag's base is double-sided (hem, handles, bottom), but each printed panel is split
- * in two on the same geometry: the outside on a front-side stock, which the artwork replaces, and
- * an `-inside` twin on a back-side stock, so the artwork never shows mirrored on the inside and
- * a pick from inside the open mouth is never a print hit. Throws before creating anything when
- * the template lacks a surface it needs.
+ * Builds the meshes and materials of a parametric cup or bag. Every mesh is on the base material; each print area
+ * also gets an `-print` layer on the same geometry, hidden until its texture exists and then drawn over the stock
+ * (kltn-docs 01 §4.10, 2026-12-02: the artwork never repaints the stock). A bag's base is double-sided (hem, handles,
+ * bottom), but each printed panel is split in two: the outside on a front-side stock and an `-inside` twin on a
+ * back-side stock, so the artwork (front-side only) never shows mirrored on the inside and a pick from inside the open
+ * mouth is never a print hit. Throws before creating anything when the template lacks a surface it needs.
  */
+/** A print layer starts hidden: the viewer shows it with its print material once the texture is in. */
+export function printLayer(mesh: Mesh): Mesh {
+  mesh.visible = false;
+  return mesh;
+}
+
 export function buildModelScene(model: CupModel | BagModel, surfaces: SurfaceSet): ModelScene {
   const parts =
     model.kind === "parametric-cup" ? cupParts(model, surfaces) : bagParts(model, surfaces);
@@ -95,8 +100,14 @@ export function buildModelScene(model: CupModel | BagModel, surfaces: SurfaceSet
   };
 
   for (const { name, geometry, print, sheet } of parts) {
-    const mesh = add(name, geometry, sheet ? materials.onlySide(FrontSide) : materials.base);
-    if (print) printMeshes.push({ ...print, mesh });
+    add(name, geometry, sheet ? materials.onlySide(FrontSide) : materials.base);
+    // A sheet's layer is front-side only, as its print: the inside never takes or picks the artwork.
+    const layerMaterial = sheet ? materials.onlySide(FrontSide) : materials.base;
+    if (print)
+      printMeshes.push({
+        ...print,
+        mesh: printLayer(add(`${name}-print`, geometry, layerMaterial)),
+      });
     if (sheet) add(`${name}-inside`, geometry, materials.onlySide(BackSide));
   }
   return { group, meshes, materials, printMeshes };

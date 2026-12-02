@@ -123,8 +123,9 @@ describe("compose", () => {
     });
   });
 
-  it("multiplies kraft only for texture and preview", () => {
-    expect(base("texture", "kraft").some((o) => o.op === "multiply")).toBe(true);
+  // kltn-docs 01 §4.10 (2026-12-02): on the 3D model the artwork is a layer over the file's own stock, never tinted
+  it("multiplies kraft only for the flat preview", () => {
+    expect(base("texture", "kraft").some((o) => o.op === "multiply")).toBe(false);
     expect(base("preview", "kraft").some((o) => o.op === "multiply")).toBe(true);
     expect(base("print", "kraft").some((o) => o.op === "multiply")).toBe(false);
     expect(base("editor", "kraft").some((o) => o.op === "multiply")).toBe(false);
@@ -134,7 +135,7 @@ describe("compose", () => {
   it("tints kraft and kraft-brown with the kraft ink colour, inside the clip", () => {
     expect(KRAFT_INK_TINT).toBe("#B4875A");
     for (const material of ["kraft", "kraft-brown"] as const) {
-      const ops = base("texture", material);
+      const ops = base("preview", material);
       expect(ops.map((o) => o.op)).toEqual([
         "save",
         "clip",
@@ -150,7 +151,7 @@ describe("compose", () => {
         color: KRAFT_INK_TINT,
       });
     }
-    expect(base("texture", "kraft-white").some((o) => o.op === "multiply")).toBe(false);
+    expect(base("preview", "kraft-white").some((o) => o.op === "multiply")).toBe(false);
   });
 
   it("gives images and text their element matrix, opacity and local data", () => {

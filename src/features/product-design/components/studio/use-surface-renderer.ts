@@ -3,14 +3,13 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
 import {
-  printUnderlay,
   type EditorController,
   type PrintAreaCode,
   type SurfaceSet,
 } from "../../engine";
 import { INTERACTIVE_WARP_BUDGET_PX, schedulePaints, type PaintMode } from "./paint-schedule";
 import { subscribeSurfaceChanges, useStudio } from "./studio-context";
-import { materialOf, paintSurface } from "./studio-paint";
+import { paintSurface } from "./studio-paint";
 
 /** Longest texture edge while the customer drags or draws (cheap to re-upload every frame). */
 export const INTERACTIVE_TEXTURE_PX = 1024;
@@ -35,8 +34,8 @@ export function useSurfaceRenderer({ surfaces, editor, onTexture }: Options) {
   const services = useStudio();
   const { repaint } = services;
   const [canvases] = useState(() => new Map<PrintAreaCode, HTMLCanvasElement>());
-  // An empty part of the texture must read as the stock, not as black.
-  const underlay = printUnderlay(materialOf(services.template));
+  // The texture stays transparent where nothing is printed: on the model it is a layer over the product's own
+  // material (kltn-docs 01 §4.10, 2026-12-02), so the stock under it is never repainted.
 
   const paint = useEffectEvent((codes: Iterable<PrintAreaCode>, mode: PaintMode) => {
     const interacting = mode !== "sharp";
@@ -52,7 +51,7 @@ export function useSurfaceRenderer({ surfaces, editor, onTexture }: Options) {
       }
       const { width, height } = surface.flatBounds;
       const pxPerMm = longEdgePx / Math.max(width, height);
-      paintSurface(canvas, services, code, "texture", pxPerMm, { underlay, warpBudgetPx });
+      paintSurface(canvas, services, code, "texture", pxPerMm, { warpBudgetPx });
       onTexture(code, canvas);
     }
   });
