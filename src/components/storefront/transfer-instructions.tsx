@@ -78,17 +78,19 @@ export function TransferInstructionsBlock({
   return (
     <section
       aria-labelledby={headingId}
-      className="border-border-default bg-bg-subtle space-y-3 rounded-[var(--r-md)] border p-3 text-left sm:p-4"
+      className="border-border-default bg-bg-subtle @container min-w-0 space-y-3 rounded-[var(--r-md)] border p-3 text-left sm:p-4"
     >
       <h3 id={headingId} className="text-ink-primary text-sm font-semibold">
         Thông tin chuyển khoản
       </h3>
-      {/* From sm up the QR sits left of the account details, so the white plate is no wider than the code;
-          on a phone they stack. */}
+      {/* The QR sits left of the account details only when the block itself is wide enough (36rem: the
+          QR plate plus readable details) - a container query, not the viewport: on a desktop the block
+          also lives in the order page's 21rem rail and in a chat bubble, where the two columns overflowed.
+          Narrower, they stack. */}
       <div
         className={
           transfer.vietQr
-            ? "space-y-3 sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start sm:gap-4 sm:space-y-0"
+            ? "space-y-3 @xl:grid @xl:grid-cols-[auto_minmax(0,1fr)] @xl:items-start @xl:gap-4 @xl:space-y-0"
             : undefined
         }
       >
