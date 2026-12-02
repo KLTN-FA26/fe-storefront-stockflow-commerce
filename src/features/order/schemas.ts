@@ -263,7 +263,8 @@ export const orderShipmentDtoSchema = z.object({
  * files or the proof of delivery. Milestone and shipment status are strings the carrier / warehouse
  * set; a value newer than this FE falls back to "UNKNOWN" instead of failing the page.
  */
-export const VEHICLE_MILESTONES = ["PICKED_UP", "IN_TRANSIT", "RETURNING"] as const;
+// BE #569 (manual shipping): the Warehouse Manager records only PICKED_UP / IN_TRANSIT; other values read as "UNKNOWN".
+export const VEHICLE_MILESTONES = ["PICKED_UP", "IN_TRANSIT"] as const;
 export const VEHICLE_SHIPMENT_STATUSES = [
   "READY_TO_DISPATCH",
   "HANDED_OVER",
