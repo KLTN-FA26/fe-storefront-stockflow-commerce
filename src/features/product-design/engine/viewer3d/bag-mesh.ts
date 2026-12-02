@@ -1,11 +1,4 @@
-import {
-  BufferGeometry,
-  CatmullRomCurve3,
-  Float32BufferAttribute,
-  PlaneGeometry,
-  TubeGeometry,
-  Vector3,
-} from "three";
+import { BufferGeometry, Float32BufferAttribute, PlaneGeometry } from "three";
 
 import type { PrintSurface, SurfaceSet } from "../surfaces";
 import type { BagModel } from "../template/schema";
@@ -17,28 +10,18 @@ type FaceCode = "FRONT" | "BACK" | "LEFT" | "RIGHT";
  * +Z, width along X and gusset depth along Z).
  */
 export type BagGeometry = {
-  /** Printed faces, each `heightMm − topFoldMm` tall. A face without a print area gets plain 0..1 UVs. */
+  /** Printed faces, from `bottomMarginMm` up to `heightMm − topFoldMm`. A face without a print area gets plain UVs. */
   panels: Record<FaceCode, BufferGeometry>;
   bottom: BufferGeometry;
   /** The unprinted top hem above the panels, all the way round. */
   fold: BufferGeometry;
-  /** One loop on each of the front and back faces; empty for a bag without handles. */
-  handles: BufferGeometry[];
+  /** The unprinted band below the panels, all the way round (kltn-docs 01 §4.10, 2026-12-03). */
+  base: BufferGeometry;
 };
 
 const FACES: readonly FaceCode[] = ["FRONT", "BACK", "LEFT", "RIGHT"];
 /** How far a gusset's centre crease is pushed in, as a fraction of the gusset depth. */
 const CREASE_DEPTH_RATIO = 0.1;
-/** Handle loop proportions, as fractions of the bag width. */
-const HANDLE_SPAN_RATIO = 0.4;
-const HANDLE_RISE_RATIO = 0.35;
-/** Handles hang this far inside the front/back faces. */
-const HANDLE_INSET_MM = 2;
-const TWISTED_RADIUS_MM = 2;
-const FLAT_THICKNESS_MM = 1;
-const FLAT_WIDTH_MM = 15;
-const HANDLE_TUBE_SEGMENTS = 48;
-const HANDLE_RADIAL_SEGMENTS = 8;
 
 /** A vertical strip of wall between two plan points; `s0`/`s1` are its share of the face width. */
 type Segment = { x0: number; z0: number; x1: number; z1: number; s0: number; s1: number };
@@ -136,48 +119,23 @@ function dielineUv(surface: PrintSurface): (s: number, t: number) => [number, nu
   };
 }
 
-/** A loop standing up from the mouth, in the plane `z`; round cord when twisted, a ribbon when flat. */
-function handleGeometry(model: BagModel, z: number): BufferGeometry {
-  const half = (model.widthMm * HANDLE_SPAN_RATIO) / 2;
-  const rise = model.widthMm * HANDLE_RISE_RATIO;
-  const mouth = model.heightMm;
-  const anchor = mouth - model.topFoldMm / 2;
-  const curve = new CatmullRomCurve3([
-    new Vector3(-half, anchor, 0),
-    new Vector3(-half, mouth + rise * 0.25, 0),
-    new Vector3(-half * 0.85, mouth + rise * 0.8, 0),
-    new Vector3(0, mouth + rise, 0),
-    new Vector3(half * 0.85, mouth + rise * 0.8, 0),
-    new Vector3(half, mouth + rise * 0.25, 0),
-    new Vector3(half, anchor, 0),
-  ]);
-  const flat = model.handle === "flat";
-  const geometry = new TubeGeometry(
-    curve,
-    HANDLE_TUBE_SEGMENTS,
-    flat ? FLAT_THICKNESS_MM / 2 : TWISTED_RADIUS_MM,
-    HANDLE_RADIAL_SEGMENTS,
-    false,
-  );
-  // A ribbon is the round tube stretched across the loop's plane, before it moves to its face.
-  if (flat) geometry.scale(1, 1, FLAT_WIDTH_MM / FLAT_THICKNESS_MM);
-  geometry.translate(0, 0, z);
-  return geometry;
-}
-
 /**
- * Builds the bag meshes. Each panel's UVs map its trim box into its surface's dieline texture
- * through `uvOf`, so the 3D print matches the 2D editor and the print output.
+ * Builds the bag meshes (the fallback when the template's `.glb` cannot be shown; handles are only in the file).
+ * Each panel's UVs map its trim box into its surface's dieline texture through `uvOf`, so the 3D print matches the 2D
+ * editor and the print output.
  */
 export function buildBagGeometry(model: BagModel, surfaces: SurfaceSet): BagGeometry {
-  const panelHeight = model.heightMm - model.topFoldMm;
+  const panelBottom = model.bottomMarginMm;
+  const panelTop = model.heightMm - model.topFoldMm;
+  const band = (from: number, to: number) =>
+    quadsGeometry(to > from ? FACES.flatMap((code) => segmentsOf(code, model)) : [], from, to, plainUv);
 
   const panelFor = (code: FaceCode) => {
     const surface = surfaces.byCode[code];
     return quadsGeometry(
       segmentsOf(code, model),
-      0,
-      panelHeight,
+      panelBottom,
+      panelTop,
       surface ? dielineUv(surface) : plainUv,
     );
   };
@@ -185,7 +143,6 @@ export function buildBagGeometry(model: BagModel, surfaces: SurfaceSet): BagGeom
   const bottom = new PlaneGeometry(model.widthMm, model.gussetMm);
   bottom.rotateX(Math.PI / 2);
 
-  const handleZ = model.gussetMm / 2 - HANDLE_INSET_MM;
   return {
     panels: {
       FRONT: panelFor("FRONT"),
@@ -194,15 +151,7 @@ export function buildBagGeometry(model: BagModel, surfaces: SurfaceSet): BagGeom
       RIGHT: panelFor("RIGHT"),
     },
     bottom,
-    fold: quadsGeometry(
-      model.topFoldMm > 0 ? FACES.flatMap((code) => segmentsOf(code, model)) : [],
-      panelHeight,
-      model.heightMm,
-      plainUv,
-    ),
-    handles:
-      model.handle === "none"
-        ? []
-        : [handleGeometry(model, handleZ), handleGeometry(model, -handleZ)],
+    fold: band(panelTop, model.heightMm),
+    base: band(0, panelBottom),
   };
 }

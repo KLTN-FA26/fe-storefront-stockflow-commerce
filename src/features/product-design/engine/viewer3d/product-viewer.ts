@@ -279,7 +279,7 @@ export class ProductViewer {
 
   /**
    * The print surface point under the cursor, or null unless the nearest thing under it is a print
-   * mesh: a hem, handle or the inside of a panel in front of the artwork is not a hit on it.
+   * mesh: a hem or the inside of a panel in front of the artwork is not a hit on it.
    */
   pick(
     clientX: number,
