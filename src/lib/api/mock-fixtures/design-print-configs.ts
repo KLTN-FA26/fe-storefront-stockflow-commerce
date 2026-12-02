@@ -117,15 +117,16 @@ interface BagSpec {
   code: string;
   name: string;
   sku: string;
-  /** Width, gusset and height of the bag; the printable height is the height minus the top fold. */
+  /** Width, gusset and height of the bag; the printable height is the height less the top fold and bottom margin. */
   size: [width: number, gusset: number, height: number];
   topFoldMm: number;
+  bottomMarginMm: number;
   material: BagModel["material"];
 }
 
 function bagTemplate(spec: BagSpec): CustomizationTemplate {
   const [widthMm, gussetMm, heightMm] = spec.size;
-  const printableMm = heightMm - spec.topFoldMm;
+  const printableMm = heightMm - spec.topFoldMm - spec.bottomMarginMm;
   const face = (code: PrintArea["code"], name: string, faceWidthMm: number): PrintArea => ({
     code,
     name,
@@ -150,7 +151,7 @@ function bagTemplate(spec: BagSpec): CustomizationTemplate {
       gussetMm,
       heightMm,
       topFoldMm: spec.topFoldMm,
-      handle: "twisted",
+      bottomMarginMm: spec.bottomMarginMm,
       material: spec.material,
     },
     printAreas: [
@@ -237,6 +238,7 @@ const TEMPLATES: CustomizationTemplate[] = [
     sku: "BAG-KRAFT-M",
     size: [260, 120, 320],
     topFoldMm: 40,
+    bottomMarginMm: 0,
     material: "kraft-brown",
   }),
 ];

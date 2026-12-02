@@ -168,7 +168,7 @@ describe("briefPages", () => {
 describe("a bag in the brief", () => {
   it("has no flat sheet page: the producer lays out the sheet (owner decision 2026-12-01)", () => {
     const result = brief(bagM, emptyDocument(bagM));
-    expect(result.dimensions).toBe("Rộng 260 · hông 120 · cao 320 mm; gấp miệng 40 mm");
+    expect(result.dimensions).toBe("Rộng 260 · hông 120 · cao 320 mm; gấp miệng 40 mm, cách đáy 0 mm");
     expect(briefPages(result).map((p) => p.kind)).not.toContain("sheet");
     expect(result.areas.map((a) => a.areaMm)).toEqual([
       { width: 260, height: 280 },

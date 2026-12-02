@@ -246,6 +246,14 @@ describe("printGeometry, bag", () => {
     expectSameUvs(result, panels.RIGHT);
   });
 
+  it("maps a face lifted over a bottom margin from the margin up, not from the base", () => {
+    // kltn-docs 01 §4.10 (2026-12-03): the printed panel starts at the bottom margin
+    const lifted = { ...bagModel, bottomMarginMm: 20 };
+    const surface = createSurfaces({ ...bagM, model: lifted }).byCode.FRONT!;
+    const panel = buildBagGeometry(lifted, createSurfaces({ ...bagM, model: lifted })).panels.FRONT;
+    expectSameUvs(printGeometry(new Mesh(panel.clone()), { code: "FRONT", surface }, lifted), panel);
+  });
+
   it("a face 2 mm narrower and shorter than the template face is not rescaled", () => {
     const surface = surfaces.byCode.FRONT!;
     const hw = bagModel.widthMm / 2;

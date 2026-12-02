@@ -50,7 +50,7 @@ function cupParts(model: CupModel, surfaces: SurfaceSet): Part[] {
 }
 
 function bagParts(model: BagModel, surfaces: SurfaceSet): Part[] {
-  const { panels, bottom, fold, handles } = buildBagGeometry(model, surfaces);
+  const { panels, bottom, fold, base } = buildBagGeometry(model, surfaces);
   const faces = BAG_FACES.map((code): Part => {
     const surface = surfaces.byCode[code];
     return {
@@ -63,14 +63,14 @@ function bagParts(model: BagModel, surfaces: SurfaceSet): Part[] {
     ...faces,
     { name: "bottom", geometry: bottom },
     { name: "fold", geometry: fold },
-    ...handles.map((geometry, i): Part => ({ name: `handle-${i}`, geometry })),
+    { name: "base", geometry: base },
   ];
 }
 
 /**
  * Builds the meshes and materials of a parametric cup or bag. Every mesh is on the base material; each print area
  * also gets an `-print` layer on the same geometry, hidden until its texture exists and then drawn over the stock
- * (kltn-docs 01 §4.10, 2026-12-02: the artwork never repaints the stock). A bag's base is double-sided (hem, handles,
+ * (kltn-docs 01 §4.10, 2026-12-02: the artwork never repaints the stock). A bag's base is double-sided (hems,
  * bottom), but each printed panel is split in two: the outside on a front-side stock and an `-inside` twin on a
  * back-side stock, so the artwork (front-side only) never shows mirrored on the inside and a pick from inside the open
  * mouth is never a print hit. Throws before creating anything when the template lacks a surface it needs.
