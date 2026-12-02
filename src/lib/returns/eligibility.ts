@@ -28,6 +28,9 @@ export interface ReturnShipmentLine {
   orderLineId: string;
   quantity: number;
   returnableQuantity: number;
+  /** Tên sản phẩm / biến thể BE gửi kèm dòng của lần giao; null với SKU lạ hoặc BE cũ. */
+  productName?: string | null | undefined;
+  variantName?: string | null | undefined;
 }
 
 /** Một lần giao của đơn như trang khách đọc (BE `CustomerOrderShipment`). */

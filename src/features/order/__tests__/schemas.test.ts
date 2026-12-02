@@ -89,6 +89,50 @@ describe("order detail schema follows BE CustomerOrderDetailResponse", () => {
     ]);
   });
 
+  it("reads the shipments' lines with their returnable units and names (WF-05 TH-1)", () => {
+    const S1 = "5e000000-0000-4000-8000-000000000001";
+    const parsed = orderDtoSchema.parse({
+      ...beOrder,
+      lines: beOrder.lines.map((line) => ({
+        ...line,
+        productName: "Cốc sứ",
+        variantName: "11 oz",
+      })),
+      shipments: [
+        {
+          shipmentId: S1,
+          shipmentCode: "SO-20261002-000436-S1",
+          status: "DELIVERED",
+          packageCount: 1,
+          outcomeAt: "2026-11-02T03:00:00Z",
+          lines: [
+            {
+              orderLineId: beOrder.lines[0]!.lineId,
+              sku: beOrder.lines[0]!.sku,
+              quantity: 2,
+              returnableQuantity: 1,
+              productName: "Cốc sứ",
+              variantName: "11 oz",
+            },
+          ],
+        },
+        // The shipment the BE makes up for an order that left as a whole: no id, no code, no names.
+        {
+          status: "DELIVERED",
+          packageCount: 0,
+          lines: [{ orderLineId: beOrder.lines[0]!.lineId, quantity: 2, returnableQuantity: 0 }],
+        },
+      ],
+    });
+    expect(parsed.lines[0]).toMatchObject({ productName: "Cốc sứ", variantName: "11 oz" });
+    expect(parsed.shipments?.[0]?.lines?.[0]).toMatchObject({
+      returnableQuantity: 1,
+      productName: "Cốc sứ",
+    });
+    expect(parsed.shipments?.[1]?.shipmentId).toBeUndefined();
+    expect(parsed.shipments?.[1]?.lines?.[0]?.productName).toBeUndefined();
+  });
+
   it("accepts a shipping address without line2/postalCode", () => {
     const shippingAddress = {
       recipientName: "Nguyễn Hoài Nam",

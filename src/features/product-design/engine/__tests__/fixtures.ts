@@ -78,7 +78,7 @@ export const bagM: CustomizationTemplate = {
     gussetMm: 120,
     heightMm: 320,
     topFoldMm: 40,
-    handle: "twisted",
+    bottomMarginMm: 0,
     material: "kraft-brown",
   },
   printAreas: [

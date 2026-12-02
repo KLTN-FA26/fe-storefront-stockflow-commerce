@@ -182,3 +182,55 @@ describe("mock order shipments (BE CustomerOrderShipment.lines, WF-05 TH-1)", ()
     }
   });
 });
+
+describe("mock claim photos (BE /returns/{id}/evidence/uploads → PUT → /evidence {uploadId})", () => {
+  const SHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+  function opened() {
+    const setUp = setup(new Date("2026-10-03T00:00:00Z"));
+    const { s1, l1 } = twoShipments(setUp.orders);
+    const result = setUp.returns.open(DELIVERED_ID, {
+      requestId: "r-photo",
+      reasonCode: "DAMAGED_IN_TRANSIT",
+      shipmentId: s1.shipmentId,
+      lines: [{ orderLineId: l1.lineId, quantity: 1 }],
+    });
+    return { ...setUp, id: String(data(result).id), lines: data(result).lines };
+  }
+
+  it("names the goods of each return line", () => {
+    const { lines } = opened();
+    expect((lines as { productName?: string }[])[0]?.productName).toBeTruthy();
+  });
+
+  it("signs, receives and attaches a photo once, whatever the retries", () => {
+    const { returns, id } = opened();
+    const slot = data(
+      returns.beginUpload(id, {
+        fileName: "loi.png",
+        contentType: "image/png",
+        sizeBytes: 3,
+        sha256: SHA,
+      }),
+    );
+    const uploadId = String(slot.uploadId);
+    expect(slot.url).toBe(`/__mock-storage/${uploadId}`);
+    // Not received yet: the BE answers VALIDATION_FAILED and a new slot is needed.
+    expect(code(returns.attachUpload(id, { uploadId }))).toBe("VALIDATION_FAILED");
+    expect(returns.receiveUpload(uploadId).status).toBe(200);
+    const first = data(returns.attachUpload(id, { uploadId }));
+    expect(first.evidence).toHaveLength(1);
+    // The same uploadId again: the return it was kept on, no second photo.
+    expect(data(returns.attachUpload(id, { uploadId })).evidence).toHaveLength(1);
+  });
+
+  it("refuses a video, an oversized file and a return that takes no photo", () => {
+    const { returns, id } = opened();
+    const declare = (contentType: string, sizeBytes = 3) =>
+      returns.beginUpload(id, { fileName: "x", contentType, sizeBytes, sha256: SHA });
+    expect(code(declare("video/mp4"))).toBe("UNSUPPORTED_MEDIA_TYPE");
+    expect(code(declare("image/png", 15 * 1024 * 1024 + 1))).toBe("PAYLOAD_TOO_LARGE");
+    returns.cancel(id);
+    expect(code(declare("image/png"))).toBe("RETURN_INVALID_TRANSITION");
+  });
+});

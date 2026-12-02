@@ -71,11 +71,11 @@ describe("buildModelScene: bag", () => {
     expect(materials.onlySide(FrontSide)).not.toBe(materials.base);
   });
 
-  it("keeps the hem, bottom and handles on the double-sided base, without twins", () => {
+  it("keeps the hems and bottom on the double-sided base, without twins", () => {
     const { group, materials } = buildModelScene(bagModel, createSurfaces(bagM));
 
     expect(materials.base).toHaveProperty("side", DoubleSide);
-    for (const name of ["fold", "bottom", "handle-0", "handle-1"]) {
+    for (const name of ["fold", "base", "bottom"]) {
       expect(meshOf(group, name)?.material).toBe(materials.base);
       expect(meshOf(group, `${name}-inside`)).toBeUndefined();
     }
