@@ -17,17 +17,18 @@ export type { StatusMeta };
 
 /**
  * ConversationStatus as the customer reads it (chat overhaul D1, customer column): every label says who or what the
- * conversation waits on, in the customer's words ("bạn", no "nội bộ" or "chuyển cấp"). Tones as D1 sets them, from
- * the shared tone keys (no new colour).
+ * conversation waits on, in the customer's words ("bạn", no "nội bộ" or "chuyển cấp"). Tones are the customer's, not
+ * the back office's: nothing here is a problem the customer must worry about, so no status is red; a wait on others
+ * reads info or neutral, and only "Chờ bạn phản hồi" (the customer's turn) is amber.
  */
 const CONVERSATION_STATUS: Record<string, StatusMeta> = {
   NEW: { label: "Đang tìm Sale hỗ trợ", tone: "neutral" },
-  QUEUED: { label: "Chờ Sale nhận", tone: "warning" },
+  QUEUED: { label: "Chờ Sale nhận", tone: "info" },
   ASSIGNED: { label: "Chờ Sale trả lời", tone: "info" },
   ACTIVE: { label: "Đang trao đổi", tone: "positive" },
-  WAITING_ON_CUSTOMER: { label: "Chờ bạn phản hồi", tone: "neutral" },
-  WAITING_ON_INTERNAL: { label: "Sale đang hỏi bộ phận liên quan", tone: "warning" },
-  ESCALATED: { label: "Quản lý đang xem xét", tone: "danger" },
+  WAITING_ON_CUSTOMER: { label: "Chờ bạn phản hồi", tone: "warning" },
+  WAITING_ON_INTERNAL: { label: "Sale đang hỏi bộ phận liên quan", tone: "info" },
+  ESCALATED: { label: "Quản lý đang xem xét", tone: "info" },
   RESOLVED: { label: "Đã giải quyết", tone: "positive" },
   REOPENED: { label: "Đã mở lại, chờ Sale trả lời", tone: "info" },
   AUTO_CLOSED: { label: "Đã đóng (chưa nhận được phản hồi)", tone: "muted" },

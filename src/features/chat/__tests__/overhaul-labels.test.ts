@@ -53,6 +53,17 @@ describe("chat overhaul D1: the customer's status words", () => {
     }
   });
 
+  it("never alarms the customer: no status is red, only their own turn is amber", () => {
+    for (const status of STATUSES) {
+      expect(conversationStatusMeta(status).tone).not.toBe("danger");
+    }
+    expect(conversationStatusMeta("ESCALATED").tone).toBe("info");
+    expect(conversationStatusMeta("WAITING_ON_INTERNAL").tone).toBe("info");
+    expect(conversationStatusMeta("QUEUED").tone).toBe("info");
+    const amber = STATUSES.filter((status) => conversationStatusMeta(status).tone === "warning");
+    expect(amber).toEqual(["WAITING_ON_CUSTOMER"]);
+  });
+
   it("reads a merged conversation as merged, whatever its stored status", () => {
     expect(conversationStatusOf({ status: "CLOSED", mergedIntoId: "x" })).toBe(MERGED_STATUS);
     expect(MERGED_STATUS.label).toBe("Đã gộp vào cuộc trò chuyện khác");
