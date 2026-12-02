@@ -35,8 +35,11 @@ export const bagModelSchema = z.object({
   widthMm: lengthMm,
   gussetMm: lengthMm,
   heightMm: lengthMm,
+  // kltn-docs 01 §4.10 (2026-12-03): the top fold and the band along the base are measured on the `.glb`, like a cup's
+  // bands; a template saved before then has no bottom margin (0). A handle is only a shape in the file, not a figure:
+  // an old template's `handle` is dropped by the parse.
   topFoldMm: offsetMm,
-  handle: z.enum(["twisted", "flat", "none"]),
+  bottomMarginMm: offsetMm.default(0),
   material: z.enum(["kraft-brown", "kraft-white"]),
 });
 

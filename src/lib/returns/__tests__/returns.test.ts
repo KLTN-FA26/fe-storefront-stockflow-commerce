@@ -26,6 +26,21 @@ afterEach(() => vi.restoreAllMocks());
 
 const REQUEST_ID = "5b2f8a10-0000-4000-8000-000000000001";
 
+describe("customer return lines name their goods (BE CustomerReturnResponse.Line)", () => {
+  it("reads productName and variantName, absent for a SKU the catalogue does not know", () => {
+    const parsed = customerReturnDtoSchema.parse(
+      beReturn({
+        lines: [
+          { ...beReturn().lines[0], productName: "Cốc sứ", variantName: "11 oz" },
+          { ...beReturn().lines[0], id: "7e7a1111-0000-4000-8000-000000000002" },
+        ],
+      }),
+    );
+    expect(parsed.lines[0]).toMatchObject({ productName: "Cốc sứ", variantName: "11 oz" });
+    expect(parsed.lines[1]?.productName).toBeUndefined();
+  });
+});
+
 describe("customer returns — contract (BE ReturnRequestController)", () => {
   it("parses the customer's view and reads a newer status as UNKNOWN", () => {
     expect(customerReturnDtoSchema.parse(beReturn()).lines[0]?.approvedQuantity).toBe(1);

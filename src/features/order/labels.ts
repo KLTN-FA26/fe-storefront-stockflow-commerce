@@ -161,7 +161,6 @@ export const CANCELLATION_REQUEST_META: Record<
 export const VEHICLE_MILESTONE_LABEL: Record<VehicleMilestone["milestone"], string> = {
   PICKED_UP: "Đã lấy hàng",
   IN_TRANSIT: "Đang giao",
-  RETURNING: "Đang hoàn hàng",
   UNKNOWN: "Đang cập nhật",
 };
 

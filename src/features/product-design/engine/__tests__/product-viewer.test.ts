@@ -373,7 +373,7 @@ describe("ProductViewer", () => {
       expect(meshNamed(scene, `panel-${code}-print`).material).toBe(printMaterials.get(code));
     }
     const base = meshNamed(scene, "fold").material;
-    for (const name of ["bottom", "handle-0", "handle-1"]) {
+    for (const name of ["bottom", "base"]) {
       expect(meshNamed(scene, name).material).toBe(base);
     }
     expect(base).toHaveProperty("side", DoubleSide);
@@ -731,20 +731,6 @@ describe("ProductViewer", () => {
       const [x, y] = screenPointOf(viewer, new Vector3(0, 300, 60));
       expect(viewer.pick(x, y)).toBeNull();
       expect(viewer.pick(50, 50)?.surfaceCode).toBe("FRONT");
-    });
-
-    it("is null where the nearest thing is a handle", () => {
-      const viewer = setupBag();
-      const handle = viewer["model"]?.getObjectByName("handle-0") as Mesh;
-      const positions = handle.geometry.getAttribute("position");
-      // The centre of one ring of the tube, a quarter of the way along the loop.
-      const ring = new Vector3();
-      const [ringSize, ringIndex] = [9, 12];
-      for (let j = 0; j < ringSize; j++) {
-        ring.add(new Vector3().fromBufferAttribute(positions, ringIndex * ringSize + j));
-      }
-      const [x, y] = screenPointOf(viewer, ring.divideScalar(ringSize));
-      expect(viewer.pick(x, y)).toBeNull();
     });
 
     it("is null whenever anything that is not artwork is nearer than the artwork", () => {

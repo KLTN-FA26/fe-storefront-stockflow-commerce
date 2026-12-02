@@ -5,31 +5,47 @@ import Image from "next/image";
 import { ImageIcon } from "lucide-react";
 
 import { toast } from "@/components/shared/Toast";
-import { PhotoPicker } from "@/components/storefront/photo-picker";
+import { EvidenceUploader } from "@/components/storefront/evidence-uploader";
 import { Button } from "@/components/ui/button";
 import {
-  RETURN_PHOTO_MAX_BYTES,
   RETURN_PHOTO_MAX_COUNT,
   RETURN_PHOTO_TYPES,
   acceptsPhotos,
+  describeEvidenceRefusal,
   describeReturnError,
+  evidenceItemView,
   getReturnPhotoLink,
-  useAddMyReturnPhoto,
+  useEvidenceUploads,
   type CustomerReturn,
 } from "@/lib/returns";
 
 import { CARD } from "./return-detail-sections";
 
+/** A stable key per picked file, so a preview survives the removal of another one. */
+const fileKeys = new WeakMap<File, string>();
+let fileSequence = 0;
+function keyOf(file: File): string {
+  let key = fileKeys.get(file);
+  if (!key) {
+    key = `picked-${++fileSequence}`;
+    fileKeys.set(file, key);
+  }
+  return key;
+}
+
 /**
- * Ảnh vấn đề khách đã gửi; thêm ảnh khi yêu cầu còn chờ duyệt hoặc đã duyệt và đang chờ hàng về
- * (`acceptsPhotos`, như BE nhận) — Sales duyệt và đề nghị hoàn tiền dựa trên ảnh.
+ * Ảnh vấn đề khách đã gửi; thêm ảnh — và thử lại ảnh chưa tải được lúc gửi yêu cầu — khi yêu cầu
+ * còn chờ duyệt hoặc đã duyệt và đang chờ hàng về (`acceptsPhotos`, như BE nhận). Sales duyệt và
+ * đề nghị hoàn tiền dựa trên ảnh; BE cần ít nhất một ảnh trước khi duyệt (`RETURN_EVIDENCE_REQUIRED`).
  */
 export function ReturnPhotosCard({ request }: { request: CustomerReturn }) {
   const photos = request.evidence ?? [];
   const [picked, setPicked] = useState<File[]>([]);
   const [opening, setOpening] = useState<string | null>(null);
-  const upload = useAddMyReturnPhoto();
-  const room = Math.max(RETURN_PHOTO_MAX_COUNT - photos.length, 0);
+  const uploads = useEvidenceUploads();
+  // Photos still on their way or failed hold a place too: the BE counts what is attached.
+  const unsettled = uploads.items.filter((item) => item.status !== "done");
+  const room = Math.max(RETURN_PHOTO_MAX_COUNT - photos.length - unsettled.length, 0);
   const canAdd = acceptsPhotos(request.status) && room > 0;
 
   const open = async (evidenceId: string) => {
@@ -48,20 +64,13 @@ export function ReturnPhotosCard({ request }: { request: CustomerReturn }) {
   };
 
   const send = async () => {
-    const left: File[] = [];
-    for (const file of picked) {
-      try {
-        await upload.mutateAsync({ returnId: request.id, file });
-      } catch (error) {
-        left.push(file);
-        toast.error(`Chưa tải được ${file.name}`, describeReturnError(error));
-      }
-    }
-    setPicked(left);
-    if (left.length === 0) toast.success("Đã thêm ảnh");
+    const files = picked;
+    setPicked([]);
+    const summary = await uploads.start(request.id, files);
+    if (summary.remaining === 0) toast.success("Đã thêm ảnh");
   };
 
-  if (photos.length === 0 && !canAdd) return null;
+  if (photos.length === 0 && !canAdd && unsettled.length === 0) return null;
 
   return (
     <section className={`${CARD} space-y-3`} aria-labelledby="return-photos-heading">
@@ -104,26 +113,36 @@ export function ReturnPhotosCard({ request }: { request: CustomerReturn }) {
           Chưa có ảnh nào. Sale cần ít nhất một ảnh của vấn đề để duyệt yêu cầu.
         </p>
       )}
-      {canAdd ? (
+      {canAdd || unsettled.length > 0 ? (
         <div className="space-y-3">
-          <PhotoPicker
-            files={picked}
-            onChange={setPicked}
-            max={room}
-            maxBytes={RETURN_PHOTO_MAX_BYTES}
+          <EvidenceUploader
+            items={[
+              ...unsettled.map(evidenceItemView),
+              ...picked.map((file) => ({ key: keyOf(file), file, status: "ready" as const })),
+            ]}
+            onAdd={
+              acceptsPhotos(request.status) ? (added) => setPicked([...picked, ...added]) : undefined
+            }
+            onRemove={(key) => {
+              setPicked(picked.filter((file) => keyOf(file) !== key));
+              uploads.discard(key);
+            }}
+            onRetry={(key) => void uploads.retry(request.id, key)}
+            max={Math.max(RETURN_PHOTO_MAX_COUNT - photos.length, 0)}
             accept={RETURN_PHOTO_TYPES}
+            validate={describeEvidenceRefusal}
             label="Thêm ảnh"
-            hint="JPEG, PNG hoặc WebP, mỗi ảnh tối đa 15 MB."
-            disabled={upload.isPending}
+            hint="JPEG, PNG hoặc WebP, mỗi ảnh tối đa 15 MB. Hiện chưa nhận video."
+            disabled={uploads.busy}
           />
           {picked.length > 0 ? (
             <Button
               type="button"
               className="min-h-11 rounded-[var(--r-md)] px-5"
-              disabled={upload.isPending}
+              disabled={uploads.busy}
               onClick={() => void send()}
             >
-              {upload.isPending ? "Đang tải ảnh..." : `Gửi ${picked.length} ảnh`}
+              {uploads.busy ? "Đang tải ảnh..." : `Gửi ${picked.length} ảnh`}
             </Button>
           ) : null}
         </div>

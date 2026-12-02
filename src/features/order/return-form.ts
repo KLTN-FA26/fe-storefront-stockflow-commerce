@@ -7,6 +7,7 @@ import {
   RETURN_PHOTO_MAX_COUNT,
   claimsByOrderLine,
   type CustomerReturn,
+  type CustomerReturnReason,
   type ReturnShipmentLine,
   type ReturnableShipment,
 } from "@/lib/returns";
@@ -20,6 +21,9 @@ export const RETURN_CREATE_PERMISSION = "sales-rmas:CREATE";
 export interface ReturnableLine {
   lineId: string;
   sku: string;
+  /** Tên sản phẩm và biến thể (BE); null khi BE không biết SKU — khi đó chỉ hiện mã SKU. */
+  productName: string | null;
+  variantName: string | null;
   /** In theo thiết kế của khách: chỉ trả khi có lỗi được gọi tên (BR-RMA-002). */
   printed: boolean;
   /** Số đã giao: của lần giao đã chọn khi BE gửi hàng của nó, không thì của cả đơn. */
@@ -60,9 +64,12 @@ export function returnableLines(
       ).claimed
     : claimed;
   return lines.flatMap((line) => {
+    const onShipment = carried?.get(line.lineId);
     const base = {
       lineId: line.lineId,
       sku: line.sku,
+      productName: onShipment?.productName ?? line.productName ?? null,
+      variantName: onShipment?.variantName ?? line.variantName ?? null,
       printed: !!line.designSnapshotId,
       unitsPerCarton: line.unitsPerCarton ?? null,
       open: open.has(line.lineId),
@@ -78,7 +85,6 @@ export function returnableLines(
         },
       ];
     }
-    const onShipment = carried.get(line.lineId);
     if (!onShipment) return [];
     return [
       {
@@ -107,6 +113,27 @@ export function quantitiesFor(
   );
 }
 
+/** Có dòng in theo thiết kế của khách đang được chọn trả (số lượng > 0). */
+export function printedChosen(
+  lines: readonly ReturnableLine[],
+  quantities: Readonly<Record<string, number | undefined>> | undefined,
+): boolean {
+  return lines.some((line) => line.printed && (quantities?.[line.lineId] ?? 0) > 0);
+}
+
+/**
+ * Lý do khách được chọn cho hàng đang chọn trả. BR-RMA-002 (kltn-docs 17 §4.10, chốt 2026-10-06;
+ * BE `ReturnReason.isNamedFault`): hàng in theo thiết kế chỉ trả vì lỗi được gọi tên — "Khác" không
+ * phải đường vòng qua luật đó, nên bị ẩn khi có dòng in được chọn. `SHORT_DELIVERY` và
+ * `CHANGED_MIND` không bao giờ có ở cổng (`CUSTOMER_RETURN_REASONS`).
+ */
+export function allowedReturnReasons(
+  lines: readonly ReturnableLine[],
+  quantities: Readonly<Record<string, number | undefined>> | undefined,
+): readonly CustomerReturnReason[] {
+  return printedChosen(lines, quantities) ? NAMED_FAULT_REASONS : CUSTOMER_RETURN_REASONS;
+}
+
 /**
  * Form trả hàng (BE `ReturnRequest.open` + `ReturnPolicy`): ít nhất một dòng có số lượng, lý do,
  * mô tả khi "Khác", và ít nhất một ảnh — Sales chỉ duyệt khi có ảnh của vấn đề (BE
@@ -126,7 +153,10 @@ export function returnFormSchema(
       shipmentId: z.string().optional(),
       quantities: z.record(z.string(), z.number().int().min(0)),
       reasonCode: z.enum(CUSTOMER_RETURN_REASONS, { message: "Chọn lý do trả hàng." }),
-      description: z.string().trim().max(RETURN_DESCRIPTION_MAX, "Mô tả tối đa 2000 ký tự."),
+      description: z
+        .string()
+        .trim()
+        .max(RETURN_DESCRIPTION_MAX, `Mô tả tối đa ${RETURN_DESCRIPTION_MAX} ký tự.`),
       photos: z
         .array(z.instanceof(File))
         .min(1, "Thêm ít nhất 1 ảnh cho thấy vấn đề.")

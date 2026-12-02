@@ -124,6 +124,9 @@ export const customerReturnLineDtoSchema = z.object({
   receivedQuantity: z.number().int().nullish(),
   refundQuantity: z.number().int(),
   refundAmount: z.number().nullish(),
+  /** Tên sản phẩm và tên biến thể của SKU (BE `CustomerReturnResponse.Line`); null với SKU lạ. */
+  productName: z.string().nullish(),
+  variantName: z.string().nullish(),
 });
 
 export const customerReturnEvidenceDtoSchema = z.object({
@@ -185,6 +188,26 @@ export const customerReturnDtoSchema = z.object({
 
 export const evidenceLinkDtoSchema = z.object({ url: z.string() });
 
+/**
+ * BE `UploadSlot` (POST /returns/{id}/evidence/uploads): một lần PUT thẳng lên kho đối tượng cho
+ * đúng tệp đã khai. `url` là chứng thư ngắn hạn — không log, không lưu (BE javadoc).
+ */
+export const uploadSlotDtoSchema = z.object({
+  uploadId: beId(),
+  method: z.string(),
+  url: z.string().min(1),
+  headers: z.record(z.string(), z.string()).nullish(),
+  expiresAt: z.string().nullish(),
+});
+
+/** BE `UploadSlotRequest`: khai báo tệp trước khi tải lên. */
+export const uploadSlotInputSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.string().min(1).max(100),
+  sizeBytes: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
 // ── Inputs ──
 
 /** BE `ReturnRequests.Open.description` ≤ 2000; `Cancel.reason` ≤ 500. */
@@ -228,3 +251,5 @@ export type CustomerReturn = z.infer<typeof customerReturnDtoSchema>;
 export type CustomerReturnLine = z.infer<typeof customerReturnLineDtoSchema>;
 export type CustomerReturnEvidence = z.infer<typeof customerReturnEvidenceDtoSchema>;
 export type OpenReturnInput = z.infer<typeof openReturnInputSchema>;
+export type UploadSlot = z.infer<typeof uploadSlotDtoSchema>;
+export type UploadSlotInput = z.infer<typeof uploadSlotInputSchema>;
