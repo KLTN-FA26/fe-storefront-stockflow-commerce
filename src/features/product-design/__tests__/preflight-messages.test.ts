@@ -16,10 +16,12 @@ import {
  * FONT_NOT_ALLOWED, ELEMENT_INVALID, OUTSIDE_PRINT_AREA, CROSSES_SAFE_AREA) and
  * `DesignSubmissionService` (VARIANT_UNAVAILABLE, CARTON_SPEC_MISSING, PRINT_FILE_INVALID). A rule
  * the BE adds or renames must be added here, and this test then names the one the table lacks.
+ * COLOR_NOT_ALLOWED: `LayoutPreflight` on a black-only template (kltn-docs 12 BR-05, 2026-12-02).
  */
 const BE_RULES_D47ED4AE = [
   "ASSET_INVALID",
   "CARTON_SPEC_MISSING",
+  "COLOR_NOT_ALLOWED",
   "CROSSES_SAFE_AREA",
   "DPI_BELOW_MIN",
   "ELEMENT_INVALID",

@@ -4,7 +4,12 @@ import type { PointMm } from "../../geometry/types";
 import type { PreflightLevel, PreflightReport } from "../../preflight/types";
 import type { FontRegistry } from "../../render/fonts";
 import type { PrintSurface, SurfaceSet } from "../../surfaces/types";
-import type { CustomizationTemplate, MaterialKind, PrintArea } from "../../template/schema";
+import type {
+  CustomizationTemplate,
+  MaterialKind,
+  PrintArea,
+  PrintColor,
+} from "../../template/schema";
 import { pathBounds } from "../pdf-path";
 
 /** One printed element as the producer reads it: what it is, where, how big and in which colours. */
@@ -52,7 +57,7 @@ export type DesignBrief = {
   templateCode: string;
   sku: string;
   material: string;
-  materialNote: string;
+  printColor: string;
   dimensions: string;
   version: number;
   exportedAt: string;
@@ -62,27 +67,23 @@ export type DesignBrief = {
   issues: BriefIssue[];
 };
 
-const MATERIALS: Record<MaterialKind, { label: string; note: string }> = {
-  "paper-white": {
-    label: "Giấy trắng",
-    note: "Màu trắng trong thiết kế là màu giấy: không in mực trắng.",
-  },
-  kraft: {
-    label: "Giấy kraft",
-    note: "Giấy nâu làm màu in tối đi; chỗ trắng và màu sáng cần lót mực trắng bên dưới.",
-  },
-  "kraft-brown": {
-    label: "Giấy kraft nâu",
-    note: "Giấy nâu làm màu in tối đi; chỗ trắng và màu sáng cần lót mực trắng bên dưới.",
-  },
-  "kraft-white": {
-    label: "Giấy kraft trắng",
-    note: "Màu trắng trong thiết kế là màu giấy: không in mực trắng.",
-  },
-  "pet-clear": {
-    label: "Nhựa PET trong",
-    note: "Ly trong: lót mực trắng dưới mọi phần có màu; chỗ không in để trong; hình mặt sau nhìn xuyên qua thành ly.",
-  },
+/**
+ * The stock as the brief names it - a description only: the producer chooses inks and builds the print file, so no
+ * printing advice (white underlay, no white ink…) goes with it (kltn-docs 12 §3, owner decision 2026-12-02).
+ */
+const MATERIALS: Record<MaterialKind, string> = {
+  "paper-white": "Giấy trắng",
+  kraft: "Giấy kraft",
+  "kraft-brown": "Giấy kraft nâu",
+  "kraft-white": "Giấy kraft trắng",
+  "pet-clear": "Nhựa PET",
+  pp: "Nhựa PP",
+};
+
+/** What a design on the template may print in (kltn-docs 01 §4.10, 2026-12-02). */
+const PRINT_COLOR_LABELS: Record<PrintColor, string> = {
+  FULL_COLOR: "In màu",
+  BLACK_ONLY: "Chỉ in đen",
 };
 
 const mm = (value: number) => (Math.round(value * 10) / 10).toLocaleString("vi-VN");
@@ -222,8 +223,8 @@ export function buildDesignBrief(input: {
     product: template.name,
     templateCode: template.code,
     sku: template.sku,
-    material: material?.label ?? "Theo mẫu",
-    materialNote: material?.note ?? "",
+    material: material ?? "Theo mẫu",
+    printColor: PRINT_COLOR_LABELS[template.printColor],
     dimensions: dimensionsOf(template),
     version: input.version,
     exportedAt: input.exportedAt,

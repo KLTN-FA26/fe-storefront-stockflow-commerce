@@ -6,7 +6,9 @@
 
 // Template and print surfaces
 export {
+  BLACK_INK,
   customizationTemplateSchema,
+  PRINT_COLORS,
   printAreaCodeSchema,
   type BagModel,
   type CupModel,
@@ -14,8 +16,10 @@ export {
   type MaterialKind,
   type PrintArea,
   type PrintAreaCode,
+  type PrintColor,
   type ProductModel,
 } from "./template/schema";
+export { inkTonesOf, inkTonesOfPixels, type InkTones } from "./render/ink-tones";
 export {
   areaFramed,
   areaFramedSet,
@@ -234,5 +238,4 @@ export {
 
 // Live 3D preview (the viewer's three.js; the .glb loader above is imported on demand)
 export { ProductViewer, type ViewerOptions } from "./viewer3d/product-viewer";
-export { printUnderlay } from "./viewer3d/materials";
 export { isWebGLAvailable } from "./viewer3d/webgl";

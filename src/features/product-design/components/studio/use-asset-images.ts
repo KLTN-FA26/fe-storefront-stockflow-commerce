@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 
 import {
+  inkTonesOf,
   printAreaCodeSchema,
   type DesignDocument,
   type EditorController,
@@ -168,7 +169,13 @@ export async function loadDocumentImages(
       signal?.removeEventListener("abort", cancel);
       if (!loaded) stop.abort(); // past the deadline: the download goes no further
       const { contentType, sizeBytes } = asset;
-      status[assetId] = { contentType, sizeBytes, status: loaded ? "ready" : "error" };
+      status[assetId] = {
+        contentType,
+        sizeBytes,
+        status: loaded ? "ready" : "error",
+        // black and white only? (a black-only template warns otherwise, kltn-docs 12 §4.3, 2026-12-02)
+        inkTones: loaded ? inkTonesOf(images.get(assetId, "proxy")) : null,
+      };
     }),
   );
   return status;
@@ -244,9 +251,10 @@ export function useAssetImages({ designId, editor, assets, images, repaint }: Op
         contentType: asset.contentType,
         sizeBytes: asset.sizeBytes,
         status: failed.has(assetId) ? "error" : "ready",
+        inkTones: inkTonesOf(images.get(assetId, "proxy")),
       };
     }
     return status;
-  }, [key, assets, failed]);
+  }, [key, assets, failed, images]);
   return { status, retryFailed };
 }

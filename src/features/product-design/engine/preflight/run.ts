@@ -1,7 +1,7 @@
 import type { SurfaceContent } from "../document/schema";
 import type { PrintAreaCode } from "../template/schema";
 import { areaIssues } from "./rules/area";
-import { colorModeIssues, elementColorIssues, surfaceColorIssues } from "./rules/color";
+import { elementColorIssues, surfaceColorIssues } from "./rules/color";
 import { elementContentIssues, emptyDesignIssues } from "./rules/content";
 import { resolutionIssues } from "./rules/resolution";
 import { variantIssues } from "./rules/variant";
@@ -52,7 +52,6 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     ...emptyDesignIssues(input),
     ...variantIssues(input.variant),
     ...input.surfaces.order.flatMap((code) => surfaceIssues(input, code)),
-    ...colorModeIssues(input.template),
   ].toSorted((a, b) => SEVERITY[a.level] - SEVERITY[b.level]);
 
   // Not read off the sort: a Fail blocks submitting, so it must not depend on list order.

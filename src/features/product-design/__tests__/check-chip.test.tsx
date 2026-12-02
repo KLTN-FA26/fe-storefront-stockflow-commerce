@@ -41,7 +41,7 @@ const issue = (
 const pass: PreflightReport = { result: "Pass", issues: [] };
 const notes: PreflightReport = {
   result: "Pass",
-  issues: [issue("note", "CMYK_CONVERSION"), issue("note", "TOO_MANY_COLORS")],
+  issues: [issue("note", "WHITE_ON_KRAFT"), issue("note", "IMAGE_NOT_BLACK")],
 };
 const fail: PreflightReport = {
   result: "Fail",

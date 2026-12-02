@@ -49,6 +49,9 @@ type ViewerEvent = "contextlost" | "error" | "model3d";
 type Listener = (event?: unknown) => void;
 type ModelListener = (state: Model3dState) => void;
 
+/** How much farther than the first hit a print layer may be and still be picked (scene units, mm). */
+const PICK_LAYER_TOLERANCE = 0.5;
+
 /** Where the camera was when a `.glb` came in, so the swap can keep the user's view. */
 type ViewSnapshot = { position: Vector3; target: Vector3; homeDistance: number };
 
@@ -291,7 +294,17 @@ export class ProductViewer {
     this.scene.updateMatrixWorld(true);
     this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(pointer, this.camera);
-    const [hit] = this.raycaster.intersectObjects(this.modelMeshes, false);
+    const hits = this.raycaster.intersectObjects(this.modelMeshes, false);
+    const [first] = hits;
+    // A print layer lies on the very surface it covers (kltn-docs 01 §4.10, 2026-12-02): the surface under it is hit at
+    // the same distance, in no set order, so the layer counts as nearest when it is within a hair of the first hit.
+    const hit =
+      first &&
+      hits.find(
+        (h) =>
+          h.distance - first.distance <= PICK_LAYER_TOLERANCE &&
+          this.printMeshes.some(({ mesh }) => mesh === h.object),
+      );
     const target = this.printMeshes.find(({ mesh }) => mesh === hit?.object);
     if (!hit?.uv || !target) return null;
     const { u, v } = uvToSurfacePoint(target.surface, [hit.uv.x, hit.uv.y]);
@@ -446,7 +459,10 @@ export class ProductViewer {
       material = this.materials.print(entry.texture);
       this.printMaterials.set(code, material);
     }
-    for (const { mesh } of targets) mesh.material = material;
+    for (const { mesh } of targets) {
+      mesh.material = material;
+      mesh.visible = true;
+    }
   }
 
   /** Puts a built scene in place: textures, frame, shadow, light and a frame (`keepView`: a swap that keeps the user's angles). */
@@ -585,9 +601,12 @@ export class ProductViewer {
   }
 
   private freeModel({ model, materials }: Detached) {
+    // A print layer shares its geometry with the surface under it: free each geometry once.
+    const geometries = new Set<Mesh["geometry"]>();
     model?.traverse((object) => {
-      if (object instanceof Mesh) object.geometry.dispose();
+      if (object instanceof Mesh) geometries.add(object.geometry);
     });
+    geometries.forEach((geometry) => geometry.dispose());
     materials?.dispose();
   }
 }

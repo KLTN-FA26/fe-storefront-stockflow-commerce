@@ -1,4 +1,5 @@
 import {
+  BLACK_INK,
   addElement,
   clampPlacement,
   MAX_ELEMENTS_PER_SURFACE,
@@ -115,7 +116,8 @@ export function placeText(
     content: DEFAULT_TEXT,
     fontCode: font.code,
     sizePt: preset.sizePt,
-    color: DEFAULT_TEXT_COLOR,
+    // kltn-docs 01 §4.10 (2026-12-02): a black-only template starts text in its one ink
+    color: template.printColor === "BLACK_ONLY" ? BLACK_INK : DEFAULT_TEXT_COLOR,
     align: "center",
     bold: preset.bold,
     italic: false,
