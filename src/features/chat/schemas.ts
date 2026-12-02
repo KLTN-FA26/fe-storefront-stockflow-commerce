@@ -12,7 +12,8 @@ import { z } from "zod";
 import { pageResponseSchema } from "@/lib/api/page-response";
 import { quoteDeliveryAddressDtoSchema } from "@/lib/domain/quote-delivery-address";
 
-import { cardViewOf } from "./card-payloads";
+import { chatCardViewOf } from "./card-payloads-after-sales";
+import { conversationOverhaulFields } from "./conversation-overhaul-schemas";
 
 const id = z.string().min(1);
 const instant = z.string().min(1);
@@ -26,15 +27,6 @@ export const chatContextDtoSchema = z.object({
   label: z.string().nullish(),
   status: z.string().nullish(),
   attachedAt: instant.nullish(),
-});
-
-/** D7 `mergedFrom[]`: a conversation merged into this one. */
-export const chatMergedSourceDtoSchema = z.object({
-  id,
-  subject: z.string().nullish(),
-  createdAt: instant.nullish(),
-  mergedAt: instant.nullish(),
-  lastSeq: z.number().int().nullish(),
 });
 
 export const chatAttachmentDtoSchema = z.object({
@@ -58,7 +50,7 @@ const chatCardDtoSchema = z
     state: card.state,
     updatedAt: card.updatedAt ?? null,
     customerActions: card.customerActions ?? [],
-    view: cardViewOf(card.kind, card.payload),
+    view: chatCardViewOf(card.kind, card.payload),
   }));
 
 export const chatMessageDtoSchema = z.object({
@@ -118,21 +110,7 @@ export const chatConversationDtoSchema = z
     canRate: z.boolean().nullish(),
     csatScore: z.number().int().nullish(),
     csatSubmittedAt: instant.nullish(),
-    // Chat overhaul (§3.4). Every field is optional, so a BE without the overhaul still parses.
-    /** D3: opened about no document; never changes afterwards. */
-    general: z.boolean().nullish(),
-    /** D12.1: who the conversation waits on (`SALES_CLAIM | SALES | CUSTOMER | INTERNAL | SUPERVISOR | NONE`). */
-    waitingOn: z.string().nullish(),
-    waitingSince: instant.nullish(),
-    /** D7: this conversation was merged into that one; it is CLOSED and takes no message. */
-    mergedIntoId: z.string().nullish(),
-    /** D7, detail only: the conversations merged into this one, whose messages stay where they were written. */
-    mergedFrom: z
-      .array(chatMergedSourceDtoSchema)
-      .nullish()
-      .transform((list) => list ?? []),
-    /** D2, only on C1's answer: "Chat với Sale" continued an open general conversation instead of opening one. */
-    reused: z.boolean().nullish(),
+    ...conversationOverhaulFields, // chat overhaul (§3.4)
   })
   .transform((conversation) => ({
     ...conversation,
@@ -200,55 +178,6 @@ export const chatTextSchema = z
   .trim()
   .min(1, "Vui lòng nhập nội dung tin nhắn.")
   .max(CHAT_TEXT_MAX, `Tin nhắn tối đa ${CHAT_TEXT_MAX} ký tự.`);
-
-/** D2: the subject of a new general conversation, 3–120 characters after trimming (BE `refusal.chat.subjectRequired`). */
-export const CHAT_SUBJECT_MIN = 3;
-export const CHAT_SUBJECT_MAX = 120;
-export const chatSubjectSchema = z
-  .string()
-  .trim()
-  .min(CHAT_SUBJECT_MIN, `Chủ đề cần ít nhất ${CHAT_SUBJECT_MIN} ký tự.`)
-  .max(CHAT_SUBJECT_MAX, `Chủ đề tối đa ${CHAT_SUBJECT_MAX} ký tự.`);
-
-/**
- * C1. 16 BR-02: the customer names a document only here, as kind + id together or neither. D2: `fresh` always opens
- * a new general conversation, so it names no document and needs a subject.
- */
-export const openConversationInputSchema = z
-  .object({
-    subject: z.string().trim().max(300).optional(),
-    contextKind: chatContextKindSchema.optional(),
-    contextId: z.string().trim().min(1).optional(),
-    text: chatTextSchema.optional(),
-    clientMessageId: clientMessageIdSchema.optional(),
-    fresh: z.boolean().optional(),
-  })
-  .refine((input) => (input.contextKind === undefined) === (input.contextId === undefined), {
-    message: "Ngữ cảnh cần cả loại chứng từ và mã chứng từ.",
-    path: ["contextId"],
-  })
-  .refine((input) => input.fresh !== true || input.contextKind === undefined, {
-    message: "Cuộc trò chuyện mới theo chủ đề không gắn chứng từ.",
-    path: ["fresh"],
-  })
-  .refine((input) => input.fresh !== true || chatSubjectSchema.safeParse(input.subject).success, {
-    message: `Chủ đề cần từ ${CHAT_SUBJECT_MIN} đến ${CHAT_SUBJECT_MAX} ký tự.`,
-    path: ["subject"],
-  });
-
-/** The "Cuộc trò chuyện mới" form (D2): a required subject and an optional first message. */
-export const newTopicInputSchema = z.object({
-  subject: chatSubjectSchema,
-  text: z.string().trim().max(CHAT_TEXT_MAX, `Tin nhắn tối đa ${CHAT_TEXT_MAX} ký tự.`),
-});
-
-/** 409 CHAT_TOO_MANY_OPEN_CONVERSATIONS `details` (D2): the customer's open general conversations. */
-export const tooManyOpenDetailsSchema = z.object({
-  openConversationIds: z
-    .array(id)
-    .nullish()
-    .transform((ids) => ids ?? []),
-});
 
 export const sendTextInputSchema = z.object({
   text: chatTextSchema,

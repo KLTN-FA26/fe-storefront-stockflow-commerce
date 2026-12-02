@@ -25,7 +25,8 @@ import { ThreadComposer } from "./thread-composer";
 import { CsatPanel, ReopenOffer } from "./thread-footer";
 import { ThreadHeader } from "./thread-header";
 import { ThreadLog } from "./thread-log";
-import { MergedBanner, MergedHistory, useFollowMerge } from "./thread-merge";
+import { MergedBanner, useFollowMerge } from "./merged-banner";
+import { MergedHistory } from "./merged-history";
 
 const attachParser = parseAsStringLiteral(CHAT_ATTACH_INTENTS);
 const continuedParser = parseAsStringLiteral(["1"] as const);

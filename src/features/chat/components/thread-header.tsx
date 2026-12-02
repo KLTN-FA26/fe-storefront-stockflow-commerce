@@ -8,7 +8,8 @@ import { STORE_ROUTES } from "@/constants";
 import { ToneBadge } from "@/components/storefront/tone-badge";
 
 import { conversationStatusOf, waitingOnText } from "../labels";
-import { afterSalesLinksOf, conversationTitle, isEnded } from "../selectors";
+import { afterSalesLinksOf } from "../after-sales-links";
+import { conversationTitle, isEnded } from "../selectors";
 import { shownContexts } from "../thread-facts";
 import type { ChatConversation } from "../types";
 import { CARD_LINK } from "./cards/card-frame";

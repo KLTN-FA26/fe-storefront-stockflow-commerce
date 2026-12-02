@@ -7,12 +7,10 @@ import {
   conversationStatusOf,
   waitingOnText,
 } from "../labels";
-import {
-  chatConversationDtoSchema,
-  openConversationInputSchema,
-  tooManyOpenDetailsSchema,
-} from "../schemas";
-import { afterSalesLinksOf } from "../selectors";
+import { chatConversationDtoSchema } from "../schemas";
+import { afterSalesLinksOf } from "../after-sales-links";
+import { tooManyOpenDetailsSchema } from "../conversation-overhaul-schemas";
+import { openConversationInputSchema } from "../open-conversation-input";
 import { conversationJson } from "./fixtures";
 
 const STATUSES = [

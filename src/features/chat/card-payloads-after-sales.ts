@@ -8,6 +8,8 @@
 
 import { z } from "zod";
 
+import { cardViewOf, type ChatCardView as DocumentCardView } from "./card-payloads";
+
 const id = z.string().min(1);
 const text = z.string().nullish();
 const count = z.number().int().nullish();
@@ -119,3 +121,10 @@ export function afterSalesCardViewOf(kind: string, payload: unknown): AfterSales
       return null;
   }
 }
+
+/** Every card the storefront draws: the document cards of `card-payloads.ts` and the four above. */
+export type ChatCardView = DocumentCardView | AfterSalesCardView;
+
+/** The typed view of any card: one of the four above, else `cardViewOf` (UNKNOWN for what neither reads). */
+export const chatCardViewOf = (kind: string, payload: unknown): ChatCardView =>
+  afterSalesCardViewOf(kind, payload) ?? cardViewOf(kind, payload);

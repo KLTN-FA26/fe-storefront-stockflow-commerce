@@ -1,15 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
 import { ChevronLeft, SendHorizontal } from "lucide-react";
-import { zodResolver } from "@hookform/resolvers/zod";
 
 import { STORE_ROUTES } from "@/constants";
-import { describeBeRefusal } from "@/lib/api/describe-error";
-import { ApiError } from "@/lib/api/error";
 import { PERM } from "@/lib/auth/permission-codes";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 
@@ -19,28 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-import { CHAT_MESSAGE_BY_CODE } from "../labels";
-import { useOpenConversation } from "../mutations";
-import {
-  CHAT_SUBJECT_MAX,
-  CHAT_TEXT_MAX,
-  newTopicInputSchema,
-  tooManyOpenDetailsSchema,
-} from "../schemas";
-import { newClientMessageId } from "../selectors";
-import type { NewTopicInput } from "../types";
+import { CHAT_SUBJECT_MAX } from "../conversation-overhaul-schemas";
+import { CHAT_TEXT_MAX } from "../schemas";
 import { OpenConversationsNotice } from "./open-conversations-notice";
-
-type Refusal = { kind: "cap"; ids: readonly string[] } | { kind: "text"; text: string };
-
-/** What a refused C1 means here: the cap with the open conversations (D2), or the BE's words. */
-function refusalOf(failure: unknown): Refusal {
-  if (failure instanceof ApiError && failure.code === "CHAT_TOO_MANY_OPEN_CONVERSATIONS") {
-    const details = tooManyOpenDetailsSchema.safeParse(failure.details ?? {});
-    return { kind: "cap", ids: details.success ? details.data.openConversationIds : [] };
-  }
-  return { kind: "text", text: describeBeRefusal(failure, CHAT_MESSAGE_BY_CODE) };
-}
+import { useNewTopic } from "./use-new-topic";
 
 const FIELD = "space-y-1.5";
 
@@ -50,33 +26,10 @@ const FIELD = "space-y-1.5";
  * open ones; the first message is optional. Past the cap the screen lists the open ones to continue instead.
  */
 export function ChatNewTopicScreen() {
-  const router = useRouter();
   const canCreate = useHasPermission(PERM.chatCreate);
-  const open = useOpenConversation();
-  const [clientMessageId] = useState(newClientMessageId);
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const { register, handleSubmit, formState, setError } = useForm<NewTopicInput>({
-    resolver: zodResolver(newTopicInputSchema),
-    defaultValues: { subject: "", text: "" },
-  });
+  const { form, submit, refusal, pending } = useNewTopic();
+  const { register, formState } = form;
   const { errors } = formState;
-
-  const submit = handleSubmit(({ subject, text }) => {
-    setRefusal(null);
-    const first = text.trim();
-    open.mutate(
-      { fresh: true, subject: subject.trim(), ...(first ? { text: first, clientMessageId } : {}) },
-      {
-        onSuccess: (conversation) => router.replace(STORE_ROUTES.chat.detail(conversation.id)),
-        onError: (failure) => {
-          const subjectError =
-            failure instanceof ApiError ? failure.fieldErrors?.subject : undefined;
-          if (subjectError) setError("subject", { message: subjectError });
-          else setRefusal(refusalOf(failure));
-        },
-      },
-    );
-  });
 
   return (
     <section aria-labelledby="chat-topic-title" className="flex min-h-0 flex-1 flex-col">
@@ -152,11 +105,11 @@ export function ChatNewTopicScreen() {
           </div>
           <Button
             type="submit"
-            disabled={!canCreate || open.isPending}
+            disabled={!canCreate || pending}
             className="min-h-11 w-full rounded-[var(--r-md)] px-5 sm:w-auto"
           >
             <SendHorizontal aria-hidden className="size-4" />
-            {open.isPending ? "Đang mở..." : "Bắt đầu trò chuyện"}
+            {pending ? "Đang mở..." : "Bắt đầu trò chuyện"}
           </Button>
         </form>
       </div>

@@ -7,19 +7,18 @@ import type {
   chatConversationDtoSchema,
   chatConversationPageDtoSchema,
   chatDownloadLinkDtoSchema,
-  chatMergedSourceDtoSchema,
   chatMessageDtoSchema,
   chatMessagePageDtoSchema,
   chatReadMarkerDtoSchema,
   chatUnreadDtoSchema,
-  openConversationInputSchema,
   quotePricingDtoSchema,
-  newTopicInputSchema,
   rateInputSchema,
   requestChangesInputSchema,
   requestReprintInputSchema,
   sendTextInputSchema,
 } from "./schemas";
+import type { chatMergedSourceDtoSchema } from "./conversation-overhaul-schemas";
+import type { newTopicInputSchema, openConversationInputSchema } from "./open-conversation-input";
 
 export type ChatContext = z.infer<typeof chatContextDtoSchema>;
 export type ChatAttachment = z.infer<typeof chatAttachmentDtoSchema>;

@@ -15,7 +15,6 @@ import {
   chatMessagePageDtoSchema,
   chatReadMarkerDtoSchema,
   chatUnreadDtoSchema,
-  openConversationInputSchema,
   quotePricingDtoSchema,
   rateInputSchema,
   requestChangesInputSchema,
@@ -23,6 +22,7 @@ import {
   sendTextInputSchema,
   chatTextSchema,
 } from "./schemas";
+import { openConversationInputSchema } from "./open-conversation-input";
 import type {
   CardActionBody,
   ChatConversation,
