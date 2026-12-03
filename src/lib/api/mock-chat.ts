@@ -13,7 +13,12 @@ import { mockContractCardPayload } from "./mock-contracts";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
 import { createMockChatStore, type MockChatStore } from "./mock-fixtures/chat";
 import { MOCK_FOREIGN_CONTEXT_ID, localContractPayload } from "./mock-fixtures/chat-seed";
-import { foreignMockOrderId, seededMockOrderId, type MockResult } from "./mock-fixtures/orders";
+import {
+  foreignMockOrderId,
+  seedMockOrders,
+  seededMockOrderId,
+  type MockResult,
+} from "./mock-fixtures/orders";
 import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS, onMockChatEvent } from "./mock-fixtures/wf02";
 import { mockQuoteCardAction, mockQuoteCardPayload } from "./mock-quotes";
 
@@ -100,10 +105,24 @@ function describe(kind: string, id: string): { label?: string; status?: string }
   const contract = contractPayloads().find((payload) =>
     kind === "ORDER" ? payload.orderId === id : payload.contractId === id,
   );
+  if (!contract && kind === "ORDER") {
+    const number = seededOrderNumber(id);
+    return number ? { label: number } : null;
+  }
   if (!contract) return null;
   return kind === "ORDER"
     ? { label: text(contract.orderNumber) ?? "" }
     : { label: text(contract.number) ?? "", status: text(contract.status) ?? "" };
+}
+
+let seededOrderNumbers: Map<string, string> | undefined;
+
+/** The number the order mock gives one of the demo customer's seeded orders (its seed is deterministic). */
+function seededOrderNumber(orderId: string): string | undefined {
+  seededOrderNumbers ??= new Map(
+    seedMockOrders(MOCK_CUSTOMER_ID).map((order) => [order.orderId, order.orderNumber]),
+  );
+  return seededOrderNumbers.get(orderId);
 }
 
 let unsubscribe: (() => void) | undefined;

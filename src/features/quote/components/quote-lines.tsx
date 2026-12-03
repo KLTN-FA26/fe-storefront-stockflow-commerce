@@ -4,7 +4,7 @@ import { isUnsellable, UNSELLABLE_LINE_TAG } from "@/lib/domain/quote-purchasabi
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 
-import { moqOf, shownLine } from "../selectors";
+import { shownLine } from "../selectors";
 import type { Quote, QuoteFee, QuoteLine } from "../types";
 import { QuoteTierList, ratePercent } from "./quote-tiers";
 
@@ -39,7 +39,8 @@ export function UnsellableTag() {
 
 function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: boolean }) {
   const shown = shownLine(line);
-  const moq = moqOf(line);
+  const cartonPrice =
+    shown.unitPrice != null && line.unitsPerCarton ? shown.unitPrice * line.unitsPerCarton : null;
   return (
     <li className="space-y-3 py-3">
       <LineGoods
@@ -52,8 +53,16 @@ function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: b
       {markUnsellable && isUnsellable(line.purchasability) ? <UnsellableTag /> : null}
       <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Fact label="Số lượng">{cartonsText(shown.cartons, shown.units)}</Fact>
-        <Fact label="Số thùng tối thiểu">{moq == null ? "—" : `${formatNumber(moq)} thùng`}</Fact>
-        <Fact label="Đơn giá / cái">{money(shown.unitPrice)}</Fact>
+        {cartonPrice != null ? (
+          <Fact label="Đơn giá / thùng">
+            {money(cartonPrice)}
+            <span className="text-ink-tertiary block text-xs font-normal">
+              ≈ {money(shown.unitPrice)} / cái
+            </span>
+          </Fact>
+        ) : (
+          <Fact label="Đơn giá / cái">{money(shown.unitPrice)}</Fact>
+        )}
         <Fact label="Thành tiền">{money(shown.lineTotal)}</Fact>
         <Fact
           label={`Thuế GTGT (VAT)${line.taxRate != null ? ` ${ratePercent(line.taxRate)}` : ""}`}
@@ -61,7 +70,7 @@ function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: b
           {money(shown.tax)}
         </Fact>
       </dl>
-      <QuoteTierList tiers={line.tiers} applied={shown.tier} />
+      {line.tiers.length > 1 ? <QuoteTierList tiers={line.tiers} applied={shown.tier} /> : null}
     </li>
   );
 }

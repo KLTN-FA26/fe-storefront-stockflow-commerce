@@ -10,13 +10,13 @@ import { cn } from "@/lib/cn";
 
 import { ToneBadge } from "@/components/storefront/tone-badge";
 
-import { contextKindLabel, conversationStatusMeta } from "../labels";
+import { contextKindLabel, conversationStatusOf } from "../labels";
 import { conversationTitle, isEnded, messagePreview } from "../selectors";
 import type { ChatConversation } from "../types";
 
 /** One conversation of the list: subject, what it is about, last message, unread, status. */
 export function ConversationRow({ conversation }: { conversation: ChatConversation }) {
-  const status = conversationStatusMeta(conversation.status);
+  const status = conversationStatusOf(conversation);
   const ended = isEnded(conversation.status);
   const unread = conversation.unread ?? 0;
   const href = STORE_ROUTES.chat.detail(conversation.id);

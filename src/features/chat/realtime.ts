@@ -12,7 +12,7 @@ import { z } from "zod";
 import { useRealtimeConnected, useRealtimeSubscription } from "@/lib/realtime";
 
 import { chatKeys } from "./queries";
-import { chatMessageDtoSchema, isCustomerVisible } from "./schemas";
+import { chatConversationDtoSchema, chatMessageDtoSchema, isCustomerVisible } from "./schemas";
 import { replaceMessages, upsertMessages, type MessagePages } from "./selectors";
 import type { ChatConversation } from "./types";
 
@@ -67,10 +67,20 @@ export function applyConversationEvent(client: QueryClient, raw: unknown): strin
       if (type === "message.created") refresh(client, chatKeys.detail(conversationId));
       return type;
     }
-    case "conversation.updated":
+    case "conversation.updated": {
+      // D7: a row that says the conversation was merged moves the open thread at once (`useFollowMerge`); the
+      // refetch below brings the rest of it.
+      const row = chatConversationDtoSchema.safeParse(data);
+      if (row.success && row.data.id === conversationId && row.data.mergedIntoId) {
+        const mergedIntoId = row.data.mergedIntoId;
+        client.setQueryData<ChatConversation>(chatKeys.detail(conversationId), (held) =>
+          held ? { ...held, status: row.data.status, mergedIntoId } : held,
+        );
+      }
       refresh(client, chatKeys.detail(conversationId));
       refresh(client, chatKeys.lists());
       return type;
+    }
     case "message.read":
       // The customer read it in another tab or device (the BE sends read markers on the conversation's topic). This
       // tab's own marker is already counted: the mark-read call refreshed the badge.

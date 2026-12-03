@@ -56,10 +56,11 @@ export const PATTERNS: Array<{ name: string; test: (line: string) => boolean }> 
     name: "a role code",
     // "CUSTOMER" is also a catalog price source (customer-specific price), and in the chat (BE
     // 16) the side of a message: who wrote it (`senderType`), who may see it (`visibility`), whose
-    // read marker it is (`side`). None of those is a role.
+    // read marker it is (`side`), who the conversation waits on (`waitingOn`, chat overhaul
+    // D12.1). None of those is a role.
     test: (l) =>
       quoted(CODE_ROLES).test(l) &&
-      !/\bsource\b|PRICE_SOURCES|\bsenderType\b|\bvisibility\b|\bside\b/.test(l),
+      !/\bsource\b|PRICE_SOURCES|\bsenderType\b|\bvisibility\b|\bside\b|\bwaitingOn\b/.test(l),
   },
 ];
 

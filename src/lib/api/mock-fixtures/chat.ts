@@ -22,20 +22,21 @@ import {
   localQuotePayload,
   localTransferPayload,
 } from "./chat-seed";
+import { seedOverhaulConversations } from "./chat-seed-overhaul";
 import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS, type MockChatEvent } from "./wf02";
 
-import type { MockResult } from "./orders";
+import { seededMockOrderId, seededMockOrderIndex, type MockResult } from "./orders";
 
 type Payload = Record<string, unknown>;
 
-interface StoredCard {
+export interface StoredCard {
   kind: string;
   state: string;
   payload: Payload;
   updatedAt?: string;
 }
 
-interface StoredAttachment {
+export interface StoredAttachment {
   id: string;
   fileName: string;
   contentType: string;
@@ -43,7 +44,7 @@ interface StoredAttachment {
   url: string;
 }
 
-interface StoredMessage {
+export interface StoredMessage {
   id: string;
   seq: number;
   kind: "TEXT" | "ATTACHMENT" | "CARD" | "SYSTEM" | "INTERNAL_NOTE";
@@ -60,7 +61,7 @@ interface StoredMessage {
   deleted: boolean;
 }
 
-interface StoredContext {
+export interface StoredContext {
   id: string;
   kind: string;
   refId: string;
@@ -70,7 +71,7 @@ interface StoredContext {
   attachedAt: string;
 }
 
-interface StoredConversation {
+export interface StoredConversation {
   id: string;
   customerId: string;
   subject?: string;
@@ -88,6 +89,11 @@ interface StoredConversation {
   csatSubmittedAt?: string;
   /** When Sales' canned answer to the customer's last message shows up (demo only). */
   replyAt?: number;
+  /** Chat overhaul D3: opened about no document; never changes. */
+  general: boolean;
+  /** D7: merged into that conversation (CLOSED). */
+  mergedIntoId?: string;
+  mergedAt?: string;
 }
 
 export interface MockChatDeps {
@@ -130,6 +136,10 @@ const CHAT_FILE_MAX = 20 * 1024 * 1024;
 const TEXT_MAX = 4000;
 const EDIT_WINDOW_MS = 5 * 60_000;
 const ENDED = new Set(["RESOLVED", "AUTO_CLOSED", "CLOSED"]);
+/** `stockflow.chat.max-open-general-per-customer` (chat overhaul D2, owner default 3). */
+export const MOCK_MAX_OPEN_GENERAL = 3;
+const SUBJECT_MIN = 3;
+const SUBJECT_MAX = 120;
 
 const ok = (data?: unknown, status = 200): MockResult => ({
   status,
@@ -298,6 +308,43 @@ export function createMockChatStore(deps: MockChatDeps) {
       : nextOpening(sent).toISOString();
   }
 
+  /** D12.1 `waitingOn` / `waitingSince`, as the BE derives them. */
+  function waitingOf(c: StoredConversation): { waitingOn: string; waitingSince?: string } {
+    if (c.mergedIntoId || ENDED.has(c.status)) return { waitingOn: "NONE" };
+    const shown = visible(c);
+    const lastCustomer = [...shown].reverse().find((m) => m.senderType === "CUSTOMER");
+    const unanswered =
+      lastCustomer !== undefined &&
+      !shown.some((m) => m.seq > lastCustomer.seq && m.senderType === "AGENT");
+    switch (c.status) {
+      case "NEW":
+      case "QUEUED":
+        return { waitingOn: "SALES_CLAIM", waitingSince: c.createdAt };
+      case "WAITING_ON_CUSTOMER":
+        return { waitingOn: "CUSTOMER" };
+      case "WAITING_ON_INTERNAL":
+        return { waitingOn: "INTERNAL" };
+      case "ESCALATED":
+        return { waitingOn: "SUPERVISOR" };
+      default:
+        return unanswered || c.status === "ASSIGNED" || c.status === "REOPENED"
+          ? { waitingOn: "SALES", ...(lastCustomer ? { waitingSince: lastCustomer.sentAt } : {}) }
+          : { waitingOn: "NONE" };
+    }
+  }
+
+  /** D7 `mergedFrom[]`: the conversations merged into this one. */
+  const mergedFromOf = (c: StoredConversation) =>
+    conversations
+      .filter((source) => source.mergedIntoId === c.id)
+      .map((source) => ({
+        id: source.id,
+        ...(source.subject ? { subject: source.subject } : {}),
+        createdAt: source.createdAt,
+        ...(source.mergedAt ? { mergedAt: source.mergedAt } : {}),
+        lastSeq: lastSeqOf(source),
+      }));
+
   function conversationView(c: StoredConversation, detail: boolean) {
     const last = visible(c).at(-1);
     return {
@@ -346,6 +393,10 @@ export function createMockChatStore(deps: MockChatDeps) {
       withinBusinessHours: withinBusinessHours(now()),
       ...(expectedResponseAt(c) ? { expectedResponseAt: expectedResponseAt(c) } : {}),
       ...(c.resolvedAt ? { resolvedAt: c.resolvedAt } : {}),
+      general: c.general,
+      ...waitingOf(c),
+      ...(c.mergedIntoId ? { mergedIntoId: c.mergedIntoId } : {}),
+      ...(detail ? { mergedFrom: mergedFromOf(c) } : {}),
       canRate: c.status === "RESOLVED" && c.csatScore === undefined,
       ...(c.csatScore !== undefined ? { csatScore: c.csatScore } : {}),
       ...(c.csatSubmittedAt ? { csatSubmittedAt: c.csatSubmittedAt } : {}),
@@ -393,7 +444,11 @@ export function createMockChatStore(deps: MockChatDeps) {
     return context;
   }
 
-  function newConversation(subject?: string, continuedFromId?: string): StoredConversation {
+  function newConversation(
+    subject?: string,
+    continuedFromId?: string,
+    general = false,
+  ): StoredConversation {
     const c: StoredConversation = {
       id: newId(),
       customerId: deps.customerId,
@@ -406,6 +461,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       contexts: [],
       messages: [],
       customerReadSeq: 0,
+      general,
     };
     conversations.push(c);
     return c;
@@ -451,10 +507,15 @@ export function createMockChatStore(deps: MockChatDeps) {
       .sort(byActivity)[0];
   }
   const newestOpen = () => conversations.filter((c) => isMine(c) && isOpen(c)).sort(byActivity)[0];
+  const openGeneral = () =>
+    conversations.filter((c) => isMine(c) && isOpen(c) && c.general).sort(byActivity);
 
-  /** B.6 card routing: about the document, else the newest open one, else a new one. */
+  /**
+   * B.6 card routing in the D3 order: about the document, else the newest open general conversation, else the
+   * newest open one, else a new one.
+   */
   function routeCard(kind: string, refId: string, label?: string) {
-    const c = openAbout(kind, refId) ?? newestOpen() ?? newConversation();
+    const c = openAbout(kind, refId) ?? openGeneral()[0] ?? newestOpen() ?? newConversation();
     attach(c, kind, refId, label);
     return c;
   }
@@ -540,6 +601,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       contexts: [],
       messages: [],
       customerReadSeq: 0,
+      general: false,
     };
     conversations.push(thread);
     attach(thread, "DESIGN", MOCK_CHAT_DESIGN_ID, "Ly giấy 12oz logo xanh", "APPROVED");
@@ -644,6 +706,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       contexts: [],
       messages: [],
       customerReadSeq: 0,
+      general: true,
     };
     conversations.push(resolved);
     post(resolved, {
@@ -689,6 +752,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       contexts: [],
       messages: [],
       customerReadSeq: 0,
+      general: false,
       csatScore: 5,
       csatSubmittedAt: ago(17 * DAY),
     };
@@ -713,6 +777,17 @@ export function createMockChatStore(deps: MockChatDeps) {
     });
     closed.customerReadSeq = 2;
 
+    // Chat overhaul (§5): the four after-sales cards, a general conversation and one merged into it.
+    const delivered = seededMockOrderId(seededMockOrderIndex("DELIVERED"));
+    seedOverhaulConversations({
+      customerId: deps.customerId,
+      at,
+      add: (c) => conversations.push(c),
+      post,
+      attach: (c, kind, refId, label) => void attach(c, kind, refId, label),
+      order: { id: delivered, number: deps.describe?.("ORDER", delivered)?.label },
+    });
+
     conversations.push({
       id: MOCK_CHAT_IDS.foreignThread,
       customerId: MOCK_OTHER_CUSTOMER_ID,
@@ -732,6 +807,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       ],
       messages: [],
       customerReadSeq: 0,
+      general: false,
     });
   }
 
@@ -761,19 +837,35 @@ export function createMockChatStore(deps: MockChatDeps) {
       const text = validText(body.text);
       if (!isText(text)) return text;
     }
+    const subject = isText(body.subject) ? body.subject.trim() : "";
+    // D2: `fresh` always opens a new general conversation, with a subject, up to the cap.
+    if (body.fresh === true) {
+      if (isText(kind)) {
+        return fail(400, "VALIDATION_FAILED", "Cuộc trò chuyện mới không gắn chứng từ.");
+      }
+      if (subject.length < SUBJECT_MIN || subject.length > SUBJECT_MAX) {
+        return fail(400, "VALIDATION_FAILED", "Chủ đề cần từ 3 đến 120 ký tự.");
+      }
+      const openNow = openGeneral();
+      if (openNow.length >= MOCK_MAX_OPEN_GENERAL) {
+        return fail(
+          409,
+          "CHAT_TOO_MANY_OPEN_CONVERSATIONS",
+          "Anh/chị đang có đủ số cuộc trò chuyện chưa xong; hãy tiếp tục một trong số đó",
+          { openConversationIds: openNow.map((candidate) => candidate.id) },
+        );
+      }
+    }
+    // "Chat với Sale" about nothing reuses the newest open GENERAL conversation (D3), whatever cards landed in it.
     let c =
-      isText(kind) && isText(refId)
-        ? openAbout(kind, refId)
-        : conversations
-            .filter(
-              (candidate) =>
-                isMine(candidate) && isOpen(candidate) && candidate.contexts.length === 0,
-            )
-            .sort(byActivity)[0];
+      body.fresh === true
+        ? undefined
+        : isText(kind) && isText(refId)
+          ? openAbout(kind, refId)
+          : openGeneral()[0];
+    const reused = c !== undefined;
     if (!c) {
-      c = newConversation(
-        isText(body.subject) && body.subject.trim() ? body.subject.trim() : undefined,
-      );
+      c = newConversation(subject || undefined, undefined, !isText(kind));
       if (isText(kind) && isText(refId)) {
         const described = deps.describe?.(kind, refId) ?? null;
         attach(c, kind, refId, described?.label, described?.status);
@@ -783,7 +875,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       const sent = sendText(c, body.text, body.clientMessageId);
       if (sent.status >= 400) return sent;
     }
-    return ok(conversationView(c, true), 201);
+    return ok({ ...conversationView(c, true), reused }, 201);
   }
 
   function list(query: Payload = {}): MockResult {
@@ -939,12 +1031,15 @@ export function createMockChatStore(deps: MockChatDeps) {
   function reopen(id: string): MockResult {
     const c = mine(id);
     if (!c) return notFound();
+    // D7: a merged conversation is never continued; its target is the answer.
+    const target = c.mergedIntoId ? mine(c.mergedIntoId) : null;
+    if (target) return ok(conversationView(target, true));
     if (isOpen(c)) return ok(conversationView(c, true));
     if (!pastWindow(c)) {
       c.status = "REOPENED";
       return ok(conversationView(c, true));
     }
-    const next = newConversation(c.subject, c.id);
+    const next = newConversation(c.subject, c.id, c.general);
     for (const context of c.contexts) {
       if (deps.owns(context.kind, context.refId)) {
         attach(next, context.kind, context.refId, context.label, context.status);

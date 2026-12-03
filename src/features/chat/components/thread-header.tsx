@@ -1,26 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Files, FileText } from "lucide-react";
+import { ChevronLeft, Undo2 } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
 
 import { ToneBadge } from "@/components/storefront/tone-badge";
-import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 
-import { contextKindLabel, conversationStatusMeta } from "../labels";
-import { contextHref, conversationTitle, isEnded } from "../selectors";
+import { conversationStatusOf, waitingOnText } from "../labels";
+import { afterSalesLinksOf } from "../after-sales-links";
+import { conversationTitle, isEnded } from "../selectors";
 import { shownContexts } from "../thread-facts";
 import type { ChatConversation } from "../types";
+import { CARD_LINK } from "./cards/card-frame";
 import { ResponseExpectation, responseExpectationText } from "./response-expectation";
+import { ThreadDocuments } from "./thread-documents";
 
 interface ThreadHeaderProps {
   conversation: ChatConversation;
@@ -29,16 +23,27 @@ interface ThreadHeaderProps {
 }
 
 /**
+ * The line under the agent: who the conversation waits on (D12.1). Every other status already says it in its label
+ * (D1), so only an ACTIVE conversation, "Đang trao đổi", gets one: "Đang chờ Sale trả lời" when the customer's last
+ * message is unanswered.
+ */
+function waitingLine(conversation: ChatConversation): string | null {
+  if (conversation.status !== "ACTIVE" || conversation.mergedIntoId) return null;
+  return waitingOnText(conversation.waitingOn);
+}
+
+/**
  * Subject, status, Sale in charge (marked online only when the BE or the socket says so), when Sales should answer,
- * and a "Chứng từ (n)" button that slides the documents the conversation is about out in a side panel, so a long list
- * of them never pushes the messages down.
+ * the link to cancel or return an order the conversation is about (D11.6), and "Chứng từ (n)".
  */
 export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeaderProps) {
-  const status = conversationStatusMeta(conversation.status);
+  const status = conversationStatusOf(conversation);
   const online = conversation.agentOnline === true;
   const contexts = shownContexts(conversation.contexts);
-  const expectation =
-    !isEnded(conversation.status) && responseExpectationText(conversation) !== null;
+  const ended = isEnded(conversation.status);
+  const expectation = !ended && responseExpectationText(conversation) !== null;
+  const waiting = waitingLine(conversation);
+  const orders = conversation.mergedIntoId ? [] : afterSalesLinksOf(contexts);
   return (
     <header className="flex items-center gap-3">
       <Link
@@ -49,13 +54,19 @@ export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeader
         <ChevronLeft aria-hidden className="size-5" />
       </Link>
       <div className="min-w-0 flex-1 space-y-0.5">
-        {/* The status reads as part of the title line, as a messaging app marks a thread. */}
-        <div className="flex min-w-0 items-start gap-2">
+        {/* The status reads as part of the title line, as a messaging app marks a thread; a long status (D1 words
+            say who is waited on) wraps under the title rather than squeezing it away on a phone. */}
+        <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
           <h1 className="font-display text-ink-primary line-clamp-2 min-w-0 text-base font-semibold break-words sm:text-lg">
             {conversationTitle(conversation)}
           </h1>
-          <span className="shrink-0">
-            <ToneBadge label={status.label} tone={status.tone} size="sm" />
+          <span className="max-w-full min-w-0">
+            <ToneBadge
+              label={status.label}
+              tone={status.tone}
+              size="sm"
+              className="h-auto min-h-6 max-w-full py-0.5 text-left whitespace-normal"
+            />
           </span>
         </div>
         <p className="text-ink-secondary flex items-center gap-2 text-sm">
@@ -66,6 +77,7 @@ export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeader
             ? `Sale phụ trách: ${conversation.assignedAgentName}${online ? " · Đang trực tuyến" : ""}`
             : "Đang chờ Sale nhận cuộc trò chuyện"}
         </p>
+        {waiting ? <p className="text-ink-secondary text-xs">{waiting}</p> : null}
         {expectation ? (
           <ResponseExpectation
             className="text-xs"
@@ -73,80 +85,22 @@ export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeader
             withinBusinessHours={conversation.withinBusinessHours}
           />
         ) : null}
+        {orders.length > 0 ? (
+          <div className="-ml-2 flex flex-wrap gap-x-2">
+            {orders.map((order) => (
+              <Link key={order.orderId} href={order.href} className={CARD_LINK}>
+                <Undo2 aria-hidden className="size-4" />
+                {orders.length === 1 || !order.label
+                  ? "Yêu cầu huỷ / trả hàng cho đơn này"
+                  : `Yêu cầu huỷ / trả hàng cho đơn ${order.label}`}
+              </Link>
+            ))}
+          </div>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {contexts.length > 0 ? (
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 rounded-[var(--r-md)] px-3"
-              >
-                <Files aria-hidden className="size-4" />
-                <span>
-                  Chứng từ <span className="tabular-nums">({contexts.length})</span>
-                </span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="bg-bg-surface w-full gap-0 sm:max-w-md">
-              <SheetHeader className="border-border-default border-b px-5 py-4">
-                <SheetTitle className="font-display text-ink-primary text-base font-semibold">
-                  Chứng từ của cuộc trò chuyện
-                </SheetTitle>
-                <SheetDescription className="text-ink-secondary text-sm">
-                  Bấm vào một chứng từ để mở trang của nó.
-                </SheetDescription>
-              </SheetHeader>
-              <ul
-                aria-label="Chứng từ của cuộc trò chuyện"
-                className="space-y-1 overflow-y-auto p-3"
-              >
-                {contexts.map((context) => {
-                  const href = contextHref(context, contractOrders[context.refId]);
-                  const kind = contextKindLabel(context.kind);
-                  const text = `${kind}${context.label ? ` ${context.label}` : ""}`;
-                  const body = (
-                    <>
-                      <span
-                        aria-hidden
-                        className="bg-accent/10 text-accent flex size-9 shrink-0 items-center justify-center rounded-[var(--r-md)]"
-                      >
-                        <FileText className="size-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="text-ink-tertiary block text-xs">{kind}</span>
-                        <span className="text-ink-primary block truncate text-sm font-medium">
-                          {context.label ?? kind}
-                        </span>
-                      </span>
-                    </>
-                  );
-                  return (
-                    <li key={context.id}>
-                      {href ? (
-                        <Link
-                          href={href}
-                          aria-label={text}
-                          className="hover:bg-bg-subtle focus-visible:ring-accent flex min-h-14 items-center gap-3 rounded-[var(--r-md)] px-3 py-2 focus-visible:ring-2 focus-visible:outline-none"
-                        >
-                          {body}
-                          <ChevronRight aria-hidden className="text-ink-tertiary size-4 shrink-0" />
-                        </Link>
-                      ) : (
-                        <div
-                          aria-label={text}
-                          className="flex min-h-14 items-center gap-3 px-3 py-2"
-                        >
-                          {body}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </SheetContent>
-          </Sheet>
+          <ThreadDocuments contexts={contexts} contractOrders={contractOrders} />
         ) : null}
       </div>
     </header>

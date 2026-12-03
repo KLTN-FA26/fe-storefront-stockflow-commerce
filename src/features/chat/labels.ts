@@ -15,22 +15,53 @@ import {
 
 export type { StatusMeta };
 
-/** ConversationStatus as the customer reads it: staff-side nuances collapse to "đang trao đổi". */
+/**
+ * ConversationStatus as the customer reads it (chat overhaul D1, customer column): every label says who or what the
+ * conversation waits on, in the customer's words ("bạn", no "nội bộ" or "chuyển cấp"). Tones are the customer's, not
+ * the back office's: nothing here is a problem the customer must worry about, so no status is red; a wait on others
+ * reads info or neutral, and only "Chờ bạn phản hồi" (the customer's turn) is amber.
+ */
 const CONVERSATION_STATUS: Record<string, StatusMeta> = {
-  NEW: { label: "Chờ Sale nhận", tone: "info" },
+  NEW: { label: "Đang tìm Sale hỗ trợ", tone: "neutral" },
   QUEUED: { label: "Chờ Sale nhận", tone: "info" },
-  ASSIGNED: { label: "Đã có Sale phụ trách", tone: "info" },
+  ASSIGNED: { label: "Chờ Sale trả lời", tone: "info" },
   ACTIVE: { label: "Đang trao đổi", tone: "positive" },
   WAITING_ON_CUSTOMER: { label: "Chờ bạn phản hồi", tone: "warning" },
-  WAITING_ON_INTERNAL: { label: "Sale đang kiểm tra", tone: "info" },
-  ESCALATED: { label: "Đang được xử lý", tone: "info" },
-  REOPENED: { label: "Đã mở lại", tone: "info" },
-  RESOLVED: { label: "Đã giải quyết", tone: "muted" },
-  AUTO_CLOSED: { label: "Đã đóng", tone: "muted" },
+  WAITING_ON_INTERNAL: { label: "Sale đang hỏi bộ phận liên quan", tone: "info" },
+  ESCALATED: { label: "Quản lý đang xem xét", tone: "info" },
+  RESOLVED: { label: "Đã giải quyết", tone: "positive" },
+  REOPENED: { label: "Đã mở lại, chờ Sale trả lời", tone: "info" },
+  AUTO_CLOSED: { label: "Đã đóng (chưa nhận được phản hồi)", tone: "muted" },
   CLOSED: { label: "Đã đóng", tone: "muted" },
 };
+/** D1 derived row: CLOSED with `mergedIntoId`. */
+export const MERGED_STATUS: StatusMeta = {
+  label: "Đã gộp vào cuộc trò chuyện khác",
+  tone: "muted",
+};
+
 export const conversationStatusMeta = (status: string) =>
   meta(CONVERSATION_STATUS, status, "Đang trao đổi");
+
+/** The status a conversation shows: merged before anything else (D7), else its own status (D1). */
+export const conversationStatusOf = (conversation: {
+  status: string;
+  mergedIntoId?: string | null | undefined;
+}) => (conversation.mergedIntoId ? MERGED_STATUS : conversationStatusMeta(conversation.status));
+
+/**
+ * BE `waitingOn` in the customer's words (D12.1, §5). Only the phrase that adds to the status label is shown: an
+ * ACTIVE conversation whose last customer message is unanswered reads "Đang chờ Sale trả lời".
+ */
+const WAITING_ON: Record<string, string> = {
+  SALES_CLAIM: "Chờ Sale nhận",
+  SALES: "Đang chờ Sale trả lời",
+  CUSTOMER: "Chờ bạn phản hồi",
+  INTERNAL: "Sale đang hỏi bộ phận liên quan",
+  SUPERVISOR: "Quản lý đang xem xét",
+};
+export const waitingOnText = (waitingOn: string | null | undefined): string | null =>
+  (waitingOn ? WAITING_ON[waitingOn] : undefined) ?? null;
 
 const CONTEXT_KIND: Record<string, string> = {
   PRODUCT: "Sản phẩm",
@@ -113,6 +144,9 @@ export const CHAT_MESSAGE_BY_CODE: Record<string, string> = {
     "Không tìm thấy chứng từ này trong tài khoản của bạn, hoặc chứng từ chưa được gửi cho bạn. Bạn vẫn có thể chat với Sale mà không gắn chứng từ.",
   CHAT_CONVERSATION_NOT_FOUND: "Không tìm thấy cuộc trò chuyện này trong tài khoản của bạn.",
   CHAT_CONVERSATION_ENDED: "Cuộc trò chuyện đã kết thúc. Hãy mở lại để nhắn tiếp cho Sale.",
+  // D2: the cap on open general conversations; the screen lists the open ones from `details.openConversationIds`.
+  CHAT_TOO_MANY_OPEN_CONVERSATIONS:
+    "Bạn đang có đủ số cuộc trò chuyện chưa xong. Hãy tiếp tục một trong số đó.",
   // VC-16: as on the quote page.
   QUOTE_ACCEPTANCE_CARTONS_FIXED: QUOTE_CARTONS_FIXED_MESSAGE,
 };

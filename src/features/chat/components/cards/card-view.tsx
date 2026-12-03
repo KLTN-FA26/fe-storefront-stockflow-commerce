@@ -1,12 +1,16 @@
 "use client";
 
 import type { ChatCard } from "../../types";
+import { CancellationRequestCard } from "./cancellation-request-card";
 import { ContractCard } from "./contract-card";
 import { CsatCard } from "./csat-card";
+import { DeliveryFailureCard } from "./delivery-failure-card";
 import { InvoiceCard } from "./invoice-card";
 import { OrderStatusCard } from "./order-status-card";
+import { ProductionProgressCard } from "./production-progress-card";
 import { QuoteCard } from "./quote-card";
 import { DesignQuoteRequestCard, ProjectQuoteRequestCard } from "./quote-request-card";
+import { ReturnRequestCard } from "./return-request-card";
 import { SampleApprovalCard } from "./sample-approval-card";
 import { TransferCard } from "./transfer-card";
 
@@ -77,6 +81,15 @@ export function CardView({
           canAct={canAct}
         />
       );
+    // D11: no customer action on these four; each links to its page.
+    case "CANCELLATION_REQUEST":
+      return <CancellationRequestCard payload={view.payload} />;
+    case "RETURN_REQUEST":
+      return <ReturnRequestCard payload={view.payload} />;
+    case "DELIVERY_FAILURE":
+      return <DeliveryFailureCard payload={view.payload} />;
+    case "PRODUCTION_PROGRESS":
+      return <ProductionProgressCard payload={view.payload} />;
     case "UNKNOWN":
       return (
         <p className="border-border-default bg-bg-surface text-ink-primary max-w-md rounded-[var(--r-lg)] border p-[var(--card-pad)] text-sm">

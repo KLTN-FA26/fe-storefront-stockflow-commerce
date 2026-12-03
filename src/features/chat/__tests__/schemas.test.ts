@@ -6,8 +6,8 @@ import {
   chatFileProblem,
   chatMessageDtoSchema,
   chatMessagePageDtoSchema,
-  openConversationInputSchema,
 } from "../schemas";
+import { openConversationInputSchema } from "../open-conversation-input";
 import {
   cardMessageJson,
   conversationJson,

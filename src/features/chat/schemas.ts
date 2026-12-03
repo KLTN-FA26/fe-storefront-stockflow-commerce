@@ -12,7 +12,8 @@ import { z } from "zod";
 import { pageResponseSchema } from "@/lib/api/page-response";
 import { quoteDeliveryAddressDtoSchema } from "@/lib/domain/quote-delivery-address";
 
-import { cardViewOf } from "./card-payloads";
+import { chatCardViewOf } from "./card-payloads-after-sales";
+import { conversationOverhaulFields } from "./conversation-overhaul-schemas";
 
 const id = z.string().min(1);
 const instant = z.string().min(1);
@@ -49,7 +50,7 @@ const chatCardDtoSchema = z
     state: card.state,
     updatedAt: card.updatedAt ?? null,
     customerActions: card.customerActions ?? [],
-    view: cardViewOf(card.kind, card.payload),
+    view: chatCardViewOf(card.kind, card.payload),
   }));
 
 export const chatMessageDtoSchema = z.object({
@@ -109,6 +110,7 @@ export const chatConversationDtoSchema = z
     canRate: z.boolean().nullish(),
     csatScore: z.number().int().nullish(),
     csatSubmittedAt: instant.nullish(),
+    ...conversationOverhaulFields, // chat overhaul (§3.4)
   })
   .transform((conversation) => ({
     ...conversation,
@@ -176,20 +178,6 @@ export const chatTextSchema = z
   .trim()
   .min(1, "Vui lòng nhập nội dung tin nhắn.")
   .max(CHAT_TEXT_MAX, `Tin nhắn tối đa ${CHAT_TEXT_MAX} ký tự.`);
-
-/** C1. 16 BR-02: the customer names a document only here, as kind + id together or neither. */
-export const openConversationInputSchema = z
-  .object({
-    subject: z.string().trim().max(300).optional(),
-    contextKind: chatContextKindSchema.optional(),
-    contextId: z.string().trim().min(1).optional(),
-    text: chatTextSchema.optional(),
-    clientMessageId: clientMessageIdSchema.optional(),
-  })
-  .refine((input) => (input.contextKind === undefined) === (input.contextId === undefined), {
-    message: "Ngữ cảnh cần cả loại chứng từ và mã chứng từ.",
-    path: ["contextId"],
-  });
 
 export const sendTextInputSchema = z.object({
   text: chatTextSchema,

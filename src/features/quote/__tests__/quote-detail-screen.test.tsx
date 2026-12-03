@@ -133,7 +133,7 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
 });
 
 describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
-  it("shows the lines with pieces, MOQ and the tier the proposal reached", async () => {
+  it("shows the lines with pieces, the carton price and the tier the proposal reached", async () => {
     backend(beSentQuote);
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
@@ -141,7 +141,8 @@ describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
       "li",
     )!;
     expect(within(line).getByText("60 thùng = 60.000 cái")).toBeInTheDocument();
-    expect(within(line).getByText("20 thùng")).toBeInTheDocument();
+    expect(within(line).getByText("Đơn giá / thùng")).toBeInTheDocument();
+    expect(within(line).queryByText("Số thùng tối thiểu")).toBeNull();
     expect(
       within(line)
         .getByText(/Từ 50 thùng/)
