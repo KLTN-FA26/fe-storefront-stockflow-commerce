@@ -52,22 +52,19 @@ const detailAndGalleryCalls = () =>
     .filter(([url]) => !/\/availability$/.test(String(url)));
 
 describe("CatalogScreen", () => {
-  it("lists a page of products with the stock indicator and no price (kltn-docs 13 BR-04)", async () => {
+  it("lists a page of products with no price and no stock indicator (kltn-docs 13 BR-04, BR-11)", async () => {
     renderWithProviders(<CatalogScreen />);
 
     const cup = await card("Ly giấy 2 lớp 8oz");
     expect(cup).toHaveAttribute("href", "/catalog/products/ly-giay-2-lop-8oz");
-    // White cup is IN_STOCK, kraft is LOW_STOCK: a product is as available as its best variant.
-    await waitFor(() => expect(within(cup).getByText("Còn hàng")).toBeInTheDocument());
     expect(within(cup).queryByText(/₫/)).not.toBeInTheDocument();
-    expect(
-      await within(await card("Ly nhựa PET 500ml")).findByText("Hết hàng"),
-    ).toBeInTheDocument();
+    // A variant has no stock (chốt lại 2026-12-02): no card carries an indicator.
+    expect(screen.queryByText(/Còn hàng|Sắp hết|Hết hàng/)).not.toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(12);
     expect(screen.getByText("Trang 1 / 2")).toBeInTheDocument();
   });
 
-  it("asks the BE for page 0 of 12, then for stock once, for every SKU on the page, never for prices", async () => {
+  it("asks the BE for page 0 of 12 and never for stock or prices", async () => {
     renderWithProviders(<CatalogScreen />);
     await card("Ly giấy 2 lớp 8oz");
 
@@ -75,25 +72,16 @@ describe("CatalogScreen", () => {
       "/catalog/products",
       expect.objectContaining({ params: { q: undefined, sort: undefined, page: 0, size: 12 } }),
     );
-    await waitFor(() => {
-      const stockCalls = vi
-        .mocked(api.get)
-        .mock.calls.filter(([url]) => url === "/catalog/products/availability");
-      expect(stockCalls).toHaveLength(1);
-      const skus = (stockCalls[0]?.[1]?.params as { sku: string[] }).sku;
-      expect(skus).toContain("CUP-PAPER-8OZ-WHT");
-      expect(skus.length).toBeGreaterThan(12);
-    });
+    expect(callsTo("/catalog/products/availability")).toHaveLength(0);
     expect(callsTo("/catalog/products/prices")).toHaveLength(0);
   });
 
-  it("makes one list call and one stock call for a whole page: no detail, no gallery", async () => {
+  it("makes one list call for a whole page: no stock, no detail, no gallery", async () => {
     renderWithProviders(<CatalogScreen />);
     const cup = await card("Ly giấy 2 lớp 8oz");
-    await waitFor(() => expect(within(cup).getByText("Còn hàng")).toBeInTheDocument());
 
     expect(callsTo("/catalog/products")).toHaveLength(1);
-    expect(callsTo("/catalog/products/availability")).toHaveLength(1);
+    expect(callsTo("/catalog/products/availability")).toHaveLength(0);
     expect(detailAndGalleryCalls()).toHaveLength(0);
     // The picture comes from the row's primaryImageUrl.
     expect(within(cup).getByRole("img")).toHaveAttribute("src", expect.stringContaining("logo"));
@@ -103,12 +91,11 @@ describe("CatalogScreen", () => {
     stripCardFields();
     renderWithProviders(<CatalogScreen />);
     const cup = await card("Ly giấy 2 lớp 8oz");
-    await waitFor(() => expect(within(cup).getByText("Còn hàng")).toBeInTheDocument());
 
     expect(callsTo("/catalog/products")).toHaveLength(1);
-    expect(detailAndGalleryCalls().length).toBeGreaterThanOrEqual(24); // 12 details + 12 galleries
-    expect(callsTo("/catalog/products/availability")).toHaveLength(1);
-    expect(within(cup).getByRole("img")).toBeInTheDocument();
+    await waitFor(() => expect(detailAndGalleryCalls().length).toBeGreaterThanOrEqual(24)); // 12 details + 12 galleries
+    expect(callsTo("/catalog/products/availability")).toHaveLength(0);
+    expect(await within(cup).findByRole("img")).toBeInTheDocument();
   });
 
   it("shows a card for a product with no image without asking for a gallery", async () => {
@@ -126,7 +113,6 @@ describe("CatalogScreen", () => {
     });
     renderWithProviders(<CatalogScreen />);
     const cup = await card("Ly giấy 2 lớp 8oz");
-    await waitFor(() => expect(within(cup).getByText("Còn hàng")).toBeInTheDocument());
     expect(detailAndGalleryCalls()).toHaveLength(0);
     expect(within(cup).queryByRole("img")).not.toBeInTheDocument();
   });
@@ -134,15 +120,13 @@ describe("CatalogScreen", () => {
   it("shows no price for a product the customer has no price for, but still lists it", async () => {
     renderWithProviders(<CatalogScreen />);
     const custom = await card("Ly giấy in logo");
-    await waitFor(() => expect(within(custom).getByText("Còn hàng")).toBeInTheDocument());
     expect(within(custom).queryByText(/₫/)).not.toBeInTheDocument();
   });
 
   it("lists a product whose detail the BE would refuse for want of a price, with no price and no error", async () => {
     renderWithProviders(<CatalogScreen />, { searchParams: "?q=kraft" });
     const cup = await card("Ly giấy kraft 16oz");
-    // The row carries its SKUs, so the stock is asked for without ever opening the (refused) detail.
-    await waitFor(() => expect(within(cup).getByText("Còn hàng")).toBeInTheDocument());
+    // The row carries its card fields, so the (refused) detail is never opened.
     expect(api.get).not.toHaveBeenCalledWith(
       "/catalog/products/ly-giay-kraft-16oz",
       expect.anything(),
@@ -231,22 +215,6 @@ describe("CatalogScreen", () => {
     ).toMatchObject({
       params: { sort: undefined },
     });
-  });
-
-  it("keeps the products but says so when stock is refused (a staff token: 403)", async () => {
-    const real = vi.mocked(api.get).getMockImplementation()!;
-    vi.mocked(api.get).mockImplementation(async (url, config) => {
-      if (url === "/catalog/products/availability") {
-        throw new ApiError(403, "FORBIDDEN", "Not authorised");
-      }
-      return real(url, config);
-    });
-    renderWithProviders(<CatalogScreen />);
-
-    const cup = await card("Ly giấy 2 lớp 8oz");
-    expect(await screen.findByText(/Chưa hiển thị được tình trạng còn hàng/)).toBeInTheDocument();
-    expect(screen.getByText(/Chỉ tài khoản khách hàng/)).toBeInTheDocument();
-    expect(within(cup).queryByText("Còn hàng")).not.toBeInTheDocument();
   });
 
   it("reports a failed list in Vietnamese with the correlation id, and a retry that recovers", async () => {

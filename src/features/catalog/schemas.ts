@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { pageResponseSchema } from "@/lib/api/page-response";
-import { availabilitySchema } from "@/lib/catalog/schemas";
 import { beId } from "@/lib/validation/primitives";
 
 // Jackson runs with `default-property-inclusion: non_null`: a nullable field is absent from the
@@ -51,13 +50,12 @@ export const catalogVariantOptionDtoSchema = z.object({
 
 /**
  * A variant (quy cách) of the product page (BE CatalogProductResponse.VariantResponse). No price on the portal and no
- * stock (kltn-docs 13 BR-04, BR-11): the indicator is GET /catalog/products/availability; an older BE sent one, read it
- * when present. Since BE #493 (ADR-0013) it also carries its id, name, axis values and description - all optional so
+ * stock (kltn-docs 13 BR-04, BR-11): a variant has none - only a customer's own SKU has an indicator; an older BE's
+ * `availability` field is dropped by the parse. Since BE #493 (ADR-0013) it also carries its id, name, axis values and description - all optional so
  * an older BE keeps working.
  */
 export const catalogVariantDtoSchema = z.object({
   sku: z.string().min(1),
-  availability: availabilitySchema.nullish(),
   variantId: beId().nullish(),
   name: z.string().nullish(),
   /** The variant's own description, else the product's: HTML the BE cleaned to its allow-list. */

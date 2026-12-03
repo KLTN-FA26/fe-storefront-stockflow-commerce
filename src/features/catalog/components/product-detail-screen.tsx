@@ -9,9 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ImageGallery } from "@/components/storefront/image-gallery";
 import { PageShell } from "@/components/storefront/layout";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
-import { useAvailability } from "@/lib/catalog/queries";
 import { normalizeSku } from "@/lib/catalog/schemas";
-import { availabilityBySku } from "@/lib/catalog/selectors";
 
 import { isPriceUnavailable, isProductNotFound } from "../errors";
 import { useCatalogGallery, useCatalogProduct } from "../queries";
@@ -46,8 +44,6 @@ export function ProductDetailScreen({
   const product = useCatalogProduct(slug, enabled);
   const gallery = useCatalogGallery(slug, enabled);
   const variants = useMemo(() => product.data?.variants ?? [], [product.data]);
-  const skus = variants.map((variant) => variant.sku);
-  const stock = useAvailability(skus, enabled && variants.length > 0);
   const [picked, setPicked] = useState<string>();
 
   if (signedIn === undefined || (enabled && product.isPending))
@@ -112,16 +108,8 @@ export function ProductDetailScreen({
     );
   }
 
-  const stockBySku = availabilityBySku(stock.data);
-  const availabilityOf = (sku: string) =>
-    stockBySku.get(normalizeSku(sku)) ??
-    variants.find((variant) => normalizeSku(variant.sku) === normalizeSku(sku))?.availability ??
-    undefined;
-  const sku =
-    picked ??
-    variants.find((variant) => availabilityOf(variant.sku) !== "OUT_OF_STOCK")?.sku ??
-    variants[0]?.sku ??
-    "";
+  // A variant has no stock (kltn-docs 13 BR-11): the first one leads until the customer picks.
+  const sku = picked ?? variants[0]?.sku ?? "";
   // The chosen variant's own description, else the product's (BE #493 sends the fallback already; an older BE sends
   // neither on the variant, so the product's is read here too). HTML: RichTextView cleans it before rendering.
   const chosen = variants.find((variant) => normalizeSku(variant.sku) === normalizeSku(sku));
@@ -156,7 +144,6 @@ export function ProductDetailScreen({
               productTitle={data.title}
               sku={sku}
               onSkuChange={setPicked}
-              availabilityOf={availabilityOf}
               designEntry={
                 data.kind === "CUSTOMIZABLE" ? renderDesignEntry?.(sku, data.productId) : undefined
               }

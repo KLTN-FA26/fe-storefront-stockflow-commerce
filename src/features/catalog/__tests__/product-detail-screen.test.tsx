@@ -41,14 +41,16 @@ function readProductsAsStockGoods() {
 describe("ProductDetailScreen — no price, no cart (kltn-docs 13 BR-04, 14 BR-01)", () => {
   beforeEach(readProductsAsStockGoods);
 
-  it("shows the product, its variants and their stock, and sends the customer to Sales", async () => {
+  it("shows the product and its variants with no stock, and sends the customer to Sales", async () => {
     renderWithProviders(<ProductDetailScreen slug="ly-giay-2-lop-8oz" />);
     expect(await ready("Ly giấy 2 lớp 8oz")).toHaveAttribute(
       "href",
       "/chat/new?kind=PRODUCT&id=7c1f0a00-0000-4000-8000-000000000001",
     );
-    expect(await screen.findByText("Còn hàng")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kraft" })).toBeInTheDocument();
+    // A variant has no stock (kltn-docs 13 BR-11, chốt lại 2026-12-02): no badge, no stock call.
+    expect(screen.queryByText(/Còn hàng|Sắp hết|Hết hàng/)).not.toBeInTheDocument();
+    expect(api.get).not.toHaveBeenCalledWith("/catalog/products/availability", expect.anything());
     expect(screen.getByText(/Giá không hiển thị trên sàn/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Thêm vào giỏ/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Số lượng" })).not.toBeInTheDocument();
@@ -56,32 +58,12 @@ describe("ProductDetailScreen — no price, no cart (kltn-docs 13 BR-04, 14 BR-0
     expect(api.get).not.toHaveBeenCalledWith("/catalog/products/prices", expect.anything());
   });
 
-  it("switches variant to its own stock badge", async () => {
-    renderWithProviders(<ProductDetailScreen slug="ly-giay-2-lop-8oz" />);
-    await ready("Ly giấy 2 lớp 8oz");
-    expect(await screen.findByText("Còn hàng")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Kraft" }));
-    expect(await screen.findByText("Sắp hết")).toBeInTheDocument();
-  });
-
-  it("says an out-of-stock variant is out and still offers Sales", async () => {
+  it("leads with the first variant and lets every existing variant be picked, whatever the old stock", async () => {
     renderWithProviders(<ProductDetailScreen slug="ly-nhua-pet-500ml" />);
     await ready("Ly nhựa PET 500ml");
-    expect(await screen.findByText("Hết hàng")).toBeInTheDocument();
-    expect(screen.getByText(/đang hết hàng/)).toBeInTheDocument();
-  });
-
-  it("falls back to the detail's own stock when /availability is refused", async () => {
-    const real = vi.mocked(api.get).getMockImplementation()!;
-    vi.mocked(api.get).mockImplementation(async (url, config) => {
-      if (url === "/catalog/products/availability") {
-        throw new ApiError(403, "FORBIDDEN", "Not authorised");
-      }
-      return real(url, config);
-    });
-    renderWithProviders(<ProductDetailScreen slug="ly-giay-2-lop-8oz" />);
-    await ready("Ly giấy 2 lớp 8oz");
-    expect(await screen.findByText("Còn hàng")).toBeInTheDocument();
+    // The mock's PET cup was OUT_OF_STOCK: it is no longer greyed out or flagged.
+    expect(screen.queryByText(/Hết hàng|đang hết hàng/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Chat với Sale" })).toBeInTheDocument();
   });
 
   it("shows the product page for an unpublished slug instead of a broken product", async () => {
