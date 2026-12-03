@@ -16,7 +16,7 @@ export default function DesignStudioError({ error, reset }: { error: Error; rese
       <div className="flex flex-wrap gap-3">
         {/* A link, not router.back(): opened from a bookmark or a new tab there is no "back". */}
         <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
-          <Link href={STORE_ROUTES.design.list}>Về thiết kế của tôi</Link>
+          <Link href={STORE_ROUTES.design.projects}>Về dự án thiết kế</Link>
         </Button>
         <Button className="min-h-11 rounded-[var(--r-md)] px-4" onClick={() => reset()}>
           Thử lại

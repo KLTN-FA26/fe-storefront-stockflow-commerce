@@ -149,7 +149,8 @@ export function SetPanel({ state, count, back, onCancel, ...on }: PanelProps) {
           </Alert>
         </div>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-3">
+      {/* The main button on top, full width as the studio's side panel; "Huỷ" / "Về dự án" under it. */}
+      <div className="flex flex-col-reverse gap-2 [&>*]:w-full">
         {secondary === "cancel" ? (
           <Button type="button" variant="outline" className={BUTTON} onClick={onCancel}>
             Huỷ

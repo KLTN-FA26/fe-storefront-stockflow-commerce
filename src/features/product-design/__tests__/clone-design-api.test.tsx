@@ -10,9 +10,16 @@ import { printConfigFor } from "@/lib/api/mock-fixtures/design-print-configs";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { cloneDesign, createDesign, getDesign, getDesignDocument } from "../api";
+import {
+  addDesignToProject,
+  cloneDesign,
+  createDesign,
+  createProject,
+  getDesign,
+  getDesignDocument,
+} from "../api";
 import { DesignCard } from "../components/design-card";
-import { DesignListScreen } from "../components/design-list-screen";
+import { ProjectScreen } from "../components/project-screen";
 import type { DesignableCatalogue } from "../components/new-design-dialog";
 import { retargetDocument } from "../engine/document/retarget";
 import { describeDesignError } from "../errors";
@@ -20,11 +27,15 @@ import { useCloneDesign } from "../mutations";
 import { designKeys, projectKeys } from "../queries";
 import { cloneDtoSchema } from "../project-dtos";
 import { cloneDesignInputSchema } from "../schemas";
-import { cupDocument, design, designDraftDto, ids } from "./fixtures";
+import { TEST_FONTS, cupDocument, design, designDraftDto, ids } from "./fixtures";
 import { designBackend } from "./design-backend";
 
 const env = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: env.push }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: env.push }),
+  usePathname: () => "/design/projects/x",
+  useParams: () => ({}),
+}));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -189,7 +200,7 @@ describe("the card and the list: Nhân bản sang quy cách khác", () => {
     expect(onClone).toHaveBeenCalledWith(target);
   });
 
-  it("opens the dialog from the list for the card's design", async () => {
+  it("opens the dialog from the project page for the card's design", async () => {
     signIn();
     await designBackend();
     const catalogue: DesignableCatalogue = {
@@ -205,9 +216,21 @@ describe("the card and the list: Nhân bản sang quy cách khác", () => {
           name: null,
         })),
     };
-    renderWithProviders(<DesignListScreen catalogue={catalogue} />);
+    const project = await createProject({ name: "Bộ ly" });
+    await addDesignToProject(project.id, MOCK_DESIGN_IDS.returned);
+    renderWithProviders(
+      <ProjectScreen
+        projectId={project.id}
+        catalogue={catalogue}
+        loadFonts={async () => TEST_FONTS}
+      />,
+    );
 
-    const list = await screen.findByRole("list", { name: "Danh sách thiết kế" }, { timeout: 3000 });
+    const list = await screen.findByRole(
+      "list",
+      { name: "Các bản trong dự án" },
+      { timeout: 3000 },
+    );
     const heading = await within(list).findByRole("heading", { name: "Ly cà phê Sáng 8oz" });
     await userEvent.click(
       within(heading.closest("li") as HTMLElement).getByRole("button", { name: /Thao tác khác/ }),

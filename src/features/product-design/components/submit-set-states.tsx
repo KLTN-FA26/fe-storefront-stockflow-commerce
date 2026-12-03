@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -20,9 +20,15 @@ import type { Announcement, SetState } from "./submit-set-state";
 /** A design chosen on the project page that is not sent: no longer a draft of the project. */
 export type LeftOut = { id: string; name: string | null; reason: string };
 
-export function SetFrame({ children }: { children: ReactNode }) {
+/** The page: the studio's top bar when there is a set (`bar`), then the content under it. */
+export function SetFrame({ children, bar }: { children: ReactNode; bar?: ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">{children}</main>
+    <main className="flex flex-1 flex-col">
+      {bar}
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-8">
+        {children}
+      </div>
+    </main>
   );
 }
 
@@ -39,66 +45,93 @@ function LeftOutNote({ left }: { left: readonly LeftOut[] }) {
   );
 }
 
-/** The title, the way back to the project (leaving sends nothing), and the designs left out. */
+/**
+ * The studio's top bar: the way back to the project (leaving sends nothing), then the page's title and how many
+ * designs it sends.
+ */
 export function SetHeader({
   projectId,
   name,
   count,
-  left,
 }: {
   projectId: string;
   name: string;
   count: number;
-  left: readonly LeftOut[];
 }) {
   return (
-    <header className="flex flex-col gap-2">
-      <Button asChild variant="ghost" className="min-h-11 self-start rounded-[var(--r-md)] px-2">
+    <header className="bg-bg-surface border-border-default sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b px-3">
+      <Button asChild variant="ghost" className="min-h-11 max-w-[18rem] rounded-[var(--r-md)] px-3">
         <Link href={STORE_ROUTES.design.project(projectId)} replace>
-          <ArrowLeft aria-hidden className="size-4" />
-          {name}
+          <ArrowLeft aria-hidden className="size-4 shrink-0" />
+          <span className="truncate">{name}</span>
         </Link>
       </Button>
-      <h1 className="font-display text-ink-primary text-2xl font-semibold">Gửi duyệt</h1>
+      <span aria-hidden className="bg-border-default h-6 w-px shrink-0" />
+      <h1 className="text-ink-primary px-1 text-base font-semibold">Gửi duyệt</h1>
+      <span className="bg-bg-muted text-ink-secondary rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums">
+        {count} bản
+      </span>
+    </header>
+  );
+}
+
+/** What the page does, said once over the list, and the designs chosen but left out. */
+export function SetIntro({ count, left }: { count: number; left: readonly LeftOut[] }) {
+  return (
+    <div className="flex flex-col gap-3">
       <p className="text-ink-secondary text-sm">
         {count} bản nháp được kiểm tra và gửi cùng lúc: bản nào chưa đạt thì không bản nào được gửi.
       </p>
       {left.length > 0 ? <LeftOutNote left={left} /> : null}
-    </header>
+    </div>
   );
 }
 
 const STEPS = ["Kiểm tra", "Xác nhận", "Dựng và tải lên", "Mở lượt duyệt"] as const;
 
-/** The four steps of a set submission (spec §8), the one reached marked. */
+/** The four steps of a set submission (spec §8) down the side panel: done ticked, the current one marked. */
 export function SetSteps({ step }: { step: SetState["step"] }) {
   return (
-    <ol aria-label="Các bước gửi duyệt" className="flex flex-wrap gap-x-5 gap-y-2">
+    <ol aria-label="Các bước gửi duyệt" className="flex flex-col">
       {STEPS.map((label, i) => {
         const at = i + 1;
         const state = at < step ? "done" : at === step ? "current" : "todo";
+        const last = at === STEPS.length;
         return (
           <li
             key={label}
             aria-current={state === "current" ? "step" : undefined}
-            className={cn(
-              "flex items-center gap-2 text-sm",
-              state === "todo" ? "text-ink-tertiary" : "text-ink-primary",
-              state === "current" && "font-semibold",
-            )}
+            className="relative flex items-start gap-3 pb-4 last:pb-0"
           >
+            {last ? null : (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-7 bottom-1 left-3 w-px",
+                  state === "done" ? "bg-accent" : "bg-border-default",
+                )}
+              />
+            )}
             <span
               aria-hidden
               className={cn(
-                "flex size-6 items-center justify-center rounded-full border text-xs tabular-nums",
-                state === "current"
-                  ? "bg-accent text-ink-inverse border-transparent"
-                  : "border-border-default",
+                "relative flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                state === "done" && "bg-accent text-ink-inverse border-transparent",
+                state === "current" && "border-accent text-accent bg-bg-surface border-2",
+                state === "todo" && "border-border-default text-ink-tertiary bg-bg-surface",
               )}
             >
-              {at}
+              {state === "done" ? <Check className="size-3.5" strokeWidth={3} /> : at}
             </span>
-            {label}
+            <span
+              className={cn(
+                "pt-0.5 text-sm",
+                state === "todo" ? "text-ink-tertiary" : "text-ink-primary",
+                state === "current" && "font-semibold",
+              )}
+            >
+              {label}
+            </span>
           </li>
         );
       })}

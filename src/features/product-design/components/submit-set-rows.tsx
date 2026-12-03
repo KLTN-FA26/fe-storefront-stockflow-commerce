@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 
 import { designCardView } from "../selectors";
 import type { Design } from "../types";
+import { DesignImage } from "./design-image";
 import type { BundleStep } from "./studio/submission-bundle";
 import type { RowState } from "./submit-set-run";
 
@@ -116,34 +117,79 @@ function SetRow({ design, row }: { design: Design; row: RowState }) {
   return (
     <li
       aria-labelledby={titleId}
-      className="bg-bg-surface border-border-default flex flex-col gap-3 rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--sh-sm)]"
+      className={cn(
+        "bg-bg-surface flex flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--sh-sm)]",
+        row.kind === "failed" || row.kind === "stopped"
+          ? "border-danger/40"
+          : "border-border-default",
+      )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0">
-          <h2 id={titleId} className="text-ink-primary truncate text-base font-semibold">
-            {title}
-          </h2>
-          <p className="text-ink-secondary text-sm">{subtitle}</p>
-        </div>
-        <p className={cn("flex min-h-6 items-center gap-1.5 text-sm font-medium", tone)}>
+      <div className="bg-bg-subtle relative aspect-[4/3] group-data-[single]/set:aspect-[16/9]">
+        <DesignImage
+          design={design}
+          alt={`Bản xem trước ${title}`}
+          sizes="(min-width: 1024px) 48rem, 100vw"
+        />
+        <p
+          className={cn(
+            "bg-bg-surface/95 border-border-default absolute top-3 right-3 flex min-h-7 items-center gap-1.5 rounded-full border px-3 text-sm font-medium shadow-[var(--sh-sm)]",
+            tone,
+          )}
+        >
           <Icon aria-hidden className={cn("size-4 shrink-0", spin && "animate-spin")} />
           {label}
         </p>
       </div>
-      {row.kind === "drawing" ? (
-        <Progress
-          value={drawn(row.step, row.fraction)}
-          role="progressbar"
-          aria-label={`Tiến độ ${title}`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(drawn(row.step, row.fraction))}
-        />
-      ) : null}
-      {row.kind === "stopped" ? <StoppedRow designId={design.id} row={row} /> : null}
-      {row.kind === "failed" ? <FailedChecks designId={design.id} row={row} /> : null}
-      {row.kind === "passed" && row.notes.length > 0 ? <PrintNotes row={row} /> : null}
+      <div className="flex flex-col gap-3 p-4">
+        <div className="min-w-0">
+          <h2 id={titleId} className="text-ink-primary truncate text-base font-semibold">
+            {title}
+          </h2>
+          <p className="text-ink-secondary truncate text-sm">{subtitle}</p>
+        </div>
+        {row.kind === "drawing" ? (
+          <Progress
+            value={drawn(row.step, row.fraction)}
+            role="progressbar"
+            aria-label={`Tiến độ ${title}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(drawn(row.step, row.fraction))}
+          />
+        ) : null}
+        {row.kind === "stopped" ? <StoppedRow designId={design.id} row={row} /> : null}
+        {row.kind === "failed" ? <FailedChecks designId={design.id} row={row} /> : null}
+        {row.kind === "passed" && row.notes.length > 0 ? <PrintNotes row={row} /> : null}
+      </div>
     </li>
+  );
+}
+
+/** How many of the set passed, failed or still wait: the side panel's count. */
+export function SetSummary({
+  rows,
+  count,
+}: {
+  rows: Readonly<Record<string, RowState>>;
+  count: number;
+}) {
+  const kinds = Object.values(rows).map((row) => row.kind);
+  const passed = kinds.filter((k) => k === "passed" || k === "uploaded").length;
+  const failed = kinds.filter((k) => k === "failed" || k === "stopped").length;
+  const items = [
+    { label: "Đạt", value: passed, tone: "text-positive-ink" },
+    { label: "Chưa đạt", value: failed, tone: failed > 0 ? "text-danger" : "text-ink-primary" },
+    { label: "Đang chờ", value: Math.max(0, count - passed - failed), tone: "text-ink-primary" },
+  ];
+  return (
+    <dl className="grid grid-cols-3 gap-2">
+      {items.map((item) => (
+        <div key={item.label} className="bg-bg-subtle rounded-[var(--r-md)] px-3 py-2">
+          <dt className="text-ink-tertiary text-xs">{item.label}</dt>
+          <dd className={cn("text-lg font-semibold tabular-nums", item.tone)}>{item.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -156,7 +202,16 @@ export function SetRows({
   rows: Readonly<Record<string, RowState>>;
 }) {
   return (
-    <ol aria-label="Các bản gửi duyệt" className="flex flex-col gap-3">
+    <ol
+      aria-label="Các bản gửi duyệt"
+      data-single={designs.length === 1 ? "" : undefined}
+      className={cn(
+        "group/set grid gap-4",
+        // As many columns as designs, up to three: one design fills the column instead of a lone small tile.
+        designs.length === 2 && "sm:grid-cols-2",
+        designs.length >= 3 && "sm:grid-cols-2 xl:grid-cols-3",
+      )}
+    >
       {designs.map((design) => (
         <SetRow key={design.id} design={design} row={rows[design.id] ?? { kind: "waiting" }} />
       ))}

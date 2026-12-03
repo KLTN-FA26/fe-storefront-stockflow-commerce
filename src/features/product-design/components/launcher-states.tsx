@@ -179,10 +179,10 @@ export function LauncherDraftLimit({ limit }: { limit: number }) {
   return (
     <EmptyState
       title={`Bạn đã có ${limit} bản nháp`}
-      description="Hãy xoá bớt bản nháp không dùng đến trong “Thiết kế của tôi” trước khi tạo bản mới."
+      description="Hãy xoá bớt bản nháp không dùng đến trong các dự án thiết kế trước khi tạo bản mới."
       action={
         <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={STORE_ROUTES.design.list}>Thiết kế của tôi</Link>
+          <Link href={STORE_ROUTES.design.projects}>Xem dự án thiết kế</Link>
         </Button>
       }
     />

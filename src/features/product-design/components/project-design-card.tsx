@@ -22,6 +22,7 @@ type Props = {
   onCheckedChange: (design: Design, checked: boolean) => void;
   onView3D: (design: Design) => void;
   onClone: (design: Design) => void;
+  onDelete: (design: Design) => void;
 };
 
 /** A design of the project: the list's card, with what only a project adds to it. */
@@ -33,6 +34,7 @@ export function ProjectDesignCard({
   onCheckedChange,
   onView3D,
   onClone,
+  onDelete,
 }: Props) {
   const [moving, setMoving] = useState(false);
   const gate = canMoveFromProject(design);
@@ -44,6 +46,7 @@ export function ProjectDesignCard({
       design={design}
       hideProject
       onClone={onClone}
+      onDelete={onDelete}
       selection={
         selectable ? (
           <label className="bg-bg-surface border-border-default flex size-11 cursor-pointer items-center justify-center rounded-[var(--r-md)] border shadow-[var(--sh-sm)]">

@@ -158,7 +158,7 @@ describe("the header of a design in a project", () => {
       "href",
       STORE_ROUTES.design.project(project.id),
     );
-    expect(screen.queryByRole("link", { name: "Thiết kế của tôi" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Dự án thiết kế" })).not.toBeInTheDocument();
   });
 
   it("keeps the unsaved-changes dialog and leaves for the project page", async () => {
@@ -189,11 +189,11 @@ describe("the header of a design in a project", () => {
     const backend = await designBackend();
     await openStudio(await draftIn(backend.store, STUDIO_PRODUCTS.cup, emptyDocument(cup12oz)));
 
-    expect(screen.getByRole("link", { name: "Thiết kế của tôi" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Dự án thiết kế" })).toHaveAttribute(
       "href",
-      STORE_ROUTES.design.list,
+      STORE_ROUTES.design.projects,
     );
-    expect(screen.queryByRole("link", { name: /Dự án/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Dự án$/ })).not.toBeInTheDocument();
     const user = userEvent.setup();
     await openImagePanel(user);
     expect(screen.queryByRole("heading", { name: "Thư viện dự án" })).not.toBeInTheDocument();

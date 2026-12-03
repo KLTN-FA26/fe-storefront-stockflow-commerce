@@ -164,9 +164,9 @@ export function ChatNewScreen({ kind, id, attach, open: openIntent }: ChatNewScr
               <>
                 Về{" "}
                 <span className="text-ink-primary font-medium">
-                  {contextKindLabel(context.contextKind)}
+                  {contextKindLabel(context.contextKind).toLowerCase()}
                 </span>{" "}
-                bạn đang xem. Sale nhận được chứng từ này cùng tin nhắn của bạn.
+                bạn đang xem. Sale sẽ thấy nó cùng tin nhắn của bạn.
               </>
             ) : (
               "Hỏi hàng, yêu cầu báo giá, hợp đồng hay thanh toán: gửi tin nhắn đầu tiên bên dưới."
@@ -180,8 +180,8 @@ export function ChatNewScreen({ kind, id, attach, open: openIntent }: ChatNewScr
         </div>
         <div className="w-full max-w-md space-y-2 text-left">
           {brokenLink ? (
-            <Alert tone="warning" title="Liên kết thiếu thông tin chứng từ.">
-              Cuộc trò chuyện sẽ được mở không gắn chứng từ.
+            <Alert tone="warning" title="Liên kết thiếu thông tin cần trao đổi.">
+              Cuộc trò chuyện sẽ được mở mà không gắn nội dung nào.
             </Alert>
           ) : null}
           {refusal ? (
@@ -191,7 +191,7 @@ export function ChatNewScreen({ kind, id, attach, open: openIntent }: ChatNewScr
               </Alert>
               {refusal.contextMissing ? (
                 <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
-                  <Link href={STORE_ROUTES.chat.new}>{CHAT_WITH_SALES} không gắn chứng từ</Link>
+                  <Link href={STORE_ROUTES.chat.new}>{CHAT_WITH_SALES} không gắn nội dung</Link>
                 </Button>
               ) : null}
             </div>

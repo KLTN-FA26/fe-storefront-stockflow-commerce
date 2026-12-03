@@ -23,10 +23,11 @@ export const toDesignable = (group: DesignableProductDto): DesignableProduct => 
   productId: group.productId,
   title: group.productName,
   image: group.imageUrl ?? null,
-  variants: group.variants.map(({ slug, sku, name }) => ({
+  variants: group.variants.map(({ slug, sku, name, imageUrl }) => ({
     slug,
     sku,
     name: name?.trim() || null,
+    image: imageUrl ?? null,
   })),
 });
 

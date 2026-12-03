@@ -15,8 +15,8 @@ export default function NewDesignError({ error, reset }: { error: Error; reset: 
         title="Không bắt đầu được thiết kế"
         message={describeDesignError(error)}
         onRetry={() => reset()}
-        backHref={variant ? STORE_ROUTES.catalog.detail(variant) : STORE_ROUTES.design.list}
-        {...(variant ? {} : { backLabel: "Về thiết kế của tôi" })}
+        backHref={variant ? STORE_ROUTES.catalog.detail(variant) : STORE_ROUTES.design.projects}
+        {...(variant ? {} : { backLabel: "Về dự án thiết kế" })}
       />
     </LauncherFrame>
   );

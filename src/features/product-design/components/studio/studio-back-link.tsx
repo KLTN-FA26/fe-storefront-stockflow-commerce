@@ -10,7 +10,7 @@ import { useStudio } from "./studio-context";
 import { useLeaveGuard } from "./use-leave-guard";
 
 /**
- * The header's way back: to the design list, or to the project page when the design belongs to a
+ * The header's way back: to the projects list, or to the project page when the design belongs to a
  * project (the label says which). While an edit is not stored yet (`unsaved`) it asks first
  * (`useLeaveGuard`, shared with the project crumb).
  */
@@ -18,7 +18,7 @@ export function StudioBackLink({ unsaved }: { unsaved: boolean }) {
   const { design } = useStudio();
   const { project } = design;
   const { guard, dialog } = useLeaveGuard(unsaved);
-  const back = project ? STORE_ROUTES.design.project(project.id) : STORE_ROUTES.design.list;
+  const back = project ? STORE_ROUTES.design.project(project.id) : STORE_ROUTES.design.projects;
 
   return (
     <>
@@ -30,7 +30,7 @@ export function StudioBackLink({ unsaved }: { unsaved: boolean }) {
         <Link href={back} onClick={guard(back)}>
           <ArrowLeft aria-hidden className="size-4" />
           <span className="sr-only sm:not-sr-only sm:ml-1.5">
-            {project ? "Dự án" : "Thiết kế của tôi"}
+            {project ? "Dự án" : "Dự án thiết kế"}
           </span>
         </Link>
       </Button>
