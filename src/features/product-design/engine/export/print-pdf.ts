@@ -4,7 +4,7 @@ import type { PathCmd } from "../geometry/types";
 import { mmToPt } from "../geometry/units";
 import type { Guide } from "../surfaces/types";
 import type { PrintAreaCode } from "../template/schema";
-import { pathToPdf } from "./pdf-path";
+import { pathBounds, pathToPdf } from "./pdf-path";
 import {
   asPdf16,
   makePdfx,
@@ -28,13 +28,14 @@ export type PrintGuide = { kind: PrintGuideKind; path: PathCmd[] };
 export const GUIDES_LAYER_NAME = "Đường thân sản phẩm và vùng in (không in)";
 
 /**
- * One print area of the design file: its artwork at its true size, on a page exactly the area's
- * bounding box (BE `PrintFileGeometry`: one page per print area, the page the area's size). No
- * bleed, die line, glue flap or white underlay: the producer builds those (docs 12 §3).
+ * One print area of the design file: its artwork at its true size, the page's TrimBox exactly the
+ * area's bounding box (BE `PrintFileGeometry`: one page per print area, its trim the area's size).
+ * The page itself (MediaBox) reaches round the product's outline with a margin, so the guides show
+ * whole. No bleed, die line, glue flap or white underlay: the producer builds those (docs 12 §3).
  */
 export type PrintPage = {
   code: PrintAreaCode;
-  /** The print area's bounding box, in mm: the page, and the raster covers all of it. */
+  /** The print area's bounding box, in mm: the page's TrimBox, and the raster covers all of it. */
   widthMm: number;
   heightMm: number;
   /**
@@ -61,6 +62,8 @@ const GUIDE_CMYK: Record<PrintGuideKind, number[]> = {
   area: [0, 1, 1, 0],
 };
 const GUIDE_DASH: Record<PrintGuideKind, number[]> = { product: [4, 2], area: [] };
+/** White round the product's outline (and the print area) on the page, so the file reads at a glance. */
+export const PAGE_MARGIN_MM = 5;
 /** ISO A4 portrait, in mm: the default sheet page. */
 export const A4_WIDTH_MM = 210;
 export const A4_HEIGHT_MM = 297;
@@ -89,19 +92,44 @@ async function addPngPage(
 }
 
 /**
- * A page `widthMm × heightMm` (in pt): MediaBox, BleedBox and TrimBox all the print area's box. The
- * artwork is the page's vectors, else its bands stacked from the top, each as wide as the page and
- * as tall as its share of the rows; bands meet edge to edge and never cover each other, so every
- * row is painted once (`BandRows`). Returns the page and the optional-content groups of its layers.
+ * The page round a print area, in pt: the area's box and every guide (the product's outline reaches
+ * past the area by its unprinted bands) with `PAGE_MARGIN_MM` of white, as `[x, y, width, height]` in
+ * the area's own PDF space — the area's box is `(0, 0)`–`(width, height)`, so the page may start below
+ * zero and nothing drawn on the area moves.
+ */
+export function pageBoxPt(widthMm: number, heightMm: number, guides: readonly PrintGuide[]) {
+  let [x0, y0, x1, y1] = [0, 0, widthMm, heightMm];
+  for (const { path } of guides) {
+    const b = pathBounds(path);
+    [x0, y0] = [Math.min(x0, b.x), Math.min(y0, b.y)];
+    [x1, y1] = [Math.max(x1, b.x + b.width), Math.max(y1, b.y + b.height)];
+  }
+  const m = PAGE_MARGIN_MM;
+  // Flat mm grow downwards, PDF y upwards: the flat top `y0` is the PDF top `heightMm − y0`.
+  return [
+    mmToPt(x0 - m),
+    mmToPt(heightMm - y1 - m),
+    mmToPt(x1 - x0 + 2 * m),
+    mmToPt(y1 - y0 + 2 * m),
+  ] as const;
+}
+
+/**
+ * A page whose TrimBox and BleedBox are the print area's box `widthMm × heightMm` (in pt) at the
+ * origin, and whose MediaBox (`pageBoxPt`) holds the guides with a margin. The artwork is the page's
+ * vectors, else its bands stacked from the top, each as wide as the area and as tall as its share of
+ * the rows; bands meet edge to edge and never cover each other, so every row is painted once
+ * (`BandRows`). Returns the page and the optional-content groups of its layers.
  */
 async function addPrintPage(
   pdf: PdfDocument,
   lib: PdfLib,
   srgb: PDFRef,
-  { bands, vector, widthMm, heightMm }: PrintPage,
+  { bands, vector, widthMm, heightMm, guides }: PrintPage,
 ): Promise<{ page: PDFPage; layers: PDFRef[] }> {
   const [width, height] = [mmToPt(widthMm), mmToPt(heightMm)];
   const page = pdf.addPage([width, height]);
+  page.setMediaBox(...pageBoxPt(widthMm, heightMm, guides));
   page.setBleedBox(0, 0, width, height);
   page.setTrimBox(0, 0, width, height);
 
