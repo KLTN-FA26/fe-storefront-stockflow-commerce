@@ -5,8 +5,6 @@ import {
   catalogAlternativesDtoSchema,
   catalogGalleryDtoSchema,
   catalogListInputSchema,
-  catalogPageDtoSchema,
-  catalogProductDtoSchema,
   catalogVariantCardPageDtoSchema,
   catalogVariantDetailDtoSchema,
   designableProductPageDtoSchema,
@@ -17,60 +15,17 @@ import type {
   CatalogGallery,
   CatalogListParams,
   CatalogPage,
-  CatalogProduct,
   CatalogVariantCard,
   CatalogVariantDetail,
   DesignableProductDto,
   SearchSuggestion,
 } from "./types";
 
-// BE catalog controllers: /api/v1/catalog/** — the /v1 prefix lives in API_URL. Every one needs a
+// BE catalog controllers: /api/v1/catalog/** — the /v1 prefix lives in API_URL. The storefront reads by variant
+// (kltn-docs 13 chốt lại 2026-12-02); the product reads are gone. Every one needs a
 // signed-in caller (no anonymous catalog since 2026-10-06). Stock and prices: lib/catalog.
 
 const withSignal = (signal?: AbortSignal) => (signal ? { signal } : {});
-
-/** GET /catalog/products — the published catalogue, searched when `q` is given. */
-export async function getCatalogPage(
-  params: CatalogListParams,
-  signal?: AbortSignal,
-): Promise<CatalogPage> {
-  const input = catalogListInputSchema.parse({
-    q: params.q,
-    sort: params.sort,
-    page: Math.max(params.page, 1) - 1, // the BE is 0-based
-    size: params.size,
-  });
-  const { data } = await api.get<unknown>("/catalog/products", {
-    params: input,
-    ...withSignal(signal),
-  });
-  const page = catalogPageDtoSchema.parse(data);
-  return { ...page, page: page.page + 1 };
-}
-
-/** GET /catalog/products/{slug} — an unpublished or unknown slug answers 404 NOT_FOUND. */
-export async function getCatalogProduct(
-  slug: string,
-  signal?: AbortSignal,
-): Promise<CatalogProduct> {
-  const { data } = await api.get<unknown>(
-    `/catalog/products/${encodeURIComponent(slug)}`,
-    withSignal(signal),
-  );
-  return catalogProductDtoSchema.parse(data);
-}
-
-/** GET /catalog/products/{slug}/gallery */
-export async function getCatalogGallery(
-  slug: string,
-  signal?: AbortSignal,
-): Promise<CatalogGallery> {
-  const { data } = await api.get<unknown>(
-    `/catalog/products/${encodeURIComponent(slug)}/gallery`,
-    withSignal(signal),
-  );
-  return catalogGalleryDtoSchema.parse(data);
-}
 
 /* ── The storefront by variant (kltn-docs 13 chốt lại 2026-12-02, BR-19) ── */
 

@@ -39,7 +39,7 @@ afterEach(() => {
 
 it("a design mock that cannot seed answers 500 on design routes; every other mock route works", async () => {
   expect((await api.get("/customers/me")).status).toBe(200);
-  expect((await api.get("/catalog/products")).status).toBe(200);
+  expect((await api.get("/catalog/variants")).status).toBe(200);
   expect((await api.get("/orders/me")).status).toBe(200);
 
   expect(await failure(api.get("/designs"))).toEqual([500, "DESIGN_MOCK_FAILED"]);

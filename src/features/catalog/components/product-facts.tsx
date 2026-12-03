@@ -1,5 +1,5 @@
 import { attributeText } from "../selectors";
-import type { CatalogProduct } from "../types";
+import type { CatalogVariantDetail } from "../types";
 
 /**
  * Brand, category and descriptive attributes of a product (BE #493, ADR-0013). Each part shows only when the BE sends
@@ -8,7 +8,7 @@ import type { CatalogProduct } from "../types";
 export function ProductFacts({
   product,
 }: {
-  product: Pick<CatalogProduct, "brand" | "category" | "attributes">;
+  product: Pick<CatalogVariantDetail, "brand" | "category" | "attributes">;
 }) {
   const facts = [
     ...(product.brand ? [{ label: "Thương hiệu", value: product.brand.name }] : []),
