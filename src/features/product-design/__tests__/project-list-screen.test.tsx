@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { ApiError } from "@/lib/api/error";
-import { DesignListScreen } from "../components/design-list-screen";
-import type { DesignableCatalogue } from "../components/new-design-dialog";
 import { describeDesignError } from "../errors";
 import { DesignCard } from "../components/design-card";
 import { ProjectListScreen } from "../components/project-list-screen";
@@ -54,19 +52,6 @@ describe("ProjectListScreen", () => {
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute(
       "href",
       `/login?next=${encodeURIComponent("/design/projects")}`,
-    );
-  });
-
-  it("switches between the designs and the projects", async () => {
-    render();
-    const nav = screen.getByRole("navigation", { name: "Chuyển mục thiết kế" });
-    expect(within(nav).getByRole("link", { name: "Thiết kế của tôi" })).toHaveAttribute(
-      "href",
-      "/design",
-    );
-    expect(within(nav).getByRole("link", { name: "Dự án" })).toHaveAttribute(
-      "aria-current",
-      "page",
     );
   });
 
@@ -257,37 +242,5 @@ describe("DesignCard project label", () => {
   it("shows no label for a design outside any project", () => {
     renderWithProviders(<DesignCard {...props} design={design({ project: null })} />);
     expect(screen.queryByText(/^Dự án:/)).not.toBeInTheDocument();
-  });
-});
-
-describe("DesignListScreen section switch", () => {
-  const catalogue: DesignableCatalogue = {
-    status: "ready",
-    products: [],
-    stale: false,
-    more: null,
-    onSearch: () => undefined,
-  };
-  const check = () => {
-    const nav = screen.getByRole("navigation", { name: "Chuyển mục thiết kế" });
-    expect(within(nav).getByRole("link", { name: "Dự án" })).toHaveAttribute(
-      "href",
-      "/design/projects",
-    );
-    expect(within(nav).getByRole("link", { name: "Thiết kế của tôi" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-  };
-
-  it("is shown signed in", () => {
-    renderWithProviders(<DesignListScreen catalogue={catalogue} />);
-    check();
-  });
-
-  it("is shown signed out", () => {
-    signOut();
-    renderWithProviders(<DesignListScreen catalogue={catalogue} />);
-    check();
   });
 });

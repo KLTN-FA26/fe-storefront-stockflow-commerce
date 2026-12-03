@@ -7,7 +7,6 @@ import { useSignedIn } from "@/lib/auth/use-signed-in";
 import type { FontRegistry } from "../engine";
 import { isDesignGone } from "../errors";
 import { useProject, useProjectDesigns } from "../queries";
-import { DesignSectionSwitch } from "./design-section-switch";
 import { LauncherSignIn } from "./launcher-states";
 import { type DesignableCatalogue } from "./new-design-dialog";
 import { ProjectBody } from "./project-body";
@@ -21,7 +20,6 @@ type ProjectScreenProps = {
   loadFonts: () => Promise<FontRegistry>;
 };
 
-
 /**
  * `/design/projects/[id]` (spec 2026-11-12 §5): signed-in customers only, like the other design
  * screens (ruling R18).
@@ -31,7 +29,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
   if (signedIn) return <SignedInProject {...props} />;
   return (
     <PageShell>
-      <DesignSectionSwitch current="projects" />
       {signedIn === undefined ? (
         <ProjectSkeleton />
       ) : (
@@ -68,10 +65,5 @@ function SignedInProject({ projectId, catalogue, loadFonts }: ProjectScreenProps
     }
     return <ProjectSkeleton />;
   })();
-  return (
-    <PageShell>
-      <DesignSectionSwitch current="projects" />
-      {body}
-    </PageShell>
-  );
+  return <PageShell>{body}</PageShell>;
 }

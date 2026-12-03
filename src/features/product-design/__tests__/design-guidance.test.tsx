@@ -7,10 +7,8 @@ import { registerMockRoute } from "@/lib/api/mock-adapter";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { getDesign, listDesigns } from "../api";
-import { COLOR_DISCLAIMER } from "../components/color-disclaimer";
 import { DesignCard } from "../components/design-card";
 import { DeleteDesignDialog } from "../components/delete-design-dialog";
-import { DesignListBody } from "../components/design-list-body";
 import { AnsweringQuoteLink, QuoteRequestStatusBadge } from "../components/quote-request-parts";
 import { FailedIssues } from "../components/studio/preflight-panel";
 import { StatusBanner } from "../components/studio/status-banner";
@@ -261,47 +259,5 @@ describe("the approved design's SKU (item 18, BE-2)", () => {
     renderWithProviders(<StatusBanner design={pending} />);
     expect(await screen.findByText(/Đang chờ duyệt — gửi lúc/)).toBeInTheDocument();
     expect(screen.queryByText(/SKU riêng/)).toBeNull();
-  });
-});
-
-describe("the colour note (item 43)", () => {
-  it("shows once above the design list, not on every card", async () => {
-    const approved = await getDesign(MOCK_DESIGN_IDS.approved);
-    const list = {
-      data: {
-        items: [approved, { ...approved, id: "second" }],
-        page: 1,
-        totalPages: 1,
-        totalElements: 2,
-        hasPrevious: false,
-        hasNext: false,
-      },
-      isPending: false,
-      isPaused: false,
-      isFetching: false,
-      isPlaceholderData: false,
-      error: null,
-      refetch: vi.fn(),
-    } as unknown as Parameters<typeof DesignListBody>[0]["list"];
-    renderWithProviders(
-      <DesignListBody
-        list={list}
-        allTab
-        page={1}
-        revision={{
-          revise: vi.fn(),
-          revisingId: undefined,
-          busy: false,
-          error: null,
-          clearError: vi.fn(),
-        }}
-        onDelete={vi.fn()}
-        onClone={vi.fn()}
-        onShowAll={vi.fn()}
-        onFirstPage={vi.fn()}
-        onPageChange={vi.fn()}
-      />,
-    );
-    expect(await screen.findAllByText(COLOR_DISCLAIMER)).toHaveLength(1);
   });
 });

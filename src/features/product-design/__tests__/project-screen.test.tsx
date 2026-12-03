@@ -284,10 +284,13 @@ describe("ProjectScreen", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Tạo bản mới trong dự án" }, WAIT),
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Ly giấy 2 lớp 12oz" }));
-    const sku = await screen.findByRole("radio", { name: "CUP-PAPER-12OZ-WHT" }, WAIT);
-    await waitFor(() => expect(sku).toBeEnabled(), WAIT);
-    await userEvent.click(sku);
+    // The only printable variant is chosen for the customer (R6).
+    const sku = await screen.findByRole(
+      "radio",
+      { name: "Ly giấy 2 lớp 12oz (CUP-PAPER-12OZ-WHT)" },
+      WAIT,
+    );
+    await waitFor(() => expect(sku).toBeChecked(), WAIT);
     const start = screen.getByRole("button", { name: "Bắt đầu" });
     await waitFor(() => expect(start).toBeEnabled(), WAIT);
     await userEvent.click(start);
@@ -375,6 +378,19 @@ describe("ProjectScreen", () => {
     expect(within(await cardOf(n.draft)).getByRole("checkbox")).toBeInTheDocument();
     expect(within(await cardOf(n.pending)).queryByRole("checkbox")).toBeNull();
     expect(within(await cardOf(n.approved)).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("deletes a draft from its card's menu, after a confirmation ('Thiết kế của tôi' is gone)", async () => {
+    const project = await projectWith(draft);
+    const n = await names();
+    show(project.id);
+    await userEvent.click(
+      within(await cardOf(n.draft)).getByRole("button", { name: `Thao tác khác với ${n.draft}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: `Xoá ${n.draft}` }));
+    expect(
+      await screen.findByRole("dialog", { name: "Xoá bản nháp này?" }, WAIT),
+    ).toBeInTheDocument();
   });
 
   it("renames the project in place", async () => {

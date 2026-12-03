@@ -15,7 +15,6 @@ import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { useProjects } from "../queries";
 import { CreateProjectDialog } from "./create-project-dialog";
 import { DesignAreaSkeleton } from "./design-area-skeleton";
-import { DesignSectionSwitch } from "./design-section-switch";
 import { DesignWaitingNotice } from "./design-list-states";
 import { LauncherSignIn } from "./launcher-states";
 import { ProjectCard } from "./project-card";
@@ -37,14 +36,13 @@ const PROJECT_PAGE_SIZE = 12;
 
 const TITLE = "Dự án thiết kế";
 
-/** `/design/projects`: signed-in customers only, like "Thiết kế của tôi" (ruling R18). */
+/** `/design/projects`: signed-in customers only (ruling R18). */
 export function ProjectListScreen() {
   const signedIn = useSignedIn();
   if (signedIn) return <SignedInProjectList />;
   if (signedIn === undefined) return <DesignAreaSkeleton section="projects" />;
   return (
     <PageShell title={TITLE}>
-      <DesignSectionSwitch current="projects" />
       <LauncherSignIn from={STORE_ROUTES.design.projects} />
     </PageShell>
   );
@@ -129,7 +127,6 @@ function SignedInProjectList() {
         </Button>
       }
     >
-      <DesignSectionSwitch current="projects" />
       <Tabs
         value={tab}
         onValueChange={(next) => void setUrl({ tab: toProjectTab(next), page: null })}

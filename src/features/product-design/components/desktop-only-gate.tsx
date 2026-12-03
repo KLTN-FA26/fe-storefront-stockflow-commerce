@@ -104,7 +104,7 @@ function DesktopOnlyNotice({ className }: { className?: string | undefined }) {
               {projectId ? (
                 <Link href={STORE_ROUTES.design.project(projectId)}>Về dự án</Link>
               ) : (
-                <Link href={STORE_ROUTES.design.list}>Thiết kế của tôi</Link>
+                <Link href={STORE_ROUTES.design.projects}>Dự án thiết kế</Link>
               )}
             </Button>
           </div>

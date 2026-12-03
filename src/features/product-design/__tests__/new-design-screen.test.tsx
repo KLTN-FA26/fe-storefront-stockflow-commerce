@@ -229,9 +229,9 @@ describe("NewDesignScreen", () => {
     renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     expect(await screen.findByText("Bạn đã có 50 bản nháp", undefined, WAIT)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Thiết kế của tôi" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Xem dự án thiết kế" })).toHaveAttribute(
       "href",
-      "/design",
+      "/design/projects",
     );
     expect(post).not.toHaveBeenCalled();
     expect(env.replace).not.toHaveBeenCalled();

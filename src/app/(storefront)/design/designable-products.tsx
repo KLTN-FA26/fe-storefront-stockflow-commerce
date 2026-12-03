@@ -2,11 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import {
-  DesignListScreen,
-  type DesignableCatalogue,
-  type DesignableProduct,
-} from "@/features/product-design";
+import type { DesignableCatalogue, DesignableProduct } from "@/features/product-design";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 
 import {
@@ -82,9 +78,4 @@ export function useDesignableCatalogue(): DesignableCatalogue {
           variantsOf: productVariantsOf,
         }
       : { status: "loading", onSearch: setSearch, variantsOf: productVariantsOf };
-}
-
-/** `/design`: the list of designs, with the catalogue behind its "Thiết kế mới" dialog. */
-export function DesignListWithCatalog() {
-  return <DesignListScreen catalogue={useDesignableCatalogue()} />;
 }

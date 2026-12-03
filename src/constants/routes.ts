@@ -47,7 +47,6 @@ export const STORE_ROUTES = {
     search: "/search",
   },
   design: {
-    list: "/design",
     new: "/design/new",
     /** The launcher for a variant, by its storefront slug (kltn-docs 13 chốt lại 2026-12-02). */
     newFor: (variantSlug: string, projectId?: string | null) =>

@@ -26,6 +26,8 @@ export const chatContextDtoSchema = z.object({
   primary: z.boolean().nullish(),
   label: z.string().nullish(),
   status: z.string().nullish(),
+  // A VARIANT's storefront slug: its page /catalog/variants/{slug} (BE fix/chat-variant-context-slug).
+  slug: z.string().min(1).nullish(),
   attachedAt: instant.nullish(),
 });
 

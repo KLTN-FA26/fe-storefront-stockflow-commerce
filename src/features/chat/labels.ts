@@ -142,7 +142,7 @@ export const closedCardMeta = (state: string): StatusMeta | null =>
 /** BE refusals the chat words itself; every other 4xx shows the BE's Vietnamese `message`. */
 export const CHAT_MESSAGE_BY_CODE: Record<string, string> = {
   CHAT_CONTEXT_NOT_FOUND:
-    "Không tìm thấy chứng từ này trong tài khoản của bạn, hoặc chứng từ chưa được gửi cho bạn. Bạn vẫn có thể chat với Sale mà không gắn chứng từ.",
+    "Không tìm thấy nội dung này trong tài khoản của bạn, hoặc nó chưa được gửi cho bạn. Bạn vẫn có thể chat với Sale mà không gắn nội dung nào.",
   CHAT_CONVERSATION_NOT_FOUND: "Không tìm thấy cuộc trò chuyện này trong tài khoản của bạn.",
   CHAT_CONVERSATION_ENDED: "Cuộc trò chuyện đã kết thúc. Hãy mở lại để nhắn tiếp cho Sale.",
   // D2: the cap on open general conversations; the screen lists the open ones from `details.openConversationIds`.

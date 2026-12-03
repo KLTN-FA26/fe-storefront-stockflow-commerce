@@ -7,7 +7,25 @@ import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { DesignListWithCatalog } from "../designable-products";
+import { useState } from "react";
+
+import { NewDesignDialog } from "@/features/product-design/components/new-design-dialog";
+
+import { useDesignableCatalogue } from "../designable-products";
+
+/** The project page's "Thiết kế mới" dialog, fed by the catalogue hook under test. */
+function DesignListWithCatalog() {
+  const catalogue = useDesignableCatalogue();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Thiết kế mới
+      </button>
+      <NewDesignDialog catalogue={catalogue} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -100,17 +118,19 @@ afterEach(() => {
 async function openDialog() {
   await userEvent.click(await screen.findByRole("button", { name: /Thiết kế mới/ }, WAIT));
   const dialog = await screen.findByRole("dialog", { name: "Thiết kế mới" });
-  await within(dialog).findByRole("list", { name: "Sản phẩm in được" }, WAIT);
+  await within(dialog).findByRole("radiogroup", { name: "Sản phẩm in được" }, WAIT);
   return dialog;
 }
-const product = (name: string) => screen.queryByRole("button", { name });
+/** A product's variant tiles are named "<product> (<SKU>)" when the BE sends no variant name. */
+const tile = (title: string) => (name: string) => name.startsWith(`${title} (`);
+const product = (title: string) => screen.queryAllByRole("radio", { name: tile(title) })[0] ?? null;
 
-describe("DesignListWithCatalog", () => {
+describe("useDesignableCatalogue", () => {
   it("reads nothing of the catalogue until 'Thiết kế mới' opens, and stops when it closes", async () => {
     const { get } = await designBackend();
     const requests = fakeCatalogue(get);
     renderWithProviders(<DesignListWithCatalog />);
-    await screen.findByRole("list", { name: "Danh sách thiết kế" }, WAIT);
+    await screen.findByRole("button", { name: "Thiết kế mới" }, WAIT);
     expect(requests).toEqual([]);
 
     const dialog = await openDialog();
@@ -129,21 +149,22 @@ describe("DesignListWithCatalog", () => {
     await openDialog();
 
     expect(
-      await screen.findByRole("button", { name: "Ly giấy 2 lớp 12oz" }, WAIT),
+      await screen
+        .findAllByRole("radio", { name: tile("Ly giấy 2 lớp 12oz") }, WAIT)
+        .then((all) => all[0]),
     ).toBeInTheDocument();
     expect(product("Ly giấy in logo")).toBeInTheDocument();
     expect(get).not.toHaveBeenCalledWith("/catalog/products", expect.anything());
   });
 
-  it("gives the dialog the group's variants", async () => {
+  it("shows the group's variants as tiles", async () => {
     const { get } = await designBackend();
     fakeCatalogue(get);
     renderWithProviders(<DesignListWithCatalog />);
     await openDialog();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Ly giấy 2 lớp 12oz" }, WAIT));
     expect(
-      await screen.findByRole("radio", { name: "CUP-PAPER-12OZ-WHT" }, WAIT),
+      await screen.findByRole("radio", { name: "Ly giấy 2 lớp 12oz (CUP-PAPER-12OZ-WHT)" }, WAIT),
     ).toBeInTheDocument();
   });
 
@@ -156,7 +177,9 @@ describe("DesignListWithCatalog", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Xem thêm" }, WAIT));
 
     expect(
-      await screen.findByRole("button", { name: "Túi giấy kraft quai xoắn" }, WAIT),
+      await screen
+        .findAllByRole("radio", { name: tile("Túi giấy kraft quai xoắn") }, WAIT)
+        .then((all) => all[0]),
     ).toBeInTheDocument();
     expect(requests.map((r) => r.page)).toEqual([0, 1, 2]);
     // Appended: the first page's products are still there; the catalogue has no more.
@@ -176,7 +199,9 @@ describe("DesignListWithCatalog", () => {
     });
 
     expect(
-      await screen.findByRole("button", { name: "Túi giấy kraft quai xoắn" }, WAIT),
+      await screen
+        .findAllByRole("radio", { name: tile("Túi giấy kraft quai xoắn") }, WAIT)
+        .then((all) => all[0]),
     ).toBeInTheDocument();
     await waitFor(() => expect(product("Ly giấy 2 lớp 12oz")).not.toBeInTheDocument(), WAIT);
     // One request for the settled text, none for what was typed on the way to it.
@@ -197,7 +222,9 @@ describe("DesignListWithCatalog", () => {
     await waitFor(() => expect(requests.some((r) => r.q === "ly giấy 2")).toBe(true), WAIT);
     expect(requests.find((r) => r.q === "ly")?.signal?.aborted).toBe(true);
     expect(
-      await screen.findByRole("button", { name: "Ly giấy 2 lớp 12oz" }, WAIT),
+      await screen
+        .findAllByRole("radio", { name: tile("Ly giấy 2 lớp 12oz") }, WAIT)
+        .then((all) => all[0]),
     ).toBeInTheDocument();
   });
 
