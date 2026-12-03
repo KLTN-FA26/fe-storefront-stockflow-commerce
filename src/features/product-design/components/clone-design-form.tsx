@@ -18,7 +18,7 @@ import { templateOf } from "../selectors";
 import type { CloneResult, Design } from "../types";
 import { TargetChoice, TargetsLoading } from "./clone-design-parts";
 import { CloneOutcome } from "./clone-design-outcome";
-import { useCloneTargets, type ProductSkusLoader } from "./clone-design-targets";
+import { useCloneTargets, type ProductVariantsLoader } from "./clone-design-targets";
 import { RetryButton } from "./design-list-states";
 
 type Made = { result: CloneResult; dropped: number };
@@ -26,20 +26,20 @@ type Made = { result: CloneResult; dropped: number };
 /** The body of the dialog: choose a variant, re-fit, copy, then open the studio of the copy. */
 export function CloneForm({
   design,
-  skusOf,
+  variantsOf,
   busy,
   onBusyChange,
   onCancel,
 }: {
   design: Design;
-  skusOf: ProductSkusLoader | undefined;
+  variantsOf: ProductVariantsLoader | undefined;
   busy: boolean;
   onBusyChange: (busy: boolean) => void;
   onCancel: () => void;
 }) {
   const router = useRouter();
   const client = useQueryClient();
-  const loaded = useCloneTargets(design, skusOf);
+  const loaded = useCloneTargets(design, variantsOf);
   const clone = useCloneDesign(design.id);
   const [picked, setPicked] = useState<string | null>(null);
   // The only variant to copy to is chosen for the customer (R6).

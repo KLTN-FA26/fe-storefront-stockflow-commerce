@@ -23,24 +23,24 @@ import {
 } from "./launcher-states";
 
 /**
- * `/design/new?product=&sku=` (spec 2026-11-09 §6.2), checked in order: signed in; (the desktop
- * gate sits in the layout, so a phone never gets here); the variant has a usable print
- * configuration (`isPrintConfigUsable`); fewer than 50 drafts; then create the draft and open its
- * studio.
+ * `/design/new?variant=` (spec 2026-11-09 §6.2; by variant since kltn-docs 13 chốt lại 2026-12-02), checked in order:
+ * signed in; (the desktop gate sits in the layout, so a phone never gets here); the variant has a usable print
+ * configuration (`isPrintConfigUsable`); fewer than 50 drafts; then create the draft and open its studio.
  */
-export function NewDesignScreen({ product, sku }: { product: string; sku: string }) {
+export function NewDesignScreen({ variant }: { variant: string }) {
   const { replace } = useRouter();
   // `?project=` makes the new design join that project (a project page's "Tạo bản mới"); the route
-  // reads only `product` and `sku`, so the screen reads this one itself.
+  // reads only `variant`, so the screen reads this one itself.
   const projectId = useSearchParams()?.get("project")?.trim() || undefined;
   const signedIn = useSignedIn();
-  const key = `${product}+${sku}+${projectId ?? ""}`;
+  const key = `${variant}+${projectId ?? ""}`;
   // "Tạo bản mới" was chosen on the prompt for an untouched draft of this variant (S08-11). A create of this link already
   // under way in this tab (a reload before the redirect) is never second-guessed: the draft it makes is untouched too.
   const [fresh, setFresh] = useState(false);
   const [creating] = useState(() => hasCreateKey(key));
-  const config = usePrintConfig(product, sku, signedIn === true);
+  const config = usePrintConfig(variant, signedIn === true);
   const printable = config.data && isPrintConfigUsable(config.data) ? config.data : null;
+  const sku = printable?.sku ?? "";
   const count = useDraftCount(printable !== null);
   const create = useCreateDesign();
   const resumable = useResumableDraft(
@@ -63,7 +63,8 @@ export function NewDesignScreen({ product, sku }: { product: string; sku: string
   const limit = count.data?.limit;
   const full = count.data !== undefined && count.data.drafts >= count.data.limit;
   const { mutateAsync } = create;
-  const name = printable ? defaultDesignName(printable.product.title, printable.sku) : null;
+  // The variant page's title already names the variant ("Product · variant"): it is the default name as it is.
+  const name = printable ? defaultDesignName(printable.product.title, "") : null;
   // Decided before the create starts: the create itself fills the 50th slot and refreshes the count.
   const ready = name !== null && count.data !== undefined && !full && !undecided;
 
@@ -73,7 +74,7 @@ export function NewDesignScreen({ product, sku }: { product: string; sku: string
       if (!force && attempt.current?.key === key) return;
       // The key outlives a reload (sessionStorage): a reload before the redirect replays this create.
       const idempotencyKey = createKeyFor(key);
-      const promise = mutateAsync({ productSlug: product, sku, name, projectId, idempotencyKey });
+      const promise = mutateAsync({ variantSlug: variant, name, projectId, idempotencyKey });
       attempt.current = { key, promise };
       promise.then(
         (design) => {
@@ -88,21 +89,20 @@ export function NewDesignScreen({ product, sku }: { product: string; sku: string
         },
       );
     },
-    [key, name, mutateAsync, product, sku, projectId, replace],
+    [key, name, mutateAsync, variant, projectId, replace],
   );
 
   useEffect(() => {
     if (ready) start(false);
   }, [ready, start]);
 
-  const productHref = STORE_ROUTES.catalog.detail(product);
+  const productHref = STORE_ROUTES.catalog.detail(variant);
   // Only a read with no answer yet stops the launcher: a failed re-read keeps what it answered.
   const configFailed = config.isError && config.data === undefined;
   const countFailed = count.isError && count.data === undefined;
   const body = (() => {
     if (signedIn === undefined) return <LauncherLoading label="Đang chuẩn bị thiết kế…" />;
-    if (!signedIn)
-      return <LauncherSignIn from={STORE_ROUTES.design.newFor(product, sku, projectId)} />;
+    if (!signedIn) return <LauncherSignIn from={STORE_ROUTES.design.newFor(variant, projectId)} />;
     if (create.isError || (create.isIdle && (configFailed || countFailed))) {
       const retry = create.isError
         ? () => start(true)
@@ -121,7 +121,7 @@ export function NewDesignScreen({ product, sku }: { product: string; sku: string
           {...(refused || hopeless ? {} : { onRetry: retry })}
           retrying={create.isPending || config.isFetching || count.isFetching}
           backHref={refused ? STORE_ROUTES.design.project(projectId) : productHref}
-          {...(refused ? { backLabel: "Về dự án" } : { chatProductSlug: product })}
+          {...(refused ? { backLabel: "Về dự án" } : { chatVariantSlug: variant })}
         />
       );
     }
@@ -131,7 +131,7 @@ export function NewDesignScreen({ product, sku }: { product: string; sku: string
         <LauncherNoPrintConfig
           backHref={productHref}
           unavailable={config.data !== null}
-          productSlug={product}
+          variantSlug={variant}
         />
       );
     }

@@ -37,7 +37,11 @@
  * must apply the same rules, so it reuses them rather than keep a copy that could drift.
  */
 
-import { customizationOf, designTemplateOf } from "./design-be-contract";
+import {
+  designableProductsOf,
+  designTemplateOf,
+  variantCustomizationOf,
+} from "./design-be-contract";
 import {
   fail,
   notFound,
@@ -182,12 +186,14 @@ export async function createDesignMockStore(deps: DesignMockDeps) {
       );
     },
 
-    /**
-     * GET /catalog/products/{slug}/customization — the BE's read of a product's templates, over the
-     * same fixtures (`design-be-contract.ts`), as far as starting a design needs it.
-     */
-    async customization(slug: string, skuHint?: string): Promise<MockResult> {
-      return stamped(customizationOf(slug, ctx.configFor, skuHint));
+    /** GET /catalog/variants/{slug}/customization — a variant's templates, over the fixtures (BE shape). */
+    async customization(variantSlug: string): Promise<MockResult> {
+      return stamped(variantCustomizationOf(variantSlug, ctx.configFor));
+    },
+
+    /** GET /catalog/designable-products — the "new design" chooser's groups (BE shape). */
+    async designable(query: Record<string, unknown>): Promise<MockResult> {
+      return stamped(designableProductsOf(query, ctx.configFor));
     },
 
     /** GET /designs/{id}/template — the template the design is drawn on, in the BE's shape. */

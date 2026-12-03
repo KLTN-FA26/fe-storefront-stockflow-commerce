@@ -26,7 +26,8 @@ export const designDto = (overrides: Record<string, unknown> = {}) => ({
   id: ids.design,
   name: "Ly giấy logo quán",
   status: "DRAFT",
-  product: { slug: "ly-giay-2-lop-12oz", title: "Ly giấy 2 lớp 12oz" },
+  // The variant's storefront page (kltn-docs 13 chốt lại 2026-12-02).
+  product: { slug: "cup-paper-12oz-wht", title: "Ly giấy 2 lớp 12oz" },
   variant: { sku: "CUP-PAPER-12OZ-WHT", label: "CUP-PAPER-12OZ-WHT" },
   version: 3,
   projectId: null,
@@ -51,6 +52,7 @@ export const designDraftDto = (overrides: Record<string, unknown> = {}) => ({
   status: "DRAFT",
   version: 3,
   productSlug: "ly-giay-2-lop-12oz",
+  variantSlug: "cup-paper-12oz-wht",
   productName: "Ly giấy 2 lớp 12oz",
   sku: "CUP-PAPER-12OZ-WHT",
   variantName: "Trắng 12oz",
@@ -177,7 +179,7 @@ export const documentRecordDto = (overrides: Record<string, unknown> = {}) => ({
 
 export const printConfigDto = (overrides: Record<string, unknown> = {}) => ({
   sku: cup12oz.sku,
-  product: { slug: "ly-giay-2-lop-12oz", title: "Ly giấy 2 lớp 12oz", status: "PUBLISHED" },
+  product: { slug: "cup-paper-12oz-wht", title: "Ly giấy 2 lớp 12oz", status: "PUBLISHED" },
   variantStatus: "ACTIVE",
   hasCartonSpec: true,
   template: cup12oz,
@@ -194,11 +196,13 @@ export const templateDto = (overrides: Record<string, unknown> = {}) => {
   return { ...rest, templateId: ids.snapshot, ...overrides };
 };
 
-/** `GET /catalog/products/{slug}/customization`: its templates carry `hasCartonSpec`. */
+/** `GET /catalog/variants/{slug}/customization`: its templates carry `hasCartonSpec`; the page's title beside. */
 export const customizationDto = (
   templates: unknown[] = [templateDto({ hasCartonSpec: true })],
+  productTitle?: string,
 ) => ({
   productId: ids.project,
   kind: "CUSTOMIZABLE",
   templates,
+  ...(productTitle ? { productTitle } : {}),
 });

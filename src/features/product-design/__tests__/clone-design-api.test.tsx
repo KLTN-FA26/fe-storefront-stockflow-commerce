@@ -133,11 +133,7 @@ describe("clone through the mock", () => {
   });
 
   it("is refused with DESIGN_CLONE_TARGET_INVALID for a variant of another product", async () => {
-    const source = await createDesign({
-      productSlug: "ly-giay-2-lop-8oz",
-      sku: "CUP-PAPER-8OZ-WHT",
-      name: "Ly",
-    });
+    const source = await createDesign({ variantSlug: "cup-paper-8oz-wht", name: "Ly" });
     // The 12 oz cup is another product, not another size of this one.
     await expect(
       cloneDesign(
@@ -202,7 +198,12 @@ describe("the card and the list: Nhân bản sang quy cách khác", () => {
       stale: false,
       more: null,
       onSearch: () => undefined,
-      skusOf: async () => ["CUP-PAPER-8OZ-WHT", "CUP-PAPER-8OZ-KRAFT"],
+      variantsOf: async () =>
+        ["CUP-PAPER-8OZ-WHT", "CUP-PAPER-8OZ-KRAFT"].map((sku) => ({
+          slug: sku.toLowerCase(),
+          sku,
+          name: null,
+        })),
     };
     renderWithProviders(<DesignListScreen catalogue={catalogue} />);
 

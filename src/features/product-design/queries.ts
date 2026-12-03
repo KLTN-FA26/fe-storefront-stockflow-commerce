@@ -8,7 +8,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { isDesignMockMode } from "@/lib/api/design-mock-flag";
 import { ApiError } from "@/lib/api/error";
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
@@ -28,7 +27,7 @@ import {
   listDesigns,
   printConfigOfSku,
   readProductCustomization,
-  readProductId,
+  readVariantId,
 } from "./api";
 import type { Design, DesignListParams, DownloadLink, PrintConfig } from "./types";
 
@@ -64,21 +63,21 @@ export const designKeys = {
   /** The latest submission's files, or the approved snapshot's: two reads, two entries. */
   fileList: (id: string, approved: boolean) =>
     [...designKeys.files(id), approved ? "approved" : "latest"] as const,
-  /** The SKUs of a product's variants, read for "Nhân bản sang quy cách khác". */
-  variantSkus: (productSlug: string) => [...designKeys.all, "variant-skus", productSlug] as const,
-  /** A product's id by its slug, for the Sales chat about it. */
-  productId: (productSlug: string) => [...designKeys.all, "product-id", productSlug] as const,
+  /** The variants a product's designs can be copied to, read for "Nhân bản sang quy cách khác". */
+  cloneVariants: (productId: string) => [...designKeys.all, "clone-variants", productId] as const,
+  /** A variant's id by its storefront slug, for the Sales chat about it. */
+  variantId: (variantSlug: string) => [...designKeys.all, "variant-id", variantSlug] as const,
   downloadLink: (designId: string, assetId: string) =>
     [...designKeys.all, "download-link", designId, assetId] as const,
 };
 
 export const printConfigKeys = {
   all: ["print-configs"] as const,
-  /** A variant's, from the product's customization (launcher, new design). */
-  detail: (productSlug: string, sku: string) => [...printConfigKeys.all, productSlug, sku] as const,
-  /** A product's customization and title, shared by its variants' (`hint`: the mock's SKU, else null). */
-  customization: (productSlug: string, hint: string | null) =>
-    [...printConfigKeys.all, "customization", productSlug, hint] as const,
+  /** A variant's, from its customization (launcher, new design), by its storefront slug. */
+  detail: (variantSlug: string) => [...printConfigKeys.all, variantSlug] as const,
+  /** A variant's customization and title. */
+  customization: (variantSlug: string) =>
+    [...printConfigKeys.all, "customization", variantSlug] as const,
   /** A design's, from its own template (studio, export). */
   design: (designId: string) => [...printConfigKeys.all, "design", designId] as const,
 };
@@ -286,30 +285,25 @@ function noneWhenNotFound(error: unknown): null {
   throw error;
 }
 
-/**
- * The query of a product's customization and title, which every variant's print configuration is
- * made from: one read for all of a product's SKUs (Data M-7). In design mock mode only, the SKU is
- * part of the key: the mock uses it as a hint for a product it does not know.
- */
-export function productCustomizationQuery(productSlug: string, sku: string) {
-  const hint = isDesignMockMode() ? sku : null;
+/** The query of a variant's customization and title, which its print configuration is made from. */
+export function productCustomizationQuery(variantSlug: string) {
   return queryOptions({
-    queryKey: printConfigKeys.customization(productSlug, hint),
-    queryFn: ({ signal }) => readProductCustomization(productSlug, sku, signal),
+    queryKey: printConfigKeys.customization(variantSlug),
+    queryFn: ({ signal }) => readProductCustomization(variantSlug, signal),
     retry: retryTransient,
     ...QUERY_TIMES.detail,
   });
 }
 
-/** The query of a variant's print configuration: `null` when it has none (a 404). */
-export function printConfigQuery(productSlug: string, sku: string) {
+/** The query of a variant's print configuration: `null` when it has none (a 404, or no template listed). */
+export function printConfigQuery(variantSlug: string) {
   return queryOptions({
-    queryKey: printConfigKeys.detail(productSlug, sku),
+    queryKey: printConfigKeys.detail(variantSlug),
     queryFn: ({ client }): Promise<PrintConfig | null> =>
       client
         // One attempt here: this query's own retry covers a transient failure.
-        .fetchQuery({ ...productCustomizationQuery(productSlug, sku), retry: false })
-        .then((read) => printConfigOfSku(read, sku))
+        .fetchQuery({ ...productCustomizationQuery(variantSlug), retry: false })
+        .then((read) => printConfigOfSku(read))
         .catch(noneWhenNotFound),
     retry: retryTransient,
     ...QUERY_TIMES.detail,
@@ -336,13 +330,14 @@ export function useDesignPrintConfig(design: Design | undefined) {
 }
 
 /**
- * The id of a product by its slug, so a "Chat với Sale" can carry it as context (chat kind PRODUCT). Undefined while it
- * loads or when it cannot be read: the link then opens the chat without a context instead of failing.
+ * The id of a variant by its storefront slug, so a "Chat với Sale" can carry it as context (chat kind VARIANT).
+ * Undefined while it loads or when it cannot be read: the link then opens the chat without a context instead of
+ * failing.
  */
-export function useProductId(productSlug: string, enabled = true) {
+export function useVariantId(variantSlug: string, enabled = true) {
   return useQuery({
-    queryKey: designKeys.productId(productSlug),
-    queryFn: ({ signal }) => readProductId(productSlug, signal),
+    queryKey: designKeys.variantId(variantSlug),
+    queryFn: ({ signal }) => readVariantId(variantSlug, signal),
     enabled,
     retry: retryTransient,
     ...QUERY_TIMES.detail,
@@ -350,13 +345,13 @@ export function useProductId(productSlug: string, enabled = true) {
 }
 
 /** The variant's print configuration, or `null` when it has none (catalog BR-14: no "Thiết kế"). */
-export function usePrintConfig(productSlug: string, sku: string, enabled: boolean) {
-  return useQuery({ ...printConfigQuery(productSlug, sku), enabled });
+export function usePrintConfig(variantSlug: string, enabled: boolean) {
+  return useQuery({ ...printConfigQuery(variantSlug), enabled });
 }
 
-/** The print configurations of a product's variants, one query each, in the order of `skus`. */
-export function usePrintConfigs(productSlug: string, skus: readonly string[]) {
-  return useQueries({ queries: skus.map((sku) => printConfigQuery(productSlug, sku)) });
+/** The print configurations of several variants, one query each, in the order of `slugs`. */
+export function usePrintConfigs(variantSlugs: readonly string[]) {
+  return useQueries({ queries: variantSlugs.map((slug) => printConfigQuery(slug)) });
 }
 
 /** A link is replaced this long before it expires, so an image never starts loading on a dead one. */

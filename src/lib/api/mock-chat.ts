@@ -88,6 +88,7 @@ function owns(kind: string, id: string): boolean {
     case "DESIGN":
     case "DESIGN_PROJECT":
     case "PRODUCT":
+    case "VARIANT":
     case "CUSTOMER_SKU":
       return true;
     default:

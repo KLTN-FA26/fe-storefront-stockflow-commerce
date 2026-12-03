@@ -161,6 +161,7 @@ export const QUOTE_FEEDBACK_MAX = 2000;
 /** The documents a customer may open a conversation about (BE ContextKind, the customer's subset). */
 export const CHAT_CONTEXT_KINDS = [
   "PRODUCT",
+  "VARIANT", // the storefront's variant page (kltn-docs 16, chốt 2026-12-02)
   "CUSTOMER_SKU",
   "DESIGN",
   "DESIGN_PROJECT",

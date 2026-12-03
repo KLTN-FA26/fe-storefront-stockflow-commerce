@@ -43,6 +43,14 @@ export function fakeBackend(deps: {
       if (url === "/catalog/products/availability") return settle(catalog.availability(params.sku));
       if (url === "/catalog/products") return settle(catalog.list(params));
       if (url === "/catalog/search/suggestions") return settle(catalog.suggestions(params));
+      if (url === "/catalog/variants") return settle(catalog.variantList(params));
+      const variant = /^\/catalog\/variants\/([^/]+)(?:\/(gallery|alternatives))?$/.exec(url);
+      if (variant) {
+        const slug = decodeURIComponent(variant[1]!);
+        if (variant[2] === "gallery") return settle(catalog.variantGallery(slug));
+        if (variant[2] === "alternatives") return settle(catalog.alternatives(slug));
+        return settle(catalog.variantDetail(slug));
+      }
       const gallery = /^\/catalog\/products\/([^/]+)\/gallery$/.exec(url);
       if (gallery) return settle(catalog.gallery(decodeURIComponent(gallery[1]!)));
       const detail = /^\/catalog\/products\/([^/]+)$/.exec(url);

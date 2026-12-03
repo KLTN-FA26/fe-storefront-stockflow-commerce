@@ -5,24 +5,25 @@ import { useQuery } from "@tanstack/react-query";
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
 
-import { designKeys, useDesignDocument, usePrintConfig, usePrintConfigs } from "../queries";
+import { designKeys, useDesignDocument, useDesignPrintConfig, usePrintConfigs } from "../queries";
 import { isPrintConfigUsable } from "../selectors";
 import type { Design, DesignDocumentRecord, PrintConfig } from "../types";
+import type { DesignableVariant } from "./new-design-dialog-products";
 
 /**
- * The SKUs of a product's variants, read on demand by the page that knows the catalogue, each with its name when the
- * catalogue gives one (a bare SKU string is read as a variant without a name).
+ * The variants of a product a design can be copied to, read on demand by the page that knows the catalogue: the
+ * product's group of `GET /catalog/designable-products` (kltn-docs 12 §4.7, Q11).
  */
-export type ProductSkusLoader = (
-  productSlug: string,
+export type ProductVariantsLoader = (
+  productId: string,
   signal?: AbortSignal,
-) => Promise<readonly (string | { sku: string; name?: string | null | undefined })[]>;
+) => Promise<readonly DesignableVariant[]>;
 
 /** A variant a design can be copied to: another one of its product that takes designs. */
 export type CloneTarget = { sku: string; name: string | null; config: PrintConfig };
 
 export type CloneTargets =
-  /** No catalogue to ask for the variants, or the design's own variant has no print configuration. */
+  /** No catalogue to ask for the variants, or the design's own template cannot be read. */
   | { status: "unavailable" }
   | { status: "loading" }
   | { status: "error"; error: unknown; retry: () => void; retrying: boolean }
@@ -34,39 +35,32 @@ export type CloneTargets =
     };
 
 /**
- * What "Nhân bản sang quy cách khác" needs about a design (spec 2026-11-12 §7): the other variants of
- * its product (from the catalogue, through `skusOf`), the ones whose print configuration is usable,
- * and the design's own template and document to re-fit. Read while the dialog is open.
+ * What "Nhân bản sang quy cách khác" needs about a design (spec 2026-11-12 §7): the other variants of its product a
+ * design may start on (the BE lists only those), each one's print configuration to re-fit to, and the design's own
+ * template and document. The design's own variant may have left the storefront: it is re-fitted from its own template,
+ * so it can still be copied (12 §4.7). Read while the dialog is open.
  */
 export function useCloneTargets(
   design: Design,
-  skusOf: ProductSkusLoader | undefined,
+  variantsOf: ProductVariantsLoader | undefined,
 ): CloneTargets {
-  const productSlug = design.product.slug;
-  const slug = productSlug ?? "";
-  const skus = useQuery({
-    queryKey: designKeys.variantSkus(slug),
-    queryFn: async ({ signal }) =>
-      (await skusOf!(slug, signal)).map((entry) =>
-        typeof entry === "string"
-          ? { sku: entry, name: null }
-          : { sku: entry.sku, name: entry.name?.trim() || null },
-      ),
-    enabled: skusOf !== undefined && productSlug !== null,
+  const productId = design.product.id ?? null;
+  const variants = useQuery({
+    queryKey: designKeys.cloneVariants(productId ?? ""),
+    queryFn: ({ signal }) => variantsOf!(productId!, signal),
+    enabled: variantsOf !== undefined && productId !== null,
     retry: retryTransient,
     ...QUERY_TIMES.detail,
   });
-  const others = (skus.data ?? []).filter((entry) => entry.sku !== design.variant.sku);
-  const configs = usePrintConfigs(
-    slug,
-    others.map((entry) => entry.sku),
-  );
-  const own = usePrintConfig(slug, design.variant.sku, productSlug !== null);
+  const others = (variants.data ?? []).filter((entry) => entry.sku !== design.variant.sku);
+  // shortcut: one customization read per other variant (a product has a handful); read only the chosen one if it grows.
+  const configs = usePrintConfigs(others.map((entry) => entry.slug));
+  const own = useDesignPrintConfig(design);
   const record = useDesignDocument(design.id, true);
 
-  // A product that is gone has no catalogue to list other sizes from.
-  if (skusOf === undefined || productSlug === null) return { status: "unavailable" };
-  const failing = [skus, ...configs, own, record].filter((query) => query.isError);
+  // A product that is gone has no variants to copy to.
+  if (variantsOf === undefined || productId === null) return { status: "unavailable" };
+  const failing = [variants, ...configs, own, record].filter((query) => query.isError);
   if (failing.length > 0) {
     return {
       status: "error",
@@ -75,7 +69,7 @@ export function useCloneTargets(
       retrying: failing.some((query) => query.isFetching),
     };
   }
-  if (skus.isPending || own.isPending || record.isPending || configs.some((q) => q.isPending)) {
+  if (variants.isPending || own.isPending || record.isPending || configs.some((q) => q.isPending)) {
     return { status: "loading" };
   }
   // A variant without a usable print configuration cannot be picked, so it is not offered.
@@ -83,7 +77,7 @@ export function useCloneTargets(
     const config = configs[i]!.data;
     return config && isPrintConfigUsable(config) ? [{ sku, name, config }] : [];
   });
-  // The design's own variant lost its print configuration: nothing to re-fit from.
+  // The design's own template cannot be read: nothing to re-fit from.
   if (!own.data) return { status: "unavailable" };
   return { status: "ready", targets, source: { config: own.data, record: record.data! } };
 }

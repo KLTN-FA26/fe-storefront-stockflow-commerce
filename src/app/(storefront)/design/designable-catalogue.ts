@@ -1,14 +1,15 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
-import { catalogKeys, type CatalogCard } from "@/features/catalog";
-import { getCatalogPage, getCatalogProduct } from "@/features/catalog/api";
-import { CATALOG_QUERY_MAX } from "@/features/catalog/schemas";
+import { catalogKeys } from "@/features/catalog";
+import { getDesignableProducts } from "@/features/catalog/api";
+import { CATALOG_QUERY_MAX, DESIGNABLE_PAGE_SIZE_MAX } from "@/features/catalog/schemas";
+import type { DesignableProductDto } from "@/features/catalog/types";
 import type { DesignableProduct } from "@/features/product-design";
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
 
-/** Products read per page of the catalogue; "Xem thêm" reads the next. */
-export const DESIGNABLE_PAGE_SIZE = 50;
+/** Products read per page; "Xem thêm" reads the next (the BE's most). */
+export const DESIGNABLE_PAGE_SIZE = DESIGNABLE_PAGE_SIZE_MAX;
 
 /**
  * The dialog's search text as the catalogue takes it: trimmed and cut to the BE's 100 code points
@@ -17,49 +18,38 @@ export const DESIGNABLE_PAGE_SIZE = 50;
 export const designableSearchText = (raw: string) =>
   [...raw.trim()].slice(0, CATALOG_QUERY_MAX).join("");
 
+/** A group of the BE as the dialog shows it: the product and its variants a design may start on. */
+export const toDesignable = (group: DesignableProductDto): DesignableProduct => ({
+  productId: group.productId,
+  title: group.productName,
+  image: group.imageUrl ?? null,
+  variants: group.variants.map(({ slug, sku, name }) => ({
+    slug,
+    sku,
+    name: name?.trim() || null,
+  })),
+});
+
 /**
- * The SKUs of a product's variants with their names, for "Nhân bản sang quy cách khác" (the catalogue's product
- * detail).
+ * The variants of one product a design can be copied to, for "Nhân bản sang quy cách khác": that product's group
+ * (kltn-docs 12 §4.7). None when the product is no longer on the storefront.
  */
-export async function productSkusOf(
-  productSlug: string,
-  signal?: AbortSignal,
-): Promise<{ sku: string; name?: string | null | undefined }[]> {
-  const product = await getCatalogProduct(productSlug, signal);
-  return product.variants.map(({ sku, name }) => ({ sku, name }));
+export async function productVariantsOf(productId: string, signal?: AbortSignal) {
+  const page = await getDesignableProducts({ productId, page: 1, size: 1 }, signal);
+  return page.items.flatMap((group) => toDesignable(group).variants);
 }
 
-/** The customizable products of a page with their SKUs: what "Thiết kế mới" can start a design on. */
-export const designableOf = (cards: readonly CatalogCard[]): DesignableProduct[] =>
-  cards
-    // A kind the catalogue does not send reads as customizable: the print config decides later.
-    .filter((card) => card.kind === undefined || card.kind === "CUSTOMIZABLE")
-    .flatMap((card) =>
-      card.skus && card.skus.length > 0
-        ? [
-            {
-              slug: card.slug,
-              title: card.title,
-              skus: card.skus.map(({ sku }) => sku),
-              skuNames: Object.fromEntries(
-                card.skus.flatMap(({ sku, name }) => (name?.trim() ? [[sku, name.trim()]] : [])),
-              ),
-              image: card.primaryImageUrl ?? null,
-            },
-          ]
-        : [],
-    );
-
 /**
- * The catalogue page after page for "Thiết kế mới" (`fetchNextPage` reads the next), searched by
- * `q`. A new `q` is a new query: the read of the previous text is called off through its signal.
- * A refetch reads every loaded page again, so coming back to the tab does not trigger one.
+ * The designable products page after page for "Thiết kế mới" (`fetchNextPage` reads the next), searched by `q`. A new
+ * `q` is a new query: the read of the previous text is called off through its signal. A refetch reads every loaded
+ * page again, so coming back to the tab does not trigger one.
  */
 export function useDesignableCataloguePages(q: string, enabled: boolean) {
   const params = { q, size: DESIGNABLE_PAGE_SIZE };
   return useInfiniteQuery({
-    queryKey: [...catalogKeys.lists(), "designable", params] as const,
-    queryFn: ({ pageParam, signal }) => getCatalogPage({ ...params, page: pageParam }, signal),
+    queryKey: [...catalogKeys.all, "designable", params] as const,
+    queryFn: ({ pageParam, signal }) =>
+      getDesignableProducts({ ...params, page: pageParam }, signal),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
     enabled,

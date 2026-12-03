@@ -65,6 +65,7 @@ export const waitingOnText = (waitingOn: string | null | undefined): string | nu
 
 const CONTEXT_KIND: Record<string, string> = {
   PRODUCT: "Sản phẩm",
+  VARIANT: "Sản phẩm",
   CUSTOMER_SKU: "SKU riêng",
   DESIGN: "Bản thiết kế",
   DESIGN_PROJECT: "Dự án thiết kế",

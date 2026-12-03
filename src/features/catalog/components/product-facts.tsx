@@ -5,7 +5,11 @@ import type { CatalogProduct } from "../types";
  * Brand, category and descriptive attributes of a product (BE #493, ADR-0013). Each part shows only when the BE sends
  * it; nothing at all for an older BE. The category is text: the storefront has no category page to link to yet.
  */
-export function ProductFacts({ product }: { product: CatalogProduct }) {
+export function ProductFacts({
+  product,
+}: {
+  product: Pick<CatalogProduct, "brand" | "category" | "attributes">;
+}) {
   const facts = [
     ...(product.brand ? [{ label: "Thương hiệu", value: product.brand.name }] : []),
     ...(product.category ? [{ label: "Danh mục", value: product.category.name }] : []),

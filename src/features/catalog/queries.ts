@@ -4,7 +4,16 @@ import { hasErrorCode } from "@/lib/api/describe-error";
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
 
-import { getCatalogGallery, getCatalogPage, getCatalogProduct, getSearchSuggestions } from "./api";
+import {
+  getCatalogAlternatives,
+  getCatalogGallery,
+  getCatalogPage,
+  getCatalogProduct,
+  getCatalogVariant,
+  getCatalogVariantGallery,
+  getCatalogVariants,
+  getSearchSuggestions,
+} from "./api";
 import { suggestionQueryOf } from "./schemas";
 import type { CatalogCard, CatalogListParams } from "./types";
 
@@ -16,6 +25,11 @@ export const catalogKeys = {
   product: (slug: string) => [...catalogKeys.products(), slug] as const,
   gallery: (slug: string) => [...catalogKeys.all, "gallery", slug] as const,
   suggestions: (q: string) => [...catalogKeys.all, "suggestions", q] as const,
+  variantLists: () => [...catalogKeys.all, "variant-list"] as const,
+  variantList: (params: CatalogListParams) => [...catalogKeys.variantLists(), params] as const,
+  variant: (slug: string) => [...catalogKeys.all, "variant", slug] as const,
+  variantGallery: (slug: string) => [...catalogKeys.all, "variant-gallery", slug] as const,
+  alternatives: (slug: string) => [...catalogKeys.all, "alternatives", slug] as const,
 };
 
 export const CATALOG_PAGE_SIZE = 12;
@@ -28,6 +42,47 @@ export function useCatalogPage(params: CatalogListParams, enabled = true) {
     placeholderData: keepPreviousData, // no flash between pages
     retry: retryTransient,
     ...QUERY_TIMES.list,
+  });
+}
+
+export function useCatalogVariants(params: CatalogListParams, enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.variantList(params),
+    queryFn: ({ signal }) => getCatalogVariants(params, signal),
+    enabled,
+    placeholderData: keepPreviousData, // no flash between pages
+    retry: retryTransient,
+    ...QUERY_TIMES.list,
+  });
+}
+
+export function useCatalogVariant(slug: string, enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.variant(slug),
+    queryFn: ({ signal }) => getCatalogVariant(slug, signal),
+    enabled,
+    retry: retryTransient,
+    ...QUERY_TIMES.detail,
+  });
+}
+
+export function useCatalogVariantGallery(slug: string, enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.variantGallery(slug),
+    queryFn: ({ signal }) => getCatalogVariantGallery(slug, signal),
+    enabled,
+    retry: retryTransient,
+    ...QUERY_TIMES.detail,
+  });
+}
+
+export function useCatalogAlternatives(slug: string, enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.alternatives(slug),
+    queryFn: ({ signal }) => getCatalogAlternatives(slug, signal),
+    enabled,
+    retry: retryTransient,
+    ...QUERY_TIMES.detail,
   });
 }
 

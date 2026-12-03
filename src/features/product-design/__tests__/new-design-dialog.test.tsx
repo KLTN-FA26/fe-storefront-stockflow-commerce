@@ -4,10 +4,6 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/error";
-import {
-  MOCK_BLOCKED_SKU,
-  MOCK_SKU_WITHOUT_PRINT_CONFIG,
-} from "@/lib/api/mock-fixtures/design-print-configs";
 import { renderWithProviders } from "@/test/render";
 
 import {
@@ -26,26 +22,28 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-// The mock adapter adds latency per request, and a product's variants are each checked.
 const WAIT = { timeout: 4000 };
 
-const products = [
-  { slug: "ly-giay-2-lop-12oz", title: "Ly giấy 2 lớp 12oz", skus: ["CUP-PAPER-12OZ-WHT"] },
+/** A variant as the BE lists it: one a design may start on (on the storefront, with a template - Q11). */
+const v = (sku: string) => ({ slug: sku.toLowerCase(), sku, name: null });
+
+const products: DesignableProduct[] = [
+  { productId: "p-cup", title: "Ly giấy 2 lớp 12oz", variants: [v("CUP-PAPER-12OZ-WHT")] },
   {
-    slug: "tui-giay-kraft",
+    productId: "p-bag",
     title: "Túi giấy kraft quai xoắn",
-    skus: ["BAG-KRAFT-M", MOCK_SKU_WITHOUT_PRINT_CONFIG],
+    variants: [v("BAG-KRAFT-M"), v("BAG-KRAFT-S")],
   },
-  { slug: "ly-giay-kraft-16oz", title: "Ly giấy kraft 16oz", skus: [MOCK_BLOCKED_SKU] },
+  { productId: "p-pet", title: "Ly nhựa PET 500ml", variants: [v("CUP-PET-500ML")] },
 ];
 
 /** From eight printable products on, the dialog offers the search box; fewer are all in view. */
 const longList: DesignableProduct[] = [
   ...products,
   ...Array.from({ length: 5 }, (_, i) => ({
-    slug: `hop-giay-${i + 1}`,
+    productId: `p-box-${i + 1}`,
     title: `Hộp giấy mẫu ${i + 1}`,
-    skus: [`BOX-${i + 1}`],
+    variants: [v(`BOX-${i + 1}`)],
   })),
 ];
 
@@ -83,7 +81,7 @@ const pickProduct = (name: string) => userEvent.click(screen.getByRole("button",
 const variant = (sku: string) => screen.getByRole("radio", { name: sku });
 
 describe("NewDesignDialog", () => {
-  it("asks for a product, then a variant by SKU, and starts on a variant that takes designs", async () => {
+  it("asks for a product, then a variant by SKU, and starts on that variant's page", async () => {
     open();
     const start = screen.getByRole("button", { name: "Bắt đầu" });
     expect(start).toBeDisabled();
@@ -94,7 +92,7 @@ describe("NewDesignDialog", () => {
     await waitFor(() => expect(start).toBeEnabled());
 
     await userEvent.click(start);
-    expect(env.push).toHaveBeenCalledWith("/design/new?product=tui-giay-kraft&sku=BAG-KRAFT-M");
+    expect(env.push).toHaveBeenCalledWith("/design/new?variant=bag-kraft-m");
   });
 
   it("carries the project id to the launcher when the dialog is opened from a project", async () => {
@@ -107,46 +105,7 @@ describe("NewDesignDialog", () => {
     const start = screen.getByRole("button", { name: "Bắt đầu" });
     await waitFor(() => expect(start).toBeEnabled());
     await userEvent.click(start);
-    expect(env.push).toHaveBeenCalledWith(
-      "/design/new?product=tui-giay-kraft&sku=BAG-KRAFT-M&project=p-1",
-    );
-  });
-
-  it("disables a variant without a print configuration, and says why (spec §6.3)", async () => {
-    open();
-    await pickProduct("Túi giấy kraft quai xoắn");
-
-    await waitFor(() => expect(variant("BAG-KRAFT-M")).toBeEnabled(), WAIT);
-    expect(variant(MOCK_SKU_WITHOUT_PRINT_CONFIG)).toBeDisabled();
-    expect(variant(MOCK_SKU_WITHOUT_PRINT_CONFIG)).toHaveAccessibleDescription(
-      "Chưa nhận thiết kế",
-    );
-    expect(screen.getByRole("button", { name: "Bắt đầu" })).toBeDisabled();
-  });
-
-  it("disables a variant that takes designs no more: the BE does not list it, so it reads as without a print configuration (F-22)", async () => {
-    open();
-    await pickProduct("Ly giấy kraft 16oz");
-
-    await waitFor(
-      () => expect(variant(MOCK_BLOCKED_SKU)).toHaveAccessibleDescription("Chưa nhận thiết kế"),
-      WAIT,
-    );
-    expect(variant(MOCK_BLOCKED_SKU)).toBeDisabled();
-  });
-
-  it("says a variant whose check failed, and checks it again on Thử lại", async () => {
-    const { get } = await designBackend();
-    // A refusal is not retried by itself (a 5xx would be): the customer's Thử lại reads it again.
-    get.mockRejectedValueOnce(new ApiError(403, "FORBIDDEN", "x"));
-    open();
-    await pickProduct("Ly giấy 2 lớp 12oz");
-
-    expect(await screen.findByText("Chưa kiểm tra được", undefined, WAIT)).toBeInTheDocument();
-    expect(variant("CUP-PAPER-12OZ-WHT")).toBeDisabled();
-
-    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    await waitFor(() => expect(variant("CUP-PAPER-12OZ-WHT")).toBeEnabled(), WAIT);
+    expect(env.push).toHaveBeenCalledWith("/design/new?variant=bag-kraft-m&project=p-1");
   });
 
   it("asks the catalogue for what the customer types once typing stops, and lists its answer", async () => {
@@ -201,28 +160,20 @@ describe("NewDesignDialog", () => {
     expect(await screen.findByText("Chọn quy cách để tiếp tục")).toBeInTheDocument();
   });
 
-  it("puts the missing step under the Bắt đầu button, and says nothing while the variants are being checked", async () => {
+  it("puts the missing step under the Bắt đầu button, and asks nothing of the BE per variant", async () => {
+    const { get } = await designBackend();
     open();
     const start = screen.getByRole("button", { name: "Bắt đầu" });
     const hint = screen.getByText("Chọn sản phẩm và quy cách để tiếp tục");
     expect(start.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await pickProduct("Túi giấy kraft quai xoắn");
-    // The checks of its two variants run first: no "Chọn quy cách" yet.
-    expect(screen.queryByText("Chọn quy cách để tiếp tục")).not.toBeInTheDocument();
-    expect(
-      await screen.findByText("Chọn quy cách để tiếp tục", undefined, WAIT),
-    ).toBeInTheDocument();
-  });
-
-  it("says the product has no variant that takes designs, instead of asking for a choice", async () => {
-    open();
-    await pickProduct("Ly giấy kraft 16oz");
-
-    expect(
-      await screen.findByText("Sản phẩm này chưa có quy cách nhận thiết kế", undefined, WAIT),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Chọn quy cách để tiếp tục")).not.toBeInTheDocument();
+    expect(screen.getByText("Chọn quy cách để tiếp tục")).toBeInTheDocument();
+    // The BE lists only variants a design may start on (Q11): no print configuration is read here.
+    expect(get).not.toHaveBeenCalledWith(
+      expect.stringMatching(/customization$/),
+      expect.anything(),
+    );
   });
 
   it("shows no search box while the catalogue loads, so it does not flicker in and out for a short list", () => {
@@ -254,7 +205,7 @@ describe("NewDesignDialog", () => {
 
     expect(variant("BAG-KRAFT-M")).toBeChecked();
     await userEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
-    expect(env.push).toHaveBeenCalledWith("/design/new?product=tui-giay-kraft&sku=BAG-KRAFT-M");
+    expect(env.push).toHaveBeenCalledWith("/design/new?variant=bag-kraft-m");
   });
 
   it("opens clean after it was closed: no search, no product, no variant (L2)", async () => {

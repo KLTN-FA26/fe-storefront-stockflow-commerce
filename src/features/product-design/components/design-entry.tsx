@@ -12,28 +12,26 @@ import { isPrintConfigUsable } from "../selectors";
 import { ProductChatLink } from "./launcher-states";
 
 /**
- * The design button of the product page for the chosen variant (catalog §4.4, BR-14): "Thiết kế"
- * when the variant has a usable print configuration (an ACTIVE variant of an APPROVED or PUBLISHED
- * product); otherwise the reason and the way to Sales.
+ * The design button of a variant's page (catalog §4.4, BR-14; by variant since kltn-docs 13 chốt lại 2026-12-02):
+ * "Thiết kế" when the variant has a usable print configuration; otherwise the reason and the way to Sales. A variant
+ * on the storefront without a template is shown all the same (Q14): the customer chats with Sales instead.
  */
 export function DesignEntry({
-  productSlug,
-  sku,
-  productId,
+  variantSlug,
+  variantId,
   withSalesChat = true,
 }: {
-  productSlug: string;
-  /** The product's id, when the page has it: the Sales chat is then about this product without reading it again. */
-  productId?: string | undefined;
-  sku: string;
+  variantSlug: string;
+  /** The variant's id, when the page has it: the Sales chat is then about this variant without reading it again. */
+  variantId?: string | undefined;
   /**
    * Offer "Chat với Sale" beside the reason. false where the page already offers it, so the
-   * customer does not get it twice: the product page's purchase panel quotes every customizable
+   * customer does not get it twice: the variant page's purchase panel quotes every customizable
    * product through the Sales chat.
    */
   withSalesChat?: boolean;
 }) {
-  const config = usePrintConfig(productSlug, sku, true);
+  const config = usePrintConfig(variantSlug, true);
 
   if (config.isPending) return <Skeleton className="min-h-11 w-full rounded-[var(--r-md)]" />;
   if (config.isError) {
@@ -53,7 +51,7 @@ export function DesignEntry({
   if (config.data && isPrintConfigUsable(config.data)) {
     return (
       <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)]">
-        <Link href={STORE_ROUTES.design.newFor(productSlug, sku)}>
+        <Link href={STORE_ROUTES.design.newFor(variantSlug)}>
           <Palette aria-hidden className="size-4" />
           Thiết kế
         </Link>
@@ -69,8 +67,8 @@ export function DesignEntry({
     <div className="space-y-2">
       <p className="text-ink-secondary text-sm">Quy cách này chưa nhận thiết kế</p>
       <ProductChatLink
-        productSlug={productSlug}
-        productId={productId}
+        variantSlug={variantSlug}
+        variantId={variantId}
         variant="outline"
         className="w-full px-0"
       />

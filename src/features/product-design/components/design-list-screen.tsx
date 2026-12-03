@@ -125,7 +125,7 @@ function SignedInDesignList({ catalogue }: DesignListScreenProps) {
         design={cloning}
         open={cloning !== null}
         onOpenChange={(open) => (open ? undefined : setCloning(null))}
-        skusOf={catalogue.skusOf}
+        variantsOf={catalogue.variantsOf}
       />
       <NewDesignDialog catalogue={catalogue} open={creating} onOpenChange={setCreating} />
     </PageShell>

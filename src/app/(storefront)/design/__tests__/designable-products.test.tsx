@@ -17,49 +17,47 @@ const WAIT = { timeout: 4000 };
 /** The client as the mock adapter serves it, for every call the fake catalogue below does not take. */
 const realGet = api.get.bind(api);
 
-type Kind = "STANDARD" | "CUSTOMIZABLE";
 let next = 0;
-/** A catalogue row; `skus: null` is a row of an older BE, which sends no variants on the list. */
-const card = (slug: string, title: string, kind: Kind | null, skus: string[] | null) => ({
+/** A group of GET /catalog/designable-products: a product with the variants a design may start on (Q11). */
+const group = (title: string, skus: string[]) => ({
   productId: `00000000-0000-4000-8000-${String((next += 1)).padStart(12, "0")}`,
-  slug,
-  title,
-  ...(kind ? { kind } : {}),
-  ...(skus ? { skus: skus.map((sku) => ({ sku })) } : {}),
+  productName: title,
+  variants: skus.map((sku) => ({
+    variantId: `00000000-0000-4000-8000-${String((next += 1)).padStart(12, "0")}`,
+    sku,
+    slug: sku.toLowerCase(),
+  })),
 });
 
-/** The catalogue, three pages of it; the middle one holds nothing printable. */
+/** Three pages; the BE emptied the middle one (none of its products had a variant to design on). */
 const PAGES = [
   [
-    card("ly-giay-2-lop-12oz", "Ly giấy 2 lớp 12oz", "CUSTOMIZABLE", ["CUP-PAPER-12OZ-WHT"]),
-    card("hop-giay-mang-di-m", "Hộp giấy mang đi M", "STANDARD", ["BOX-TAKEAWAY-M"]),
-    card("ly-giay-in-logo", "Ly giấy in logo", null, ["CUP-CUSTOM-LOGO"]),
-    card("ly-nhua-pet-500ml", "Ly nhựa PET 500ml", "CUSTOMIZABLE", []),
-    card("coc-su-11oz", "Cốc sứ 11oz", "CUSTOMIZABLE", null),
+    group("Ly giấy 2 lớp 12oz", ["CUP-PAPER-12OZ-WHT"]),
+    group("Ly giấy in logo", ["CUP-CUSTOM-LOGO"]),
   ],
-  [card("nap-ly-90mm", "Nắp ly 90mm", "STANDARD", ["LID-90MM-BLK"])],
-  [card("tui-giay-kraft", "Túi giấy kraft quai xoắn", "CUSTOMIZABLE", ["BAG-KRAFT-M"])],
+  [],
+  [group("Túi giấy kraft quai xoắn", ["BAG-KRAFT-M"])],
 ];
 
 type CatalogRequest = { q: string | undefined; page: number; signal: AbortSignal | undefined };
 
 type FakeCatalogueOptions = {
-  /** The catalogue's pages (0-based); the three above by default. */
-  pages?: ReturnType<typeof card>[][];
+  /** The pages (0-based); the three above by default. */
+  pages?: ReturnType<typeof group>[][];
   /** A text whose answer never comes, until its request is called off. */
   hang?: string;
   /** A page (0-based) the BE refuses, every time it is asked (400: not retried by itself). */
   failPage?: number;
 };
 
-/** GET /catalog/products as the BE answers it: `q` searched in the titles (one page), else `pages`. */
+/** GET /catalog/designable-products as the BE answers it: `q` searched in the titles (one page), else `pages`. */
 function fakeCatalogue(
   get: Awaited<ReturnType<typeof designBackend>>["get"],
   { pages = PAGES, hang, failPage }: FakeCatalogueOptions = {},
 ) {
   const requests: CatalogRequest[] = [];
   get.mockImplementation(async (url, config) => {
-    if (url !== "/catalog/products") return realGet(url, config);
+    if (url !== "/catalog/designable-products") return realGet(url, config);
     const params = (config?.params ?? {}) as { q?: string; page: number };
     const signal = config?.signal as AbortSignal | undefined;
     requests.push({ q: params.q, page: params.page, signal });
@@ -70,7 +68,11 @@ function fakeCatalogue(
     }
     if (params.page === failPage) throw new ApiError(400, "VALIDATION_FAILED", "x");
     const found = params.q
-      ? [pages.flat().filter((row) => row.title.toLowerCase().includes(params.q!.toLowerCase()))]
+      ? [
+          pages
+            .flat()
+            .filter((row) => row.productName.toLowerCase().includes(params.q!.toLowerCase())),
+        ]
       : pages;
     const items = found[params.page] ?? [];
     return {
@@ -120,7 +122,7 @@ describe("DesignListWithCatalog", () => {
     expect(requests.map((r) => r.page)).toEqual([0]);
   });
 
-  it("offers the customizable products that have variants; a kind not sent counts as customizable", async () => {
+  it("shows the products as the BE groups them, nothing filtered on the page (Q11)", async () => {
     const { get } = await designBackend();
     fakeCatalogue(get);
     renderWithProviders(<DesignListWithCatalog />);
@@ -130,12 +132,10 @@ describe("DesignListWithCatalog", () => {
       await screen.findByRole("button", { name: "Ly giấy 2 lớp 12oz" }, WAIT),
     ).toBeInTheDocument();
     expect(product("Ly giấy in logo")).toBeInTheDocument();
-    expect(product("Hộp giấy mang đi M")).not.toBeInTheDocument(); // STANDARD
-    expect(product("Ly nhựa PET 500ml")).not.toBeInTheDocument(); // no variant
-    expect(product("Cốc sứ 11oz")).not.toBeInTheDocument(); // an older BE's row: no variants sent
+    expect(get).not.toHaveBeenCalledWith("/catalog/products", expect.anything());
   });
 
-  it("gives the dialog the product's SKUs as its variants", async () => {
+  it("gives the dialog the group's variants", async () => {
     const { get } = await designBackend();
     fakeCatalogue(get);
     renderWithProviders(<DesignListWithCatalog />);
@@ -227,8 +227,7 @@ describe("DesignListWithCatalog", () => {
 
     it("at the end of a catalogue with no printable product: 'no match', and nothing more is read", async () => {
       const { get } = await designBackend();
-      const standard = (n: number) => card(`hop-${n}`, `Hộp giấy ${n}`, "STANDARD", [`BOX-${n}`]);
-      const requests = fakeCatalogue(get, { pages: [[standard(1)], [standard(2)], [standard(3)]] });
+      const requests = fakeCatalogue(get, { pages: [[], [], []] });
       renderWithProviders(<DesignListWithCatalog />);
       await openDialog();
 

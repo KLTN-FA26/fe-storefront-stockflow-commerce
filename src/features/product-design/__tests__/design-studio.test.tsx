@@ -142,7 +142,7 @@ describe("DesignStudio", () => {
     // The design's own template, and the customization for the carton spec (F-22, F-23).
     const urls = get.mock.calls.map(([url]) => url);
     expect(urls).toContain(`/designs/${MOCK_DESIGN_IDS.draft}/template`);
-    expect(urls).toContain("/catalog/products/tui-giay-kraft/customization");
+    expect(urls).toContain("/catalog/variants/bag-kraft-m/customization");
   });
 
   it("says so when the design's variant no longer has a print configuration", async () => {

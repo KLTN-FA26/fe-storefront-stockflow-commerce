@@ -34,6 +34,8 @@ export interface MockVariant {
   description?: string;
   /** Units available to promise. */
   stock: number;
+  /** Taken off the storefront (kltn-docs 13 BR-19): its page answers 404, its slug still finds alternatives (Q8). */
+  unlisted?: boolean;
   /** The customer's price list; absent = no price (left out of /prices). */
   tiers?: MockPriceTier[];
   source?: "CUSTOMER" | "SEGMENT" | "BASE";
@@ -114,6 +116,17 @@ const fail = (
 });
 
 const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{0,63}$/;
+
+/** A variant's storefront slug, as the BE derives it from the SKU (`Slugs.of`); the BE's id suffix is left out. */
+export const variantSlugOf = (sku: string) =>
+  sku
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/** A variant's id in the mock: stable per product and position. */
+export const mockVariantId = (productId: string, index: number) =>
+  `${productId.slice(0, 24)}${(0xa00 + index).toString(16).padStart(12, "0")}`;
 const fold = (text: string) =>
   text.normalize("NFD").replace(/[̀-ͯ]/g, "").replaceAll("đ", "d").replaceAll("Đ", "D").toLowerCase();
 
@@ -168,6 +181,29 @@ export function createMockCatalog(
 
   const imageId = (product: MockProduct, index: number) =>
     `${product.productId.slice(0, 24)}${String(index + 1).padStart(12, "0")}`;
+
+  /** Every variant page on the storefront (13 BR-19): published product, variant not taken off. */
+  const pages = () =>
+    visible().flatMap((product) =>
+      product.variants.flatMap((variant, index) =>
+        variant.unlisted ? [] : [{ product, variant, index, slug: variantSlugOf(variant.sku) }],
+      ),
+    );
+  type Page = ReturnType<typeof pages>[number];
+  const titleOf = ({ product, variant }: Page) =>
+    variant.name ? `${product.title} · ${variant.name}` : `${product.title} · ${variant.sku}`;
+  /** The variant's own picture, else the product's lead one. */
+  const imageOfPage = ({ product, variant }: Page) =>
+    product.images.find((image) => image.sku === variant.sku) ?? leadImage(product);
+  const card = (page: Page) => ({
+    variantId: mockVariantId(page.product.productId, page.index),
+    productId: page.product.productId,
+    sku: page.variant.sku,
+    slug: page.slug,
+    title: titleOf(page),
+    ...(imageOfPage(page) ? { primaryImageUrl: imageOfPage(page)!.url } : {}),
+  });
+  const options = (variant: MockVariant) => (variant.options ? { options: variant.options } : {});
 
   return {
     /** GET /catalog/products?q=&sort=&page=&size= */
@@ -273,6 +309,115 @@ export function createMockCatalog(
             skus: product.variants.map((v) => v.sku),
           }
         : undefined;
+    },
+
+    /** GET /catalog/variants?q=&sort=&page=&size= — one card per variant on the storefront. */
+    variantList(
+      query: { q?: unknown; sort?: unknown; page?: unknown; size?: unknown } = {},
+    ): MockResult {
+      const page = toInt(query.page, 0);
+      const size = toInt(query.size, 20);
+      if (!(page >= 0) || !(size >= 1) || size > MAX_PAGE_SIZE) {
+        return fail(
+          400,
+          "UNSUPPORTED_PARAMETER",
+          `page must be >= 0 and size between 1 and ${MAX_PAGE_SIZE}`,
+        );
+      }
+      const sortText = typeof query.sort === "string" ? query.sort.trim().toLowerCase() : "";
+      if (sortText && !["relevance", "newest", "title"].includes(sortText)) {
+        return fail(400, "UNSUPPORTED_PARAMETER", "Sort must be one of relevance, newest, title");
+      }
+      const q = typeof query.q === "string" ? query.q : "";
+      if (tooLong(q)) return queryTooLong();
+      const terms = fold(q)
+        .split(/[^a-z0-9]+/)
+        .filter(Boolean);
+      let found = pages().filter((p) =>
+        terms.every(
+          (term) => fold(titleOf(p)).includes(term) || fold(p.variant.sku).includes(term),
+        ),
+      );
+      const sort = sortText || (terms.length > 0 ? "relevance" : "newest");
+      found =
+        sort === "title"
+          ? found.sort((a, b) => fold(titleOf(a)).localeCompare(fold(titleOf(b))))
+          : found.sort(
+              (a, b) => b.product.listedOrder - a.product.listedOrder || a.index - b.index,
+            );
+      const totalPages = Math.ceil(found.length / size);
+      return ok({
+        items: found.slice(page * size, (page + 1) * size).map(card),
+        page,
+        size,
+        totalElements: found.length,
+        totalPages,
+        hasNext: page + 1 < totalPages,
+        hasPrevious: page > 0,
+      });
+    },
+
+    /** GET /catalog/variants/{slug}: the variant, its product's facts and its siblings on the storefront. */
+    variantDetail(slug: string): MockResult {
+      const page = pages().find((p) => p.slug === slug);
+      if (!page) return fail(404, "NOT_FOUND", "Resource not found");
+      const { product, variant } = page;
+      const description = variant.description ?? product.description;
+      return ok({
+        variantId: mockVariantId(product.productId, page.index),
+        productId: product.productId,
+        sku: variant.sku,
+        slug: page.slug,
+        title: titleOf(page),
+        productName: product.title,
+        ...(description ? { descriptionHtml: description } : {}),
+        ownDescription: variant.description !== undefined,
+        ...(product.seoTitle ? { seoTitle: product.seoTitle } : {}),
+        options: variant.options ?? [],
+        ...(product.brand ? { brand: product.brand } : {}),
+        ...(product.category ? { category: product.category } : {}),
+        attributes: product.attributes ?? [],
+        siblings: pages()
+          .filter((p) => p.product === product)
+          .map((p) => ({
+            variantId: mockVariantId(product.productId, p.index),
+            sku: p.variant.sku,
+            slug: p.slug,
+            ...(p.variant.name ? { name: p.variant.name } : {}),
+            ...options(p.variant),
+          })),
+        galleryUrl: `/api/v1/catalog/variants/${page.slug}/gallery`,
+        kind: product.kind,
+      });
+    },
+
+    /** GET /catalog/variants/{slug}/gallery: the variant's own images, else its product's. */
+    variantGallery(slug: string): MockResult {
+      const page = pages().find((p) => p.slug === slug);
+      if (!page) return fail(404, "NOT_FOUND", "Resource not found");
+      const { product, variant } = page;
+      const all = product.images.map((image, index) => ({ image, index }));
+      const own = all.filter(({ image }) => image.sku === variant.sku);
+      return ok({
+        images: (own.length ? own : all).map(({ image, index }) => ({
+          id: imageId(product, index),
+          ...(image.sku ? { sku: image.sku } : {}),
+          url: image.url,
+          ...(image.altText ? { altText: image.altText } : {}),
+          sortOrder: index,
+          primary: isPrimary(product, index),
+        })),
+      });
+    },
+
+    /** GET /catalog/variants/{slug}/alternatives (13 Q8): never 404, empty when nothing is left to offer. */
+    alternatives(slug: string): MockResult {
+      const product = visible().find((p) => p.variants.some((v) => variantSlugOf(v.sku) === slug));
+      return ok(
+        pages()
+          .filter((p) => p.product === product && p.slug !== slug)
+          .map(card),
+      );
     },
 
     /** GET /catalog/products/{slug}/gallery */
@@ -396,7 +541,8 @@ export function createMockCatalog(
       if (!product) return undefined;
       const image = leadImage(product);
       return {
-        slug: product.slug,
+        // The variant's page since the storefront went by variant (kltn-docs 13 chốt lại 2026-12-02).
+        slug: variantSlugOf(sku),
         title: product.title,
         ...(image ? { imageUrl: image.url } : {}),
       };

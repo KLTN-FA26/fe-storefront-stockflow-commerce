@@ -38,7 +38,7 @@ export function FeaturedProducts() {
   } else if (page.data.items.length === 0) {
     return null;
   } else {
-    body = <ProductGrid products={items.filter((item) => !item.unavailable).map(toGridItem)} />;
+    body = <ProductGrid products={items.map(toGridItem)} />;
   }
 
   return (

@@ -46,7 +46,7 @@ export {
   getPrintConfig,
   printConfigOfSku,
   readProductCustomization,
-  readProductId,
+  readVariantId,
 } from "./api-print-config";
 export {
   addProjectQuoteLines,

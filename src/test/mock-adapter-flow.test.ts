@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { getCatalogPage, getCatalogProduct, getSearchSuggestions } from "@/features/catalog/api";
+import {
+  getCatalogVariant,
+  getCatalogVariants,
+  getSearchSuggestions,
+} from "@/features/catalog/api";
 import { cancelMyOrder, getMyOrders, getOrder } from "@/features/order/api";
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
@@ -27,20 +31,22 @@ afterAll(() => {
 describe("mock adapter serves the storefront the way the BE does", () => {
   it("browses, checks stock, reads an order and cancels it", async () => {
     // Catalogue: fixed-word routes win over /{slug}; a SKU list rides as repeated `sku` params.
-    const page = await getCatalogPage({ page: 1, size: 12 });
+    // The storefront by variant (kltn-docs 13 chốt lại 2026-12-02): a card and a page are a variant.
+    const page = await getCatalogVariants({ page: 1, size: 12 });
     expect(page).toMatchObject({ page: 1, size: 12, hasNext: true });
     expect(page.items).toHaveLength(12);
-    const product = await getCatalogProduct("ly-giay-2-lop-8oz");
-    expect(product.variants.map((v) => v.sku)).toEqual([
+    const variant = await getCatalogVariant("cup-paper-8oz-wht");
+    expect(variant.siblings.map((v) => v.sku)).toEqual([
       "CUP-PAPER-8OZ-WHT",
       "CUP-PAPER-8OZ-KRAFT",
     ]);
+    // A customer's own SKU keeps its stock indicator (Q4).
     expect(await getAvailability(["cup-paper-8oz-wht", "CUP-PAPER-8OZ-KRAFT"])).toEqual([
       { sku: "CUP-PAPER-8OZ-WHT", availability: "IN_STOCK" },
       { sku: "CUP-PAPER-8OZ-KRAFT", availability: "LOW_STOCK" },
     ]);
-    expect((await getSearchSuggestions("ly gi"))[0]?.slug).toBe("ly-giay-2-lop-8oz");
-    await expect(getCatalogProduct("khong-ton-tai")).rejects.toMatchObject({
+    expect((await getSearchSuggestions("ly gi"))[0]?.slug).toBe("cup-paper-8oz-wht");
+    await expect(getCatalogVariant("khong-ton-tai")).rejects.toMatchObject({
       status: 404,
       code: "NOT_FOUND",
     });

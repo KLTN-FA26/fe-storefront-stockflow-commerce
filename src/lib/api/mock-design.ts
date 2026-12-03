@@ -284,10 +284,11 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
 
   /* ── Catalogue ── */
 
-  route("GET", "/catalog/products/:slug/customization", (s, config) => {
-    const hint = queryParams(config).sku;
-    return s.customization(param(config, "slug"), typeof hint === "string" ? hint : undefined);
-  });
+  // The storefront by variant (kltn-docs 13 chốt lại 2026-12-02).
+  route("GET", "/catalog/variants/:slug/customization", (s, config) =>
+    s.customization(decodeURIComponent(param(config, "slug"))),
+  );
+  route("GET", "/catalog/designable-products", (s, config) => s.designable(queryParams(config)));
 
   /* ── Reviewer simulation (mock only, spec §4.3) ── */
 

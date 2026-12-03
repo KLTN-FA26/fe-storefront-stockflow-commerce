@@ -2,15 +2,15 @@
 
 import Image from "next/image";
 
-import { useCatalogGallery } from "@/features/catalog/queries";
+import { useCatalogVariantGallery } from "@/features/catalog/queries";
 import { isRemoteImage } from "@/lib/remote-image";
 
 /**
- * The product's catalogue photo beside the studio's flat preview: the photo of the design's SKU,
+ * The variant's catalogue photo beside the studio's flat preview (its storefront slug): the photo of the design's SKU,
  * else the primary one. Nothing while the gallery loads or when it has no photo.
  */
 export function ProductPhoto({ slug, sku }: { slug: string; sku: string | null | undefined }) {
-  const gallery = useCatalogGallery(slug);
+  const gallery = useCatalogVariantGallery(slug);
   const images = gallery.data?.images ?? [];
   const photo =
     images.find((image) => sku && image.sku === sku) ??

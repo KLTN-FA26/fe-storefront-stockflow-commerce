@@ -57,12 +57,16 @@ afterEach(() => {
 const catalogue: DesignableCatalogue = {
   status: "ready",
   products: [
-    { slug: "ly-giay-2-lop-12oz", title: "Ly giấy 2 lớp 12oz", skus: ["CUP-PAPER-12OZ-WHT"] },
+    {
+      productId: "p-cup",
+      title: "Ly giấy 2 lớp 12oz",
+      variants: [{ slug: "cup-paper-12oz-wht", sku: "CUP-PAPER-12OZ-WHT", name: null }],
+    },
   ],
   stale: false,
   more: null,
   onSearch: vi.fn(),
-  skusOf: async () => ["CUP-PAPER-12OZ-WHT"],
+  variantsOf: async () => [{ slug: "cup-paper-12oz-wht", sku: "CUP-PAPER-12OZ-WHT", name: null }],
 };
 
 const show = (projectId: string) =>
@@ -288,7 +292,7 @@ describe("ProjectScreen", () => {
     await waitFor(() => expect(start).toBeEnabled(), WAIT);
     await userEvent.click(start);
     expect(env.push).toHaveBeenCalledWith(
-      `/design/new?product=ly-giay-2-lop-12oz&sku=CUP-PAPER-12OZ-WHT&project=${project.id}`,
+      `/design/new?variant=cup-paper-12oz-wht&project=${project.id}`,
     );
   });
 

@@ -146,7 +146,7 @@ export function ProjectBody({ project, designs, catalogue, loadFonts }: BodyProp
         design={cloning}
         open={cloning !== null}
         onOpenChange={(next) => (next ? undefined : setCloning(null))}
-        skusOf={catalogue.skusOf}
+        variantsOf={catalogue.variantsOf}
       />
     </div>
   );

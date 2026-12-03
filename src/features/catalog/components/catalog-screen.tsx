@@ -27,7 +27,7 @@ const pageParser = parseAsInteger.withDefault(1).withOptions({ history: "push", 
 
 export function toGridItem(item: CatalogListingItem): ProductGridItem {
   return {
-    id: item.card.productId,
+    id: item.card.variantId,
     href: STORE_ROUTES.catalog.detail(item.card.slug),
     name: item.card.title,
     imageSrc: item.imageUrl,
@@ -126,7 +126,7 @@ export function CatalogScreen({ scope = "catalog" }: { scope?: "catalog" | "sear
       ) : (
         <>
           <div aria-busy={isPlaceholderData}>
-            <ProductGrid products={items.filter((item) => !item.unavailable).map(toGridItem)} />
+            <ProductGrid products={items.map(toGridItem)} />
           </div>
           <ListPagination
             label="Phân trang sản phẩm"
