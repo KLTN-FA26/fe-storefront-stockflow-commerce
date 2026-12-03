@@ -100,7 +100,8 @@ describe("buildSubmissionBundle", () => {
     const pdf = await PDFDocument.load(bundle.PRINT_READY.bytes);
     expect(pdf.getPageCount()).toBe(4);
     const sizes = pdf.getPages().map((page) => {
-      const box = page.getMediaBox();
+      // BE `PrintFileGeometry` reads the trim: the page itself is roomier, round the product's outline.
+      const box = page.getTrimBox();
       return [box.width, box.height];
     });
     for (const [i, width] of [260, 260, 120, 120].entries()) {
@@ -109,11 +110,11 @@ describe("buildSubmissionBundle", () => {
     }
   });
 
-  it("prints a cup on one page the band's box, 269.39 × 117.43 mm, no glue flap", async () => {
+  it("prints a cup on one page trimmed to the band's box, 269.39 × 117.43 mm, no glue flap", async () => {
     const bundle = await buildSubmissionBundle(input(fakeRenderer()));
     const pdf = await PDFDocument.load(bundle.PRINT_READY.bytes);
     expect(pdf.getPageCount()).toBe(1);
-    const box = pdf.getPage(0).getMediaBox();
+    const box = pdf.getPage(0).getTrimBox();
     expect(box.width).toBeCloseTo(mmToPt(269.39), 1);
     expect(box.height).toBeCloseTo(mmToPt(117.43), 1);
   });
