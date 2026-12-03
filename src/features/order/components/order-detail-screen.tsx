@@ -26,7 +26,7 @@ import { OrderCancellationCard } from "./order-cancellation-card";
 import { CopyOrderNumber } from "./copy-order-number";
 import { OrderDeliveryCard, OrderLinesCard, OrderTotalCard } from "./order-detail-sections";
 import { OrderHelpCard } from "./order-help-card";
-import { OrderReorder } from "./order-reorder";
+import { OrderHeaderActions } from "./order-header-actions";
 import { OrderCompletionHint, deliveredAtOf } from "./order-completion-hint";
 import { OrderContractCard } from "./order-contract-card";
 import { installmentRowId } from "./order-installment-row";
@@ -129,6 +129,16 @@ export function OrderDetailScreen({ orderId: rawOrderId }: { orderId: string }) 
   }
 
   const group = displayGroup(order);
+  // Where to open a return, for the title's button and the help card alike: also when Sales must open
+  // it (several deliveries, no id) - the page says so.
+  const returnHref =
+    mayReturn &&
+    returnEligibility(
+      { status: order.status, shipments: order.shipments, deliveredAt: deliveredAtOf(order) },
+      returnWindow.days,
+    ).kind !== "closed"
+      ? STORE_ROUTES.account.orders.newReturn(order.orderId)
+      : null;
   const payable = nextPayable(installments.data);
   // On a phone the aside stacks under everything: while money is due, its card comes right after the
   // status hero instead (SF-UX-29). Moved in the DOM, not with CSS order, so the reading and focus
@@ -174,7 +184,7 @@ export function OrderDetailScreen({ orderId: rawOrderId }: { orderId: string }) 
               </span>
             </div>
           </div>
-          <OrderReorder order={order} />
+          <OrderHeaderActions order={order} returnHref={returnHref} />
         </div>
       </div>
 
@@ -219,20 +229,7 @@ export function OrderDetailScreen({ orderId: rawOrderId }: { orderId: string }) 
               setDialog(mode);
             }}
             mayCancel={mayCancel}
-            returnHref={
-              // Also when Sales must open it (several deliveries, no id): the page says so.
-              mayReturn &&
-              returnEligibility(
-                {
-                  status: order.status,
-                  shipments: order.shipments,
-                  deliveredAt: deliveredAtOf(order),
-                },
-                returnWindow.days,
-              ).kind !== "closed"
-                ? STORE_ROUTES.account.orders.newReturn(order.orderId)
-                : null
-            }
+            returnHref={returnHref}
             requestPending={
               order.cancellationRequest
                 ? order.cancellationRequest.status === "PENDING"

@@ -12,6 +12,7 @@ import { customerReturnDtoSchema } from "@/lib/returns";
 import { beReturn, RETURN_ID } from "@/lib/returns/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
+import { OrderHeaderActions } from "../components/order-header-actions";
 import { OrderHelpCard } from "../components/order-help-card";
 import { ReturnRequestScreen } from "../components/return-request-screen";
 import {
@@ -626,5 +627,31 @@ describe("OrderHelpCard return button", () => {
       "href",
       `/account/orders/${orderId}/return`,
     );
+  });
+});
+
+describe("OrderHeaderActions return button (under Đặt lại)", () => {
+  const order = {
+    orderId,
+    orderNumber: "SO-20260910-900001",
+    status: "DELIVERED",
+    statusGroup: "DELIVERED",
+  } as const;
+
+  it("puts Yêu cầu trả hàng right under Đặt lại when the order may be returned", () => {
+    renderWithProviders(
+      <OrderHeaderActions order={order} returnHref={`/account/orders/${orderId}/return`} />,
+    );
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Đặt lại", "Yêu cầu trả hàng"]);
+    expect(
+      screen.getByRole("link", { name: "Yêu cầu trả hàng cho đơn SO-20260910-900001" }),
+    ).toHaveAttribute("href", `/account/orders/${orderId}/return`);
+  });
+
+  it("offers no return when the order takes none now", () => {
+    renderWithProviders(<OrderHeaderActions order={order} returnHref={null} />);
+    expect(screen.queryByRole("link", { name: /Yêu cầu trả hàng/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Đặt lại đơn/ })).toBeInTheDocument();
   });
 });
