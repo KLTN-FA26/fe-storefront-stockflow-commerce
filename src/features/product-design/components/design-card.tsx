@@ -52,7 +52,7 @@ function Thumbnail({ src, alt }: { src: string | null; alt: string }) {
     );
   }
   return (
-    <span className="text-ink-tertiary flex h-24 flex-col items-center justify-center gap-1 text-xs">
+    <span className="text-ink-tertiary absolute inset-0 flex flex-col items-center justify-center gap-1 text-xs">
       <Palette className="size-6" aria-hidden="true" />
       Chưa có bản xem trước
     </span>
@@ -113,14 +113,8 @@ export function DesignCard({
   const mayChat = useHasPermission(PERM.chatCreate);
   return (
     <article className="bg-bg-surface border-border-default flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--card-shadow)] transition-shadow duration-200 hover:shadow-[var(--sh-md)]">
-      {/* A design with a preview shows it large; one without gets a short band, not a grey 4:3 box with an icon. */}
-      <div
-        className={
-          previewUrl
-            ? "bg-bg-subtle relative aspect-[4/3] overflow-hidden"
-            : "bg-bg-subtle relative overflow-hidden"
-        }
-      >
+      {/* Every card keeps the 4:3 frame, with or without a preview, so a grid row lines up. */}
+      <div className="bg-bg-subtle relative aspect-[4/3] overflow-hidden">
         <Thumbnail src={previewUrl} alt={`Bản xem trước ${title}`} />
         {selection ? <div className="absolute top-1 left-1">{selection}</div> : null}
       </div>
