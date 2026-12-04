@@ -53,3 +53,13 @@ export function latestStatusView(latest: LatestStatus | null | undefined): Lates
     badge: known ?? { label: L.waiting, tone: "warning" },
   };
 }
+
+/**
+ * The newest document the conversation is about, as a project group's row names it ("Hợp đồng HD-…"): the latest
+ * card's kind in words and its number. Null for no card or a kind the FE has no word for.
+ */
+export function latestDocumentTitle(latest: LatestStatus | null | undefined): string | null {
+  const kind = latest ? CHAT_LATEST_CARD_KIND[latest.cardKind] : undefined;
+  if (!latest || !kind) return null;
+  return latest.number ? `${kind} ${latest.number}` : kind;
+}

@@ -63,10 +63,19 @@ describe("chat overhaul in the mock (CHAT-HOP-DONG D2, D3, D7)", () => {
     expect(data<View>(chat.reopen(MOCK_CHAT_OVERHAUL_IDS.mergedThread)).id).toBe(
       MOCK_CHAT_OVERHAUL_IDS.generalThread,
     );
-    const target = data<View>(chat.get(MOCK_CHAT_OVERHAUL_IDS.generalThread));
-    expect(target.mergedFrom?.map((source) => source.id)).toEqual([
-      MOCK_CHAT_OVERHAUL_IDS.mergedThread,
-    ]);
+  });
+
+  it("C1/D129: the legacy merged conversation is hidden: off the list, named by no conversation", () => {
+    const chat = store();
+    const listed = data<{ items: View[] }>(chat.list({ size: 100 })).items;
+    expect(listed.some((row) => row.id === MOCK_CHAT_OVERHAUL_IDS.mergedThread)).toBe(false);
+    expect(listed.some((row) => row.mergedIntoId)).toBe(false);
+    expect(listed.some((row) => row.id === MOCK_CHAT_OVERHAUL_IDS.generalThread)).toBe(true);
+    for (const row of listed) expect(data<View>(chat.get(row.id)).mergedFrom).toEqual([]);
+    const messages = data<{ items: Array<{ body?: string }> }>(
+      chat.messages(MOCK_CHAT_OVERHAUL_IDS.generalThread),
+    ).items;
+    expect(messages.some((message) => /gộp/.test(message.body ?? ""))).toBe(false);
   });
 
   it("D12.1: says who each seeded conversation waits on", () => {

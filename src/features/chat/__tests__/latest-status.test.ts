@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { latestStatusView } from "../latest-status";
+import { latestDocumentTitle, latestStatusView } from "../latest-status";
 
 const latest = (cardKind: string, status: string | null, number: string | null = "HD-1") => ({
   cardKind,
@@ -54,5 +54,19 @@ describe("the list row's latest status line (UX round 3 K6)", () => {
     expect(latestStatusView(null)).toBeNull();
     expect(latestStatusView(undefined)).toBeNull();
     expect(latestStatusView(latest("PAYMENT_INFO", null))).toBeNull();
+  });
+});
+
+describe("a project row's name: its newest document (owner review 2026-12-04)", () => {
+  it("is the card's kind in words and its number, whatever its status", () => {
+    expect(latestDocumentTitle(latest("CONTRACT", null, "HD-7"))).toBe("Hợp đồng HD-7");
+    expect(latestDocumentTitle(latest("QUOTE", "SENT", "BG-2"))).toBe("Báo giá BG-2");
+    expect(latestDocumentTitle(latest("SAMPLE_APPROVAL", "WAITING", null))).toBe("Mẫu in");
+  });
+
+  it("is none for no card or a kind the FE has no word for", () => {
+    expect(latestDocumentTitle(null)).toBeNull();
+    expect(latestDocumentTitle(undefined)).toBeNull();
+    expect(latestDocumentTitle(latest("FUTURE", "OPEN"))).toBeNull();
   });
 });

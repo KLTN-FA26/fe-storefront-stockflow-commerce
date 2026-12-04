@@ -1,37 +1,32 @@
-import { GeneralQuoteRequest } from "./general-quote-request";
-import { ProjectDossier } from "./project-dossier";
+"use client";
+
+import { useMediaQuery } from "@/hooks/use-media-query";
+
+import { ThreadContextActions, ThreadContextDisclosure } from "./thread-context-panel";
 import { ThreadHeader } from "./thread-header";
 
-import type { ChatThreadProps } from "../thread-types";
-import type { ChatConversation } from "../types";
+import type { ThreadContextProps } from "./thread-context-panel";
 
-interface ThreadTopProps extends Omit<ChatThreadProps, "conversationId"> {
-  conversation: ChatConversation;
-  contractOrders: Readonly<Record<string, string>>;
-}
+/** Below Tailwind's `lg`, where the thread has no right column (`ThreadSidePanel`). */
+const NARROW = "(max-width: 1023px)";
 
 /**
- * The thread's header bar: what the conversation is about, then its actions - a project's dossier
- * and quote picker, or in the general conversation "Yêu cầu báo giá" with its project chosen first.
+ * The thread's header bar: one compact block (title, status, Sale in charge, response expectation). From `lg` up the
+ * documents and actions are the right column's; below it the actions stay in sight here and the documents fold into
+ * one row. Mounted only when narrow, so the actions are never in the page twice.
  */
-export function ThreadTop({
-  conversation,
-  contractOrders,
-  renderProjectActions,
-  renderGeneralQuote,
-}: ThreadTopProps) {
-  const project = conversation.project;
+export function ThreadTop(props: ThreadContextProps) {
+  const narrow = useMediaQuery(NARROW);
   return (
     <div className="bg-bg-surface border-border-default border-b px-4 py-3 sm:px-6">
-      <ThreadHeader conversation={conversation} contractOrders={contractOrders} />
-      {project ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <ProjectDossier projectId={project.id} />
-          {renderProjectActions?.(project.id, conversation.id)}
-        </div>
-      ) : renderGeneralQuote ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <GeneralQuoteRequest renderGeneralQuote={renderGeneralQuote} />
+      <ThreadHeader conversation={props.conversation} />
+      {narrow ? (
+        <div className="space-y-1 pt-2 lg:hidden">
+          <ThreadContextActions {...props} />
+          <ThreadContextDisclosure
+            conversation={props.conversation}
+            contractOrders={props.contractOrders}
+          />
         </div>
       ) : null}
     </div>

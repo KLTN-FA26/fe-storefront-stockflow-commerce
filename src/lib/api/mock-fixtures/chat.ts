@@ -340,18 +340,6 @@ export function createMockChatStore(deps: MockChatDeps) {
     }
   }
 
-  /** D7 `mergedFrom[]`: the conversations merged into this one. */
-  const mergedFromOf = (c: StoredConversation) =>
-    conversations
-      .filter((source) => source.mergedIntoId === c.id)
-      .map((source) => ({
-        id: source.id,
-        ...(source.subject ? { subject: source.subject } : {}),
-        createdAt: source.createdAt,
-        ...(source.mergedAt ? { mergedAt: source.mergedAt } : {}),
-        lastSeq: lastSeqOf(source),
-      }));
-
   function conversationView(c: StoredConversation, detail: boolean) {
     const last = visible(c).at(-1);
     return {
@@ -406,7 +394,8 @@ export function createMockChatStore(deps: MockChatDeps) {
       general: c.general,
       ...waitingOf(c),
       ...(c.mergedIntoId ? { mergedIntoId: c.mergedIntoId } : {}),
-      ...(detail ? { mergedFrom: mergedFromOf(c) } : {}),
+      // Merging is gone (C1, D129): a legacy merged conversation is hidden, so no conversation names it as a source.
+      ...(detail ? { mergedFrom: [] } : {}),
       canRate: c.status === "RESOLVED" && c.csatScore === undefined,
       ...(c.csatScore !== undefined ? { csatScore: c.csatScore } : {}),
       ...(c.csatSubmittedAt ? { csatSubmittedAt: c.csatSubmittedAt } : {}),
@@ -929,6 +918,8 @@ export function createMockChatStore(deps: MockChatDeps) {
     const size = clamp(Math.trunc(num(query.size) ?? 20), 1, 100);
     const rows = conversations
       .filter(isMine)
+      // A legacy merged conversation (merging is gone, C1/D129) is hidden from the list; its own link still opens.
+      .filter((c) => !c.mergedIntoId)
       .filter((c) => !query.projectId || projectOfConversation(c, deps)?.id === query.projectId)
       .filter(
         (c) => kind === undefined || c.contexts.some((x) => x.kind === kind && x.refId === refId),

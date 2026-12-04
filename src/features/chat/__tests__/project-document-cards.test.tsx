@@ -38,7 +38,7 @@ describe("project document card fields", () => {
     expect(screen.queryByRole("button", { name: "Tải hợp đồng" })).not.toBeInTheDocument();
   });
 
-  it("links a project row by projectId and shows unread and latest document status", () => {
+  it("links a project row to its own conversation (the list groups several per project) and shows unread and latest document status", () => {
     const conversation = chatConversationDtoSchema.parse(
       conversationJson({
         project: { id: CONVERSATION_ID, name: "Bộ ly" },
@@ -54,7 +54,7 @@ describe("project document card fields", () => {
       }),
     );
     renderWithProviders(<ConversationRow conversation={conversation} />);
-    expect(screen.getByRole("link")).toHaveAttribute("href", `/chat?projectId=${CONVERSATION_ID}`);
+    expect(screen.getByRole("link")).toHaveAttribute("href", `/chat/${CONVERSATION_ID}`);
     expect(screen.getByLabelText("2 tin chưa đọc")).toBeInTheDocument();
     expect(screen.getByText(/QT-1/)).toBeInTheDocument();
   });

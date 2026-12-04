@@ -14,24 +14,38 @@ import { formatRelative } from "@/lib/format/date";
 import { ToneBadge } from "@/components/storefront/tone-badge";
 
 import { contextKindLabel, conversationStatusOf } from "../labels";
-import { latestStatusView } from "../latest-status";
+import { latestDocumentTitle, latestStatusView } from "../latest-status";
 import { conversationTitle, isEnded, messagePreview } from "../selectors";
 
 import type { ChatConversation } from "../types";
 
-/** One conversation of the list: subject, what it is about, last message, unread, status. */
-export function ConversationRow({ conversation }: { conversation: ChatConversation }) {
+/**
+ * One conversation of the list: subject, what it is about, last message, unread, status. It opens itself; `current`
+ * marks a project's current conversation, the one `/chat?projectId=` shows, so it is highlighted there too. Under its
+ * project's heading (`inProject`) it never repeats the project's name: it is named by its newest document, else by
+ * its last message (then shown once).
+ */
+export function ConversationRow({
+  conversation,
+  current = false,
+  inProject = false,
+}: {
+  conversation: ChatConversation;
+  current?: boolean;
+  inProject?: boolean;
+}) {
   const status = conversationStatusOf(conversation);
   const latest = latestStatusView(conversation.latestStatus);
   const ended = isEnded(conversation.status);
   const unread = conversation.unread ?? 0;
-  const href = conversation.project
-    ? STORE_ROUTES.chat.project(conversation.project.id)
-    : STORE_ROUTES.chat.detail(conversation.id);
+  const href = STORE_ROUTES.chat.detail(conversation.id);
   const [selectedProject] = useQueryState("projectId");
   const active =
     usePathname() === STORE_ROUTES.chat.detail(conversation.id) ||
-    Boolean(conversation.project && selectedProject === conversation.project.id);
+    Boolean(current && conversation.project && selectedProject === conversation.project.id);
+  const preview = messagePreview(conversation.lastMessage);
+  const document = inProject ? latestDocumentTitle(conversation.latestStatus) : null;
+  const title = inProject ? (document ?? preview) : conversationTitle(conversation);
   const kinds = [
     ...new Set(conversation.contexts.map((context) => contextKindLabel(context.kind))),
   ];
@@ -61,7 +75,7 @@ export function ConversationRow({ conversation }: { conversation: ChatConversati
               unread > 0 ? "text-ink-primary font-bold" : "text-ink-primary font-semibold",
             )}
           >
-            {conversationTitle(conversation)}
+            {title}
           </h2>
           {conversation.lastMessageAt ? (
             <span className="text-ink-tertiary shrink-0 text-xs tabular-nums">
@@ -75,14 +89,19 @@ export function ConversationRow({ conversation }: { conversation: ChatConversati
             {kinds.join(", ")}
           </p>
         ) : null}
-        <p
-          className={cn("truncate text-sm", unread > 0 ? "text-ink-primary" : "text-ink-secondary")}
-        >
-          {messagePreview(conversation.lastMessage)}
-        </p>
+        {inProject && !document ? null : (
+          <p
+            className={cn(
+              "truncate text-sm",
+              unread > 0 ? "text-ink-primary" : "text-ink-secondary",
+            )}
+          >
+            {preview}
+          </p>
+        )}
         {latest ? (
           <p className="text-ink-secondary flex min-w-0 items-center gap-2 text-xs">
-            <span className="truncate">{latest.title}</span>
+            {document ? null : <span className="truncate">{latest.title}</span>}
             <ToneBadge label={latest.badge.label} tone={latest.badge.tone} size="sm" />
           </p>
         ) : null}
