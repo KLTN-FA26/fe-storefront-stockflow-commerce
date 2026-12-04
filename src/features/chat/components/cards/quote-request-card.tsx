@@ -51,6 +51,7 @@ export function DesignQuoteRequestCard({ payload }: { payload: DesignQuoteReques
     <CardFrame
       eyebrow={FLOW_TEXT.quoteRequestCardText4}
       title={payload.designName}
+      titleMono={false}
       status={requestStatusMeta(payload.requestStatus, payload.quoteId)}
       footer={
         <Link href={STORE_ROUTES.design.detail(payload.designId)} className={CARD_LINK}>
@@ -95,6 +96,7 @@ export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequ
     <CardFrame
       eyebrow={FLOW_TEXT.quoteRequestCardText12}
       title={payload.projectName}
+      titleMono={false}
       status={
         mergeRequestStatusMeta(merge?.state) ?? requestStatusMeta(payload.status, payload.quoteId)
       }

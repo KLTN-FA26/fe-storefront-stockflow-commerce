@@ -49,7 +49,7 @@ export function CardFrame({
           <ToneBadge label={status.label} tone={status.tone} size="sm" className="shrink-0" />
         ) : null}
       </header>
-      <div className="space-y-3 p-[var(--card-pad)] text-sm">{children}</div>
+      <div className="@container space-y-3 p-[var(--card-pad)] text-sm">{children}</div>
       {footer ? (
         <div className="border-border-default bg-bg-subtle flex flex-wrap items-center gap-2 rounded-b-[var(--r-lg)] border-t px-[var(--card-pad)] py-3">
           {footer}
@@ -72,10 +72,12 @@ export function Fact({
   children: ReactNode;
   numeric?: boolean;
 }) {
+  // Side by side when the card is wide enough; stacked in a phone's bubble, where a right-aligned
+  // value (an address, several delivery dates) broke into a narrow column.
   return (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex flex-col gap-0.5 @xs:flex-row @xs:items-start @xs:justify-between @xs:gap-3">
       <dt className="text-ink-secondary shrink-0">{label}</dt>
-      <dd className={cn("text-ink-primary text-right font-medium", numeric && "tabular-nums")}>
+      <dd className={cn("text-ink-primary font-medium @xs:text-right", numeric && "tabular-nums")}>
         {children}
       </dd>
     </div>

@@ -22,6 +22,8 @@ import {
   withForeseenReasons,
 } from "../quote-options-rules";
 import { quotePreparationRefusal } from "../quote-preparation-refusal";
+import { useProjectQuoteRequests } from "../quote-request-queries";
+import { keptDatesOf, type KeptDates } from "../quote-request-rules";
 import { dealsOf, preparedQuoteInput } from "../quote-preparation-state";
 
 import type { QuoteDeal, QuoteOptions } from "../quote-options-dto";
@@ -65,6 +67,8 @@ export function useQuotePreparation(
   });
   const deals = dealsOf(options.data, allowMerge);
   const target = deals.find((deal) => dealTargetId(deal) === destination && deal.mergeable) ?? null;
+  // A merge ask waiting on the chosen quote keeps its own dates: read from the project's requests.
+  const requests = useProjectQuoteRequests(target?.pendingMergeAsk ? projectId : null);
   const [conflicts, setConflicts] = useState<QuoteConflict[]>([]);
   const [server, setServer] = useState<{ key: string; conflicts: QuoteConflict[] } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -214,6 +218,9 @@ export function useQuotePreparation(
     deals,
     destination,
     target,
+    /** What an add sending no date keeps: `openRequest`'s dates, or the chosen merge ask's. */
+    keptDates: (openRequest: KeptDates | null | undefined) =>
+      keptDatesOf(openRequest, target, requests.data),
     conflicts: quoteConflictRows(conflicts, options.data),
     foresee,
     /** The rows `QuoteConflictFields` shows for a list from `foresee`. */

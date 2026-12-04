@@ -99,7 +99,7 @@ describe("an order partly brought back by the carrier (WF-05 F-2, BE-35)", () =>
   it("keeps the delivered part's invoices in view, and says they are coming when none is yet", async () => {
     backend(["einvoices:READ"], { "/einvoices/me": () => page([]) });
     renderWithProviders(<OrderInvoicesCard order={partly()} />);
-    expect(await screen.findByText(/đang được phát hành/)).toBeInTheDocument();
+    expect(await screen.findByText("Đang phát hành")).toBeInTheDocument();
   });
 
   it("still lists the order's returns", async () => {

@@ -141,3 +141,23 @@ export const formValuesOf = (
   lines: rows.map(({ designId, chosen, cartons }) => ({ designId, chosen, cartons })),
   ...desiredDatesFormOf(request?.desiredDeliveryDate, request?.desiredDeliveryDates),
 });
+
+/** The dates a request holds, as an add that sends none keeps them. */
+export type KeptDates = Pick<ProjectQuoteRequest, "desiredDeliveryDate" | "desiredDeliveryDates">;
+
+/**
+ * What an add sending no date keeps (BE PR #622 `addLines` / `askMerge`: dates left out keep the
+ * request's, one date replaces the whole list): the address's open request, or — when the lines go
+ * into a live quote — the merge ask waiting on it. Null when nothing is kept (no request yet, or a
+ * new merge ask); undefined when the waiting merge ask is not read yet, so no date is claimed.
+ */
+export function keptDatesOf(
+  openRequest: KeptDates | null | undefined,
+  mergeTarget: { pendingMergeAsk?: string | null | undefined } | null,
+  requests: readonly (KeptDates & { id: string })[] | undefined,
+): KeptDates | null | undefined {
+  if (!mergeTarget) return openRequest ?? null;
+  if (!mergeTarget.pendingMergeAsk) return null;
+  if (!requests) return undefined;
+  return requests.find((request) => request.id === mergeTarget.pendingMergeAsk) ?? null;
+}

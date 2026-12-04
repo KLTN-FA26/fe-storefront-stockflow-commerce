@@ -367,6 +367,32 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     expect((await listProjectQuoteRequests(id))[0]?.desiredDeliveryDate).toBe(FUTURE_DAY);
   });
 
+  it("says every batch the open request suggested, and sends no date so the BE keeps them all", async () => {
+    const user = userEvent.setup();
+    const { id, designs } = await projectWith(approved, returned);
+    const year = new Date().getFullYear() + 1;
+    const dates = [`${year}-10-01`, `${year}-11-01`, `${year}-12-31`];
+    await addProjectQuoteLines(id, {
+      lines: [{ designId: returned, cartons: 4 }],
+      desiredDeliveryDate: dates[0],
+      desiredDeliveryDates: dates,
+    });
+    renderCard(designs[0]!);
+    const dialog = await openDialog(user, designs[0]!);
+
+    expect(
+      within(dialog).getByText(`Hiện tại: 3 đợt, 01/10/${year}–31/12/${year}`),
+    ).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "9");
+    await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
+    expect(
+      await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
+    ).toBeInTheDocument();
+    expect(lineCalls().at(-1)?.[1]).not.toHaveProperty("desiredDeliveryDate");
+    expect(lineCalls().at(-1)?.[1]).not.toHaveProperty("desiredDeliveryDates");
+    expect((await listProjectQuoteRequests(id))[0]?.desiredDeliveryDates).toEqual(dates);
+  });
+
   it("is not stopped by an open request's date already past: it is not filled in, so not checked", async () => {
     const user = userEvent.setup();
     const { id, designs } = await projectWith(approved);

@@ -69,7 +69,8 @@ describe("OrderInvoicesCard (kltn-docs 21 §4.3)", () => {
   it("tells a delivered order's customer its invoice is being issued", async () => {
     backend(["einvoices:READ"], { "/einvoices/me": () => page([]) });
     renderWithProviders(<OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />);
-    expect(await screen.findByText(/đang được phát hành/)).toBeInTheDocument();
+    expect(await screen.findByText("Đang phát hành")).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("hides the card and its note while the goods have not gone out and nothing is invoiced (sf-07)", async () => {
@@ -157,9 +158,9 @@ describe("OrderInvoicesCard — HT-1", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("explains when invoices come while the order is not completed", async () => {
+  it("labels an order with no successful delivery in a few words, without notes (owner 04/12)", async () => {
     backend(["einvoices:READ"], { "/einvoices/me": () => page([]) });
-    renderWithProviders(
+    const { container } = renderWithProviders(
       <OrderInvoicesCard
         order={order({
           status: "SHIPPED",
@@ -169,29 +170,33 @@ describe("OrderInvoicesCard — HT-1", () => {
         })}
       />,
     );
-    const notes = await screen.findByRole("list", { name: "Điều kiện xuất hoá đơn" });
-    // WF-05 Q-1: issued by the system on the delivery day itself, never "the next working day".
-    expect(notes).toHaveTextContent(/Mỗi lần giao thành công có một hoá đơn VAT riêng/);
-    expect(notes).toHaveTextContent(/ngay trong ngày giao/);
-    expect(notes).not.toHaveTextContent(/ngày làm việc tiếp theo/);
-    expect(notes).toHaveTextContent(/chưa có lần giao thành công/);
-    expect(notes).toHaveTextContent(/không được xuất hoá đơn/);
-    // HĐ-3: an issued invoice is reduced by an adjustment, never cancelled.
-    expect(notes).toHaveTextContent(/hoá đơn điều chỉnh giảm/);
-    expect(notes).not.toHaveTextContent(/huỷ/);
+    expect(await screen.findByText("Chưa có hoá đơn")).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(container).not.toHaveTextContent(/lần giao|hoá đơn VAT|điều chỉnh/);
   });
 
-  it("says nothing more once the order is completed", async () => {
+  it("lists the invoices with no label or note when the order has some", async () => {
     backend(["einvoices:READ"], {
       "/einvoices/me": () => page([{ ...beInvoice(), orderId: beOrder.orderId }]),
     });
-    renderWithProviders(
+    const { container } = renderWithProviders(
       <OrderInvoicesCard
-        order={order({ status: "COMPLETED", statusGroup: "DELIVERED", deliveryState: "DELIVERED" })}
+        order={order({
+          status: "SHIPPED",
+          statusGroup: "SHIPPING",
+          deliveryState: "PARTIALLY_DELIVERED",
+          shipments: [
+            { shipmentId: orderId, status: "DELIVERED" },
+            { shipmentId: "5e1a0000-0000-4000-8000-0000000000ff", status: "HANDED_OVER" },
+          ],
+        })}
       />,
     );
-    await screen.findByRole("list", { name: "Hoá đơn của đơn" });
-    expect(screen.queryByRole("list", { name: "Điều kiện xuất hoá đơn" })).toBeNull();
+    const list = await screen.findByRole("list", { name: "Hoá đơn của đơn" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText("Đang phát hành")).toBeNull();
+    expect(screen.queryByText("Chưa có hoá đơn")).toBeNull();
+    expect(container).not.toHaveTextContent(/Mỗi lần giao|Các lần giao còn lại/);
   });
 });
 

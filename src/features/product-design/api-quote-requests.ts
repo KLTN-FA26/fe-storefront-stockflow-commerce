@@ -51,8 +51,9 @@ async function asked(
 /**
  * `POST /design-projects/{id}/quote-request-lines` `{lines: [{designId, cartons}], desiredDeliveryDate?}`
  * — "Thêm vào yêu cầu báo giá của dự án", on one design or several from the project page. It ADDS:
- * a design already on the open request takes the cartons sent now, every other line stays, and a
- * date left out keeps the request's. 201 opens a request, 200 adds to the open one (or it already
+ * a design already on the open request takes the cartons sent now, every other line stays, and
+ * dates left out keep the request's (a merge ask: the waiting ask's); one date replaces the whole
+ * list (BE PR #622 `mergeLines` / `askMerge`). 201 opens a request, 200 adds to the open one (or it already
  * asked exactly that). 409 `DESIGN_NOT_APPROVED` / `DESIGN_PROJECT_ARCHIVED` name `details.designIds`.
  * With `destination: {kind: MERGE, quoteId, quoteVersion}` (flow audit §4.3) the lines are a merge
  * ask on that live quote instead: 409 `QUOTE_MERGE_TARGET_CHANGED` / `QUOTE_MERGE_TARGET_INVALID`.
@@ -67,7 +68,8 @@ export function addProjectQuoteLines(
 /**
  * `POST /design-projects/{id}/quote-requests` `{lines, desiredDeliveryDate?, requestId, version}` —
  * the customer's edit of the open request: it REPLACES every line (a line left out is dropped) and
- * the date (left out: none). `requestId` and `version` are always sent together, from the latest
+ * the dates (BE PR #622 `request()`: left out, none; one date, the list is cleared). The form opens
+ * on the request's dates, so it always sends what is kept. `requestId` and `version` are always sent together, from the latest
  * read: 409 `CONFLICT` when the request changed since (another tab, a submission, the add button),
  * and nothing is written. Adding a design goes through `addProjectQuoteLines`.
  */

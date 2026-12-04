@@ -20,7 +20,8 @@ export function mergeEffectOf(deal: QuoteDeal): string | null {
   return null;
 }
 
-const OPTION = "flex min-h-11 items-start gap-2 py-1";
+// Centred: a one-line option ("Báo giá riêng") left a blank band under its text with items-start.
+const OPTION = "flex min-h-11 items-center gap-2 py-1";
 
 /**
  * "Gửi yêu cầu vào" (flow audit §4.2, §4.3): the address's own request ("Báo giá riêng"), or a live

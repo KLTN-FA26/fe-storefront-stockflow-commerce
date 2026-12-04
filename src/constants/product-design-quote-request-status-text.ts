@@ -8,5 +8,7 @@ export const FLOW_TEXT = {
   quoteRequestStatusText7: "Chưa chọn",
   quoteRequestStatusText8: "Ngày giao mong muốn (không bắt buộc)",
   quoteRequestStatusText9: (...values: unknown[]) => "Hiện tại: " + String(values[0]),
-  quoteRequestStatusText10: "Từ hôm nay",
+  /** "Hiện tại: 3 đợt, 10/12/2026–05/01/2027": an add keeps every date of the request, not only the first. */
+  quoteRequestStatusText11: (count: number, first: string, last: string) =>
+    `Hiện tại: ${count} đợt, ${first}–${last}`,
 } as const;

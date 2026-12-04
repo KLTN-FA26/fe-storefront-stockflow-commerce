@@ -455,9 +455,7 @@ describe("ProjectQuoteSection", () => {
     const dialog = await openDialog(user, "Yêu cầu báo giá cả dự án");
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1);
     expect(within(dialog).queryByText(nameOf(project, returned))).not.toBeInTheDocument();
-    expect(
-      within(dialog).getByText(/Dự án đã đóng nên chỉ chọn được bản đã duyệt/),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Chỉ bản đã duyệt · Số thùng là gợi ý")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "7");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
     expect(
@@ -653,8 +651,13 @@ it("shows each open request under its own delivery address", async () => {
     deliveryAddressId: "7a2d3b4c-5e6f-4a70-9b82-1c3d4e5f6a71",
   });
   await renderSection(id);
-  await screen.findByText(/Địa chỉ giao hàng: 12 Nguyễn Huệ/, undefined, FIRST_READ);
-  expect(screen.getByText(/Địa chỉ giao hàng: 45 Tràng Tiền/)).toBeInTheDocument();
+  // The label is lighter than the address it names: two spans of one line.
+  const addressLine = (address: RegExp) => (_: string, element: Element | null) =>
+    element?.tagName === "P" && /^Địa chỉ giao hàng: /.test(element.textContent ?? "")
+      ? address.test(element.textContent ?? "")
+      : false;
+  await screen.findByText(addressLine(/12 Nguyễn Huệ/), undefined, FIRST_READ);
+  expect(screen.getByText(addressLine(/45 Tràng Tiền/))).toBeInTheDocument();
   expect(screen.getAllByRole("list", { name: "Các bản trong yêu cầu" })).toHaveLength(2);
   expect(screen.getByText("10 thùng")).toBeInTheDocument();
   expect(screen.getByText("20 thùng")).toBeInTheDocument();

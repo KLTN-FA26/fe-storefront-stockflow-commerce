@@ -7,7 +7,8 @@ import { desiredDeliveryText } from "@/lib/domain/desired-delivery-dates";
 
 import { desiredDatesFormOf, sortedDates } from "../quote-request-date-values";
 import { dateRefusalsOf, projectQuoteFieldErrorsOf } from "../quote-request-errors";
-import { formValuesOf } from "../quote-request-rules";
+import { sharedDateHint } from "../components/quote-request-status";
+import { formValuesOf, keptDatesOf } from "../quote-request-rules";
 import {
   projectQuoteFormSchema,
   projectQuoteRequestDtoSchema,
@@ -195,5 +196,36 @@ describe("how the dates read", () => {
     );
     expect(desiredDeliveryText("2026-12-01", undefined, "—")).toBe("01/12/2026");
     expect(desiredDeliveryText(null, null, "—")).toBe("—");
+  });
+});
+
+describe("what an add with no date keeps (BE PR #622 addLines / askMerge)", () => {
+  const several = {
+    desiredDeliveryDate: "2027-01-10",
+    desiredDeliveryDates: ["2027-01-10", "2027-01-20", "2027-02-05"],
+  };
+  const waiting = {
+    id: "7d51f000-0000-4000-8000-0000000000b1",
+    desiredDeliveryDate: "2027-03-01",
+    desiredDeliveryDates: null,
+  };
+
+  it("says every batch of a request that suggested several, not only the first date", () => {
+    expect(sharedDateHint(several)).toBe("Hiện tại: 3 đợt, 10/01/2027–05/02/2027");
+    expect(sharedDateHint({ desiredDeliveryDate: "2027-01-10" })).toBe("Hiện tại: 10/01/2027");
+    expect(sharedDateHint(null)).toBeNull();
+  });
+
+  it("keeps the open request's dates for an ordinary add", () => {
+    expect(keptDatesOf(several, null, undefined)).toBe(several);
+    expect(keptDatesOf(null, null, undefined)).toBeNull();
+  });
+
+  it("keeps the waiting merge ask's dates, not the open request's, when merging into a quote", () => {
+    expect(keptDatesOf(several, { pendingMergeAsk: waiting.id }, [waiting])).toBe(waiting);
+    // A new merge ask keeps nothing: the BE takes the dates sent, or none.
+    expect(keptDatesOf(several, { pendingMergeAsk: null }, [waiting])).toBeNull();
+    // Not read yet: no date is claimed.
+    expect(keptDatesOf(several, { pendingMergeAsk: waiting.id }, undefined)).toBeUndefined();
   });
 });

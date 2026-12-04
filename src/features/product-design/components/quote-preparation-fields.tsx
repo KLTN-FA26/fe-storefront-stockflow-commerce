@@ -59,7 +59,7 @@ export function QuotePreparationFields({
                 ref={field.ref}
                 onBlur={field.onBlur}
                 id="quote-delivery-address"
-                className="min-h-11 w-full"
+                className="min-h-11 w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
                 aria-invalid={!!error}
                 aria-describedby={error ? "quote-address-error" : undefined}
               >

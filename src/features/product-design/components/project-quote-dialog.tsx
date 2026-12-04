@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { cn } from "@/lib/cn";
 
 import { describeQuoteRequestError, isTransientFailure } from "../quote-request-errors";
@@ -128,7 +129,8 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
               control={state.form.control}
               errors={state.form.formState.errors}
               disabled={ask.isPending}
-              keptDate={mode === "add" ? (base?.desiredDeliveryDate ?? null) : undefined}
+              keptDate={mode === "add" ? state.preparation.keptDates(base) : undefined}
+              hinted={mode === "add"}
             />
           </>
         )}
@@ -176,9 +178,10 @@ export function ProjectQuoteDialog({
   onOpenChange,
   ...props
 }: ProjectQuoteFormProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn(DIALOG_CONTENT_FIXED_FOOTER, "sm:max-w-lg")}>
+      <DialogContent className={cn(DIALOG_CONTENT_FIXED_FOOTER, "sm:max-w-lg")} {...returnFocus}>
         {open ? <ProjectQuoteForm {...props} onClose={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>

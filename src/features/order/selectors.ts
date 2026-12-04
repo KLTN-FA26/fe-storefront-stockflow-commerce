@@ -1,3 +1,4 @@
+import { ORDER_INVOICES_LABELS } from "@/constants/order-invoices";
 import { goodsName } from "@/lib/domain/goods-name";
 import { formatNumber } from "@/lib/format";
 import { isPayable, type Installment, type OrderInstallments } from "@/lib/installments";
@@ -42,47 +43,26 @@ export function customerTimeline(entries: readonly OrderTimelineEntry[] | null |
   return steps;
 }
 
-/** An order whose invoices are all settled, or that will have none: no conditions to explain. */
-const INVOICES_SETTLED: ReadonlySet<Order["status"]> = new Set([
-  "COMPLETED",
-  "CLOSED",
-  "CANCELLED",
-  "RETURNED",
+/**
+ * Đã có lần giao thành công: hoá đơn của nó đang được phát hành (docs 21 §4.1–4.2). Gồm cả đơn giữ
+ * một phần hàng, phần còn lại về kho (`PARTIALLY_RETURNED`, WF-05 BE-35).
+ */
+const DELIVERED_STATES: ReadonlySet<string> = new Set([
+  "DELIVERED",
+  "PARTIALLY_DELIVERED",
+  "PARTIALLY_RETURNED",
 ]);
 
 /**
- * When the order's VAT invoices come, shown while it is not completed (kltn-docs 21 §4.1–4.2; WF-05
- * Q-1, HĐ-3): one invoice per successful delivery, issued by the system on the delivery day itself
- * (SePay takes only today's date, so the invoice carries the day it is issued); a failed delivery
- * gets none, and an invoice already issued for it is never cancelled — an adjustment reduces it.
- * Null once the order is completed, closed or cancelled.
+ * What the invoices card says while it lists no invoice (owner 04/12: a short label, no notes):
+ * "Đang phát hành" once a delivery succeeded (its VAT invoice is issued that day, kltn-docs 21
+ * §4.1–4.2), else "Chưa có hoá đơn".
  */
-export function invoiceConditions(
-  order: Pick<Order, "status" | "deliveryState" | "shipments">,
-): string[] | null {
-  if (INVOICES_SETTLED.has(order.status)) return null;
-  const shipments = order.shipments ?? [];
+export function invoiceEmptyLabel(order: Pick<Order, "deliveryState" | "shipments">): string {
   const delivered =
-    order.deliveryState === "DELIVERED" ||
-    order.deliveryState === "PARTIALLY_DELIVERED" ||
-    shipments.some((shipment) => shipment.status === "DELIVERED");
-  const notes = [
-    "Mỗi lần giao thành công có một hoá đơn VAT riêng, được phát hành ngay trong ngày giao.",
-  ];
-  if (!delivered) {
-    notes.push("Đơn chưa có lần giao thành công nên chưa có hoá đơn.");
-  } else if (
-    order.deliveryState === "PARTIALLY_DELIVERED" ||
-    shipments.some((shipment) => shipment.status === "HANDED_OVER")
-  ) {
-    notes.push("Các lần giao còn lại sẽ có hoá đơn riêng khi giao thành công.");
-  }
-  if (shipments.some((shipment) => shipment.status === "DELIVERY_FAILED")) {
-    notes.push(
-      "Lần giao không thành công không được xuất hoá đơn; nếu hoá đơn của lần giao đó đã phát hành, chúng tôi sẽ lập hoá đơn điều chỉnh giảm cho nó.",
-    );
-  }
-  return notes;
+    DELIVERED_STATES.has(order.deliveryState ?? "") ||
+    (order.shipments ?? []).some((shipment) => shipment.status === "DELIVERED");
+  return delivered ? ORDER_INVOICES_LABELS.issuing : ORDER_INVOICES_LABELS.none;
 }
 
 export interface PaymentSummary {

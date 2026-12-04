@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 
 import { BADGE, TONE_CLASSES } from "./design-status-badge";
 
+import type { KeptDates } from "../quote-request-rules";
 import type { ProjectQuoteRequest, QuoteRequestStatus } from "../types";
 import type { SemanticTone } from "@/lib/domain/types";
 
@@ -120,11 +121,20 @@ export const desiredDateLabel = (
 export const SHARED_DATE_LABEL = FLOW_TEXT.quoteRequestStatusText8;
 
 /**
- * Under the date of an add (`quote-request-lines`): a date left blank keeps the open request's, so
- * the field starts blank and says which date is kept. Blank with no request: there is no date.
+ * Under the date of an add (`quote-request-lines`): a date left blank keeps the request's dates (BE
+ * PR #622), so the field starts blank and says what is kept — every batch when several were
+ * suggested, not only the first. Nothing kept: no hint (the picker starts from today anyway).
  */
-export const sharedDateHint = (kept: string | null | undefined) =>
-  kept ? FLOW_TEXT.quoteRequestStatusText9(formatDate(kept)) : FLOW_TEXT.quoteRequestStatusText10;
+export function sharedDateHint(kept: KeptDates | null | undefined): string | null {
+  const dates = kept?.desiredDeliveryDates ?? [];
+  const [first] = dates;
+  const last = dates.at(-1);
+  if (dates.length > 1 && first && last) {
+    return FLOW_TEXT.quoteRequestStatusText11(dates.length, formatDate(first), formatDate(last));
+  }
+  const day = first ?? kept?.desiredDeliveryDate;
+  return day ? FLOW_TEXT.quoteRequestStatusText9(formatDate(day)) : null;
+}
 
 /** The red asterisk of a required field, drawn after the label (the label's text stays what the field is called). */
 export const REQUIRED_MARK = "after:text-danger after:ml-1 after:content-['*']";
@@ -142,6 +152,9 @@ export const ACTION_BUTTON = "min-h-11 rounded-[var(--r-md)] px-4";
  */
 export const DIALOG_CONTENT_FIXED_FOOTER = `${DIALOG_CONTENT} flex flex-col overflow-hidden`;
 export const DIALOG_FORM = "flex min-h-0 flex-1 flex-col gap-4";
+// One column no wider than the dialog: a long address in the select must not widen the body past it.
 export const DIALOG_SCROLL_BODY =
-  "-mx-1 grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-1";
-export const DIALOG_FIXED_FOOTER = "shrink-0 gap-2";
+  "-mx-1 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-1";
+// The footer band reaches the dialog's edges: the dialog pads with --card-pad, not the primitive's 1rem.
+export const DIALOG_FIXED_FOOTER =
+  "-mx-[var(--card-pad)] -mb-[var(--card-pad)] shrink-0 gap-2 rounded-b-[var(--r-xl)] px-[var(--card-pad)]";

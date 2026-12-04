@@ -54,12 +54,16 @@ function ProjectQuoteFacts({
           </span>
         ) : null}
         <span className="text-ink-secondary tabular-nums">
-          Ngày giao: {desiredDateLabel(request.desiredDeliveryDate, request.desiredDeliveryDates)}
+          Ngày giao:{" "}
+          <span className="text-ink-primary font-medium">
+            {desiredDateLabel(request.desiredDeliveryDate, request.desiredDeliveryDates)}
+          </span>
         </span>
       </div>
       {request.deliveryAddressLabel ? (
         <p className="text-ink-secondary">
-          {L.address}: {request.deliveryAddressLabel}
+          {L.address}:{" "}
+          <span className="text-ink-primary font-medium">{request.deliveryAddressLabel}</span>
         </p>
       ) : null}
       <ul aria-label="Các bản trong yêu cầu" className="grid gap-2">

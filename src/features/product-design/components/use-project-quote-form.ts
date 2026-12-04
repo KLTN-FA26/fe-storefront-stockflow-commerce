@@ -24,6 +24,7 @@ import { useAddProjectQuoteLines, useEditProjectQuoteRequest } from "../quote-re
 import { addRowsOf, editRowsOf, formValuesOf, wouldHoldQuote } from "../quote-request-rules";
 import { projectQuoteFormSchema } from "../quote-request-schemas";
 
+import { focusFirstInvalid } from "./focus-invalid";
 import { useQuotePreparation } from "./use-quote-preparation";
 import { useQuoteRequestReread } from "./use-quote-request-reread";
 
@@ -139,32 +140,35 @@ export function useProjectQuoteForm({
     }
   };
 
-  const submit = form.handleSubmit(async (rawInput) => {
-    const input = await preparation.prepare(rawInput);
-    if (!input) return;
-    // The form rows of the lines sent, in order: `lines[k]` of a refusal is row `sent[k]`.
-    const sent = form.getValues("lines").flatMap((line, index) => (line.chosen ? [index] : []));
-    reread.clearNotice();
-    const onError = (error: unknown) => {
-      preparation.capture(error, rawInput);
-      refused(error, sent);
-    };
-    if (mode === "edit") {
-      if (!base) return;
-      edit.mutate({ ...input, requestId: base.id, version: base.version }, { onError });
-      return;
-    }
-    add.mutate(conversationId ? { ...input, conversationId } : input, {
-      // A new request opens the chat with Sale, where its card is (docs 12 §4.11.34). Push, so Back
-      // returns to the project. A changed request keeps the sent screen with its chat link.
-      onSuccess: (outcome) => {
-        if (outcome.created && redirectToChat)
-          router.push(STORE_ROUTES.chat.aboutNow("DESIGN_PROJECT", project.id));
-        onSent?.();
-      },
-      onError,
-    });
-  });
+  const submit = form.handleSubmit(
+    async (rawInput) => {
+      const input = await preparation.prepare(rawInput);
+      if (!input) return;
+      // The form rows of the lines sent, in order: `lines[k]` of a refusal is row `sent[k]`.
+      const sent = form.getValues("lines").flatMap((line, index) => (line.chosen ? [index] : []));
+      reread.clearNotice();
+      const onError = (error: unknown) => {
+        preparation.capture(error, rawInput);
+        refused(error, sent);
+      };
+      if (mode === "edit") {
+        if (!base) return;
+        edit.mutate({ ...input, requestId: base.id, version: base.version }, { onError });
+        return;
+      }
+      add.mutate(conversationId ? { ...input, conversationId } : input, {
+        // A new request opens the chat with Sale, where its card is (docs 12 §4.11.34). Push, so Back
+        // returns to the project. A changed request keeps the sent screen with its chat link.
+        onSuccess: (outcome) => {
+          if (outcome.created && redirectToChat)
+            router.push(STORE_ROUTES.chat.aboutNow("DESIGN_PROJECT", project.id));
+          onSent?.();
+        },
+        onError,
+      });
+    },
+    (_errors, event) => focusFirstInvalid(event),
+  );
 
   const error = ask.error;
   const gone = mode === "edit" && !base;

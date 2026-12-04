@@ -29,15 +29,19 @@ interface FieldProps {
   emphasis?: boolean;
 }
 
+/**
+ * Label and value side by side when the block is wide enough (24rem), else stacked: in the order
+ * page's 21rem rail a side-by-side value got a few characters per line.
+ */
 function Field({ label, value, copyName, copyValue, emphasis = false }: FieldProps) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-col gap-0.5 @sm:flex-row @sm:items-center @sm:justify-between @sm:gap-2">
       <dt className="text-ink-secondary shrink-0">{label}</dt>
-      <dd className="flex min-w-0 items-center gap-1 text-right">
+      <dd className="flex min-w-0 items-center gap-1 @sm:text-right">
         <span
           className={
             emphasis
-              ? "text-ink-primary font-mono font-semibold break-all tabular-nums"
+              ? "text-ink-primary font-mono font-semibold [overflow-wrap:anywhere] tabular-nums"
               : "text-ink-primary font-medium break-words"
           }
         >
@@ -54,11 +58,13 @@ function Field({ label, value, copyName, copyValue, emphasis = false }: FieldPro
  * content names the installment within seconds of the money arriving, so it is automatic, not a
  * person matching the statement in office hours.
  */
-export const AFTER_TRANSFER_TEXT =
-  "Hệ thống tự xác nhận khoản tiền vài giây sau khi tiền về tài khoản và chuyển đợt sang Đã thanh toán. Bạn không cần gửi lại chứng từ.";
+export const AFTER_TRANSFER_TEXT = "Tự xác nhận khi tiền về.";
 
 /** Said only where the page re-reads the installment by itself while money is due. */
-export const LIVE_PAGE_TEXT = "Trang này tự cập nhật, không cần tải lại.";
+export const LIVE_PAGE_TEXT = "Trang tự cập nhật.";
+
+/** The one rule of the transfer (owner 04/12: notes of a few words). */
+export const EXACT_REFERENCE_TEXT = "Ghi đúng nội dung chuyển khoản.";
 
 /**
  * How to pay one installment by bank transfer (kltn-docs 15 §4.2 step 5): the VietQR the BE drew up
@@ -122,9 +128,7 @@ export function TransferInstructionsBlock({
           ) : null}
         </dl>
       </div>
-      <p className="text-ink-tertiary text-xs">
-        Hãy ghi đúng nội dung chuyển khoản để hệ thống nhận ra đúng đợt thanh toán.
-      </p>
+      <p className="text-ink-tertiary text-xs">{EXACT_REFERENCE_TEXT}</p>
       <p className="text-ink-secondary text-xs">
         {live ? `${AFTER_TRANSFER_TEXT} ${LIVE_PAGE_TEXT}` : AFTER_TRANSFER_TEXT}
       </p>

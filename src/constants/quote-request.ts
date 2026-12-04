@@ -1,5 +1,9 @@
 /** Flow audit 2026-12-03: customer quote requests and revisions. */
 export const QUOTE_REQUEST_LABELS = {
+  /** Under the designs of a project ask (owner 04/12: notes of 1–3 words). */
+  cartonsSuggested: "Số thùng là gợi ý",
+  /** A closed project offers its approved designs only. */
+  approvedOnly: "Chỉ bản đã duyệt",
   address: "Địa chỉ giao hàng",
   defaultAddress: "Địa chỉ giao hàng mặc định",
   noAddress: "Chưa có địa chỉ giao hàng.",

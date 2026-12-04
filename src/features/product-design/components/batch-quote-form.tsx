@@ -12,6 +12,7 @@ import { dateRefusalsOf, projectQuoteFieldErrorsOf } from "../quote-request-erro
 import { draftQuoteLines, projectQuoteFormSchema } from "../quote-request-schemas";
 import type { QuoteRow } from "../quote-request-rules";
 import type { Design, ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
+import { focusFirstInvalid } from "./focus-invalid";
 import { QuoteRowList } from "./project-quote-row-list";
 import { ProjectQuoteDateField } from "./project-quote-rows";
 import { QuotePreparationFields } from "./quote-preparation-fields";
@@ -87,11 +88,14 @@ export function BatchQuoteForm({
           onReady();
           return;
         }
-        void form.handleSubmit(async (input) => {
-          last.current = input;
-          const prepared = await preparation.prepare(input);
-          if (prepared) onReady(prepared);
-        })(event);
+        void form.handleSubmit(
+          async (input) => {
+            last.current = input;
+            const prepared = await preparation.prepare(input);
+            if (prepared) onReady(prepared);
+          },
+          (_errors, invalid) => focusFirstInvalid(invalid),
+        )(event);
       }}
     >
       <div className="flex min-h-11 items-center gap-2">
@@ -124,6 +128,13 @@ export function BatchQuoteForm({
             control={form.control}
             errors={form.formState.errors}
             disabled={preparation.checking}
+            hinted
+            // A submission's ask joins the open request: a blank date keeps its dates (BE mergeLines).
+            keptDate={
+              preparation.options.isSuccess
+                ? preparation.keptDates(preparation.options.data.openRequest)
+                : undefined
+            }
           />
           <QuotePreparationFields
             state={preparation}

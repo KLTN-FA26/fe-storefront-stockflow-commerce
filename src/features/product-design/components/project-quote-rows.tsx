@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { MAX_QUOTE_CARTONS, vnToday, type QuoteRow } from "../quote-request-rules";
+import { MAX_QUOTE_CARTONS, vnToday, type KeptDates, type QuoteRow } from "../quote-request-rules";
 import type { ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
 import { DesignStatusBadge } from "./design-status-badge";
 import { ProjectDesiredDates } from "./desired-dates-controls";
@@ -123,25 +123,29 @@ export function QuoteRowItem({
 }
 
 /**
- * The request's delivery date, or several with "Tôi muốn giao nhiều đợt". On an add (`keptDate` given, null when no request is open) it
- * starts blank and says which date blank keeps; on an edit it holds the request's date.
+ * The request's delivery date, or several with "Tôi muốn giao nhiều đợt". On an add (`hinted`) it
+ * starts blank and says what blank keeps (`keptDate`, null when nothing is kept); on an edit it holds
+ * the request's dates.
  */
 export function ProjectQuoteDateField({
   control,
   errors,
   disabled,
   keptDate,
+  hinted = false,
 }: {
   control: Control<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>;
   /** The form's errors: the one date's, or those of the list of dates (kế hoạch 2 §C). */
   errors: FieldErrors<ProjectQuoteFormValues>;
   disabled: boolean;
-  keptDate?: string | null | undefined;
+  /** What a blank date keeps (`sharedDateHint`); undefined while not known. */
+  keptDate?: KeptDates | null | undefined;
+  hinted?: boolean;
 }) {
   const id = "project-quote-date";
   const error = errors.desiredDeliveryDate?.message;
-  const hinted = keptDate !== undefined;
-  const describedBy = [hinted ? `${id}-hint` : "", error ? `${id}-error` : ""]
+  const hint = hinted && keptDate !== undefined ? sharedDateHint(keptDate) : null;
+  const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""]
     .filter(Boolean)
     .join(" ");
   return (
@@ -166,9 +170,9 @@ export function ProjectQuoteDateField({
             />
           )}
         />
-        {hinted ? (
+        {hint ? (
           <p id={`${id}-hint`} className="text-ink-tertiary text-xs">
-            {sharedDateHint(keptDate)}
+            {hint}
           </p>
         ) : null}
         {error ? (

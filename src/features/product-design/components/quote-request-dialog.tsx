@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { hasErrorCode } from "@/lib/api/describe-error";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { cn } from "@/lib/cn";
 
 import {
@@ -24,6 +25,7 @@ import {
   isTransientFailure,
   quoteFieldErrorsOf,
 } from "../quote-request-errors";
+import { focusFirstInvalid } from "./focus-invalid";
 import { QuotePreparationFields } from "./quote-preparation-fields";
 import { useQuotePreparation } from "./use-quote-preparation";
 import type { QuotePreparation } from "./use-quote-preparation";
@@ -105,22 +107,25 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
   });
   const cartons = useWatch({ control, name: "cartons" });
 
-  const submit = handleSubmit(async ({ cartons: asked, ...dates }) => {
-    const input = { lines: [{ designId: design.id, cartons: asked }], ...dates };
-    const prepared = await preparation.prepare(input);
-    if (!prepared) return;
-    add.mutate(prepared, {
-      onError: (error) => {
-        preparation.capture(error, input);
-        const fields = quoteFieldErrorsOf(error);
-        if (fields?.cartons) setError("cartons", { message: fields.cartons });
-        for (const [name, message] of fields
-          ? dateRefusalsOf(fields, getValues("multipleDates"))
-          : [])
-          setError(name, { message });
-      },
-    });
-  });
+  const submit = handleSubmit(
+    async ({ cartons: asked, ...dates }) => {
+      const input = { lines: [{ designId: design.id, cartons: asked }], ...dates };
+      const prepared = await preparation.prepare(input);
+      if (!prepared) return;
+      add.mutate(prepared, {
+        onError: (error) => {
+          preparation.capture(error, input);
+          const fields = quoteFieldErrorsOf(error);
+          if (fields?.cartons) setError("cartons", { message: fields.cartons });
+          for (const [name, message] of fields
+            ? dateRefusalsOf(fields, getValues("multipleDates"))
+            : [])
+            setError(name, { message });
+        },
+      });
+    },
+    (_errors, event) => focusFirstInvalid(event),
+  );
 
   if (preparation.book.isLoading || (!preparation.book.error && preparation.options.isPending))
     return (
@@ -179,7 +184,7 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
           disabled={add.isPending}
           unitsPerCarton={design.unitsPerCarton}
           cartons={cartons}
-          keptDate={active?.desiredDeliveryDate}
+          keptDate={preparation.keptDates(preparation.options.isSuccess ? active : current)}
         />
         <QuotePreparationFields
           state={preparation}
@@ -263,9 +268,10 @@ export function AddToProjectQuoteDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn(DIALOG_CONTENT_FIXED_FOOTER, "sm:max-w-md")}>
+      <DialogContent className={cn(DIALOG_CONTENT_FIXED_FOOTER, "sm:max-w-md")} {...returnFocus}>
         {open ? (
           <AddToProjectQuoteBody design={design} onClose={() => onOpenChange(false)} />
         ) : null}
