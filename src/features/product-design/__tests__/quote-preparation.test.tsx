@@ -10,8 +10,10 @@ import { registerMockRoute } from "@/lib/api/mock-adapter";
 import { registerCustomerAddressMockRoutes } from "@/lib/api/mock-customer-addresses";
 import { seedMockAddresses } from "@/lib/api/mock-fixtures/customer-addresses";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
+import { goongFake } from "@/test/goong-js-fake";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
+import { MapKeyProvider } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 
 import { createProject, addDesignToProject, addProjectQuoteLines } from "../api";
@@ -21,6 +23,8 @@ import { useQuotePreparation } from "../components/use-quote-preparation";
 import { designBackend } from "./design-backend";
 
 import type { ProjectQuoteRequestInput } from "../types";
+
+vi.mock("@goongmaps/goong-js", () => import("@/test/goong-js-fake"));
 
 const [defaultAddress, otherAddress, billing] = seedMockAddresses("customer");
 const input = { lines: [{ designId: MOCK_DESIGN_IDS.approved, cartons: 25 }] };
@@ -58,6 +62,7 @@ async function project() {
   return project.id;
 }
 beforeEach(async () => {
+  goongFake.reset();
   signIn();
   await designBackend();
   registerCustomerAddressMockRoutes();
@@ -84,6 +89,24 @@ describe("quote preparation: address and explicit already-asked intent", () => {
     await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({ ...input, deliveryAddressId: otherAddress!.addressId }),
+    );
+  });
+  it("shows the chosen address on the map, with a pin that does not move", async () => {
+    const user = userEvent.setup();
+    const id = await project();
+    renderWithProviders(
+      <MapKeyProvider mapKey="test-key">
+        <Harness projectId={id} send={vi.fn()} />
+      </MapKeyProvider>,
+    );
+    await screen.findByRole("img", { name: "Ghim vị trí" });
+    expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
+    expect(goongFake.pin().lngLat).toEqual([defaultAddress!.longitude, defaultAddress!.latitude]);
+    expect(goongFake.pin().draggable).toBe(false);
+    await user.click(screen.getByLabelText(L.address));
+    await user.click(screen.getByRole("option", { name: new RegExp(otherAddress!.line1) }));
+    await waitFor(() =>
+      expect(goongFake.pin().lngLat).toEqual([otherAddress!.longitude, otherAddress!.latitude]),
     );
   });
   it.each(["REPLACE", "ADD"] as const)(

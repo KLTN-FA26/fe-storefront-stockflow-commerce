@@ -26,3 +26,14 @@ export const customerAddressDtoSchema = z.object({
   longitude: z.number().nullable().optional(),
   geoSource: z.string().nullable().optional(),
 });
+
+/** Where a saved address stands on the map, or null when it has no point (BR-13). */
+export function addressMapPoint(address: {
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+}): { latitude: number; longitude: number } | null {
+  const { latitude, longitude } = address;
+  return typeof latitude === "number" && typeof longitude === "number"
+    ? { latitude, longitude }
+    : null;
+}

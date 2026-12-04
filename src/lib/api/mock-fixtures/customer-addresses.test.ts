@@ -117,4 +117,12 @@ describe("mock address book keeps the picked point", () => {
     expect(book.add(newBody({ latitude: 21.18 })).status).toBe(400);
     expect(book.add(newBody({ ...point, latitude: 48.85 })).status).toBe(400);
   });
+
+  it("accepts a dragged pin (PIN) and refuses any other source", () => {
+    const book = createMockAddressBook(CUSTOMER, []);
+    const pinned = book.add(newBody({ ...point, geoSource: "PIN" }));
+    expect(pinned.status).toBe(201);
+    expect((pinned.data as { data: MockAddress }).data).toMatchObject({ geoSource: "PIN" });
+    expect(book.add(newBody({ ...point, geoSource: "OSM" })).status).toBe(400);
+  });
 });

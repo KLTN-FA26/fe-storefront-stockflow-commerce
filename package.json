@@ -17,6 +17,7 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@goongmaps/goong-js": "^1.0.9",
     "@hookform/resolvers": "^5.9.1",
     "@stomp/stompjs": "7.4.0",
     "@tanstack/react-query": "^5.102.8",

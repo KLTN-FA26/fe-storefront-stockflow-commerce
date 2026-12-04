@@ -1,17 +1,27 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ReactElement } from "react";
+
 import { api } from "@/lib/api/client";
+import { goongFake } from "@/test/goong-js-fake";
 import { renderWithProviders } from "@/test/render";
+
+import { MapKeyProvider } from "@/components/shared";
 
 import { AddressEditor } from "./address-editor";
 
 // kltn-docs 18 BR-13 — what the address book sends: the picked point, or none of its three keys.
 
+vi.mock("@goongmaps/goong-js", () => import("@/test/goong-js-fake"));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
 vi.mock("@/hooks/use-vietnam-addresses", () => ({
-  useVietnamAddresses: () => ({ provinces: [], wards: [], loading: false }),
+  useVietnamAddresses: () => ({
+    provinces: [{ value: "01", label: "Thành phố Hà Nội" }],
+    wards: [{ value: "9001", label: "Xã Quang Minh" }],
+    loading: false,
+  }),
 }));
 
 const CUSTOMER_ID = "9d1e2f3a-4b5c-4d6e-8f70-1a2b3c4d5e6f";
@@ -36,6 +46,7 @@ const GEO_KEYS = ["latitude", "longitude", "geoSource"];
 let address: Record<string, unknown>;
 
 beforeEach(() => {
+  goongFake.reset();
   address = saved;
   vi.spyOn(api, "get").mockImplementation(async (url) => {
     if (url === "/customers/me") return { data: { customerId: CUSTOMER_ID } };
@@ -70,6 +81,71 @@ async function pickSuggestion() {
 }
 
 describe("address payload with coordinates (BR-13)", () => {
+  it.each([
+    ["Tỉnh/Thành phố", "Thành phố Hà Nội"],
+    ["Phường/Xã", "Xã Quang Minh"],
+  ])("clears a saved PIN point when changing %s", async (label, option) => {
+    address = { ...saved, latitude: 10.7751, longitude: 106.7041, geoSource: "PIN" };
+    renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
+    expect(await screen.findByText("Đã xác định vị trí trên bản đồ")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("combobox", { name: label }));
+    await userEvent.click(screen.getByRole("option", { name: option }));
+    expect(screen.queryByText("Đã xác định vị trí trên bản đồ")).not.toBeInTheDocument();
+    if (label === "Tỉnh/Thành phố") {
+      await userEvent.click(screen.getByRole("combobox", { name: "Phường/Xã" }));
+      await userEvent.click(screen.getByRole("option", { name: "Xã Quang Minh" }));
+    }
+    await save();
+    const body = await sentBody();
+    for (const key of GEO_KEYS) expect(body).not.toHaveProperty(key);
+  });
+
+  it("keeps the point when selecting the current region again", async () => {
+    address = { ...saved, latitude: 10.7751, longitude: 106.7041, geoSource: "GOONG" };
+    renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
+    await street();
+    for (const [label, option] of [
+      ["Tỉnh/Thành phố", saved.provinceName],
+      ["Phường/Xã", saved.wardName],
+    ] as const) {
+      await userEvent.click(screen.getByRole("combobox", { name: label }));
+      await userEvent.click(screen.getByRole("option", { name: option }));
+    }
+    await save();
+    expect(await sentBody()).toMatchObject({
+      latitude: 10.7751,
+      longitude: 106.7041,
+      geoSource: "GOONG",
+    });
+  });
+
+  it("ignores a pending place result after the customer changes region", async () => {
+    let resolvePlace: (value: { status: number; data: object }) => void = () => undefined;
+    const pending = new Promise<{ status: number; data: object }>((resolve) => {
+      resolvePlace = resolve;
+    });
+    const get = vi.mocked(api.get).getMockImplementation();
+    if (!get) throw new Error("missing GET mock");
+    vi.mocked(api.get).mockImplementation((url, config) => {
+      if (url === "/geo/address-suggestions/place") return pending;
+      return get(url, config);
+    });
+    renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
+    const input = await street();
+    await userEvent.clear(input);
+    await userEvent.type(input, "KCN Quang");
+    await userEvent.click((await screen.findAllByRole("option"))[0]!);
+    await userEvent.click(screen.getByRole("combobox", { name: "Phường/Xã" }));
+    await userEvent.click(screen.getByRole("option", { name: "Xã Quang Minh" }));
+    await act(async () => {
+      resolvePlace({ status: 200, data: { lat: 21.180561, lng: 105.76239 } });
+      await pending;
+    });
+    await save();
+    const body = await sentBody();
+    for (const key of GEO_KEYS) expect(body).not.toHaveProperty(key);
+  });
+
   it("sends the picked point with geoSource GOONG", async () => {
     renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
     await pickSuggestion();
@@ -118,6 +194,106 @@ describe("address payload with coordinates (BR-13)", () => {
       latitude: 10.774312,
       longitude: 106.703488,
       geoSource: "GOONG",
+    });
+  });
+});
+
+describe("address payload with a pin on the map (PIN)", () => {
+  const renderWithKey = (ui: ReactElement) =>
+    renderWithProviders(<MapKeyProvider mapKey="test-key">{ui}</MapKeyProvider>);
+  const pinShown = () => screen.findByRole("img", { name: "Ghim vị trí" });
+
+  it("shows no map without a key, even with a point", async () => {
+    address = { ...saved, latitude: 10.7751, longitude: 106.7041, geoSource: "PIN" };
+    renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
+    expect(await screen.findByText("Đã xác định vị trí trên bản đồ")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument();
+    expect(goongFake.maps).toHaveLength(0);
+  });
+
+  it("shows no map until the address has a point, then flies to the picked place", async () => {
+    renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
+    await street();
+    expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument();
+    await pickSuggestion();
+    await pinShown();
+    expect(goongFake.pin().lngLat).toEqual([105.76239, 21.180561]);
+    expect(goongFake.pin().draggable).toBe(true);
+  });
+
+  it("offers the same draggable map on the new-address form", async () => {
+    renderWithKey(<AddressEditor />);
+    await pickSuggestion();
+    await pinShown();
+    expect(goongFake.pin().draggable).toBe(true);
+  });
+
+  it("sends the dragged spot with geoSource PIN, kept to 6 decimals", async () => {
+    renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
+    await pickSuggestion();
+    await pinShown();
+    act(() => goongFake.pin().drag(21.18123456, 105.76345678));
+    await save();
+
+    expect(await sentBody()).toMatchObject({
+      line1: "KCN Quang Minh, Mê Linh, Hà Nội",
+      latitude: 21.181235,
+      longitude: 105.763457,
+      geoSource: "PIN",
+    });
+  });
+
+  it("refuses a pin dragged out of Vietnam: the pin goes back and the picked point stays", async () => {
+    renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
+    await pickSuggestion();
+    await pinShown();
+    act(() => goongFake.pin().drag(48.85, 2.35));
+    expect(goongFake.pin().lngLat).toEqual([105.76239, 21.180561]);
+    await save();
+
+    expect(await sentBody()).toMatchObject({ latitude: 21.180561, geoSource: "GOONG" });
+  });
+
+  it("sends none of the three keys once the text is edited after a drag", async () => {
+    renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
+    await pickSuggestion();
+    await pinShown();
+    act(() => goongFake.pin().drag(21.1812, 105.7634));
+    await userEvent.type(await street(), " lô CN3");
+    expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument();
+    await save();
+
+    const body = await sentBody();
+    for (const key of GEO_KEYS) expect(body).not.toHaveProperty(key);
+  });
+
+  it("goes back to GOONG when a suggestion is picked after a drag", async () => {
+    renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
+    await pickSuggestion();
+    await pinShown();
+    act(() => goongFake.pin().drag(21.1812, 105.7634));
+    await pickSuggestion();
+    await save();
+
+    expect(await sentBody()).toMatchObject({
+      latitude: 21.180561,
+      longitude: 105.76239,
+      geoSource: "GOONG",
+    });
+  });
+
+  it("keeps a saved PIN point, shown on the map, when another field is edited", async () => {
+    address = { ...saved, latitude: 10.7751, longitude: 106.7041, geoSource: "PIN" };
+    renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
+    await pinShown();
+    expect(goongFake.pin().lngLat).toEqual([106.7041, 10.7751]);
+    await userEvent.type(screen.getByLabelText("Người nhận"), " Anh");
+    await save();
+
+    expect(await sentBody()).toMatchObject({
+      latitude: 10.7751,
+      longitude: 106.7041,
+      geoSource: "PIN",
     });
   });
 });
