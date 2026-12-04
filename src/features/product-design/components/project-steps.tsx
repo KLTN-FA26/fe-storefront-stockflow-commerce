@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
@@ -39,7 +40,11 @@ function CurrentStep({
   askDisabled = false,
   onAskQuote,
 }: Props) {
-  if (stage === "design") {
+  const hasQuoteActivity =
+    quoteRequest?.status === "OPEN" ||
+    quoteRequest?.closedOutcome === "QUOTED" ||
+    quoteRequest?.closedOutcome === "MERGED";
+  if (stage === "design" && !hasQuoteActivity) {
     const drafts = designs.filter((design) => design.status === "DRAFT").length;
     if (drafts >= MIN_SET_SIZE) {
       return (
@@ -56,7 +61,7 @@ function CurrentStep({
       </p>
     );
   }
-  if (stage === "review") {
+  if (stage === "review" && !hasQuoteActivity) {
     // How many still wait, and since when, is the open round's banner below.
     return (
       <p className="text-ink-secondary text-sm">
@@ -69,39 +74,46 @@ function CurrentStep({
   if (quote) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-ink-secondary text-sm">Sale đã gửi báo giá cho dự án.</p>
-        <Button asChild className={ACTION}>
-          <Link href={STORE_ROUTES.account.quotes.detail(quote.id)}>
-            {quote.number ? `Xem báo giá ${quote.number}` : "Xem báo giá"}
-            <ArrowRight aria-hidden className="ml-2 size-4" />
-          </Link>
-        </Button>
+        <p className="text-ink-secondary text-sm">
+          Dự án đã có báo giá{quote.number ? ` ${quote.number}` : ""}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {mayAskQuote && !askDisabled ? (
+            <Button type="button" variant="outline" className={ACTION} onClick={onAskQuote}>
+              {L.askMore}
+            </Button>
+          ) : null}
+          <Button asChild className={ACTION}>
+            <Link href={STORE_ROUTES.account.quotes.detail(quote.id)}>
+              {L.viewQuote}
+              <ArrowRight aria-hidden className="ml-2 size-4" />
+            </Link>
+          </Button>
+        </div>
       </div>
     );
   }
   if (quoteRequest?.status === "OPEN") {
-    // Sales quote the request once every line is approved (`approvedCount == lineCount`).
-    const waiting = quoteRequest.lineCount - quoteRequest.approvedCount;
     return (
-      <p className="text-ink-secondary text-sm">
-        {waiting > 0
-          ? `Đã gửi yêu cầu báo giá, đã duyệt ${formatNumber(quoteRequest.approvedCount)}/${formatNumber(quoteRequest.lineCount)} bản. Sale sẽ lập báo giá khi ${formatNumber(waiting)} bản còn lại được duyệt.`
-          : "Đã gửi yêu cầu báo giá. Sale sẽ lập báo giá cho cả bộ và gửi cho bạn."}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-ink-secondary text-sm">Dự án đang chờ báo giá</p>
+        {mayAskQuote && !askDisabled ? (
+          <Button type="button" variant="outline" className={ACTION} onClick={onAskQuote}>
+            {L.askMore}
+          </Button>
+        ) : null}
+      </div>
     );
   }
+  if (quoteRequest?.closedOutcome === "QUOTED")
+    return <p className="text-ink-secondary text-sm">Đang soạn báo giá</p>;
   const approved = designs.filter((design) => design.status === "APPROVED").length;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-ink-secondary text-sm">
-        {formatNumber(approved)} bản đã duyệt.{" "}
-        {mayAskQuote
-          ? "Yêu cầu một báo giá cho cả bộ."
-          : "Chat với Sale để nhận báo giá cho các bản đã duyệt."}
-      </p>
+      <p className="text-ink-secondary text-sm">{formatNumber(approved)} bản đã duyệt</p>
       {mayAskQuote ? (
         <Button type="button" className={ACTION} disabled={askDisabled} onClick={onAskQuote}>
-          Yêu cầu báo giá cả dự án
+          {L.askQuote}
         </Button>
       ) : null}
     </div>

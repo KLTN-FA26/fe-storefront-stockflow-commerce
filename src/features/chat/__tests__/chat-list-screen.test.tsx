@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,8 +6,9 @@ import { api } from "@/lib/api/client";
 import { renderWithProviders } from "@/test/render";
 
 import { ChatListScreen } from "../components/chat-list-screen";
+import { applyUserQueueEvent } from "../realtime";
 
-import { conversationJson } from "./fixtures";
+import { conversationJson, messageJson } from "./fixtures";
 
 const projectIdOf = (config: unknown) =>
   (config as { params?: { projectId?: string } } | undefined)?.params?.projectId;
@@ -39,6 +40,53 @@ afterEach(() => {
 });
 
 describe("ChatListScreen with no conversation yet (a phone shows only this list)", () => {
+  it("keeps the open third conversation selected when a new reply moves its project to the top", async () => {
+    route.pathname = "/chat/thread-3";
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
+      data:
+        url === "/identity/me/permissions"
+          ? PERMISSIONS
+          : {
+              ...EMPTY_PAGE,
+              items: [1, 2, 3].map((n) =>
+                conversationJson({
+                  id: `thread-${n}`,
+                  project: { id: `project-${n}`, name: `Project ${n}` },
+                  lastMessageAt: `2026-12-0${4 - n}T00:00:00Z`,
+                  lastSeq: 3,
+                  unread: 0,
+                }),
+              ),
+              totalElements: 3,
+              totalPages: 1,
+            },
+    }));
+    const { client } = renderWithProviders(<ChatListScreen />);
+    const conversationLinks = () =>
+      screen
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("href")?.startsWith("/chat/thread-"));
+    await waitFor(() => expect(conversationLinks()).toHaveLength(3));
+    const selected = conversationLinks()[2]!;
+    expect(selected).toHaveAttribute("aria-current", "page");
+    act(() => {
+      applyUserQueueEvent(client, {
+        type: "message.created",
+        conversationId: "thread-3",
+        data: messageJson({
+          conversationId: "thread-3",
+          seq: 4,
+          body: "Newest project reply",
+          sentAt: "2026-12-05T00:00:00Z",
+        }),
+      });
+    });
+    await waitFor(() => expect(conversationLinks()[0]).toBe(selected));
+    expect(selected).toHaveAttribute("aria-current", "page");
+    expect(selected).toHaveTextContent("Newest project reply");
+    expect(selected).toHaveTextContent("1");
+  });
+
   it("keeps pagination usable when all conversations on the page were merged", async () => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
       data:

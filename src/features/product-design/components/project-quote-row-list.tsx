@@ -11,7 +11,7 @@ import { FIELD_ERROR } from "./quote-request-parts";
 
 /**
  * The rows of the project quote dialog under their legend, the list's own error, and what the
- * cartons are (a suggestion; approved designs only in a closed project). A row the BE refused
+ * cartons are (a suggestion; approved designs only). A row the BE refused
  * (`refusedRows`) is locked, its reason under its name.
  */
 export function QuoteRowList({
@@ -51,12 +51,19 @@ export function QuoteRowList({
             <QuoteRowItem
               key={field.id}
               row={refusal ? { ...row, disabled: true } : row}
-              note={refusal}
+              note={
+                refusal ??
+                (row.disabled
+                  ? row.status === "APPROVED"
+                    ? "Đã yêu cầu"
+                    : L.notApproved
+                  : undefined)
+              }
               index={index}
               control={form.control}
               register={form.register}
               errors={errors}
-              chosen={typed[index]?.chosen ?? false}
+              chosen={!row.disabled && (typed[index]?.chosen ?? false)}
               cartons={typed[index]?.cartons}
               pending={pending}
             />

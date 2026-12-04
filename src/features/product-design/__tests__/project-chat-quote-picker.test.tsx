@@ -136,7 +136,7 @@ describe("from the general conversation: the project first", () => {
 
     const dialog = await screen.findByRole(
       "dialog",
-      { name: /Yêu cầu báo giá cả dự án|Thêm bản vào yêu cầu báo giá/ },
+      { name: /^(Yêu cầu báo giá|Sửa yêu cầu)$/ },
       { timeout: 3000 },
     );
     await user.type(await within(dialog).findByLabelText("Số thùng mong muốn"), "40");

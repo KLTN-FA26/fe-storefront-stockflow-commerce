@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 
 import { dateRefusalsOf, projectQuoteFieldErrorsOf } from "../quote-request-errors";
 import { draftQuoteLines, projectQuoteFormSchema } from "../quote-request-schemas";
+import { areQuoteLinesApproved } from "../quote-request-rules";
 import type { QuoteRow } from "../quote-request-rules";
 import type { Design, ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
 import { focusFirstInvalid } from "./focus-invalid";
@@ -35,6 +36,7 @@ export function BatchQuoteForm({
 }) {
   const toggle = useForm({ defaultValues: { enabled: false } });
   const enabled = useWatch({ control: toggle.control, name: "enabled" });
+  const hasApproved = designs.some((design) => design.status === "APPROVED");
   const preparation = useQuotePreparation(projectId);
   const rows: QuoteRow[] = designs.map((design) => ({
     designId: design.id,
@@ -42,8 +44,8 @@ export function BatchQuoteForm({
     status: design.status,
     returned: !!design.lastReturn,
     unitsPerCarton: design.unitsPerCarton,
-    disabled: false,
-    chosen: true,
+    disabled: design.status !== "APPROVED",
+    chosen: design.status === "APPROVED",
     cartons: "",
   }));
   const form = useForm<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>({
@@ -90,6 +92,10 @@ export function BatchQuoteForm({
         }
         void form.handleSubmit(
           async (input) => {
+            if (!areQuoteLinesApproved(input.lines, designs)) {
+              form.setError("lines", { message: L.notApproved });
+              return;
+            }
             last.current = input;
             const prepared = await preparation.prepare(input);
             if (prepared) onReady(prepared);
@@ -106,11 +112,13 @@ export function BatchQuoteForm({
             <Checkbox
               id="batch-quote-enabled"
               checked={field.value}
+              disabled={!hasApproved}
               onCheckedChange={(checked) => field.onChange(checked === true)}
             />
           )}
         />
         <Label htmlFor="batch-quote-enabled">{L.batchQuote}</Label>
+        {!hasApproved ? <span className="text-ink-tertiary text-xs">{L.notApproved}</span> : null}
       </div>
       {enabled ? (
         <>

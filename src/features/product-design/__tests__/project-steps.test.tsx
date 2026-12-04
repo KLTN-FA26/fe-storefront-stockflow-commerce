@@ -85,7 +85,7 @@ describe("ProjectSteps", () => {
       />,
     );
     expect(current()).toMatch(/Báo giá/);
-    await userEvent.click(screen.getByRole("button", { name: "Yêu cầu báo giá cả dự án" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yêu cầu báo giá" }));
     expect(onAskQuote).toHaveBeenCalledOnce();
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
@@ -99,7 +99,7 @@ describe("ProjectSteps", () => {
         designs={[design({ status: "APPROVED" })]}
       />,
     );
-    expect(screen.getByRole("button", { name: "Yêu cầu báo giá cả dự án" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Yêu cầu báo giá" })).toBeDisabled();
   });
 
   it("says the quote waits for the designs not yet approved, and how many are", () => {
@@ -111,11 +111,7 @@ describe("ProjectSteps", () => {
         quoteRequest={request({ approvedCount: 1, lineCount: 3 })}
       />,
     );
-    expect(
-      screen.getByText(
-        "Đã gửi yêu cầu báo giá, đã duyệt 1/3 bản. Sale sẽ lập báo giá khi 2 bản còn lại được duyệt.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Dự án đang chờ báo giá")).toBeInTheDocument();
     expect(screen.queryByText(/lập báo giá cho cả bộ/)).toBeNull();
   });
 
@@ -128,8 +124,8 @@ describe("ProjectSteps", () => {
         quoteRequest={request()}
       />,
     );
-    expect(screen.getByText(/Đã gửi yêu cầu báo giá/)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Dự án đang chờ báo giá")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yêu cầu thêm" })).toBeInTheDocument();
   });
 
   it("leads to the quote once Sale answered with one", () => {
@@ -147,7 +143,8 @@ describe("ProjectSteps", () => {
         })}
       />,
     );
-    expect(screen.getByRole("link", { name: "Xem báo giá QT-20261126-0001" })).toHaveAttribute(
+    expect(screen.getByText("Dự án đã có báo giá QT-20261126-0001")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Xem báo giá" })).toHaveAttribute(
       "href",
       `/account/quotes/${quoteId}`,
     );

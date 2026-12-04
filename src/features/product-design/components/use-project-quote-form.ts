@@ -7,6 +7,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { STORE_ROUTES } from "@/constants";
 import { FLOW_TEXT } from "@/constants/product-design-use-project-quote-form-text";
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 
 import { hasErrorCode } from "@/lib/api/describe-error";
 
@@ -21,8 +22,16 @@ import {
   refusedQuoteDesignIdsOf,
 } from "../quote-request-errors";
 import { useAddProjectQuoteLines, useEditProjectQuoteRequest } from "../quote-request-mutations";
-import { addRowsOf, editRowsOf, formValuesOf, wouldHoldQuote } from "../quote-request-rules";
+import {
+  addRowsOf,
+  editRowsOf,
+  formValuesOf,
+  areQuoteLinesApproved,
+  reservedQuoteDesignIds,
+} from "../quote-request-rules";
 import { projectQuoteFormSchema } from "../quote-request-schemas";
+import { SEPARATE_DESTINATION } from "../quote-options-rules";
+import { useProjectQuoteRequests } from "../quote-request-queries";
 
 import { focusFirstInvalid } from "./focus-invalid";
 import { useQuotePreparation } from "./use-quote-preparation";
@@ -95,10 +104,41 @@ export function useProjectQuoteForm({
   const [refusedRows, setRefusedRows] = useState<ReadonlyMap<string, string>>(new Map());
   // An add's rows are fixed once open: a re-read of the page must not shift them under the form.
   const [addRows] = useState(() => addRowsOf(designs, current, project.status));
-  const rows = mode === "add" ? addRows : base ? editRowsOf(designs, base, project.status) : [];
+  const requests = useProjectQuoteRequests(project.id);
+  const reserved = reservedQuoteDesignIds(requests.data);
+  const rows =
+    mode === "add"
+      ? addRows.map((row) => ({
+          ...row,
+          disabled:
+            row.disabled ||
+            reserved.has(row.designId) ||
+            !!preparation.options.data?.designs.some(
+              (design) => design.designId === row.designId && design.alreadyOn.length > 0,
+            ),
+        }))
+      : base
+        ? editRowsOf(designs, base, project.status)
+        : [];
 
+  const separate = preparation.destination === SEPARATE_DESTINATION;
   const form = useForm<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>({
-    resolver: zodResolver(projectQuoteFormSchema),
+    // Hidden delivery fields must neither block a merge nor reach the API.
+    resolver: (values, context, options) =>
+      zodResolver(projectQuoteFormSchema)(
+        {
+          ...values,
+          ...(!separate
+            ? { multipleDates: false, desiredDeliveryDate: "", deliveryDates: [] }
+            : {}),
+          lines: values.lines.map((line, index) => ({
+            ...line,
+            chosen: line.chosen && !rows[index]?.disabled,
+          })),
+        },
+        context,
+        options,
+      ),
     // An add's date starts blank and is sent only when picked: blank keeps the request's own (a
     // past one, or one just changed in another tab), which an add cannot check by a version.
     defaultValues: formValuesOf(rows, mode === "edit" ? base : null),
@@ -119,7 +159,7 @@ export function useProjectQuoteForm({
       );
       return;
     }
-    // A closed project's designs not approved (or drafts never sent) are unchecked and locked.
+    // Designs the backend refuses are unchecked and locked.
     const named = refusedQuoteDesignIdsOf(error);
     if (named.length > 0) {
       const note = refusalNote(error);
@@ -142,10 +182,21 @@ export function useProjectQuoteForm({
 
   const submit = form.handleSubmit(
     async (rawInput) => {
+      if (
+        !areQuoteLinesApproved(rawInput.lines, designs) ||
+        rawInput.lines.some(
+          (line) => !rows.some((row) => row.designId === line.designId && !row.disabled),
+        )
+      ) {
+        form.setError("lines", { message: L.notApproved });
+        return;
+      }
       const input = await preparation.prepare(rawInput);
       if (!input) return;
       // The form rows of the lines sent, in order: `lines[k]` of a refusal is row `sent[k]`.
-      const sent = form.getValues("lines").flatMap((line, index) => (line.chosen ? [index] : []));
+      const sent = rawInput.lines.map((line) =>
+        rows.findIndex((row) => row.designId === line.designId),
+      );
       reread.clearNotice();
       const onError = (error: unknown) => {
         preparation.capture(error, rawInput);
@@ -174,6 +225,7 @@ export function useProjectQuoteForm({
   const gone = mode === "edit" && !base;
   return {
     ask,
+    separate,
     preparation,
     base: mode === "add" ? (preparation.options.data?.openRequest ?? null) : base,
     rows,
@@ -188,14 +240,11 @@ export function useProjectQuoteForm({
     movedOn: mode === "edit" && (isQuoteRequestConflict(error) || isQuoteRequestClosed(error)),
     /** The refusal is shown under its fields. */
     onFields: error !== null && projectQuoteFieldErrorsOf(error) !== null,
-    blocked: isCustomerInactive(error) || gone || reread.holding || preparation.blocked,
-    /** An unapproved design chosen would hold a request ready to quote. */
-    holds:
-      mode === "add" &&
-      rows.some(
-        (row, index) =>
-          typed[index]?.chosen &&
-          wouldHoldQuote(preparation.options.data?.openRequest ?? null, row),
-      ),
+    blocked:
+      !typed.some((line, index) => line.chosen && !rows[index]?.disabled) ||
+      isCustomerInactive(error) ||
+      gone ||
+      reread.holding ||
+      preparation.blocked,
   };
 }

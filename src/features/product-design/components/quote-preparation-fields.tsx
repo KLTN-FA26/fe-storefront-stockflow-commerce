@@ -20,6 +20,7 @@ import {
 
 import { QuoteConflictFields } from "./quote-conflict-fields";
 import { QuoteDestinationField } from "./quote-destination-field";
+import { SEPARATE_DESTINATION } from "../quote-options-rules";
 
 import type { ProjectQuoteRequestInput } from "../types";
 import type { QuotePreparation } from "./use-quote-preparation";
@@ -44,73 +45,75 @@ export function QuotePreparationFields({
   const chosen = state.addresses.find((address) => address.addressId === state.addressId);
   return (
     <div className="grid gap-3">
-      <div className="grid gap-2">
-        <Label htmlFor="quote-delivery-address">{L.address}</Label>
-        <Controller
-          control={state.form.control}
-          name="deliveryAddressId"
-          render={({ field }) => (
-            <Select
-              value={state.addressId}
-              onValueChange={(value) => {
-                field.onChange(value);
-                state.form.clearErrors("deliveryAddressId");
-              }}
-              disabled={disabled || addressLocked || state.book.isLoading}
-            >
-              <SelectTrigger
-                ref={field.ref}
-                onBlur={field.onBlur}
-                id="quote-delivery-address"
-                className="min-h-11 w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
-                aria-invalid={!!error}
-                aria-describedby={error ? "quote-address-error" : undefined}
-              >
-                <SelectValue placeholder={L.defaultAddress} />
-              </SelectTrigger>
-              <SelectContent>
-                {state.addresses.map((address) => (
-                  <SelectItem
-                    key={address.addressId}
-                    value={address.addressId}
-                    className="min-h-11"
-                  >
-                    {[address.line1, address.wardName, address.provinceName].join(", ")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        />
-        <LocationMap point={chosen ? addressMapPoint(chosen) : null} />
-        {error ? (
-          <p id="quote-address-error" role="alert" className="text-danger text-sm">
-            {error}
-          </p>
-        ) : null}
-        {state.book.error ? (
-          <Alert tone="danger">
-            {L.addressError}
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => void state.book.refetch()}
-            >
-              {L.retry}
-            </Button>
-          </Alert>
-        ) : null}
-        {!state.book.isLoading && !state.book.error && state.addresses.length === 0 ? (
-          <p className="text-ink-secondary text-sm">
-            {L.noAddress}{" "}
-            <Link href={STORE_ROUTES.account.addresses} className="text-accent underline">
-              {L.address}
-            </Link>
-          </p>
-        ) : null}
-      </div>
       <QuoteDestinationField state={state} disabled={disabled} />
+      {state.destination === SEPARATE_DESTINATION ? (
+        <div className="grid gap-2">
+          <Label htmlFor="quote-delivery-address">{L.address}</Label>
+          <Controller
+            control={state.form.control}
+            name="deliveryAddressId"
+            render={({ field }) => (
+              <Select
+                value={state.addressId}
+                onValueChange={(value) => {
+                  field.onChange(value);
+                  state.form.clearErrors("deliveryAddressId");
+                }}
+                disabled={disabled || addressLocked || state.book.isLoading}
+              >
+                <SelectTrigger
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  id="quote-delivery-address"
+                  className="min-h-11 w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "quote-address-error" : undefined}
+                >
+                  <SelectValue placeholder={L.defaultAddress} />
+                </SelectTrigger>
+                <SelectContent>
+                  {state.addresses.map((address) => (
+                    <SelectItem
+                      key={address.addressId}
+                      value={address.addressId}
+                      className="min-h-11"
+                    >
+                      {[address.line1, address.wardName, address.provinceName].join(", ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+          <LocationMap point={chosen ? addressMapPoint(chosen) : null} />
+          {error ? (
+            <p id="quote-address-error" role="alert" className="text-danger text-sm">
+              {error}
+            </p>
+          ) : null}
+          {state.book.error ? (
+            <Alert tone="danger">
+              {L.addressError}
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11"
+                onClick={() => void state.book.refetch()}
+              >
+                {L.retry}
+              </Button>
+            </Alert>
+          ) : null}
+          {!state.book.isLoading && !state.book.error && state.addresses.length === 0 ? (
+            <p className="text-ink-secondary text-sm">
+              {L.noAddress}{" "}
+              <Link href={STORE_ROUTES.account.addresses} className="text-accent underline">
+                {L.address}
+              </Link>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {state.message ? (
         <p role="alert" className="text-ink-secondary text-sm">
           {state.message}

@@ -3,6 +3,7 @@ import { CHAT_PROJECT_API } from "@/constants/chat-project";
 import { api } from "@/lib/api/client";
 
 import { openConversationInputSchema } from "./open-conversation-input";
+import { sortConversations } from "./conversation-list-cache";
 import {
   chatConversationDtoSchema,
   chatConversationPageDtoSchema,
@@ -59,7 +60,7 @@ export async function listMyConversations(
     ...withSignal(signal),
   });
   const page = chatConversationPageDtoSchema.parse(data);
-  return { ...page, page: page.page + 1 };
+  return { ...page, items: sortConversations(page.items), page: page.page + 1 };
 }
 
 /** C3: one conversation, with its labelled contexts. */

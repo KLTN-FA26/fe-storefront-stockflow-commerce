@@ -17,6 +17,7 @@ import {
   listMyConversations,
 } from "./api";
 import { chatKeys } from "./chat-query-keys";
+import { updateConversationLists } from "./conversation-list-cache";
 import { newestSeqOf, upsertMessages } from "./selectors";
 
 import type { MessagePages } from "./selectors";
@@ -122,6 +123,9 @@ export function useMessageCatchUp(id: string, enabled: boolean, live = false) {
         }
       }
       const arrived = fetched.filter((message) => message.seq > newestSeqOf(held));
+      for (const message of [...arrived].sort((a, b) => a.seq - b.seq)) {
+        updateConversationLists(queryClient, id, message);
+      }
       queryClient.setQueryData<MessagePages>(key, (data) => upsertMessages(data, fetched));
       if (arrived.length > 0) {
         void queryClient.invalidateQueries(

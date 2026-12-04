@@ -19,6 +19,7 @@ import {
   listProjectQuoteRequests,
 } from "../api";
 import { ProjectQuoteSection } from "../components/project-quote-section";
+import { useProjectQuoteForm } from "../components/use-project-quote-form";
 import { designBackend, type DesignBackend } from "./design-backend";
 
 /** A day the picker offers (its years reach five ahead) and the "not in the past" rule allows. */
@@ -32,7 +33,7 @@ const FUTURE_DAY = `${new Date().getFullYear() + 1}-12-31`;
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 
-const { draft, returned, approved } = MOCK_DESIGN_IDS;
+const { draft, returned, approved, pending } = MOCK_DESIGN_IDS;
 // Several mock round trips (~0.2 s each) per test: room for a loaded parallel run.
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -97,21 +98,54 @@ const nameOf = (project: Awaited<ReturnType<typeof getProject>>, id: string) =>
   project.designs.find((design) => design.id === id)!.name;
 
 describe("ProjectQuoteSection", () => {
+  it.each([pending, draft])("blocks an injected unapproved line %s at submit", async (designId) => {
+    const project = await projectWith(approved, designId);
+    function InjectedQuote() {
+      const state = useProjectQuoteForm({
+        project,
+        designs: project.designs,
+        current: null,
+        mode: "add",
+      });
+      return (
+        <>
+          <button
+            onClick={() => {
+              state.form.setValue("lines", [{ designId, chosen: true, cartons: "5" }]);
+              void state.submit();
+            }}
+          >
+            Send
+          </button>
+          <p role="alert">{state.form.formState.errors.lines?.message}</p>
+        </>
+      );
+    }
+    backend.post.mockClear();
+    renderWithProviders(<InjectedQuote />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Chưa duyệt")).toBeInTheDocument();
+    expect(backend.post).not.toHaveBeenCalled();
+  });
+
   it("opens a request over the chosen designs through quote-request-lines, then shows it", async () => {
     const user = userEvent.setup();
-    const { id } = await projectWith(approved, returned, draft);
+    const { id } = await projectWith(approved, returned, draft, pending);
     const project = await renderSection(id);
     expect(
       await screen.findByText("Dự án chưa có yêu cầu báo giá nào.", undefined, FIRST_READ),
     ).toBeInTheDocument();
 
-    const dialog = await openDialog(user, "Yêu cầu báo giá cả dự án");
-    // The approved design and the returned one may join (BR-25); a draft never sent may not.
-    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(2);
+    const dialog = await openDialog(user, "Yêu cầu báo giá");
+    // Only the approved design may be chosen.
+    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1);
+    expect(within(dialog).queryByText(nameOf(project, returned))).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(nameOf(project, pending))).not.toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText(new RegExp(nameOf(project, approved))));
     expect(within(dialog).queryByText(nameOf(project, draft))).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
-    expect(await within(dialog).findByText("Chọn ít nhất một bản.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Gửi yêu cầu" })).toBeDisabled();
 
     await user.click(within(dialog).getByLabelText(new RegExp(nameOf(project, approved))));
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "40");
@@ -145,38 +179,6 @@ describe("ProjectQuoteSection", () => {
     expect(screen.getByText("Đã duyệt 1/1")).toBeInTheDocument();
   });
 
-  it("adds a returned design to the open request, warning that the quote will wait for it", async () => {
-    const user = userEvent.setup();
-    const { id } = await projectWith(approved, returned);
-    await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
-    const project = await renderSection(id);
-    await screen.findByText("Đã duyệt 1/1", undefined, FIRST_READ);
-
-    const dialog = await openDialog(user, "Thêm bản vào yêu cầu");
-    // Every design is offered so another address can ask separately; the only fresh design starts chosen.
-    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(2);
-    expect(within(dialog).getByText("Báo giá sẽ chờ bản chưa duyệt")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "6");
-    await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
-
-    expect(
-      await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
-    ).toBeInTheDocument();
-    expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-request-lines`, {
-      deliveryAddressId: DEFAULT_ADDRESS_ID,
-      lines: [{ designId: returned, cartons: 6 }],
-    });
-    expect(push).not.toHaveBeenCalled();
-
-    await user.click(within(dialog).getByRole("button", { name: "Đóng" }));
-    // Each design's status on the request, the reason the returned one came back, "Đã duyệt x/y".
-    expect(await screen.findByText("Đã duyệt 1/2", undefined, FIRST_READ)).toBeInTheDocument();
-    const lines = screen.getByRole("list", { name: "Các bản trong yêu cầu" });
-    const line = within(lines).getByText(nameOf(project, returned)).closest("li")!;
-    expect(within(line as HTMLElement).getByText("Bị trả lại")).toBeInTheDocument();
-    expect(within(line as HTMLElement).getByText(/^Lý do trả lại:/)).toBeInTheDocument();
-  });
-
   it("edits the open request through quote-requests with its requestId and version", async () => {
     const user = userEvent.setup();
     const { id } = await projectWith(approved, returned);
@@ -189,11 +191,13 @@ describe("ProjectQuoteSection", () => {
     const project = await renderSection(id);
     await screen.findByText("10 thùng", undefined, FIRST_READ);
 
-    const dialog = await openDialog(user, "Sửa yêu cầu báo giá cả dự án");
+    const dialog = await openDialog(user, "Sửa yêu cầu");
     const rows = within(dialog).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    // Drop the returned design, change the approved one's cartons.
-    await user.click(within(dialog).getByLabelText(new RegExp(nameOf(project, returned))));
+    // The unapproved line starts unchosen and locked in an active project.
+    const returnedBox = within(dialog).getByLabelText(new RegExp(nameOf(project, returned)));
+    expect(returnedBox).not.toBeChecked();
+    expect(returnedBox).toBeDisabled();
     const cartons = within(dialog).getByLabelText("Số thùng mong muốn");
     expect(cartons).toHaveValue(10);
     await user.clear(cartons);
@@ -218,7 +222,7 @@ describe("ProjectQuoteSection", () => {
     const first = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
     const project = await renderSection(id);
     await screen.findByText("10 thùng", undefined, FIRST_READ);
-    const dialog = await openDialog(user, "Sửa yêu cầu báo giá cả dự án");
+    const dialog = await openDialog(user, "Sửa yêu cầu");
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(1);
 
     // Another tab adds a design meanwhile: the request's version moves on.
@@ -239,7 +243,7 @@ describe("ProjectQuoteSection", () => {
     ).toBeInTheDocument();
     // The request as it is now: the line added elsewhere is there, nothing of the stale edit kept.
     await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(2));
-    expect(within(dialog).getByLabelText(new RegExp(nameOf(project, returned)))).toBeChecked();
+    expect(within(dialog).getByLabelText(new RegExp(nameOf(project, returned)))).not.toBeChecked();
     const approvedCartons = within(dialog)
       .getAllByLabelText("Số thùng mong muốn")
       .find((input) => input.id === `project-quote-${approved}-cartons`);
@@ -262,7 +266,7 @@ describe("ProjectQuoteSection", () => {
     const asked = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
     await renderSection(id);
     await screen.findByText("10 thùng", undefined, FIRST_READ);
-    const dialog = await openDialog(user, "Sửa yêu cầu báo giá cả dự án");
+    const dialog = await openDialog(user, "Sửa yêu cầu");
     // Sales draw the quote while the dialog is open.
     settle(await backend.store.simulateQuoteProjectRequest(asked.request.id));
     await submitEdit(user, dialog);
@@ -284,7 +288,7 @@ describe("ProjectQuoteSection", () => {
     const first = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
     await renderSection(id);
     await screen.findByText("10 thùng", undefined, FIRST_READ);
-    const dialog = await openDialog(user, "Sửa yêu cầu báo giá cả dự án");
+    const dialog = await openDialog(user, "Sửa yêu cầu");
     const other = await addProjectQuoteLines(id, { lines: [{ designId: returned, cartons: 3 }] });
 
     // The next read of the requests fails once.
@@ -323,7 +327,7 @@ describe("ProjectQuoteSection", () => {
     );
   });
 
-  it("adding starts the shared date blank and keeps the request's date when left so", async () => {
+  it("does not offer designs already in an open request again, and keeps its date", async () => {
     const user = userEvent.setup();
     const { id } = await projectWith(approved, returned);
     const FUTURE = `${new Date().getFullYear() + 1}-11-20`;
@@ -333,20 +337,11 @@ describe("ProjectQuoteSection", () => {
     });
     await renderSection(id);
     await screen.findByText("10 thùng", undefined, FIRST_READ);
-    const dialog = await openDialog(user, "Thêm bản vào yêu cầu");
-
-    const date = within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)");
-    expect(date).toHaveTextContent("Chọn ngày");
-    expect(date).toHaveAccessibleDescription(/Hiện tại:/);
-    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "2");
-    await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
+    expect(screen.queryByRole("button", { name: "Yêu cầu thêm" })).toBeNull();
+    const dialog = await openDialog(user, "Sửa yêu cầu");
     expect(
-      await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
-    ).toBeInTheDocument();
-    expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-request-lines`, {
-      deliveryAddressId: DEFAULT_ADDRESS_ID,
-      lines: [{ designId: returned, cartons: 2 }],
-    });
+      within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)"),
+    ).not.toHaveTextContent("Chọn ngày");
     expect((await listProjectQuoteRequests(id))[0]?.desiredDeliveryDate).toBe(FUTURE);
   });
 
@@ -360,27 +355,26 @@ describe("ProjectQuoteSection", () => {
     expect(
       await screen.findByText("Chưa tải được yêu cầu báo giá của dự án.", undefined, FIRST_READ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Yêu cầu báo giá cả dự án" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Yêu cầu báo giá" })).toBeNull();
 
     failing = false;
     await user.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(
-      await screen.findByRole("button", { name: "Yêu cầu báo giá cả dự án" }, FIRST_READ),
+      await screen.findByRole("button", { name: "Yêu cầu báo giá" }, FIRST_READ),
     ).toBeInTheDocument();
   });
 
   it("puts the BE's refusal of a line under that line, counting only the lines sent", async () => {
     const user = userEvent.setup();
     const { id } = await projectWith(approved, returned);
-    const project = await renderSection(id);
+    await renderSection(id);
     backend.post.mockRejectedValueOnce(
       new ApiError(400, "VALIDATION_FAILED", "Dữ liệu không hợp lệ.", [
         { field: "lines[0].cartons", message: "Số thùng từ 1 đến 1.000.000.", code: "Max" },
       ]),
     );
 
-    const dialog = await openDialog(user, "Yêu cầu báo giá cả dự án");
-    await user.click(within(dialog).getByLabelText(new RegExp(nameOf(project, returned))));
+    const dialog = await openDialog(user, "Yêu cầu báo giá");
     const cartons = within(dialog).getByLabelText("Số thùng mong muốn");
     await user.type(cartons, "999");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
@@ -388,50 +382,6 @@ describe("ProjectQuoteSection", () => {
     await waitFor(() => expect(cartons).toHaveAttribute("aria-invalid", "true"));
     expect(within(dialog).getByText("Số thùng từ 1 đến 1.000.000.")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
-  });
-
-  it("unchecks and locks the designs a 409 DESIGN_PROJECT_ARCHIVED names in details.designIds", async () => {
-    const user = userEvent.setup();
-    const { id } = await projectWith(approved, returned);
-    const project = await renderSection(id);
-    const dialog = await openDialog(user, "Yêu cầu báo giá cả dự án");
-    const approvedBox = within(dialog).getByLabelText(new RegExp(nameOf(project, approved)));
-    const returnedBox = within(dialog).getByLabelText(new RegExp(nameOf(project, returned)));
-    await user.click(approvedBox);
-    await user.click(returnedBox);
-    for (const cartons of within(dialog).getAllByLabelText("Số thùng mong muốn")) {
-      await user.type(cartons, "5");
-    }
-    // The project is closed meanwhile, in another tab: the returned draft can no longer be asked.
-    await archiveProject(id, { version: (await getProject(id)).version });
-    await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
-
-    expect(
-      await within(dialog).findByText(
-        /chỉ yêu cầu báo giá được cho bản đã duyệt/,
-        undefined,
-        FIRST_READ,
-      ),
-    ).toBeInTheDocument();
-    await waitFor(() => expect(returnedBox).not.toBeChecked());
-    expect(returnedBox).toBeDisabled();
-    expect(
-      within(dialog).getByText("Dự án đã đóng: chỉ chọn được bản đã duyệt."),
-    ).toBeInTheDocument();
-    expect(approvedBox).toBeChecked();
-    // Asking again is allowed: the approved design alone goes now.
-    await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
-    expect(
-      await within(dialog).findByText(
-        "Đã gửi yêu cầu, Sale sẽ liên hệ qua chat.",
-        undefined,
-        FIRST_READ,
-      ),
-    ).toBeInTheDocument();
-    expect(backend.post).toHaveBeenLastCalledWith(`/design-projects/${id}/quote-request-lines`, {
-      deliveryAddressId: DEFAULT_ADDRESS_ID,
-      lines: [{ designId: approved, cartons: 5 }],
-    });
   });
 
   it("is not shown on a project without a design that can join and nothing asked (sf-12)", async () => {
@@ -442,8 +392,8 @@ describe("ProjectQuoteSection", () => {
         true,
       ),
     );
-    expect(screen.queryByRole("button", { name: "Yêu cầu báo giá cả dự án" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Báo giá cả dự án" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Yêu cầu báo giá" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Báo giá của dự án" })).toBeNull();
   });
 
   it("still asks on a closed project, over its approved designs only", async () => {
@@ -452,7 +402,7 @@ describe("ProjectQuoteSection", () => {
     await archiveProject(id, { version: (await getProject(id)).version });
     const project = await renderSection(id);
 
-    const dialog = await openDialog(user, "Yêu cầu báo giá cả dự án");
+    const dialog = await openDialog(user, "Yêu cầu báo giá");
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1);
     expect(within(dialog).queryByText(nameOf(project, returned))).not.toBeInTheDocument();
     expect(within(dialog).getByText("Chỉ bản đã duyệt · Số thùng là gợi ý")).toBeInTheDocument();
@@ -484,7 +434,7 @@ describe("ProjectQuoteSection", () => {
     const project = await renderSection(id);
     await screen.findByText("10 thùng", undefined, FIRST_READ);
 
-    const dialog = await openDialog(user, "Sửa yêu cầu báo giá cả dự án");
+    const dialog = await openDialog(user, "Sửa yêu cầu");
     const returnedBox = within(dialog).getByLabelText(new RegExp(nameOf(project, returned)));
     expect(returnedBox).not.toBeChecked();
     expect(returnedBox).toBeDisabled();
@@ -574,8 +524,8 @@ describe("Rút yêu cầu báo giá (BR-25.3)", () => {
       ],
     ]);
     expect(screen.queryByRole("button", { name: WITHDRAW })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Sửa yêu cầu báo giá cả dự án" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Yêu cầu báo giá cả dự án" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sửa yêu cầu" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Yêu cầu báo giá" })).toBeInTheDocument();
     expect((await listProjectQuoteRequests(id))[0]).toMatchObject({ status: "CLOSED" });
   });
 
@@ -661,4 +611,10 @@ it("shows each open request under its own delivery address", async () => {
   expect(screen.getAllByRole("list", { name: "Các bản trong yêu cầu" })).toHaveLength(2);
   expect(screen.getByText("10 thùng")).toBeInTheDocument();
   expect(screen.getByText("20 thùng")).toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getAllByRole("button", { name: "Sửa yêu cầu" })[1]!);
+  const dialog = await screen.findByRole("dialog", { name: "Sửa yêu cầu" });
+  expect(
+    await within(dialog).findByLabelText("Số thùng mong muốn", undefined, FIRST_READ),
+  ).toHaveValue(10);
 });

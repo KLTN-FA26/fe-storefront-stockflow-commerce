@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { MAX_QUOTE_CARTONS, vnToday, type KeptDates, type QuoteRow } from "../quote-request-rules";
 import type { ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
 import { DesignStatusBadge } from "./design-status-badge";
+import { DesignImage } from "./design-image";
 import { ProjectDesiredDates } from "./desired-dates-controls";
 import {
   CartonsInPieces,
@@ -56,14 +57,24 @@ export function QuoteRowItem({
           render={({ field: check }) => (
             <Checkbox
               id={`${rowId}-chosen`}
-              checked={check.value}
+              checked={!row.disabled && check.value}
               onCheckedChange={(next) => check.onChange(next === true)}
               disabled={pending || row.disabled}
             />
           )}
         />
+        {row.design ? (
+          <div className="bg-bg-subtle relative size-12 shrink-0 overflow-hidden rounded-[var(--r-sm)]">
+            <DesignImage design={row.design} alt={row.name} sizes="3rem" compact />
+          </div>
+        ) : null}
         <Label htmlFor={`${rowId}-chosen`} className="grid min-w-0 flex-1 cursor-pointer gap-1">
           <span className="text-ink-primary block truncate">{row.name}</span>
+          {row.customerSku ? (
+            <span className="text-ink-secondary font-mono text-xs font-normal break-all">
+              {row.customerSku}
+            </span>
+          ) : null}
           {row.detail ? (
             <span
               className="text-ink-tertiary block truncate text-xs font-normal"

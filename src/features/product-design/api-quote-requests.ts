@@ -27,10 +27,14 @@ const linesBody = (input: ProjectQuoteRequestInput) => ({
     cartons,
     ...(whenAlreadyAsked ? { whenAlreadyAsked } : {}),
   })),
-  ...(input.deliveryAddressId ? { deliveryAddressId: input.deliveryAddressId } : {}),
-  ...(input.desiredDeliveryDate ? { desiredDeliveryDate: input.desiredDeliveryDate } : {}),
+  ...(!input.destination && input.deliveryAddressId
+    ? { deliveryAddressId: input.deliveryAddressId }
+    : {}),
+  ...(!input.destination && input.desiredDeliveryDate
+    ? { desiredDeliveryDate: input.desiredDeliveryDate }
+    : {}),
   // Kế hoạch 2 §C: sent only when several dates were suggested; the first is the date above.
-  ...(input.desiredDeliveryDates?.length
+  ...(!input.destination && input.desiredDeliveryDates?.length
     ? { desiredDeliveryDates: input.desiredDeliveryDates }
     : {}),
   ...(input.destination ? { destination: input.destination } : {}),

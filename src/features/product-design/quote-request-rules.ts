@@ -9,8 +9,8 @@ import type {
 } from "./types";
 
 // The rules of a customer's project quote request (docs 12 §4.8, §4.11; BE `QuoteRequestRules`,
-// `DesignProjectController`, PR #560: only a project asks a quote). Client-side only: the BE checks
-// every one of them again.
+// `DesignProjectController`, PR #560: only a project asks a quote). Approval eligibility is also
+// restricted client-side by the owner decision of 2026-12-05.
 
 /** The most cartons one request asks (BE `QuoteRequestRules.MAX_CARTONS`); a suggestion only (14 BR-22). */
 export const MAX_QUOTE_CARTONS = 1_000_000;
@@ -36,37 +36,30 @@ export function vnDateOf(at: Date): string {
 export const vnToday = () => vnDateOf(new Date());
 
 /**
- * Whether a design can be a line of its project's quote request (BR-25, BE PR #560): one approved,
- * one waiting for review, or a returned draft; a draft never submitted is refused (409
- * `DESIGN_NOT_APPROVED`). A closed project still asks, over its approved designs only (owner
- * decision 2026-12-01; anything else is 409 `DESIGN_PROJECT_ARCHIVED`).
+ * Only approved designs may join a quote request (owner decision 2026-12-05).
  */
 export function mayJoinProjectQuote(
   design: Pick<Design, "status" | "lastReturn">,
-  projectStatus: DesignProject["status"],
+  _projectStatus: DesignProject["status"],
 ): boolean {
-  if (design.status === "APPROVED") return true;
-  if (projectStatus !== "ACTIVE") return false;
-  return design.status === "PENDING_REVIEW" || isReturned(design);
+  return design.status === "APPROVED";
 }
 
-/**
- * The open request is ready to quote (every line approved: `approvedCount == lineCount`) and adding
- * this design would make the quote wait for its approval: the customer is told before sending.
- */
-export const wouldHoldQuote = (
-  request: Pick<ProjectQuoteRequest, "approvedCount" | "lineCount"> | null,
-  design: Pick<Design, "status">,
+/** Submit guard: unknown IDs and designs no longer approved must not be sent. */
+export const areQuoteLinesApproved = (
+  lines: readonly { designId: string }[],
+  designs: readonly Pick<Design, "id" | "status">[],
 ): boolean =>
-  request !== null &&
-  request.lineCount > 0 &&
-  request.approvedCount === request.lineCount &&
-  design.status !== "APPROVED";
+  lines.every((line) =>
+    designs.some((design) => design.id === line.designId && design.status === "APPROVED"),
+  );
 
 /* ── The rows of the project quote dialog ─────────────────────────────── */
 
 /** One row: the designs that can join the request ("add"), or the open request's lines ("edit"). */
 export type QuoteRow = {
+  design?: Pick<Design, "previewUrl" | "product"> | undefined;
+  customerSku?: string | null | undefined;
   designId: string;
   name: string;
   /** The variant, when the project's designs name it. */
@@ -75,7 +68,7 @@ export type QuoteRow = {
   returned: boolean;
   returnReason?: string | null | undefined;
   unitsPerCarton?: number | null | undefined;
-  /** Not to be chosen: a design not approved in a closed project. */
+  /** Not to be chosen: a design not approved. */
   disabled: boolean;
   /** The row's starting values. */
   chosen: boolean;
@@ -83,8 +76,7 @@ export type QuoteRow = {
 };
 
 /**
- * The designs that can join the request and are not on it yet, in the page's order (an approved,
- * waiting or returned design; approved only in a closed project). A single one starts chosen.
+ * Approved designs in the page's order. A single fresh one starts chosen.
  */
 export function addRowsOf(
   designs: readonly Design[],
@@ -95,20 +87,21 @@ export function addRowsOf(
   const fresh = rows.filter((design) => !open?.lines.some((line) => line.designId === design.id));
   return rows.map((design) => ({
     designId: design.id,
+    design,
+    customerSku: design.customerSku,
     name: design.name,
     detail: design.variant.label,
     status: design.status,
     returned: isReturned(design),
     unitsPerCarton: design.unitsPerCarton,
-    disabled: false,
+    disabled: !!open?.lines.some((line) => line.designId === design.id),
     chosen: fresh.length === 1 && fresh[0]?.id === design.id,
     cartons: "",
   }));
 }
 
 /**
- * The lines of the open request, each kept with its cartons. In a closed project a line whose
- * design is not approved cannot be kept (409 `DESIGN_PROJECT_ARCHIVED`): it starts unchosen, locked.
+ * The open request's lines, with cartons. Unapproved lines start unchosen and locked.
  */
 export function editRowsOf(
   designs: readonly Design[],
@@ -117,9 +110,13 @@ export function editRowsOf(
 ): QuoteRow[] {
   return request.lines.map((line) => {
     const design = designs.find((candidate) => candidate.id === line.designId);
-    const locked = projectStatus !== "ACTIVE" && line.designStatus !== "APPROVED";
+    const locked =
+      line.designStatus !== "APPROVED" ||
+      (design !== undefined && !mayJoinProjectQuote(design, projectStatus));
     return {
       designId: line.designId,
+      design,
+      customerSku: line.customerSku ?? design?.customerSku,
       name: line.designName,
       detail: design?.variant.label,
       status: line.designStatus,
@@ -144,6 +141,18 @@ export const formValuesOf = (
 
 /** The dates a request holds, as an add that sends none keeps them. */
 export type KeptDates = Pick<ProjectQuoteRequest, "desiredDeliveryDate" | "desiredDeliveryDates">;
+
+/** Designs reserved by an open request or an answered quote cannot be requested again. */
+export const reservedQuoteDesignIds = (requests: readonly ProjectQuoteRequest[] | undefined) =>
+  new Set(
+    (requests ?? []).flatMap((request) =>
+      request.status === "OPEN" ||
+      request.closedOutcome === "QUOTED" ||
+      request.closedOutcome === "MERGED"
+        ? request.lines.map((line) => line.designId)
+        : [],
+    ),
+  );
 
 /**
  * What an add sending no date keeps (BE PR #622 `addLines` / `askMerge`: dates left out keep the

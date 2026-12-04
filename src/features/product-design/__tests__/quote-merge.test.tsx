@@ -111,6 +111,21 @@ afterEach(() => {
 });
 
 describe("choosing where the request goes", () => {
+  it("strips stale address and delivery plans at the API boundary for a merge", async () => {
+    const id = await project();
+    const destination = { kind: "MERGE" as const, quoteId: mockDealOf(id), quoteVersion: 1 };
+    await addProjectQuoteLines(id, {
+      ...input,
+      destination,
+      deliveryAddressId: defaultAddress!.addressId,
+      desiredDeliveryDate: "2030-12-10",
+      desiredDeliveryDates: ["2030-12-10", "2030-12-20"],
+    });
+    expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-request-lines`, {
+      ...input,
+      destination,
+    });
+  });
   it("offers the mergeable deals, explains the others and sends MERGE with the version read", async () => {
     const user = userEvent.setup();
     const id = await project();
@@ -135,7 +150,6 @@ describe("choosing where the request goes", () => {
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({
         ...input,
-        deliveryAddressId: defaultAddress!.addressId,
         destination: { kind: "MERGE", quoteId: DRAFT_DEAL, quoteVersion: 4 },
       }),
     );
