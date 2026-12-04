@@ -7,6 +7,7 @@ import { Alert, SearchableCombobox, type ComboboxOption } from "@/components/sha
 import { Button } from "@/components/ui/button";
 import { useVietnamAddresses } from "@/hooks/use-vietnam-addresses";
 
+import { GEO_FIELDS } from "../schemas";
 import type { AddressFormInput, AddressFormValues } from "../types";
 
 type AddressForm = UseFormReturn<AddressFormInput, unknown, AddressFormValues>;
@@ -21,7 +22,7 @@ const DIRTY = { shouldDirty: true, shouldValidate: true } as const;
 
 /** Vietnam province → ward cascade (2-level, after the 2025 administrative merge). */
 export function AddressRegionFields({ form }: { form: AddressForm }) {
-  const { control, setValue, formState } = form;
+  const { control, setValue, getValues, formState } = form;
   const [provinceCode, provinceName, wardCode, wardName] = useWatch({
     control,
     name: ["provinceCode", "provinceName", "wardCode", "wardName"],
@@ -43,8 +44,15 @@ export function AddressRegionFields({ form }: { form: AddressForm }) {
     [wards, wardCode, wardName],
   );
 
+  const clearPoint = () => {
+    for (const field of GEO_FIELDS) {
+      if (getValues(field) !== undefined) setValue(field, undefined, { shouldDirty: true });
+    }
+  };
+
   const selectProvince = (option: ComboboxOption) => {
     if (option.value !== provinceCode) {
+      clearPoint();
       setValue("wardCode", "", { shouldDirty: true });
       setValue("wardName", "", { shouldDirty: true });
     }
@@ -53,6 +61,7 @@ export function AddressRegionFields({ form }: { form: AddressForm }) {
   };
 
   const selectWard = (option: ComboboxOption) => {
+    if (option.value !== wardCode) clearPoint();
     setValue("wardCode", option.value, DIRTY);
     setValue("wardName", option.label, DIRTY);
   };

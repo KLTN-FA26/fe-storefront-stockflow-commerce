@@ -17,7 +17,11 @@ import { AddressEditor } from "./address-editor";
 vi.mock("@goongmaps/goong-js", () => import("@/test/goong-js-fake"));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
 vi.mock("@/hooks/use-vietnam-addresses", () => ({
-  useVietnamAddresses: () => ({ provinces: [], wards: [], loading: false }),
+  useVietnamAddresses: () => ({
+    provinces: [{ value: "01", label: "Thành phố Hà Nội" }],
+    wards: [{ value: "9001", label: "Xã Quang Minh" }],
+    loading: false,
+  }),
 }));
 
 const CUSTOMER_ID = "9d1e2f3a-4b5c-4d6e-8f70-1a2b3c4d5e6f";
@@ -77,6 +81,71 @@ async function pickSuggestion() {
 }
 
 describe("address payload with coordinates (BR-13)", () => {
+  it.each([
+    ["Tỉnh/Thành phố", "Thành phố Hà Nội"],
+    ["Phường/Xã", "Xã Quang Minh"],
+  ])("clears a saved PIN point when changing %s", async (label, option) => {
+    address = { ...saved, latitude: 10.7751, longitude: 106.7041, geoSource: "PIN" };
+    renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
+    expect(await screen.findByText("Đã xác định vị trí trên bản đồ")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("combobox", { name: label }));
+    await userEvent.click(screen.getByRole("option", { name: option }));
+    expect(screen.queryByText("Đã xác định vị trí trên bản đồ")).not.toBeInTheDocument();
+    if (label === "Tỉnh/Thành phố") {
+      await userEvent.click(screen.getByRole("combobox", { name: "Phường/Xã" }));
+      await userEvent.click(screen.getByRole("option", { name: "Xã Quang Minh" }));
+    }
+    await save();
+    const body = await sentBody();
+    for (const key of GEO_KEYS) expect(body).not.toHaveProperty(key);
+  });
+
+  it("keeps the point when selecting the current region again", async () => {
+    address = { ...saved, latitude: 10.7751, longitude: 106.7041, geoSource: "GOONG" };
+    renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
+    await street();
+    for (const [label, option] of [
+      ["Tỉnh/Thành phố", saved.provinceName],
+      ["Phường/Xã", saved.wardName],
+    ] as const) {
+      await userEvent.click(screen.getByRole("combobox", { name: label }));
+      await userEvent.click(screen.getByRole("option", { name: option }));
+    }
+    await save();
+    expect(await sentBody()).toMatchObject({
+      latitude: 10.7751,
+      longitude: 106.7041,
+      geoSource: "GOONG",
+    });
+  });
+
+  it("ignores a pending place result after the customer changes region", async () => {
+    let resolvePlace: (value: { status: number; data: object }) => void = () => undefined;
+    const pending = new Promise<{ status: number; data: object }>((resolve) => {
+      resolvePlace = resolve;
+    });
+    const get = vi.mocked(api.get).getMockImplementation();
+    if (!get) throw new Error("missing GET mock");
+    vi.mocked(api.get).mockImplementation((url, config) => {
+      if (url === "/geo/address-suggestions/place") return pending;
+      return get(url, config);
+    });
+    renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
+    const input = await street();
+    await userEvent.clear(input);
+    await userEvent.type(input, "KCN Quang");
+    await userEvent.click((await screen.findAllByRole("option"))[0]!);
+    await userEvent.click(screen.getByRole("combobox", { name: "Phường/Xã" }));
+    await userEvent.click(screen.getByRole("option", { name: "Xã Quang Minh" }));
+    await act(async () => {
+      resolvePlace({ status: 200, data: { lat: 21.180561, lng: 105.76239 } });
+      await pending;
+    });
+    await save();
+    const body = await sentBody();
+    for (const key of GEO_KEYS) expect(body).not.toHaveProperty(key);
+  });
+
   it("sends the picked point with geoSource GOONG", async () => {
     renderWithProviders(<AddressEditor addressId={ADDRESS_ID} />);
     await pickSuggestion();

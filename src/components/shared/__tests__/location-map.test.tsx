@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import goongjs from "@goongmaps/goong-js";
@@ -19,7 +20,10 @@ const HANOI = { latitude: 21.024772, longitude: 105.856934 };
 const pinShown = () => screen.findByRole("img", { name: "Ghim vị trí" });
 
 beforeEach(() => goongFake.reset());
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("LocationMap", () => {
   it("renders nothing without a key or without a point", () => {
@@ -78,20 +82,30 @@ describe("LocationMap", () => {
     expect(goongFake.pin().lngLat).toEqual([SAIGON.longitude, SAIGON.latitude]);
   });
 
-  it("hides itself without WebGL", async () => {
+  it("shows an error without WebGL and retries initialization", async () => {
     goongFake.supported = false;
     render(<LocationMap apiKey="test-key" point={SAIGON} />);
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument(),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lỗi bản đồ");
     expect(goongFake.maps).toHaveLength(0);
+    goongFake.supported = true;
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await pinShown();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("hides itself when the map fails before loading, e.g. a refused key", async () => {
-    render(<LocationMap apiKey="test-key" point={SAIGON} />);
+  it("retries a failed map using the current point and removes the failed instance", async () => {
+    const { rerender } = render(<LocationMap apiKey="test-key" point={SAIGON} />);
     await pinShown();
-    act(() => goongFake.map().emit("error"));
-    expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument();
+    const failedMap = goongFake.map();
+    act(() => failedMap.emit("error"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Lỗi bản đồ");
+    expect(failedMap.remove).toHaveBeenCalled();
+    rerender(<LocationMap apiKey="new-key" point={HANOI} />);
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await pinShown();
+    expect(goongFake.maps).toHaveLength(2);
+    expect(goongFake.map().center).toEqual([HANOI.longitude, HANOI.latitude]);
+    expect(goongjs.accessToken).toBe("new-key");
   });
 
   it("removes the map when unmounted", async () => {
@@ -100,6 +114,18 @@ describe("LocationMap", () => {
     const map = goongFake.map();
     unmount();
     expect(map.remove).toHaveBeenCalled();
+  });
+
+  it("recovers from a thrown initialization error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(goongjs, "supported").mockImplementationOnce(() => {
+      throw new Error("initialization failed");
+    });
+    render(<LocationMap apiKey="test-key" point={SAIGON} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lỗi bản đồ");
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await pinShown();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 

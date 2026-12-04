@@ -1,23 +1,81 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useState } from "react";
+import { Component } from "react";
 
 import { LOCATION_MAP_LABELS } from "@/constants/location-map";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 import { useMapKey } from "./MapKeyProvider";
 import { Skeleton } from "./Skeleton";
 
-import type { MapPoint } from "./LocationMapCanvas";
+import type { LocationMapCanvasProps, MapPoint } from "./LocationMapCanvas";
 
 export type { MapPoint };
 
-// Browser-only and fetched when a map is first shown: no SSR, no goong-js in other pages' bundles.
-const LocationMapCanvas = dynamic(() => import("./LocationMapCanvas"), {
-  ssr: false,
-  loading: () => <Skeleton className="size-full rounded-none ring-0" />,
-});
+type CanvasComponent = typeof import("./LocationMapCanvas").default;
+
+// Import after mount so Goong stays browser-only. A fresh import on retry also recovers chunk errors.
+class MapCanvasLoader extends Component<
+  Omit<LocationMapCanvasProps, "onFail">,
+  { failed: boolean; Canvas: CanvasComponent | null }
+> {
+  override state: { failed: boolean; Canvas: CanvasComponent | null } = {
+    failed: false,
+    Canvas: null,
+  };
+  private active = false;
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidMount() {
+    this.active = true;
+    this.load();
+  }
+
+  override componentWillUnmount() {
+    this.active = false;
+  }
+
+  private load = () => {
+    void import("./LocationMapCanvas").then(
+      ({ default: Canvas }) => {
+        if (this.active) this.setState({ Canvas });
+      },
+      () => {
+        if (this.active) this.setState({ failed: true });
+      },
+    );
+  };
+
+  override render() {
+    const { failed, Canvas } = this.state;
+    if (failed) {
+      return (
+        <div className="flex size-full flex-col items-center justify-center gap-3 p-4">
+          <p role="alert" className="text-ink-secondary text-sm">
+            {LOCATION_MAP_LABELS.error}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => this.setState({ failed: false, Canvas: null }, this.load)}
+          >
+            {LOCATION_MAP_LABELS.retry}
+          </Button>
+        </div>
+      );
+    }
+    return Canvas ? (
+      <Canvas {...this.props} onFail={() => this.setState({ failed: true })} />
+    ) : (
+      <Skeleton className="size-full rounded-none ring-0" />
+    );
+  }
+}
 
 interface LocationMapProps {
   /** Where the pin stands. None → no map (nothing to show yet). */
@@ -32,8 +90,7 @@ interface LocationMapProps {
 }
 
 /**
- * A Goong map with one pin. Shown only with a map key and a point; without them, or if the map cannot
- * start, nothing is rendered and the surrounding form works as before.
+ * A Goong map with one pin. Shown only with a map key and a point, with retry when loading fails.
  */
 export function LocationMap({
   point,
@@ -44,8 +101,7 @@ export function LocationMap({
 }: LocationMapProps) {
   const pageKey = useMapKey();
   const apiKey = givenKey ?? pageKey;
-  const [failed, setFailed] = useState(false);
-  if (!apiKey || !point || failed) return null;
+  if (!apiKey || !point) return null;
   return (
     <div
       role="region"
@@ -55,13 +111,12 @@ export function LocationMap({
         className,
       )}
     >
-      <LocationMapCanvas
+      <MapCanvasLoader
         apiKey={apiKey}
         point={point}
         draggable={draggable}
         pinLabel={LOCATION_MAP_LABELS.pin}
         onPinMove={onPinMove}
-        onFail={() => setFailed(true)}
       />
     </div>
   );

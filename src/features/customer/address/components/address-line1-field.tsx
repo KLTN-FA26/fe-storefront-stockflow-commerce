@@ -62,8 +62,11 @@ export function AddressLine1Field({ form }: { form: AddressForm }) {
     const change = ++lastChange.current;
     clearPoint();
     setValue("line1", suggestion.description, { shouldDirty: true, shouldValidate: true });
+    const [province, ward] = getValues(["provinceCode", "wardCode"]);
     const place = await lookupPlace(suggestion.placeId);
     if (change !== lastChange.current) return;
+    // A manual region change while lookup was pending also invalidates the picked place.
+    if (province !== getValues("provinceCode") || ward !== getValues("wardCode")) return;
     const point = placeToGeoPoint(place);
     if (point) setPoint(point);
     if (place) prefillRegion(place);
