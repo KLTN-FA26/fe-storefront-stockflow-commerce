@@ -451,14 +451,12 @@ describe("PAYMENT_INFO: the VietQR code (plan E1)", () => {
     renderCard(cardMessageJson("PAYMENT_INFO", transferPayload()));
 
     expect(screen.getByRole("img", { name: "Mã VietQR chuyển khoản" })).toBeInTheDocument();
-    expect(
-      screen.getByText(/tài khoản, số tiền và nội dung chuyển khoản được điền sẵn/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Quét để trả")).toBeInTheDocument();
   });
 
   it("SF-UX-38: the caption on the white plate has a dark colour that does not flip with the theme", () => {
     renderCard(cardMessageJson("PAYMENT_INFO", transferPayload()));
-    expect(screen.getByText(/được điền sẵn/)).toHaveClass("text-ink-on-light");
+    expect(screen.getByText("Quét để trả")).toHaveClass("text-ink-on-light");
   });
 
   it("names the contract's project the card speaks of (design §7.6), and nothing without one", () => {

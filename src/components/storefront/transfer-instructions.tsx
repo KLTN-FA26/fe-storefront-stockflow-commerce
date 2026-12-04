@@ -2,6 +2,8 @@
 
 import { RefreshCw } from "lucide-react";
 
+import { TRANSFER_LABELS } from "@/constants/labels";
+
 import { Alert, Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 // The chat's transfer card draws the same BE payload; reused as is, not copied.
@@ -52,19 +54,6 @@ function Field({ label, value, copyName, copyValue, emphasis = false }: FieldPro
     </div>
   );
 }
-
-/**
- * What happens after the transfer (SF-UX-37). The bank feed (SePay webhook) records a transfer whose
- * content names the installment within seconds of the money arriving, so it is automatic, not a
- * person matching the statement in office hours.
- */
-export const AFTER_TRANSFER_TEXT = "Tự xác nhận khi tiền về.";
-
-/** Said only where the page re-reads the installment by itself while money is due. */
-export const LIVE_PAGE_TEXT = "Trang tự cập nhật.";
-
-/** The one rule of the transfer (owner 04/12: notes of a few words). */
-export const EXACT_REFERENCE_TEXT = "Ghi đúng nội dung chuyển khoản.";
 
 /**
  * How to pay one installment by bank transfer (kltn-docs 15 §4.2 step 5): the VietQR the BE drew up
@@ -128,9 +117,9 @@ export function TransferInstructionsBlock({
           ) : null}
         </dl>
       </div>
-      <p className="text-ink-tertiary text-xs">{EXACT_REFERENCE_TEXT}</p>
+      <p className="text-ink-tertiary text-xs">{TRANSFER_LABELS.exactReference}</p>
       <p className="text-ink-secondary text-xs">
-        {live ? `${AFTER_TRANSFER_TEXT} ${LIVE_PAGE_TEXT}` : AFTER_TRANSFER_TEXT}
+        {live ? TRANSFER_LABELS.livePage : TRANSFER_LABELS.afterTransfer}
       </p>
     </section>
   );
