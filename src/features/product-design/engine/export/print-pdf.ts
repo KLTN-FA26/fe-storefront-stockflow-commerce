@@ -162,8 +162,9 @@ export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
   makePdfx(pdf, lib, job, profiles.output);
   const { context } = pdf;
   const srgb = srgbColorSpace(pdf, lib, profiles.rgb);
-  // The guides' layer is listed but off in the default configuration: viewers can show it, and a
-  // PDF/X RIP (which prints the default configuration) leaves it out. The artwork's layers are on.
+  // Every layer is on in the default configuration, the guides' too: a browser's PDF viewer has no
+  // layer panel, and the file is read for its product and print-area lines. The layer is named "không
+  // in" for the press to turn off (PDF/X-4 forbids the auto-state that would hide it when printing).
   const hasGuides = pages.some((page) => page.guides.length > 0);
   const guidesLayer = hasGuides
     ? context.register(context.obj({ Type: "OCG", Name: PDFHexString.fromText(GUIDES_LAYER_NAME) }))
@@ -216,7 +217,6 @@ export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
         D: {
           Name: PDFHexString.fromText("Mặc định"),
           Order: layers,
-          ...(guidesLayer ? { OFF: [guidesLayer] } : {}),
         },
       }),
     );
