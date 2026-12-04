@@ -20,6 +20,16 @@ async function decode(png: Uint8Array): Promise<ImageBitmap | undefined> {
   }
 }
 
+/** The company's logo for the brief's letterhead (`public/logo.png`); none when it cannot be read. */
+async function loadLogo(): Promise<ImageBitmap | undefined> {
+  try {
+    const response = await fetch("/logo.png");
+    return response.ok ? decode(new Uint8Array(await response.arrayBuffer())) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The design brief's pages as PNG bytes, A4 landscape: the overview with the 3D `preview`, each print
  * area's flat artwork with its guides and numbered elements, the colours, the notes and sign-off.
@@ -37,6 +47,7 @@ export async function renderDesignBrief(
     guides: { product: chrome.product, area: chrome.area },
   };
   const previewImage = await decode(preview);
+  const logo = await loadLogo();
   const arts = new Map<string, HTMLCanvasElement>();
   for (const area of brief.areas) {
     const canvas = document.createElement("canvas");
@@ -56,6 +67,7 @@ export async function renderDesignBrief(
       if (!ctx) throw new ExportError(EXPORT_MESSAGES.canvas);
       drawBriefPage(ctx, brief, pages, index, pxPerMm, style, {
         ...(previewImage ? { preview: previewImage } : {}),
+        ...(logo ? { logo } : {}),
         art: (code) => arts.get(code),
       });
       try {
@@ -68,6 +80,7 @@ export async function renderDesignBrief(
     return out;
   } finally {
     previewImage?.close();
+    logo?.close();
     for (const canvas of arts.values()) {
       canvas.width = 0;
       canvas.height = 0;

@@ -5,6 +5,8 @@ import { createPen, type BriefCtx, type BriefStyle, type Pen } from "./pen";
 /** Pictures the studio draws for the brief: the 3D preview and each area's flat artwork. */
 export type BriefImages = {
   preview?: CanvasImageSource;
+  /** The company's logo for the first page's letterhead; without it the letterhead has none. */
+  logo?: CanvasImageSource;
   art(code: string): CanvasImageSource | undefined;
 };
 
@@ -14,7 +16,57 @@ const SMALL = 2.8;
 const BODY = 3.2;
 const ROW_H = 10;
 
+/**
+ * The seller's letterhead, as the warehouse papers print it (BE `CompanyPaper`, `stockflow.seller.*`).
+ * shortcut: copied from a printed LPN list, not read from the BE; read the seller profile once the BE
+ * exposes it to the storefront.
+ */
+const SELLER = {
+  name: "CÔNG TY TNHH STOCKFLOW COMMERCE",
+  tagline: "KHO THÀNH PHẨM  ·  BÁN HÀNG B2B  ·  BAO BÌ IN THEO THIẾT KẾ",
+  address:
+    "Địa chỉ: Số 120 Đường số 3, Khu công nghiệp Tân Tạo, Phường Tân Tạo, Thành phố Hồ Chí Minh",
+  contacts: "MST: 0318765432     ĐT: (028) 3999 8686     Email: lienhe@stockflowcommerce.vn",
+};
+/** The navy of the logo's "Stock" (BE `CompanyPaper.NAVY`). */
+const NAVY = "#03204C";
+/** How far the first page's content moves down to make room for the letterhead and title. */
+const LETTERHEAD_DROP = 18;
+
 const mm = (value: number) => (Math.round(value * 10) / 10).toLocaleString("vi-VN");
+
+/**
+ * The first page's head, laid out as the warehouse papers' (BE `CompanyPaper.letterhead`): logo, the
+ * company's name, tagline and lines, a box of form, version and print time, the navy double rule,
+ * then the paper's title centred under it.
+ */
+function letterhead(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefCtx) {
+  const top = 9;
+  let textLeft = M;
+  if (images.logo) {
+    ctx.drawImage(images.logo, pen.px(M - 1), pen.px(top - 1.5), pen.px(20), pen.px(20));
+    textLeft = M + 22.5;
+  }
+  pen.text(textLeft, top + 6, SELLER.name, 5, { bold: true, color: NAVY });
+  pen.text(textLeft, top + 10.3, SELLER.tagline, 2.3, { bold: true, alpha: 0.65 });
+  pen.text(textLeft, top + 14.3, SELLER.address, 2.6);
+  pen.text(textLeft, top + 17.7, SELLER.contacts, 2.6);
+  // Only the print time at the right, in Vietnam's time (`exportedAt` is formatted in Asia/Ho_Chi_Minh).
+  pen.text(BRIEF_PAGE_MM.width - M, top + 6, `Ngày in: ${brief.exportedAt}`, 2.8, {
+    align: "right",
+  });
+
+  pen.box(M, top + 21, W, 0.7, { fill: NAVY });
+  pen.box(M, top + 22.2, W, 0.2, { fill: NAVY });
+
+  const mid = BRIEF_PAGE_MM.width / 2;
+  pen.text(mid, top + 32, "MÔ TẢ THIẾT KẾ", 6.5, { bold: true, align: "center" });
+  pen.text(mid, top + 36.5, "DESIGN TECHNICAL SPECIFICATION", 2.8, {
+    alpha: 0.65,
+    align: "center",
+  });
+  pen.text(mid, top + 41, brief.title, 3.4, { align: "center" });
+}
 
 function frame(
   pen: Pen,
@@ -24,6 +76,15 @@ function frame(
   heading: string,
   sub: string,
 ) {
+  // The first page carries the letterhead and the paper's title instead of the running head.
+  if (index === 0) {
+    // The letterhead takes the top right, so the first page's number sits at its foot.
+    pen.text(BRIEF_PAGE_MM.width / 2, BRIEF_PAGE_MM.height - 5, `Trang 1/${count}`, 2.4, {
+      alpha: 0.6,
+      align: "center",
+    });
+    return footer(pen, brief);
+  }
   pen.text(M, 11, `MÔ TẢ THIẾT KẾ  ·  ${brief.title}`, SMALL, { bold: true, alpha: 0.7 });
   pen.text(BRIEF_PAGE_MM.width - M, 11, `Trang ${index + 1}/${count}`, SMALL, {
     alpha: 0.7,
@@ -38,6 +99,10 @@ function frame(
   );
   pen.text(M, 25, heading, 6, { bold: true });
   if (sub) pen.para(M, 31, W, sub, BODY, { alpha: 0.7 }, 1);
+  footer(pen, brief);
+}
+
+function footer(pen: Pen, brief: DesignBrief) {
   const foot = BRIEF_PAGE_MM.height - 10;
   pen.stroke(
     [
@@ -85,7 +150,7 @@ function overview(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefC
   let y = kv(
     pen,
     M,
-    42,
+    42 + LETTERHEAD_DROP,
     [
       ["Tên thiết kế", brief.title],
       ["Sản phẩm", `${brief.product} (mẫu ${brief.templateCode})`],
@@ -120,7 +185,7 @@ function overview(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefC
       );
     y += 1.5;
   }
-  const [px, py, side] = [M + 150, 40, 119];
+  const [px, py, side] = [M + 150, 40 + LETTERHEAD_DROP, 119];
   pen.box(px, py, side, side);
   if (images.preview)
     ctx.drawImage(images.preview, pen.px(px), pen.px(py), pen.px(side), pen.px(side));
@@ -379,6 +444,7 @@ export function drawBriefPage(
         "Tổng quan",
         "Khách muốn in gì lên sản phẩm: nhìn trang này là hình dung được thành phẩm.",
       );
+      if (index === 0) letterhead(pen, brief, images, ctx);
       overview(pen, brief, images, ctx);
       break;
     case "area": {

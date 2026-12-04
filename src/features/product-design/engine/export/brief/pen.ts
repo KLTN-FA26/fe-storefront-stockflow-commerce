@@ -28,6 +28,8 @@ type StrokeOptions = {
 };
 
 type TextOptions = {
+  /** Defaults to the style's ink; the letterhead sets the company's name in its navy. */
+  color?: string;
   bold?: boolean;
   italic?: boolean;
   alpha?: number;
@@ -53,7 +55,7 @@ export function createPen(ctx: BriefCtx, pxPerMm: number, style: BriefStyle) {
       const left = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x;
       ctx.save();
       ctx.globalAlpha = o.alpha ?? 1;
-      ctx.fillStyle = style.ink;
+      ctx.fillStyle = o.color ?? style.ink;
       ctx.textBaseline = "alphabetic";
       ctx.font = font(sizeMm, o);
       ctx.fillText(text, px(left), px(y));
