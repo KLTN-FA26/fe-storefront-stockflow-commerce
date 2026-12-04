@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
@@ -7,6 +8,9 @@ import { renderWithProviders } from "@/test/render";
 import { ChatListScreen } from "../components/chat-list-screen";
 
 import { conversationJson } from "./fixtures";
+
+const projectIdOf = (config: unknown) =>
+  (config as { params?: { projectId?: string } } | undefined)?.params?.projectId;
 
 const route = vi.hoisted(() => ({ pathname: "/chat" }));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -35,6 +39,65 @@ afterEach(() => {
 });
 
 describe("ChatListScreen with no conversation yet (a phone shows only this list)", () => {
+  it("keeps pagination usable when all conversations on the page were merged", async () => {
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
+      data:
+        url === "/identity/me/permissions"
+          ? PERMISSIONS
+          : {
+              ...EMPTY_PAGE,
+              items: [conversationJson({ status: "CLOSED", mergedIntoId: "other" })],
+              totalElements: 21,
+              totalPages: 2,
+              hasNext: true,
+            },
+    }));
+    const onUrlUpdate = vi.fn();
+    renderWithProviders(<ChatListScreen />, { onUrlUpdate });
+
+    expect(await screen.findByText("Chưa có cuộc trao đổi")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Phân trang cuộc trò chuyện" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Trang trước" })).toBeDisabled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() =>
+      expect(onUrlUpdate).toHaveBeenCalledWith(expect.objectContaining({ queryString: "?page=2" })),
+    );
+  });
+
+  it("offers a project retry even when there are no conversations", async () => {
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
+      data: url === "/identity/me/permissions" ? PERMISSIONS : EMPTY_PAGE,
+    }));
+    const retry = vi.fn();
+    renderWithProviders(<ChatListScreen onRetryProjects={retry} />);
+
+    expect(await screen.findByText("Lỗi dự án")).toBeVisible();
+    expect(screen.queryByText("Chưa có cuộc trao đổi")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("surfaces a failed project probe and restores the project after retry", async () => {
+    let probeFails = true;
+    const get = vi.spyOn(api, "get").mockImplementation(async (url, config) => {
+      if (url === "/identity/me/permissions") return { data: PERMISSIONS };
+      if (projectIdOf(config) && probeFails) throw new Error("Probe failed");
+      return { data: EMPTY_PAGE };
+    });
+    renderWithProviders(<ChatListScreen projects={[{ id: "p-a", name: "Phương" }]} />);
+
+    expect(await screen.findByText("Lỗi dự án")).toBeVisible();
+    expect(screen.queryByText("Bắt đầu trao đổi")).not.toBeInTheDocument();
+    probeFails = false;
+    await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("link", { name: /Dự án Phương/ })).toHaveAttribute(
+      "href",
+      "/chat/new?kind=DESIGN_PROJECT&id=p-a",
+    );
+    expect(screen.queryByText("Lỗi dự án")).not.toBeInTheDocument();
+    expect(get.mock.calls.filter(([, config]) => projectIdOf(config) === "p-a")).toHaveLength(2);
+  });
+
   it("has no extra-conversation action", async () => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
       data: url === "/identity/me/permissions" ? PERMISSIONS : EMPTY_PAGE,

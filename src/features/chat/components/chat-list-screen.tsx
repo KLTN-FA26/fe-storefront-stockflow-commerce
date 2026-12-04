@@ -48,11 +48,19 @@ export function ChatListScreen({
   const page = Number.isInteger(urlPage) && urlPage >= 1 ? urlPage : 1;
   const list = useMyConversations({ page, size: CHAT_PAGE_SIZE }, canRead);
   const rows = listedConversations(list.data?.items ?? []);
-  const starts = useProjectsWithoutConversation(
+  const projectStarts = useProjectsWithoutConversation(
     projects,
     rows,
     canRead && canCreate && list.isSuccess && page === 1,
   );
+  const starts = projectStarts.projects;
+  const retryProjects =
+    onRetryProjects || projectStarts.error
+      ? () => {
+          onRetryProjects?.();
+          if (projectStarts.error) void projectStarts.refetch();
+        }
+      : undefined;
   // Owner review 2026-12-04: the inbox promises nothing in business hours; outside them it says so once, and only
   // while no conversation is open (UX round 3 K11: an open one says it in its own header).
   const outOfHours = list.data?.items[0]?.withinBusinessHours === false;
@@ -93,15 +101,21 @@ export function ChatListScreen({
               onRetry={() => void list.refetch()}
             />
           </div>
-        ) : !list.data || (rows.length === 0 && starts.length === 0) ? (
+        ) : !list.data ? (
           <EmptyState title={P.empty} />
         ) : (
           <>
-            <ConversationGroups rows={rows} starts={starts} />
-            {onRetryProjects && page === 1 ? (
+            {rows.length === 0 && starts.length === 0 ? (
+              retryProjects && page === 1 ? null : (
+                <EmptyState title={P.empty} />
+              )
+            ) : (
+              <ConversationGroups rows={rows} starts={starts} />
+            )}
+            {retryProjects && page === 1 ? (
               <div className="text-ink-secondary flex items-center gap-2 px-4 pb-2 text-xs">
-                {P.projectsError}
-                <Button variant="ghost" size="sm" className="min-h-11" onClick={onRetryProjects}>
+                {FLOW_TEXT.projectsError}
+                <Button variant="ghost" size="sm" className="min-h-11" onClick={retryProjects}>
                   {P.retry}
                 </Button>
               </div>

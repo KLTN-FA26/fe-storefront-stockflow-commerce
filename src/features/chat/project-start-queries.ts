@@ -14,13 +14,13 @@ const projectProbe = (projectId: string): ChatListParams => ({ page: 1, size: 1,
  * The customer's projects that have no conversation at all, asked of the BE per project (C2 `projectId`, closed
  * conversations included), not read off the loaded page: a project whose conversations sit on a later page is not
  * offered a second start. Projects already seen on the page are not asked; a project whose answer is pending or
- * failed is left out rather than offered.
+ * failed is left out rather than offered, with the error and a retry returned to the inbox.
  */
 export function useProjectsWithoutConversation<T extends { id: string }>(
   projects: readonly T[],
   seen: readonly ChatConversation[],
   enabled: boolean,
-): T[] {
+) {
   const talked = new Set(seen.flatMap((row) => (row.project ? [row.project.id] : [])));
   const unknown = projects.filter((project) => !talked.has(project.id));
   const answers = useQueries({
@@ -32,5 +32,10 @@ export function useProjectsWithoutConversation<T extends { id: string }>(
       ...QUERY_TIMES.list,
     })),
   });
-  return unknown.filter((_, index) => answers[index]?.data?.totalElements === 0);
+  return {
+    projects: unknown.filter((_, index) => answers[index]?.data?.totalElements === 0),
+    error: enabled ? answers.find((answer) => answer.isError)?.error : null,
+    refetch: () =>
+      Promise.all(answers.filter((answer) => answer.isError).map((answer) => answer.refetch())),
+  };
 }
