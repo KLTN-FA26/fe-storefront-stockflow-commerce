@@ -29,10 +29,7 @@ describe("the variant page of a customizable product", () => {
     await designBackend();
     renderWithProviders(<VariantWithDesign slug={CUP} />);
 
-    expect(await screen.findByRole("link", { name: "Thiết kế" }, WAIT)).toHaveAttribute(
-      "href",
-      `/design/new?variant=${CUP}`,
-    );
+    expect(await screen.findByRole("button", { name: "Thiết kế" }, WAIT)).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Chat với Sale" })).toHaveLength(1);
   });
 

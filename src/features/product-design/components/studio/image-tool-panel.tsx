@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Alert } from "@/components/shared";
 
+import { describeDesignError } from "../../errors";
+import { useSaveImageToLibrary } from "../../library-mutations";
 import { ImageDropzone } from "../image-dropzone";
 import type { DesignAsset } from "../../types";
 import { placeImage } from "./image-actions";
@@ -26,9 +28,9 @@ const formatList = (names: readonly string[]) =>
 /**
  * The Image/Logo tool's options: a dropzone ("Kéo thả hoặc chọn ảnh") that also takes a paste on
  * the stage while it is open (closed, `ImagePaste` does), the images of the project's library when
- * the design belongs to one ("Thư viện dự án", copied in and placed) and the images already
+ * the design belongs to one ("Thư viện dự án", copied in and placed), else the images already
  * uploaded to this design ("Ảnh của bạn", `ImageLibrary`). A picked, dropped or pasted file is
- * stored and placed on the active surface; picking an uploaded image places it again.
+ * stored, placed on the active surface and copied into the project's library.
  */
 const BLACK_ONLY_IMAGE_HINT =
   "Ly này chỉ in màu đen. Nên dùng logo màu đen trên nền trong suốt: ảnh giữ nguyên như bạn tải lên, Điều phối sản xuất kiểm khi duyệt.";
@@ -44,6 +46,12 @@ export function ImageToolPanel() {
   const { clearRefusal } = library;
   useEffect(() => clearRefusal(), [surface, clearRefusal]);
 
+  const project = design.project;
+  // shortcut: UI only (2026-12-04) - an upload is stored for the design, then copied into the project's library so every
+  // design of the project can use it; the BE could take it into the library at once.
+  const toLibrary = useSaveImageToLibrary(project?.id ?? "");
+  const [notInLibrary, setNotInLibrary] = useState<string | null>(null);
+
   const place = (asset: DesignAsset) => {
     if (!placeImage(services, asset)) fail(UPLOAD_MESSAGES.noRoom);
   };
@@ -53,8 +61,16 @@ export function ImageToolPanel() {
   };
   const addFile = async (file: File) => {
     library.clearRefusal();
+    setNotInLibrary(null);
     const asset = await pick(file);
-    if (asset) place(asset);
+    if (!asset) return;
+    place(asset);
+    if (!project) return;
+    // The image is on the design already: a full or closed library only says so, it undoes nothing.
+    toLibrary.mutate(
+      { designId: design.id, assetId: asset.assetId },
+      { onError: (failure) => setNotInLibrary(describeDesignError(failure)) },
+    );
   };
   usePasteImage(stageRef, readOnly ? null : (file) => void addFile(file));
   const blackOnly = useBlackOnly();
@@ -80,14 +96,22 @@ export function ImageToolPanel() {
           <Alert tone="danger">{error ?? library.refusal}</Alert>
         </div>
       ) : null}
+      {notInLibrary ? (
+        <Alert tone="warning">
+          Ảnh đã đặt vào bản này nhưng chưa vào thư viện dự án: {notInLibrary}
+        </Alert>
+      ) : null}
       {design.project ? (
         <ProjectLibraryImages
-          projectId={design.project.id}
+          project={design.project}
           disabled={readOnly || busy || library.pending}
           onPlace={(itemId) => void placeFromLibrary(itemId)}
         />
       ) : null}
-      <ImageLibrary designId={design.id} disabled={readOnly || busy} onPick={place} />
+      {/* Every upload goes into the project's library: the design's own list would show the same images twice. */}
+      {project ? null : (
+        <ImageLibrary designId={design.id} disabled={readOnly || busy} onPick={place} />
+      )}
     </div>
   );
 }

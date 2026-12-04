@@ -11,6 +11,7 @@ import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { publishCurrentSearch } from "../current-search-store";
 import { CATALOG_QUERY_MAX } from "../schemas";
 
+import { DESIGNABLE_BADGE } from "../selectors";
 import { isCatalogSort, toApiSort, type CatalogSort } from "../sorts";
 import { CATALOG_PAGE_SIZE } from "../queries";
 import { useCatalogListing, type CatalogListingItem } from "../use-catalog-listing";
@@ -30,6 +31,9 @@ export function toGridItem(item: CatalogListingItem): ProductGridItem {
     id: item.card.variantId,
     href: STORE_ROUTES.catalog.detail(item.card.slug),
     name: item.card.title,
+    sku: item.card.sku,
+    badge: DESIGNABLE_BADGE,
+    actionKey: item.card.slug,
     imageSrc: item.imageUrl,
     imageAlt: item.imageAlt,
   };

@@ -11,7 +11,6 @@ import { cn } from "@/lib/cn";
 
 import { designCardView } from "../selectors";
 import type { Design } from "../types";
-import { DesignImage } from "./design-image";
 import type { BundleStep } from "./studio/submission-bundle";
 import type { RowState } from "./submit-set-run";
 
@@ -114,53 +113,50 @@ function SetRow({ design, row }: { design: Design; row: RowState }) {
   const titleId = useId();
   const { title, subtitle } = designCardView(design);
   const { label, icon: Icon, tone, spin } = statusOf(row);
+  const failed = row.kind === "failed" || row.kind === "stopped";
+  const detail =
+    row.kind === "drawing" || failed || (row.kind === "passed" && row.notes.length > 0);
   return (
+    // No picture: a design's preview is drawn only when it is sent, and the product's photo is not the design.
     <li
       aria-labelledby={titleId}
-      className={cn(
-        "bg-bg-surface flex flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--sh-sm)]",
-        row.kind === "failed" || row.kind === "stopped"
-          ? "border-danger/40"
-          : "border-border-default",
-      )}
+      className={cn("flex flex-col gap-3 px-4 py-3.5", failed && "bg-danger/5")}
     >
-      <div className="bg-bg-subtle relative aspect-[4/3] group-data-[single]/set:aspect-[16/9]">
-        <DesignImage
-          design={design}
-          alt={`Bản xem trước ${title}`}
-          sizes="(min-width: 1024px) 48rem, 100vw"
-        />
-        <p
+      <div className="flex items-center gap-3">
+        <span
           className={cn(
-            "bg-bg-surface/95 border-border-default absolute top-3 right-3 flex min-h-7 items-center gap-1.5 rounded-full border px-3 text-sm font-medium shadow-[var(--sh-sm)]",
+            "flex size-9 shrink-0 items-center justify-center rounded-full",
+            failed ? "bg-danger/10" : "bg-bg-subtle",
             tone,
           )}
         >
-          <Icon aria-hidden className={cn("size-4 shrink-0", spin && "animate-spin")} />
-          {label}
-        </p>
-      </div>
-      <div className="flex flex-col gap-3 p-4">
-        <div className="min-w-0">
-          <h2 id={titleId} className="text-ink-primary truncate text-base font-semibold">
+          <Icon aria-hidden className={cn("size-4", spin && "animate-spin")} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 id={titleId} className="text-ink-primary truncate text-sm font-semibold">
             {title}
-          </h2>
-          <p className="text-ink-secondary truncate text-sm">{subtitle}</p>
+          </h3>
+          <p className="text-ink-secondary truncate text-xs">{subtitle}</p>
         </div>
-        {row.kind === "drawing" ? (
-          <Progress
-            value={drawn(row.step, row.fraction)}
-            role="progressbar"
-            aria-label={`Tiến độ ${title}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(drawn(row.step, row.fraction))}
-          />
-        ) : null}
-        {row.kind === "stopped" ? <StoppedRow designId={design.id} row={row} /> : null}
-        {row.kind === "failed" ? <FailedChecks designId={design.id} row={row} /> : null}
-        {row.kind === "passed" && row.notes.length > 0 ? <PrintNotes row={row} /> : null}
+        <p className={cn("shrink-0 text-sm font-medium", tone)}>{label}</p>
       </div>
+      {detail ? (
+        <div className="flex flex-col gap-3 pl-12">
+          {row.kind === "drawing" ? (
+            <Progress
+              value={drawn(row.step, row.fraction)}
+              role="progressbar"
+              aria-label={`Tiến độ ${title}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(drawn(row.step, row.fraction))}
+            />
+          ) : null}
+          {row.kind === "stopped" ? <StoppedRow designId={design.id} row={row} /> : null}
+          {row.kind === "failed" ? <FailedChecks designId={design.id} row={row} /> : null}
+          {row.kind === "passed" && row.notes.length > 0 ? <PrintNotes row={row} /> : null}
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -202,19 +198,16 @@ export function SetRows({
   rows: Readonly<Record<string, RowState>>;
 }) {
   return (
-    <ol
-      aria-label="Các bản gửi duyệt"
-      data-single={designs.length === 1 ? "" : undefined}
-      className={cn(
-        "group/set grid gap-4",
-        // As many columns as designs, up to three: one design fills the column instead of a lone small tile.
-        designs.length === 2 && "sm:grid-cols-2",
-        designs.length >= 3 && "sm:grid-cols-2 xl:grid-cols-3",
-      )}
-    >
-      {designs.map((design) => (
-        <SetRow key={design.id} design={design} row={rows[design.id] ?? { kind: "waiting" }} />
-      ))}
-    </ol>
+    <section className="bg-bg-surface border-border-default overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--sh-sm)]">
+      <header className="border-border-default flex items-center justify-between gap-3 border-b px-4 py-3">
+        <h2 className="text-ink-primary text-sm font-semibold">Các bản trong lượt gửi</h2>
+        <span className="text-ink-secondary text-xs tabular-nums">{designs.length} bản</span>
+      </header>
+      <ol aria-label="Các bản gửi duyệt" className="divide-border-default divide-y">
+        {designs.map((design) => (
+          <SetRow key={design.id} design={design} row={rows[design.id] ?? { kind: "waiting" }} />
+        ))}
+      </ol>
+    </section>
   );
 }

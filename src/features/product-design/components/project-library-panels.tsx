@@ -62,12 +62,15 @@ export function LibraryImagesPanel({
   return (
     <Loaded panel={panel}>
       <Counter count={images?.length ?? 0} label="Ảnh trong thư viện" />
-      <LibraryDropzone projectId={projectId} gate={addGate} />
       {images?.length ? (
+        // The upload box is the grid's first tile, beside the images it adds to.
         <ul
           aria-label="Ảnh của dự án"
           className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
         >
+          <li>
+            <LibraryDropzone projectId={projectId} gate={addGate} empty={false} />
+          </li>
           {images.map((item) => (
             <ImageTile
               key={item.id}
@@ -78,10 +81,7 @@ export function LibraryImagesPanel({
           ))}
         </ul>
       ) : (
-        <EmptyState
-          title="Chưa có ảnh nào"
-          description="Tải ảnh lên, hoặc lưu ảnh từ một bản thiết kế trong studio."
-        />
+        <LibraryDropzone projectId={projectId} gate={addGate} empty />
       )}
     </Loaded>
   );

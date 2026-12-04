@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { registerMockRoute } from "@/lib/api/mock-adapter";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { ApiError } from "@/lib/api/error";
@@ -55,25 +56,61 @@ describe("ProjectListScreen", () => {
     );
   });
 
-  it("shows a card with its name, count, creation time, status and link", async () => {
+  it("shows a card with its name, count, creation time and link, and no status badge", async () => {
     const [created] = await makeProjects(1);
     render();
     const list = await screen.findByRole("list", { name: "Danh sách dự án" }, FIRST_READ);
     const item = within(within(list).getByRole("listitem"));
     expect(item.getByRole("heading", { name: "Dự án 1" })).toBeInTheDocument();
-    expect(item.getByText("Bộ ly")).toBeInTheDocument();
-    expect(item.getByText("0 bản thiết kế (tối đa 20)")).toBeInTheDocument();
-    expect(item.getByText("Đang dùng")).toBeInTheDocument();
-    expect(item.getByText(/^Tạo lúc \d/)).toBeInTheDocument();
+    // The description is read on the project's page, not on its card.
+    expect(item.queryByText("Bộ ly")).not.toBeInTheDocument();
+    expect(item.getByText(/^0\/20 bản · Tạo lúc \d/)).toBeInTheDocument();
+    // The tab says whether the project is open; the card does not repeat it.
+    expect(item.queryByText("Đang dùng")).not.toBeInTheDocument();
+    expect(item.getByText("Chưa có bản thiết kế")).toBeInTheDocument();
     // Whether a quote was asked for the project (UI/UX 27/11, sf-11).
-    expect(
-      await item.findByText("Chưa yêu cầu báo giá", undefined, FIRST_READ),
-    ).toBeInTheDocument();
+    // No quote asked: no badge on the card (only "Đang chờ" / "Đã có báo giá" mark it).
+    await waitFor(() =>
+      expect(backend.get).toHaveBeenCalledWith(
+        expect.stringMatching(/quote-requests/),
+        expect.anything(),
+      ),
+    );
+    expect(item.queryByText("Chưa yêu cầu báo giá")).not.toBeInTheDocument();
     const id = (created as { data: { id: string } }).data.id;
-    expect(item.getByRole("link", { name: "Mở dự án Dự án 1" })).toHaveAttribute(
+    expect(item.getByRole("link", { name: "Dự án 1" })).toHaveAttribute(
       "href",
       `/design/projects/${id}`,
     );
+  });
+
+  it("marks the corner of a card whose quote is awaited", async () => {
+    const [created] = await makeProjects(1);
+    const projectId = (created as { data: { id: string } }).data.id;
+    registerMockRoute("GET", "/design-projects/:id/quote-requests", () => ({
+      status: 200,
+      data: {
+        success: true,
+        data: [
+          {
+            id: "7d51f000-0000-4000-8000-0000000000a9",
+            projectId,
+            projectName: "Dự án 1",
+            status: "OPEN",
+            version: 1,
+            approvedCount: 0,
+            lineCount: 0,
+            requestedAt: "2026-11-01T00:00:00Z",
+            lines: [],
+          },
+        ],
+      },
+      headers: {},
+    }));
+    render();
+    const list = await screen.findByRole("list", { name: "Danh sách dự án" }, FIRST_READ);
+    const item = within(within(list).getByRole("listitem"));
+    expect(await item.findByText("Đang chờ báo giá", undefined, FIRST_READ)).toBeInTheDocument();
   });
 
   it("shows the skeleton before the first read", () => {
@@ -105,9 +142,7 @@ describe("ProjectListScreen", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Đã đóng" }));
     expect(screen.queryByRole("list", { name: "Danh sách dự án" })).not.toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Đang tải danh sách dự án" })).toBeInTheDocument();
-    expect(
-      await screen.findByText("Đã đóng", { selector: "span" }, FIRST_READ),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dự án 1" }, FIRST_READ)).toBeInTheDocument();
   });
 
   it("goes back to page 1 when the tab changes", async () => {

@@ -21,6 +21,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 /** The white 8oz cup: the first variant of the first mock product. */
 const WHITE = "cup-paper-8oz-wht";
 const WHITE_ID = "7c1f0a00-0000-4000-8000-000000000a00";
+/** A variant's page is titled by its name ("product · variant" when the name does not start with the product's). */
+const WHITE_TITLE = "Ly giấy 2 lớp 8oz · Ly 8oz trắng";
 
 function backend(seed: MockProduct[] = seedMockCatalog()) {
   fakeBackend({ catalog: createMockCatalog(seed) });
@@ -43,16 +45,19 @@ const ready = async (title: string) => {
 };
 
 describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-docs 13 §4.4, BR-04, BR-11, BR-19)", () => {
-  it("shows the variant under its product's name and sends the customer to Sales about the variant", async () => {
+  it("shows the variant under its own name and sends the customer to Sales about the variant", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    expect(await ready("Ly giấy 2 lớp 8oz")).toHaveAttribute(
+    expect(await ready(WHITE_TITLE)).toHaveAttribute(
       "href",
       `/chat/new?kind=VARIANT&id=${WHITE_ID}`,
     );
-    expect(screen.getByText("Mã CUP-PAPER-8OZ-WHT")).toBeInTheDocument();
+    expect(screen.getByText("CUP-PAPER-8OZ-WHT").parentElement).toHaveTextContent(
+      "SKU: CUP-PAPER-8OZ-WHT",
+    );
     expect(screen.queryByText(/Còn hàng|Sắp hết|Hết hàng/)).not.toBeInTheDocument();
     expect(screen.queryByText(/₫/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Giá không hiển thị trên sàn/)).toBeInTheDocument();
+    // The description sits under the pictures, in its own section.
+    expect(screen.getByRole("region", { name: "Mô tả" })).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith(`/catalog/variants/${WHITE}`, expect.anything());
     expect(api.get).toHaveBeenCalledWith(`/catalog/variants/${WHITE}/gallery`, expect.anything());
     expect(api.get).not.toHaveBeenCalledWith(
@@ -61,16 +66,16 @@ describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-doc
     );
   });
 
-  it("opens the page of the sibling picked on an axis: each variant is a page of its own", async () => {
+  it("offers no picker between a product's variants: each variant is a product of its own", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    await ready("Ly giấy 2 lớp 8oz");
-    await userEvent.click(screen.getByRole("button", { name: "Kraft" }));
-    expect(push).toHaveBeenCalledWith("/catalog/variants/cup-paper-8oz-kraft");
+    await ready(WHITE_TITLE);
+    expect(screen.queryByRole("button", { name: "Kraft" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Màu" })).not.toBeInTheDocument();
   });
 
   it("shows brand, category, attributes and the variant's own description, else its product's", async () => {
     const { unmount } = renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    await ready("Ly giấy 2 lớp 8oz");
+    await ready(WHITE_TITLE);
     expect(screen.getAllByText("StockFlow Pack").length).toBeGreaterThan(0);
     const facts = screen.getByRole("region", { name: "Thông số sản phẩm" });
     expect(facts).toHaveTextContent("Chất liệu");
@@ -80,7 +85,7 @@ describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-doc
     unmount();
 
     renderWithProviders(<VariantDetailScreen slug="cup-paper-8oz-kraft" />);
-    await ready("Ly giấy 2 lớp 8oz");
+    await ready("Ly giấy 2 lớp 8oz · Ly 8oz kraft");
     expect(screen.getByText("kraft")).toBeInTheDocument();
     expect(screen.queryByText("hai lớp")).not.toBeInTheDocument();
   });
@@ -123,7 +128,7 @@ describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-doc
     expect(await screen.findByText(/Mã tra cứu: corr-9/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Thử lại/ }));
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "Ly giấy 2 lớp 8oz" })).toBeInTheDocument(),
+      expect(screen.getByRole("heading", { name: WHITE_TITLE })).toBeInTheDocument(),
     );
   });
 });
@@ -168,9 +173,8 @@ const renderEntry = (variant: CatalogVariantDetail) => <p>{`design entry for ${v
 describe("VariantDetailScreen design entry (kltn-docs 12, 13 §4)", () => {
   it("renders the design entry of a customizable product's variant, beside Sales", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} renderDesignEntry={renderEntry} />);
-    await ready("Ly giấy 2 lớp 8oz");
+    await ready(WHITE_TITLE);
     expect(screen.getByText(`design entry for ${WHITE}`)).toBeInTheDocument();
-    expect(screen.getByText(/gửi yêu cầu báo giá/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Thêm vào giỏ/ })).not.toBeInTheDocument();
   });
 
