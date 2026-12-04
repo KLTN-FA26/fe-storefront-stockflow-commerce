@@ -1,3 +1,5 @@
+import { QUOTE_REQUEST_LABELS } from "@/constants/quote-request";
+import { QUOTE_SUPPLEMENT_LABELS } from "@/constants/quote-supplement";
 import { hasUnsellableLine } from "@/lib/domain/quote-purchasability";
 import { ORDER_STATUS, QUOTE_STATUS, type OrderDisplayGroupKey } from "@/lib/domain/status-map";
 import type { SemanticTone } from "@/lib/domain/types";
@@ -40,12 +42,13 @@ const NONE: QuoteActions = { accept: false, requestChanges: false };
  * to revise the quote is how the customer gets out of it.
  */
 export function allowedQuoteActions(
-  quote: Pick<Quote, "status" | "validUntil" | "legacy"> & {
+  quote: Pick<Quote, "status" | "validUntil" | "legacy" | "revising"> & {
     lines: readonly Pick<QuoteLine, "purchasability">[];
   },
   { canAnswer, now = new Date() }: { canAnswer: boolean; now?: Date },
 ): QuoteActions {
-  if (!canAnswer || quote.legacy || effectiveStatus(quote, now) !== "SENT") return NONE;
+  if (!canAnswer || quote.revising || quote.legacy || effectiveStatus(quote, now) !== "SENT")
+    return NONE;
   return { accept: !hasUnsellableLine(quote.lines), requestChanges: true };
 }
 
@@ -131,8 +134,10 @@ const CONTRACT_BEING_DRAWN =
  */
 export function quoteStatusHint(
   status: QuoteStatus,
-  quote?: Pick<Quote, "convertedOrder">,
+  quote?: Pick<Quote, "convertedOrder" | "revising" | "revisionCause">,
 ): string {
+  if (quote?.revising && quote.revisionCause === "SALES_WITHDRAWN")
+    return QUOTE_REQUEST_LABELS.beingRevised;
   if (status === "CONVERTED") {
     const order = quote?.convertedOrder;
     return order
@@ -150,11 +155,27 @@ export function quoteStatusHint(
  */
 export function quoteListHint(
   status: QuoteStatus,
-  row?: Pick<QuoteRow, "convertedOrderNumber" | "convertedOrderStatus">,
+  row?: Pick<QuoteRow, "convertedOrderNumber" | "convertedOrderStatus" | "kind">,
 ): string {
+  // QuoteRowResponse has no revising/revisionCause; do not attribute a Sales withdrawal to the customer.
+  if (status === "CHANGES_REQUESTED") return QUOTE_REQUEST_LABELS.revisingListHint;
   if (status !== "CONVERTED") return QUOTE_STATUS_META[status].hint;
+  // A supplementary quote amended an order that already existed; it made none.
+  if (row?.kind === "SUPPLEMENT")
+    return QUOTE_SUPPLEMENT_LABELS.appliedHint(row.convertedOrderNumber);
   if (!row?.convertedOrderNumber) return CONTRACT_BEING_DRAWN;
   return row.convertedOrderStatus
     ? `Đơn ${row.convertedOrderNumber} đang ở trạng thái “${convertedOrderStatusLabel(row.convertedOrderStatus)}”.`
     : `Đã tạo đơn ${row.convertedOrderNumber}; theo dõi hợp đồng, thanh toán và giao hàng ở trang đơn.`;
+}
+
+/**
+ * The hint under a supplementary quote's status (flow audit §6.4, §6.5): while it waits the contract
+ * cannot be signed; accepted, it amends the order and the contract is drawn up again.
+ */
+export function supplementStatusHint(status: QuoteStatus, orderNumber: string | null): string {
+  if (status === "SENT") return QUOTE_SUPPLEMENT_LABELS.sentHint;
+  if (status === "ACCEPTED") return QUOTE_SUPPLEMENT_LABELS.acceptedHint;
+  if (status === "CONVERTED") return QUOTE_SUPPLEMENT_LABELS.appliedHint(orderNumber);
+  return QUOTE_STATUS_META[status].hint;
 }

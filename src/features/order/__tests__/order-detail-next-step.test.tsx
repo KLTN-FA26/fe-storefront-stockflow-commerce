@@ -150,6 +150,29 @@ describe("delivery tracking under the status step (17 §5.2, BR-27)", () => {
 });
 
 describe("order status hero — the next step (SF-UX-29)", () => {
+  it("leads to an open supplementary quote before the signature (§6.4, UX round 3)", async () => {
+    const quoteId = "5a1e0000-0000-4000-8000-000000000009";
+    backend({
+      order: { ...beOrder, status: "PENDING_CONTRACT", statusGroup: "AWAITING_CONTRACT" },
+      contract: {
+        ...sentContract,
+        openSupplement: {
+          quoteId,
+          quoteNumber: "QT-1-BS1",
+          status: "SENT",
+          visibleToCustomer: true,
+        },
+      },
+    });
+    renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+    const hero = await screen.findByRole("region", { name: "Chờ ký hợp đồng" });
+    expect(await within(hero).findByRole("link", { name: "Xem báo giá bổ sung" })).toHaveAttribute(
+      "href",
+      `/account/quotes/${quoteId}`,
+    );
+    expect(within(hero).queryByRole("link", { name: "Xem hợp đồng cần ký" })).toBeNull();
+  });
+
   it("points at the signing steps while it waits, with one download button on the page (sf-07)", async () => {
     backend({
       order: { ...beOrder, status: "PENDING_CONTRACT", statusGroup: "AWAITING_CONTRACT" },
@@ -350,4 +373,43 @@ describe("order page details (SF-UX-31..35)", () => {
     ).toHaveAttribute("href", `/chat/new?kind=ORDER&id=${orderId}`);
     expect(screen.getByText(/trong 10 ngày kể từ ngày giao/)).toBeInTheDocument();
   });
+});
+
+describe("final round order next step", () => {
+  it("shows a revised draft as CONTRACT_UPDATING without a signing invitation", async () => {
+    backend({
+      order: { ...beOrder, status: "DRAFT", statusGroup: "CONTRACT_UPDATING" },
+      contract: { ...sentContract, status: "CHANGES_REQUESTED" },
+    });
+    renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+    expect(await screen.findByText("Hợp đồng đang được cập nhật")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Công ty đang soạn lại hợp đồng theo yêu cầu/điều chỉnh, bạn sẽ được báo khi có bản mới để ký",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Xem hợp đồng cần ký")).not.toBeInTheDocument();
+  });
+  it.each(["mergeAskPending", "supplementInPreparation"])(
+    "does not invite signing for %s",
+    async (flag) => {
+      backend({
+        order: {
+          ...beOrder,
+          status: "PENDING_CONTRACT",
+          statusGroup: "AWAITING_CONTRACT",
+          sourceQuoteNumber: "QT-1",
+        },
+        contract: { ...sentContract, canSign: true, [flag]: true },
+      });
+      renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+      const text =
+        flag === "mergeAskPending"
+          ? "Bạn đang có yêu cầu gộp thêm hàng vào báo giá QT-1; Sale cần trả lời trước khi ký"
+          : "Công ty đang điều chỉnh đơn, bạn sẽ ký sau";
+      expect(await screen.findAllByText(text)).toHaveLength(2);
+      expect(screen.queryByText("Xem hợp đồng cần ký")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
+    },
+  );
 });

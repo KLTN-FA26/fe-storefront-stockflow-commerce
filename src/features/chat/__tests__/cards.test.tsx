@@ -40,6 +40,33 @@ describe("TC-F13-02: card buttons are the customer's only", () => {
     expect(within(card).getByText("Đã duyệt")).toBeInTheDocument();
   });
 
+  const projectRequest = (extra: Record<string, unknown>) =>
+    cardMessageJson("QUOTE_REQUEST", {
+      scope: "PROJECT",
+      requestId: "r1",
+      projectId: "p1",
+      projectName: "Bộ ly mùa hè",
+      lines: [{ designId: "d1", designName: "Ly A", designStatus: "APPROVED", cartons: 50 }],
+      ...extra,
+    });
+
+  it("a project request Sales drew a quote from says 'Đã lập báo giá', not 'Đã đóng'", () => {
+    renderCard(
+      projectRequest({ status: "CLOSED", quoteId: QUOTE_ID, quoteNumber: "QT-20261203-0004" }),
+    );
+    const card = screen.getByRole("region", { name: /Yêu cầu báo giá cả dự án/ });
+    expect(within(card).getByText("Đã lập báo giá")).toBeInTheDocument();
+    expect(within(card).queryByText("Đã đóng")).not.toBeInTheDocument();
+    expect(
+      within(card).getByText(/Báo giá sẽ hiện trong cuộc trò chuyện khi Sale gửi/),
+    ).toBeInTheDocument();
+  });
+
+  it("a project request closed without a quote still says 'Đã đóng'", () => {
+    renderCard(projectRequest({ status: "CLOSED", closeReason: "Khách huỷ dự án" }));
+    expect(screen.getByText("Đã đóng")).toBeInTheDocument();
+  });
+
   it("QUOTE_REQUEST shows a returned design with its reason", () => {
     renderCard(
       cardMessageJson(
@@ -93,9 +120,91 @@ describe("TC-F13-02: card buttons are the customer's only", () => {
     expect(link).toHaveAttribute("href", "/account/orders/0c0e0000-0000-4000-8000-000000000001");
   });
 
+  it("a supplementary QUOTE card once accepted reads 'Đã áp dụng vào đơn', not 'Đã tạo đơn'", () => {
+    renderCard(
+      cardMessageJson(
+        "QUOTE",
+        quotePayload({
+          kind: "SUPPLEMENT",
+          status: "CONVERTED",
+          convertedOrderId: "0c0e0000-0000-4000-8000-000000000001",
+          convertedOrderNumber: "SO-20260910-900001",
+        }),
+        { state: "ACTED" },
+      ),
+    );
+    // The badge, and the link to the order it amended.
+    expect(screen.getAllByText("Đã áp dụng vào đơn")).toHaveLength(2);
+    expect(
+      screen.getByRole("link", { name: /Đã áp dụng vào đơn\s+SO-20260910-900001/ }),
+    ).toHaveAttribute("href", "/account/orders/0c0e0000-0000-4000-8000-000000000001");
+    expect(screen.queryByText(/Đã tạo đơn/)).not.toBeInTheDocument();
+  });
+
   it("BE-17: a QUOTE card without convertedOrderId has no order link", () => {
     renderCard(cardMessageJson("QUOTE", quotePayload(), { state: "OPEN" }));
     expect(screen.queryByRole("link", { name: /Đã tạo đơn/ })).not.toBeInTheDocument();
+  });
+
+  it("K8: a quote line reads by its name, the SKU code beneath it", () => {
+    const named = quotePayload();
+    renderCard(
+      cardMessageJson(
+        "QUOTE",
+        {
+          ...named,
+          lines: named.lines.map((line) => ({
+            ...line,
+            name: "Ly giấy 12oz logo xanh",
+            designName: "Ly giấy 12oz logo xanh",
+            productName: "Ly giấy 12oz",
+            variantName: null,
+          })),
+        },
+        { state: "ACTED" },
+      ),
+    );
+    const name = screen.getByText("Ly giấy 12oz logo xanh");
+    expect(name).toHaveClass("font-semibold");
+    expect(screen.getByText("LY-GIAY-DEMO-12OZ-XANH")).toHaveClass("font-mono");
+  });
+
+  it("K8: a quote line without a name shows its SKU code alone", () => {
+    renderCard(cardMessageJson("QUOTE", quotePayload(), { state: "ACTED" }));
+    expect(screen.getByText("LY-GIAY-DEMO-12OZ-XANH")).toHaveClass("font-mono", "font-semibold");
+  });
+
+  it("G2: a line the BE names by its SKU code (no design, no product) shows the code once", () => {
+    const coded = quotePayload();
+    renderCard(
+      cardMessageJson(
+        "QUOTE",
+        { ...coded, lines: coded.lines.map((line) => ({ ...line, name: line.sku })) },
+        { state: "ACTED" },
+      ),
+    );
+    expect(screen.getAllByText("LY-GIAY-DEMO-12OZ-XANH")).toHaveLength(1);
+    expect(screen.getByText("LY-GIAY-DEMO-12OZ-XANH")).toHaveClass("font-mono", "font-semibold");
+  });
+
+  it("a line without a SKU code still renders: its name alone, else a dash", () => {
+    const base = quotePayload();
+    const [line] = base.lines;
+    renderCard(
+      cardMessageJson(
+        "QUOTE",
+        {
+          ...base,
+          lines: [
+            { ...line, sku: null, name: "Ly giấy 12oz logo xanh" },
+            { ...line, id: "5a1e1100-0000-4000-8000-0000000000f2", lineNo: 2, sku: null },
+          ],
+        },
+        { state: "ACTED" },
+      ),
+    );
+    expect(screen.getByText("Ly giấy 12oz logo xanh")).toHaveClass("font-semibold");
+    expect(screen.getByText("—")).toHaveClass("font-mono");
   });
 
   it("a SUPERSEDED quote card says it was replaced and offers nothing", () => {
@@ -182,7 +291,7 @@ describe("accepting a quote on its card (C10)", () => {
     ).toBeInTheDocument();
   });
 
-  it("names each line by its design, with the picture, once the quote is read (SF#67), the SKU until then", async () => {
+  it("names each line by the card's name (G2), with the design's picture once the quote is read (SF#67)", async () => {
     const user = userEvent.setup();
     const pricing = quotePricingJson();
     vi.spyOn(api, "get").mockResolvedValue({
@@ -197,15 +306,25 @@ describe("accepting a quote on its card (C10)", () => {
         ],
       },
     });
-    open();
+    const named = quotePayload();
+    renderCard(
+      cardMessageJson(
+        "QUOTE",
+        {
+          ...named,
+          lines: named.lines.map((line) => ({ ...line, name: "Ly giấy Lẩu Thái Siam" })),
+        },
+        { customerActions: ["ACCEPT", "REQUEST_CHANGES"] },
+      ),
+    );
     await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Ly giấy Lẩu Thái Siam")).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("link", { name: /Xem ảnh thiết kế Ly giấy Lẩu Thái Siam/ }),
+      await within(dialog).findByRole("link", { name: /Xem ảnh thiết kế Ly giấy Lẩu Thái Siam/ }),
     ).toBeInTheDocument();
+    expect(within(dialog).getByText("Ly giấy Lẩu Thái Siam")).toHaveClass("font-semibold");
     // The SKU stays beside the name, small.
-    expect(within(dialog).getByText("LY-GIAY-DEMO-12OZ-XANH")).toBeInTheDocument();
+    expect(within(dialog).getByText("LY-GIAY-DEMO-12OZ-XANH")).toHaveClass("font-mono");
   });
 
   it("SF-UX-21: 'Chấp nhận báo giá' waits while the quote is read", async () => {
@@ -328,6 +447,19 @@ describe("PAYMENT_INFO: the VietQR code (plan E1)", () => {
     expect(screen.getByText(/được điền sẵn/)).toHaveClass("text-ink-on-light");
   });
 
+  it("names the contract's project the card speaks of (design §7.6), and nothing without one", () => {
+    renderCard(
+      cardMessageJson(
+        "PAYMENT_INFO",
+        transferPayload({
+          projectId: "99999999-9999-4999-8999-999999999999",
+          projectName: "Bộ ly mùa hè",
+        }),
+      ),
+    );
+    expect(screen.getByText("Dự án").nextElementSibling).toHaveTextContent("Bộ ly mùa hè");
+  });
+
   it("draws no code when the BE sent none (no BIN configured)", () => {
     renderCard(cardMessageJson("PAYMENT_INFO", transferPayload({ vietQr: null })));
 
@@ -339,4 +471,44 @@ describe("PAYMENT_INFO: the VietQR code (plan E1)", () => {
 
     expect(screen.queryByRole("img", { name: "Mã VietQR chuyển khoản" })).not.toBeInTheDocument();
   });
+});
+
+it("shows the request's delivery address when the payload carries it", () => {
+  renderCard(
+    cardMessageJson("QUOTE_REQUEST", {
+      scope: "PROJECT",
+      requestId: "r1",
+      projectId: "p1",
+      projectName: "Bộ ly",
+      deliveryAddressId: "a1",
+      deliveryAddressLabel: "12 Nguyễn Huệ, Phường Sài Gòn",
+      status: "OPEN",
+      lines: [],
+    }),
+  );
+  expect(screen.getByText("12 Nguyễn Huệ, Phường Sài Gòn")).toBeInTheDocument();
+  expect(screen.getByText("Địa chỉ giao hàng")).toBeInTheDocument();
+});
+it("shows a withdrawn quote's Sales note and no accept action", () => {
+  renderCard(
+    cardMessageJson(
+      "QUOTE",
+      {
+        quoteId: QUOTE_ID,
+        number: "QT-001",
+        status: "CHANGES_REQUESTED",
+        revising: true,
+        revisionCause: "SALES_WITHDRAWN",
+        revisionNote: "Đổi lịch giao.",
+        projectName: "Bộ ly",
+        version: 3,
+        lines: [],
+      },
+      { customerActions: ["ACCEPT", "REQUEST_CHANGES"] },
+    ),
+  );
+  expect(screen.getByText("Sale đang sửa báo giá")).toBeInTheDocument();
+  expect(screen.getByText("Đổi lịch giao.")).toBeInTheDocument();
+  expect(screen.getByText("Dự án: Bộ ly")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Chấp nhận" })).not.toBeInTheDocument();
 });

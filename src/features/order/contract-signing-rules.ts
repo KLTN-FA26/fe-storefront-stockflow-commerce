@@ -1,6 +1,20 @@
+import { BACKEND_FINAL_LABELS as FINAL } from "@/constants/backend-final-round";
+import { FLOW_TEXT } from "@/constants/order-contract-signing-rules-text";
+import { QUOTE_SUPPLEMENT_LABELS } from "@/constants/quote-supplement";
+
 import { ApiError } from "@/lib/api/error";
 import { vnDayOf } from "@/lib/format/date";
+
 import type { Contract } from "./contract-schemas";
+
+/** BE audit 2026-12-04: neither pending merge asks nor unpublished adjustments invite signing. */
+export function contractWaitingText(
+  contract: Contract | null | undefined,
+  quoteNumber?: string | null,
+): string | null {
+  if (contract?.mergeAskPending) return FINAL.mergeAskPending(quoteNumber);
+  return contract?.supplementInPreparation ? FINAL.supplementInPreparation : null;
+}
 
 // HOP-DONG-API lifecycle: only SENT may be signed or returned for changes; deadline is a VN calendar day.
 export function contractSigningActions(contract: Contract, permitted: boolean, now = new Date()) {
@@ -11,48 +25,102 @@ export function contractSigningActions(contract: Contract, permitted: boolean, n
     sign:
       permitted &&
       contract.status === "SENT" &&
-      (contract.canSign === true || (overdue && contract.canSign === false)),
+      contract.canSign === true &&
+      !contract.openSupplement &&
+      !contract.revisingFor &&
+      !contract.mergeAskPending &&
+      !contract.supplementInPreparation,
     change: permitted && contract.status === "SENT" && contract.canRequestChanges === true,
   };
 }
 const ERRORS: Record<string, string> = {
-  CONTRACT_OTP_INVALID: "Mã xác thực không đúng. Vui lòng kiểm tra và nhập lại.",
-  CONTRACT_OTP_EXPIRED: "Mã xác thực đã hết hạn. Vui lòng gửi mã mới.",
-  CONTRACT_OTP_TOO_MANY: "Bạn đã yêu cầu quá nhiều mã. Vui lòng thử lại sau.",
-  CONTRACT_NOT_SIGNABLE: "Hợp đồng không còn ở trạng thái có thể ký. Vui lòng tải lại trang.",
-  CONTRACT_SIGN_DEADLINE_PASSED: "Đã quá hạn ký. Vui lòng liên hệ Sale để gia hạn.",
-  CONTRACT_SIGNED_FILE_REJECTED:
-    "File đã ký bị từ chối: chữ ký hoặc nội dung không hợp lệ, hoặc không khớp bản hợp đồng đã gửi. Vui lòng kiểm tra file và liên hệ Sale.",
-  OPTIMISTIC_LOCK: "Hợp đồng đã thay đổi. Vui lòng tải lại trang trước khi tiếp tục.",
-  SALES_CONTRACT_STATUS_INVALID: "Trạng thái hiện tại của hợp đồng không cho phép thao tác này.",
-  VERSION_CONFLICT: "Hợp đồng đã thay đổi. Vui lòng tải lại trang trước khi tiếp tục.",
+  CONTRACT_OTP_INVALID: FLOW_TEXT.contractSigningRulesText1,
+  CONTRACT_OTP_EXPIRED: FLOW_TEXT.contractSigningRulesText2,
+  CONTRACT_OTP_TOO_MANY: FLOW_TEXT.contractSigningRulesText3,
+  CONTRACT_NOT_SIGNABLE: FLOW_TEXT.contractSigningRulesText4,
+  CONTRACT_SIGN_DEADLINE_PASSED: FLOW_TEXT.contractSigningRulesText5,
+  CONTRACT_SIGNED_FILE_REJECTED: FLOW_TEXT.contractSigningRulesText6,
+  OPTIMISTIC_LOCK: FLOW_TEXT.contractSigningRulesText7,
+  SALES_CONTRACT_STATUS_INVALID: FLOW_TEXT.contractSigningRulesText8,
+  CONTRACT_OTP_LOCKED: FLOW_TEXT.contractOtpLocked,
+  CONTRACT_INSPECTION_BUSY: FLOW_TEXT.contractInspectionBusy,
 };
+/**
+ * 429 CONTRACT_OTP_LOCKED (BE ContractSignOtps): too many wrong codes over this revision. No code is issued
+ * or checked until Sales extend the signing deadline, so asking for a new one is pointless: the customer
+ * messages Sales instead.
+ */
+export const isOtpLocked = (error: unknown) =>
+  error instanceof ApiError && error.code === "CONTRACT_OTP_LOCKED";
+
+/**
+ * 409 CONTRACT_SUPPLEMENT_IN_PREPARATION: a supplement of the order not sent yet blocks signing. The BE
+ * names no number (the customer cannot open it); the customer waits for Sales, or messages them.
+ */
+export const isSupplementInPreparation = (error: unknown) =>
+  error instanceof ApiError && error.code === "CONTRACT_SUPPLEMENT_IN_PREPARATION";
+
+export const isMergeAskPending = (error: unknown) =>
+  error instanceof ApiError && error.code === "CONTRACT_MERGE_ASK_PENDING";
 export function describeSigningError(error: unknown): string {
+  if (error instanceof ApiError && isMergeAskPending(error)) {
+    // Prefer the localized refusal.contract.mergeAskPendingCustomer message from BE.
+    if (/[À-ỹ]/u.test(error.message)) return error.message;
+    return FINAL.mergeAskPending(
+      typeof error.details?.quoteNumber === "string" ? error.details.quoteNumber : null,
+    );
+  }
   if (error instanceof ApiError && error.code === "CONTRACT_SIGNED_FILE_REJECTED") {
     // SignedPdfInspector.Reasons: translate known codes without exposing raw backend messages.
     const reasons: Record<string, string> = {
-      EMPTY: "File không có nội dung.",
-      TOO_LARGE: "File vượt quá 20 MB.",
-      NOT_A_PDF: "File không phải PDF.",
-      ENCRYPTED: "File PDF được mã hóa hoặc có mật khẩu.",
-      MALFORMED: "Không đọc được file PDF.",
-      NO_DIGITAL_SIGNATURE: "File không có chữ ký số.",
-      BYTE_RANGE_INVALID: "Phạm vi chữ ký số không hợp lệ.",
-      SIGNATURE_UNREADABLE: "Không đọc được chữ ký số.",
-      CERTIFICATE_MISSING: "Chữ ký thiếu chứng thư số.",
-      CONTENT_CHANGED: "Nội dung đã thay đổi sau khi ký.",
-      SIGNATURE_INVALID: "Chữ ký số không hợp lệ.",
-      CERTIFICATE_NOT_VALID_AT_SIGNING: "Chứng thư số không có hiệu lực tại thời điểm ký.",
-      NOT_WHOLE_DOCUMENT: "Chữ ký không bao phủ toàn bộ tài liệu.",
-      NOT_SENT_DOCUMENT: "Nội dung không khớp bản hợp đồng đã gửi.",
+      EMPTY: FLOW_TEXT.contractSigningRulesText10,
+      TOO_LARGE: FLOW_TEXT.contractSigningRulesText11,
+      NOT_A_PDF: FLOW_TEXT.contractSigningRulesText12,
+      ENCRYPTED: FLOW_TEXT.contractSigningRulesText13,
+      MALFORMED: FLOW_TEXT.contractSigningRulesText14,
+      NO_DIGITAL_SIGNATURE: FLOW_TEXT.contractSigningRulesText15,
+      BYTE_RANGE_INVALID: FLOW_TEXT.contractSigningRulesText16,
+      SIGNATURE_UNREADABLE: FLOW_TEXT.contractSigningRulesText17,
+      CERTIFICATE_MISSING: FLOW_TEXT.contractSigningRulesText18,
+      CONTENT_CHANGED: FLOW_TEXT.contractSigningRulesText19,
+      SIGNATURE_INVALID: FLOW_TEXT.contractSigningRulesText20,
+      CERTIFICATE_NOT_VALID_AT_SIGNING: FLOW_TEXT.contractSigningRulesText21,
+      NOT_WHOLE_DOCUMENT: FLOW_TEXT.contractSigningRulesText22,
+      NOT_SENT_DOCUMENT: FLOW_TEXT.contractSigningRulesText23,
     };
     const reason =
       typeof error.details?.reason === "string" ? reasons[error.details.reason] : undefined;
-    if (reason) return `File đã ký bị từ chối: ${reason} Vui lòng kiểm tra và tải lại file.`;
+    if (reason) return FLOW_TEXT.contractSigningRulesText24(reason);
   }
-  if (error instanceof ApiError)
-    return ERRORS[error.code] ?? "Chưa thực hiện được. Vui lòng thử lại hoặc liên hệ Sale.";
-  return "Không kết nối được dịch vụ. Vui lòng thử lại.";
+  if (error instanceof ApiError && error.code === "CONTRACT_SUPPLEMENT_OPEN") {
+    // Flow audit §6.4: a supplementary quote of the order is open; the contract is redrawn after it.
+    const quoteNumber =
+      typeof error.details?.quoteNumber === "string" ? error.details.quoteNumber : null;
+    return QUOTE_SUPPLEMENT_LABELS.openHint(quoteNumber);
+  }
+  if (isSupplementInPreparation(error)) return QUOTE_SUPPLEMENT_LABELS.inPreparation;
+  if (error instanceof ApiError) return ERRORS[error.code] ?? FLOW_TEXT.contractSigningRulesText25;
+  return FLOW_TEXT.contractSigningRulesText26;
+}
+
+/**
+ * Why a revision ended, in the customer's words (BE RevisionView.changeCause). SUPPLEMENT names the
+ * supplementary quote and never shows `changeRequestReason` (an internal English note); CUSTOMER_REQUEST
+ * - or no cause from an older BE, where every ended revision was the customer's request - shows the
+ * customer's own reason; a cause newer than this FE says only that the revision was changed.
+ */
+export function revisionEndText(revision: {
+  changeCause?: string | null | undefined;
+  changeRequestReason?: string | null | undefined;
+  supplementNumber?: string | null | undefined;
+}): string | null {
+  const cause = revision.changeCause ?? null;
+  if (cause === "SUPPLEMENT")
+    return FLOW_TEXT.revisionSupplement(revision.supplementNumber ?? null);
+  if (cause !== null && cause !== "CUSTOMER_REQUEST") return FLOW_TEXT.revisionOtherCause;
+  return revision.changeRequestReason
+    ? FLOW_TEXT.revisionCustomerReason(revision.changeRequestReason)
+    : null;
 }
 
 export function formatVerificationCode(code: string): string {

@@ -236,7 +236,9 @@ describe("ReturnDetailScreen (kltn-docs 17 §4.10)", () => {
   // A return opened without its photos (an upload failed after it was opened): they are added here.
   it("resumes the photos of a return that has none, through a signed upload", async () => {
     vi.stubGlobal("crypto", webcrypto);
-    vi.spyOn(api, "get").mockResolvedValue({ data: beReturn({ status: "REQUESTED", evidence: [] }) });
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: beReturn({ status: "REQUESTED", evidence: [] }),
+    });
     const post = vi.spyOn(api, "post").mockImplementation(async (url: string) =>
       url.endsWith("/evidence/uploads")
         ? {
@@ -365,4 +367,27 @@ describe("ReturnDetailScreen (kltn-docs 17 §4.10)", () => {
     renderWithProviders(<ReturnDetailScreen returnId={RETURN_ID} />);
     await vi.waitFor(() => expect(notFound).toHaveBeenCalled());
   });
+});
+
+it("shows the approved return warehouse and parcel address", async () => {
+  vi.spyOn(api, "get").mockResolvedValue({
+    data: beReturn({
+      returnWarehouseName: "Kho Bình Dương",
+      returnWarehouseAddress: "12 Đại lộ Bình Dương",
+    }),
+  });
+  renderWithProviders(<ReturnDetailScreen returnId={RETURN_ID} />);
+  expect(
+    await screen.findByText("Gửi hàng về: Kho Bình Dương, 12 Đại lộ Bình Dương"),
+  ).toBeInTheDocument();
+});
+
+it("accepts missing and null warehouse metadata", async () => {
+  const { customerReturnDtoSchema } = await import("@/lib/returns/schemas");
+  expect(customerReturnDtoSchema.safeParse(beReturn()).success).toBe(true);
+  expect(
+    customerReturnDtoSchema.parse(
+      beReturn({ returnWarehouseName: null, returnWarehouseAddress: null }),
+    ),
+  ).toMatchObject({ returnWarehouseName: null, returnWarehouseAddress: null });
 });

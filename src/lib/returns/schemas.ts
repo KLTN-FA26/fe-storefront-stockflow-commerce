@@ -151,6 +151,8 @@ export const customerReturnDtoSchema = z.object({
   requestedResolution: z.string().nullish(),
   requestedAt: z.string(),
   returnRequired: z.boolean().nullish(),
+  returnWarehouseName: z.string().nullish(),
+  returnWarehouseAddress: z.string().nullish(),
   returnDeadline: z.string().nullish(),
   rejectionReason: z.string().nullish(),
   receivedAt: z.string().nullish(),

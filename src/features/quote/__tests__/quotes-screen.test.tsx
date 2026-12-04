@@ -186,3 +186,26 @@ describe("QuotesScreen", () => {
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
   });
 });
+
+it("shows project names and filters through projectId in the URL and API", async () => {
+  const projectId = "5a1e3300-0000-4000-8000-000000000001";
+  const get = vi.spyOn(api, "get").mockImplementation(async (url) => ({
+    data:
+      url === "/design-projects"
+        ? bePage([{ id: projectId, name: "Bộ ly" }])
+        : bePage([{ ...beQuoteRow, projectId, projectName: "Bộ ly" }]),
+  }));
+  const user = userEvent.setup();
+  renderWithProviders(<QuotesScreen />);
+  await screen.findByText("Dự án: Bộ ly");
+  await user.click(screen.getByLabelText("Dự án"));
+  await user.click(await screen.findByRole("option", { name: "Bộ ly" }));
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith(
+      "/quotes",
+      expect.objectContaining({
+        params: { page: 0, size: 10, projectId },
+      }),
+    ),
+  );
+});

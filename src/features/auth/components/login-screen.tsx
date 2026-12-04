@@ -27,8 +27,10 @@ export function LoginScreen() {
   const router = useRouter();
   const hasSession = useHasSession();
   const [rawNext] = useQueryState("next", parseAsString);
-  // Only a same-origin path: `?next=https://evil.example` must not make this page a redirector.
-  const next = safeNextPath(rawNext);
+  const [callbackUrl] = useQueryState("callbackUrl", parseAsString);
+  // Only a same-origin path: `?next=https://evil.example` must not make this page a redirector. With
+  // none, the customer's own account, not the marketing home (UX round 3, K15).
+  const next = safeNextPath(rawNext ?? callbackUrl, STORE_ROUTES.account.home);
   const [error, setError] = useState<{ text: string; contactSales: boolean }>();
   const {
     register,

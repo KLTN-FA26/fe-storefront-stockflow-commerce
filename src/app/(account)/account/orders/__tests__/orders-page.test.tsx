@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderDetailScreen } from "@/features/order/components/order-detail-screen";
 import { OrdersScreen } from "@/features/order/components/orders-screen";
 import { api } from "@/lib/api/client";
+import { goodsName } from "@/lib/domain/goods-name";
 import { formatNumber } from "@/lib/format/number";
 import { ApiError } from "@/lib/api/error";
 import {
@@ -116,11 +117,12 @@ describe("OrdersScreen", () => {
     const pending = seeded("PENDING_PAYMENT");
     const card = (await screen.findByText(pending.orderNumber)).closest("article")!;
 
-    // The mock sends the first line's SKU as firstItemName, as the BE does for a line with no design.
+    // The mock names the first line as the BE does: design, else "product (variant)", else the SKU (G3).
     const [first, ...others] = pending.lines;
+    const name = goodsName(first!) ?? first!.sku;
     expect(
       within(card).getByText(
-        others.length > 0 ? `${first!.sku} và ${others.length} sản phẩm khác` : first!.sku,
+        others.length > 0 ? `${name} và ${others.length} sản phẩm khác` : name,
       ),
     ).toBeInTheDocument();
     expect(

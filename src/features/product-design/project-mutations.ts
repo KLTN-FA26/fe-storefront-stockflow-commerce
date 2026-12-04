@@ -108,6 +108,21 @@ export function useAddDesignToProject(projectId: string) {
 }
 
 /**
+ * Puts a design in no project into the project the customer picks or has just made
+ * (`mutate({ designId, projectId })`): "Xin báo giá" on an approved design (UX round 3, K3), since
+ * only a project asks a quote. The same write as `useAddDesignToProject`.
+ */
+export function useAddDesignToChosenProject() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ designId, projectId }: { designId: string; projectId: string }) =>
+      addDesignToProject(projectId, designId),
+    onSuccess: (_project, { designId, projectId }) => reReadMembership(client, projectId, designId),
+    onError: (_error, { projectId }) => reReadProject(client, projectId),
+  });
+}
+
+/**
  * Moves a design of project `fromId` into another open project (`mutate({ designId, toId })`, BR-23.4):
  * the same write as adding (`POST /design-projects/{toId}/designs`), the BE takes it out of its project.
  * Both projects are re-read, whichever way it ends.

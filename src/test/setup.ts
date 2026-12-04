@@ -8,3 +8,14 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     disconnect() {}
   };
 }
+
+// jsdom lacks the pointer-capture and scrolling APIs used by Radix Select.
+for (const [name, value] of Object.entries({
+  hasPointerCapture: (): boolean => false,
+  setPointerCapture: () => {},
+  releasePointerCapture: () => {},
+  scrollIntoView: () => {},
+})) {
+  if (!(name in HTMLElement.prototype))
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, value });
+}

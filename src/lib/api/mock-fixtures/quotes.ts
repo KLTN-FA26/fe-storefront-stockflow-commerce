@@ -1,3 +1,19 @@
+import { goodsName } from "@/lib/domain/goods-name";
+
+import { seedMockAddresses } from "./customer-addresses";
+import { MOCK_PENDING_CONTRACT_ORDER_ID } from "./orders";
+import { mockSupplementQuotes } from "./quote-supplements";
+import {
+  MOCK_CARTON_SURCHARGE,
+  MOCK_ROAD_SHIPPING_FEE,
+  mockRoadShippingDetail,
+} from "./quote-shipping-fee";
+import { emitMockChatEvent, MOCK_QUOTE_IDS } from "./wf02";
+
+import type { MockAddress } from "./customer-addresses";
+import type { MockResult } from "./orders";
+import type { MockShippingFeeDetail } from "./quote-shipping-fee";
+
 /**
  * In-memory quotes of the demo customer that mirror the BE contract, for USE_MOCK=true and tests.
  *
@@ -16,19 +32,25 @@
  * NON_NULL serialisation: absent optional fields are omitted, never sent as null.
  */
 
-import { seedMockAddresses, type MockAddress } from "./customer-addresses";
-import { MOCK_PENDING_CONTRACT_ORDER_ID, type MockResult } from "./orders";
-import { MOCK_QUOTE_IDS } from "./wf02";
-
 export interface MockQuoteTier {
   minQuantity: number;
   unitPrice: number;
 }
 
 export interface MockQuoteLine {
+  amendment?: {
+    role: "KEEP" | "CHANGE" | "ADD";
+    orderLineId?: string;
+    cartonsBefore?: number;
+    unitPriceBefore?: number;
+  };
   id: string;
   lineNo: number;
   sku: string;
+  /** BE QuoteResponse.Line (R5-3): the customer's design, the product and variant names (K8). */
+  designName?: string;
+  productName?: string;
+  variantName?: string;
   cartons: number;
   unitsPerCarton: number;
   tiers: MockQuoteTier[];
@@ -36,15 +58,22 @@ export interface MockQuoteLine {
   taxRate: number;
   acceptedCartons?: number;
   acceptedUnitPrice?: number;
+  /** Pricing plan 2026-12-03 §4: the line's surcharge per carton and its reason. */
+  cartonSurchargePerCarton?: number;
+  cartonSurchargeReason?: string;
 }
 
 export interface MockQuoteFee {
   id: string;
-  kind: "PLATE_FEE" | "SHIPPING_FEE";
+  kind: "PLATE_FEE" | "SHIPPING_FEE" | "CARTON_SURCHARGE";
   sku?: string;
   amount?: number;
   taxClass?: string;
   taxRate?: number;
+  /** CARTON_SURCHARGE: why, per carton, the line's cartons. */
+  reason?: string;
+  cartonSurchargePerCarton?: number;
+  cartons?: number;
 }
 
 /** The address snapshot a quote holds (BE QuoteResponse.deliveryAddress): the book entry, no id or type. */
@@ -66,11 +95,43 @@ export function mockDeliveryAddressSnapshot(address: MockAddress): MockQuoteDeli
   return snapshot;
 }
 
+export interface MockQuoteSupplement {
+  kind: string;
+  baseQuoteId?: string;
+  baseQuoteNumber?: string;
+  amendsOrderId?: string;
+  amendsOrderNumber?: string;
+  supplementNo?: number;
+  orderTotalBefore?: number;
+  /** On a base quote: the supplements applied to its order. */
+  amendments?: Array<{
+    supplementQuoteId: string;
+    quoteNumber: string;
+    contractRevision: number;
+    totalBefore: number;
+    totalAfter: number;
+    appliedAt: string;
+  }>;
+}
+
 export type MockQuoteStatus =
   "DRAFT" | "SENT" | "CHANGES_REQUESTED" | "ACCEPTED" | "EXPIRED" | "CANCELLED" | "CONVERTED";
 
 export interface MockQuote {
   id: string;
+  /** BE Quotes.SupplementView (flow audit 2026-12-03 §6): see quote-supplements.ts. */
+  supplement?: MockQuoteSupplement;
+  removals?: Array<{
+    orderLineId: string;
+    sku: string;
+    cartonsBefore: number;
+    unitPriceBefore?: number;
+    plateFeeRemoved: boolean;
+  }>;
+  projectId?: string;
+  projectName?: string;
+  revisionCause?: "CUSTOMER_CHANGES" | "SALES_WITHDRAWN";
+  revisionNote?: string;
   quoteNumber: string;
   customerId: string;
   /** As stored: a SENT quote past its validity still reads SENT here (the sweep has not run). */
@@ -83,6 +144,8 @@ export interface MockQuote {
   deliveryAddress?: MockQuoteDeliveryAddress;
   lines: MockQuoteLine[];
   fees: MockQuoteFee[];
+  /** QuoteResponse.shippingFeeDetail: kept when the offer was sent; absent when none was priced. */
+  shippingFeeDetail?: MockShippingFeeDetail;
   sentAt?: string;
   respondedAt?: string;
   customerFeedback?: string;
@@ -201,6 +264,9 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
       lineNo: line.lineNo,
       measure: "CARTON",
       sku: line.sku,
+      ...(line.designName ? { designName: line.designName } : {}),
+      ...(line.productName ? { productName: line.productName } : {}),
+      ...(line.variantName ? { variantName: line.variantName } : {}),
       cartons: line.cartons,
       unitsPerCarton: line.unitsPerCarton,
       units: line.cartons * line.unitsPerCarton,
@@ -218,8 +284,15 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
             acceptedTax: acceptedLineTax,
           }
         : {}),
+      ...(line.amendment ? { amendment: line.amendment } : {}),
       taxClass: line.taxClass,
       taxRate: line.taxRate,
+      ...(line.cartonSurchargePerCarton !== undefined
+        ? {
+            cartonSurchargePerCarton: line.cartonSurchargePerCarton,
+            cartonSurchargeReason: line.cartonSurchargeReason,
+          }
+        : {}),
     };
   });
   const fees = quote.fees.map((fee) => ({
@@ -230,6 +303,10 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
     ...(fee.taxClass ? { taxClass: fee.taxClass, taxRate: fee.taxRate } : {}),
     ...(fee.amount !== undefined && fee.taxRate !== undefined
       ? { tax: mockVat(fee.amount, fee.taxRate) }
+      : {}),
+    ...(fee.reason ? { reason: fee.reason } : {}),
+    ...(fee.cartonSurchargePerCarton !== undefined
+      ? { cartonSurchargePerCarton: fee.cartonSurchargePerCarton, cartons: fee.cartons }
       : {}),
   }));
   const feeAmount = quote.fees.reduce((sum, fee) => sum + (fee.amount ?? 0), 0);
@@ -252,14 +329,24 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
   return {
     id: quote.id,
     quoteNumber: quote.quoteNumber,
+    ...(quote.projectId ? { projectId: quote.projectId, projectName: quote.projectName } : {}),
+    noProject: !quote.projectId,
     customerId: quote.customerId,
     status,
+    revising: mockIsRevising(quote),
+    ...(mockIsRevising(quote)
+      ? {
+          revisionCause: quote.revisionCause ?? "CUSTOMER_CHANGES",
+          revisionNote: quote.revisionNote,
+        }
+      : {}),
     revision: mockIsRevising(quote) ? lastSentRevision(quote) : quote.revision,
     validUntil: quote.validUntil,
     ...(quote.terms ? { terms: quote.terms } : {}),
     ...(quote.requestedDeliveryDate ? { requestedDeliveryDate: quote.requestedDeliveryDate } : {}),
     ...(quote.deliveryAddress ? { deliveryAddress: quote.deliveryAddress } : {}),
     legacy: false,
+    removals: quote.removals ?? [],
     lines,
     fees,
     priced: quote.lines.every((line) => line.tiers.length > 0),
@@ -272,15 +359,45 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
     ...(quote.cancellationReason ? { cancellationReason: quote.cancellationReason } : {}),
     ...(quote.convertedOrder ? { convertedOrder: quote.convertedOrder } : {}),
     ...(quote.convertedAt ? { convertedAt: quote.convertedAt } : {}),
-    history: quote.history,
+    ...(quote.supplement ? { supplement: quote.supplement } : {}),
+    // BE QuoteService.view(forCustomer): no DRAFT row (Sales' working steps), and a reason only where
+    // it is the customer's own words (CHANGES_REQUESTED). The full history stays on the mock quote.
+    history: quote.history
+      .filter((row) => row.toStatus !== "DRAFT")
+      .map(({ reason, ...row }) =>
+        row.toStatus === "CHANGES_REQUESTED" && reason ? { ...row, reason } : row,
+      ),
     createdAt: quote.createdAt,
     version: quote.version,
+    ...(quote.shippingFeeDetail ? { shippingFeeDetail: quote.shippingFeeDetail } : {}),
+  };
+}
+
+/** QuoteRowResponse R5-2: what the row shows of its offer, as the quote's detail adds it up. */
+function rowSummary(quote: MockQuote, now: Date) {
+  const view = mockQuoteView(quote, now);
+  const [first] = quote.lines.toSorted((a, b) => a.lineNo - b.lineNo);
+  const product = first?.productName
+    ? first.variantName
+      ? `${first.productName} (${first.variantName})`
+      : first.productName
+    : null;
+  const total = view.acceptedTotal ?? (view.priced ? view.proposedTotal : null);
+  return {
+    ...(total !== null ? { total } : {}),
+    lineCount: quote.lines.length,
+    ...(first ? { firstItemName: first.designName ?? product ?? first.sku } : {}),
   };
 }
 
 /** QuoteRowResponse. */
 const toRow = (quote: MockQuote, now: Date) => ({
+  ...rowSummary(quote, now),
+  kind: quote.supplement?.kind ?? "STANDARD",
+  baseQuoteId: quote.supplement?.baseQuoteId ?? null,
   id: quote.id,
+  ...(quote.projectId ? { projectId: quote.projectId, projectName: quote.projectName } : {}),
+  noProject: !quote.projectId,
   quoteNumber: quote.quoteNumber,
   customerId: quote.customerId,
   status: mockQuoteStatusAt(quote, now),
@@ -366,8 +483,8 @@ export function createMockQuoteBook(
       return {
         refusal: fail(
           409,
-          "INVALID_QUOTE_TRANSITION",
-          `Báo giá ${quote.quoteNumber} đang được Sale sửa theo yêu cầu của bạn: chưa thể trả lời, hãy chờ bản sửa mới.`,
+          "QUOTE_BEING_REVISED",
+          "Sale đang sửa báo giá này, vui lòng chờ bản mới.",
         ),
       };
     }
@@ -455,7 +572,46 @@ export function createMockQuoteBook(
       line.acceptedCartons = chosen(line);
       line.acceptedUnitPrice = mockPriceFor(line, totals.get(line.sku)!)!;
     }
-    return answered(quote, "ACCEPTED");
+    const result = answered(quote, "ACCEPTED");
+    return quote.supplement?.kind === "SUPPLEMENT" ? applySupplement(quote) : result;
+  }
+
+  /**
+   * BE QuoteService.accept on a supplementary quote (§6.4): applied to its order in the same step, then
+   * CONVERTED; the base quote records the amendment, and the order and contract mocks hear of it.
+   */
+  function applySupplement(quote: MockQuote): MockResult {
+    const at = now().toISOString();
+    const supplement = quote.supplement!;
+    const totalAfter = mockQuoteView(quote, now()).accepted?.total ?? 0;
+    const totalBefore = supplement.orderTotalBefore ?? 0;
+    const base = quotes.find((q) => q.id === supplement.baseQuoteId);
+    const amendments = base?.supplement?.amendments ?? [];
+    const amendment = {
+      supplementQuoteId: quote.id,
+      quoteNumber: quote.quoteNumber,
+      contractRevision: amendments.length + 2,
+      totalBefore,
+      totalAfter,
+      appliedAt: at,
+    };
+    if (base) base.supplement = { kind: "STANDARD", amendments: [...amendments, amendment] };
+    quote.history.push({
+      revision: quote.revision,
+      fromStatus: "ACCEPTED",
+      toStatus: "CONVERTED",
+      changedAt: at,
+    });
+    quote.status = "CONVERTED";
+    quote.convertedAt = at;
+    if (supplement.amendsOrderId) {
+      emitMockChatEvent({
+        type: "SUPPLEMENT_APPLIED",
+        orderId: supplement.amendsOrderId,
+        ...amendment,
+      });
+    }
+    return ok(mockQuoteView(quote, now()));
   }
 
   function requestChanges(quoteId: string, version: unknown, text: unknown): MockResult {
@@ -481,7 +637,9 @@ export function createMockQuoteBook(
     customerId,
 
     /** GET /quotes?status=&page=&size= — newest first; EXPIRED filters the SENT ones past validity. */
-    page(query: { status?: unknown; page?: unknown; size?: unknown } = {}): MockResult {
+    page(
+      query: { status?: unknown; page?: unknown; size?: unknown; projectId?: unknown } = {},
+    ): MockResult {
       const page = query.page === undefined ? 0 : Number(query.page);
       const size = query.size === undefined ? 20 : Number(query.size);
       if (
@@ -497,6 +655,7 @@ export function createMockQuoteBook(
       const at = now();
       const mine = quotes
         .filter((q) => visible(q.id))
+        .filter((q) => !query.projectId || q.projectId === query.projectId)
         .filter((q) => wanted.length === 0 || wanted.includes(mockQuoteStatusAt(q, at)))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const totalPages = Math.ceil(mine.length / size);
@@ -594,7 +753,16 @@ export function createMockQuoteBook(
       return {
         id: view.id,
         quoteId: view.id,
+        kind: quote.supplement?.kind ?? "STANDARD",
+        baseNumber: quote.supplement?.baseQuoteId
+          ? (quotes.find((q) => q.id === quote.supplement?.baseQuoteId)?.quoteNumber ?? null)
+          : null,
         number: view.quoteNumber,
+        projectId: view.projectId,
+        projectName: view.projectName,
+        revising: view.revising,
+        revisionCause: view.revisionCause,
+        revisionNote: view.revisionNote,
         status: view.status,
         revision: view.revision,
         validUntil: view.validUntil,
@@ -605,6 +773,11 @@ export function createMockQuoteBook(
           id: line.id,
           lineNo: line.lineNo,
           sku: line.sku,
+          // BE QuoteCards.Line: the design, else "product (variant)", else the SKU code.
+          name: goodsName(line) ?? line.sku,
+          designName: line.designName ?? null,
+          productName: line.productName ?? null,
+          variantName: line.variantName ?? null,
           cartons: line.cartons,
           unitsPerCarton: line.unitsPerCarton,
           units: line.units,
@@ -686,6 +859,8 @@ export function mockQuoteSeed(
     {
       // SENT and valid: two lines (a tiered cup produced for the first time, a lid) and its plate fee.
       id: ids.sent,
+      projectId: "5a1e3300-0000-4000-8000-000000000001",
+      projectName: "Bộ ly quán Nhà Mình",
       quoteNumber: "QT-20261118-0105",
       customerId,
       status: "SENT",
@@ -699,6 +874,8 @@ export function mockQuoteSeed(
           id: lineId(1),
           lineNo: 1,
           sku: "LY-GIAY-DEMO-16OZ-DO",
+          designName: "Ly giấy 16oz đỏ in logo",
+          productName: "Ly giấy 16oz",
           cartons: 60,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -708,6 +885,8 @@ export function mockQuoteSeed(
           id: lineId(2),
           lineNo: 2,
           sku: "NAP-LY-DEMO-90-TRANG",
+          designName: "Nắp ly 90mm in logo",
+          productName: "Nắp ly 90mm",
           cartons: 30,
           unitsPerCarton: 2000,
           tiers: [
@@ -741,13 +920,31 @@ export function mockQuoteSeed(
           id: lineId(3),
           lineNo: 1,
           sku: "LY-GIAY-DEMO-12OZ-XANH",
+          designName: "Ly giấy 12oz logo xanh",
+          productName: "Ly giấy 12oz",
           cartons: 50,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
           ...VAT,
+          cartonSurchargePerCarton: MOCK_CARTON_SURCHARGE.perCarton,
+          cartonSurchargeReason: MOCK_CARTON_SURCHARGE.reason,
         },
       ],
-      fees: [],
+      // Pricing plan 2026-12-03 §2, §4: the shipping fee by road in two deliveries, and the line's surcharge.
+      fees: [
+        { id: feeId(3), kind: "SHIPPING_FEE", amount: MOCK_ROAD_SHIPPING_FEE, ...VAT },
+        {
+          id: feeId(4),
+          kind: "CARTON_SURCHARGE",
+          sku: "LY-GIAY-DEMO-12OZ-XANH",
+          amount: MOCK_CARTON_SURCHARGE.perCarton * 50,
+          ...VAT,
+          reason: MOCK_CARTON_SURCHARGE.reason,
+          cartonSurchargePerCarton: MOCK_CARTON_SURCHARGE.perCarton,
+          cartons: 50,
+        },
+      ],
+      shippingFeeDetail: mockRoadShippingDetail(1, at(-6)),
       history: [
         { revision: 1, toStatus: "DRAFT", changedAt: at(-7) },
         { revision: 1, fromStatus: "DRAFT", toStatus: "SENT", changedAt: at(-6) },
@@ -774,6 +971,8 @@ export function mockQuoteSeed(
           id: lineId(4),
           lineNo: 1,
           sku: "LY-GIAY-DEMO-12OZ-XANH",
+          designName: "Ly giấy 12oz logo xanh",
+          productName: "Ly giấy 12oz",
           cartons: 20,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -806,6 +1005,8 @@ export function mockQuoteSeed(
           id: lineId(5),
           lineNo: 1,
           sku: "LY-GIAY-DEMO-12OZ-XANH",
+          designName: "Ly giấy 12oz logo xanh",
+          productName: "Ly giấy 12oz",
           cartons: 60,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -857,6 +1058,8 @@ export function mockQuoteSeed(
           id: lineId(6),
           lineNo: 1,
           sku: "LY-GIAY-DEMO-12OZ-XANH",
+          designName: "Ly giấy 12oz logo xanh",
+          productName: "Ly giấy 12oz",
           cartons: 40,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -884,6 +1087,8 @@ export function mockQuoteSeed(
           id: lineId(8),
           lineNo: 1,
           sku: "LY-GIAY-DEMO-12OZ-XANH",
+          designName: "Ly giấy 12oz logo xanh",
+          productName: "Ly giấy 12oz",
           cartons: 40,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -928,5 +1133,6 @@ export function mockQuoteSeed(
       history: [{ revision: 1, toStatus: "SENT", changedAt: at(-1) }],
       version: 2,
     },
+    ...mockSupplementQuotes(customerId, now),
   ];
 }

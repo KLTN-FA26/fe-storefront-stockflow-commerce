@@ -3,10 +3,12 @@
 import Link from "next/link";
 
 import { STORE_ROUTES } from "@/constants";
+import { formatDateTime } from "@/lib/format/date";
 import { deliveryFailureLabel } from "@/lib/domain/delivery-labels";
 
 import {
-  DELIVERY_FAILURE_HELP,
+  deliveryFailureHelp,
+  deliveryFailureDueText,
   deliveryFailureMeta,
   redeliveryText,
 } from "../../after-sales-labels";
@@ -20,7 +22,7 @@ import { CARD_LINK, CardFrame, Fact, Facts, cardMoney } from "./card-frame";
  */
 export function DeliveryFailureCard({ payload }: { payload: DeliveryFailureCardPayload }) {
   const status = deliveryFailureMeta(payload.status);
-  const help = DELIVERY_FAILURE_HELP[payload.status];
+  const help = deliveryFailureHelp(payload);
   const redelivery = redeliveryText(payload.redeliveryMode, payload.travelsWithBatchSeq);
   const fee = payload.feeGross ?? 0;
   return (
@@ -35,6 +37,11 @@ export function DeliveryFailureCard({ payload }: { payload: DeliveryFailureCardP
       }
     >
       {help ? <p className="text-ink-secondary">{help}</p> : null}
+      {payload.dueAt ? (
+        <p className="text-ink-secondary">
+          {deliveryFailureDueText(formatDateTime(payload.dueAt))}
+        </p>
+      ) : null}
       <Facts>
         {payload.shipmentCode ? (
           <Fact label="Chuyến hàng">

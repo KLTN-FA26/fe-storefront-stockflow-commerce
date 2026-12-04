@@ -1,12 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { QuoteAcceptPanel } from "../components/quote-accept-panel";
+import { QuoteActionBar } from "../components/quote-action-bar";
 import { QuoteInfoCard } from "../components/quote-summary";
 import { quoteDtoSchema } from "../schemas";
 import { deliveryAddressText, deliveryPlanText } from "../selectors";
 import { beAddressedQuote, beDeliveryAddress, beSentQuote } from "./fixtures";
+
+import type { Quote } from "../types";
 
 // VC-7/VC-8 (HOP-DONG-API §1.7, §6): the customer sees the address the shipping fee was priced for,
 // accepting confirms it, another address is a change request; a quote sent without one shows nothing new.
@@ -14,16 +18,38 @@ const parse = (json: Record<string, unknown>) => quoteDtoSchema.parse(json);
 const addressed = () => parse(beAddressedQuote);
 const legacy = () => parse(beSentQuote);
 
-function acceptForm(quote = addressed(), onRequestChanges = vi.fn()) {
-  render(
-    <QuoteAcceptPanel
-      quote={quote}
-      pending={false}
-      error={null}
-      onAccept={vi.fn()}
-      onRequestChanges={onRequestChanges}
-    />,
+/** The panel with the page's action bar, which opens its confirmation (K7). */
+function AcceptHarness({
+  quote,
+  onRequestChanges,
+}: {
+  quote: Quote;
+  onRequestChanges: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <QuoteAcceptPanel
+        quote={quote}
+        pending={false}
+        error={null}
+        onAccept={vi.fn()}
+        onRequestChanges={onRequestChanges}
+        confirming={confirming}
+        onConfirmingChange={setConfirming}
+      />
+      <QuoteActionBar
+        total={quote.proposed?.total}
+        pending={false}
+        onAccept={() => setConfirming(true)}
+        onRequestChanges={onRequestChanges}
+      />
+    </>
   );
+}
+
+function acceptForm(quote = addressed(), onRequestChanges = vi.fn()) {
+  render(<AcceptHarness quote={quote} onRequestChanges={onRequestChanges} />);
   return onRequestChanges;
 }
 

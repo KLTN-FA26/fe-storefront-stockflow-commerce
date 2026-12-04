@@ -8,6 +8,7 @@ import type { AxiosRequestConfig } from "axios";
 
 import { registerMockRoute } from "./mock-adapter";
 import {
+  bindQuoteAddressBook,
   createMockAddressBook,
   seedMockAddresses,
   type MockAddressBook,
@@ -41,6 +42,7 @@ export function registerCustomerAddressMockRoutes(
     seedMockAddresses(MOCK_CUSTOMER_ID),
   ),
 ): void {
+  bindQuoteAddressBook(book);
   const BASE = "/customers/:customerId/addresses";
 
   // BE `authorise`: another customer's book answers NOT_FOUND, hiding that it exists.

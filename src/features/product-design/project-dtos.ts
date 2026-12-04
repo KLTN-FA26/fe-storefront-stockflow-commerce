@@ -21,6 +21,7 @@ export const projectSummaryDtoSchema = z.object({
   status: projectStatusSchema,
   version: z.number().int().nonnegative(),
   designCount: z.number().int().nonnegative(),
+  approvedCount: z.number().int().nonnegative().optional(),
   createdAt: instant,
   archivedAt: instant.nullish(),
 });

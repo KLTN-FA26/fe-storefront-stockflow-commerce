@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/client";
@@ -148,6 +148,13 @@ describe("contract signing rules and parsers", () => {
     expect(describeSigningError(new ApiError(409, "OPTIMISTIC_LOCK", "stale"))).toContain(
       "đã thay đổi",
     );
+    expect(describeSigningError(new ApiError(503, "CONTRACT_INSPECTION_BUSY", "busy"))).toBe(
+      "Hệ thống đang kiểm tra một file khác, vui lòng thử lại sau ít phút.",
+    );
+    // VERSION_CONFLICT is no BE ErrorCode: it reads as any unknown refusal.
+    expect(describeSigningError(new ApiError(409, "VERSION_CONFLICT", "x"))).toBe(
+      describeSigningError(new ApiError(409, "SOMETHING_ELSE", "x")),
+    );
     expect(
       describeSigningError(
         new ApiError(422, "CONTRACT_SIGNED_FILE_REJECTED", "bad", undefined, undefined, {
@@ -257,6 +264,43 @@ describe("contract signing screens", () => {
     expect(screen.getByText("Bản scan — không có chữ ký số")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
   });
+  it("names the supplement that ended a revision, never BE's English note", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: [
+        {
+          revision: 1,
+          changeRequestReason: "Điều chỉnh số lượng",
+          changeRequestedAt: "2026-11-20T03:00:00Z",
+          changeCause: "CUSTOMER_REQUEST",
+          supplementNumber: null,
+          documentAvailable: false,
+        },
+        {
+          revision: 2,
+          changeRequestReason: "Amended by supplementary quote QT-20261120-9001-BS1",
+          changeRequestedAt: "2026-11-21T03:00:00Z",
+          changeCause: "SUPPLEMENT",
+          supplementNumber: "QT-20261120-9001-BS1",
+          documentAvailable: false,
+        },
+        {
+          revision: 3,
+          changeRequestReason: "Internal English note",
+          changeCause: "SOMETHING_NEWER",
+          documentAvailable: false,
+        },
+      ],
+    });
+    renderWithProviders(<ContractRevisions contract={{ ...contract, revision: 4 }} />);
+    expect(
+      await screen.findByText("Điều chỉnh theo báo giá bổ sung QT-20261120-9001-BS1"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Lý do yêu cầu chỉnh sửa: Điều chỉnh số lượng")).toBeInTheDocument();
+    expect(screen.getByText("Phiên bản này đã được điều chỉnh.")).toBeInTheDocument();
+    expect(screen.getByText(/^Điều chỉnh lúc/)).toBeInTheDocument();
+    expect(screen.queryByText(/Amended by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Internal English/)).not.toBeInTheDocument();
+  });
   it("offers certificate, copies verification code and shows revision reasons", async () => {
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
@@ -337,6 +381,37 @@ describe("contract signing screens", () => {
     expect(await screen.findByText("Còn 4 lần nhập mã.")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Mã xác thực không đúng");
   });
+  it("locks the codes on 429 CONTRACT_OTP_LOCKED: asks Sales, offers no new code", async () => {
+    const { user, post } = await openOtp();
+    post.mockRejectedValue(new ApiError(429, "CONTRACT_OTP_LOCKED", "Too many wrong codes"));
+    await user.type(screen.getByLabelText("Mã xác thực gồm 6 chữ số"), "000000");
+    await user.click(screen.getByRole("button", { name: "Xác thực và ký hợp đồng" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Bạn đã nhập sai mã quá số lần cho phép. Nhắn Sale để gia hạn ký.",
+    );
+    expect(within(alert).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringContaining(contract.orderId),
+    );
+    expect(screen.getByRole("button", { name: /Gửi lại mã/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xác thực và ký hợp đồng" })).toBeDisabled();
+  });
+  it("disables asking for a code when the request itself answers CONTRACT_OTP_LOCKED", async () => {
+    permissions();
+    vi.spyOn(api, "post").mockRejectedValue(
+      new ApiError(429, "CONTRACT_OTP_LOCKED", "Too many wrong codes"),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<ContractSigningActions contract={contract} />);
+    await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }));
+    await user.type(screen.getByLabelText("Họ tên người ký"), input.signerName);
+    await user.type(screen.getByLabelText("Chức danh người ký"), input.signerTitle);
+    for (const checkbox of screen.getAllByRole("checkbox")) await user.click(checkbox);
+    await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nhắn Sale để gia hạn ký");
+    expect(screen.getByRole("button", { name: "Gửi mã xác thực" })).toBeDisabled();
+  });
   it("explains deadline and disables both signing paths", async () => {
     permissions();
     renderWithProviders(
@@ -382,5 +457,31 @@ describe("contract signing screens", () => {
     renderWithProviders(<ContractVerificationScreen code="missing" />);
     expect(await screen.findByText(/Không tìm thấy hợp đồng/)).toBeInTheDocument();
     expect(screen.queryByLabelText("File PDF (tối đa 20 MB)")).not.toBeInTheDocument();
+  });
+});
+
+describe("final round signing blocks", () => {
+  it.each(["mergeAskPending", "supplementInPreparation"])(
+    "blocks signing when %s even if canSign is stale",
+    (flag) => {
+      const parsed = contractDtoSchema.parse({ ...contract, [flag]: true, futureField: true });
+      expect(contractSigningActions(parsed, true).sign).toBe(false);
+      expect(contractDtoSchema.parse({ ...contract, [flag]: null })).toHaveProperty(flag, null);
+    },
+  );
+  it("prefers the Vietnamese merge refusal and falls back to its quoteNumber", () => {
+    const message =
+      "Yêu cầu thêm hàng vào đơn này (báo giá QT-1) của quý khách đang chờ công ty xử lý.";
+    expect(describeSigningError(new ApiError(409, "CONTRACT_MERGE_ASK_PENDING", message))).toBe(
+      message,
+    );
+    expect(
+      describeSigningError(
+        new ApiError(409, "CONTRACT_MERGE_ASK_PENDING", "Pending merge", undefined, undefined, {
+          count: 2,
+          quoteNumber: "QT-1",
+        }),
+      ),
+    ).toContain("báo giá QT-1; Sale cần trả lời trước khi ký");
   });
 });

@@ -117,6 +117,7 @@ export function createSetRun(deps: SetRunDeps) {
   const sent = new Map<string, RoundDesign>();
   /** The BE's "files outdated" is repaired once per run (the files drawn again from a fresh template). */
   let repairedOnce = false;
+  let quoteRequest: OpenReviewRoundInput["quoteRequest"];
 
   /** A change of a run that was not called off ("Hủy", or the page left). */
   function set(signal: AbortSignal, patch: Partial<SetState>) {
@@ -260,8 +261,18 @@ export function createSetRun(deps: SetRunDeps) {
     set(signal, { phase: "opening", step: 4 });
     announce(signal, ANNOUNCE.opening);
     try {
-      await deps.open({ designs: designs.map((design) => sent.get(design.id)!) });
+      await deps.open({
+        designs: designs.map((design) => sent.get(design.id)!),
+        ...(quoteRequest ? { quoteRequest } : {}),
+      });
     } catch (error) {
+      if (
+        hasErrorCode(error, "QUOTE_REQUEST_DESIGN_ALREADY_ASKED") ||
+        hasErrorCode(error, "QUOTE_REQUEST_ADDRESS_INVALID") ||
+        hasErrorCode(error, "VALIDATION_FAILED")
+      ) {
+        return stall(signal, error, () => go(openRound));
+      }
       if (hasErrorCode(error, "DESIGN_BATCH_PREFLIGHT_FAILED")) {
         const failures = batchRefusalOf(error);
         return failures ? refusedBatch(signal, error, failures) : unreadableRefusal(signal);
@@ -519,8 +530,12 @@ export function createSetRun(deps: SetRunDeps) {
       controller?.abort();
     },
     /** Step 2: the customer sends the set. */
-    confirm() {
+    confirm(request?: OpenReviewRoundInput["quoteRequest"]) {
+      quoteRequest = request;
       if (state.phase === "confirm") void go(sendAll);
+    },
+    updateQuoteRequest(request?: OpenReviewRoundInput["quoteRequest"]) {
+      quoteRequest = request;
     },
     /** Goes on from where the run stalled. */
     retry() {

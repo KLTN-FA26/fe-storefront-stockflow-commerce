@@ -13,19 +13,25 @@
  */
 
 import { mockContractNumber, mockInstallmentsOf } from "./installments";
-import type { MockOrder, MockResult } from "./orders";
+import type { MockOrder, MockOrderAmendment, MockResult } from "./orders";
 
 const ok = (data: unknown): MockResult => ({
   status: 200,
   data: { success: true, data, timestamp: new Date().toISOString() },
 });
 
-const fail = (status: number, errorCode: string, message: string): MockResult => ({
+const fail = (
+  status: number,
+  errorCode: string,
+  message: string,
+  details?: Record<string, unknown>,
+): MockResult => ({
   status,
   data: {
     success: false,
     errorCode,
     message,
+    ...(details ? { details } : {}),
     correlationId: `mock-contract-${Date.now()}`,
     timestamp: new Date().toISOString(),
   },
@@ -79,6 +85,8 @@ export interface MockContract {
   version: number;
   revision?: number;
   signBy?: string;
+  mergeAskPending?: boolean;
+  supplementInPreparation?: boolean;
   canSign?: boolean;
   canRequestChanges?: boolean;
   verificationCode?: string;
@@ -111,6 +119,56 @@ export interface MockContract {
     signerTitle: string;
     signedAt: string;
     testCertificate: boolean;
+  };
+  /**
+   * §6.4: a supplementary quote of the order still open; signing is off while it is. BE
+   * SalesContracts.OpenSupplement: no `status` (only the order's copy carries one).
+   */
+  openSupplement?: {
+    quoteId: string;
+    quoteNumber: string;
+    visibleToCustomer: boolean;
+  };
+  /** §6.4: the supplement whose application reopened the contract; the customer reads CHANGES_REQUESTED. */
+  revisingFor?: {
+    supplementQuoteId: string;
+    supplementNumber: string;
+    revision: number;
+    appliedAt: string;
+  };
+}
+
+/**
+ * A contract reopened by an accepted supplement, as the customer reads it (BE customer view of a reopened
+ * draft): CHANGES_REQUESTED at the amendment's revision, with no schedule or plan until Sales send it again.
+ */
+export function mockRevisingContract(
+  contract: Pick<MockContract, "id" | "contractNumber" | "orderId" | "orderNumber" | "totals">,
+  amendment: MockOrderAmendment,
+): MockContract {
+  return {
+    id: contract.id,
+    contractNumber: contract.contractNumber,
+    orderId: contract.orderId,
+    orderNumber: contract.orderNumber,
+    totals: contract.totals,
+    status: "CHANGES_REQUESTED",
+    revision: amendment.contractRevision,
+    seller: SELLER,
+    buyer: BUYER,
+    freeSampleRounds: 2,
+    deliverySchedule: [],
+    paymentPlan: [],
+    canSign: false,
+    canRequestChanges: false,
+    appendixAvailable: false,
+    version: amendment.contractRevision + 3,
+    revisingFor: {
+      supplementQuoteId: amendment.supplementQuoteId,
+      supplementNumber: amendment.supplementNumber,
+      revision: amendment.contractRevision,
+      appliedAt: amendment.appliedAt,
+    },
   };
 }
 
@@ -298,6 +356,9 @@ export function createMockContractBook(
       changeRequestReason?: string;
       changeRequestedAt?: string;
       documentAvailable: boolean;
+      /** BE RevisionView: CUSTOMER_REQUEST or SUPPLEMENT once the revision ended. */
+      changeCause?: "CUSTOMER_REQUEST" | "SUPPLEMENT";
+      supplementNumber?: string | null;
     }>
   >();
   const own = (orderId: string) => {
@@ -320,11 +381,59 @@ export function createMockContractBook(
     );
   };
 
+  /**
+   * BE requireNoOpenSupplementForCustomer (audit round 2 Q3): a supplement Sales still prepare (not
+   * sent, so not the customer's to see) refuses signing without naming it. A sent one is left to the
+   * page, which already offers no signing while it is open (the seed's sent contract has one).
+   */
+  const supplementBlock = (contract: MockContract): MockResult | null =>
+    contract.mergeAskPending
+      ? fail(
+          409,
+          "CONTRACT_MERGE_ASK_PENDING",
+          "Yêu cầu thêm hàng vào đơn này (báo giá QT-20260905-9001) của quý khách đang chờ công ty xử lý. Quý khách ký hợp đồng được sau khi nhân viên kinh doanh trả lời yêu cầu.",
+          { count: 1, quoteNumber: "QT-20260905-9001" },
+        )
+      : contract.supplementInPreparation
+        ? fail(
+            409,
+            "CONTRACT_SUPPLEMENT_IN_PREPARATION",
+            "Công ty đang điều chỉnh đơn, bạn sẽ ký sau",
+          )
+        : contract.openSupplement && !contract.openSupplement.visibleToCustomer
+          ? fail(
+              409,
+              "CONTRACT_SUPPLEMENT_IN_PREPARATION",
+              "Công ty đang chuẩn bị điều chỉnh cho đơn này: hợp đồng sẽ ký được khi điều chỉnh xong",
+            )
+          : null;
+  /** The customer's copy: a supplement not sent yet is not theirs to see (BE OrderSupplementViews). */
+  const customerCopy = (contract: MockContract): MockContract => {
+    if (!contract.openSupplement || contract.openSupplement.visibleToCustomer)
+      return {
+        ...contract,
+        mergeAskPending: contract.mergeAskPending ?? false,
+        supplementInPreparation: contract.supplementInPreparation ?? false,
+        canSign:
+          contract.canSign === true &&
+          !contract.mergeAskPending &&
+          !contract.supplementInPreparation,
+      };
+    const copy = { ...contract };
+    delete copy.openSupplement;
+    copy.mergeAskPending = contract.mergeAskPending ?? false;
+    copy.supplementInPreparation = true;
+    copy.canSign = false;
+    return copy;
+  };
+
   return {
     otp(orderId: string): MockResult {
       const contract = own(orderId) ? sent(orderId) : undefined;
       if (!contract) return refusal(orderId);
       if (contract.status !== "SENT") return fail(409, "CONTRACT_NOT_SIGNABLE", "Không thể ký");
+      const blocked = supplementBlock(contract);
+      if (blocked) return blocked;
       if (contract.signBy && contract.signBy < isoDay(Date.now() + 7 * 3_600_000))
         return fail(409, "CONTRACT_SIGN_DEADLINE_PASSED", "Quá hạn");
       const now = Date.now();
@@ -363,6 +472,8 @@ export function createMockContractBook(
       if (contract.version !== input.version)
         return fail(409, "OPTIMISTIC_LOCK", "Hợp đồng đã thay đổi");
       if (contract.status !== "SENT") return fail(409, "CONTRACT_NOT_SIGNABLE", "Không thể ký");
+      const blocked = supplementBlock(contract);
+      if (blocked) return blocked;
       if (contract.signBy && contract.signBy < isoDay(Date.now() + 7 * 3_600_000))
         return fail(409, "CONTRACT_SIGN_DEADLINE_PASSED", "Quá hạn");
       if (
@@ -371,7 +482,7 @@ export function createMockContractBook(
         input.signerName.length > 200 ||
         input.signerTitle.length > 200
       )
-        return fail(422, "VALIDATION_ERROR", "Kiểm tra người ký");
+        return fail(400, "VALIDATION_FAILED", "Kiểm tra người ký");
       if (!upload) {
         const otp = otps.get(orderId);
         if (!otp || otp.expires <= Date.now() || otp.attempts <= 0)
@@ -388,7 +499,7 @@ export function createMockContractBook(
             },
           };
         }
-        if (!input.consent) return fail(422, "VALIDATION_ERROR", "Cần đồng ý ký");
+        if (!input.consent) return fail(400, "VALIDATION_FAILED", "Cần đồng ý ký");
       }
       contract.status = "CUSTOMER_SIGNED";
       contract.version += 1;
@@ -426,7 +537,7 @@ export function createMockContractBook(
       if (contract.status !== "SENT")
         return fail(409, "SALES_CONTRACT_STATUS_INVALID", "Không thể sửa");
       if (reason.trim().length < 10 || reason.length > 2000)
-        return fail(422, "VALIDATION_ERROR", "Lý do không hợp lệ");
+        return fail(400, "VALIDATION_FAILED", "Lý do không hợp lệ");
       revisions.set(orderId, [
         ...(revisions.get(orderId) ?? []),
         {
@@ -435,6 +546,8 @@ export function createMockContractBook(
           changeRequestReason: reason,
           changeRequestedAt: new Date().toISOString(),
           documentAvailable: true,
+          changeCause: "CUSTOMER_REQUEST",
+          supplementNumber: null,
         },
       ]);
       contract.revision = (contract.revision ?? 1) + 1;
@@ -454,23 +567,39 @@ export function createMockContractBook(
     revisions(orderId: string): MockResult {
       const contract = own(orderId) ? sent(orderId) : undefined;
       if (!contract) return refusal(orderId);
+      // BE SalesContractService.revisionViews: a revision a supplement ended carries SUPPLEMENT, the
+      // supplement's number and BE's internal English note as its reason (the FE never shows the note).
+      const revisingFor = contract.revisingFor;
       return ok(
         revisions.get(orderId) ??
-          (contract.revision === 2
+          (revisingFor
             ? [
                 {
-                  revision: 1,
-                  changeRequestReason: "Điều chỉnh lịch giao theo yêu cầu của khách hàng.",
+                  revision: revisingFor.revision - 1,
+                  changeRequestReason: `Amended by supplementary quote ${revisingFor.supplementNumber}`,
+                  changeRequestedAt: revisingFor.appliedAt,
                   documentAvailable: true,
+                  changeCause: "SUPPLEMENT",
+                  supplementNumber: revisingFor.supplementNumber,
                 },
               ]
-            : [
-                {
-                  revision: contract.revision ?? 1,
-                  sentAt: contract.sentAt,
-                  documentAvailable: true,
-                },
-              ]),
+            : contract.revision === 2
+              ? [
+                  {
+                    revision: 1,
+                    changeRequestReason: "Điều chỉnh lịch giao theo yêu cầu của khách hàng.",
+                    documentAvailable: true,
+                    changeCause: "CUSTOMER_REQUEST",
+                    supplementNumber: null,
+                  },
+                ]
+              : [
+                  {
+                    revision: contract.revision ?? 1,
+                    sentAt: contract.sentAt,
+                    documentAvailable: true,
+                  },
+                ]),
       );
     },
     verify(code: string): MockResult {
@@ -497,9 +626,17 @@ export function createMockContractBook(
       });
     },
     /** GET /orders/me/{orderId}/contract */
+    /** A supplement applied to the order (BE SupplementApplication): its contract is reopened for redrawing. */
+    applySupplement(orderId: string, amendment: MockOrderAmendment): void {
+      const index = contracts.findIndex((c) => c.orderId === orderId);
+      const contract = contracts[index];
+      if (!contract) return;
+      contracts[index] = mockRevisingContract(contract, amendment);
+    },
+
     get(orderId: string): MockResult {
       const contract = own(orderId) ? sent(orderId) : undefined;
-      return contract ? ok(contract) : refusal(orderId);
+      return contract ? ok(customerCopy(contract)) : refusal(orderId);
     },
 
     /** GET /orders/me/{orderId}/contract/document → DownloadLink. */

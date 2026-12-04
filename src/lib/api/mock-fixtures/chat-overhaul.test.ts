@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MOCK_MAX_OPEN_GENERAL, createMockChatStore } from "./chat";
+import { createMockChatStore } from "./chat";
 import { MOCK_CHAT_OVERHAUL_IDS } from "./chat-seed-overhaul";
 
 import type { MockResult } from "./orders";
@@ -43,27 +43,11 @@ describe("chat overhaul in the mock (CHAT-HOP-DONG D2, D3, D7)", () => {
     expect(opened).toMatchObject({ id: MOCK_CHAT_OVERHAUL_IDS.generalThread, reused: true });
   });
 
-  it("D2: fresh opens a NEW general conversation with its subject, up to the cap", () => {
+  it("ignores fresh, subject and the former cap", () => {
     const chat = store();
-    const first = data<View>(chat.open({ fresh: true, subject: "Ly kraft 8oz" }));
-    expect(first).toMatchObject({ general: true, reused: false });
-    expect(first.id).not.toBe(MOCK_CHAT_OVERHAUL_IDS.generalThread);
-    // The seed holds one open general conversation; the cap counts it.
-    for (let n = 2; n < MOCK_MAX_OPEN_GENERAL; n += 1) {
-      expect(chat.open({ fresh: true, subject: `Việc số ${n}` }).status).toBe(201);
-    }
-    const refused = chat.open({ fresh: true, subject: "Một việc nữa" });
-    expect(refused.status).toBe(409);
-    expect(body(refused).errorCode).toBe("CHAT_TOO_MANY_OPEN_CONVERSATIONS");
-    expect(
-      (body(refused).details as { openConversationIds: string[] }).openConversationIds,
-    ).toHaveLength(MOCK_MAX_OPEN_GENERAL);
-  });
-
-  it("D2: fresh without a subject of 3–120 characters is a validation error", () => {
-    const chat = store();
-    expect(body(chat.open({ fresh: true, subject: "ab" })).errorCode).toBe("VALIDATION_FAILED");
-    expect(body(chat.open({ fresh: true })).errorCode).toBe("VALIDATION_FAILED");
+    const first = data<View>(chat.open({}));
+    for (let n = 0; n < 5; n += 1)
+      expect(data<View>(chat.open({ fresh: true, subject: "ab" })).id).toBe(first.id);
   });
 
   it("D7: the merged conversation says where it went, refuses a message, and reopens as its target", () => {

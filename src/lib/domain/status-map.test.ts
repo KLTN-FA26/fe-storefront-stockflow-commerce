@@ -16,9 +16,11 @@ import {
   INSTALLMENT_MILESTONE,
   INSTALLMENT_STATUS,
   QUOTE_STATUS,
+  QUOTE_SUPPLEMENT_APPLIED_STATUS,
   deliveryBatchStateOf,
   installmentStatusOf,
   milestoneLabelOf,
+  quoteStatusMetaOf,
   statusMetaOf,
 } from "./status-map";
 
@@ -67,6 +69,23 @@ describe("one status map per domain (SF-UX-2)", () => {
     });
     expect(milestoneLabelOf("SOMETHING_NEW")).toBe(INSTALLMENT_MILESTONE.UNKNOWN);
     expect(installmentStatusOf("SOMETHING_NEW", false).tone).toBe("neutral");
+  });
+});
+
+describe("an accepted supplementary quote (flow audit §6)", () => {
+  it("reads 'Đã áp dụng vào đơn' only for a CONVERTED supplement", () => {
+    expect(QUOTE_SUPPLEMENT_APPLIED_STATUS).toEqual({
+      label: "Đã áp dụng vào đơn",
+      tone: "positive",
+    });
+    expect(quoteStatusMetaOf("CONVERTED", "SUPPLEMENT")).toBe(QUOTE_SUPPLEMENT_APPLIED_STATUS);
+    expect(quoteStatusMetaOf("CONVERTED", "STANDARD")).toEqual(QUOTE_STATUS.CONVERTED);
+    expect(quoteStatusMetaOf("CONVERTED")).toEqual(QUOTE_STATUS.CONVERTED);
+    expect(quoteStatusMetaOf("SENT", "SUPPLEMENT")).toEqual(QUOTE_STATUS.SENT);
+    expect(quoteStatusMetaOf("NEW_ONE", "SUPPLEMENT", "Báo giá")).toEqual({
+      label: "Báo giá",
+      tone: "neutral",
+    });
   });
 });
 

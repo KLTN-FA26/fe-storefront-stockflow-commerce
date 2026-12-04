@@ -78,11 +78,25 @@ describe("LoginScreen", () => {
     expect(useAuthStore.getState().user?.customerId).toBe(CUSTOMER_ID);
   });
 
-  it("goes home when there is no next, and ignores a next that leaves the site", async () => {
+  it("goes to the account (not the marketing home) when a next leaves the site (K15)", async () => {
     backend();
     renderWithProviders(<LoginScreen />, { searchParams: "?next=https%3A%2F%2Fevil.example%2Fx" });
     await fill("nam@example.vn", "Secret123");
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account"));
+  });
+
+  it("goes to the account when there is no next at all (K15)", async () => {
+    backend();
+    renderWithProviders(<LoginScreen />);
+    await fill("nam@example.vn", "Secret123");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account"));
+  });
+
+  it("honours a same-origin callbackUrl as well as next (K15)", async () => {
+    backend();
+    renderWithProviders(<LoginScreen />, { searchParams: "?callbackUrl=%2Fquotes" });
+    await fill("nam@example.vn", "Secret123");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/quotes"));
   });
 
   it("sends a customer whose password an administrator set to change it first", async () => {

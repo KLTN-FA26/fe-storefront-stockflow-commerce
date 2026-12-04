@@ -8,12 +8,24 @@ import { Alert, EmptyState, Skeleton } from "@/components/shared";
 import { ToneBadge } from "@/components/storefront/tone-badge";
 import { Button } from "@/components/ui/button";
 
+import { QUOTE_REVISING_STATUS, quoteStatusMetaOf } from "@/lib/domain/status-map";
 import { describeQuoteError, isApiError } from "../errors";
-import { QUOTE_STATUS_META } from "../lifecycle";
 import type { QuoteStatus } from "../types";
 
-export function QuoteStatusBadge({ status, size }: { status: QuoteStatus; size?: "sm" | "md" }) {
-  const { label, tone } = QUOTE_STATUS_META[status];
+export function QuoteStatusBadge({
+  status,
+  size,
+  revising,
+  supplement,
+}: {
+  status: QuoteStatus;
+  size?: "sm" | "md";
+  revising?: boolean;
+  supplement?: boolean;
+}) {
+  const { label, tone } = revising
+    ? QUOTE_REVISING_STATUS
+    : quoteStatusMetaOf(status, supplement ? "SUPPLEMENT" : null);
   return <ToneBadge label={label} tone={tone} {...(size ? { size } : {})} />;
 }
 

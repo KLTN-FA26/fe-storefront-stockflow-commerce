@@ -4,7 +4,8 @@
  * mocks use to tell the chat mock what happened (the BE posts or refreshes chat cards after commit,
  * kltn-docs 16 §4.2–§4.4; here the chat mock listens instead).
  *
- * Mock layer only: nothing outside `src/lib/api/mock-*` imports this file.
+ * Mock layer only: nothing outside `src/lib/api/mock-*` imports this file. The order and contract mocks
+ * listen too (`SUPPLEMENT_APPLIED`).
  */
 
 import { seededMockOrderId, seededMockOrderIndex } from "./orders";
@@ -34,7 +35,21 @@ export type MockChatEvent =
   /** A project quote request was opened (`created`) or changed; payload = B.7.2. */
   | { type: "PROJECT_QUOTE_REQUESTED"; created: boolean; payload: Record<string, unknown> }
   /** A quote changed state outside the chat (accepted / changes asked on the quote page). */
-  | { type: "QUOTE_CHANGED"; quoteId: string };
+  | { type: "QUOTE_CHANGED"; quoteId: string }
+  /**
+   * A supplementary quote was accepted and applied to its order (BE SupplementApplication, §6.4): the
+   * order mock records the amendment, the contract mock reopens the contract for redrawing.
+   */
+  | {
+      type: "SUPPLEMENT_APPLIED";
+      orderId: string;
+      supplementQuoteId: string;
+      quoteNumber: string;
+      contractRevision: number;
+      totalBefore: number;
+      totalAfter: number;
+      appliedAt: string;
+    };
 
 type Listener = (event: MockChatEvent) => void;
 const listeners = new Set<Listener>();

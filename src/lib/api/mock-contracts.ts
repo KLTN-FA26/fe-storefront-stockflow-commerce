@@ -8,15 +8,19 @@
 import type { AxiosRequestConfig } from "axios";
 
 import { registerMockRoute } from "./mock-adapter";
+import { downloadableMockLink } from "./mock-file-link";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
 import {
   createMockContractBook,
+  mockRevisingContract,
   mockSentContract,
   mockSignedContract,
   type MockContractBook,
 } from "./mock-fixtures/contracts";
+import { mockContractNumber } from "./mock-fixtures/installments";
 import { seedMockOrders, type MockResult } from "./mock-fixtures/orders";
-import { MOCK_CONTRACT_ORDER_IDS } from "./mock-fixtures/wf02";
+import { MOCK_AMENDED_ORDER } from "./mock-fixtures/quote-supplements";
+import { MOCK_CONTRACT_ORDER_IDS, onMockChatEvent } from "./mock-fixtures/wf02";
 
 /** The demo customer's contracts over the seeded orders (the order mock seeds the same orders). */
 export function createDefaultMockContractBook(now = new Date()): MockContractBook {
@@ -24,14 +28,69 @@ export function createDefaultMockContractBook(now = new Date()): MockContractBoo
   const orderOf = (orderId: string) => orders.find((order) => order.orderId === orderId);
   const sentOrder = orderOf(MOCK_CONTRACT_ORDER_IDS.sent);
   const signedOrder = orderOf(MOCK_CONTRACT_ORDER_IDS.signed);
+  // UX round 3: the sent contract waits for the order's open supplement; the amended order's is redrawn.
+  const amendedOrder = orderOf(MOCK_AMENDED_ORDER.orderId);
+  const amendment = amendedOrder?.amendments?.at(-1);
   return createMockContractBook(MOCK_CUSTOMER_ID, orderOf, [
-    ...(sentOrder ? [mockSentContract(sentOrder, now)] : []),
+    ...(sentOrder
+      ? [
+          {
+            ...mockSentContract(sentOrder, now),
+            ...(sentOrder.openSupplement
+              ? {
+                  openSupplement: {
+                    quoteId: sentOrder.openSupplement.quoteId,
+                    quoteNumber: sentOrder.openSupplement.quoteNumber,
+                    visibleToCustomer: sentOrder.openSupplement.visibleToCustomer,
+                  },
+                }
+              : {}),
+          },
+        ]
+      : []),
     ...(signedOrder ? [mockSignedContract(signedOrder)] : []),
+    ...(amendedOrder && amendment
+      ? [
+          mockRevisingContract(
+            {
+              id: "c0a70000-0000-4000-8000-000000000002",
+              contractNumber: mockContractNumber(amendedOrder),
+              orderId: amendedOrder.orderId,
+              orderNumber: amendedOrder.orderNumber,
+              totals: {
+                netAmount: Math.round(amendedOrder.totalAmount / 1.08),
+                taxAmount: amendedOrder.totalAmount - Math.round(amendedOrder.totalAmount / 1.08),
+                totalAmount: amendedOrder.totalAmount,
+                currency: "VND",
+              },
+            },
+            amendment,
+          ),
+        ]
+      : []),
   ]);
 }
 
 let book: MockContractBook | undefined;
 const contracts = () => (book ??= createDefaultMockContractBook());
+
+let unsubscribe: (() => void) | undefined;
+
+/** A supplementary quote accepted on the quote mock reopens the order's contract (BE SupplementApplication). */
+function listenForSupplements(): void {
+  unsubscribe?.();
+  unsubscribe = onMockChatEvent((event) => {
+    if (event.type !== "SUPPLEMENT_APPLIED") return;
+    contracts().applySupplement(event.orderId, {
+      supplementQuoteId: event.supplementQuoteId,
+      supplementNumber: event.quoteNumber,
+      appliedAt: event.appliedAt,
+      totalBefore: event.totalBefore,
+      totalAfter: event.totalAfter,
+      contractRevision: event.contractRevision,
+    });
+  });
+}
 
 /** Test hook: start again from the seed (or from the given book). */
 export function resetMockContracts(next?: MockContractBook): void {
@@ -55,6 +114,7 @@ const copyOf = (config: AxiosRequestConfig): string | undefined => {
 };
 
 export function registerContractMockRoutes(): void {
+  listenForSupplements();
   const bodyOf = (config: AxiosRequestConfig): Record<string, unknown> => {
     const data: unknown = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
     return data && typeof data === "object" ? (data as Record<string, unknown>) : {};
@@ -118,10 +178,14 @@ export function registerContractMockRoutes(): void {
     respond(contracts().revisions(orderIdOf(config))),
   );
   registerMockRoute("GET", "/orders/me/:orderId/contract/revisions/:revision/document", (config) =>
-    respond(contracts().revisionDocument(orderIdOf(config), Number(paramsOf(config).revision))),
+    respond(
+      downloadableMockLink(
+        contracts().revisionDocument(orderIdOf(config), Number(paramsOf(config).revision)),
+      ),
+    ),
   );
   registerMockRoute("GET", "/orders/me/:orderId/contract/signature-page", (config) =>
-    respond(contracts().signaturePage(orderIdOf(config))),
+    respond(downloadableMockLink(contracts().signaturePage(orderIdOf(config)))),
   );
   registerMockRoute("GET", "/public/contract-verifications/:code", (config) =>
     respond(contracts().verify(paramsOf(config).code ?? "")),
@@ -132,7 +196,7 @@ export function registerContractMockRoutes(): void {
     const body: unknown = config.data;
     const file = body instanceof FormData ? body.get("file") : null;
     if (!(file instanceof Blob))
-      return { status: 422, data: { success: false, errorCode: "VALIDATION_ERROR" }, headers: {} };
+      return { status: 400, data: { success: false, errorCode: "VALIDATION_FAILED" }, headers: {} };
     const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
     const hash = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),
@@ -148,6 +212,6 @@ export function registerContractMockRoutes(): void {
     respond(contracts().schedule(orderIdOf(config))),
   );
   registerMockRoute("GET", "/orders/me/:orderId/contract/document", (config) =>
-    respond(contracts().document(orderIdOf(config), copyOf(config))),
+    respond(downloadableMockLink(contracts().document(orderIdOf(config), copyOf(config)))),
   );
 }

@@ -125,10 +125,12 @@ describe("DesignListScreen", () => {
     const card = await cardOf("Ly cà phê Nhà Mình 12oz");
 
     expect(card.getByText("Đã duyệt")).toBeInTheDocument();
-    // The seeded design is in no project: no request to join (BE PR #560), so "Xem" is its primary.
-    expect(card.getByRole("link", { name: /^Xem/ })).toBeInTheDocument();
+    // The seeded design is in no project: no request to join (BE PR #560). Its next step is "Xin báo
+    // giá", which picks or makes a project first (UX round 3, K3); "Xem" moves to the menu.
+    expect(card.getByRole("button", { name: /^Xin báo giá/ })).toBeInTheDocument();
     expect(card.queryByRole("button", { name: /Thêm vào yêu cầu báo giá/ })).toBeNull();
     const menu = await menuOf(card);
+    expect(menu.getByRole("menuitem", { name: /^Xem/ })).toBeInTheDocument();
     await userEvent.click(menu.getByRole("menuitem", { name: /Tạo bản sửa/ }));
 
     await waitFor(() => expect(env.push).toHaveBeenCalledTimes(1));

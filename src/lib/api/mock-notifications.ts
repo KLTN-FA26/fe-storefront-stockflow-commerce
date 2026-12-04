@@ -4,6 +4,8 @@ import { NOTIFICATION_API } from "@/constants/notifications";
 import { useAuthStore } from "@/lib/auth/auth-store";
 
 import { registerMockRoute } from "./mock-adapter";
+import { MOCK_CUSTOMER_LOGIN } from "./mock-auth";
+import { seedMockCustomerNotifications } from "./mock-fixtures/notifications";
 
 import type { AxiosRequestConfig } from "axios";
 import type { NotificationItem } from "@/features/notification/types";
@@ -14,7 +16,10 @@ export function resetNotificationMockStore() {
   entriesByUser.clear();
 }
 
-/** Tests may seed a known recipient. Default customer inbox stays empty until BE producers exist. */
+/**
+ * Tests may seed a known recipient. The demo customer's inbox starts with what waits for them
+ * (`mock-fixtures/notifications.ts`); any other user's starts empty.
+ */
 export function seedNotificationMockStore(userId: string, entries: NotificationItem[]) {
   entriesByUser.set(
     userId,
@@ -25,7 +30,10 @@ export function seedNotificationMockStore(userId: string, entries: NotificationI
 function getOwnEntries() {
   const state = useAuthStore.getState();
   if (!state.isAuthenticated || !state.tokens?.accessToken || !state.user) return null;
-  return entriesByUser.get(state.user.userId) ?? [];
+  const { userId } = state.user;
+  if (!entriesByUser.has(userId) && userId === MOCK_CUSTOMER_LOGIN.userId)
+    entriesByUser.set(userId, seedMockCustomerNotifications());
+  return entriesByUser.get(userId) ?? [];
 }
 
 const response = (status: number, data: unknown) => ({ status, data, headers: {} });

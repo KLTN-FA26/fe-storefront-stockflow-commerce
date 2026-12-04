@@ -13,12 +13,14 @@ const DAY = 86_400_000;
 const isoDate = (at: Date) => at.toISOString().slice(0, 10);
 
 export const MOCK_CHAT_IDS = {
-  /** "Báo giá ly logo xanh": the four WF-02 cards and one internal note. */
+  /** "Báo giá ly logo xanh": the request, quote and contract cards and one internal note. */
   quoteThread: "c4a70000-0000-4000-8000-000000000001",
   /** Resolved, inside its reopen window, with an open CSAT survey. */
   resolvedThread: "c4a70000-0000-4000-8000-000000000002",
   /** Closed for good: writing again starts a new conversation (C9). */
   closedThread: "c4a70000-0000-4000-8000-000000000003",
+  /** The deposit of the signed order: its PAYMENT_INFO card (UX round 3 K16: not in the quote thread). */
+  paymentThread: "c4a70000-0000-4000-8000-000000000007",
   /** Another customer's: answers 404 to this customer. */
   foreignThread: "c4a70000-0000-4000-8000-000000000009",
 } as const;
@@ -29,9 +31,10 @@ export const MOCK_CHAT_DESIGN_ID = "de510000-0000-4000-8000-000000000001";
 export const MOCK_FOREIGN_CONTEXT_ID = "f0e10000-0000-4000-8000-000000000099";
 export const MOCK_OTHER_CUSTOMER_ID = "c0ffee00-0000-4000-8000-000000000099";
 
+/** The customer's Sales: the same person the account's "Sale phụ trách" names (`sales-owner.ts`, UX round 3 K11). */
 export const MOCK_AGENT = {
   id: "5a1e5000-0000-4000-8000-000000000001",
-  name: "Nguyễn Minh (Sale)",
+  name: "Trần Minh Khoa",
 };
 
 /** The quote mock's price tiers for the demo SKU (plan §0.2): 20 / 50 / 100 cartons. */
@@ -67,6 +70,11 @@ export function localQuotePayload(now: Date): Record<string, unknown> {
         id: MOCK_QUOTE_LINE_ID,
         lineNo: 1,
         sku: "LY-GIAY-DEMO-12OZ-XANH",
+        // BE QuoteCards.Line: the design's name leads; the product and variant come along.
+        name: "Ly giấy 12oz logo xanh",
+        designName: "Ly giấy 12oz logo xanh",
+        productName: "Ly giấy 12oz",
+        variantName: null,
         cartons,
         unitsPerCarton: UNITS_PER_CARTON,
         units: cartons * UNITS_PER_CARTON,

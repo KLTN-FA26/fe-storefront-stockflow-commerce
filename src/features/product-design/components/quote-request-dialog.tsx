@@ -1,9 +1,9 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 import { Alert, Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,8 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { hasErrorCode } from "@/lib/api/describe-error";
-import { useHasPermission } from "@/lib/auth/my-permissions";
-import { PERM } from "@/lib/auth/permission-codes";
 import { cn } from "@/lib/cn";
 
 import {
@@ -25,10 +23,12 @@ import {
   isTransientFailure,
   quoteFieldErrorsOf,
 } from "../quote-request-errors";
+import { QuotePreparationFields } from "./quote-preparation-fields";
+import { useQuotePreparation } from "./use-quote-preparation";
+import type { QuotePreparation } from "./use-quote-preparation";
 import { useAddProjectQuoteLines } from "../quote-request-mutations";
-import { openQuoteRequest, useProjectQuoteRequests } from "../quote-request-queries";
-import { mayJoinProjectQuote, wouldHoldQuote } from "../quote-request-rules";
-import { quoteRequestFormSchema } from "../quote-request-schemas";
+import { wouldHoldQuote } from "../quote-request-rules";
+import { draftQuoteLines, quoteRequestFormSchema } from "../quote-request-schemas";
 import type {
   Design,
   ProjectQuoteRequest,
@@ -37,7 +37,10 @@ import type {
 } from "../types";
 import {
   ACTION_BUTTON,
-  DIALOG_CONTENT,
+  DIALOG_CONTENT_FIXED_FOOTER,
+  DIALOG_FIXED_FOOTER,
+  DIALOG_FORM,
+  DIALOG_SCROLL_BODY,
   QuoteRequestFields,
   QuoteRequestSent,
 } from "./quote-request-parts";
@@ -52,16 +55,20 @@ type FormProps = {
   design: Target;
   /** The project's request still open: the design joins it (200), else one opens (201). */
   current: ProjectQuoteRequest | null;
+  preparation: QuotePreparation;
   onClose: () => void;
 };
 
 const TITLE = <DialogTitle>{ADD_TO_PROJECT_QUOTE}</DialogTitle>;
 
 /** What the dialog says the ask does: open a request, join the open one, or change this line. */
-function whatItDoes({ design, current }: Omit<FormProps, "onClose">, inRequest: boolean) {
+function whatItDoes(
+  { design, current }: Pick<FormProps, "design" | "current">,
+  inRequest: boolean,
+) {
   const project = design.project.name;
   if (inRequest) {
-    return `${design.name} đã có trong yêu cầu báo giá đang mở của dự án ${project}. Gửi lại sẽ đổi số thùng của bản này; các bản khác giữ nguyên.`;
+    return L.existingDesign(design.name, project);
   }
   if (current) {
     return `Dự án ${project} đang có một yêu cầu chờ Sale báo giá. ${design.name} sẽ được thêm vào yêu cầu đó; các bản khác giữ nguyên.`;
@@ -70,9 +77,13 @@ function whatItDoes({ design, current }: Omit<FormProps, "onClose">, inRequest: 
 }
 
 /** The form, mounted once the project's requests are read: it starts from the open one. */
-function AddToProjectQuoteForm({ design, current, onClose }: FormProps) {
+function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormProps) {
   const add = useAddProjectQuoteLines(design.project.id);
-  const line = current?.lines.find((asked) => asked.designId === design.id) ?? null;
+  const active = preparation.options.data?.openRequest ?? null;
+  const line =
+    (preparation.options.isSuccess ? active : current)?.lines.find(
+      (asked) => asked.designId === design.id,
+    ) ?? null;
   const {
     control,
     register,
@@ -87,24 +98,34 @@ function AddToProjectQuoteForm({ design, current, onClose }: FormProps) {
   });
   const cartons = useWatch({ control, name: "cartons" });
 
-  const submit = handleSubmit(({ cartons: asked, desiredDeliveryDate }) =>
-    add.mutate(
-      {
-        lines: [{ designId: design.id, cartons: asked }],
-        ...(desiredDeliveryDate ? { desiredDeliveryDate } : {}),
+  const submit = handleSubmit(async ({ cartons: asked, desiredDeliveryDate }) => {
+    const input = {
+      lines: [{ designId: design.id, cartons: asked }],
+      ...(desiredDeliveryDate ? { desiredDeliveryDate } : {}),
+    };
+    const prepared = await preparation.prepare(input);
+    if (!prepared) return;
+    add.mutate(prepared, {
+      onError: (error) => {
+        preparation.capture(error, input);
+        const fields = quoteFieldErrorsOf(error);
+        if (fields?.cartons) setError("cartons", { message: fields.cartons });
+        if (fields?.desiredDeliveryDate)
+          setError("desiredDeliveryDate", { message: fields.desiredDeliveryDate });
       },
-      {
-        // A field the BE refused is shown on that field (plan §1.2), not only in the alert.
-        onError: (error) => {
-          const fields = quoteFieldErrorsOf(error);
-          if (fields?.cartons) setError("cartons", { message: fields.cartons });
-          if (fields?.desiredDeliveryDate) {
-            setError("desiredDeliveryDate", { message: fields.desiredDeliveryDate });
-          }
-        },
-      },
-    ),
-  );
+    });
+  });
+
+  if (preparation.book.isLoading || (!preparation.book.error && preparation.options.isPending))
+    return (
+      <>
+        <DialogHeader>
+          {TITLE}
+          <DialogDescription>{design.name}</DialogDescription>
+        </DialogHeader>
+        <Skeleton className="h-40 w-full" />
+      </>
+    );
 
   if (add.isSuccess) {
     return (
@@ -113,7 +134,11 @@ function AddToProjectQuoteForm({ design, current, onClose }: FormProps) {
           {TITLE}
           <DialogDescription>{design.name}</DialogDescription>
         </DialogHeader>
-        <QuoteRequestSent updated={!add.data.created} projectId={design.project.id} />
+        <QuoteRequestSent
+          updated={!add.data.created}
+          projectId={design.project.id}
+          merge={add.data.request.merge}
+        />
         <DialogFooter className="gap-2">
           <Button type="button" className={ACTION_BUTTON} onClick={onClose}>
             Đóng
@@ -131,33 +156,42 @@ function AddToProjectQuoteForm({ design, current, onClose }: FormProps) {
     hasErrorCode(error, "DESIGN_NOT_APPROVED") ||
     hasErrorCode(error, "DESIGN_PROJECT_ARCHIVED");
   return (
-    <form onSubmit={submit} noValidate className="grid gap-4">
+    <form onSubmit={submit} noValidate className={DIALOG_FORM}>
       <DialogHeader>
         {TITLE}
-        <DialogDescription>{whatItDoes({ design, current }, line !== null)}</DialogDescription>
+        <DialogDescription>
+          {whatItDoes({ design, current: active }, line !== null)}
+        </DialogDescription>
       </DialogHeader>
-      {wouldHoldQuote(current, design) ? (
-        <Alert tone="warning">
-          Mọi bản trong yêu cầu đều đã được duyệt. Nếu thêm bản này, báo giá sẽ chờ bản này được
-          duyệt.
-        </Alert>
-      ) : null}
-      <QuoteRequestFields
-        register={register}
-        control={control}
-        errors={errors}
-        idPrefix={`quote-${design.id}`}
-        disabled={add.isPending}
-        unitsPerCarton={design.unitsPerCarton}
-        cartons={cartons}
-        keptDate={current?.desiredDeliveryDate}
-      />
-      {error && !onFields ? (
-        <div role="alert">
-          <Alert tone="danger">{describeQuoteRequestError(error)}</Alert>
-        </div>
-      ) : null}
-      <DialogFooter className="gap-2">
+      <div className={DIALOG_SCROLL_BODY}>
+        {wouldHoldQuote(active, design) ? (
+          <Alert tone="warning">
+            Mọi bản trong yêu cầu đều đã được duyệt. Nếu thêm bản này, báo giá sẽ chờ bản này được
+            duyệt.
+          </Alert>
+        ) : null}
+        <QuoteRequestFields
+          register={register}
+          control={control}
+          errors={errors}
+          idPrefix={`quote-${design.id}`}
+          disabled={add.isPending}
+          unitsPerCarton={design.unitsPerCarton}
+          cartons={cartons}
+          keptDate={active?.desiredDeliveryDate}
+        />
+        <QuotePreparationFields
+          state={preparation}
+          disabled={add.isPending || preparation.checking}
+          draft={{ lines: draftQuoteLines([{ designId: design.id, cartons }]) }}
+        />
+        {error && !onFields ? (
+          <div role="alert">
+            <Alert tone="danger">{describeQuoteRequestError(error)}</Alert>
+          </div>
+        ) : null}
+      </div>
+      <DialogFooter className={DIALOG_FIXED_FOOTER}>
         <Button
           type="button"
           variant="outline"
@@ -167,7 +201,11 @@ function AddToProjectQuoteForm({ design, current, onClose }: FormProps) {
         >
           Huỷ
         </Button>
-        <Button type="submit" className={ACTION_BUTTON} disabled={add.isPending || blocked}>
+        <Button
+          type="submit"
+          className={ACTION_BUTTON}
+          disabled={add.isPending || blocked || preparation.blocked}
+        >
           {add.isPending
             ? "Đang gửi..."
             : isTransientFailure(error)
@@ -182,9 +220,11 @@ function AddToProjectQuoteForm({ design, current, onClose }: FormProps) {
 }
 
 /** Reads the project's requests first: the form starts from the open one and warns from it. */
-function AddToProjectQuoteBody({ design, onClose }: Omit<FormProps, "current">) {
-  const requests = useProjectQuoteRequests(design.project.id);
-  if (requests.isPending) {
+function AddToProjectQuoteBody({ design, onClose }: Pick<FormProps, "design" | "onClose">) {
+  const preparation = useQuotePreparation(design.project.id, undefined, undefined, {
+    allowMerge: true,
+  });
+  if (preparation.book.isLoading || (!preparation.book.error && preparation.options.isPending)) {
     return (
       <>
         <DialogHeader>
@@ -195,11 +235,12 @@ function AddToProjectQuoteBody({ design, onClose }: Omit<FormProps, "current">) 
       </>
     );
   }
-  // Unread (an error), the ask still adds: the BE keeps every other line whatever the form knew.
+  // The address-specific options seed the form; a failed read is retried before any mutation.
   return (
     <AddToProjectQuoteForm
       design={design}
-      current={openQuoteRequest(requests.data)}
+      current={preparation.options.data?.openRequest ?? null}
+      preparation={preparation}
       onClose={onClose}
     />
   );
@@ -223,48 +264,11 @@ export function AddToProjectQuoteDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn(DIALOG_CONTENT, "sm:max-w-md")}>
+      <DialogContent className={cn(DIALOG_CONTENT_FIXED_FOOTER, "sm:max-w-md")}>
         {open ? (
           <AddToProjectQuoteBody design={design} onClose={() => onOpenChange(false)} />
         ) : null}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/**
- * The design can join its project's request, for a customer holding `design-quote-requests:CREATE`:
- * a design in no project has no request to join, so it is offered nothing.
- */
-export function useMayAddToProjectQuote(
-  design: Pick<Design, "status" | "lastReturn" | "project">,
-): design is typeof design & { project: NonNullable<Design["project"]> } {
-  const allowed = useHasPermission(PERM.designQuoteRequest);
-  return allowed && design.project !== null && mayJoinProjectQuote(design, design.project.status);
-}
-
-/** The button and its dialog, where a design is shown alone (the studio's banner). */
-export function AddToProjectQuoteButton({
-  design,
-  className,
-}: {
-  design: Design;
-  className?: string;
-}) {
-  const offered = useMayAddToProjectQuote(design);
-  const [open, setOpen] = useState(false);
-  if (!offered) return null;
-  return (
-    <>
-      <Button
-        type="button"
-        className={cn(ACTION_BUTTON, className)}
-        aria-label={`${ADD_TO_PROJECT_QUOTE}: ${design.name}`}
-        onClick={() => setOpen(true)}
-      >
-        {ADD_TO_PROJECT_QUOTE}
-      </Button>
-      <AddToProjectQuoteDialog design={design} open={open} onOpenChange={setOpen} />
-    </>
   );
 }

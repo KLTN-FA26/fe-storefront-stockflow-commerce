@@ -6,6 +6,21 @@ export const NOTIFICATION_API = {
   markAllRead: "/notifications/me/read-all",
 } as const;
 
+/**
+ * Inbox categories the storefront treats on their own (BE `*NotificationListener.CATEGORY`):
+ * - `printSample`: always opens the samples page, at the round named by `sourceId`
+ *   (SampleRoundNotificationListener).
+ * - `quote` / `salesContract`: Sales sent a quote (or a supplementary quote) to answer, or the
+ *   contract to sign (SalesDocumentNotificationListener, flow audit 2026-12-03 round 3, G1). The BE
+ *   links them straight to `/account/quotes/{id}` and `/account/orders/{id}`; a quote's `sourceId`
+ *   is the quote, a contract's is the contract (not a page of its own).
+ */
+export const NOTIFICATION_CATEGORIES = {
+  printSample: "PRINT_SAMPLE",
+  quote: "QUOTE",
+  salesContract: "SALES_CONTRACT",
+} as const;
+
 export const NOTIFICATION_SEVERITIES = ["INFO", "WARN", "CRITICAL"] as const;
 
 export const NOTIFICATION_CONFIG = {
@@ -33,4 +48,6 @@ export const NOTIFICATION_LABELS = {
   next: "Cũ hơn",
   page: (page: number, total: number) => `Trang ${page}/${total}`,
   severity: { INFO: "Thông tin", WARN: "Cảnh báo", CRITICAL: "Khẩn cấp" },
+  /** The category tag a notice shows above its title; a category not listed shows none. */
+  category: { QUOTE: "Báo giá", SALES_CONTRACT: "Hợp đồng", PRINT_SAMPLE: "Mẫu in" },
 } as const;

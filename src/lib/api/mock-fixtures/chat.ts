@@ -1,15 +1,9 @@
-/**
- * The customer's chat as the BE runs it (plan Phụ lục B §B.2 C1–C14, kltn-docs 16), in memory.
- *
- * Rules kept: a context must be the customer's own (else 404 CHAT_CONTEXT_NOT_FOUND, BR-02); an open
- * conversation about the same document is reused; messages get increasing `seq` and page by
- * `before` / `since`; internal notes are stored but never answered to the customer (BR-07); an
- * ended conversation refuses messages past its reopen window (409 CHAT_CONVERSATION_ENDED) and C9
- * continues it in a new one; card buttons come from `cardActionsOf` (BE `CardActions.of`).
- *
- * Mock layer only: returns `MockResult` envelopes like the other fixture books.
- */
-
+import {
+  projectOfConversation,
+  latestCardStatus,
+  dossierFromConversation,
+  emptyDossier,
+} from "./chat-project-views";
 import {
   MOCK_AGENT,
   MOCK_CHAT_DESIGN_ID,
@@ -22,10 +16,25 @@ import {
   localQuotePayload,
   localTransferPayload,
 } from "./chat-seed";
+import { answerSampleCard } from "./chat-sample-card";
 import { seedOverhaulConversations } from "./chat-seed-overhaul";
-import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS, type MockChatEvent } from "./wf02";
+import { seededMockOrderId, seededMockOrderIndex } from "./orders";
+import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS } from "./wf02";
 
-import { seededMockOrderId, seededMockOrderIndex, type MockResult } from "./orders";
+import type { MockResult } from "./orders";
+import type { MockChatEvent } from "./wf02";
+
+/**
+ * The customer's chat as the BE runs it (plan Phụ lục B §B.2 C1–C14, kltn-docs 16), in memory.
+ *
+ * Rules kept: a context must be the customer's own (else 404 CHAT_CONTEXT_NOT_FOUND, BR-02); an open
+ * conversation about the same document is reused; messages get increasing `seq` and page by
+ * `before` / `since`; internal notes are stored but never answered to the customer (BR-07); an
+ * ended conversation refuses messages past its reopen window (409 CHAT_CONVERSATION_ENDED) and C9
+ * continues it in a new one; card buttons come from `cardActionsOf` (BE `CardActions.of`).
+ *
+ * Mock layer only: returns `MockResult` envelopes like the other fixture books.
+ */
 
 type Payload = Record<string, unknown>;
 
@@ -137,9 +146,6 @@ const TEXT_MAX = 4000;
 const EDIT_WINDOW_MS = 5 * 60_000;
 const ENDED = new Set(["RESOLVED", "AUTO_CLOSED", "CLOSED"]);
 /** `stockflow.chat.max-open-general-per-customer` (chat overhaul D2, owner default 3). */
-export const MOCK_MAX_OPEN_GENERAL = 3;
-const SUBJECT_MIN = 3;
-const SUBJECT_MAX = 120;
 
 const ok = (data?: unknown, status = 200): MockResult => ({
   status,
@@ -349,12 +355,15 @@ export function createMockChatStore(deps: MockChatDeps) {
     const last = visible(c).at(-1);
     return {
       id: c.id,
+      project: projectOfConversation(c, deps),
+      latestStatus: latestCardStatus(c),
       customerId: c.customerId,
       customerName: "Khách hàng demo",
       ...(c.subject ? { subject: c.subject } : {}),
       status: c.status,
       ...(c.assigned ? { assignedAgentId: MOCK_AGENT.id, assignedAgentName: MOCK_AGENT.name } : {}),
-      agentOnline: c.assigned && c.agentOnline,
+      // Nobody is on shift outside business hours: no "online" beside the out-of-hours note (UX round 3 K11).
+      agentOnline: c.assigned && c.agentOnline && withinBusinessHours(now()),
       firstResponseOverdue: false,
       resolutionOverdue: false,
       ...(c.reopenUntil ? { reopenUntil: c.reopenUntil } : {}),
@@ -501,12 +510,17 @@ export function createMockChatStore(deps: MockChatDeps) {
     );
 
   function openAbout(kind: string, refId: string): StoredConversation | undefined {
+    const projectId = kind === "DESIGN_PROJECT" ? refId : deps.quotePayload?.(refId)?.projectId;
     return conversations
       .filter((c) => isMine(c) && isOpen(c))
-      .filter((c) => c.contexts.some((context) => context.kind === kind && context.refId === refId))
+      .filter((c) =>
+        typeof projectId === "string"
+          ? projectOfConversation(c, deps)?.id === projectId
+          : !projectOfConversation(c, deps),
+      )
       .sort(byActivity)[0];
   }
-  const newestOpen = () => conversations.filter((c) => isMine(c) && isOpen(c)).sort(byActivity)[0];
+
   const openGeneral = () =>
     conversations.filter((c) => isMine(c) && isOpen(c) && c.general).sort(byActivity);
 
@@ -515,7 +529,15 @@ export function createMockChatStore(deps: MockChatDeps) {
    * newest open one, else a new one.
    */
   function routeCard(kind: string, refId: string, label?: string) {
-    const c = openAbout(kind, refId) ?? openGeneral()[0] ?? newestOpen() ?? newConversation();
+    const projectId = kind === "DESIGN_PROJECT" ? refId : deps.quotePayload?.(refId)?.projectId;
+    const scoped =
+      typeof projectId === "string"
+        ? conversations.find(
+            (c) => isMine(c) && isOpen(c) && projectOfConversation(c, deps)?.id === projectId,
+          )
+        : openGeneral()[0];
+    const c = scoped ?? newConversation(undefined, undefined, !projectId);
+    if (typeof projectId === "string") attach(c, "DESIGN_PROJECT", projectId, label);
     attach(c, kind, refId, label);
     return c;
   }
@@ -676,20 +698,54 @@ export function createMockChatStore(deps: MockChatDeps) {
       card: { kind: "CONTRACT", state: "OPEN", payload: contract },
       sentAt: ago(3 * HOUR),
     });
-    const transfer = localTransferPayload(at, signed);
     post(thread, {
-      ...sys,
-      kind: "CARD",
-      body: `Thông tin chuyển khoản ${String(transfer.transferContent)}`,
-      card: { kind: "PAYMENT_INFO", state: "OPEN", payload: transfer },
-      sentAt: ago(2 * HOUR),
+      kind: "TEXT",
+      visibility: "CUSTOMER",
+      senderType: "AGENT",
+      ...agent,
+      body: `Em đã gửi hợp đồng ${String(contract.number ?? "")} ở trên, anh/chị xem và ký giúp em nhé.`,
+      sentAt: ago(3 * HOUR - 60_000),
     });
     post(thread, {
       kind: "TEXT",
       visibility: "CUSTOMER",
       senderType: "AGENT",
       ...agent,
-      body: "Anh/chị chuyển khoản theo thông tin trên giúp em nhé. Ký hợp đồng xong anh/chị gửi bản scan vào đây ạ.",
+      body: "Ký hợp đồng xong anh/chị gửi bản scan vào đây ạ.",
+      sentAt: ago(3 * HOUR - 2 * 60_000),
+    });
+
+    // UX round 3 K16: the transfer details belong to the signed contract's own order, not to the thread whose
+    // contract card waits to be signed - one contract per thread, as the BE posts its cards per document.
+    const transfer = localTransferPayload(at, signed);
+    const payment: StoredConversation = {
+      id: MOCK_CHAT_IDS.paymentThread,
+      customerId: deps.customerId,
+      subject: `Đặt cọc đơn ${String(transfer.orderNumber)}`,
+      status: "WAITING_ON_CUSTOMER",
+      agentOnline: true,
+      assigned: true,
+      createdAt: ago(5 * HOUR),
+      contexts: [],
+      messages: [],
+      customerReadSeq: 0,
+      general: false,
+    };
+    conversations.push(payment);
+    attach(payment, "ORDER", String(transfer.orderId), String(transfer.orderNumber));
+    post(payment, {
+      ...sys,
+      kind: "CARD",
+      body: `Thông tin chuyển khoản ${String(transfer.transferContent)}`,
+      card: { kind: "PAYMENT_INFO", state: "OPEN", payload: transfer },
+      sentAt: ago(2 * HOUR),
+    });
+    post(payment, {
+      kind: "TEXT",
+      visibility: "CUSTOMER",
+      senderType: "AGENT",
+      ...agent,
+      body: "Anh/chị chuyển khoản theo thông tin trên giúp em nhé, ghi đúng nội dung chuyển khoản để kế toán đối chiếu ạ.",
       sentAt: ago(2 * HOUR - 60_000),
     });
 
@@ -838,39 +894,22 @@ export function createMockChatStore(deps: MockChatDeps) {
       if (!isText(text)) return text;
     }
     const subject = isText(body.subject) ? body.subject.trim() : "";
-    // D2: `fresh` always opens a new general conversation, with a subject, up to the cap.
-    if (body.fresh === true) {
-      if (isText(kind)) {
-        return fail(400, "VALIDATION_FAILED", "Cuộc trò chuyện mới không gắn chứng từ.");
-      }
-      if (subject.length < SUBJECT_MIN || subject.length > SUBJECT_MAX) {
-        return fail(400, "VALIDATION_FAILED", "Chủ đề cần từ 3 đến 120 ký tự.");
-      }
-      const openNow = openGeneral();
-      if (openNow.length >= MOCK_MAX_OPEN_GENERAL) {
-        return fail(
-          409,
-          "CHAT_TOO_MANY_OPEN_CONVERSATIONS",
-          "Anh/chị đang có đủ số cuộc trò chuyện chưa xong; hãy tiếp tục một trong số đó",
-          { openConversationIds: openNow.map((candidate) => candidate.id) },
-        );
-      }
-    }
-    // "Chat với Sale" about nothing reuses the newest open GENERAL conversation (D3), whatever cards landed in it.
-    let c =
-      body.fresh === true
-        ? undefined
-        : isText(kind) && isText(refId)
-          ? openAbout(kind, refId)
-          : openGeneral()[0];
+    let c = isText(kind) && isText(refId) ? openAbout(kind, refId) : openGeneral()[0];
     const reused = c !== undefined;
     if (!c) {
-      c = newConversation(subject || undefined, undefined, !isText(kind));
+      const projectId =
+        isText(kind) && isText(refId)
+          ? kind === "DESIGN_PROJECT"
+            ? refId
+            : deps.quotePayload?.(refId)?.projectId
+          : null;
+      c = newConversation(subject || undefined, undefined, !projectId);
       if (isText(kind) && isText(refId)) {
         const described = deps.describe?.(kind, refId) ?? null;
         attach(c, kind, refId, described?.label, described?.status);
       }
     }
+    if (reused && isText(kind) && isText(refId)) attach(c, kind, refId);
     if (body.text !== undefined && body.text !== null) {
       const sent = sendText(c, body.text, body.clientMessageId);
       if (sent.status >= 400) return sent;
@@ -889,6 +928,7 @@ export function createMockChatStore(deps: MockChatDeps) {
     const size = clamp(Math.trunc(num(query.size) ?? 20), 1, 100);
     const rows = conversations
       .filter(isMine)
+      .filter((c) => !query.projectId || projectOfConversation(c, deps)?.id === query.projectId)
       .filter(
         (c) => kind === undefined || c.contexts.some((x) => x.kind === kind && x.refId === refId),
       )
@@ -896,7 +936,7 @@ export function createMockChatStore(deps: MockChatDeps) {
         materializeReply(c);
         return c;
       })
-      .sort(byActivity);
+      .sort((a, b) => Number(!a.general) - Number(!b.general) || byActivity(a, b));
     const totalPages = Math.ceil(rows.length / size);
     return ok({
       items: rows.slice(page * size, (page + 1) * size).map((c) => conversationView(c, false)),
@@ -1109,19 +1149,10 @@ export function createMockChatStore(deps: MockChatDeps) {
       return fail(400, "VALIDATION_FAILED", "Vui lòng ghi rõ nội dung cần sửa của báo giá.");
     }
     if (card.kind === "SAMPLE_APPROVAL") {
-      // BE ChatCardActions: APPROVE, or REQUEST_REPRINT with a required note, answers the round.
-      if (action === "REQUEST_REPRINT" && !(isText(body.note) && body.note.trim())) {
-        return fail(400, "VALIDATION_FAILED", "Vui lòng ghi rõ điểm cần in lại mẫu.");
-      }
-      const answeredAt = now().toISOString();
-      card.payload = {
-        ...card.payload,
-        status: action === "APPROVE" ? "APPROVED" : "REPRINT_REQUESTED",
-        answeredAt,
-      };
-      card.state = "ACTED";
-      card.updatedAt = answeredAt;
-      return ok(messageView(message, c.id));
+      // BE ChatCardActions (D137): one SKU of the round when the body names it, else every SKU still waiting.
+      return (
+        answerSampleCard(card, action, body, now().toISOString()) ?? ok(messageView(message, c.id))
+      );
     }
     if (card.kind !== "QUOTE" || (action !== "ACCEPT" && action !== "REQUEST_CHANGES")) {
       return fail(409, "CHAT_CARD_ACTION_NOT_ALLOWED", "Thẻ này không còn thao tác đó.");
@@ -1288,12 +1319,28 @@ export function createMockChatStore(deps: MockChatDeps) {
   function onEvent(event: MockChatEvent) {
     ensureSeeded();
     if (event.type === "QUOTE_CHANGED") quoteChanged(event.quoteId);
-    else quoteRequested(event.payload);
+    else if (event.type === "PROJECT_QUOTE_REQUESTED") quoteRequested(event.payload);
   }
 
   return {
     open,
     list,
+    dossier: (projectId: string): MockResult => {
+      ensureSeeded();
+      const c = conversations.find(
+        (row) => isMine(row) && projectOfConversation(row, deps)?.id === projectId,
+      );
+      if (c) return ok(dossierFromConversation(c, deps));
+      // BE ProjectDossierService.forCustomer: the customer's own project answers 200 with or
+      // without a conversation (its documents read from the project); another's 404s.
+      if (projectId === MOCK_FOREIGN_CONTEXT_ID || !deps.owns("DESIGN_PROJECT", projectId))
+        return fail(
+          404,
+          "CHAT_CONTEXT_NOT_FOUND",
+          "Không tìm thấy chứng từ này trong tài khoản của bạn.",
+        );
+      return ok(emptyDossier(projectId, deps));
+    },
     get,
     messages,
     send,

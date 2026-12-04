@@ -16,6 +16,13 @@ describe("mock order fixtures satisfy the FE order contract", () => {
   it("answers GET /orders/me/{id} with a body the detail schema accepts, for every status", () => {
     const book = createMockOrderBook(CUSTOMER, seedMockOrders(CUSTOMER));
     for (const order of seedMockOrders(CUSTOMER).filter((o) => o.customerId === CUSTOMER)) {
+      if (
+        order.status === "DRAFT" &&
+        !order.history.some((step) => step.status === "PENDING_CONTRACT")
+      ) {
+        expect(book.get(order.orderId).status).toBe(404);
+        continue;
+      }
       expect(orderDtoSchema.safeParse(dataOf(book.get(order.orderId))).success).toBe(true);
     }
   });

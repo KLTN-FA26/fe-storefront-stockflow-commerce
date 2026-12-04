@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { isDesignMockPath } from "../mock-adapter";
 import type { DesignDto, DesignEventDto, MockResult } from "./design-rows";
-import { MOCK_DESIGN_IDS } from "./design-seed";
+import { MOCK_DESIGN_IDS, MOCK_PROJECT_IDS } from "./design-seed";
 import { createMemoryStorage } from "./design-storage";
 import { createDesignMockStore, type DesignMockDeps } from "./design-store";
 
@@ -179,6 +179,25 @@ describe("design projects: create, read, update, list", () => {
       "UNSUPPORTED_PARAMETER",
     ]);
     expect(refusal(await store.listProjects({ size: 0 }))).toEqual([400, "UNSUPPORTED_PARAMETER"]);
+  });
+});
+
+describe("the demo's seeded project (UX round 3, K16)", () => {
+  it("is listed and readable in the app's mock, and comes back after a reset; a test store has none", async () => {
+    const app = await makeStore({ seedProjects: true });
+    const listed = data<{ items: Project[] }>(await app.listProjects({ status: "ACTIVE" }));
+    expect(listed.items.map((p) => [p.id, p.name])).toEqual([
+      [MOCK_PROJECT_IDS.cups, "Bộ ly quán Nhà Mình"],
+    ]);
+    expect(data<Project>(await app.getProject(MOCK_PROJECT_IDS.cups)).status).toBe("ACTIVE");
+    // The next project the customer makes does not reuse its sequence.
+    await newProject(app, "Mới");
+    expect((await app.reset()).status).toBeLessThan(300);
+    const again = data<{ items: Project[] }>(await app.listProjects({}));
+    expect(again.items.map((p) => p.id)).toEqual([MOCK_PROJECT_IDS.cups]);
+
+    const bare = await makeStore();
+    expect(data<{ items: Project[] }>(await bare.listProjects({})).items).toEqual([]);
   });
 });
 

@@ -1,3 +1,10 @@
+import { goodsName } from "@/lib/domain/goods-name";
+
+import { MOCK_COMPANY_BANK, mockInstallmentsOf, mockOrderInstallments } from "./installments";
+import { MOCK_AMENDED_ORDER, MOCK_SUPPLEMENT_IDS } from "./quote-supplements";
+
+import type { MockCatalog } from "./catalog";
+
 /**
  * In-memory customer order history that mirrors the BE contract, for USE_MOCK=true and tests.
  *
@@ -17,9 +24,6 @@
  * NON_NULL serialisation: absent optional fields are omitted, never sent as null.
  * Intentionally independent from mock-data.ts (legacy, non-BE shapes).
  */
-
-import type { MockCatalog } from "./catalog";
-import { MOCK_COMPANY_BANK, mockInstallmentsOf, mockOrderInstallments } from "./installments";
 
 export type MockOrderStatus =
   | "DRAFT"
@@ -61,6 +65,8 @@ export interface MockOrderLine {
   /** BE `CustomerOrderLine.productName` / `variantName`; absent for a SKU the catalogue does not know. */
   productName?: string;
   variantName?: string;
+  /** BE `CustomerOrderLine.designName` (R5-3): the customer's design the SKU was printed to. */
+  designName?: string;
 }
 
 export type MockPaymentTerm = "PREPAID" | "DEPOSIT" | "CREDIT";
@@ -146,6 +152,37 @@ export interface MockOrder {
   stockHeld?: boolean;
   /** Handed-over shipments, oldest first; absent: the order left as a whole with none recorded. */
   shipments?: MockShipment[];
+  /** OrderSupplementViews (flow audit §6): the supplements applied to the order, oldest first. */
+  amendments?: MockOrderAmendment[];
+  /** A supplementary quote of the order still open: the contract waits for it (§6.4). */
+  openSupplement?: {
+    quoteId: string;
+    quoteNumber: string;
+    status: string;
+    visibleToCustomer: boolean;
+  };
+  /** CustomerOrderDetailResponse.fees: plate fee, shipping fee, carton surcharges; absent for none. */
+  fees?: Array<{
+    kind: string;
+    sku?: string;
+    amount: number;
+    taxRate: number;
+    taxAmount: number;
+    /** CARTON_SURCHARGE only: per carton, why, and its cartons (amount = per carton × cartons). */
+    cartonSurchargePerCarton?: number;
+    cartonSurchargeReason?: string;
+    cartons?: number;
+  }>;
+}
+
+/** BE OrderSupplementViews.Applied, as the customer reads it. */
+export interface MockOrderAmendment {
+  supplementQuoteId: string;
+  supplementNumber: string;
+  appliedAt: string;
+  totalBefore: number;
+  totalAfter: number;
+  contractRevision: number;
 }
 
 /** The customer's commercial terms, as the BE's CreditTerms (the customer reads them at GET /orders/payment-terms). */
@@ -235,11 +272,15 @@ const CANCELLATION_REASON_CODES = [
 ];
 
 // BE CustomerOrdersService#statusGroup / #deliveryState.
+const customerVisible = (order: MockOrder) =>
+  order.status !== "DRAFT" || order.history.some((step) => step.status === "PENDING_CONTRACT");
+
 function statusGroup(status: MockOrderStatus): string {
   switch (status) {
     case "PENDING_CONTRACT":
       return "AWAITING_CONTRACT";
     case "DRAFT":
+      return "CONTRACT_UPDATING";
     case "PENDING_PAYMENT":
       return "AWAITING_PAYMENT";
     case "ON_HOLD":
@@ -323,8 +364,9 @@ const toCard = (order: MockOrder) => ({
   placedAt: order.placedAt,
   lineCount: order.lines.length,
   deliveryState: deliveryState(order.status),
-  // BE: the first line's design name, else its SKU (the mock lines carry no design name).
-  firstItemName: order.lines[0]?.sku ?? null,
+  // BE CustomerOrdersService.firstItemNames: the first line's design, else "product (variant)", else
+  // its SKU code.
+  firstItemName: order.lines[0] ? (goodsName(order.lines[0]) ?? order.lines[0].sku) : null,
 });
 
 /** What the detail needs beyond the order: the clock and what the customer's returns hold. */
@@ -369,6 +411,8 @@ const toDetail = (order: MockOrder, context: DetailContext) => {
   const { lineCount: _lineCount, firstItemName: _firstItemName, ...card } = toCard(order);
   return {
     ...card,
+    amendments: order.amendments ?? [],
+    openSupplement: order.openSupplement ?? null,
     // Set only while ON_HOLD: a credit hold waits for an approver, any other is a plain review.
     ...(order.status === "ON_HOLD"
       ? {
@@ -416,19 +460,23 @@ const toDetail = (order: MockOrder, context: DetailContext) => {
       ...(line.designSnapshotId ? { designSnapshotId: line.designSnapshotId } : {}),
       ...(line.productName ? { productName: line.productName } : {}),
       ...(line.variantName ? { variantName: line.variantName } : {}),
+      ...(line.designName ? { designName: line.designName } : {}),
       production: production(order, line),
       // Where the SKU is on sale today; NON_NULL drops them for a SKU that is not, and for a design line.
     })),
-    timeline: order.history.map((entry) => ({
-      status: entry.status,
-      statusGroup: statusGroup(entry.status),
-      occurredAt: entry.occurredAt,
-      // Only the cancellation step carries a reason code; the free-text note is never exposed.
-      ...(entry.reasonCode ? { reasonCode: entry.reasonCode } : {}),
-    })),
+    timeline: order.history
+      .filter((entry) => entry.status !== "DRAFT")
+      .map((entry) => ({
+        status: entry.status,
+        statusGroup: statusGroup(entry.status),
+        occurredAt: entry.occurredAt,
+        // Only the cancellation step carries a reason code; the free-text note is never exposed.
+        ...(entry.reasonCode ? { reasonCode: entry.reasonCode } : {}),
+      })),
     ...(order.shipments
       ? { shipments: order.shipments.map((shipment) => toShipment(order, shipment, context)) }
       : {}),
+    ...(order.fees ? { fees: order.fees } : {}),
   };
 };
 
@@ -578,8 +626,8 @@ export function createMockOrderBook(
   return {
     customerId,
 
-    /** GET /orders/me?page=&size= */
-    page(query: { page?: unknown; size?: unknown } = {}): MockResult {
+    /** GET /orders/me?page=&size=&status= (BE OrderController#myOrders: `status` repeated, any of them). */
+    page(query: { page?: unknown; size?: unknown; status?: unknown } = {}): MockResult {
       const page = toInt(query.page, 0);
       const size = toInt(query.size, DEFAULT_PAGE_SIZE);
       // Same refusals as BE Pages.of: negative page, size < 1, size above the 200 cap.
@@ -590,8 +638,14 @@ export function createMockOrderBook(
           `page must be >= 0 and size between 1 and ${MAX_PAGE_SIZE}`,
         );
       }
+      const wanted = new Set(
+        (Array.isArray(query.status) ? query.status : [query.status]).filter(
+          (s): s is string => typeof s === "string" && s.length > 0,
+        ),
+      );
       const mine = orders
-        .filter((o) => o.customerId === customerId)
+        .filter((o) => o.customerId === customerId && customerVisible(o))
+        .filter((o) => wanted.size === 0 || wanted.has(o.status))
         .sort((a, b) => b.lastModifiedAt.localeCompare(a.lastModifiedAt));
       const totalPages = Math.ceil(mine.length / size);
       return ok({
@@ -605,10 +659,25 @@ export function createMockOrderBook(
       });
     },
 
+    /**
+     * A supplementary quote accepted (BE SupplementApplication, §6.4): the order records the amendment, its
+     * open supplement is settled and its total is the supplement's.
+     */
+    applySupplement(orderId: string, amendment: MockOrderAmendment): void {
+      const order = orders.find((o) => o.orderId === orderId);
+      if (!order) return;
+      order.amendments = [...(order.amendments ?? []), amendment];
+      delete order.openSupplement;
+      order.totalAmount = amendment.totalAfter;
+      order.status = "DRAFT";
+      order.history.push({ status: "DRAFT", occurredAt: amendment.appliedAt });
+      order.lastModifiedAt = amendment.appliedAt;
+    },
+
     /** GET /orders/me/{orderId} */
     get(orderId: string): MockResult {
       const order = own(orderId);
-      return order
+      return order && customerVisible(order)
         ? ok(toDetail(order, { now: now(), claims: returnClaims(order.orderId) }))
         : notFound(orderId);
     },
@@ -1143,6 +1212,8 @@ function seedContractOrder(customerId: string): MockOrder {
         quantity: 60_000,
         unitPrice: 1150,
         lineTotal: 69_000_000,
+        productName: "Ly giấy 12oz",
+        designName: "Ly giấy 12oz logo xanh",
         reservationIds: [],
       },
     ],
@@ -1154,6 +1225,73 @@ function seedContractOrder(customerId: string): MockOrder {
     fromQuote: true,
     paymentTerm: "DEPOSIT",
     paidAmount: 0,
+    // UX round 3: Sales sent QT-20260905-9001-BS1 before it was signed, so the contract waits for it.
+    openSupplement: {
+      quoteId: MOCK_SUPPLEMENT_IDS.open,
+      quoteNumber: "QT-20260905-9001-BS1",
+      status: "SENT",
+      visibleToCustomer: true,
+    },
+    fees: [
+      {
+        kind: "PLATE_FEE",
+        sku: "LY-GIAY-DEMO-12OZ-XANH",
+        amount: 1_500_000,
+        taxRate: 8,
+        taxAmount: 120_000,
+      },
+    ],
+    history: [
+      { status: "DRAFT", occurredAt: new Date(placed).toISOString() },
+      { status: "PENDING_CONTRACT", occurredAt: new Date(placed + 2 * HOUR).toISOString() },
+    ],
+  };
+}
+
+/**
+ * An order amended by a supplementary quote already accepted (`MOCK_AMENDED_ORDER`): 40 → 60 cartons of
+ * the cup, its contract reopened for redrawing at revision 2 (mock-fixtures/contracts.ts).
+ */
+function seedAmendedOrder(customerId: string): MockOrder {
+  const placed = Date.UTC(2026, 9, 15, 3, 0);
+  const a = MOCK_AMENDED_ORDER;
+  return {
+    orderId: a.orderId,
+    orderNumber: a.orderNumber,
+    customerId,
+    status: "DRAFT",
+    totalAmount: a.totalAfter,
+    currency: "VND",
+    lines: [
+      {
+        lineId: uuid("1a2b3c4d", 9002),
+        sku: "LY-GIAY-DEMO-12OZ-XANH",
+        quantity: 60_000,
+        unitPrice: 1150,
+        lineTotal: 69_000_000,
+        productName: "Ly giấy 12oz",
+        designName: "Ly giấy 12oz logo xanh",
+        reservationIds: [],
+      },
+    ],
+    placedAt: new Date(placed).toISOString(),
+    createdBy: "sales",
+    lastModifiedAt: a.appliedAt,
+    lastModifiedBy: "sales",
+    shippingAddress: SHIPPING,
+    fromQuote: true,
+    paymentTerm: "DEPOSIT",
+    paidAmount: 0,
+    amendments: [
+      {
+        supplementQuoteId: MOCK_SUPPLEMENT_IDS.applied,
+        supplementNumber: a.supplementNumber,
+        appliedAt: a.appliedAt,
+        totalBefore: a.totalBefore,
+        totalAfter: a.totalAfter,
+        contractRevision: a.contractRevision,
+      },
+    ],
     history: [
       { status: "DRAFT", occurredAt: new Date(placed).toISOString() },
       { status: "PENDING_CONTRACT", occurredAt: new Date(placed + 2 * HOUR).toISOString() },
@@ -1169,7 +1307,12 @@ export function seedMockOrders(customerId: string, count = 24): MockOrder[] {
   const mine = Array.from({ length: count }, (_, n) =>
     seedOrder(n, customerId, STATUS_CYCLE[n % STATUS_CYCLE.length]!),
   );
-  return [...mine, seedContractOrder(customerId), seedOrder(count, "CUS-OTHER", "CONFIRMED")];
+  return [
+    ...mine,
+    seedContractOrder(customerId),
+    seedAmendedOrder(customerId),
+    seedOrder(count, "CUS-OTHER", "CONFIRMED"),
+  ];
 }
 
 /** Id of the n-th seeded order (its status is the n-th of the status cycle). */

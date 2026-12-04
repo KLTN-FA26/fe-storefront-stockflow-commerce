@@ -21,6 +21,9 @@ export const projectKeys = {
   detail: (id: string) => [...projectKeys.details(), id] as const,
   library: (id: string) => [...projectKeys.detail(id), "library"] as const,
   history: (id: string) => [...projectKeys.detail(id), "history"] as const,
+  quoteOptions: (id: string, address = "") =>
+    [...projectKeys.detail(id), "quote-options", address] as const,
+  quoteOptionsAll: (id: string) => [...projectKeys.detail(id), "quote-options"] as const,
   /** Its quote requests (A-7), newest first. */
   quoteRequests: (id: string) => [...projectKeys.detail(id), "quote-requests"] as const,
 };

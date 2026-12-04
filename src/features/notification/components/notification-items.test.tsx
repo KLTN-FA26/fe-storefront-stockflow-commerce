@@ -39,3 +39,28 @@ describe("NotificationItems — the severity badge (SF-UX-14)", () => {
     }
   });
 });
+
+describe("NotificationItems — the category tag (SalesDocumentNotificationListener)", () => {
+  it("names a quote and a contract notice, and tags no other category", () => {
+    render(
+      <NotificationItems
+        items={[
+          { ...item("INFO", "Báo giá QT-1 đang chờ Quý khách trả lời"), category: "QUOTE" },
+          {
+            ...item("INFO", "Hợp đồng HD-1 của đơn SO-1 đang chờ Quý khách ký"),
+            id: "c-0000-4000-8000-000000000002",
+            category: "SALES_CONTRACT",
+          },
+          { ...item("INFO", "Đơn đã giao"), id: "o-0000-4000-8000-000000000003" },
+        ]}
+        onSelect={vi.fn()}
+      />,
+    );
+    const quote = screen.getByRole("button", { name: /QT-1/ });
+    expect(within(quote).getByText("Báo giá")).toBeVisible();
+    const contract = screen.getByRole("button", { name: /HD-1/ });
+    expect(within(contract).getByText("Hợp đồng")).toBeVisible();
+    const order = screen.getByRole("button", { name: /Đơn đã giao/ });
+    expect(within(order).queryByText(/Báo giá|Hợp đồng|Mẫu in/)).toBeNull();
+  });
+});

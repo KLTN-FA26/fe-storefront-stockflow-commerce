@@ -313,7 +313,10 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
  * Nothing waits for it but design requests; if it fails, they answer 503 and the console says why.
  */
 export function setUpDesignMock(): Promise<DesignMockStore> {
-  const store = openDesignStorage().then((storage) => createDesignMockStore({ storage }));
+  // The app's mock seeds the demo's project the quotes name (UX round 3, K16).
+  const store = openDesignStorage().then((storage) =>
+    createDesignMockStore({ storage, seedProjects: true }),
+  );
   registerDesignMockRoutes(store);
   store.catch((error: unknown) => {
     console.error(

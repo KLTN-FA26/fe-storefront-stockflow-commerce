@@ -12,6 +12,7 @@ import type { AxiosRequestConfig } from "axios";
 
 import { registerMockRoute } from "./mock-adapter";
 import { registerDocumentMockRoutes } from "./mock-documents";
+import { downloadableMockLink } from "./mock-file-link";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
 import {
   createMockOrderBook,
@@ -27,6 +28,7 @@ import {
   seedMockReturns,
   type MockReturnBook,
 } from "./mock-fixtures/returns";
+import { onMockChatEvent, type MockChatEvent } from "./mock-fixtures/wf02";
 
 const respond = (result: MockResult) => ({ status: result.status, data: result.data, headers: {} });
 
@@ -54,6 +56,23 @@ const safeParse = (text: string): unknown => {
   }
 };
 
+let unsubscribe: (() => void) | undefined;
+
+/** A supplementary quote accepted on the quote mock amends its order here (BE SupplementApplication). */
+function amendOnSupplement(book: MockOrderBook) {
+  return (event: MockChatEvent) => {
+    if (event.type !== "SUPPLEMENT_APPLIED") return;
+    book.applySupplement(event.orderId, {
+      supplementQuoteId: event.supplementQuoteId,
+      supplementNumber: event.quoteNumber,
+      appliedAt: event.appliedAt,
+      totalBefore: event.totalBefore,
+      totalAfter: event.totalAfter,
+      contractRevision: event.contractRevision,
+    });
+  };
+}
+
 export function registerOrderMockRoutes(
   deps: MockOrderDeps = {},
   book: MockOrderBook = createMockOrderBook(
@@ -62,6 +81,8 @@ export function registerOrderMockRoutes(
     deps,
   ),
 ): void {
+  unsubscribe?.();
+  unsubscribe = onMockChatEvent(amendOnSupplement(book));
   registerMockRoute("GET", "/orders/credit-position/me", () => respond(book.creditPosition()));
   registerMockRoute("GET", "/orders/me", (config) => respond(book.page(queryParams(config))));
   registerMockRoute("GET", "/orders/me/:orderId", (config) =>
@@ -77,7 +98,11 @@ export function registerOrderMockRoutes(
     respond(book.myEInvoiceErrorNotices(pathParams(config).id ?? "")),
   );
   registerMockRoute("GET", "/einvoices/me/:id/files/:kind", (config) =>
-    respond(book.myEInvoiceFile(pathParams(config).id ?? "", pathParams(config).kind ?? "PDF")),
+    respond(
+      downloadableMockLink(
+        book.myEInvoiceFile(pathParams(config).id ?? "", pathParams(config).kind ?? "PDF"),
+      ),
+    ),
   );
   registerMockRoute("GET", "/refunds/me/orders/:orderId", (config) =>
     respond(book.myOrderRefund(pathParams(config).orderId ?? "")),

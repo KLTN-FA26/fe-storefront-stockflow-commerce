@@ -36,6 +36,7 @@ export {
   useUploadLibraryImage,
 } from "./library-mutations";
 export {
+  useAddDesignToChosenProject,
   useAddDesignToProject,
   useArchiveProject,
   useCreateProject,

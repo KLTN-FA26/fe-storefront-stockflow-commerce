@@ -87,6 +87,19 @@ describe("customer notification bell", () => {
     expect(await screen.findByText("Bạn chưa có thông báo nào.")).toBeVisible();
   });
 
+  it("offers no mark-all when nothing is unread (K15)", async () => {
+    resetNotificationMockStore();
+    seedNotificationMockStore("user-1", [{ ...alert, read: true }]);
+    signIn();
+    const user = userEvent.setup();
+    renderWithProviders(<NotificationBell />);
+    await user.click(await screen.findByRole("button", { name: "Thông báo" }));
+    expect(await screen.findByText("Sắp hết hàng")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Đánh dấu tất cả đã đọc" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("never navigates a customer to a back-office link, but still marks it read", async () => {
     resetNotificationMockStore();
     seedNotificationMockStore("user-1", [

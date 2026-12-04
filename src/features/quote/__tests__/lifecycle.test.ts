@@ -140,6 +140,14 @@ describe("CONVERTED hint", () => {
     // Its order is still a draft: Sales are drawing the contract up.
     expect(quoteListHint("CONVERTED", {})).toMatch(/Sale đang lập hợp đồng/);
     expect(quoteListHint("SENT")).toBe(QUOTE_STATUS_META.SENT.hint);
+    expect(
+      quoteListHint("CONVERTED", {
+        kind: "SUPPLEMENT",
+        convertedOrderNumber: "SO-20260910-900001",
+      }),
+    ).toBe(
+      "Đơn SO-20260910-900001 đã được sửa theo báo giá bổ sung này. Hợp đồng đang được soạn lại và sẽ gửi bạn ký lại.",
+    );
   });
 
   it("a list row follows the order's real status when the BE sends it (BE PR #497)", () => {

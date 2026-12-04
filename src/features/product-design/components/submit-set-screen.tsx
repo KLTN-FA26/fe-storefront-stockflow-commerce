@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { STORE_ROUTES } from "@/constants";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
@@ -15,6 +15,7 @@ import type { Design, DesignProject } from "../types";
 import { LauncherLoading, LauncherSignIn } from "./launcher-states";
 import { ProjectNotFound } from "./project-screen-states";
 import type { ExportRenderer } from "./studio/export-renderer";
+import { BatchQuoteForm } from "./batch-quote-form";
 import { SetPanel } from "./submit-set-panel";
 import { SetRows } from "./submit-set-rows";
 import {
@@ -134,6 +135,7 @@ function SubmitSetRun({
   const { replace } = useRouter();
   const { state, run } = useSubmitSet({ projectId: project.id, designs, fonts, newRenderer });
   const back = STORE_ROUTES.design.project(project.id);
+  const quoteForm = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (state.phase === "done") replace(back);
@@ -145,12 +147,29 @@ function SubmitSetRun({
       <SetSteps step={state.step} />
       <SetAnnouncer announcement={state.announcement} />
       <SetRows designs={designs} rows={state.rows} />
+      <BatchQuoteForm
+        projectId={project.id}
+        designs={designs}
+        formRef={quoteForm}
+        visible={
+          state.phase === "confirm" ||
+          (state.phase === "stalled" && state.canRetry && !state.roundUnknown)
+        }
+        error={state.error}
+        onReady={(input) => {
+          if (state.phase === "confirm") run.confirm(input);
+          else {
+            run.updateQuoteRequest(input);
+            run.retry();
+          }
+        }}
+      />
       <SetPanel
         state={state}
         count={designs.length}
         back={back}
-        onConfirm={run.confirm}
-        onRetry={run.retry}
+        onConfirm={() => quoteForm.current?.requestSubmit()}
+        onRetry={() => quoteForm.current?.requestSubmit()}
         onRecheck={run.recheck}
         onCancel={() => {
           run.stop(); // nothing more is sent: no round is opened

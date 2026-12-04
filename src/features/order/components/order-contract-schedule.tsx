@@ -18,6 +18,7 @@ import {
   installmentsOfNoBatch,
   unbatchedInstallmentText,
 } from "../contract-labels";
+import { orderLineName } from "../selectors";
 import type {
   ContractBatch,
   ContractInstallment,
@@ -158,7 +159,7 @@ export function ContractDeliverySchedule({
                   <li key={line.orderLineId} className="space-y-0.5">
                     <LineGoods
                       sku={line.sku ?? "—"}
-                      designName={line.designName}
+                      designName={orderLineName(line)}
                       previewUrl={line.previewUrl}
                       unitsPerCarton={line.unitsPerCarton}
                     />

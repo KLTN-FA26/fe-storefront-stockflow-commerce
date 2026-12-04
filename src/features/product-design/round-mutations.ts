@@ -116,7 +116,11 @@ export function useOpenReviewRound(projectId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: OpenReviewRoundInput) => openReviewRound(projectId, input),
-    onSuccess: (round) => reReadRound(client, round.project.openRound?.designIds ?? []),
+    onSuccess: (round) =>
+      Promise.all([
+        reReadRound(client, round.project.openRound?.designIds ?? []),
+        client.invalidateQueries({ queryKey: projectKeys.quoteRequests(projectId) }),
+      ]),
     // Each design's uploads moved its version (the BE saves the draft per artifact), so a design
     // read in the last minute still holds the one from before them: its studio would start stale.
     onError: (_error, input) =>

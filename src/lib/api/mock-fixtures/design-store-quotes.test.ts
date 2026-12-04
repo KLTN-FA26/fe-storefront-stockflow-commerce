@@ -103,7 +103,11 @@ describe("design mock quote requests", () => {
     const listed = settle(await store.projectQuoteRequests(id));
     expect(listed.data).toEqual([expect.objectContaining({ id: request.id, version: 0 })]);
     // The next write saves the state without the single design's requests.
-    settle(await store.addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 11 }] }));
+    settle(
+      await store.addProjectQuoteLines(id, {
+        lines: [{ designId: approved, cartons: 11, whenAlreadyAsked: "REPLACE" }],
+      }),
+    );
     const saved = await rows();
     expect(saved).not.toHaveProperty("quoteRequests");
     expect(saved.projectQuoteRequests[0]).toMatchObject({ version: 1 });

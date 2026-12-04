@@ -1,7 +1,11 @@
+import { PRINT_SAMPLE_LABELS as SAMPLE_LABELS } from "@/constants/print-samples";
 /**
  * Vietnamese labels and tones for the chat's statuses (kltn-docs 16 §5, plan B.0.1 and B.7). A
  * value the table does not know keeps a neutral label instead of showing the BE's enum name.
  */
+
+import { QUOTE_MERGE_LABELS } from "@/constants/quote-merge";
+import { QUOTE_REQUEST_LABELS } from "@/constants/quote-request";
 
 import { QUOTE_CARTONS_FIXED_MESSAGE } from "@/lib/domain/quote-acceptance";
 import {
@@ -94,8 +98,21 @@ const REQUEST_STATUS: Record<string, StatusMeta> = {
   OPEN: { label: "Đang chờ báo giá", tone: "info" },
   CLOSED: { label: "Đã đóng", tone: "muted" },
 };
-export const requestStatusMeta = (status: string | null | undefined) =>
-  meta(REQUEST_STATUS, status, "Đang chờ báo giá");
+/**
+ * Drawing a quote up closes the request on the BE, while the quote may still be Sales' draft: "Đã đóng" would read as
+ * Sales having dropped it, so a request answered by a quote says so. Only a request closed without one is "Đã đóng".
+ */
+const QUOTE_DRAWN_UP: StatusMeta = { label: "Đã lập báo giá", tone: "info" };
+export const requestStatusMeta = (status: string | null | undefined, quoteId?: string | null) =>
+  quoteId ? QUOTE_DRAWN_UP : meta(REQUEST_STATUS, status, "Đang chờ báo giá");
+
+/** A request that is a merge ask (flow audit §4): waiting for Sales, or merged into the quote. */
+const MERGE_STATUS: Record<string, StatusMeta> = {
+  PENDING: { label: QUOTE_MERGE_LABELS.statusWaiting, tone: "info" },
+  ABSORBED: { label: QUOTE_MERGE_LABELS.statusMerged, tone: "positive" },
+};
+export const mergeRequestStatusMeta = (mergeState: string | null | undefined): StatusMeta | null =>
+  (mergeState && MERGE_STATUS[mergeState]) || null;
 
 /** Quote, contract and installment statuses and milestones: the shared map the pages read too. */
 export const quoteStatusMeta = (status: string) => meta(QUOTE_STATUS, status, "Báo giá");
@@ -121,6 +138,7 @@ export const shipmentStatusMeta = (status: string) =>
 
 /** SAMPLE_APPROVAL card: the round of print samples waiting for the customer's answer. */
 const SAMPLE_STATUS: Record<string, StatusMeta> = {
+  NEEDS_MEDIA: { label: SAMPLE_LABELS.status.NEEDS_MEDIA, tone: "info" },
   WAITING: { label: "Chờ bạn duyệt", tone: "warning" },
   APPROVED: { label: "Đã duyệt", tone: "positive" },
   REPRINT_REQUESTED: { label: "Đã yêu cầu in lại", tone: "info" },
@@ -149,4 +167,5 @@ export const CHAT_MESSAGE_BY_CODE: Record<string, string> = {
     "Bạn đang có đủ số cuộc trò chuyện chưa xong. Hãy tiếp tục một trong số đó.",
   // VC-16: as on the quote page.
   QUOTE_ACCEPTANCE_CARTONS_FIXED: QUOTE_CARTONS_FIXED_MESSAGE,
+  QUOTE_BEING_REVISED: QUOTE_REQUEST_LABELS.beingRevised,
 };

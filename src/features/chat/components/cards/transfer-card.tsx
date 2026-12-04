@@ -68,6 +68,7 @@ export function TransferCard({
       }
     >
       <Facts>
+        {payload.projectName ? <Fact label="Dự án">{payload.projectName}</Fact> : null}
         {payload.contractNumber ? (
           <Fact label="Hợp đồng" numeric>
             <span className="font-mono">{payload.contractNumber}</span>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { createMockOrderBook, foreignMockOrderId, seedMockOrders, type MockOrder } from "./orders";
+import { createMockOrderBook, foreignMockOrderId, seedMockOrders } from "./orders";
+
+import type { MockOrder } from "./orders";
 
 const CUSTOMER = "CUS-TEST";
 const book = () => createMockOrderBook(CUSTOMER, seedMockOrders(CUSTOMER));
@@ -8,7 +10,13 @@ const dataOf = (result: { data: unknown }) => (result.data as { data: unknown })
 // The page body as the BE sends it; that it satisfies the FE zod schemas is checked from the
 // feature side (features/order/__tests__/mock-contract.test.ts) — lib must not import features.
 interface MockPage {
-  items: Array<{ orderId: string; placedAt: string; statusGroup: string; lineCount: number }>;
+  items: Array<{
+    orderId: string;
+    placedAt: string;
+    status: string;
+    statusGroup: string;
+    lineCount: number;
+  }>;
   page: number;
   size: number;
   totalElements: number;
@@ -30,14 +38,30 @@ describe("mock order book mirrors the BE order rules", () => {
 
   it("pages zero-based like PageResponse, newest change first", () => {
     const first = pageOf(book().page({ page: 0, size: 10 }));
-    expect(first).toMatchObject({ page: 0, size: 10, totalElements: 25, totalPages: 3 });
+    const visibleCount = seedMockOrders(CUSTOMER).filter(
+      (o) =>
+        o.customerId === CUSTOMER &&
+        (o.status !== "DRAFT" || o.history.some((step) => step.status === "PENDING_CONTRACT")),
+    ).length;
+    expect(first).toMatchObject({ page: 0, size: 10, totalElements: visibleCount, totalPages: 3 });
     expect(first).toMatchObject({ hasNext: true, hasPrevious: false });
     const stamps = first.items.map((o) => o.placedAt);
     expect(stamps).toEqual([...stamps].sort().reverse());
 
     const last = pageOf(book().page({ page: "2", size: "10" }));
-    expect(last.items).toHaveLength(5);
+    expect(last.items).toHaveLength(visibleCount - 20);
     expect(last).toMatchObject({ hasNext: false, hasPrevious: true });
+  });
+
+  it("filters by the repeated `status` param like BE myOrders, every status when it is left out", () => {
+    const one = pageOf(book().page({ size: 200, status: "PENDING_PAYMENT" }));
+    expect(one.totalElements).toBeGreaterThan(0);
+    const some = pageOf(book().page({ size: 200, status: ["PENDING_PAYMENT", "ON_HOLD"] }));
+    expect(some.totalElements).toBeGreaterThan(one.totalElements);
+    const all = pageOf(book().page({ size: 200 }));
+    expect(all.totalElements).toBeGreaterThan(some.totalElements);
+    const statuses = new Set(some.items.map((o) => o.status));
+    expect([...statuses].sort()).toEqual(["ON_HOLD", "PENDING_PAYMENT"]);
   });
 
   it("answers 400 UNSUPPORTED_PARAMETER for page < 0 or size < 1", () => {

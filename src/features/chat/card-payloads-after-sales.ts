@@ -58,6 +58,8 @@ export const returnRequestCardPayloadSchema = z.object({
 /** D11.3 DELIVERY_FAILURE: OPEN → REDELIVERY → REDELIVERED, or CANCELLED (17 §4.15). No internal note, no cartons. */
 export const deliveryFailureCardPayloadSchema = z.object({
   caseId: id,
+  awaitingReceipt: z.boolean().nullish(),
+  dueAt: text,
   orderId: id,
   orderNumber: text,
   shipmentCode: text,

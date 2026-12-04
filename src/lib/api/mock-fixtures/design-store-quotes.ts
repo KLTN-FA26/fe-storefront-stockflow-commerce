@@ -1,3 +1,20 @@
+import { vnDateOf } from "@/features/product-design/quote-request-rules";
+
+import { quoteShippingAddresses } from "./customer-addresses";
+import { invalidQuoteAddress, readQuoteAddress, resolveMockAsked } from "./design-quote-options";
+import { asRecord, fail, ok, projectNotFound, stableGuid } from "./design-rows";
+import { createMockDeals, planMockMerge, readMergeDestination } from "./design-store-merge";
+import { emitMockChatEvent } from "./wf02";
+
+import type {
+  DesignRow,
+  FieldError,
+  MockResult,
+  ProjectQuoteRequestRow,
+  ProjectRow,
+} from "./design-rows";
+import type { StoreContext } from "./design-store-context";
+
 /**
  * A project's quote requests, the BE's way (docs 12 §4.8, §4.11; BE PR #560 — only a project asks a
  * quote: `POST/GET /designs/{id}/quote-requests` are gone, so the mock has no route for them and
@@ -20,23 +37,6 @@
  * After every ask that changed something the chat mock is told (`emitMockChatEvent`), with the card
  * payload of plan §B.7.2, as the BE posts its card after commit.
  */
-
-import { vnDateOf } from "@/features/product-design/quote-request-rules";
-
-import {
-  asRecord,
-  fail,
-  ok,
-  projectNotFound,
-  stableGuid,
-  type DesignRow,
-  type FieldError,
-  type MockResult,
-  type ProjectQuoteRequestRow,
-  type ProjectRow,
-} from "./design-rows";
-import type { StoreContext } from "./design-store-context";
-import { emitMockChatEvent } from "./wf02";
 
 /** BE `QuoteRequestRules.MAX_CARTONS`. */
 const MAX_CARTONS = 1_000_000;
@@ -94,6 +94,7 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
         customerSku: customerSkuOf(design),
         returnReason: design?.status === "DRAFT" ? (design.lastReturn?.reason ?? null) : null,
         cartons: line.cartons,
+        alreadyOn: [],
       };
     });
   return {
@@ -102,6 +103,15 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
     projectName: project.name,
     customerId: MOCK_CUSTOMER.id,
     customerName: MOCK_CUSTOMER.name,
+    deliveryAddressId: row.deliveryAddressId ?? null,
+    deliveryAddressLabel: quoteShippingAddresses().find(
+      (a) => a.addressId === row.deliveryAddressId,
+    )?.line1
+      ? (() => {
+          const a = quoteShippingAddresses().find((a) => a.addressId === row.deliveryAddressId);
+          return a ? [a.line1, a.wardName, a.provinceName].join(", ") : null;
+        })()
+      : null,
     desiredDeliveryDate: row.desiredDeliveryDate,
     requestedBy: MOCK_CUSTOMER.userId,
     requestedAt: row.requestedAt,
@@ -113,6 +123,7 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
     closedBy: row.closedBy,
     closedOutcome: row.closedOutcome,
     lines,
+    merge: row.merge ?? null,
   };
 }
 
@@ -134,6 +145,24 @@ function tellProjectAsked(
         projectId: view.projectId,
         projectName: view.projectName,
         status: view.status,
+        merge: row.merge
+          ? {
+              state: row.merge.state,
+              quoteNumber: row.merge.quoteNumber,
+              intoQuoteNumber: null,
+              declineReason: row.merge.declineReason,
+            }
+          : null,
+        outcome:
+          row.merge?.state === "ABSORBED"
+            ? "MERGED"
+            : row.status === "CLOSED"
+              ? row.closedOutcome === "CLOSED_BY_STAFF"
+                ? "CLOSED_BY_STAFF"
+                : "CLOSED"
+              : null,
+        deliveryAddressId: view.deliveryAddressId,
+        deliveryAddressLabel: view.deliveryAddressLabel,
         desiredDeliveryDate: view.desiredDeliveryDate,
         requestedAt: view.requestedAt,
         lines: view.lines.map(({ customerSku, returnReason: _reason, ...line }) =>
@@ -147,7 +176,11 @@ function tellProjectAsked(
   }
 }
 
-type LineAsk = { designId: string; cartons: number };
+type LineAsk = {
+  designId: string;
+  cartons: number;
+  whenAlreadyAsked?: "REPLACE" | "ADD" | "SEPARATE";
+};
 
 /** The bean validation of a request's `lines` (`min` 1 for an add, 0 for an edit), each design once. */
 function readLines(value: unknown, min: 0 | 1): { lines: LineAsk[] } | { refused: MockResult } {
@@ -161,7 +194,14 @@ function readLines(value: unknown, min: 0 | 1): { lines: LineAsk[] } | { refused
   const errors: FieldError[] = [];
   const lines: LineAsk[] = [];
   for (const [index, raw] of value.entries()) {
-    const { designId, cartons } = asRecord(raw);
+    const { designId, cartons, whenAlreadyAsked } = asRecord(raw);
+    if (
+      whenAlreadyAsked != null &&
+      whenAlreadyAsked !== "REPLACE" &&
+      whenAlreadyAsked !== "ADD" &&
+      whenAlreadyAsked !== "SEPARATE"
+    )
+      return { refused: malformed() };
     const wrong = cartonsError(cartons, `lines[${index}].cartons`);
     if (wrong === "malformed") return { refused: malformed() };
     if (wrong) errors.push(wrong);
@@ -172,7 +212,11 @@ function readLines(value: unknown, min: 0 | 1): { lines: LineAsk[] } | { refused
         code: "NotNull",
       });
     }
-    lines.push({ designId: String(designId), cartons: Number(cartons) });
+    lines.push({
+      designId: String(designId),
+      cartons: Number(cartons),
+      ...(whenAlreadyAsked ? { whenAlreadyAsked } : {}),
+    });
   }
   if (errors.length) return { refused: invalidFields(errors) };
   if (new Set(lines.map((line) => line.designId)).size !== lines.length) {
@@ -217,6 +261,7 @@ function checkDesigns(
   project: ProjectRow,
   lines: readonly LineAsk[],
   kept: readonly LineAsk[],
+  batchIds: readonly string[] = [],
 ): { designs: DesignRow[] } | { refused: MockResult } {
   const designs: DesignRow[] = [];
   for (const line of lines) {
@@ -226,7 +271,9 @@ function checkDesigns(
     }
     designs.push(design);
   }
-  const drafts = designs.filter((design) => !mayBeAsked(design)).map((design) => design.id);
+  const drafts = designs
+    .filter((design) => !mayBeAsked(design) && !batchIds.includes(design.id))
+    .map((design) => design.id);
   if (drafts.length) {
     return {
       refused: fail(
@@ -277,14 +324,28 @@ export function dropFromOpenQuote(ctx: StoreContext, designId: string): void {
 
 export function createQuoteOps(ctx: StoreContext) {
   const today = () => vnDateOf(ctx.now());
-  const openOf = (projectId: string) =>
-    ctx.state().projectQuoteRequests.find((r) => r.projectId === projectId && r.status === "OPEN");
+  const deals = createMockDeals(ctx);
+  const openOf = (projectId: string, addressId: string | null) =>
+    ctx
+      .state()
+      .projectQuoteRequests.find(
+        (r) =>
+          r.projectId === projectId &&
+          r.status === "OPEN" &&
+          r.merge?.state !== "PENDING" &&
+          (r.deliveryAddressId ?? null) === addressId,
+      );
 
   /** Opens a request (version 0) on the project. */
-  function opened(projectId: string, date: string | null): ProjectQuoteRequestRow {
+  function opened(
+    projectId: string,
+    date: string | null,
+    deliveryAddressId: string | null,
+  ): ProjectQuoteRequestRow {
     const request: ProjectQuoteRequestRow = {
       id: ctx.newId(),
       projectId,
+      deliveryAddressId,
       desiredDeliveryDate: date,
       status: "OPEN",
       version: 0,
@@ -329,7 +390,11 @@ export function createQuoteOps(ctx: StoreContext) {
 
   return {
     /** POST /design-projects/{id}/quote-request-lines: adds to the open request, or opens one. */
-    async addLines(id: string, body: unknown): Promise<MockResult> {
+    async addLines(
+      id: string,
+      body: unknown,
+      batchIds: readonly string[] = [],
+    ): Promise<MockResult> {
       const raw = asRecord(body);
       const read = readLines(raw.lines, 1);
       if ("refused" in read) return read.refused;
@@ -337,14 +402,41 @@ export function createQuoteOps(ctx: StoreContext) {
       if ("refused" in when) return when.refused;
       const project = ctx.findProject(id);
       if (!project) return projectNotFound();
-      const open = openOf(id);
-      const checked = checkDesigns(ctx, project, read.lines, open?.lines ?? []);
+      const address = readQuoteAddress(raw);
+      if ("refused" in address) return address.refused;
+      const destination = asRecord(raw.destination);
+      if (destination.kind === "MERGE") {
+        // Flow audit §4.3, BE askMerge (`design-store-merge.ts`).
+        const target = readMergeDestination(destination);
+        if ("refused" in target) return target.refused;
+        const plan = planMockMerge(ctx, deals, project, read.lines, address.id, target, when.date);
+        if ("refused" in plan) return plan.refused;
+        if ("unchanged" in plan) return ok(projectView(ctx, plan.unchanged, project), 200);
+        deals.askedToChange(target.quoteId);
+        const request = plan.waiting ?? opened(id, when.date, address.id);
+        request.merge ??= { quoteId: target.quoteId, quoteNumber: null, state: "PENDING" };
+        request.lines = plan.lines;
+        // BE askMerge: a date left out keeps the waiting ask's.
+        if (plan.waiting && when.date !== null) request.desiredDeliveryDate = when.date;
+        request.version += plan.waiting ? 1 : 0;
+        return asked(project, request, plan.designs, read.lines, !plan.waiting);
+      }
+      const open =
+        typeof raw.requestId === "string"
+          ? ctx
+              .state()
+              .projectQuoteRequests.find((r) => r.id === raw.requestId && r.projectId === id)
+          : openOf(id, address.id);
+      const checked = checkDesigns(ctx, project, read.lines, open?.lines ?? [], batchIds);
       if ("refused" in checked) return checked.refused;
 
+      const resolution = resolveMockAsked(open, read.lines);
+      if ("refused" in resolution) return resolution.refused;
+      const resolved = resolution.lines;
       if (open) {
         const merged = [
-          ...open.lines.map((line) => read.lines.find((n) => n.designId === line.designId) ?? line),
-          ...read.lines.filter((line) => !open.lines.some((had) => had.designId === line.designId)),
+          ...open.lines.map((line) => resolved.find((n) => n.designId === line.designId) ?? line),
+          ...resolved.filter((line) => !open.lines.some((had) => had.designId === line.designId)),
         ];
         const date = raw.desiredDeliveryDate === undefined ? open.desiredDeliveryDate : when.date;
         // Asked again exactly: the request as it is, written by nobody and told to nobody.
@@ -356,7 +448,7 @@ export function createQuoteOps(ctx: StoreContext) {
         open.version += 1;
         return asked(project, open, checked.designs, read.lines, false);
       }
-      const request = opened(id, when.date);
+      const request = opened(id, when.date, address.id);
       request.lines = read.lines;
       return asked(project, request, checked.designs, read.lines, true);
     },
@@ -389,12 +481,21 @@ export function createQuoteOps(ctx: StoreContext) {
       const project = ctx.findProject(id);
       if (!project) return projectNotFound();
 
-      const open = openOf(id);
+      const address = readQuoteAddress(raw);
+      if ("refused" in address) return address.refused;
+      const open =
+        typeof raw.requestId === "string"
+          ? ctx
+              .state()
+              .projectQuoteRequests.find((r) => r.id === raw.requestId && r.projectId === id)
+          : openOf(id, address.id);
       if (typeof requestId === "string" && requestId) {
         const named = ctx
           .state()
           .projectQuoteRequests.find((r) => r.id === requestId && r.projectId === id);
         if (!named) return fail(404, "NOT_FOUND", "Quote request not found");
+        if (raw.deliveryAddressId != null && raw.deliveryAddressId !== named.deliveryAddressId)
+          return invalidQuoteAddress();
         if (named.status !== "OPEN" && named.closedOutcome === "QUOTED") {
           return fail(
             409,
@@ -431,7 +532,7 @@ export function createQuoteOps(ctx: StoreContext) {
         }
         return asked(project, open, checked.designs, read.lines, false);
       }
-      const request = opened(id, when.date);
+      const request = opened(id, when.date, address.id);
       request.lines = read.lines;
       return asked(project, request, checked.designs, read.lines, true);
     },
@@ -454,6 +555,71 @@ export function createQuoteOps(ctx: StoreContext) {
       await ctx.persist();
       const project = ctx.findProject(request.projectId);
       return project ? ok(projectView(ctx, request, project)) : projectNotFound();
+    },
+
+    async options(id: string, deliveryAddressId?: string): Promise<MockResult> {
+      const project = ctx.findProject(id);
+      if (!project) return projectNotFound();
+      const address = readQuoteAddress({ deliveryAddressId });
+      if ("refused" in address) return address.refused;
+      const selected = quoteShippingAddresses().find((a) => a.addressId === address.id);
+      const open = openOf(id, address.id);
+      return ok({
+        project: { id: project.id, name: project.name, status: project.status },
+        deliveryAddress: {
+          id: address.id,
+          label: selected
+            ? [selected.line1, selected.wardName, selected.provinceName].join(", ")
+            : null,
+        },
+        openRequest: open ? projectView(ctx, open, project) : null,
+        deals: deals.of(project, address.id),
+        designs: ctx
+          .state()
+          .designs.filter((d) => d.projectId === id && d.status === "APPROVED")
+          .map((d) => ({
+            designId: d.id,
+            name: d.name,
+            customerSku: customerSkuOf(d),
+            status: d.status,
+            // BE options: ordinary requests and pending merge asks both hold their designs.
+            alreadyOn: ctx
+              .state()
+              .projectQuoteRequests.filter((r) => r.projectId === id && r.status === "OPEN")
+              .flatMap((r) =>
+                r.lines
+                  .filter((l) => l.designId === d.id)
+                  .map((l) => ({
+                    where: r.merge?.state === "PENDING" ? "MERGE_ASK" : "REQUEST",
+                    requestId: r.id,
+                    ...(r.merge?.state === "PENDING" ? { quoteId: r.merge.quoteId } : {}),
+                    cartons: l.cartons,
+                  })),
+              ),
+          })),
+      });
+    },
+
+    /** POST /design-project-quote-requests/{id}/merge-withdrawal `{mode}` (flow audit §4.5). */
+    async withdrawMerge(requestId: string, body: unknown): Promise<MockResult> {
+      const request = ctx.state().projectQuoteRequests.find((r) => r.id === requestId);
+      const project = request ? ctx.findProject(request.projectId) : undefined;
+      if (!request || !project) return fail(404, "NOT_FOUND", "Quote request not found");
+      if (request.merge?.state !== "PENDING" || request.status !== "OPEN")
+        return fail(409, "QUOTE_MERGE_ASK_NOT_PENDING", "Yêu cầu gộp này không còn chờ xử lý.");
+      const separate = asRecord(body).mode === "SEPARATE";
+      if (separate && openOf(request.projectId, request.deliveryAddressId ?? null))
+        return fail(409, "QUOTE_REQUEST_DESIGN_ALREADY_ASKED", "Địa chỉ đã có yêu cầu mở.", {
+          details: { reason: "SAME_ADDRESS_HAS_ONE_REQUEST" },
+        });
+      request.merge = { ...request.merge, state: "WITHDRAWN" };
+      if (!separate) {
+        request.status = "CLOSED";
+        request.closedAt = ctx.stamp();
+      }
+      request.version += 1;
+      await ctx.persist();
+      return ok(projectView(ctx, request, project));
     },
 
     /** GET /design-projects/{id}/quote-requests: newest first, a closed project's too. */

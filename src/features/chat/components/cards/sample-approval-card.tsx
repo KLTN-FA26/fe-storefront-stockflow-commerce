@@ -1,24 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import type { z } from "zod";
+import { useState } from "react";
 
+import {
+  PRINT_SAMPLE_CONFIG,
+  PRINT_SAMPLE_ROUND_STATUS,
+  PRINT_SAMPLE_LABELS as L,
+} from "@/constants/print-samples";
 import { formatDate, formatDateTime } from "@/lib/format/date";
+import { generalMediaOf, skuTitle, useRefreshPrintSamples } from "@/lib/print-samples";
 
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { SampleMediaStrip } from "@/components/storefront/print-sample-media/sample-media-strip";
 
 import type { SampleCardPayload } from "../../card-payloads";
 import { closedCardMeta, sampleStatusMeta } from "../../labels";
-import { QUOTE_FEEDBACK_MAX, requestReprintInputSchema } from "../../schemas";
 import { sampleCardTitle } from "../../thread-facts";
 import type { ChatCard } from "../../types";
-import { CardDialog } from "./card-dialog";
 import { CardFrame, Fact, Facts } from "./card-frame";
+import { SampleCardDialogs, type SampleCardTarget } from "./sample-card-dialogs";
+import { SampleCardFooter } from "./sample-card-footer";
+import { SampleCardSkuRow } from "./sample-card-sku-row";
 import { useCardActionState } from "./use-card-action";
 
 interface SampleApprovalCardProps {
@@ -30,13 +31,7 @@ interface SampleApprovalCardProps {
   canAct: boolean;
 }
 
-type ReprintForm = z.infer<typeof requestReprintInputSchema>;
-
-/**
- * SAMPLE_APPROVAL card (plan B.7.9): APPROVE, or REQUEST_REPRINT with a note, while WAITING. Approving releases mass
- * printing, which cannot be undone, so it is confirmed first (SF-UX-25); the card is named after the goods, not the
- * internal production order.
- */
+/** Per-SKU answers with media; legacy cards keep whole-round answers. Links open the large photos. */
 export function SampleApprovalCard({
   conversationId,
   messageId,
@@ -44,130 +39,109 @@ export function SampleApprovalCard({
   payload,
   canAct,
 }: SampleApprovalCardProps) {
-  const [reprintOpen, setReprintOpen] = useState(false);
-  const [approveOpen, setApproveOpen] = useState(false);
+  const [target, setTarget] = useState<SampleCardTarget | null>(null);
   const { title, named } = sampleCardTitle(payload);
-  const round = payload.roundNo ? ` lần ${payload.roundNo}` : "";
   const action = useCardActionState(conversationId, messageId);
-  const canApprove = canAct && card.customerActions.includes("APPROVE");
-  const canReprint = canAct && card.customerActions.includes("REQUEST_REPRINT");
-  const { register, handleSubmit, reset, formState } = useForm<ReprintForm>({
-    resolver: zodResolver(requestReprintInputSchema),
-    defaultValues: { note: "" },
-  });
-  useEffect(() => {
-    if (reprintOpen) reset({ note: "" });
-  }, [reprintOpen, reset]);
-  const noteError = formState.errors.note?.message;
-  const noteId = `reprint-note-${messageId}`;
+  const refresh = useRefreshPrintSamples();
+  const answerable = canAct && payload.status !== PRINT_SAMPLE_ROUND_STATUS.NEEDS_MEDIA;
+  const canApprove = answerable && card.customerActions.includes("APPROVE");
+  const canReprint = answerable && card.customerActions.includes("REQUEST_REPRINT");
+  const perSku = payload.skus.filter((sku) => sku.productionOrderLineId);
+  const general = generalMediaOf(payload.media, perSku);
+  const wholeRound = perSku.length === 0;
+  const done = () => {
+    setTarget(null);
+    void refresh();
+  };
+  const ask = (kind: SampleCardTarget["kind"], line: string | null, name: string) =>
+    setTarget({ kind, line, name });
+  const roundName = L.card.wholeRound(payload.roundNo);
 
   return (
     <CardFrame
-      eyebrow="Duyệt mẫu in"
+      eyebrow={L.card.eyebrow}
       title={title}
       titleMono={!named}
       status={closedCardMeta(card.state) ?? sampleStatusMeta(payload.status)}
       footer={
-        canApprove || canReprint ? (
-          <>
-            {canApprove ? (
-              <Button
-                type="button"
-                disabled={action.pending}
-                className="min-h-11 rounded-[var(--r-md)] px-4"
-                onClick={() => setApproveOpen(true)}
-              >
-                {action.pending ? "Đang gửi..." : "Duyệt mẫu"}
-              </Button>
-            ) : null}
-            {canReprint ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={action.pending}
-                className="min-h-11 rounded-[var(--r-md)] px-4"
-                onClick={() => setReprintOpen(true)}
-              >
-                In lại mẫu
-              </Button>
-            ) : null}
-          </>
-        ) : undefined
+        <SampleCardFooter
+          roundId={payload.roundId}
+          canApprove={wholeRound && canApprove}
+          canReprint={wholeRound && canReprint}
+          pending={action.pending}
+          onApprove={() => ask("approve", null, roundName)}
+          onReprint={() => ask("reprint", null, roundName)}
+        />
       }
     >
       <Facts>
         {payload.physicalSampleSentOn ? (
-          <Fact label="Mẫu thật gửi ngày" numeric>
+          <Fact label={L.physicalSampleSentOn} numeric>
             {formatDate(payload.physicalSampleSentOn)}
           </Fact>
         ) : null}
-        {payload.media.length > 0 ? (
-          <Fact label="Ảnh, video mẫu" numeric>
-            {payload.media.length}
-          </Fact>
-        ) : null}
         {payload.answeredAt ? (
-          <Fact label="Bạn trả lời lúc" numeric>
+          <Fact label={L.answeredAt} numeric>
             {formatDateTime(payload.answeredAt)}
           </Fact>
         ) : null}
       </Facts>
-      {canApprove ? (
-        <p className="text-ink-secondary">
-          Duyệt mẫu để Sale cho sản xuất, hoặc yêu cầu in lại kèm ghi chú.
-        </p>
+      {perSku.length > 0 ? (
+        <ul className="space-y-3">
+          {perSku.map((sku) => {
+            const line = sku.productionOrderLineId ?? null;
+            return (
+              <SampleCardSkuRow
+                key={line}
+                roundId={payload.roundId}
+                sku={sku}
+                canApprove={canApprove}
+                canReprint={canReprint}
+                pending={action.pending}
+                onApprove={() => ask("approve", line, skuTitle(sku))}
+                onReprint={() => ask("reprint", line, skuTitle(sku))}
+              />
+            );
+          })}
+        </ul>
       ) : null}
-      {action.error && !reprintOpen ? (
+      {general.length > 0 ? (
+        <div className="space-y-1.5">
+          <p className="text-ink-secondary text-xs font-medium">{L.generalMedia}</p>
+          <SampleMediaStrip
+            roundId={payload.roundId}
+            title={L.generalMedia}
+            media={general}
+            max={PRINT_SAMPLE_CONFIG.cardThumbs}
+            size="sm"
+          />
+        </div>
+      ) : null}
+      {canApprove ? <p className="text-ink-secondary">{L.card.hint}</p> : null}
+      {action.error && target?.kind !== "reprint" ? (
         <p role="alert" className="text-danger">
           {action.error}
         </p>
       ) : null}
-      <ConfirmDialog
-        open={approveOpen}
-        onOpenChange={setApproveOpen}
-        title={`Duyệt mẫu${round}?`}
-        description="Sau khi duyệt sẽ in hàng loạt theo mẫu này, không đổi thiết kế được."
-        confirmLabel="Duyệt mẫu"
-        cancelLabel="Xem lại"
-        variant="default"
-        onConfirm={() => action.submit({ action: "APPROVE" })}
-      />
-      <CardDialog
-        open={reprintOpen}
-        onOpenChange={(open) => {
-          setReprintOpen(open);
-          if (!open) action.clear();
+      <SampleCardDialogs
+        messageId={messageId}
+        target={target}
+        onClose={() => {
+          setTarget(null);
+          action.clear();
         }}
-        title="Yêu cầu in lại mẫu"
-        description="Sale sẽ in lại mẫu theo ghi chú của bạn và gửi lại trong cuộc trò chuyện này."
-        confirm="Gửi yêu cầu in lại"
         pending={action.pending}
         error={action.error}
-        onSubmit={handleSubmit((values) =>
-          action.submit({ action: "REQUEST_REPRINT", note: values.note }, () =>
-            setReprintOpen(false),
-          ),
-        )}
-      >
-        <div className="space-y-1.5">
-          <Label htmlFor={noteId} className="text-sm font-medium">
-            Điểm cần in lại (bắt buộc)
-          </Label>
-          <Textarea
-            id={noteId}
-            rows={4}
-            maxLength={QUOTE_FEEDBACK_MAX}
-            aria-invalid={noteError ? true : undefined}
-            aria-describedby={noteError ? `${noteId}-error` : undefined}
-            {...register("note")}
-          />
-          {noteError ? (
-            <p id={`${noteId}-error`} role="alert" className="text-danger text-sm">
-              {noteError}
-            </p>
-          ) : null}
-        </div>
-      </CardDialog>
+        onApprove={(line) =>
+          action.submit({ action: "APPROVE", productionOrderLineId: line ?? undefined }, done)
+        }
+        onReprint={(line, note) =>
+          action.submit(
+            { action: "REQUEST_REPRINT", note, productionOrderLineId: line ?? undefined },
+            done,
+          )
+        }
+      />
     </CardFrame>
   );
 }

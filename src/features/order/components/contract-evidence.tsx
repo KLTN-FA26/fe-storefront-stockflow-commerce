@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { FLOW_TEXT } from "@/constants/order-contract-signing-rules-text";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format/date";
 import type { Contract } from "../contract-schemas";
-import { formatVerificationCode } from "../contract-signing-rules";
+import { formatVerificationCode, revisionEndText } from "../contract-signing-rules";
 import type { Signature } from "../contract-signing-schemas";
 import { useContractRevisions } from "../contract-signing-queries";
 import { getRevisionDocument, getSignaturePage } from "../contract-signing-api";
@@ -132,6 +133,9 @@ export function ContractEvidence({ contract }: { contract: Contract }) {
     </div>
   );
 }
+function RevisionEnd({ text }: { text: string | null }) {
+  return text ? <p className="text-ink-secondary break-words whitespace-pre-wrap">{text}</p> : null;
+}
 export function ContractRevisions({ contract }: { contract: Contract }) {
   const query = useContractRevisions(contract.orderId, (contract.revision ?? 1) > 1);
   if ((contract.revision ?? 1) <= 1 || query.data === null) return null;
@@ -160,14 +164,12 @@ export function ContractRevisions({ contract }: { contract: Contract }) {
               Phiên bản {revision.revision ?? "—"}
               {revision.sentAt && ` · ${formatDateTime(revision.sentAt)}`}
             </p>
-            {revision.changeRequestReason && (
-              <p className="text-ink-secondary break-words whitespace-pre-wrap">
-                Lý do yêu cầu chỉnh sửa: {revision.changeRequestReason}
-              </p>
-            )}
+            <RevisionEnd text={revisionEndText(revision)} />
             {revision.changeRequestedAt && (
               <p className="text-ink-secondary">
-                Yêu cầu lúc {formatDateTime(revision.changeRequestedAt)}
+                {revision.changeCause === "SUPPLEMENT"
+                  ? FLOW_TEXT.revisionAmendedAt(formatDateTime(revision.changeRequestedAt))
+                  : FLOW_TEXT.revisionRequestedAt(formatDateTime(revision.changeRequestedAt))}
               </p>
             )}
             {revision.documentAvailable && revision.revision && (

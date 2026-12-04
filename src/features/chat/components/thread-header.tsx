@@ -38,7 +38,8 @@ function waitingLine(conversation: ChatConversation): string | null {
  */
 export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeaderProps) {
   const status = conversationStatusOf(conversation);
-  const online = conversation.agentOnline === true;
+  // UX round 3 K11: never "online" beside "outside business hours"; the hours say what to expect.
+  const online = conversation.agentOnline === true && conversation.withinBusinessHours !== false;
   const contexts = shownContexts(conversation.contexts);
   const ended = isEnded(conversation.status);
   const expectation = !ended && responseExpectationText(conversation) !== null;

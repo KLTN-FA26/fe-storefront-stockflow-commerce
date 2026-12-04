@@ -1,7 +1,6 @@
-import { ChatThreadScreen } from "@/features/chat";
+import { ChatWorkspace } from "@/components/storefront/chat-workspace";
 
 export default async function ChatThreadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  // Keyed by id: C9 may continue the conversation in a new one, whose page starts fresh.
-  return <ChatThreadScreen key={id} conversationId={id} />;
+  return <ChatWorkspace key={id} conversationId={id} />;
 }

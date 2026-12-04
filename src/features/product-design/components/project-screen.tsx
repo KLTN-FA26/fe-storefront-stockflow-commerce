@@ -19,8 +19,9 @@ type ProjectScreenProps = {
   catalogue: DesignableCatalogue;
   /** The text fonts of the 3D view: the page hands them over, loaded only when "Xem 3D" is used. */
   loadFonts: () => Promise<FontRegistry>;
+  /** Open the project's quote request at once (`?ask=quote`, "Xin báo giá" on a design, K3). */
+  askQuote?: boolean;
 };
-
 
 /**
  * `/design/projects/[id]` (spec 2026-11-12 §5): signed-in customers only, like the other design
@@ -41,7 +42,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
   );
 }
 
-function SignedInProject({ projectId, catalogue, loadFonts }: ProjectScreenProps) {
+function SignedInProject({ projectId, catalogue, loadFonts, askQuote }: ProjectScreenProps) {
   const project = useProject(projectId);
   const designs = useProjectDesigns(projectId);
   const body = (() => {
@@ -54,6 +55,7 @@ function SignedInProject({ projectId, catalogue, loadFonts }: ProjectScreenProps
           designs={designs}
           catalogue={catalogue}
           loadFonts={loadFonts}
+          askQuote={askQuote ?? false}
         />
       );
     }

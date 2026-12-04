@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "@/lib/cn";
 import {
   Archive,
   BadgeCheck,
@@ -26,6 +26,7 @@ import { ORDER_TONE_CLASSES } from "./order-status-badge";
 import { OrderStepper } from "./order-stepper";
 
 const GROUP_ICON: Record<OrderDisplayGroup, LucideIcon> = {
+  CONTRACT_UPDATING: FileSignature,
   AWAITING_CONTRACT: FileSignature,
   AWAITING_STOCK: PackageSearch,
   AWAITING_PAYMENT: CreditCard,
@@ -51,11 +52,13 @@ const GROUP_ICON: Record<OrderDisplayGroup, LucideIcon> = {
 export function OrderStatusHero({
   group,
   holdReason,
+  waitingHint,
   progress,
   action,
 }: {
   /** `displayGroup(order)`: the status group, or COMPLETED. */
   group: OrderDisplayGroup;
+  waitingHint?: string | null | undefined;
   /** Why an ON_HOLD order waits (BE holdReasonPublic); replaces the generic hint. */
   holdReason?: HoldReason | null | undefined;
   /** `orderProgress(...)`; null leaves the stepper out. */
@@ -85,7 +88,7 @@ export function OrderStatusHero({
             {label}
           </h2>
           <p className="text-ink-secondary mt-0.5 text-sm">
-            {holdReason ? HOLD_REASON_LABEL[holdReason] : hint}
+            {waitingHint ?? (holdReason ? HOLD_REASON_LABEL[holdReason] : hint)}
           </p>
         </div>
       </div>
