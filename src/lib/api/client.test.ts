@@ -33,7 +33,64 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("BE language", () => {
+  it("always asks the BE for Vietnamese messages, whatever the browser language (WF-02 audit item 3)", async () => {
+    let sent: string | undefined;
+    api.defaults.adapter = async (config) => {
+      sent = config.headers.get("Accept-Language") as string | undefined;
+      return {
+        data: { success: true, data: null },
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      };
+    };
+
+    await api.get("/quotes");
+    await api.post("/quotes/q-1/acceptance", { version: 1 });
+
+    expect(sent).toBe("vi");
+  });
+});
+
+describe("success envelope without data", () => {
+  it("reads a success envelope without `data` (BE drops nulls) as null, not as the envelope", async () => {
+    api.defaults.adapter = async (config) => ({
+      data: { success: true, timestamp: "2026-11-20T00:00:00Z" },
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      config,
+    });
+
+    const { data } = await api.get("/orders/o-1/completion-hold");
+
+    expect(data).toBeNull();
+  });
+});
+
 describe("API authentication semantics", () => {
+  it("never sends a bearer or expires the session for public contract verification", async () => {
+    useAuthStore
+      .getState()
+      .login(null, { accessToken: "expired", tokenType: "Bearer", expiresInSeconds: 1 });
+    const headers: unknown[] = [];
+    api.defaults.adapter = async (config) => {
+      headers.push(config.headers.get("Authorization"));
+      return {
+        data: { success: true, data: {} },
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      };
+    };
+    await api.get("/public/contract-verifications/code");
+    await api.post("/public/contract-verifications/code/check", new FormData());
+    expect(headers).toEqual([undefined, undefined]);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
   it("unwraps a successful backend ApiResponse envelope once", async () => {
     api.defaults.adapter = async (config) => ({
       data: {
@@ -85,6 +142,23 @@ describe("API authentication semantics", () => {
     expect(replace).toHaveBeenCalledWith("/login?next=%2Fcart%3Fa%3D1");
     expect(adapter).toHaveBeenCalledTimes(1);
     expect(adapter.mock.calls[0]?.[0].url).toBe("/customer/profile");
+  });
+
+  it("does not send a visitor who never signed in to the login page on a 401 (no bearer was sent)", async () => {
+    const replace = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({
+      replace,
+      pathname: "/",
+      search: "",
+    } as unknown as Location);
+    api.defaults.adapter = rejectedAdapter(401, {
+      success: false,
+      errorCode: "UNAUTHORIZED",
+      message: "Not authenticated",
+    });
+
+    await expect(api.get("/notifications/unread-count")).rejects.toMatchObject({ status: 401 });
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("does not clear auth state or redirect for a 400 password validation error", async () => {
@@ -182,5 +256,42 @@ describe("API authentication semantics", () => {
     expect(adapter).not.toHaveBeenCalled();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(replace).toHaveBeenCalledWith("/login?next=%2Faccount%2Forders%3Fpage%3D2");
+  });
+});
+
+describe("failed file downloads", () => {
+  it("lỗi 422 dạng Blob JSON → ApiError mang errorCode và message của BE", async () => {
+    api.defaults.adapter = async (config) => {
+      throw new AxiosError("Request failed", undefined, config, undefined, {
+        data: new Blob([JSON.stringify({ errorCode: "QUOTE_X", message: "Câu của BE" })], {
+          type: "application/json",
+        }),
+        status: 422,
+        statusText: "",
+        headers: {},
+        config,
+      });
+    };
+    const failure = await api
+      .get("/quotes/1/document", { responseType: "blob" })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 422, code: "QUOTE_X", message: "Câu của BE" });
+  });
+
+  it("a Blob that is not JSON keeps the HTTP status code", async () => {
+    api.defaults.adapter = async (config) => {
+      throw new AxiosError("Request failed", undefined, config, undefined, {
+        data: new Blob(["<html>"], { type: "text/html" }),
+        status: 502,
+        statusText: "",
+        headers: {},
+        config,
+      });
+    };
+    const failure = await api
+      .get("/quotes/1/document", { responseType: "blob" })
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ status: 502, code: "HTTP_502" });
   });
 });

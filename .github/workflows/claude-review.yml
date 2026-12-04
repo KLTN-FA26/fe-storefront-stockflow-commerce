@@ -71,7 +71,7 @@ jobs:
 
       # Comment chạy trên nhánh mặc định, nên phải chỉ rõ code của PR. Dùng head (luôn tồn tại), không
       # dùng merge ref (không có khi PR đang conflict).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/pull/${{ env.PR_NUMBER }}/head
           # Review chạy git blame / git log trên các dòng bị sửa, và git diff khi PR quá lớn cho
@@ -115,7 +115,7 @@ jobs:
       # kiểm tra nghiệp vụ - một bước checkout hỏng không đáng làm mất cả lần review.
       - name: Checkout docs
         continue-on-error: true
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: KLTN-FA26/docs
           token: ${{ secrets.DOCS_READ_TOKEN }}
@@ -127,7 +127,7 @@ jobs:
       # quyền theo role) và i18n (thông báo lỗi). Bỏ fonts và dữ liệu demo.
       - name: Checkout BE
         continue-on-error: true
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: KLTN-FA26/be-backoffice-stockflow-commerce
           ref: develop
@@ -151,7 +151,7 @@ jobs:
       # Pin theo commit: tag có thể bị dời sang code khác, mà bước này giữ token.
       # Bump cả hai workflow cùng lúc, trên cả develop và main, nếu không mọi lần chạy đều fail validation.
       - id: claude
-        uses: anthropics/claude-code-action@5eb090f3c3afd701a0672cd32981197ca27688f6 # v1.0.253
+        uses: anthropics/claude-code-action@6d5ae526d25ce88daa2200be073e1a373167f064 # v1.0.265
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Agent con phải chạy tiền cảnh. Trên #38 bên backoffice, Opus chạy 6 agent review ở chế độ nền rồi kết thúc

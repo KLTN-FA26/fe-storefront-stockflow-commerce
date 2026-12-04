@@ -4,6 +4,8 @@ import { api } from "@/lib/api/client";
 
 import {
   createAddress,
+  getAddressPlace,
+  getAddressSuggestions,
   getMyCustomerId,
   deleteAddress,
   listAddresses,
@@ -101,5 +103,36 @@ describe("customer address API (BE CustomerAddressController)", () => {
       createAddress({ customerId, body: { ...body, phone: "0123456789" } }),
     ).rejects.toThrow();
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+// kltn-docs 18 BR-13 — BE AddressSuggestionController.
+describe("address suggestions API (BE AddressSuggestionController)", () => {
+  it("asks /geo/address-suggestions with q as a parameter and keeps at most 5", async () => {
+    const seven = Array.from({ length: 7 }, (_, i) => ({ placeId: `p${i}`, description: `d${i}` }));
+    const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: seven });
+
+    await expect(getAddressSuggestions("KCN Quang")).resolves.toHaveLength(5);
+    expect(get).toHaveBeenCalledWith("/geo/address-suggestions", { params: { q: "KCN Quang" } });
+  });
+
+  it("rejects a suggestion list that breaks the contract", async () => {
+    vi.spyOn(api, "get").mockResolvedValueOnce({ data: [{ placeId: "p1" }] });
+    await expect(getAddressSuggestions("KCN Quang")).rejects.toThrow();
+  });
+
+  it("sends a place id with / and = as a query parameter, never in the path", async () => {
+    const place = { lat: 21.180561, lng: 105.76239, provinceName: "Thành phố Hà Nội" };
+    const get = vi.spyOn(api, "get").mockResolvedValueOnce({ status: 200, data: place });
+
+    await expect(getAddressPlace("goong/a+b==")).resolves.toEqual(place);
+    expect(get).toHaveBeenCalledWith("/geo/address-suggestions/place", {
+      params: { placeId: "goong/a+b==" },
+    });
+  });
+
+  it("answers null for 204 No Content", async () => {
+    vi.spyOn(api, "get").mockResolvedValueOnce({ status: 204, data: "" });
+    await expect(getAddressPlace("goong/abc")).resolves.toBeNull();
   });
 });

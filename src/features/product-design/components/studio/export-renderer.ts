@@ -1,12 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import {
-  A4_HEIGHT_MM,
-  A4_WIDTH_MM,
+  areaFramedSet,
   compose,
-  drawSpecSheet,
   ImageCache,
-  mmToPx,
   printBands,
   relativeLuminance,
   renderSurface,
@@ -15,11 +12,19 @@ import {
   type Hex,
   type PrintAreaCode,
   type PrintBand,
-  type SpecSummary,
+  type DesignBrief,
   type SurfaceContent,
+  type VectorPage,
 } from "../../engine";
-import { canvasOf, EXPORT_MESSAGES as MESSAGES, ExportError, pngOf } from "./export-canvas";
+import {
+  describeImageLoadFailure,
+  EXPORT_MESSAGES as MESSAGES,
+  ExportError,
+  pngOf,
+} from "./export-canvas";
+import { renderDesignBrief } from "./brief-render";
 import { exportPreview, type PreviewDeps } from "./preview-export";
+import { printVectorArt } from "./print-vector";
 import { createLayer, materialOf, readChromeColors } from "./studio-paint";
 import { downloadAsset } from "./use-asset-images";
 
@@ -36,18 +41,27 @@ export type ExportRenderer = {
    * else a short-lived offscreen one when the preview fell back to its flat view), else, where there
    * is no WebGL, the flat front.
    */
-  preview(size: number): Promise<Uint8Array>;
+  preview(size: number, signal?: AbortSignal): Promise<Uint8Array>;
   /**
-   * One print area over its bleed box at `pxPerMm`, with every image at full resolution: its
-   * bands, top to bottom (one, unless the page is more than a canvas may hold).
+   * One print area over its own box at `pxPerMm` (the design file's page), with every image at full
+   * resolution: its bands, top to bottom (one, unless the page is more than a canvas may hold).
    */
   printSurface(
     code: PrintAreaCode,
     document: DesignDocument,
     pxPerMm: number,
   ): Promise<PrintBand[]>;
-  /** The technical-spec sheet, A4 portrait. */
-  specSheet(summary: SpecSummary): Promise<Uint8Array>;
+  /**
+   * The same print area as vectors, each element on its own layer, or `null` where the page holds
+   * something a PDF cannot draw the same way (the caller then uses `printSurface`).
+   */
+  printVector(
+    code: PrintAreaCode,
+    document: DesignDocument,
+    pxPerMm: number,
+  ): Promise<VectorPage | null>;
+  /** The design brief's pages (the TECHNICAL_SPEC file), A4 landscape, with the 3D `preview` on its overview. */
+  designBrief(brief: DesignBrief, preview: Uint8Array): Promise<Uint8Array[]>;
   /** Lets go of what the print surfaces loaded (the full-resolution images and their layers). */
   release(): void;
 };
@@ -57,8 +71,6 @@ export type ExportRenderer = {
  * are let go once it is (the next surface loads its own).
  */
 const FULL_IMAGE_BYTES = 512 * 1024 * 1024;
-/** The spec sheet's raster: sharp enough to read and print, small enough to send. */
-const SHEET_DPI = 200;
 const NO_CONTENT: SurfaceContent = { background: { kind: "none" }, elements: [] };
 
 type RendererDeps = PreviewDeps & { designId: string; client: QueryClient };
@@ -84,7 +96,9 @@ function paperInk(): string {
 
 /** The studio's export renderer over real canvases. */
 export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
-  const { surfaces, template } = deps;
+  const { template } = deps;
+  // The design file is drawn on each print area's own box, not the product's (BE `PrintFileGeometry`).
+  const surfaces = areaFramedSet(deps.surfaces);
   // The print's own images and layers, never the screen proxies: a surface's images are pinned while
   // it is drawn so a big one loaded after them cannot evict them.
   let drawing = new Set<string>();
@@ -106,55 +120,68 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
           await cache.load(assetId, blob, "full");
         }),
       );
-    } catch {
-      throw new ExportError(MESSAGES.image);
+    } catch (error) {
+      throw new ExportError(describeImageLoadFailure(error));
     }
     return cache;
   }
 
+  /** A surface's print ops and the env to draw them with, its images loaded at full resolution. */
+  async function prepare(code: PrintAreaCode, doc: DesignDocument, pxPerMm: number) {
+    const surface = surfaces.byCode[code];
+    if (!surface) throw new ExportError(MESSAGES.canvas);
+    const content = doc.surfaces[code] ?? NO_CONTENT;
+    const assetIds = printedImages(content);
+    drawing = new Set(assetIds);
+    const cache = await loadFull(assetIds);
+    // Never a placeholder in a print file: every image must be there.
+    if (assetIds.some((assetId) => !cache.get(assetId, "full"))) {
+      throw new ExportError(MESSAGES.image);
+    }
+    const ops = compose({
+      surface,
+      content,
+      target: "print",
+      material: materialOf(template),
+      sizer: deps.sizer,
+      fonts: deps.fonts,
+      measure: deps.measure,
+    });
+    const env = {
+      pxPerMm,
+      chrome: readChromeColors(),
+      image: (assetId: string) => cache.get(assetId, "full"),
+      createLayer,
+      layerCache: layers,
+      // Wrapped images on the page's own pixel grid: each original is rasterised once at the
+      // source resolution (capped at its own, so a finer photo is scaled down first), then that
+      // raster is remapped once.
+      exactWarp: true,
+    };
+    return { surface, content, ops, env };
+  }
+
+  /** This surface's full images and print layers can be hundreds of MB: let them go now. */
+  function letGo() {
+    full?.clear();
+    layers = new Map();
+  }
+
   return {
-    preview: (size) => exportPreview(deps, size),
+    preview: (size, signal) => exportPreview(deps, size, signal),
 
     async printSurface(code, doc, pxPerMm) {
-      const surface = surfaces.byCode[code];
-      if (!surface) throw new ExportError(MESSAGES.canvas);
-      const content = doc.surfaces[code] ?? NO_CONTENT;
-      const assetIds = printedImages(content);
-      drawing = new Set(assetIds);
-      const cache = await loadFull(assetIds);
-      // Never a placeholder in a print file: every image must be there.
-      if (assetIds.some((assetId) => !cache.get(assetId, "full"))) {
-        throw new ExportError(MESSAGES.image);
-      }
-      const ops = compose({
-        surface,
-        content,
-        target: "print",
-        material: materialOf(template),
-        sizer: deps.sizer,
-        fonts: deps.fonts,
-        measure: deps.measure,
-      });
-      const env = {
-        pxPerMm,
-        chrome: readChromeColors(),
-        image: (assetId: string) => cache.get(assetId, "full"),
-        createLayer,
-        layerCache: layers,
-      };
+      const { surface, ops, env } = await prepare(code, doc, pxPerMm);
       const { width, height } = surfacePx(surface.flatBounds, pxPerMm);
       try {
         const bands: PrintBand[] = [];
-        for (const { y0Px, heightPx, overlapPx } of printBands(width, height)) {
+        for (const { y0Px, heightPx } of printBands(width, height)) {
           const canvas = document.createElement("canvas");
           if (!canvas.getContext("2d")) throw new ExportError(MESSAGES.canvas);
-          // The band's own rows and the overlap the next band repeats (no hairline between them).
-          renderSurface(canvas, ops, env, surface.flatBounds, {
-            y0Px,
-            heightPx: heightPx + overlapPx,
-          });
+          // The band's own rows only: no row is painted twice in the PDF (`BandRows`).
+          renderSurface(canvas, ops, env, surface.flatBounds, { y0Px, heightPx });
           try {
-            bands.push({ png: await pngOf(canvas), heightPx, overlapPx });
+            bands.push({ png: await pngOf(canvas), heightPx });
           } finally {
             // Up to 16 MP per band: hand the bitmap back now rather than at the next collection.
             canvas.width = 0;
@@ -163,23 +190,20 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
         }
         return bands;
       } finally {
-        // This surface's full images and print layers can be hundreds of MB: let them go now.
-        full?.clear();
-        layers = new Map();
+        letGo();
       }
     },
 
-    async specSheet(summary) {
-      const pxPerMm = mmToPx(1, SHEET_DPI);
-      const canvas = canvasOf(
-        Math.round(A4_WIDTH_MM * pxPerMm),
-        Math.round(A4_HEIGHT_MM * pxPerMm),
-      );
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new ExportError(MESSAGES.canvas);
-      drawSpecSheet(ctx, summary, pxPerMm, { ink: paperInk() });
-      return pngOf(canvas);
+    async printVector(code, doc, pxPerMm) {
+      const { surface, content, ops, env } = await prepare(code, doc, pxPerMm);
+      try {
+        return await printVectorArt(ops, surface, content, env, deps.fonts);
+      } finally {
+        letGo();
+      }
     },
+
+    designBrief: (brief, preview) => renderDesignBrief(deps, brief, preview, paperInk()),
 
     release() {
       full?.clear();

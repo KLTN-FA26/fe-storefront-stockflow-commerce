@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { safeBox } from "../components/studio/image-actions";
+import { safeBox } from "../components/studio/safe-fit";
 import {
   allowedFonts,
   clipTextContent,
@@ -61,6 +61,25 @@ describe("allowedFonts", () => {
   it("is empty when none of the template's fonts is in the registry", () => {
     expect(allowedFonts(withFonts(cup12oz, ["pacifico"]), BIG_REGISTRY)).toEqual([]);
   });
+
+  it("keeps only fonts in the registry, the template's list and the BE's list (BE-18)", () => {
+    const template = withFonts(cup12oz, ["montserrat", "lobster", "pacifico"]);
+
+    expect(allowedFonts(template, BIG_REGISTRY, ["lobster", "pacifico", "oswald"])).toEqual([
+      expect.objectContaining({ code: "lobster" }),
+    ]);
+    expect(
+      allowedFonts(withFonts(cup12oz, null), BIG_REGISTRY, ["montserrat"]).map((f) => f.code),
+    ).toEqual(["montserrat"]);
+  });
+
+  it("falls back to the registry while the BE's list is unknown (null)", () => {
+    expect(allowedFonts(withFonts(cup12oz, null), BIG_REGISTRY, null).map((f) => f.code)).toEqual([
+      "be-vietnam-pro",
+      "lobster",
+      "montserrat",
+    ]);
+  });
 });
 
 function setup(template: CustomizationTemplate = cup12oz, fonts: FontRegistry = FONTS) {
@@ -68,7 +87,7 @@ function setup(template: CustomizationTemplate = cup12oz, fonts: FontRegistry = 
   const surfaces = createSurfaces(template);
   const announce = vi.fn();
   const sizer = createSizer(fonts, fakeMeasure);
-  const services = { editor, surfaces, sizer, fonts, template, announce };
+  const services = { editor, surfaces, sizer, fonts, servedFontCodes: null, template, announce };
   const code = editor.store.getState().activeSurface;
   const surface = surfaces.byCode[code]!;
   const texts = () =>
@@ -76,7 +95,7 @@ function setup(template: CustomizationTemplate = cup12oz, fonts: FontRegistry = 
       .getState()
       .document.surfaces[code]!.elements.filter((el): el is TextElement => el.type === "text");
   const insideSafe = (el: TextElement) =>
-    elementOutline(el, surface, sizer(el)).every((p) => surface.contains(p, "safe"));
+    elementOutline(el, surface, sizer(el)).every((p) => surface.contains(p));
   return { services, editor, surface, texts, insideSafe, announce, code };
 }
 
@@ -130,13 +149,21 @@ describe("placeText", () => {
     expect(insideSafe({ ...text!, sizePt: text!.sizePt * 1.02 })).toBe(false);
   });
 
-  it("keeps the text a flat quad (no wrap) and upright", () => {
+  it("bends a new text along the cup body so it reads straight on the cup, upright", () => {
     const { services, texts } = setup();
 
     placeText(services, { sizePt: 24, bold: false });
 
-    expect(texts()[0]!.wrap).toBeUndefined();
+    expect(texts()[0]!.wrap).toBe(true);
     expect(texts()[0]!.placement.rotationDeg).toBe(0);
+  });
+
+  it("keeps a new text rigid on a flat face", () => {
+    const { services, texts } = setup(bagM);
+
+    placeText(services, { sizePt: 24, bold: false });
+
+    expect(texts()[0]!.wrap).toBeUndefined();
   });
 
   it("works on a flat face too", () => {

@@ -17,7 +17,11 @@ import type { MaterialKind } from "../template/schema";
 export type ProductMaterials = {
   /** The unprinted parts: wall, rim, bottom, inside, hem and handles. */
   base: Material;
-  /** The artwork of one print area on this stock, always front-side; every call makes a new material. */
+  /**
+   * The artwork of one print area as a layer laid over the product (kltn-docs 01 §4.10, 2026-12-02): the texture is
+   * transparent where nothing is printed, so the stock under it - the file's own material on a `.glb`, the base here on
+   * a model built from figures - shows as it is. Always front-side; every call makes a new material.
+   */
   print(texture: CanvasTexture): Material;
   /**
    * The base stock drawn on one face only, for the two sides of a single-sheet panel (the base
@@ -34,7 +38,28 @@ export type MaterialOptions = { side?: Side };
 const PAPER_ROUGHNESS = 0.85;
 const KRAFT_ROUGHNESS = 0.9;
 const KRAFT_BUMP_SCALE = 0.5;
-const PET = { transmission: 0.9, roughness: 0.15, ior: 1.45, thickness: 1 };
+/**
+ * Clear PET as it reads on the studio's plain backdrop: a light tint at low opacity under a glossy
+ * coat. A transmissive material (`transmission`) only shows what is behind it, and behind the cup
+ * there is nothing, so the wall vanished and the ink floated in the air.
+ */
+const PET = {
+  color: "hsl(205, 35%, 90%)",
+  opacity: 0.3,
+  roughness: 0.15,
+  clearcoat: 1,
+  clearcoatRoughness: 0.1,
+} as const;
+/** PP (added 2026-12-02): a milky, frosted plastic - more opaque and rougher than clear PET. */
+const PP = {
+  color: "hsl(40, 15%, 94%)",
+  opacity: 0.6,
+  roughness: 0.45,
+  clearcoat: 0.3,
+  clearcoatRoughness: 0.4,
+} as const;
+/** The artwork layer sits on the very surface it covers: pulled toward the camera so it always wins the depth test. */
+const OVERLAY_OFFSET = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } as const;
 
 /** How the stock looks unprinted; the shaded colours are written as HSL, the print itself is data. */
 const STOCK_COLOR = {
@@ -42,25 +67,6 @@ const STOCK_COLOR = {
   kraftBrown: KRAFT_INK_TINT,
   kraftWhite: "hsl(40, 25%, 87%)",
 } as const;
-
-/**
- * The colour to paint under the artwork of an opaque stock's print texture: the print material
- * multiplies its map, so a pixel left transparent would show black. It is the base material's own
- * colour, so the band meets the unprinted wall without a seam. `null` where none is needed: kraft
- * brown (`compose` multiplies the whole print area onto kraft) and PET (the decal stays clear).
- */
-export function printUnderlay(kind: MaterialKind): string | null {
-  switch (kind) {
-    case "paper-white":
-      return STOCK_COLOR.paper;
-    case "kraft-white":
-      return STOCK_COLOR.kraftWhite;
-    case "kraft":
-    case "kraft-brown":
-    case "pet-clear":
-      return null;
-  }
-}
 
 const FIBRE_SIZE = 256;
 const FIBRE_COUNT = 700;
@@ -71,14 +77,15 @@ const SHADOW_SIZE = 128;
 type Stock =
   | { type: "paper"; color: ColorRepresentation }
   | { type: "kraft"; color: ColorRepresentation }
-  | { type: "pet" };
+  | { type: "plastic"; look: typeof PET | typeof PP };
 
 const STOCKS: Record<MaterialKind, Stock> = {
   "paper-white": { type: "paper", color: STOCK_COLOR.paper },
   kraft: { type: "kraft", color: STOCK_COLOR.kraftBrown },
   "kraft-brown": { type: "kraft", color: STOCK_COLOR.kraftBrown },
   "kraft-white": { type: "kraft", color: STOCK_COLOR.kraftWhite },
-  "pet-clear": { type: "pet" },
+  "pet-clear": { type: "plastic", look: PET },
+  pp: { type: "plastic", look: PP },
 };
 
 /** A 2D canvas, or null where there is no 2D context (no DOM, jsdom): textures are then skipped, never thrown. */
@@ -176,9 +183,9 @@ function bundle(
 }
 
 /**
- * The materials for one stock. Paper is a rough standard material, kraft adds a procedural fibre
- * texture (the artwork is already kraft-tinted by `compose`), and PET is clear, transmissive
- * plastic whose print is an opaque-ink decal over transparent, so the cup shows through.
+ * The materials for one stock, for a model built from the template's figures (a `.glb` keeps its own). Paper is a
+ * rough standard material, kraft adds a procedural fibre texture, PET and PP are see-through plastics. Each print is a
+ * transparent layer of ink over that base (`print`), never a repaint of the stock.
  */
 export function createMaterials(
   kind: MaterialKind,
@@ -189,7 +196,13 @@ export function createMaterials(
     case "paper":
       return bundle(
         new MeshStandardMaterial({ color: stock.color, roughness: PAPER_ROUGHNESS, side }),
-        (map) => new MeshStandardMaterial({ map, roughness: PAPER_ROUGHNESS }),
+        (map) =>
+          new MeshStandardMaterial({
+            map,
+            roughness: PAPER_ROUGHNESS,
+            transparent: true,
+            ...OVERLAY_OFFSET,
+          }),
       );
     case "kraft": {
       const fibre = createFibreTexture();
@@ -206,14 +219,27 @@ export function createMaterials(
             bumpMap: fibre,
             bumpScale: KRAFT_BUMP_SCALE,
             roughness: KRAFT_ROUGHNESS,
+            transparent: true,
+            ...OVERLAY_OFFSET,
           }),
         fibre,
       );
     }
-    case "pet":
+    case "plastic": {
+      const { look } = stock;
+      // depthWrite off: see-through walls must not hide the far side of the cup behind them.
+      const coat = {
+        roughness: look.roughness,
+        clearcoat: look.clearcoat,
+        clearcoatRoughness: look.clearcoatRoughness,
+        transparent: true,
+        depthWrite: false,
+      };
       return bundle(
-        new MeshPhysicalMaterial({ ...PET, side }),
-        (map) => new MeshPhysicalMaterial({ map, roughness: PET.roughness, transparent: true }),
+        new MeshPhysicalMaterial({ ...coat, color: look.color, opacity: look.opacity, side }),
+        // Opaque ink where printed, nothing elsewhere: the wall under it stays the plastic it is.
+        (map) => new MeshPhysicalMaterial({ ...coat, map, ...OVERLAY_OFFSET }),
       );
+    }
   }
 }

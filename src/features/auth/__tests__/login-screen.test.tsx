@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -50,7 +50,7 @@ function backend(
 }
 
 const fill = async (user: string, password: string) => {
-  await userEvent.type(screen.getByLabelText("Email đăng nhập"), user);
+  await userEvent.type(screen.getByLabelText("Tên đăng nhập"), user);
   await userEvent.type(screen.getByLabelText("Mật khẩu"), password);
   await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
 };
@@ -78,11 +78,25 @@ describe("LoginScreen", () => {
     expect(useAuthStore.getState().user?.customerId).toBe(CUSTOMER_ID);
   });
 
-  it("goes home when there is no next, and ignores a next that leaves the site", async () => {
+  it("goes to the account (not the marketing home) when a next leaves the site (K15)", async () => {
     backend();
     renderWithProviders(<LoginScreen />, { searchParams: "?next=https%3A%2F%2Fevil.example%2Fx" });
     await fill("nam@example.vn", "Secret123");
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account"));
+  });
+
+  it("goes to the account when there is no next at all (K15)", async () => {
+    backend();
+    renderWithProviders(<LoginScreen />);
+    await fill("nam@example.vn", "Secret123");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account"));
+  });
+
+  it("honours a same-origin callbackUrl as well as next (K15)", async () => {
+    backend();
+    renderWithProviders(<LoginScreen />, { searchParams: "?callbackUrl=%2Fquotes" });
+    await fill("nam@example.vn", "Secret123");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/quotes"));
   });
 
   it("sends a customer whose password an administrator set to change it first", async () => {
@@ -96,7 +110,7 @@ describe("LoginScreen", () => {
     backend();
     renderWithProviders(<LoginScreen />);
     await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
-    expect(await screen.findByText("Vui lòng nhập email đăng nhập")).toBeInTheDocument();
+    expect(await screen.findByText("Vui lòng nhập tên đăng nhập")).toBeInTheDocument();
     expect(screen.getByText("Vui lòng nhập mật khẩu")).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
@@ -141,9 +155,41 @@ describe("LoginScreen", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/account/orders"));
   });
 
-  it("does not invent account recovery: no reset link, only Sales", () => {
+  it("leads a business with no account to the request form (KE-HOACH sales owner §10.7)", () => {
+    renderWithProviders(<LoginScreen />);
+    expect(screen.getByText(/Chưa có tài khoản doanh nghiệp\?/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gửi yêu cầu mở tài khoản" })).toHaveAttribute(
+      "href",
+      "/mo-tai-khoan",
+    );
+  });
+
+  it.each([
+    new ApiError(403, "ACCOUNT_NOT_ACTIVE", "x"),
+    new ApiError(404, "CUSTOMER_NOT_FOUND", "x"),
+  ])("a refusal that says 'liên hệ Sale' links to the request form (%#)", async (error) => {
+    backend({ loginError: error });
+    renderWithProviders(<LoginScreen />);
+    await fill("nam@example.vn", "pw");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("liên hệ Sale");
+    expect(within(alert).getByRole("link", { name: "Gửi yêu cầu liên hệ Sale" })).toHaveAttribute(
+      "href",
+      "/mo-tai-khoan",
+    );
+  });
+
+  it("a wrong password gets no such link", async () => {
+    backend({ loginError: new ApiError(401, "UNAUTHORIZED", "x") });
+    renderWithProviders(<LoginScreen />);
+    await fill("nam@example.vn", "pw");
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("does not invent account recovery: no reset link, only Sale", () => {
     renderWithProviders(<LoginScreen />);
     expect(screen.queryByRole("link", { name: /quên mật khẩu/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/do Sales cấp/)).toBeInTheDocument();
+    expect(screen.getByText(/do Sale cấp/)).toBeInTheDocument();
   });
 });

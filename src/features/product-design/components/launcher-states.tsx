@@ -1,24 +1,92 @@
 "use client";
 
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { Loader2, MessageCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { STORE_ROUTES } from "@/constants";
+import { BRAND, CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
 import { Alert, EmptyState } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { loginUrl } from "@/lib/auth/safe-next";
-import { useIsMock } from "@/providers/app-providers";
+import { cn } from "@/lib/cn";
 
-import { designCapabilities } from "../capabilities";
-import { AskSalesActions, RetryButton, SALES_DESIGNS_FOR_YOU } from "./design-list-states";
+import { useVariantId } from "../queries";
 
-/** The launcher lives in the studio route group, which has no storefront header: it frames itself. */
+import { RetryButton } from "./design-list-states";
+
+/**
+ * The launcher lives in the studio route group, which has no storefront header: it frames itself with a slim bar (the
+ * brand, the products, the design projects and the orders), so a customer whose design could not start still has a
+ * way to the rest of the site instead of a bare page.
+ */
 export function LauncherFrame({ children }: { children: ReactNode }) {
+  const link =
+    "text-ink-secondary hover:text-ink-primary focus-visible:ring-accent inline-flex min-h-11 items-center rounded-[var(--r-md)] px-3 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none";
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-4 p-4 sm:p-6">
-      {children}
-    </main>
+    <>
+      <header className="bg-bg-surface border-border-default border-b">
+        <nav
+          aria-label="Điều hướng"
+          className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-1 px-4 sm:px-6"
+        >
+          <Link
+            href="/"
+            aria-label={`${BRAND.name} – Trang chủ`}
+            className="font-display focus-visible:ring-accent mr-3 rounded-sm text-lg font-bold tracking-tight focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <span>{BRAND.wordmark.primary}</span>
+            <span className="text-accent">{BRAND.wordmark.accent}</span>
+          </Link>
+          <Link href={STORE_ROUTES.catalog.list} className={link}>
+            Sản phẩm
+          </Link>
+          <Link href={STORE_ROUTES.design.projects} className={link}>
+            Dự án thiết kế
+          </Link>
+          <Link href={STORE_ROUTES.account.orders.list} className={link}>
+            Đơn hàng
+          </Link>
+        </nav>
+      </header>
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-4 p-4 sm:p-6">
+        {children}
+      </main>
+    </>
+  );
+}
+
+/**
+ * "Chat với Sale" about the variant of the launcher link (chat kind VARIANT, 16 BR-02; chốt 2026-12-02): the variant's
+ * id is read by its slug; until it is known (or if it cannot be read) the chat opens without a context rather than not
+ * at all.
+ */
+export function ProductChatLink({
+  variantSlug,
+  variantId: knownId,
+  variant = "default",
+  className,
+}: {
+  variantSlug: string;
+  /** The variant's id when the page already has it (the variant page): then nothing is read. */
+  variantId?: string | undefined;
+  variant?: "default" | "outline";
+  className?: string;
+}) {
+  const fetched = useVariantId(variantSlug, knownId === undefined);
+  const variantId = knownId ?? fetched;
+  return (
+    <Button
+      asChild
+      variant={variant}
+      className={cn("min-h-11 rounded-[var(--r-md)] px-5", className)}
+    >
+      <Link
+        href={variantId ? STORE_ROUTES.chat.about("VARIANT", variantId) : STORE_ROUTES.chat.new}
+      >
+        <MessageCircle aria-hidden className="size-4" />
+        {CHAT_WITH_SALES}
+      </Link>
+    </Button>
   );
 }
 
@@ -31,20 +99,92 @@ export function LauncherLoading({ label }: { label: string }) {
   );
 }
 
-/**
- * P1/P2 are proposed endpoints: until the BE ships them a customer cannot start a design, and
- * Sales designs for them instead, so the way on is the Sales chat.
- */
-export function LauncherUnavailable({
-  back = { href: STORE_ROUTES.catalog.list, label: "Xem sản phẩm" },
+/** The variant cannot take a design: say why, and offer the Sales chat. */
+export function LauncherNoPrintConfig({
+  unavailable = false,
+  backHref,
+  variantSlug,
 }: {
-  back?: { href: string; label: string };
+  /**
+   * The variant has a print configuration but takes no designs: it is no longer ACTIVE (BLOCKED,
+   * OBSOLETE), or its product is not APPROVED or PUBLISHED.
+   */
+  unavailable?: boolean;
+  backHref: string;
+  /** The variant, so the Sales chat is about it. */
+  variantSlug: string;
 }) {
   return (
     <EmptyState
-      title="Thiết kế trực tuyến chưa mở"
-      description={SALES_DESIGNS_FOR_YOU}
-      action={<AskSalesActions back={back} />}
+      title={
+        unavailable
+          ? "Quy cách này hiện không còn nhận thiết kế."
+          : "Quy cách này chưa nhận thiết kế."
+      }
+      description="Bạn vẫn có thể nhắn Sale để được tư vấn in theo yêu cầu."
+      action={
+        <div className="flex flex-wrap justify-center gap-3">
+          <ProductChatLink variantSlug={variantSlug} />
+          <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
+            <Link href={backHref}>Quay lại sản phẩm</Link>
+          </Button>
+        </div>
+      }
+    />
+  );
+}
+
+/**
+ * A draft of this variant that nobody has drawn on is already there: ask whether to go on with it instead of adding
+ * another to the 50-draft limit (S08-11).
+ */
+export function LauncherResume({
+  name,
+  onContinue,
+  onNew,
+}: {
+  name: string;
+  onContinue: () => void;
+  onNew: () => void;
+}) {
+  return (
+    <EmptyState
+      title="Tiếp tục bản nháp gần nhất?"
+      description={`Bạn đã có bản nháp “${name}” của quy cách này, chưa chỉnh sửa gì. Tiếp tục bản đó hay tạo bản mới?`}
+      action={
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button
+            type="button"
+            className="min-h-11 rounded-[var(--r-md)] px-5"
+            onClick={onContinue}
+          >
+            Tiếp tục bản nháp
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 rounded-[var(--r-md)] px-5"
+            onClick={onNew}
+          >
+            Tạo bản mới
+          </Button>
+        </div>
+      }
+    />
+  );
+}
+
+/** The customer already holds the most drafts a customer may (docs 12 B37). */
+export function LauncherDraftLimit({ limit }: { limit: number }) {
+  return (
+    <EmptyState
+      title={`Bạn đã có ${limit} bản nháp`}
+      description="Hãy xoá bớt bản nháp không dùng đến trong các dự án thiết kế trước khi tạo bản mới."
+      action={
+        <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
+          <Link href={STORE_ROUTES.design.projects}>Xem dự án thiết kế</Link>
+        </Button>
+      }
     />
   );
 }
@@ -70,13 +210,18 @@ export function LauncherError({
   onRetry,
   retrying,
   backHref,
+  backLabel = "Quay lại sản phẩm",
+  chatVariantSlug,
 }: {
   title: string;
   message: string;
-  /** Absent when trying again cannot help (the variant has no template). */
+  /** Absent when trying again cannot help. */
   onRetry?: () => void;
   retrying?: boolean;
   backHref: string;
+  backLabel?: string;
+  /** When trying again cannot help, the way on is Sales: a chat about this variant. */
+  chatVariantSlug?: string;
 }) {
   return (
     <div className="space-y-4">
@@ -85,32 +230,46 @@ export function LauncherError({
       </Alert>
       <div className="flex flex-wrap gap-3">
         {onRetry ? <RetryButton onRetry={onRetry} retrying={retrying ?? false} /> : null}
+        {!onRetry && chatVariantSlug ? <ProductChatLink variantSlug={chatVariantSlug} /> : null}
         <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
-          <Link href={backHref}>Quay lại sản phẩm</Link>
+          <Link href={backHref}>{backLabel}</Link>
         </Button>
       </div>
     </div>
   );
 }
 
-/** `/design/new` without a product to design; without self-service, the Sales way in instead. */
-export function LauncherMissingProduct() {
-  const { selfService } = designCapabilities(useIsMock());
+/**
+ * `/design/new` without a product and variant to design. The page opens the "Thiết kế mới" dialog over it (S08-11); this
+ * is what stays behind when it is closed: say what is missing and offer to choose again, or to look at the products.
+ */
+export function LauncherMissingProduct({ onChoose }: { onChoose?: () => void }) {
   return (
     <LauncherFrame>
-      {selfService ? (
-        <EmptyState
-          title="Chưa chọn sản phẩm để thiết kế"
-          description="Hãy mở một sản phẩm in được và bấm “Bắt đầu thiết kế”."
-          action={
-            <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
+      <EmptyState
+        title="Chưa chọn quy cách để thiết kế"
+        description="Hãy chọn một sản phẩm in được và quy cách bạn muốn thiết kế."
+        action={
+          <div className="flex flex-wrap justify-center gap-3">
+            {onChoose ? (
+              <Button
+                type="button"
+                className="min-h-11 rounded-[var(--r-md)] px-5"
+                onClick={onChoose}
+              >
+                Chọn sản phẩm
+              </Button>
+            ) : null}
+            <Button
+              asChild
+              variant={onChoose ? "outline" : "default"}
+              className="min-h-11 rounded-[var(--r-md)] px-5"
+            >
               <Link href={STORE_ROUTES.catalog.list}>Xem sản phẩm</Link>
             </Button>
-          }
-        />
-      ) : (
-        <LauncherUnavailable />
-      )}
+          </div>
+        }
+      />
     </LauncherFrame>
   );
 }

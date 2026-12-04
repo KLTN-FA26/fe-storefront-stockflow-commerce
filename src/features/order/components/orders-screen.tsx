@@ -4,16 +4,24 @@ import { useEffect } from "react";
 import { parseAsInteger, useQueryState } from "nuqs";
 
 import { STORE_ROUTES } from "@/constants";
-import { PageHeader, ScrollAfterItems } from "@/components/shared";
+import { PageHeader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { ListPagination } from "@/components/storefront/list-pagination";
 import { OrderCard } from "@/components/storefront/order-card";
 import { formatDate } from "@/lib/format/date";
 
-import { ORDER_STATUS_GROUP_META } from "../lifecycle";
+import { ORDER_DISPLAY_META, displayGroup } from "../lifecycle";
 import { ORDER_PAGE_SIZE, useMyOrders } from "../queries";
+import { orderItemsSummary } from "../selectors";
 import { OrderStatusBadge } from "./order-status-badge";
 import {
+  NEEDS_CUSTOMER_STATUSES,
+  OrderViewTabs,
+  OverdueOrders,
+  orderViewParser,
+} from "./orders-filter";
+import {
+  NoOrdersNeedYou,
   NoOrdersYet,
   OrderListSkeleton,
   OrderLoadError,
@@ -25,11 +33,14 @@ const pageParser = parseAsInteger.withDefault(1).withOptions({ history: "push", 
 
 export function OrdersScreen() {
   const [urlPage, setPage] = useQueryState("page", pageParser);
+  const [view, setView] = useQueryState("xem", orderViewParser);
+  const needsYou = view === "can-xu-ly";
   // Never send page < 0 to the BE, whatever the URL says.
   const page = Number.isInteger(urlPage) && urlPage >= 1 ? urlPage : 1;
   const { data, isPending, isPaused, isFetching, isPlaceholderData, error, refetch } = useMyOrders({
     page,
     size: ORDER_PAGE_SIZE,
+    ...(needsYou ? { statuses: NEEDS_CUSTOMER_STATUSES } : {}),
   });
 
   // Bring an out-of-range URL page back to a real one (replace, so Back skips the bad URL).
@@ -42,8 +53,22 @@ export function OrdersScreen() {
 
   return (
     <>
-      <PageHeader title="Đơn hàng của tôi" subtitle="Theo dõi trạng thái và giao hàng." />
-      <div className="mt-6 space-y-4">
+      <PageHeader
+        titleHidden
+        title="Đơn hàng của tôi"
+        subtitle="Theo dõi trạng thái và giao hàng."
+      />
+      <div className="space-y-4">
+        <OrderViewTabs
+          view={view}
+          countNeedsYou={data !== undefined}
+          onChange={(next) => {
+            // A new view starts from its first page.
+            void setPage(null);
+            void setView(next === "tat-ca" ? null : next);
+          }}
+        />
+        {needsYou ? <OverdueOrders /> : null}
         {/* isPending, not isLoading: a paused fetch (offline, hidden tab) has no data and no error
             yet, and must not fall through to the "no orders" empty state. */}
         {isPending ? (
@@ -73,7 +98,11 @@ export function OrdersScreen() {
             )}
           </div>
         ) : !data || data.totalElements === 0 ? (
-          <NoOrdersYet />
+          needsYou ? (
+            <NoOrdersNeedYou onShowAll={() => void setView(null)} />
+          ) : (
+            <NoOrdersYet />
+          )
         ) : (
           <>
             {error && (
@@ -83,29 +112,25 @@ export function OrdersScreen() {
                 retrying={isFetching}
               />
             )}
-            <ScrollAfterItems visibleItems={4} label="Danh sách đơn hàng">
-              <ul className="space-y-3" aria-busy={isPlaceholderData}>
-                {data.items.map((order) => (
-                  <li key={order.orderId}>
-                    <OrderCard
-                      href={STORE_ROUTES.account.orders.detail(order.orderId)}
-                      orderCode={order.orderNumber}
-                      status={ORDER_STATUS_GROUP_META[order.statusGroup].label}
-                      statusBadge={<OrderStatusBadge group={order.statusGroup} />}
-                      itemCount={order.lineCount}
-                      total={order.total}
-                      currency={order.currency}
-                      createdAt={formatDate(order.placedAt)}
-                      preview={
-                        // A "mặt hàng" is an order line (one SKU), same wording as the detail.
-                        <p className="tabular-nums">{order.lineCount} mặt hàng</p>
-                      }
-                      hint={ORDER_STATUS_GROUP_META[order.statusGroup].hint}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </ScrollAfterItems>
+            {/* Full length in the page column: one scrollbar (UI/UX 27/11). */}
+            <ul className="space-y-3" aria-busy={isPlaceholderData}>
+              {data.items.map((order) => (
+                <li key={order.orderId}>
+                  <OrderCard
+                    href={STORE_ROUTES.account.orders.detail(order.orderId)}
+                    orderCode={order.orderNumber}
+                    status={ORDER_DISPLAY_META[displayGroup(order)].label}
+                    statusBadge={<OrderStatusBadge group={displayGroup(order)} />}
+                    itemCount={order.lineCount}
+                    total={order.total}
+                    currency={order.currency}
+                    createdAt={formatDate(order.placedAt)}
+                    preview={<p className="tabular-nums">{orderItemsSummary(order)}</p>}
+                    hint={ORDER_DISPLAY_META[displayGroup(order)].hint}
+                  />
+                </li>
+              ))}
+            </ul>
             <ListPagination
               label="Phân trang đơn hàng"
               page={data.page}

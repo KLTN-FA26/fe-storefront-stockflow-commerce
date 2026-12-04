@@ -5,12 +5,14 @@ import type { PointMm } from "../../geometry/types";
 import type { PrintSurface } from "../../surfaces/types";
 import type { PreflightIssue, SurfaceScope } from "../types";
 
-// BR-02 (docs 12 §6): content must not leave the print area. CROSSES_SAFE_AREA and ON_SEAM are the
-// layout warnings of docs 12 §3 step 4 (spec §8).
+// BR-05 (docs 12 §6, chốt lại 2026-12-01): content stays on the print area — the one line to keep
+// inside; there is no safe line, no bleed and no glue flap (the producer adds them). An image or a
+// drawing that covers the whole area is a background, cut to the area (PO 2026-11-22, Q5 / SD-2,
+// SD-3: as the BE `LayoutPreflight.areaIssue`); the surface background, not an element, always may.
 
 /**
  * Outline points are tested this far (mm) inside the outline, so float noise on an element laid
- * exactly on a boundary (a background sized to the bleed box) is not read as crossing it.
+ * exactly on a boundary (a background sized to the area) is not read as crossing it.
  */
 const EDGE_TOLERANCE_MM = 0.001;
 
@@ -27,59 +29,46 @@ function pulledIn(outline: PointMm[]): PointMm[] {
 }
 
 /**
- * Whether the element covers any of the trim. A full-bleed background has every corner in the
- * bleed strip yet covers the whole trim, so corners alone are not enough: the element also
- * overlaps the trim when an edge runs through it, or when it encloses the trim (the trim's
- * centre is inside the outline).
+ * Whether the element covers any of the area: an edge runs through it, or it encloses the surface's
+ * centre (BE `LayoutPreflight.overlapsArea`). A background larger than the area has every corner
+ * outside it yet covers all of it, so the corners alone are not enough.
  */
-function overlapsTrim(surface: PrintSurface, outline: PointMm[]): boolean {
-  const [u0, u1] = surface.uRange;
-  const [v0, v1] = surface.vRange;
-  const centre = surface.toFlat((u0 + u1) / 2, (v0 + v1) / 2);
-  return (
-    alongEdges(outline).some((p) => surface.contains(p, "trim")) || pointInPolygon(centre, outline)
+function overlapsArea(surface: PrintSurface, outline: PointMm[]): boolean {
+  const centre = surface.toFlat(
+    (surface.uRange[0] + surface.uRange[1]) / 2,
+    (surface.vRange[0] + surface.vRange[1]) / 2,
   );
+  return alongEdges(outline).some((p) => surface.contains(p)) || pointInPolygon(centre, outline);
 }
 
+/** Whether the outline encloses every sample of the area (BE `areaSamples` all in the outline): a background. */
+const coversArea = (surface: PrintSurface, outline: PointMm[]) =>
+  surface.areaSamples().every((p) => pointInPolygon(p, outline));
+
 /**
- * Where an element sits on its surface. `OUTSIDE_PRINT_AREA` when it passes the bleed or lies
- * completely outside the trim. Otherwise `CROSSES_SAFE_AREA` when any of it is outside the safe
- * line: in the band between safe line and trim, or past the trim into the bleed, where it is cut
- * off. `ON_SEAM` when any of it is on the cup's glue flap (which may also cross the safe line).
- * "Any of it" is read off `containmentPoints`: on the cup the middle of an edge counts too.
+ * Where an element sits on its surface (BE `LayoutPreflight.areaIssue` / `anchorIssue`):
+ * `OUTSIDE_PRINT_AREA` when it covers none of the area, when a text is anchored off it, or when any
+ * of it reaches past the area — unless an image or a drawing covers all of it (a background, cut to
+ * the area). "Any of it" is read off `containmentPoints`: on the cup the middle of an edge counts too.
  */
 export function areaIssues(scope: SurfaceScope, el: DesignElement): PreflightIssue[] {
   const { input, surface, code } = scope;
   const outline = pulledIn(elementOutline(el, surface, input.sizer(el)));
-  const points = containmentPoints(el, surface, outline);
   const at = { surfaceCode: code, elementId: el.id };
-  const issues: PreflightIssue[] = [];
+  const outside: PreflightIssue = {
+    ruleId: "OUTSIDE_PRINT_AREA",
+    level: "fail",
+    message: "Phần tử nằm ngoài vùng in và sẽ bị cắt mất.",
+    ...at,
+  };
 
-  const pastBleed = points.some((p) => !surface.contains(p, "bleed"));
-  if (pastBleed || !overlapsTrim(surface, outline)) {
-    issues.push({
-      ruleId: "OUTSIDE_PRINT_AREA",
-      level: "fail",
-      message: "Phần tử nằm ngoài vùng in và sẽ bị cắt mất.",
-      ...at,
-    });
-  } else if (points.some((p) => !surface.contains(p, "safe"))) {
-    issues.push({
-      ruleId: "CROSSES_SAFE_AREA",
-      level: "warning",
-      message: "Phần tử vượt vùng an toàn, có thể bị xén khi cắt.",
-      ...at,
-    });
+  if (!overlapsArea(surface, outline)) return [outside];
+  // BE `anchorIssue`: a text anchored off the area is outside it, wherever its lines reach (C11).
+  if (el.type === "text" && !surface.contains(surface.toFlat(el.placement.u, el.placement.v))) {
+    return [outside];
   }
-
-  if (points.some((p) => surface.inSeam(p))) {
-    issues.push({
-      ruleId: "ON_SEAM",
-      level: "warning",
-      message: "Phần tử nằm trên mép dán của ly và sẽ bị che.",
-      ...at,
-    });
-  }
-
-  return issues;
+  // The studio measures text, the server cannot: a text is never a background, its lines stay on the area.
+  if (el.type !== "text" && coversArea(surface, outline)) return [];
+  const points = containmentPoints(el, surface, outline);
+  return points.some((p) => !surface.contains(p)) ? [outside] : [];
 }

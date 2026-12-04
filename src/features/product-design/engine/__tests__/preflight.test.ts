@@ -6,13 +6,18 @@ import type {
   DesignDocument,
   DesignElement,
   Hex,
+  ImageElement,
   Stroke,
   SurfaceContent,
 } from "../document/schema";
+import { PATTERN_IDS } from "../document/schema";
 import { elementOutline } from "../geometry/element";
-import { dpiTier, printDpi } from "../preflight/rules/resolution";
+import { polarWarp, warpStretch } from "../geometry/polar-warp";
+import { dpiTier, placedDpi, printDpi } from "../preflight/rules/resolution";
+import { VARIANT_OK } from "../preflight/rules/variant";
 import { runPreflight } from "../preflight/run";
 import type { PreflightInput, PreflightIssue, PreflightRuleId } from "../preflight/types";
+import { effectiveDpi } from "../geometry/units";
 import { createSurfaces, cupSector } from "../surfaces";
 import type { BagModel, CupModel, CustomizationTemplate, PrintAreaCode } from "../template/schema";
 import { bagM, cup12oz, cupBody, drawingEl, imageEl, sizer, textEl } from "./fixtures";
@@ -22,7 +27,7 @@ const bagModel = bagM.model;
 if (cupModel.kind !== "parametric-cup" || bagModel.kind !== "parametric-bag") {
   throw new Error("The fixtures must be a cup and a bag");
 }
-const { sweepRad, seamRad, midRadiusMm } = cupSector(cupModel);
+const { sweepRad, midRadiusMm } = cupSector(cupModel);
 /** The centre of the cup's front: `u` is arc length at the mid radius, half the sweep from the left. */
 const cupPlacement = {
   u: (sweepRad * midRadiusMm) / 2,
@@ -71,6 +76,7 @@ function input(
     sizer,
     assets: ASSETS,
     fontStatus: FONT_STATUS,
+    variant: VARIANT_OK,
     ...extra,
   };
 }
@@ -93,15 +99,19 @@ const withLowDpi = (dpi: number) =>
 const withText = (content: string, sizePt: number) => onFront(textEl("txt", { content, sizePt }));
 
 describe("runPreflight result", () => {
-  it("passes a clean design and reports the highest level", () => {
+  it("result is Fail when any issue is fail, else Pass — notes never change Pass", () => {
     expect(runPreflight(input(cleanDoc)).result).toBe("Pass");
     expect(runPreflight(input(cleanDoc)).issues).toEqual([]);
-    // minDpi 150: 200 meets it but is under the print file's 300 DPI
-    expect(runPreflight(input(withLowDpi(200), { minDpi: 150 })).result).toBe("Warning");
+
+    const noted = runPreflight(input(onFront(imageEl("img")), { printColor: "BLACK_ONLY" }));
+    expect(noted.result).toBe("Pass");
+    expect(noted.issues.map((i) => i.level)).toEqual(["note"]);
+
     expect(runPreflight(input(withLowDpi(200))).result).toBe("Fail"); // minDpi 300
+    expect(runPreflight(input(withLowDpi(200), { printColor: "BLACK_ONLY" })).result).toBe("Fail");
   });
 
-  it("fails a long single-line text that runs past the bleed", () => {
+  it("fails a long single-line text that runs past the print area", () => {
     const report = runPreflight(
       input(withText("THƯƠNG HIỆU CÀ PHÊ SỮA ĐÁ SÀI GÒN ".repeat(4), 48)),
     );
@@ -110,36 +120,30 @@ describe("runPreflight result", () => {
     );
   });
 
-  it("keeps CMYK as info without failing", () => {
-    const r = runPreflight(input(cleanDoc, { colorMode: "CMYK" }));
-    expect(r.result).toBe("Pass");
-    expect(r.issues[0]!.ruleId).toBe("CMYK_CONVERSION");
-  });
-
   it("is a Fail whenever any issue fails, whatever order the rules emit them in", () => {
-    // Crosses the safe line (a warning, emitted first) and is about 100 DPI (a fail, emitted after).
+    // Reaches past the area's left edge (emitted first) and is about 100 DPI (emitted after): both fail.
     const doc = onFront(
       imageEl("img", {
         naturalWidthPx: 236,
         naturalHeightPx: 157,
-        placement: { u: 32, v: 140, rotationDeg: 0, scale: 1 },
+        placement: { u: 25, v: 140, rotationDeg: 0, scale: 1 },
       }),
     );
     const report = runPreflight(input(doc));
     expect(report.result).toBe("Fail");
-    expect(ruleIds(report.issues)).toEqual(["DPI_BELOW_MIN", "CROSSES_SAFE_AREA"]);
+    expect(ruleIds(report.issues)).toEqual(["OUTSIDE_PRINT_AREA", "DPI_BELOW_MIN"]);
   });
 
-  it("lists the most severe issues first", () => {
+  it("lists the fails before the notes", () => {
     const doc = onFront(
       imageEl("img", {
         naturalWidthPx: 236,
         naturalHeightPx: 157,
-        placement: { u: 32, v: 140, rotationDeg: 0, scale: 1 },
+        placement: { u: 25, v: 140, rotationDeg: 0, scale: 1 },
       }),
     );
-    const report = runPreflight(input(doc, { colorMode: "CMYK", maxColors: 1 }));
-    expect(report.issues.map((i) => i.level)).toEqual(["fail", "warning", "warning", "info"]);
+    const report = runPreflight(input(doc, { printColor: "BLACK_ONLY" }));
+    expect(report.issues.map((i) => i.level)).toEqual(["fail", "fail", "note"]);
   });
 
   it("skips hidden elements: they are not printed", () => {
@@ -148,7 +152,7 @@ describe("runPreflight result", () => {
       textEl("ghost", { hidden: true, fontCode: "lobster", sizePt: 2 }),
       textEl("shown"),
     );
-    const r = runPreflight(input(doc, { allowedFontCodes: ["be-vietnam-pro"] }));
+    const r = runPreflight(input(doc));
     expect(r.issues).toEqual([]);
   });
 
@@ -163,9 +167,9 @@ describe("runPreflight result", () => {
   });
 });
 
-describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
-  it("fails an element that extends past the bleed edge", () => {
-    // 60 mm wide centred on u = 10 → left edge at u = -20, bleed is 3 mm.
+describe("OUTSIDE_PRINT_AREA (BR-05: the print area is the one line to stay inside)", () => {
+  it("fails an element that extends past the area's edge", () => {
+    // 60 mm wide centred on u = 10 → left edge at u = -20.
     const doc = onFront(imageEl("img", { placement: { u: 10, v: 140, rotationDeg: 0, scale: 1 } }));
     expect(only(runPreflight(input(doc)).issues, "OUTSIDE_PRINT_AREA")).toEqual([
       {
@@ -178,61 +182,110 @@ describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
     ]);
   });
 
-  it("fails an element that lies completely outside the trim box", () => {
-    // 2 × 2 mm inside the left bleed strip (u = -1.5 → flat x 0.5…2.5; trim starts at 3).
+  it("fails an element entirely beyond the area", () => {
     const doc = onFront(
       imageEl("speck", {
         widthMm: 2,
         heightMm: 2,
         naturalWidthPx: 400,
         naturalHeightPx: 400,
-        placement: { u: -1.5, v: 140, rotationDeg: 0, scale: 1 },
+        placement: { u: -10, v: 140, rotationDeg: 0, scale: 1 },
       }),
     );
-    expect(ruleIds(runPreflight(input(doc)).issues)).toContain("OUTSIDE_PRINT_AREA");
+    expect(ruleIds(runPreflight(input(doc)).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
   });
 
-  it("does not fail an element that reaches into the bleed, it only warns about the cut", () => {
-    // 262 × 40 mm: 1 mm into the 3 mm bleed on each side, so no corner is inside the trim yet its
-    // edges cross it.
+  it("has no safe line: an element 2 mm from the edge passes, as does text anchored near it", () => {
+    const doc = onFront(imageEl("img", { placement: { u: 32, v: 140, rotationDeg: 0, scale: 1 } }));
+    expect(runPreflight(input(doc)).issues).toEqual([]);
+    const word = onFront(
+      textEl("word", {
+        content: "A",
+        sizePt: 8,
+        placement: { u: 3, v: 140, rotationDeg: 0, scale: 1 },
+      }),
+    );
+    expect(runPreflight(input(word)).issues).toEqual([]);
+  });
+
+  it("text anchored off the area fails OUTSIDE_PRINT_AREA though its lines reach onto it, as BE anchorIssue (C11)", () => {
+    // "A" at 8 pt centred on u = -0.5: anchored 0.5 mm off the area, its right edge on it.
     const doc = onFront(
-      imageEl("bg", {
-        widthMm: 262,
-        naturalWidthPx: 6000,
-        naturalHeightPx: 3000,
-        placement: { u: 130, v: 140, rotationDeg: 0, scale: 1 },
+      textEl("word", {
+        content: "A",
+        sizePt: 8,
+        placement: { u: -0.5, v: 140, rotationDeg: 0, scale: 1 },
       }),
     );
-    const report = runPreflight(input(doc));
-    expect(ruleIds(report.issues)).toEqual(["CROSSES_SAFE_AREA"]);
-    expect(report.result).toBe("Warning");
+    expect(ruleIds(runPreflight(input(doc)).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
   });
 
-  it("accepts a background that fills the bleed box, and tolerates float noise on its edges", () => {
-    // The bag front's bleed box is 266 × 286 mm: every corner is outside the trim, which the
-    // element encloses.
+  it("accepts a background covering the whole area, larger than it or not, float noise included", () => {
+    // The bag front's area is 260 × 280 mm: an element enclosing it is a background, cut to the area
+    // (Q5 / SD-2: BE `areaIssue`).
     const fill = (extraMm: number) =>
       onFront(
         imageEl("bg", {
-          widthMm: 266 + extraMm,
-          heightMm: 286,
+          widthMm: 260 + extraMm,
+          heightMm: 280 + extraMm,
           naturalWidthPx: 8000,
           naturalHeightPx: 8000,
           placement: { u: 130, v: 140, rotationDeg: 0, scale: 1 },
         }),
       );
-    expect(ruleIds(runPreflight(input(fill(0))).issues)).toEqual(["CROSSES_SAFE_AREA"]);
-    expect(ruleIds(runPreflight(input(fill(1e-9))).issues)).not.toContain("OUTSIDE_PRINT_AREA");
-    expect(ruleIds(runPreflight(input(fill(0.05))).issues)).toContain("OUTSIDE_PRINT_AREA");
+    expect(ruleIds(runPreflight(input(fill(0))).issues)).toEqual([]);
+    expect(ruleIds(runPreflight(input(fill(1e-9))).issues)).toEqual([]);
+    expect(ruleIds(runPreflight(input(fill(20))).issues)).toEqual([]);
   });
 
-  it("fails wrapped text on the cup whose arc runs past the bleed", () => {
+  it("an image past one edge that does not cover the rest is no background: OUTSIDE_PRINT_AREA", () => {
+    // 262 × 40 mm at u = 129: from u = -2 to 260, only 40 mm of the area's height.
+    const doc = onFront(
+      imageEl("bg", {
+        widthMm: 262,
+        naturalWidthPx: 6000,
+        naturalHeightPx: 3000,
+        placement: { u: 129, v: 140, rotationDeg: 0, scale: 1 },
+      }),
+    );
+    expect(ruleIds(runPreflight(input(doc)).issues)).toEqual(["OUTSIDE_PRINT_AREA"]);
+  });
+
+  it("a wrapped background covering the cup's whole band passes; one short of its end does not", () => {
+    const band = cupBody.vRange[1] - cupBody.vRange[0];
+    const arc = sweepRad * midRadiusMm;
+    const wrapped = (widthMm: number, u: number) =>
+      docOf(
+        {
+          BODY: content([
+            imageEl("bg", {
+              widthMm,
+              heightMm: band + 2,
+              naturalWidthPx: 8000,
+              naturalHeightPx: 4000,
+              wrap: true,
+              placement: { ...cupPlacement, u },
+            }),
+          ]),
+        },
+        cup12oz,
+      );
+    expect(ruleIds(runPreflight(input(wrapped(arc + 2, arc / 2), { ...cup12oz })).issues)).toEqual(
+      [],
+    );
+    // From 2 mm before the band's start to 4 mm short of its end: past one edge, not covering.
+    expect(
+      ruleIds(runPreflight(input(wrapped(arc - 2, (arc - 2) / 2 - 2), { ...cup12oz })).issues),
+    ).toEqual(["OUTSIDE_PRINT_AREA"]);
+  });
+
+  it("fails wrapped text on the cup whose arc runs past the area", () => {
     const doc = docOf(
       {
         BODY: content([
           textEl("wide", {
             content: "x".repeat(60),
-            sizePt: 40, // 60 × 0.5 × 14.1 mm = 423 mm, the trim arc is about 237 mm
+            sizePt: 40, // 60 × 0.5 × 14.1 mm = 423 mm, the band's arc is about 237 mm
             wrap: true,
             placement: cupPlacement,
           }),
@@ -244,13 +297,22 @@ describe("OUTSIDE_PRINT_AREA (BR-02)", () => {
       expect.objectContaining({ level: "fail", surfaceCode: "BODY", elementId: "wide" }),
     ]);
   });
+
+  it("the cup's band closes once round the cup: no glue flap, its end is printable", () => {
+    const cupInput = (el: DesignElement) => input(docOf({ BODY: content([el]) }, cup12oz), cup12oz);
+    const mark = (u: number) =>
+      textEl("mark", { content: "A", sizePt: 8, placement: { ...cupPlacement, u } });
+    expect(runPreflight(cupInput(mark(sweepRad * midRadiusMm - 3))).issues).toEqual([]);
+    expect(ruleIds(runPreflight(cupInput(mark(sweepRad * midRadiusMm + 3))).issues)).toEqual([
+      "OUTSIDE_PRINT_AREA",
+    ]);
+  });
 });
 
-describe("the cup's concave foot (BR-02)", () => {
+describe("the cup's concave foot (BR-05)", () => {
   // The band's inner (bottom) arc bulges up towards a flat element: the middle of a wide upright
   // logo's bottom edge leaves the area before its corners do.
   const { trimInnerMm, outerRadiusMm } = cupSector(cupModel);
-  const safeInnerMm = trimInnerMm + cup12oz.printAreas[0]!.safeMarginMm;
   /** A `widthMm` × 20 mm upright logo on the cup's front whose bottom-edge middle is `footMm` from the apex. */
   const lowLogo = (widthMm: number, footMm: number) =>
     imageEl("logo", {
@@ -261,78 +323,38 @@ describe("the cup's concave foot (BR-02)", () => {
       placement: { ...cupPlacement, v: outerRadiusMm - (footMm + 10) },
     });
   const corners = (el: DesignElement) =>
-    elementOutline(el, cupBody, sizer(el)).filter((p) => cupBody.contains(p, "safe"));
+    elementOutline(el, cupBody, sizer(el)).filter((p) => cupBody.contains(p));
   const cupIssues = (el: DesignElement) =>
     ruleIds(runPreflight(input(docOf({ BODY: content([el]) }, cup12oz), cup12oz)).issues);
 
-  it("fails a 120 mm logo whose corners are safe but whose bottom edge passes the bleed", () => {
-    const logo = lowLogo(120, trimInnerMm - 3.5);
-    expect(corners(logo)).toHaveLength(4); // all four corners are inside the safe area
+  it("fails a 120 mm logo whose corners are on the band but whose bottom edge leaves it", () => {
+    const logo = lowLogo(120, trimInnerMm - 0.5);
+    expect(corners(logo)).toHaveLength(4);
     expect(cupIssues(logo)).toEqual(["OUTSIDE_PRINT_AREA"]);
   });
 
-  it("warns about an 80 mm logo cut at the trim, its corners still inside the safe area", () => {
-    const logo = lowLogo(80, trimInnerMm - 0.2);
-    expect(corners(logo)).toHaveLength(4);
-    expect(cupIssues(logo)).toEqual(["CROSSES_SAFE_AREA"]);
-  });
-
-  it("warns about a 160 mm logo whose bottom edge dips into the safe margin", () => {
-    const logo = lowLogo(160, safeInnerMm - 1);
-    expect(corners(logo)).toHaveLength(4);
-    expect(cupIssues(logo)).toEqual(["CROSSES_SAFE_AREA"]);
-  });
-
-  it("does not warn for the same logo once its bottom edge clears the safe line", () => {
-    expect(cupIssues(lowLogo(160, safeInnerMm + 0.5))).toEqual([]);
+  it("does not fail the same logo once its bottom edge clears the band's edge", () => {
+    expect(cupIssues(lowLogo(120, trimInnerMm + 0.5))).toEqual([]);
   });
 });
 
-describe("CROSSES_SAFE_AREA", () => {
-  it("warns about an element inside the trim that enters the safe margin", () => {
-    // Left edge at u = 2: inside the trim, but the safe margin is 5 mm.
-    const doc = onFront(imageEl("img", { placement: { u: 32, v: 140, rotationDeg: 0, scale: 1 } }));
-    expect(only(runPreflight(input(doc)).issues, "CROSSES_SAFE_AREA")).toEqual([
-      {
-        ruleId: "CROSSES_SAFE_AREA",
-        level: "warning",
-        message: "Phần tử vượt vùng an toàn, có thể bị xén khi cắt.",
-        surfaceCode: "FRONT",
-        elementId: "img",
-      },
-    ]);
+describe("DPI_BELOW_MIN (BR-DSG-001)", () => {
+  it("DPI exactly minDpi passes; minDpi - 1 fails with DPI_BELOW_MIN; no DPI_LOW exists", () => {
+    // minDpi 400: whole pixels put 400 at 400.0 on the short side, and 399 a hair under it.
+    const exact = runPreflight(input(withLowDpi(400), { minDpi: 400 }));
+    expect(exact.issues).toEqual([]);
+    expect(exact.result).toBe("Pass");
+
+    const short = runPreflight(input(withLowDpi(399), { minDpi: 400 }));
+    expect(ruleIds(short.issues)).toEqual(["DPI_BELOW_MIN"]);
+    expect(short.result).toBe("Fail");
+
+    // minDpi 150: 200 DPI is under the print file's 300 but meets the minimum, so nothing is raised.
+    expect(runPreflight(input(withLowDpi(200), { minDpi: 150 })).issues).toEqual([]);
+    expect(runPreflight(input(withLowDpi(299), { minDpi: 150 })).issues).toEqual([]);
+    expect(dpiTier(299, 150)).toBe("ok");
   });
 
-  it("warns about an element that crosses the trim line into the bleed, without failing", () => {
-    // Left edge at u = -1 (flat x 2): past the trim line, still inside the 3 mm bleed, so it is cut
-    // off at the trim but is not outside the print area.
-    const doc = onFront(imageEl("img", { placement: { u: 29, v: 140, rotationDeg: 0, scale: 1 } }));
-    const report = runPreflight(input(doc));
-    expect(report.issues).toEqual([
-      {
-        ruleId: "CROSSES_SAFE_AREA",
-        level: "warning",
-        message: "Phần tử vượt vùng an toàn, có thể bị xén khi cắt.",
-        surfaceCode: "FRONT",
-        elementId: "img",
-      },
-    ]);
-    expect(report.result).toBe("Warning");
-  });
-
-  it("leaves an element already failed as outside the print area to that failure", () => {
-    const doc = onFront(imageEl("img", { placement: { u: 10, v: 140, rotationDeg: 0, scale: 1 } }));
-    const ids = ruleIds(runPreflight(input(doc)).issues);
-    expect(ids).toContain("OUTSIDE_PRINT_AREA");
-    expect(ids).not.toContain("CROSSES_SAFE_AREA");
-  });
-
-  it("does not warn for an element well inside the safe area", () => {
-    expect(ruleIds(runPreflight(input(cleanDoc)).issues)).not.toContain("CROSSES_SAFE_AREA");
-  });
-});
-
-describe("DPI_BELOW_MIN and DPI_LOW (BR-DSG-001)", () => {
   it("fails below minDpi, reporting the rounded DPI", () => {
     const report = runPreflight(input(withLowDpi(200)));
     expect(only(report.issues, "DPI_BELOW_MIN")).toEqual([
@@ -344,39 +366,13 @@ describe("DPI_BELOW_MIN and DPI_LOW (BR-DSG-001)", () => {
         elementId: "img",
       },
     ]);
-    expect(ruleIds(report.issues)).not.toContain("DPI_LOW");
   });
 
-  it("warns from minDpi up to the print file's 300 DPI, and not from there", () => {
-    const report = runPreflight(input(withLowDpi(200), { minDpi: 150 }));
-    expect(only(report.issues, "DPI_LOW")).toEqual([
-      {
-        ruleId: "DPI_LOW",
-        level: "warning",
-        message: "Ảnh đạt 200 DPI, bản in có thể hơi mờ.",
-        surfaceCode: "FRONT",
-        elementId: "img",
-      },
-    ]);
-    expect(ruleIds(report.issues)).not.toContain("DPI_BELOW_MIN");
-
-    expect(ruleIds(runPreflight(input(withLowDpi(299), { minDpi: 150 })).issues)).toContain(
-      "DPI_LOW",
-    );
-    // 301, not 300: whole pixels put a 300 DPI request at 299.7 on its short side
-    expect(runPreflight(input(withLowDpi(301), { minDpi: 150 })).issues).toEqual([]);
-  });
-
-  it("has no low band once minDpi is the print DPI or more", () => {
-    // minDpi 300: 1200 px over 101.6 mm = exactly 300 DPI is fine, 320 too
+  it("passes 300 DPI at the default minDpi", () => {
+    // 1200 px over 101.6 mm = exactly 300 DPI is fine, 320 too
     const exact = onFront(imageEl("img", { widthMm: 101.6, heightMm: 67.7333333 }));
     expect(runPreflight(input(exact)).issues).toEqual([]);
     expect(runPreflight(input(withLowDpi(320))).issues).toEqual([]);
-    // minDpi 400: the print file is 400 DPI, so 399 fails and 400 passes
-    expect(ruleIds(runPreflight(input(withLowDpi(399), { minDpi: 400 })).issues)).toEqual([
-      "DPI_BELOW_MIN",
-    ]);
-    expect(runPreflight(input(withLowDpi(400), { minDpi: 400 })).issues).toEqual([]);
   });
 
   it("prints at max(minDpi, 300)", () => {
@@ -384,8 +380,7 @@ describe("DPI_BELOW_MIN and DPI_LOW (BR-DSG-001)", () => {
     expect(printDpi(300)).toBe(300);
     expect(printDpi(400)).toBe(400);
     expect(dpiTier(149, 150)).toBe("below-min");
-    expect(dpiTier(150, 150)).toBe("low");
-    expect(dpiTier(300, 150)).toBe("ok");
+    expect(dpiTier(150, 150)).toBe("ok");
   });
 
   it("scales the placed size, so enlarging an image lowers its DPI", () => {
@@ -421,30 +416,41 @@ describe("FONT_NOT_ALLOWED (BR-DSG-001)", () => {
     elementId,
   });
 
-  it("fails a font outside the template's allowed list", () => {
+  it("FONT_NOT_ALLOWED fails a font outside a non-empty allowedFontCodes (BE LayoutPreflight)", () => {
     const doc = onFront(textEl("txt", { fontCode: "lobster" }));
-    const report = runPreflight(input(doc, { allowedFontCodes: ["be-vietnam-pro"] }));
-    expect(only(report.issues, "FONT_NOT_ALLOWED")).toEqual([issue("FRONT", "txt")]);
-    expect(report.result).toBe("Fail");
-  });
-
-  it("accepts every font when the template sets no list", () => {
-    const doc = onFront(textEl("txt", { fontCode: "lobster" }));
+    const outside = runPreflight(input(doc, { allowedFontCodes: ["be-vietnam-pro"] }));
+    expect(only(outside.issues, "FONT_NOT_ALLOWED")).toEqual([
+      {
+        ...issue("FRONT", "txt"),
+        message: "Phông chữ này không có trong danh sách của mẫu in, hãy đổi phông khác.",
+      },
+    ]);
+    expect(outside.result).toBe("Fail");
+    expect(runPreflight(input(doc, { allowedFontCodes: ["lobster"] })).issues).toEqual([]);
     expect(runPreflight(input(doc, { allowedFontCodes: null })).issues).toEqual([]);
-  });
-
-  it("treats an empty allowed list as no restriction, like null", () => {
-    const doc = onFront(
-      textEl("a", { fontCode: "lobster" }),
-      textEl("b", { fontCode: "be-vietnam-pro" }),
-    );
     expect(runPreflight(input(doc, { allowedFontCodes: [] })).issues).toEqual([]);
   });
 
-  it("accepts a listed font", () => {
-    const doc = onFront(textEl("txt"));
+  it('FONT_NOT_ALLOWED also fails an allowed font whose fontStatus is "error"', () => {
+    const doc = onFront(textEl("txt", { fontCode: "lobster" }));
+    const failed = runPreflight(
+      input(doc, { allowedFontCodes: ["lobster"] }, { fontStatus: { lobster: "error" } }),
+    );
+    expect(only(failed.issues, "FONT_NOT_ALLOWED")).toEqual([issue("FRONT", "txt")]);
+    expect(failed.result).toBe("Fail");
+  });
+
+  it("fails a font the BE's /design-fonts list does not have, once it is read (C9); not before", () => {
+    const doc = onFront(textEl("txt", { fontCode: "lobster" }));
+    const unlisted = runPreflight(
+      input(doc, { allowedFontCodes: null }, { servedFontCodes: ["be-vietnam-pro"] }),
+    );
+    expect(ruleIds(unlisted.issues)).toEqual(["FONT_NOT_ALLOWED"]);
     expect(
-      runPreflight(input(doc, { allowedFontCodes: ["be-vietnam-pro", "lobster"] })).issues,
+      runPreflight(input(doc, { allowedFontCodes: null }, { servedFontCodes: null })).issues,
+    ).toEqual([]);
+    expect(
+      runPreflight(input(doc, { allowedFontCodes: null }, { servedFontCodes: ["lobster"] })).issues,
     ).toEqual([]);
   });
 
@@ -540,68 +546,63 @@ describe("EMPTY_DESIGN", () => {
     expect(runPreflight(input(docOf({ FRONT: content([]) }))).issues).toEqual([empty]);
   });
 
-  it("counts only visible elements", () => {
+  it("fails a design whose only elements are hidden", () => {
     const doc = onFront(textEl("ghost", { hidden: true }));
     expect(runPreflight(input(doc)).issues).toEqual([empty]);
   });
 
-  it("is satisfied by an element on any surface", () => {
-    const doc = docOf({ BACK: content([textEl("t")]) });
-    expect(ruleIds(runPreflight(input(doc)).issues)).not.toContain("EMPTY_DESIGN");
-  });
-
-  it("is satisfied by a background on any surface", () => {
+  it("passes a design with only a background colour or pattern (SD-8: as the BE, a background is printed)", () => {
     const solid = docOf({ LEFT: content([], { kind: "color", color: "#336699" }) });
-    expect(ruleIds(runPreflight(input(solid)).issues)).not.toContain("EMPTY_DESIGN");
+    expect(runPreflight(input(solid)).issues).toEqual([]);
 
     const pattern = docOf({
       FRONT: content([], {
         kind: "pattern",
         patternId: "dots",
-        colors: ["#336699", "#FFFFFF"],
+        colors: ["#336699", "#222222"],
         scale: 1,
         rotationDeg: 0,
       }),
     });
-    expect(ruleIds(runPreflight(input(pattern)).issues)).not.toContain("EMPTY_DESIGN");
-  });
-});
-
-describe("ON_SEAM", () => {
-  const cupInput = (el: DesignElement) => input(docOf({ BODY: content([el]) }, cup12oz), cup12oz);
-  const small = (u: number) =>
-    textEl("mark", { content: "A", sizePt: 8, placement: { ...cupPlacement, u } });
-
-  it("warns about an element on the glue flap, which also crosses the safe line", () => {
-    const seamU = (sweepRad + seamRad / 2) * midRadiusMm; // the flap starts at u = sweepRad × mid
-    const { issues } = runPreflight(cupInput(small(seamU)));
-    expect(only(issues, "ON_SEAM")).toEqual([
-      {
-        ruleId: "ON_SEAM",
-        level: "warning",
-        message: "Phần tử nằm trên mép dán của ly và sẽ bị che.",
-        surfaceCode: "BODY",
-        elementId: "mark",
-      },
-    ]);
-    // The safe area stops at the seam, so the flap crosses the safe line too.
-    expect(ruleIds(issues)).toEqual(["CROSSES_SAFE_AREA", "ON_SEAM"]);
+    expect(runPreflight(input(pattern)).issues).toEqual([]);
+    // A background of kind "none" is no background: still empty.
+    expect(runPreflight(input(docOf({ FRONT: content([], NONE) }))).issues).toEqual([empty]);
   });
 
-  it("does not warn for an element on the front of the cup", () => {
-    const report = runPreflight(cupInput(small(cupPlacement.u)));
-    expect(report.issues).toEqual([]);
+  it("is satisfied by one text on any surface", () => {
+    const doc = docOf({ BACK: content([textEl("t")]) });
+    expect(ruleIds(runPreflight(input(doc)).issues)).not.toContain("EMPTY_DESIGN");
   });
 
-  it("never fires on a bag, which has no seam", () => {
-    expect(ruleIds(runPreflight(input(cleanDoc)).issues)).not.toContain("ON_SEAM");
+  it("is satisfied by one drawing", () => {
+    const pen = drawingEl("pen", {
+      strokes: [
+        {
+          mode: "draw",
+          color: "#000000",
+          sizeMm: 2,
+          points: [
+            [-1, 0, 0.5],
+            [1, 0, 0.5],
+          ],
+        },
+      ],
+      placement: { u: 130, v: 140, rotationDeg: 0, scale: 1 },
+    });
+    expect(ruleIds(runPreflight(input(onFront(pen))).issues)).not.toContain("EMPTY_DESIGN");
   });
 });
 
 describe("TOO_THIN", () => {
+  it("is a note", () => {
+    const report = runPreflight(input(onFront(textEl("txt", { sizePt: 5.5 }))));
+    expect(report.issues.map((i) => i.level)).toEqual(["note"]);
+    expect(report.result).toBe("Pass");
+  });
+
   const thin = (elementId: string): PreflightIssue => ({
     ruleId: "TOO_THIN",
-    level: "warning",
+    level: "note",
     message: "Nét hoặc chữ quá mảnh để in rõ.",
     surfaceCode: "FRONT",
     elementId,
@@ -619,7 +620,7 @@ describe("TOO_THIN", () => {
   const thinIssues = (el: DesignElement) =>
     only(runPreflight(input(onFront(el))).issues, "TOO_THIN");
 
-  it("warns about a stroke thinner than 0.25 mm", () => {
+  it("adds a note about a stroke thinner than 0.25 mm", () => {
     expect(thinIssues(drawingEl("pen", { strokes: [stroke(0.2)] }))).toEqual([thin("pen")]);
     expect(thinIssues(drawingEl("pen", { strokes: [stroke(0.25)] }))).toEqual([]);
   });
@@ -633,13 +634,13 @@ describe("TOO_THIN", () => {
     expect(thinIssues(drawingEl("pen", { strokes: [stroke(0.1, { mode: "erase" })] }))).toEqual([]);
   });
 
-  it("warns about a text outline thinner than 0.25 mm", () => {
+  it("adds a note about a text outline thinner than 0.25 mm", () => {
     const outlined = (widthMm: number) => textEl("txt", { outline: { color: "#112233", widthMm } });
     expect(thinIssues(outlined(0.2))).toEqual([thin("txt")]);
     expect(thinIssues(outlined(0.3))).toEqual([]);
   });
 
-  it("warns about text smaller than 6 pt", () => {
+  it("adds a note about text smaller than 6 pt", () => {
     expect(thinIssues(textEl("txt", { sizePt: 5.5 }))).toEqual([thin("txt")]);
     expect(thinIssues(textEl("txt", { sizePt: 6 }))).toEqual([]);
   });
@@ -662,7 +663,7 @@ describe("TOO_THIN", () => {
 describe("WHITE_ON_KRAFT", () => {
   const white = (surfaceCode: PrintAreaCode, elementId?: string): PreflightIssue => ({
     ruleId: "WHITE_ON_KRAFT",
-    level: "warning",
+    level: "note",
     message: "Giấy kraft không in được màu trắng.",
     surfaceCode,
     ...(elementId === undefined ? {} : { elementId }),
@@ -672,16 +673,16 @@ describe("WHITE_ON_KRAFT", () => {
   const pen = (color: Hex) =>
     drawingEl("pen", { strokes: [{ mode: "draw", color, sizeMm: 2, points: [[0, 0, 0.5]] }] });
 
-  it("warns about white text on kraft-brown paper", () => {
+  it("adds a note about white text on kraft-brown paper", () => {
     expect(whiteIssues(textEl("txt", { color: "#FFFFFF" }))).toEqual([white("FRONT", "txt")]);
   });
 
-  it("warns about a white text outline", () => {
+  it("adds a note about a white text outline", () => {
     const el = textEl("txt", { color: "#000000", outline: { color: "#FFFFFF", widthMm: 1 } });
     expect(whiteIssues(el)).toEqual([white("FRONT", "txt")]);
   });
 
-  it("warns about a near-white stroke, but not an erase stroke", () => {
+  it("adds a note about a near-white stroke, but not an erase stroke", () => {
     expect(whiteIssues(pen("#F8F8F8"))).toEqual([white("FRONT", "pen")]);
     const eraser = drawingEl("pen", {
       strokes: [{ mode: "erase", color: "#FFFFFF", sizeMm: 2, points: [[0, 0, 0.5]] }],
@@ -695,7 +696,7 @@ describe("WHITE_ON_KRAFT", () => {
     expect(whiteIssues(textEl("txt", { color: "#0000FF" }))).toEqual([]);
   });
 
-  it("warns about a white background as a surface-level issue", () => {
+  it("adds a note about a white background as a surface-level issue", () => {
     const solid = docOf({ FRONT: content([textEl("t")], { kind: "color", color: "#FFFFFF" }) });
     expect(only(runPreflight(input(solid)).issues, "WHITE_ON_KRAFT")).toEqual([white("FRONT")]);
 
@@ -731,99 +732,168 @@ describe("WHITE_ON_KRAFT", () => {
   });
 });
 
-describe("TOO_MANY_COLORS", () => {
-  const tooMany = (surfaceCode: PrintAreaCode, maxColors: number): PreflightIssue => ({
-    ruleId: "TOO_MANY_COLORS",
-    level: "warning",
-    message: `Thiết kế dùng nhiều màu hơn mức cho phép (${maxColors}).`,
-    surfaceCode,
-  });
-  const run = (doc: DesignDocument, maxColors: number | null) =>
-    only(runPreflight(input(doc, { maxColors })).issues, "TOO_MANY_COLORS");
+describe("Chỉ in đen (kltn-docs 01 §4.10, 12 §4.3, BR-05; 2026-12-02)", () => {
+  const black = { printColor: "BLACK_ONLY" } as const;
+  const run = (doc: DesignDocument, extra: Partial<PreflightInput> = {}) =>
+    runPreflight(input(doc, black, extra));
 
-  it("warns when distinct solid colours exceed maxColors", () => {
-    const doc = docOf({
-      FRONT: content([textEl("a", { color: "#111111" }), textEl("b", { color: "#C0392B" })], {
-        kind: "color",
-        color: "#F1C40F",
-      }),
-    });
-    expect(run(doc, 2)).toEqual([tooMany("FRONT", 2)]);
-    expect(run(doc, 3)).toEqual([]);
-  });
-
-  it("counts text outlines, draw strokes and both pattern colours, but not erase strokes", () => {
-    const strokes: Stroke[] = [
-      { mode: "draw", color: "#00AA00", sizeMm: 2, points: [[0, 0, 0.5]] },
-      { mode: "erase", color: "#123456", sizeMm: 2, points: [[0, 0, 0.5]] },
-    ];
+  it("passes black text, a black outline, black strokes and a black background", () => {
     const doc = docOf({
       FRONT: content(
-        [
-          textEl("a", { color: "#111111", outline: { color: "#222222", widthMm: 1 } }),
-          drawingEl("d", { strokes }),
-        ],
-        {
-          kind: "pattern",
-          patternId: "dots",
-          colors: ["#333333", "#444444"],
-          scale: 1,
-          rotationDeg: 0,
-        },
+        [textEl("t", { color: "#000000", outline: { color: "#000000", widthMm: 0.5 } })],
+        { kind: "color", color: "#000000" },
       ),
     });
-    // #111111 #222222 #00AA00 #333333 #444444 = 5; the eraser's #123456 is not ink.
-    expect(run(doc, 5)).toEqual([]);
-    expect(run(doc, 4)).toEqual([tooMany("FRONT", 4)]);
+    expect(run(doc).issues).toEqual([]);
   });
 
-  it("compares colours case-insensitively and ignores hidden elements", () => {
-    const doc = onFront(
-      textEl("a", { color: "#aabbcc" }),
-      textEl("b", { color: "#AABBCC" }),
-      textEl("c", { color: "#FF0000", hidden: true }),
-    );
-    expect(run(doc, 1)).toEqual([]);
-  });
-
-  it("counts colours per print surface", () => {
-    const doc = docOf({
-      FRONT: content([textEl("a", { color: "#111111" }), textEl("b", { color: "#222222" })]),
-      BACK: content([textEl("c", { color: "#333333" }), textEl("d", { color: "#444444" })]),
-    });
-    expect(run(doc, 2)).toEqual([]);
-    expect(run(doc, 1)).toEqual([tooMany("FRONT", 1), tooMany("BACK", 1)]);
-  });
-
-  it("warns about any image when maxColors is set", () => {
-    const doc = onFront(imageEl("img"));
-    expect(run(doc, 4)).toEqual([tooMany("FRONT", 4)]);
-  });
-
-  it("does nothing when the template sets no limit", () => {
-    const doc = onFront(imageEl("img"), textEl("a", { color: "#111111" }));
-    expect(run(doc, null)).toEqual([]);
-  });
-});
-
-describe("CMYK_CONVERSION (BR-07)", () => {
-  it("adds a single document-level info issue for a CMYK template", () => {
-    const report = runPreflight(input(cleanDoc, { colorMode: "CMYK" }));
-    expect(report.issues).toEqual([
-      {
-        ruleId: "CMYK_CONVERSION",
-        level: "info",
-        message: "Màu sẽ được chuyển sang CMYK khi in, có thể nhạt hơn trên màn hình.",
-      },
+  it("fails text, an outline or a background that is not black, on the element or the surface", () => {
+    const red = run(onFront(textEl("t", { color: "#B22222" })));
+    expect(red.result).toBe("Fail");
+    expect(only(red.issues, "COLOR_NOT_ALLOWED")).toEqual([
+      expect.objectContaining({ level: "fail", surfaceCode: "FRONT", elementId: "t" }),
+    ]);
+    const outlined = run(onFront(textEl("t", { color: "#000000", outline: { color: "#FFFFFF", widthMm: 0.5 } })));
+    expect(ruleIds(outlined.issues)).toContain("COLOR_NOT_ALLOWED");
+    const background = run(docOf({ FRONT: content([], { kind: "color", color: "#FFFFFF" }) }));
+    expect(only(background.issues, "COLOR_NOT_ALLOWED")).toEqual([
+      expect.objectContaining({ level: "fail", surfaceCode: "FRONT" }),
     ]);
   });
 
-  it("stays silent for an RGB template", () => {
-    expect(ruleIds(runPreflight(input(cleanDoc)).issues)).not.toContain("CMYK_CONVERSION");
+  it("fails any pattern background: it has two colours", () => {
+    const pattern = docOf({
+      FRONT: content([], {
+        kind: "pattern",
+        patternId: PATTERN_IDS[0],
+        colors: ["#000000", "#000000"],
+        scale: 1,
+        rotationDeg: 0,
+      }),
+    });
+    expect(ruleIds(run(pattern).issues)).toContain("COLOR_NOT_ALLOWED");
   });
 
-  it("does not hide a failure behind the info issue", () => {
-    const report = runPreflight(input(withLowDpi(100), { colorMode: "CMYK" }));
-    expect(report.result).toBe("Fail");
+  it("only notes an image with other tones, or one not yet known; a black-and-white one passes", () => {
+    const doc = onFront(imageEl("img"));
+    expect(run(doc).issues).toEqual([
+      expect.objectContaining({ ruleId: "IMAGE_NOT_BLACK", level: "note", elementId: "img" }),
+    ]);
+    const asset = ASSETS["asset-1"]!;
+    expect(ruleIds(run(doc, { assets: { "asset-1": { ...asset, inkTones: "other" } } }).issues)).toEqual(["IMAGE_NOT_BLACK"]);
+    expect(run(doc, { assets: { "asset-1": { ...asset, inkTones: "black-white" } } }).issues).toEqual([]);
+  });
+
+  it("a full-colour template takes any colour", () => {
+    const doc = docOf({ FRONT: content([textEl("t", { color: "#B22222" })], { kind: "color", color: "#2563EB" }) });
+    expect(ruleIds(runPreflight(input(doc)).issues)).not.toContain("COLOR_NOT_ALLOWED");
+  });
+});
+
+describe("variant rules", () => {
+  it('WHITE_ON_KRAFT, TOO_THIN and IMAGE_NOT_BLACK are level "note"', () => {
+    const doc = docOf({
+      FRONT: content([textEl("t", { color: "#FFFFFF", sizePt: 5 })], {
+        kind: "color",
+        color: "#FFFFFF",
+      }),
+    });
+    const report = runPreflight(input(doc));
+    const noted = ["WHITE_ON_KRAFT", "TOO_THIN"] as const;
+    for (const ruleId of noted) {
+      expect(only(report.issues, ruleId).length).toBeGreaterThan(0);
+      expect(only(report.issues, ruleId).every((i) => i.level === "note")).toBe(true);
+    }
+    const image = runPreflight(input(onFront(imageEl("img")), { printColor: "BLACK_ONLY" }));
+    expect(only(image.issues, "IMAGE_NOT_BLACK").map((i) => i.level)).toEqual(["note"]);
+    expect(report.result).toBe("Pass");
+  });
+
+  it("variant { usable: false } adds VARIANT_UNAVAILABLE fail; { hasCartonSpec: false } adds NO_CARTON_SPEC fail; both carry no elementId", () => {
+    const unusable = runPreflight(
+      input(cleanDoc, {}, { variant: { ...VARIANT_OK, usable: false } }),
+    );
+    expect(unusable.issues).toEqual([
+      {
+        ruleId: "VARIANT_UNAVAILABLE",
+        level: "fail",
+        message: "Quy cách này hiện không còn nhận thiết kế.",
+      },
+    ]);
+    expect(unusable.result).toBe("Fail");
+
+    const noSpec = runPreflight(
+      input(cleanDoc, {}, { variant: { ...VARIANT_OK, hasCartonSpec: false } }),
+    );
+    expect(noSpec.issues).toEqual([
+      {
+        ruleId: "NO_CARTON_SPEC",
+        level: "fail",
+        message: "Sản phẩm này chưa có quy cách đóng thùng nên chưa gửi duyệt được.",
+      },
+    ]);
+    expect(noSpec.result).toBe("Fail");
+
+    const both = runPreflight(
+      input(cleanDoc, {}, { variant: { usable: false, hasCartonSpec: false } }),
+    );
+    expect(ruleIds(both.issues)).toEqual(["VARIANT_UNAVAILABLE", "NO_CARTON_SPEC"]);
+    expect(both.issues.every((i) => i.elementId === undefined)).toBe(true);
+    expect(runPreflight(input(cleanDoc)).issues).toEqual([]);
+  });
+});
+
+describe("DPI of a wrapped image (the outer edge is stretched)", () => {
+  const BOX_W = 60;
+  const BOX_H = 40;
+  const wrapPlacement = { ...cupPlacement, scale: 1 };
+  // `dpi` over the 60 × 40 mm frame, whole pixels.
+  const cupImage = (dpi: number, overrides: Partial<ImageElement> = {}) =>
+    imageEl("img", {
+      naturalWidthPx: Math.round((dpi * BOX_W) / 25.4),
+      naturalHeightPx: Math.round((dpi * BOX_H) / 25.4),
+      placement: wrapPlacement,
+      ...overrides,
+    });
+  const stretchOf = (el: ImageElement) =>
+    warpStretch(
+      polarWarp(el, cupBody, { x: -BOX_W / 2, y: -BOX_H / 2, width: BOX_W, height: BOX_H })!,
+    );
+  const cupDpiIssues = (el: ImageElement) =>
+    only(
+      runPreflight(input(docOf({ BODY: content([el]) }, cup12oz), cup12oz)).issues,
+      "DPI_BELOW_MIN",
+    );
+
+  it("divides the horizontal DPI by warpStretch when wrapped on the cup", () => {
+    const el = cupImage(320, { wrap: true });
+    const stretch = stretchOf(el);
+    expect(stretch).toBeGreaterThan(1.07);
+    const horizontal = effectiveDpi(el.naturalWidthPx, BOX_W) / stretch;
+    expect(placedDpi(el, cupBody)).toBeCloseTo(horizontal, 9);
+    expect(placedDpi(el, cupBody)).toBeLessThan(placedDpi(el));
+  });
+
+  it("fails a wrapped image that the stretch pushes under minDpi; the unwrapped one passes", () => {
+    const wrapped = cupImage(320, { wrap: true });
+    expect(cupDpiIssues(wrapped)).toEqual([
+      expect.objectContaining({ ruleId: "DPI_BELOW_MIN", surfaceCode: "BODY", elementId: "img" }),
+    ]);
+    expect(cupDpiIssues(cupImage(320))).toEqual([]);
+  });
+
+  it("reports the same number the badge shows (rounded, stretch included)", () => {
+    const wrapped = cupImage(320, { wrap: true });
+    const [issue] = cupDpiIssues(wrapped);
+    expect(issue!.message).toBe(
+      `Ảnh chỉ đạt ${Math.round(placedDpi(wrapped, cupBody))} DPI, thấp hơn mức tối thiểu 300 DPI.`,
+    );
+  });
+
+  it("leaves an unwrapped image and any image on a bag unchanged", () => {
+    const flat = cupImage(320);
+    expect(placedDpi(flat, cupBody)).toBe(placedDpi(flat));
+    const onBag = imageEl("img", { wrap: true });
+    expect(placedDpi(onBag, createSurfaces(bagM).byCode.FRONT!)).toBe(placedDpi(onBag));
   });
 });

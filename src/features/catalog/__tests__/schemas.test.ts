@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   availabilitySchema,
-  priceScheduleDtoSchema,
   skuAvailabilitiesDtoSchema,
   skuListInputSchema,
 } from "@/lib/catalog/schemas";
@@ -12,81 +11,77 @@ import {
   suggestionQueryOf,
   catalogGalleryDtoSchema,
   catalogListInputSchema,
-  catalogPageDtoSchema,
-  catalogProductDtoSchema,
+  catalogVariantCardPageDtoSchema,
+  catalogVariantDetailDtoSchema,
   searchSuggestionsDtoSchema,
   suggestionInputSchema,
 } from "../schemas";
-import { beCard, beGallery, bePage, beProduct, beSchedule } from "./fixtures";
+import { beCard, beGallery, bePage, beVariant } from "./fixtures";
 
-describe("catalogue schemas follow the BE DTOs", () => {
-  it("parses a page of cards: title and slug only, seoTitle omitted (NON_NULL)", () => {
-    const page = catalogPageDtoSchema.parse(bePage());
+describe("catalogue schemas follow the BE DTOs (by variant, kltn-docs 13 chốt lại 2026-12-02)", () => {
+  it("parses a page of variant cards: seoTitle and image omitted (NON_NULL)", () => {
+    const page = catalogVariantCardPageDtoSchema.parse(bePage());
     expect(page.items[0]).toEqual(beCard);
+    expect(page.items[0]?.primaryImageUrl).toBeUndefined();
     expect(page).toMatchObject({ page: 0, totalElements: 1, hasNext: false });
   });
 
-  it("parses the card fields of a row: primaryImageUrl and skus (no price, no stock)", () => {
-    const page = catalogPageDtoSchema.parse(
-      bePage({
-        items: [
-          {
-            ...beCard,
-            primaryImageUrl: "https://cdn.example.vn/p/white.jpg",
-            skus: [{ sku: "CUP-PAPER-8OZ-WHT", name: "Ly trắng" }, { sku: "CUP-PAPER-8OZ-KRAFT" }],
-          },
-        ],
-      }),
+  it("refuses a card with no SKU, and an empty image URL", () => {
+    const { sku: _sku, ...noSku } = beCard;
+    expect(catalogVariantCardPageDtoSchema.safeParse(bePage({ items: [noSku] })).success).toBe(
+      false,
     );
-    expect(page.items[0]).toMatchObject({
-      primaryImageUrl: "https://cdn.example.vn/p/white.jpg",
-      skus: [{ sku: "CUP-PAPER-8OZ-WHT", name: "Ly trắng" }, { sku: "CUP-PAPER-8OZ-KRAFT" }],
-    });
-  });
-
-  it("parses a row with an empty skus list and no image (a product with no approved picture)", () => {
-    const page = catalogPageDtoSchema.parse(bePage({ items: [{ ...beCard, skus: [] }] }));
-    expect(page.items[0]?.skus).toEqual([]);
-    expect(page.items[0]?.primaryImageUrl).toBeUndefined();
-  });
-
-  it("refuses a SKU entry with no sku, and an empty image URL", () => {
     expect(
-      catalogPageDtoSchema.safeParse(bePage({ items: [{ ...beCard, skus: [{ name: "x" }] }] }))
-        .success,
-    ).toBe(false);
-    expect(
-      catalogPageDtoSchema.safeParse(bePage({ items: [{ ...beCard, primaryImageUrl: "" }] }))
-        .success,
+      catalogVariantCardPageDtoSchema.safeParse(
+        bePage({ items: [{ ...beCard, primaryImageUrl: "" }] }),
+      ).success,
     ).toBe(false);
   });
 
   it("requires the PageResponse paging flags", () => {
     const { hasNext: _omit, ...withoutHasNext } = bePage();
-    expect(catalogPageDtoSchema.safeParse(withoutHasNext).success).toBe(false);
+    expect(catalogVariantCardPageDtoSchema.safeParse(withoutHasNext).success).toBe(false);
   });
 
-  it("parses a product whose description and SEO fields are absent", () => {
-    const { description: _description, galleryUrl: _gallery, ...minimal } = beProduct;
-    const parsed = catalogProductDtoSchema.parse(minimal);
-    expect(parsed.description).toBeUndefined();
-    expect(parsed.variants).toHaveLength(2);
+  it("parses a variant's page whose description, SEO and product facts are absent", () => {
+    const { descriptionHtml: _d, galleryUrl: _g, ...minimal } = beVariant;
+    const parsed = catalogVariantDetailDtoSchema.parse(minimal);
+    expect(parsed.descriptionHtml).toBeUndefined();
+    expect(parsed.brand ?? parsed.category ?? parsed.attributes).toBeFalsy();
+    expect(parsed.siblings).toHaveLength(2);
   });
 
-  it("reads the proposed `kind` on a product and a card, and parses a BE that sends none", () => {
-    expect(catalogProductDtoSchema.parse({ ...beProduct, kind: "CUSTOMIZABLE" }).kind).toBe(
+  it("reads brand, category, attributes and the siblings' options", () => {
+    const parsed = catalogVariantDetailDtoSchema.parse({
+      ...beVariant,
+      brand: { id: "7c1f0a00-0000-4000-8000-000000000901", name: "StockFlow Pack", slug: "sfp" },
+      category: { id: "7c1f0a00-0000-4000-8000-000000000902", name: "Ly giấy" },
+      attributes: [
+        { code: "MATERIAL", name: "Chất liệu", dataType: "SELECT", values: ["Giấy"] },
+        { code: "VOL", name: "Dung tích", dataType: "NUMBER", number: 240, unit: "ml" },
+      ],
+      siblings: [
+        {
+          ...beVariant.siblings[0],
+          name: "Ly 8oz trắng",
+          options: [{ axisCode: "COLOR", axisName: "Màu", valueCode: "WHITE", label: "Trắng" }],
+        },
+      ],
+    });
+    expect(parsed.brand?.name).toBe("StockFlow Pack");
+    expect(parsed.category?.slug).toBeUndefined();
+    expect(parsed.attributes?.[1]).toMatchObject({ number: 240, unit: "ml" });
+    expect(parsed.siblings[0]?.options?.[0]?.label).toBe("Trắng");
+  });
+
+  it("reads `kind`, and a kind it does not know as no kind, never failing the page", () => {
+    expect(catalogVariantDetailDtoSchema.parse({ ...beVariant, kind: "CUSTOMIZABLE" }).kind).toBe(
       "CUSTOMIZABLE",
     );
-    const page = catalogPageDtoSchema.parse(bePage({ items: [{ ...beCard, kind: "STANDARD" }] }));
-    expect(page.items[0]?.kind).toBe("STANDARD");
-    expect(catalogProductDtoSchema.parse(beProduct).kind).toBeUndefined();
-  });
-
-  it("reads a kind it does not know as no kind, never failing the PDP or the page", () => {
-    expect(catalogProductDtoSchema.parse({ ...beProduct, kind: "BUNDLE" }).kind).toBeUndefined();
-    expect(catalogProductDtoSchema.parse({ ...beProduct, kind: null }).kind).toBeUndefined();
-    const page = catalogPageDtoSchema.parse(bePage({ items: [{ ...beCard, kind: "BUNDLE" }] }));
-    expect(page.items[0]?.kind).toBeUndefined();
+    expect(
+      catalogVariantDetailDtoSchema.parse({ ...beVariant, kind: "BUNDLE" }).kind,
+    ).toBeUndefined();
+    expect(catalogVariantDetailDtoSchema.parse({ ...beVariant, kind: null }).kind).toBeUndefined();
   });
 
   it("parses a gallery whose alt text and variant id are absent", () => {
@@ -100,11 +95,6 @@ describe("catalogue schemas follow the BE DTOs", () => {
     expect(skuAvailabilitiesDtoSchema.parse([{ sku: "A", availability: "BACKORDER" }])).toEqual([
       { sku: "A", availability: "UNKNOWN" },
     ]);
-    const product = catalogProductDtoSchema.parse({
-      ...beProduct,
-      variants: [{ ...beProduct.variants[0], availability: "PRE_ORDER" }],
-    });
-    expect(product.variants[0]?.availability).toBe("UNKNOWN");
   });
 
   it("still rejects an availability that is missing or not a string", () => {
@@ -112,71 +102,38 @@ describe("catalogue schemas follow the BE DTOs", () => {
     expect(availabilitySchema.safeParse(3).success).toBe(false);
   });
 
-  it("parses a price schedule, and a source newer than the FE as UNKNOWN", () => {
-    expect(priceScheduleDtoSchema.parse(beSchedule).tiers).toHaveLength(2);
-    expect(priceScheduleDtoSchema.parse({ ...beSchedule, source: "PROMO" }).source).toBe("UNKNOWN");
-  });
-
-  it("rejects a price that is not a number, a MOQ of 0 and a tier below 1 unit", () => {
-    expect(priceScheduleDtoSchema.safeParse({ ...beSchedule, moq: 0 }).success).toBe(false);
-    expect(
-      priceScheduleDtoSchema.safeParse({
-        ...beSchedule,
-        tiers: [{ minQuantity: 1, unitPrice: "780" }],
-      }).success,
-    ).toBe(false);
-    expect(
-      priceScheduleDtoSchema.safeParse({ ...beSchedule, tiers: [{ minQuantity: 0, unitPrice: 1 }] })
-        .success,
-    ).toBe(false);
-  });
-
   it("accepts the ids the BE really sends, RFC version/variant bits or not (dev data, 2026-10-20)", () => {
-    // Java UUID takes any 8-4-4-4-12 hex; these two came back from GET /catalog/products on dev.
+    // Java UUID takes any 8-4-4-4-12 hex; these came back from the dev catalogue.
     const ids = ["e5c50b95-014a-18a3-7a2b-5fd7a1dcb8ed", "d2738a4c-38f0-d893-b2d5-349038e4bb20"];
-    const page = catalogPageDtoSchema.safeParse({
+    const page = catalogVariantCardPageDtoSchema.safeParse({
       ...bePage(),
-      items: ids.map((productId) => ({ ...beCard, productId })),
+      items: ids.map((id) => ({ ...beCard, variantId: id, productId: id })),
     });
     expect(page.success).toBe(true);
-    expect(catalogProductDtoSchema.safeParse({ ...beProduct, productId: ids[0] }).success).toBe(
-      true,
-    );
     const image = { ...beGallery.images[0], id: ids[0], variantId: ids[1] };
     expect(catalogGalleryDtoSchema.safeParse({ images: [image] }).success).toBe(true);
     expect(
-      catalogPageDtoSchema.safeParse({ ...bePage(), items: [{ ...beCard, productId: "nope" }] })
-        .success,
+      catalogVariantCardPageDtoSchema.safeParse({
+        ...bePage(),
+        items: [{ ...beCard, productId: "nope" }],
+      }).success,
     ).toBe(false);
   });
 
-  it("parses the search samples of the BE contract (CatalogSearchIntegrationTest, SCRUM-170)", () => {
-    // seoTitle null is left out of the JSON (non_null); totalElements stops at the 500 window.
-    const page = catalogPageDtoSchema.parse({
-      items: [{ productId: beCard.productId, slug: "ban-an-go-soi", title: "Bàn ăn gỗ sồi" }],
-      page: 0,
+  it("parses a search page cut at the 500 window, and the completions made from it", () => {
+    const page = catalogVariantCardPageDtoSchema.parse({
+      ...bePage(),
       size: 20,
       totalElements: 500,
       totalPages: 25,
       hasNext: true,
-      hasPrevious: false,
     });
-    expect(page.items[0]?.seoTitle).toBeUndefined();
+    expect(page.totalElements).toBe(500);
     expect(
       searchSuggestionsDtoSchema.parse([
-        { title: "Bàn ăn gỗ sồi", slug: "ban-an-go-soi", sku: "TABLE-OAK-160" },
-      ])[0],
-    ).toEqual({ title: "Bàn ăn gỗ sồi", slug: "ban-an-go-soi", sku: "TABLE-OAK-160" });
-  });
-
-  it("parses suggestions: title, slug and the SKU the text matched", () => {
-    expect(
-      searchSuggestionsDtoSchema.parse([{ title: "Ly giấy", slug: "ly-giay", sku: "CUP-1" }]),
+        { title: "Ly giấy", slug: "cup-paper-8oz-wht", sku: "CUP-1" },
+      ]),
     ).toHaveLength(1);
-    // The BE sends the matched or first published SKU; with none it leaves `sku` out (non_null).
-    expect(
-      searchSuggestionsDtoSchema.safeParse([{ title: "Ly giấy", slug: "ly-giay" }]).success,
-    ).toBe(true);
     expect(searchSuggestionsDtoSchema.safeParse([{ title: "Ly giấy" }]).success).toBe(false);
   });
 });

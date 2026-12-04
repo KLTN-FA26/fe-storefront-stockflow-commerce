@@ -3,9 +3,12 @@ export { useCancelMyOrder } from "./mutations";
 export {
   isOrderCancellable,
   isOrderTerminal,
+  ORDER_DISPLAY_META,
   ORDER_STATUS_GROUP_META,
-  orderProgressOf,
+  displayGroup,
+  orderProgress,
 } from "./lifecycle";
+export type { OrderDisplayGroup, ProgressStep } from "./lifecycle";
 export { describeError } from "./errors";
 export { ORDER_STATUSES, ORDER_STATUS_GROUPS } from "./schemas";
 export type {
@@ -18,3 +21,4 @@ export type {
   OrderStatusGroup,
   OrderTimelineEntry,
 } from "./types";
+export { EInvoiceLinkScreen } from "./components/einvoice-link-screen";

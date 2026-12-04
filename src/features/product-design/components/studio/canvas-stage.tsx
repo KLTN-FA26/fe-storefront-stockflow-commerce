@@ -13,13 +13,14 @@ import { useEditorState, useStudio } from "./studio-context";
 import { TextEditOverlay } from "./text-edit-overlay";
 import { useStagePinch } from "./use-stage-pinch";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
+import { useAssetDrop } from "./use-asset-drop";
 import { useElementSize, useSurfacePaint } from "./use-surface-paint";
 
 /** Room left around the dieline at "Vừa khung", in CSS px (the stage's `p-6`). */
 const STAGE_GUTTER_PX = 24;
 const ZOOM_STEP = 1.25;
 
-/** CSS px per mm that fits the whole bleed box in `box` with the gutter around it. */
+/** CSS px per mm that fits the product body in `box` with the gutter around it. */
 function fitScale(box: { width: number; height: number }, bounds: RectMm) {
   const room = (length: number) => Math.max(length - 2 * STAGE_GUTTER_PX, 0);
   return Math.min(room(box.width) / bounds.width, room(box.height) / bounds.height);
@@ -27,8 +28,8 @@ function fitScale(box: { width: number; height: number }, bounds: RectMm) {
 
 /**
  * The 2D editor view of the active print area: its dieline at `fitScale × zoom` (the canvas bitmap
- * at device resolution, within the edge and area caps of `stagePxPerMm`), with the bleed, trim,
- * safe, seam and crease guides, the selection overlay and the zoom controls. The stage takes the
+ * at device resolution, within the edge and area caps of `stagePxPerMm`), with the product and
+ * print-area guides, the selection overlay and the zoom controls. The stage takes the
  * studio's keyboard shortcuts while focus is inside it; its view is focusable for that. On a touch
  * screen one finger is the tool's and two fingers pinch to zoom and pan (`useStagePinch`), so the
  * view takes no touch scrolling of its own.
@@ -60,6 +61,8 @@ export function CanvasStage() {
     : 0;
   useSurfacePaint(canvasRef, active, "editor", pxPerMm);
 
+  const drop = useAssetDrop({ canvasRef, active, bounds, cssPxPerMm });
+
   const name = template.printAreas.find((area) => area.code === active)?.name ?? active;
   const percent = Math.round(zoom * 100);
 
@@ -72,6 +75,7 @@ export function CanvasStage() {
         aria-label={`Khung vẽ ${name}`}
         aria-describedby={hintId}
         className="bg-bg-subtle focus-visible:ring-accent relative min-h-0 flex-1 touch-none overflow-auto outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-inset lg:min-h-80"
+        {...drop}
         {...pinch}
       >
         <div className="flex min-h-full w-max min-w-full p-6">

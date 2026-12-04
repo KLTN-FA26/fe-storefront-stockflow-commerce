@@ -59,9 +59,8 @@ function edgeBetween(inside: number, outside: number, isInside: (t: number) => b
 }
 
 /**
- * Snap targets of a surface: the visible centre and the safe-area edges on each axis, plus the
- * centre lines of the other elements. The safe edges are read off `contains(…, "safe")` along the
- * surface's centre lines, so a cup's seam flap (outside the safe area) is not part of the centre.
+ * Snap targets of a surface: the print area's centre and edges on each axis, plus the centre lines
+ * of the other elements. The edges are read off `contains` along the surface's centre lines.
  */
 export function surfaceSnapTargets(surface: PrintSurface, others: Placement[]): SnapTarget[] {
   const [u0, u1] = surface.uRange;
@@ -69,7 +68,7 @@ export function surfaceSnapTargets(surface: PrintSurface, others: Placement[]): 
   const [uMid, vMid] = [(u0 + u1) / 2, (v0 + v1) / 2];
   const safeAt = (u: number, v: number) => {
     const { x, y } = surface.toFlat(u, v);
-    return surface.contains({ x, y }, "safe");
+    return surface.contains({ x, y });
   };
 
   const uLo = edgeBetween(uMid, u0, (u) => safeAt(u, vMid));

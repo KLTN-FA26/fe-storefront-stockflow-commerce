@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 
-import { STORE_ROUTES } from "@/constants";
+import { APP_ROUTES, CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
 import { loginUrl } from "@/lib/auth/safe-next";
 import { Alert, EmptyState, Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -32,11 +32,17 @@ export function SignInRequired({ from }: { from?: string | undefined }) {
   return (
     <EmptyState
       title="Đăng nhập để xem sản phẩm"
-      description="Cổng khách hàng chỉ dành cho khách sỉ đã được cấp tài khoản. Đăng nhập để xem sản phẩm, giá riêng và tình trạng còn hàng."
+      description="Cổng khách hàng chỉ dành cho khách sỉ đã được cấp tài khoản. Đăng nhập để xem sản phẩm, tình trạng còn hàng và tự thiết kế."
       action={
-        <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={loginUrl(from)}>Đăng nhập</Link>
-        </Button>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
+            <Link href={loginUrl(from)}>Đăng nhập</Link>
+          </Button>
+          {/* A business with no account asks for one (KE-HOACH sales owner §10.7). */}
+          <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
+            <Link href={APP_ROUTES.openAccount}>Gửi yêu cầu mở tài khoản</Link>
+          </Button>
+        </div>
       }
     />
   );
@@ -68,17 +74,6 @@ export function CatalogLoadError({
         <RefreshCw aria-hidden className="mr-2 size-4" />
         {retrying ? "Đang thử lại..." : "Thử lại"}
       </Button>
-    </div>
-  );
-}
-
-/** Products came back but the stock/price figures did not: say so instead of showing blanks. */
-export function FiguresNotice({ error }: { error: unknown }) {
-  return (
-    <div role="status">
-      <Alert tone="warning" title="Chưa hiển thị được giá và tồn kho.">
-        {describeCatalogError(error)}
-      </Alert>
     </div>
   );
 }
@@ -120,10 +115,10 @@ export function NoProducts({ query, onClear }: { query: string | undefined; onCl
   return (
     <EmptyState
       title="Chưa có sản phẩm nào"
-      description="Danh mục đang được cập nhật. Vui lòng quay lại sau hoặc chat với chúng tôi."
+      description="Danh mục đang được cập nhật. Vui lòng quay lại sau hoặc chat với Sale."
       action={
         <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={STORE_ROUTES.chat.list}>Chat với CSKH</Link>
+          <Link href={STORE_ROUTES.chat.list}>{CHAT_WITH_SALES}</Link>
         </Button>
       }
     />

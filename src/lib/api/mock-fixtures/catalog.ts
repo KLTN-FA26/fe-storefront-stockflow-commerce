@@ -1,22 +1,15 @@
 /**
  * In-memory B2B catalogue that mirrors the BE contract, for USE_MOCK=true and tests.
  *
- * Shapes follow `CatalogCardResponse`, `CatalogProductResponse`, `CatalogGalleryResponse`,
- * `SearchSuggestionResponse`, `SkuAvailabilityResponse` and `PriceScheduleResponse`; rules follow
- * `StorefrontCatalogController`, `CatalogController`, `CatalogSearchController` and
- * `CatalogSearchService` (develop):
+ * The storefront reads by variant (kltn-docs 13 chốt lại 2026-12-02): shapes follow
+ * `CatalogVariantCardResponse`, `CatalogVariantResponse`, `CatalogGalleryResponse`, `SkuAvailabilityResponse` and
+ * `PriceScheduleResponse`; rules follow `StorefrontVariantController` and `CatalogController` (develop):
  *  - list/search: zero-based pages, sort relevance|newest|title (price is UNSUPPORTED_PARAMETER),
  *    q over 100 characters (code points, after trim) is VALIDATION_FAILED;
- *  - suggestions: limit 1..10, the same q bound, then 2 letters or digits; 30 calls per 10 s per
- *    caller (token bucket, 3 back per second), past that 429 RATE_LIMITED with Retry-After, a
- *    refused call counting too (the BE limiter runs before validation);
- *  - the detail knows only IN_STOCK / OUT_OF_STOCK; /availability adds LOW_STOCK (≤ 5 units);
- *  - /prices leaves out a SKU with no price (it cannot be ordered either);
- *  - a product with a variant that has no base price has no readable detail: 409 PRICE_NOT_AVAILABLE;
- *  - an unknown slug is 404 NOT_FOUND; unknown SKUs are OUT_OF_STOCK in /availability;
- *  - every call needs a signed-in caller; availability and prices need a CUSTOMER (mock: always);
- *  - `kind` (STANDARD | CUSTOMIZABLE) on the detail and the list card is proposed (spec 2026-10-25
- *    §7.2 P2): the BE's responses do not carry it yet; `kindOf` is what the design mock asks.
+ *  - a variant taken off the storefront, or an unknown slug, is 404 NOT_FOUND; its alternatives never are (Q8);
+ *  - /availability (a customer's own SKUs) knows IN_STOCK / LOW_STOCK (≤ 5 units) / OUT_OF_STOCK, unknown SKUs are
+ *    OUT_OF_STOCK; /prices leaves out a SKU with no price;
+ *  - every call needs a signed-in caller; availability and prices need a CUSTOMER (mock: always).
  * NON_NULL serialisation: absent optional fields are omitted, never sent as null.
  * Intentionally independent from mock-data.ts (legacy, non-BE shapes).
  */
@@ -28,8 +21,14 @@ export interface MockPriceTier {
 
 export interface MockVariant {
   sku: string;
+  /** BE #493: the variant's name, axis values and own description (HTML); absent on most seed rows. */
+  name?: string;
+  options?: Array<{ axisCode: string; axisName: string; valueCode: string; label: string }>;
+  description?: string;
   /** Units available to promise. */
   stock: number;
+  /** Taken off the storefront (kltn-docs 13 BR-19): its page answers 404, its slug still finds alternatives (Q8). */
+  unlisted?: boolean;
   /** The customer's price list; absent = no price (left out of /prices). */
   tiers?: MockPriceTier[];
   source?: "CUSTOMER" | "SEGMENT" | "BASE";
@@ -47,6 +46,16 @@ export interface MockProduct {
   kind: MockProductKind;
   description?: string;
   seoTitle?: string;
+  /** BE #493 (ADR-0013): brand, primary category and descriptive attributes of the product page. */
+  brand?: { id: string; name: string; slug: string };
+  category?: { id: string; name: string; slug: string };
+  attributes?: Array<{
+    code: string;
+    name: string;
+    dataType: string;
+    values?: string[];
+    text?: string;
+  }>;
   /** Position in the "newest" order: higher = listed more recently. */
   listedOrder: number;
   /** Not published: invisible everywhere. */
@@ -67,8 +76,6 @@ export const MAX_SKUS_PER_REQUEST = 50;
 const MAX_PAGE_SIZE = 200;
 const MAX_QUERY = 100;
 // BE @RateLimit(limit = 30, perSeconds = 10, key = USER) on CatalogSearchController.suggestions
-const SUGGESTION_BUDGET = 30;
-const SUGGESTION_REFILL_MS = 10_000 / SUGGESTION_BUDGET;
 
 /** BE SearchQueryNormalizer bound: trimmed text, counted in code points. */
 const tooLong = (q: string) => [...q.trim()].length > MAX_QUERY;
@@ -100,6 +107,17 @@ const fail = (
 });
 
 const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{0,63}$/;
+
+/** A variant's storefront slug, as the BE derives it from the SKU (`Slugs.of`); the BE's id suffix is left out. */
+export const variantSlugOf = (sku: string) =>
+  sku
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/** A variant's id in the mock: stable per product and position. */
+export const mockVariantId = (productId: string, index: number) =>
+  `${productId.slice(0, 24)}${(0xa00 + index).toString(16).padStart(12, "0")}`;
 const fold = (text: string) =>
   text.normalize("NFD").replace(/[̀-ͯ]/g, "").replaceAll("đ", "d").replaceAll("Đ", "D").toLowerCase();
 
@@ -117,24 +135,9 @@ export function availabilityOf(stock: number): "IN_STOCK" | "LOW_STOCK" | "OUT_O
   return stock <= LOW_STOCK_THRESHOLD ? "LOW_STOCK" : "IN_STOCK";
 }
 
-export function createMockCatalog(
-  seed: readonly MockProduct[],
-  { now = Date.now }: { now?: () => number } = {},
-) {
+export function createMockCatalog(seed: readonly MockProduct[]) {
   const products: MockProduct[] = seed.map((p) => structuredClone(p));
-  let tokens = SUGGESTION_BUDGET;
-  let refilledAt = now();
-  /** One call out of the suggestion budget; false when it is spent. */
-  const takeSuggestionToken = () => {
-    const at = now();
-    tokens = Math.min(SUGGESTION_BUDGET, tokens + (at - refilledAt) / SUGGESTION_REFILL_MS);
-    refilledAt = at;
-    if (tokens < 1) return false;
-    tokens -= 1;
-    return true;
-  };
   const visible = () => products.filter((p) => p.published !== false);
-  const bySlug = (slug: string) => visible().find((p) => p.slug === slug);
   const variantOf = (sku: string) =>
     visible()
       .flatMap((p) => p.variants)
@@ -155,9 +158,34 @@ export function createMockCatalog(
   const imageId = (product: MockProduct, index: number) =>
     `${product.productId.slice(0, 24)}${String(index + 1).padStart(12, "0")}`;
 
+  /** Every variant page on the storefront (13 BR-19): published product, variant not taken off. */
+  const pages = () =>
+    visible().flatMap((product) =>
+      product.variants.flatMap((variant, index) =>
+        variant.unlisted ? [] : [{ product, variant, index, slug: variantSlugOf(variant.sku) }],
+      ),
+    );
+  type Page = ReturnType<typeof pages>[number];
+  const titleOf = ({ product, variant }: Page) =>
+    variant.name ? `${product.title} · ${variant.name}` : `${product.title} · ${variant.sku}`;
+  /** The variant's own picture, else the product's lead one. */
+  const imageOfPage = ({ product, variant }: Page) =>
+    product.images.find((image) => image.sku === variant.sku) ?? leadImage(product);
+  const card = (page: Page) => ({
+    variantId: mockVariantId(page.product.productId, page.index),
+    productId: page.product.productId,
+    sku: page.variant.sku,
+    slug: page.slug,
+    title: titleOf(page),
+    ...(imageOfPage(page) ? { primaryImageUrl: imageOfPage(page)!.url } : {}),
+  });
+  const options = (variant: MockVariant) => (variant.options ? { options: variant.options } : {});
+
   return {
-    /** GET /catalog/products?q=&sort=&page=&size= */
-    list(query: { q?: unknown; sort?: unknown; page?: unknown; size?: unknown } = {}): MockResult {
+    /** GET /catalog/variants?q=&sort=&page=&size= — one card per variant on the storefront. */
+    variantList(
+      query: { q?: unknown; sort?: unknown; page?: unknown; size?: unknown } = {},
+    ): MockResult {
       const page = toInt(query.page, 0);
       const size = toInt(query.size, 20);
       if (!(page >= 0) || !(size >= 1) || size > MAX_PAGE_SIZE) {
@@ -169,37 +197,28 @@ export function createMockCatalog(
       }
       const sortText = typeof query.sort === "string" ? query.sort.trim().toLowerCase() : "";
       if (sortText && !["relevance", "newest", "title"].includes(sortText)) {
-        return fail(400, "UNSUPPORTED_PARAMETER", "Sort must be one of relevance, newest, title", [
-          { field: "sort", message: "must be one of relevance, newest, title" },
-        ]);
+        return fail(400, "UNSUPPORTED_PARAMETER", "Sort must be one of relevance, newest, title");
       }
       const q = typeof query.q === "string" ? query.q : "";
       if (tooLong(q)) return queryTooLong();
       const terms = fold(q)
         .split(/[^a-z0-9]+/)
         .filter(Boolean);
-      let found = visible().filter((p) =>
+      let found = pages().filter((p) =>
         terms.every(
-          (term) =>
-            fold(p.title).includes(term) || p.variants.some((v) => fold(v.sku).includes(term)),
+          (term) => fold(titleOf(p)).includes(term) || fold(p.variant.sku).includes(term),
         ),
       );
       const sort = sortText || (terms.length > 0 ? "relevance" : "newest");
-      if (sort === "title")
-        found = found.sort((a, b) => fold(a.title).localeCompare(fold(b.title)));
-      else found = found.sort((a, b) => b.listedOrder - a.listedOrder); // relevance ≈ newest here
+      found =
+        sort === "title"
+          ? found.sort((a, b) => fold(titleOf(a)).localeCompare(fold(titleOf(b))))
+          : found.sort(
+              (a, b) => b.product.listedOrder - a.product.listedOrder || a.index - b.index,
+            );
       const totalPages = Math.ceil(found.length / size);
       return ok({
-        items: found.slice(page * size, (page + 1) * size).map((p) => ({
-          productId: p.productId,
-          slug: p.slug,
-          title: p.title,
-          kind: p.kind,
-          ...(p.seoTitle ? { seoTitle: p.seoTitle } : {}),
-          // Card fields (BE CatalogCardResponse): the primary image and the variants, never a price or stock.
-          ...(leadImage(p) ? { primaryImageUrl: leadImage(p)!.url } : {}),
-          skus: p.variants.map((v) => ({ sku: v.sku, name: `${p.title} · ${v.sku}` })),
-        })),
+        items: found.slice(page * size, (page + 1) * size).map(card),
         page,
         size,
         totalElements: found.length,
@@ -209,51 +228,49 @@ export function createMockCatalog(
       });
     },
 
-    /** GET /catalog/products/{slug}: IN_STOCK / OUT_OF_STOCK only. */
-    detail(slug: string): MockResult {
-      const product = bySlug(slug);
-      if (!product) return fail(404, "NOT_FOUND", "Resource not found");
-      if (product.variants.some((v) => v.listPrice === undefined)) {
-        return fail(409, "PRICE_NOT_AVAILABLE", "No selling price is available for this SKU");
-      }
+    /** GET /catalog/variants/{slug}: the variant, its product's facts and its siblings on the storefront. */
+    variantDetail(slug: string): MockResult {
+      const page = pages().find((p) => p.slug === slug);
+      if (!page) return fail(404, "NOT_FOUND", "Resource not found");
+      const { product, variant } = page;
+      const description = variant.description ?? product.description;
       return ok({
+        variantId: mockVariantId(product.productId, page.index),
         productId: product.productId,
-        slug: product.slug,
-        title: product.title,
-        kind: product.kind,
-        ...(product.description ? { description: product.description } : {}),
+        sku: variant.sku,
+        slug: page.slug,
+        title: titleOf(page),
+        productName: product.title,
+        ...(description ? { descriptionHtml: description } : {}),
+        ownDescription: variant.description !== undefined,
         ...(product.seoTitle ? { seoTitle: product.seoTitle } : {}),
-        variants: product.variants.map((v) => ({
-          sku: v.sku,
-          price: v.listPrice ?? 0,
-          currency: "VND",
-          availability: v.stock > 0 ? "IN_STOCK" : "OUT_OF_STOCK",
-        })),
-        galleryUrl: `/api/v1/catalog/products/${product.slug}/gallery`,
+        options: variant.options ?? [],
+        ...(product.brand ? { brand: product.brand } : {}),
+        ...(product.category ? { category: product.category } : {}),
+        attributes: product.attributes ?? [],
+        siblings: pages()
+          .filter((p) => p.product === product)
+          .map((p) => ({
+            variantId: mockVariantId(product.productId, p.index),
+            sku: p.variant.sku,
+            slug: p.slug,
+            ...(p.variant.name ? { name: p.variant.name } : {}),
+            ...options(p.variant),
+          })),
+        galleryUrl: `/api/v1/catalog/variants/${page.slug}/gallery`,
+        kind: product.kind,
       });
     },
 
-    /**
-     * What the design backend asks of the catalogue: a product's id, kind and every SKU. Unlike the
-     * detail it does not need a price, so a customizable product awaiting one is still answered.
-     */
-    kindOf(slug: string): { productId: string; kind: MockProductKind; skus: string[] } | undefined {
-      const product = bySlug(slug);
-      return product
-        ? {
-            productId: product.productId,
-            kind: product.kind,
-            skus: product.variants.map((v) => v.sku),
-          }
-        : undefined;
-    },
-
-    /** GET /catalog/products/{slug}/gallery */
-    gallery(slug: string): MockResult {
-      const product = bySlug(slug);
-      if (!product) return fail(404, "NOT_FOUND", "Resource not found");
+    /** GET /catalog/variants/{slug}/gallery: the variant's own images, else its product's. */
+    variantGallery(slug: string): MockResult {
+      const page = pages().find((p) => p.slug === slug);
+      if (!page) return fail(404, "NOT_FOUND", "Resource not found");
+      const { product, variant } = page;
+      const all = product.images.map((image, index) => ({ image, index }));
+      const own = all.filter(({ image }) => image.sku === variant.sku);
       return ok({
-        images: product.images.map((image, index) => ({
+        images: (own.length ? own : all).map(({ image, index }) => ({
           id: imageId(product, index),
           ...(image.sku ? { sku: image.sku } : {}),
           url: image.url,
@@ -264,42 +281,14 @@ export function createMockCatalog(
       });
     },
 
-    /** GET /catalog/search/suggestions?q=&limit= */
-    suggestions(query: { q?: unknown; limit?: unknown } = {}): MockResult {
-      if (!takeSuggestionToken()) {
-        return {
-          ...fail(429, "RATE_LIMITED", "Too many requests. Try again in 1 second(s)."),
-          headers: { "Retry-After": "1" },
-        };
-      }
-      const limit = toInt(query.limit, 5);
-      if (!(limit >= 1) || limit > 10) {
-        return fail(400, "UNSUPPORTED_PARAMETER", "Limit must be between 1 and 10", [
-          { field: "limit", message: "must be between 1 and 10" },
-        ]);
-      }
-      const q = typeof query.q === "string" ? query.q : "";
-      if (tooLong(q)) return queryTooLong();
-      const squash = (text: string) =>
-        fold(text)
-          .replace(/[^a-z0-9]+/g, " ")
-          .trim();
-      const folded = squash(q);
-      if (folded.length < 2) {
-        return fail(400, "VALIDATION_FAILED", "Type at least 2 characters", [
-          { field: "q", message: "must have at least 2 letters or digits" },
-        ]);
-      }
-      const matches = visible()
-        .map((p) => ({ p, sku: p.variants.find((v) => squash(v.sku).includes(folded)) }))
-        .filter(({ p, sku }) => sku || squash(p.title).includes(folded))
-        .slice(0, limit)
-        .map(({ p, sku }) => ({
-          title: p.title,
-          slug: p.slug,
-          sku: (sku ?? p.variants[0])!.sku,
-        }));
-      return ok(matches);
+    /** GET /catalog/variants/{slug}/alternatives (13 Q8): never 404, empty when nothing is left to offer. */
+    alternatives(slug: string): MockResult {
+      const product = visible().find((p) => p.variants.some((v) => variantSlugOf(v.sku) === slug));
+      return ok(
+        pages()
+          .filter((p) => p.product === product && p.slug !== slug)
+          .map(card),
+      );
     },
 
     /** GET /catalog/products/availability?sku=…&sku=… */
@@ -546,6 +535,10 @@ const SPECS: Spec[] = [
 ];
 
 export function seedMockCatalog(): MockProduct[] {
+  return enrichPaperCup(seedFromSpecs());
+}
+
+function seedFromSpecs(): MockProduct[] {
   return SPECS.map((spec, index) => ({
     productId: id(index + 1),
     slug: spec.slug,
@@ -574,4 +567,41 @@ export function seedMockCatalog(): MockProduct[] {
       ...spec.variants.map((v) => ({ sku: v.sku, url: LOGO, altText: `${spec.title} · ${v.sku}` })),
     ],
   }));
+}
+
+const CUP_COLOR = (valueCode: string, label: string) => [
+  { axisCode: "COLOR", axisName: "Màu", valueCode, label },
+];
+
+/**
+ * The 8oz paper cup carries what the product page shows since BE #493: an HTML description, brand, category,
+ * descriptive attributes, and two variants on a colour axis - the kraft one with its own description.
+ */
+function enrichPaperCup(products: MockProduct[]): MockProduct[] {
+  return products.map((product) =>
+    product.slug !== "ly-giay-2-lop-8oz"
+      ? product
+      : {
+          ...product,
+          description:
+            "<p>Ly giấy <strong>hai lớp</strong> cách nhiệt, miệng 80 mm, đóng thùng 1.000 cái.</p>" +
+            "<ul><li><p>Cà phê mang đi</p></li><li><p>Đồ uống nóng</p></li></ul>",
+          brand: { id: id(901), name: "StockFlow Pack", slug: "stockflow-pack" },
+          category: { id: id(902), name: "Ly giấy", slug: "ly-giay" },
+          attributes: [
+            { code: "MATERIAL", name: "Chất liệu", dataType: "SELECT", values: ["Giấy"] },
+            { code: "WALL", name: "Số lớp", dataType: "TEXT", text: "2 lớp" },
+          ],
+          variants: product.variants.map((variant) =>
+            variant.sku === "CUP-PAPER-8OZ-KRAFT"
+              ? {
+                  ...variant,
+                  name: "Ly 8oz kraft",
+                  options: CUP_COLOR("KRAFT", "Kraft"),
+                  description: "<p>Giấy <em>kraft</em> nâu tự nhiên, hợp quán phong cách mộc.</p>",
+                }
+              : { ...variant, name: "Ly 8oz trắng", options: CUP_COLOR("WHITE", "Trắng") },
+          ),
+        },
+  );
 }

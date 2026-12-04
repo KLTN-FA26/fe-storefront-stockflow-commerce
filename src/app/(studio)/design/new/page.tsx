@@ -1,5 +1,6 @@
-import { LauncherMissingProduct } from "@/features/product-design/components/launcher-states";
 import { NewDesignScreen } from "@/features/product-design/components/new-design-screen";
+
+import { NewDesignChooser } from "./new-design-chooser";
 
 import type { Metadata } from "next";
 
@@ -19,7 +20,7 @@ export default async function NewDesignPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  const product = firstParam(params.product);
-  if (!product) return <LauncherMissingProduct />;
-  return <NewDesignScreen product={product} sku={firstParam(params.sku)} />;
+  const variant = firstParam(params.variant);
+  if (!variant) return <NewDesignChooser projectId={firstParam(params.project) ?? undefined} />;
+  return <NewDesignScreen variant={variant} />;
 }

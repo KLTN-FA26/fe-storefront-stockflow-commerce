@@ -3,36 +3,44 @@
 import { useCallback, useRef, useState } from "react";
 
 import {
+  MAX_IMAGE_PIXELS,
   rasterizeSvg,
   readImageDimensions,
-  sha256Hex,
   type CustomizationTemplate,
 } from "../../engine";
-import { describeDesignError } from "../../errors";
+import { describeDesignError, describeFileRefusal } from "../../errors";
 import { useUploadAsset } from "../../mutations";
 import type { DesignAsset } from "../../types";
 import { SVG_MIN_RASTER_WIDTH_PX, svgRasterWidthPx } from "./image-actions";
+import { uploadKey } from "../../upload-key";
 import { useStudio } from "./studio-context";
 
-/** Images past this many pixels are refused: decoding one would exhaust a phone's memory. */
-const MAX_PIXELS = 40_000_000;
+export { uploadKey };
+
 const BYTES_PER_MB = 1024 * 1024;
 const SVG_TYPE = "image/svg+xml";
 
 export const UPLOAD_MESSAGES = {
-  unsupported: "Định dạng không được hỗ trợ. Hỗ trợ: PNG, JPG, WebP, SVG.",
+  unsupported: (formats: readonly string[]) =>
+    `Định dạng không được hỗ trợ. Hỗ trợ: ${formats.join(", ")}.`,
   tooLarge: (maxMb: number) => `Tệp lớn hơn ${maxMb} MB.`,
   tooManyPixels: "Ảnh vượt 40 megapixel.",
   unreadable: "Không đọc được kích thước ảnh.",
   noRoom: "Mặt này đã đủ số phần tử tối đa, hãy xoá bớt để thêm ảnh.",
+  uploading: "Đang tải ảnh lên…",
 } as const;
 
 /** A file turned away before anything was sent; its message says why, in the customer's words. */
 export class AssetRefusedError extends Error {}
 
 /** The words for a failed upload: a refusal's own, else the API error's. */
-export const describeUploadError = (error: unknown) =>
-  error instanceof AssetRefusedError ? error.message : describeDesignError(error);
+export const describeUploadError = (
+  error: unknown,
+  template?: Pick<CustomizationTemplate, "allowedFileFormats" | "maxFileSizeMb">,
+) =>
+  error instanceof AssetRefusedError
+    ? error.message
+    : ((template && describeFileRefusal(error, template)) ?? describeDesignError(error));
 
 const TYPE_BY_EXTENSION: Record<string, string> = {
   png: "image/png",
@@ -50,42 +58,43 @@ function declaredType(file: File): string {
   return TYPE_BY_EXTENSION[extension] ?? "";
 }
 
-/** The `accept` of a file input: the template's formats and SVG, which is rasterised before it is sent. */
+/**
+ * Whether the template takes an SVG: it is drawn to a PNG before it is sent (the BE never stores SVG), so only a
+ * template that takes PNG takes it (PO 2026-11-22, Q2 / SD-10: as the BE).
+ */
+export const takesSvg = (template: Pick<CustomizationTemplate, "allowedFileFormats">) =>
+  template.allowedFileFormats.includes("image/png");
+
+/** The `accept` of a file input: the template's formats, and SVG when it takes PNG (`takesSvg`). */
 export const acceptedFormats = (template: Pick<CustomizationTemplate, "allowedFileFormats">) =>
-  [...template.allowedFileFormats, ".svg"].join(",");
+  [...template.allowedFileFormats, ...(takesSvg(template) ? [".svg"] : [])].join(",");
+
+/** What a customer calls each format; any other MIME type reads as its subtype in capitals. */
+const FORMAT_NAMES: Record<string, string> = {
+  "image/png": "PNG",
+  "image/jpeg": "JPG",
+  "image/webp": "WebP",
+  [SVG_TYPE]: "SVG",
+};
+
+/**
+ * The formats a customer may pick, by name: the template's (its file rules', `templateOf`), then SVG when the template
+ * takes PNG, because it is drawn to a PNG before it is sent.
+ */
+export function acceptedFormatNames(
+  template: Pick<CustomizationTemplate, "allowedFileFormats">,
+): string[] {
+  const names = template.allowedFileFormats.map(
+    (type) => FORMAT_NAMES[type] ?? type.replace(/^image\//, "").toUpperCase(),
+  );
+  return [...new Set([...names, ...(takesSvg(template) ? [FORMAT_NAMES[SVG_TYPE]!] : [])])];
+}
 
 /** The first of `files` (a drop or a paste may carry several; one image is placed at a time). */
 export const firstFile = (files: FileList | null | undefined): File | undefined => files?.[0];
 
-const HEX_DIGITS = new TextEncoder().encode("0123456789abcdef");
-
-/**
- * The idempotency key of an upload: the SHA-256 hex of `hex(bytes) + "\0" + name + "\0" +
- * contentType`, then `+ "\0" + role` for an artifact (R67). The BE replays a key only for the same
- * bytes, name and type (the mock's `sameUpload` too) and answers 422 `IDEMPOTENCY_KEY_REUSED` for
- * anything else, so identical bytes under another name or type must not share a key, while a true
- * retry still does. (R58)
- */
-export async function uploadKey(
-  bytes: Uint8Array,
-  name: string,
-  contentType: string,
-  artifactRole?: string,
-): Promise<string> {
-  const tail = artifactRole === undefined ? "" : `\0${artifactRole}`;
-  const suffix = new TextEncoder().encode(`\0${name}\0${contentType}${tail}`);
-  const input = new Uint8Array(bytes.length * 2 + suffix.length); // the hex digits as ASCII
-  for (let i = 0; i < bytes.length; i++) {
-    const byte = bytes[i] ?? 0;
-    input[2 * i] = HEX_DIGITS[byte >> 4] ?? 0;
-    input[2 * i + 1] = HEX_DIGITS[byte & 15] ?? 0;
-  }
-  input.set(suffix, bytes.length * 2);
-  return sha256Hex(input);
-}
-
 /** The SVG as a PNG named after it, drawn for the active face; a file the browser cannot draw is unreadable. */
-async function rasterized(file: File, widthPx: number): Promise<File> {
+export async function rasterized(file: File, widthPx: number): Promise<File> {
   let png: Blob;
   try {
     png = await rasterizeSvg(await file.text(), widthPx);
@@ -97,9 +106,10 @@ async function rasterized(file: File, widthPx: number): Promise<File> {
 
 /**
  * Stores a picked image for the design (P4) and returns it. A file is refused, in this order, when
- * its type is not one the template accepts (SVG always is), when it is larger than the template's
- * `maxFileSizeMb`, when its header does not give a size, or when it has more than 40 MP. An SVG is
- * drawn to a PNG first (it is never stored as SVG), which is then checked like any file. The
+ * its type is not one the template accepts (SVG when it takes PNG), when it is larger than the template's
+ * `maxFileSizeMb` (an SVG too, before it is drawn: a huge one would hang the tab), when its header does not give a
+ * size, or when it has more than 40 MP. An SVG is drawn to a PNG first (it is never stored as SVG), which is then
+ * checked like any file. The
  * idempotency key covers the bytes, the name and the type (`uploadKey`), so the same file sent twice
  * is stored once and the same bytes under another name are a new upload. The decoded image goes into the image cache, so the element that places it draws at once instead of
  * downloading what was just uploaded.
@@ -112,12 +122,13 @@ export function useAssetUpload() {
     async (file: File): Promise<DesignAsset> => {
       const type = declaredType(file);
       const isSvg = type === SVG_TYPE;
-      if (!isSvg && !template.allowedFileFormats.includes(type)) {
-        throw new AssetRefusedError(UPLOAD_MESSAGES.unsupported);
+      if (isSvg ? !takesSvg(template) : !template.allowedFileFormats.includes(type)) {
+        throw new AssetRefusedError(UPLOAD_MESSAGES.unsupported(acceptedFormatNames(template)));
       }
       const maxBytes = template.maxFileSizeMb * BYTES_PER_MB;
       const tooLarge = new AssetRefusedError(UPLOAD_MESSAGES.tooLarge(template.maxFileSizeMb));
-      if (!isSvg && file.size > maxBytes) throw tooLarge;
+      // The SVG's own bytes first (B7): drawing a huge one would hang the tab before any check ran.
+      if (file.size > maxBytes) throw tooLarge;
 
       // The part carries the type the key and the template check were made for (a file may declare
       // none, `image/jpg`, or parameters).
@@ -134,7 +145,7 @@ export function useAssetUpload() {
       const bytes = new Uint8Array(await toSend.arrayBuffer());
       const header = readImageDimensions(bytes);
       if (!header) throw new AssetRefusedError(UPLOAD_MESSAGES.unreadable);
-      if (header.width * header.height > MAX_PIXELS) {
+      if (header.width * header.height > MAX_IMAGE_PIXELS) {
         throw new AssetRefusedError(UPLOAD_MESSAGES.tooManyPixels);
       }
 
@@ -160,6 +171,7 @@ export function useAssetUpload() {
  */
 export function useAssetPicker() {
   const { upload } = useAssetUpload();
+  const { template } = useStudio();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
@@ -173,14 +185,14 @@ export function useAssetPicker() {
       try {
         return await upload(file);
       } catch (failure) {
-        setError(describeUploadError(failure));
+        setError(describeUploadError(failure, template));
         return null;
       } finally {
         running.current = false;
         setBusy(false);
       }
     },
-    [upload],
+    [upload, template],
   );
 
   return { pick, busy, error, fail: setError };

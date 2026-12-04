@@ -1,24 +1,8 @@
-import { Suspense } from "react";
+import { redirect } from "next/navigation";
 
-import { PageShell } from "@/components/storefront/layout";
-import { DesignListScreen } from "@/features/product-design/components/design-list-screen";
-import { DesignListSkeleton } from "@/features/product-design/components/design-list-states";
+import { STORE_ROUTES } from "@/constants";
 
-import type { Metadata } from "next";
-
-export const metadata: Metadata = { title: "Thiết kế của tôi" };
-
-export default function DesignListPage() {
-  return (
-    // nuqs reads search params: Suspense keeps the rest of the route static.
-    <Suspense
-      fallback={
-        <PageShell title="Thiết kế của tôi">
-          <DesignListSkeleton />
-        </PageShell>
-      }
-    >
-      <DesignListScreen />
-    </Suspense>
-  );
+/** "Thiết kế của tôi" was dropped (2026-12-04): every design lives in a project (docs 12 BR-23), so old links land on the projects. */
+export default function DesignPage() {
+  redirect(STORE_ROUTES.design.projects);
 }

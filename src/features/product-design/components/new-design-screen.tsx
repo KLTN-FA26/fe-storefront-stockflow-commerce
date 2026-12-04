@@ -1,112 +1,154 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { STORE_ROUTES } from "@/constants";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
-import { useIsMock } from "@/providers/app-providers";
 
-import { designCapabilities } from "../capabilities";
-import { TEMPLATE_NOT_FOUND_MESSAGE, describeDesignError, isDesignApiUnavailable } from "../errors";
+import { createKeyFor, forgetCreateKey, hasCreateKey, isRetryableWithSameKey } from "../create-key";
+import { describeLauncherError, isFutileToRetry, isProjectRefusal } from "../errors";
 import { useCreateDesign } from "../mutations";
-import { useCustomization } from "../queries";
-import { defaultDesignName } from "../selectors";
-import type { CreateDesignInput } from "../types";
+import { useDraftCount, usePrintConfig, useResumableDraft } from "../queries";
+import { defaultDesignName, isPrintConfigUsable } from "../selectors";
+import type { Design } from "../types";
 import {
+  LauncherDraftLimit,
   LauncherError,
   LauncherFrame,
   LauncherLoading,
+  LauncherNoPrintConfig,
+  LauncherResume,
   LauncherSignIn,
-  LauncherUnavailable,
 } from "./launcher-states";
-import { TemplateChoice, type Template } from "./template-choice";
-
-const createRequest = (productId: string, template: Template): CreateDesignInput => ({
-  productId,
-  sku: template.sku,
-  templateCode: template.code,
-  name: defaultDesignName(template.name, new Date()),
-});
 
 /**
- * `/design/new?product=&sku=`: reads the templates of the product (P2), picks the one of the SKU,
- * creates the design (P1) and opens its studio. It asks only when there is more than one template.
- * P1 and P2 are proposed endpoints, so nothing is called until `selfService` says the BE has them.
+ * `/design/new?variant=` (spec 2026-11-09 §6.2; by variant since kltn-docs 13 chốt lại 2026-12-02), checked in order:
+ * signed in; (the desktop gate sits in the layout, so a phone never gets here); the variant has a usable print
+ * configuration (`isPrintConfigUsable`); fewer than 50 drafts; then create the draft and open its studio.
  */
-export function NewDesignScreen({ product, sku }: { product: string; sku: string | null }) {
+export function NewDesignScreen({ variant }: { variant: string }) {
   const { replace } = useRouter();
+  // `?project=` makes the new design join that project (a project page's "Tạo bản mới"); the route
+  // reads only `variant`, so the screen reads this one itself.
+  const projectId = useSearchParams()?.get("project")?.trim() || undefined;
   const signedIn = useSignedIn();
-  const { selfService } = designCapabilities(useIsMock());
-  const customization = useCustomization(product, signedIn === true && selfService);
-  const { mutate, data: created, error: createError, isPending: creating } = useCreateDesign();
-  const [picked, setPicked] = useState<string>();
-  const started = useRef(false);
-
-  const productHref = STORE_ROUTES.catalog.detail(product);
-  const productId = customization.data?.productId;
-  const templates = (customization.data?.templates ?? []).filter(
-    (template) => sku === null || template.sku === sku,
+  const key = `${variant}+${projectId ?? ""}`;
+  // "Tạo bản mới" was chosen on the prompt for an untouched draft of this variant (S08-11). A create of this link already
+  // under way in this tab (a reload before the redirect) is never second-guessed: the draft it makes is untouched too.
+  const [fresh, setFresh] = useState(false);
+  const [creating] = useState(() => hasCreateKey(key));
+  const config = usePrintConfig(variant, signedIn === true);
+  const printable = config.data && isPrintConfigUsable(config.data) ? config.data : null;
+  const sku = printable?.sku ?? "";
+  const count = useDraftCount(printable !== null);
+  const create = useCreateDesign();
+  const resumable = useResumableDraft(
+    sku,
+    projectId,
+    printable !== null && !fresh && !creating && create.isIdle,
   );
-  const chosen = templates.find((template) => template.code === picked) ?? templates[0];
-  const start = () => {
-    if (productId && chosen) mutate(createRequest(productId, chosen));
-  };
-
-  // One template: there is nothing to ask, so start straight away (once, however often this re-renders).
-  const only = templates.length === 1 ? templates[0] : undefined;
+  const undecided = !fresh && !creating && resumable.status !== "none";
+  // The in-flight create of this visit, by link: a re-run effect (StrictMode) reuses it.
+  const attempt = useRef<{ key: string; promise: Promise<Design> } | null>(null);
+  // A create that lands after the customer left the launcher opens nothing.
+  const mounted = useRef(false);
   useEffect(() => {
-    if (!only || !productId || started.current) return;
-    started.current = true;
-    mutate(createRequest(productId, only));
-  }, [only, productId, mutate]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const limit = count.data?.limit;
+  const full = count.data !== undefined && count.data.drafts >= count.data.limit;
+  const { mutateAsync } = create;
+  // The variant page's title already names the variant ("Product · variant"): it is the default name as it is.
+  const name = printable ? defaultDesignName(printable.product.title, "") : null;
+  // Decided before the create starts: the create itself fills the 50th slot and refreshes the count.
+  const ready = name !== null && count.data !== undefined && !full && !undecided;
+
+  const start = useCallback(
+    (force: boolean) => {
+      if (name === null) return;
+      if (!force && attempt.current?.key === key) return;
+      // The key outlives a reload (sessionStorage): a reload before the redirect replays this create.
+      const idempotencyKey = createKeyFor(key);
+      const promise = mutateAsync({ variantSlug: variant, name, projectId, idempotencyKey });
+      attempt.current = { key, promise };
+      promise.then(
+        (design) => {
+          // The visit is over: the next one to this link is a new design.
+          forgetCreateKey(key);
+          if (mounted.current) replace(STORE_ROUTES.design.detail(design.id));
+        },
+        (error: unknown) => {
+          // The BE keeps a 4xx for the key and would replay it; only a failure a retry can get past
+          // (network, 5xx) or one still in progress keeps the key. Shown from the mutation's error.
+          if (!isRetryableWithSameKey(error)) forgetCreateKey(key);
+        },
+      );
+    },
+    [key, name, mutateAsync, variant, projectId, replace],
+  );
 
   useEffect(() => {
-    if (created) replace(STORE_ROUTES.design.detail(created.id));
-  }, [created, replace]);
+    if (ready) start(false);
+  }, [ready, start]);
 
+  const productHref = STORE_ROUTES.catalog.detail(variant);
+  // Only a read with no answer yet stops the launcher: a failed re-read keeps what it answered.
+  const configFailed = config.isError && config.data === undefined;
+  const countFailed = count.isError && count.data === undefined;
   const body = (() => {
-    const back = { href: productHref, label: "Quay lại sản phẩm" };
-    // Without P1 signing in would not let the customer start either: Sales is the way in.
-    if (!selfService) return <LauncherUnavailable back={back} />;
     if (signedIn === undefined) return <LauncherLoading label="Đang chuẩn bị thiết kế…" />;
-    if (!signedIn) return <LauncherSignIn from={STORE_ROUTES.design.newFor(product, sku)} />;
-    if (customization.isPending) return <LauncherLoading label="Đang tải mẫu thiết kế…" />;
-    const error = createError ?? customization.error;
-    if (isDesignApiUnavailable(error)) return <LauncherUnavailable back={back} />;
-    if (error) {
+    if (!signedIn) return <LauncherSignIn from={STORE_ROUTES.design.newFor(variant, projectId)} />;
+    if (create.isError || (create.isIdle && (configFailed || countFailed))) {
+      const retry = create.isError
+        ? () => start(true)
+        : () => void (configFailed ? config.refetch() : count.refetch());
+      // The project refused the design (full, closed): trying again cannot help, the page can.
+      const refused = create.isError && projectId !== undefined && isProjectRefusal(create.error);
+      // A 4xx the BE stores for the key is answered the same on every try: no retry, Sales is the way on.
+      const hopeless = create.isError && isFutileToRetry(create.error);
       return (
         <LauncherError
           title="Không bắt đầu được thiết kế"
-          message={describeDesignError(error)}
-          onRetry={createError ? start : () => void customization.refetch()}
-          retrying={creating || customization.isFetching}
-          backHref={productHref}
+          message={describeLauncherError(
+            create.error ?? (configFailed ? config.error : count.error),
+            { chat: hopeless && !refused },
+          )}
+          {...(refused || hopeless ? {} : { onRetry: retry })}
+          retrying={create.isPending || config.isFetching || count.isFetching}
+          backHref={refused ? STORE_ROUTES.design.project(projectId) : productHref}
+          {...(refused ? { backLabel: "Về dự án" } : { chatVariantSlug: variant })}
         />
       );
     }
-    if (created) return <LauncherLoading label="Đang mở trình thiết kế…" />;
-    if (!chosen) {
+    if (config.isPending) return <LauncherLoading label="Đang kiểm tra quy cách…" />;
+    if (printable === null) {
       return (
-        <LauncherError
-          title="Không bắt đầu được thiết kế"
-          message={TEMPLATE_NOT_FOUND_MESSAGE}
+        <LauncherNoPrintConfig
           backHref={productHref}
+          unavailable={config.data !== null}
+          variantSlug={variant}
         />
       );
     }
-    if (templates.length > 1) {
-      return (
-        <TemplateChoice
-          templates={templates}
-          value={chosen.code}
-          onChange={setPicked}
-          onStart={start}
-          starting={creating}
-          showSku={sku === null}
-        />
-      );
+    if (create.isIdle && undecided) {
+      if (resumable.status === "found") {
+        return (
+          <LauncherResume
+            name={resumable.draft.name}
+            onContinue={() => replace(STORE_ROUTES.design.detail(resumable.draft.id))}
+            onNew={() => setFresh(true)}
+          />
+        );
+      }
+      return <LauncherLoading label="Đang kiểm tra bản nháp…" />;
     }
+    if (create.isIdle && full && limit !== undefined) return <LauncherDraftLimit limit={limit} />;
+    if (create.isSuccess) return <LauncherLoading label="Đang mở trình thiết kế…" />;
     return <LauncherLoading label="Đang tạo thiết kế…" />;
   })();
 

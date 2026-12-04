@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { createMockCatalog, seedMockCatalog, type MockCatalog } from "./catalog";
-import {
-  createMockOrderBook,
-  foreignMockOrderId,
-  seedMockOrders,
-  type MockCreditTerms,
-  type MockOrder,
-} from "./orders";
+import { createMockOrderBook, foreignMockOrderId, seedMockOrders } from "./orders";
+
+import type { MockOrder } from "./orders";
 
 const CUSTOMER = "CUS-TEST";
 const book = () => createMockOrderBook(CUSTOMER, seedMockOrders(CUSTOMER));
@@ -15,7 +10,13 @@ const dataOf = (result: { data: unknown }) => (result.data as { data: unknown })
 // The page body as the BE sends it; that it satisfies the FE zod schemas is checked from the
 // feature side (features/order/__tests__/mock-contract.test.ts) — lib must not import features.
 interface MockPage {
-  items: Array<{ orderId: string; placedAt: string; statusGroup: string; lineCount: number }>;
+  items: Array<{
+    orderId: string;
+    placedAt: string;
+    status: string;
+    statusGroup: string;
+    lineCount: number;
+  }>;
   page: number;
   size: number;
   totalElements: number;
@@ -31,19 +32,36 @@ describe("mock order book mirrors the BE order rules", () => {
   it("seeds more than one page of orders covering every status", () => {
     const orders = seedMockOrders(CUSTOMER).filter((o) => o.customerId === CUSTOMER);
     expect(orders.length).toBeGreaterThan(20);
-    expect(new Set(orders.map((o) => o.status)).size).toBe(12);
+    // The 12 statuses of the cycle, and the WF-02 order awaiting its contract.
+    expect(new Set(orders.map((o) => o.status)).size).toBe(13);
   });
 
   it("pages zero-based like PageResponse, newest change first", () => {
     const first = pageOf(book().page({ page: 0, size: 10 }));
-    expect(first).toMatchObject({ page: 0, size: 10, totalElements: 24, totalPages: 3 });
+    const visibleCount = seedMockOrders(CUSTOMER).filter(
+      (o) =>
+        o.customerId === CUSTOMER &&
+        (o.status !== "DRAFT" || o.history.some((step) => step.status === "PENDING_CONTRACT")),
+    ).length;
+    expect(first).toMatchObject({ page: 0, size: 10, totalElements: visibleCount, totalPages: 3 });
     expect(first).toMatchObject({ hasNext: true, hasPrevious: false });
     const stamps = first.items.map((o) => o.placedAt);
     expect(stamps).toEqual([...stamps].sort().reverse());
 
     const last = pageOf(book().page({ page: "2", size: "10" }));
-    expect(last.items).toHaveLength(4);
+    expect(last.items).toHaveLength(visibleCount - 20);
     expect(last).toMatchObject({ hasNext: false, hasPrevious: true });
+  });
+
+  it("filters by the repeated `status` param like BE myOrders, every status when it is left out", () => {
+    const one = pageOf(book().page({ size: 200, status: "PENDING_PAYMENT" }));
+    expect(one.totalElements).toBeGreaterThan(0);
+    const some = pageOf(book().page({ size: 200, status: ["PENDING_PAYMENT", "ON_HOLD"] }));
+    expect(some.totalElements).toBeGreaterThan(one.totalElements);
+    const all = pageOf(book().page({ size: 200 }));
+    expect(all.totalElements).toBeGreaterThan(some.totalElements);
+    const statuses = new Set(some.items.map((o) => o.status));
+    expect([...statuses].sort()).toEqual(["ON_HOLD", "PENDING_PAYMENT"]);
   });
 
   it("answers 400 UNSUPPORTED_PARAMETER for page < 0 or size < 1", () => {
@@ -141,242 +159,43 @@ interface DetailBody {
   lines: Array<{ designSnapshotId?: string; production?: { state: string } }>;
 }
 
-describe("mock checkout (POST /orders) mirrors BE OrderServiceImpl.place", () => {
-  const ME = "c0ffee00-0000-4000-8000-000000000010";
-  const ADDRESS = "6f1c2a3b-4d5e-4f60-8a71-0b2c3d4e5f60";
-  const address = {
-    recipientName: "Nguyễn Hoài Nam",
-    phone: "+84908111222",
-    line1: "12 Nguyễn Huệ",
-    wardCode: "26734",
-    wardName: "Phường Sài Gòn",
-    provinceCode: "79",
-    provinceName: "Thành phố Hồ Chí Minh",
-    countryCode: "VN",
+describe("mock e-invoices (BE CustomerEInvoiceController.list)", () => {
+  type Invoice = {
+    id: string;
+    orderId: string;
+    status: string;
+    type: string;
+    shipmentCode: string;
+    issueDate: string;
+    replaces?: { id: string; code: string };
+    replacedBy?: { id: string; code: string };
   };
-  let catalog: MockCatalog;
-  const checkoutBook = (terms?: MockCreditTerms) => {
-    catalog = createMockCatalog(seedMockCatalog());
-    return createMockOrderBook(ME, [], {
-      catalog,
-      shippingAddress: (id) => (id === ADDRESS ? address : undefined),
-      defaultShippingAddressId: () => ADDRESS,
-      ...(terms ? { terms } : {}),
-    });
-  };
-  const request = (over: Record<string, unknown> = {}) => ({
-    requestId: "11111111-1111-4111-8111-111111111111",
-    customerId: ME,
-    shippingAddressId: ADDRESS,
-    lines: [{ sku: "CUP-PAPER-8OZ-WHT", quantity: 1000, unitPrice: 780 }],
-    ...over,
-  });
-  const errorOf = (result: { data: unknown }) => (result.data as { errorCode: string }).errorCode;
+  const invoices = (query: { orderId?: unknown } = {}) =>
+    (dataOf(book().myEInvoices(query)) as { items: Invoice[] }).items;
 
-  it("creates the order at the SKU's tier price, holds the stock, and answers 201 with the order", () => {
-    const book = checkoutBook();
-    const result = book.place(
-      request({ lines: [{ sku: "cup-paper-8oz-wht", quantity: 5000, unitPrice: 720 }] }),
-    );
-    expect(result.status).toBe(201);
-    expect(dataOf(result)).toMatchObject({
-      status: "PENDING_PAYMENT",
-      totalAmount: 3_600_000,
-      currency: "VND",
-      paymentTerm: "PREPAID",
-      paymentStatus: "UNPAID",
-      lines: [{ sku: "CUP-PAPER-8OZ-WHT", quantity: 5000, unitPrice: 720, lineTotal: 3_600_000 }],
-    });
-    expect(catalog.stockOf("CUP-PAPER-8OZ-WHT")).toBe(115000);
-    // It is the customer's order now.
-    const id = (dataOf(result) as { orderId: string }).orderId;
-    expect(dataOf(book.get(id))).toMatchObject({
-      status: "PENDING_PAYMENT",
-      statusGroup: "AWAITING_PAYMENT",
-    });
-    expect(pageOf(book.page()).totalElements).toBe(1);
+  it("narrows to one order with orderId, and finds nothing for another customer's order", () => {
+    const delivered = byStatus("DELIVERED");
+    const mine = invoices({ orderId: delivered.orderId });
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((invoice) => invoice.orderId === delivered.orderId)).toBe(true);
+    expect(invoices({ orderId: foreignMockOrderId() })).toEqual([]);
+    expect(invoices().length).toBeGreaterThan(mine.length);
   });
 
-  it("is idempotent on requestId: the original order comes back, nothing is held twice", () => {
-    const book = checkoutBook();
-    const first = dataOf(book.place(request())) as { orderId: string };
-    const again = book.place(
-      request({ lines: [{ sku: "BOX-TAKEAWAY-M", quantity: 200, unitPrice: 2100 }] }),
-    );
-    expect(again.status).toBe(201);
-    expect((dataOf(again) as { orderId: string }).orderId).toBe(first.orderId);
-    expect(catalog.stockOf("CUP-PAPER-8OZ-WHT")).toBe(119000);
-    expect(pageOf(book.page()).totalElements).toBe(1);
+  it("invoices each delivery of an order delivered in two, newest first", () => {
+    const mine = invoices({ orderId: byStatus("DELIVERED").orderId });
+    expect(mine.map((invoice) => invoice.shipmentCode.slice(-2))).toEqual(["S2", "S1"]);
   });
 
-  it("hides a customerId that is not the caller's behind 404, and bean-validates the body", () => {
-    expect(
-      checkoutBook().place(request({ customerId: "c0ffee00-0000-4000-8000-0000000000ff" })).status,
-    ).toBe(404);
-    const bad = checkoutBook().place(request({ lines: [{ sku: "A", quantity: 0, unitPrice: 5 }] }));
-    expect(bad).toMatchObject({ status: 400, data: { errorCode: "VALIDATION_FAILED" } });
-    expect(checkoutBook().place(request({ lines: [] })).status).toBe(400);
-    // OrderWebMapper.wholeVnd
-    expect(
-      checkoutBook().place(request({ lines: [{ sku: "A", quantity: 1, unitPrice: 99.5 }] })).status,
-    ).toBe(400);
-  });
-
-  it("refuses with the BE's 409 codes: price changed, below MOQ, no price, not purchasable", () => {
-    expect(
-      errorOf(
-        checkoutBook().place(
-          request({ lines: [{ sku: "CUP-PAPER-8OZ-WHT", quantity: 1000, unitPrice: 700 }] }),
-        ),
-      ),
-    ).toBe("CHECKOUT_PRICE_CHANGED");
-    expect(
-      errorOf(
-        checkoutBook().place(
-          request({ lines: [{ sku: "CUP-PAPER-8OZ-WHT", quantity: 10, unitPrice: 780 }] }),
-        ),
-      ),
-    ).toBe("CUSTOMER_PRICE_BELOW_MOQ");
-    expect(
-      errorOf(
-        checkoutBook().place(
-          request({ lines: [{ sku: "CUP-CUSTOM-LOGO", quantity: 10, unitPrice: 9500 }] }),
-        ),
-      ),
-    ).toBe("PRICE_NOT_AVAILABLE");
-    expect(
-      errorOf(
-        checkoutBook().place(
-          request({ lines: [{ sku: "NO-SUCH-SKU", quantity: 1, unitPrice: 1 }] }),
-        ),
-      ),
-    ).toBe("PRODUCT_NOT_PURCHASABLE");
-  });
-
-  it("prices a SKU on the order's total of it, split across lines or not", () => {
-    const book = checkoutBook();
-    const result = book.place(
-      request({
-        lines: [
-          { sku: "CUP-PAPER-8OZ-WHT", quantity: 3000, unitPrice: 720 },
-          { sku: "CUP-PAPER-8OZ-WHT", quantity: 2000, unitPrice: 720 },
-        ],
-      }),
-    );
-    expect(result.status).toBe(201);
-  });
-
-  it("holds stock all or nothing: a refused line leaves the earlier ones untouched", () => {
-    const book = checkoutBook();
-    const result = book.place(
-      request({
-        lines: [
-          { sku: "CUP-PAPER-8OZ-WHT", quantity: 1000, unitPrice: 780 },
-          { sku: "CUP-PAPER-8OZ-KRAFT", quantity: 1000, unitPrice: 820 }, // only 3 left
-        ],
-      }),
-    );
-    expect(result).toMatchObject({ status: 409, data: { errorCode: "INSUFFICIENT_STOCK" } });
-    expect(catalog.stockOf("CUP-PAPER-8OZ-WHT")).toBe(120000);
-    expect(pageOf(book.page()).totalElements).toBe(0);
-  });
-
-  it("needs a shipping address the customer owns: 404 ADDRESS_NOT_FOUND, or the default when omitted", () => {
-    expect(
-      errorOf(
-        checkoutBook().place(
-          request({ shippingAddressId: "6f1c2a3b-4d5e-4f60-8a71-0b2c3d4e5fff" }),
-        ),
-      ),
-    ).toBe("ADDRESS_NOT_FOUND");
-    const { shippingAddressId: _omit, ...withoutAddress } = request();
-    expect(checkoutBook().place(withoutAddress).status).toBe(201);
-  });
-
-  it("takes the customer's default term: deposit needs a deposit, credit is confirmed within the limit and held above it", () => {
-    const deposit = checkoutBook({
-      defaultTerm: "DEPOSIT",
-      allowed: ["DEPOSIT"],
-      depositPercent: 30,
-      creditLimit: 0,
-      creditTermDays: 30,
-    });
-    const placed = dataOf(deposit.place(request())) as { orderId: string };
-    expect(dataOf(deposit.get(placed.orderId))).toMatchObject({
-      paymentTerm: "DEPOSIT",
-      payment: { status: "UNPAID", paidAmount: 0, depositRequired: 234000 },
-    });
-
-    const credit = {
-      defaultTerm: "CREDIT" as const,
-      allowed: ["CREDIT" as const],
-      depositPercent: 30,
-      creditTermDays: 30,
-    };
-    expect(
-      dataOf(checkoutBook({ ...credit, creditLimit: 10_000_000 }).place(request())),
-    ).toMatchObject({ status: "CONFIRMED", paymentStatus: "ON_CREDIT" });
-    const held = checkoutBook({ ...credit, creditLimit: 1000 });
-    const heldOrder = dataOf(held.place(request())) as { orderId: string; status: string };
-    expect(heldOrder.status).toBe("ON_HOLD");
-    expect(dataOf(held.get(heldOrder.orderId))).toMatchObject({
-      holdReasonPublic: "AWAITING_CREDIT_APPROVAL",
-      payment: { status: "ON_CREDIT", creditTermDays: 30 },
-    });
-  });
-
-  it("refuses a default term the customer may not use (409 PAYMENT_TERM_NOT_ALLOWED)", () => {
-    const book = checkoutBook({
-      defaultTerm: "CREDIT",
-      allowed: ["PREPAID"],
-      depositPercent: 30,
-      creditLimit: 0,
-      creditTermDays: 30,
-    });
-    expect(errorOf(book.place(request()))).toBe("PAYMENT_TERM_NOT_ALLOWED");
-  });
-
-  it("places on the term asked for when the customer may use it, else 409 PAYMENT_TERM_NOT_ALLOWED (BR-01)", () => {
-    const book = checkoutBook(); // allowed PREPAID + DEPOSIT, default PREPAID
-    expect(errorOf(book.place(request({ paymentTerm: "CREDIT" })))).toBe(
-      "PAYMENT_TERM_NOT_ALLOWED",
-    );
-    expect(errorOf(book.place(request({ paymentTerm: "BARTER" })))).toBe("MALFORMED_REQUEST");
-    const placed = dataOf(book.place(request({ paymentTerm: "DEPOSIT" }))) as { orderId: string };
-    expect(dataOf(book.get(placed.orderId))).toMatchObject({
-      paymentTerm: "DEPOSIT",
-      payment: { depositRequired: 234000 },
-    });
-    // a refused order holds no stock
-    expect(catalog.stockOf("CUP-PAPER-8OZ-WHT")).toBe(119000);
-  });
-
-  it("answers GET /orders/payment-terms like the BE: the allowed terms, the default, the deposit share", () => {
-    const body = dataOf(checkoutBook().paymentTerms()) as Record<string, unknown>;
-    expect(body).toMatchObject({
-      customerId: ME,
-      allowedTerms: ["PREPAID", "DEPOSIT"],
-      defaultTerm: "PREPAID",
-      depositPercent: 30,
-    });
-    const credit = dataOf(
-      checkoutBook({
-        defaultTerm: "CREDIT",
-        allowed: ["PREPAID", "CREDIT"],
-        depositPercent: 30,
-        creditLimit: 5_000_000,
-        creditTermDays: 30,
-      }).paymentTerms(),
-    ) as Record<string, unknown>;
-    expect(credit.allowedTerms).toEqual(["PREPAID", "CREDIT"]);
-    expect(credit).not.toHaveProperty("depositPercent"); // only with DEPOSIT allowed
-  });
-
-  it("gives the stock back when the customer cancels an order placed here", () => {
-    const book = checkoutBook();
-    const { orderId } = dataOf(book.place(request())) as { orderId: string };
-    expect(catalog.stockOf("CUP-PAPER-8OZ-WHT")).toBe(119000);
-    expect(book.cancel(orderId).status).toBe(200);
-    expect(catalog.stockOf("CUP-PAPER-8OZ-WHT")).toBe(120000);
+  it("names both ends of a replacement, and omits the links elsewhere (NON_NULL)", () => {
+    const chain = invoices({ orderId: byStatus("COMPLETED").orderId });
+    const replaced = chain.find((invoice) => invoice.status === "REPLACED")!;
+    const replacement = chain.find((invoice) => invoice.type === "REPLACEMENT")!;
+    expect(replaced.replacedBy?.id).toBe(replacement.id);
+    expect(replacement.replaces?.id).toBe(replaced.id);
+    expect(replacement.replaces?.code).toMatch(/^EINV-/);
+    expect(replaced).not.toHaveProperty("replaces");
+    expect(replacement).not.toHaveProperty("replacedBy");
+    expect(invoices({ orderId: byStatus("DELIVERED").orderId })[0]).not.toHaveProperty("code");
   });
 });

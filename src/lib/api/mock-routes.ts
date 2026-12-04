@@ -11,17 +11,23 @@ import { MOCK_DATA, registerMockRoute, paginate } from "./mock-adapter";
 import { registerAuthMockRoutes } from "./mock-auth";
 import { registerCatalogMockRoutes } from "./mock-catalog";
 import { MOCK_CUSTOMER_ID, registerCustomerAddressMockRoutes } from "./mock-customer-addresses";
-import { MOCK_DESIGN_USER_ID, registerDesignMockRoutes } from "./mock-design";
 import { createMockCatalog, seedMockCatalog } from "./mock-fixtures/catalog";
+import { registerGeoMockRoutes } from "./mock-geo";
 import {
   createMockAddressBook,
   seedMockAddresses,
   type MockAddress,
 } from "./mock-fixtures/customer-addresses";
-import { createMockDesignStudio } from "./mock-fixtures/designs";
 import { createMockOrderBook, seedMockOrders, type MockOrderDeps } from "./mock-fixtures/orders";
 import { registerMyPermissionsMockRoute } from "./mock-my-permissions";
+import { registerCreditRequestMockRoutes } from "./mock-credit-requests";
+import { registerNotificationMockRoutes } from "./mock-notifications";
 import { registerOrderMockRoutes } from "./mock-orders";
+import { registerPrintSampleMockRoutes } from "./mock-print-samples";
+import { registerChatMockRoutes } from "./mock-chat";
+import { registerContractMockRoutes } from "./mock-contracts";
+import { registerQuoteMockRoutes } from "./mock-quotes";
+import { registerSalesOwnerMockRoutes } from "./mock-sales-owner";
 
 export function mockPasswordResponse(body: unknown) {
   const request = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
@@ -158,22 +164,13 @@ export function registerAllMockRoutes(): void {
   // the same book, so an order is delivered to an address that really is in it.
   const addressBook = createMockAddressBook(MOCK_CUSTOMER_ID, seedMockAddresses(MOCK_CUSTOMER_ID));
   registerCustomerAddressMockRoutes(addressBook);
+  // kltn-docs 18 BR-13: Goong address suggestions for the address book's street field.
+  registerGeoMockRoutes();
 
   // Module 13 — B2B catalogue (BE-shaped fixture, see mock-catalog.ts). Checkout prices and
   // reserves from the same stock, so an order moves what the catalogue shows.
   const catalog = createMockCatalog(seedMockCatalog());
   registerCatalogMockRoutes(catalog);
-
-  // Module 12 — design studio (BE design workflow + the proposed endpoints, see mock-design.ts).
-  // It asks the same catalogue which products are customizable, so a design can only start from a
-  // product the PDP offers. The owner is a UUID user id: the profile's `userId` below is not one.
-  registerDesignMockRoutes(
-    createMockDesignStudio({
-      userId: MOCK_DESIGN_USER_ID,
-      customerId: MOCK_CUSTOMER_ID,
-      catalogKindOf: (slug) => catalog.kindOf(slug),
-    }),
-  );
 
   // Modules 14/17 — checkout and customer order history (BE-shaped fixture, see mock-orders.ts).
   // The legacy GET /orders/:id (mock-data shapes) is gone: first match wins, and it swallowed /orders/me.
@@ -218,6 +215,18 @@ export function registerAllMockRoutes(): void {
     createMockOrderBook(MOCK_CUSTOMER_ID, seedMockOrders(MOCK_CUSTOMER_ID), deps),
   );
   registerMyPermissionsMockRoute();
+  // The customer's credit requests (BE PR #490): the account page's credit card and /credit-requests/{id}.
+  registerCreditRequestMockRoutes(MOCK_CUSTOMER_ID);
+
+  // WF-02 (kltn-docs 14, 16): the customer's quotes, the contract of an order, and the chat with
+  // its document cards. The chat listens to the other two (mock-fixtures/wf02.ts).
+  registerQuoteMockRoutes();
+  registerContractMockRoutes();
+  registerChatMockRoutes();
+  // The print samples the customer approves per SKU (D137): /my-designs/print-samples.
+  registerPrintSampleMockRoutes();
+  // The customer's Sales, the change requests and the public lead form (KE-HOACH sales owner §10.3, §10.5).
+  registerSalesOwnerMockRoutes();
 
   /* ====================================================================
    * Module 01 — Products / SKUs / Categories / Suppliers
@@ -653,8 +662,13 @@ export function registerAllMockRoutes(): void {
   // Sign-in and /identity/me (BE-shaped, see mock-auth.ts); the legacy staff mock users may sign in
   // too, which the storefront must refuse.
   registerAuthMockRoutes(MOCK_DATA.staffUsers);
+  registerNotificationMockRoutes();
 
   registerMockRoute("POST", "/identity/auth/logout", async () => {
     return { status: 200, data: { message: "Logged out" }, headers: {} };
   });
+
+  // Module 12 — design (spec 2026-11-09 §4–§5) is not set up here: `mock-adapter.ts` loads it
+  // (`mock-design.ts`, with the design engine) on the first design request, so no other route
+  // waits for it.
 }

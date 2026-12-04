@@ -1,25 +1,34 @@
-import { cn } from "cn";
+import { cn } from "@/lib/cn";
 import {
+  Archive,
   BadgeCheck,
   CircleCheck,
   CircleX,
   CreditCard,
   Factory,
+  FileSignature,
   Hourglass,
   Package,
+  PackageCheck,
+  PackageMinus,
+  PackageSearch,
   PauseCircle,
+  RotateCcw,
   Truck,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
 
 import { HOLD_REASON_LABEL } from "../labels";
-import { ORDER_STATUS_GROUP_META, orderProgressOf } from "../lifecycle";
-import type { HoldReason, OrderStatusGroup } from "../types";
+import { ORDER_DISPLAY_META, type OrderDisplayGroup, type ProgressStep } from "../lifecycle";
+import type { HoldReason } from "../types";
 import { ORDER_TONE_CLASSES } from "./order-status-badge";
 import { OrderStepper } from "./order-stepper";
 
-const GROUP_ICON: Record<OrderStatusGroup, LucideIcon> = {
+const GROUP_ICON: Record<OrderDisplayGroup, LucideIcon> = {
+  CONTRACT_UPDATING: FileSignature,
+  AWAITING_CONTRACT: FileSignature,
+  AWAITING_STOCK: PackageSearch,
   AWAITING_PAYMENT: CreditCard,
   UNDER_REVIEW: PauseCircle,
   CONFIRMED: BadgeCheck,
@@ -27,23 +36,38 @@ const GROUP_ICON: Record<OrderStatusGroup, LucideIcon> = {
   PREPARING: Package,
   SHIPPING: Truck,
   DELIVERED: CircleCheck,
+  RETURN_REQUESTED: RotateCcw,
+  COMPLETED: PackageCheck,
+  CLOSED: Archive,
   CANCELLED: CircleX,
   RETURNED: Undo2,
+  PARTIALLY_RETURNED: PackageMinus,
   UNKNOWN: Hourglass,
 };
 
-/** One place that says where the order is and what happens next, replacing badge + progress bar. */
+/**
+ * One place that says where the order is, what the customer does next (SF-UX-29) and how far it has
+ * come, replacing badge + progress bar.
+ */
 export function OrderStatusHero({
   group,
   holdReason,
+  waitingHint,
+  progress,
+  action,
 }: {
-  group: OrderStatusGroup;
+  /** `displayGroup(order)`: the status group, or COMPLETED. */
+  group: OrderDisplayGroup;
+  waitingHint?: string | null | undefined;
   /** Why an ON_HOLD order waits (BE holdReasonPublic); replaces the generic hint. */
   holdReason?: HoldReason | null | undefined;
+  /** `orderProgress(...)`; null leaves the stepper out. */
+  progress: readonly ProgressStep[] | null;
+  /** The state's own next step (sign, pay), when there is one. */
+  action?: React.ReactNode;
 }) {
-  const { label, tone, hint } = ORDER_STATUS_GROUP_META[group];
+  const { label, tone, hint } = ORDER_DISPLAY_META[group];
   const Icon = GROUP_ICON[group];
-  const done = orderProgressOf(group);
 
   return (
     <section
@@ -64,11 +88,12 @@ export function OrderStatusHero({
             {label}
           </h2>
           <p className="text-ink-secondary mt-0.5 text-sm">
-            {holdReason ? HOLD_REASON_LABEL[holdReason] : hint}
+            {waitingHint ?? (holdReason ? HOLD_REASON_LABEL[holdReason] : hint)}
           </p>
         </div>
       </div>
-      {done !== null && <OrderStepper done={done} />}
+      {action}
+      {progress !== null && <OrderStepper steps={progress} />}
     </section>
   );
 }

@@ -15,7 +15,7 @@ import { CATALOG_QUERY_MAX } from "../schemas";
 import { useCompletions } from "../use-completions";
 
 /**
- * The header search box with title completions (GET /catalog/search/suggestions). Without a
+ * The header search box with completions (the first variants GET /catalog/variants finds). Without a
  * session the box still searches (the search page asks to sign in), it just has no
  * completions: the BE answers them to signed-in callers only. Results open on /search?q=; without
  * JS it is a plain GET form to the same page. On /search it shows the text searched (the page

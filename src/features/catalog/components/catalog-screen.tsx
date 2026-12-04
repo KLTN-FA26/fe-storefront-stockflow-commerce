@@ -10,7 +10,6 @@ import { useSignedIn } from "@/lib/auth/use-signed-in";
 
 import { publishCurrentSearch } from "../current-search-store";
 import { CATALOG_QUERY_MAX } from "../schemas";
-import { badgeStatus } from "@/lib/catalog/selectors";
 
 import { isCatalogSort, toApiSort, type CatalogSort } from "../sorts";
 import { CATALOG_PAGE_SIZE } from "../queries";
@@ -18,7 +17,6 @@ import { useCatalogListing, type CatalogListingItem } from "../use-catalog-listi
 import {
   CatalogGridSkeleton,
   CatalogLoadError,
-  FiguresNotice,
   NoProducts,
   SearchPrompt,
   SignInRequired,
@@ -29,14 +27,11 @@ const pageParser = parseAsInteger.withDefault(1).withOptions({ history: "push", 
 
 export function toGridItem(item: CatalogListingItem): ProductGridItem {
   return {
-    id: item.card.productId,
+    id: item.card.variantId,
     href: STORE_ROUTES.catalog.detail(item.card.slug),
     name: item.card.title,
     imageSrc: item.imageUrl,
     imageAlt: item.imageAlt,
-    price: item.priceFrom,
-    priceLabel: "Từ",
-    availability: badgeStatus(item.availability),
   };
 }
 
@@ -65,11 +60,7 @@ export function CatalogScreen({ scope = "catalog" }: { scope?: "catalog" | "sear
   const page = Number.isInteger(urlPage) && urlPage >= 1 ? urlPage : 1;
   const awaitingText = scope === "search" && !query;
 
-  const {
-    page: result,
-    items,
-    figuresError,
-  } = useCatalogListing(
+  const { page: result, items } = useCatalogListing(
     { q: query, sort: toApiSort(sort), page, size: CATALOG_PAGE_SIZE },
     signedIn === true && !awaitingText,
   );
@@ -134,9 +125,8 @@ export function CatalogScreen({ scope = "catalog" }: { scope?: "catalog" | "sear
         />
       ) : (
         <>
-          {figuresError ? <FiguresNotice error={figuresError} /> : null}
           <div aria-busy={isPlaceholderData}>
-            <ProductGrid products={items.filter((item) => !item.unavailable).map(toGridItem)} />
+            <ProductGrid products={items.map(toGridItem)} />
           </div>
           <ListPagination
             label="Phân trang sản phẩm"

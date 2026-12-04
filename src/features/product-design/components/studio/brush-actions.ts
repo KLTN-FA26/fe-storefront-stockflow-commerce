@@ -156,7 +156,7 @@ export function beginInking({
   newId: () => string;
 }): Inking | null {
   const code = surface.code;
-  if (!surface.contains(at, "bleed")) return null;
+  if (!surface.contains(at)) return null;
   const elements = state.document.surfaces[code]?.elements ?? [];
   const mode: Stroke["mode"] = state.tool === "eraser" ? "erase" : "draw";
   const existing =

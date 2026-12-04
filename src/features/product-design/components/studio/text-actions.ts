@@ -1,4 +1,5 @@
 import {
+  BLACK_INK,
   addElement,
   clampPlacement,
   MAX_ELEMENTS_PER_SURFACE,
@@ -10,7 +11,10 @@ import {
   type PrintAreaCode,
   type TextElement,
 } from "../../engine";
-import { largestScaleInSafe, safeBox } from "./image-actions";
+import type { LibraryText } from "../../types";
+import { SCALE_RANGE } from "./element-actions";
+import { bendOnSurface } from "./image-actions";
+import { largestScaleInSafe, safeBox } from "./safe-fit";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import type { StudioServices } from "./studio-context";
 
@@ -61,20 +65,26 @@ export type FontOption = { code: string; label: string; family: string; italic: 
 /**
  * The fonts a text on this template may use, in the template's order: its `allowedFontCodes`,
  * or every font of the registry when it lists none (`null` or empty, R30). A listed code the
- * registry does not know is skipped.
+ * registry does not know is skipped, and so is one the BE does not list (`served`, BE-18);
+ * `served` is `null` while the BE's list is unknown (not read yet, or it failed): the registry
+ * stands alone then, so the studio never waits on that read.
  */
-export function allowedFonts(template: CustomizationTemplate, fonts: FontRegistry): FontOption[] {
+export function allowedFonts(
+  template: CustomizationTemplate,
+  fonts: FontRegistry,
+  served: readonly string[] | null = null,
+): FontOption[] {
   const listed = template.allowedFontCodes;
   const codes = listed !== null && listed.length > 0 ? listed : Object.keys(fonts);
   return [...new Set(codes)].flatMap((code) => {
     const font = fonts[code];
-    return font ? [{ code, ...font }] : [];
+    return font && (served === null || served.includes(code)) ? [{ code, ...font }] : [];
   });
 }
 
 type PlaceServices = Pick<
   StudioServices,
-  "editor" | "surfaces" | "sizer" | "fonts" | "template" | "announce"
+  "editor" | "surfaces" | "sizer" | "fonts" | "servedFontCodes" | "template" | "announce"
 >;
 
 /**
@@ -85,12 +95,12 @@ type PlaceServices = Pick<
  * nothing was added: the design is read-only, the surface is full, or no font is allowed.
  */
 export function placeText(
-  { editor, surfaces, sizer, fonts, template, announce }: PlaceServices,
+  { editor, surfaces, sizer, fonts, servedFontCodes, template, announce }: PlaceServices,
   preset: TextPreset,
 ): string | null {
   const { activeSurface: code, readOnly, document } = editor.store.getState();
   const surface = surfaces.byCode[code];
-  const font = allowedFonts(template, fonts)[0];
+  const font = allowedFonts(template, fonts, servedFontCodes)[0];
   if (!surface || !font || readOnly) return null;
   if ((document.surfaces[code]?.elements.length ?? 0) >= MAX_ELEMENTS_PER_SURFACE) return null;
 
@@ -106,12 +116,14 @@ export function placeText(
     content: DEFAULT_TEXT,
     fontCode: font.code,
     sizePt: preset.sizePt,
-    color: DEFAULT_TEXT_COLOR,
+    // kltn-docs 01 §4.10 (2026-12-02): a black-only template starts text in its one ink
+    color: template.printColor === "BLACK_ONLY" ? BLACK_INK : DEFAULT_TEXT_COLOR,
     align: "center",
     bold: preset.bold,
     italic: false,
     letterSpacingEm: 0,
     lineHeight: 1.2,
+    ...bendOnSurface(surface),
   };
   // A text's box grows in step with its size, so the scale that fits is the factor to shrink by.
   const shrink = largestScaleInSafe(
@@ -123,6 +135,58 @@ export function placeText(
   );
   const fitted = Math.max(MIN_TEXT_SIZE_PT, Math.floor(sized.sizePt * shrink * 10) / 10);
   const element: TextElement = shrink === 1 ? sized : { ...sized, sizePt: fitted };
+
+  editor.apply((doc) => addElement(doc, code, element));
+  editor.select(element.id);
+  editor.setTool("select");
+  announce(STUDIO_ANNOUNCEMENTS.textAdded);
+  return element.id;
+}
+
+/**
+ * Adds a saved text style of the project library (`item.text` in `item.style`) to the active
+ * surface, centred on the safe area and selected, as one undo step. The saved size stays; when the
+ * box is wider than the safe area the placement's scale is lowered until the whole outline fits
+ * (the size and the outline width shrink with it). The saved font is used when the template allows
+ * it, else the first allowed one (an italic only where that font has one). Returns the new
+ * element's id, or `null` when nothing was added, as `placeText` does.
+ */
+export function placeTextStyle(
+  { editor, surfaces, sizer, fonts, servedFontCodes, template, announce }: PlaceServices,
+  item: Pick<LibraryText, "text" | "style">,
+): string | null {
+  const { activeSurface: code, readOnly, document } = editor.store.getState();
+  const surface = surfaces.byCode[code];
+  const allowed = allowedFonts(template, fonts, servedFontCodes);
+  const font = allowed.find((option) => option.code === item.style.fontCode) ?? allowed[0];
+  if (!surface || !font || readOnly) return null;
+  if ((document.surfaces[code]?.elements.length ?? 0) >= MAX_ELEMENTS_PER_SURFACE) return null;
+
+  const { style } = item;
+  const safe = safeBox(surface);
+  const sized: TextElement = {
+    id: editor.newId(),
+    type: "text",
+    name: "Chữ",
+    hidden: false,
+    locked: false,
+    opacity: 1,
+    placement: clampPlacement({ u: safe.u, v: safe.v, rotationDeg: 0, scale: 1 }, surface),
+    content: clipTextContent(item.text),
+    fontCode: font.code,
+    sizePt: style.sizePt,
+    color: style.color,
+    align: style.align,
+    bold: style.bold,
+    italic: font.italic ? style.italic : false,
+    letterSpacingEm: style.letterSpacingEm,
+    lineHeight: style.lineHeight,
+    ...(style.outline ? { outline: style.outline } : {}),
+    ...bendOnSurface(surface),
+  };
+  const scale = largestScaleInSafe(sized, sizer(sized), surface, SCALE_RANGE.min, 1);
+  const element: TextElement =
+    scale === 1 ? sized : { ...sized, placement: { ...sized.placement, scale } };
 
   editor.apply((doc) => addElement(doc, code, element));
   editor.select(element.id);

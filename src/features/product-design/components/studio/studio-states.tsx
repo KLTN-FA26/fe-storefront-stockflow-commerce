@@ -12,7 +12,7 @@ import { RetryButton } from "../design-list-states";
 function BackToDesigns({ variant }: { variant?: "outline" }) {
   return (
     <Button asChild variant={variant} className="min-h-11 rounded-[var(--r-md)] px-5">
-      <Link href={STORE_ROUTES.design.list}>Về thiết kế của tôi</Link>
+      <Link href={STORE_ROUTES.design.projects}>Về dự án thiết kế</Link>
     </Button>
   );
 }

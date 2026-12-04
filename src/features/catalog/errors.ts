@@ -2,7 +2,7 @@ import { describeApiError, hasErrorCode, isForbiddenError } from "@/lib/api/desc
 
 const MESSAGE_BY_CODE: Record<string, string> = {
   UNAUTHORIZED: "Vui lòng đăng nhập để xem sản phẩm, giá và tồn kho.",
-  FORBIDDEN: "Chỉ tài khoản khách hàng đã kích hoạt mới xem được giá và tồn kho.",
+  FORBIDDEN: "Chỉ tài khoản khách hàng đã kích hoạt mới xem được tình trạng còn hàng.",
   NOT_FOUND: "Sản phẩm không còn khả dụng.",
   PRICE_NOT_AVAILABLE: "Sản phẩm tạm thời chưa có giá.",
 };
@@ -15,9 +15,3 @@ export const isProductNotFound = (error: unknown) => hasErrorCode(error, "NOT_FO
 
 /** Not a signed-in customer: availability and prices are CUSTOMER-only, so staff get 403 there. */
 export const isForbidden = isForbiddenError;
-
-/**
- * The BE detail refuses the whole product (409) when one of its variants has no base price
- * (CatalogCommerceService.detail), so a product can be listed and still have no readable page.
- */
-export const isPriceUnavailable = (error: unknown) => hasErrorCode(error, "PRICE_NOT_AVAILABLE");

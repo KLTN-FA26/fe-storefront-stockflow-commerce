@@ -15,10 +15,9 @@ export const cup12oz: CustomizationTemplate = {
   name: "Ly giấy 12oz – in thân ly",
   sku: "CUP-PAPER-12OZ-WHT",
   minDpi: 300,
-  colorMode: "RGB",
+  printColor: "FULL_COLOR",
   allowedFileFormats: ["image/png", "image/jpeg", "image/webp"],
   maxFileSizeMb: 20,
-  maxColors: null,
   allowedFontCodes: null,
   model: {
     kind: "parametric-cup",
@@ -26,7 +25,6 @@ export const cup12oz: CustomizationTemplate = {
     bottomDiameterMm: 60,
     heightMm: 110,
     rimMm: 3,
-    seamMm: 8,
     bandTopOffsetMm: 6,
     bandBottomOffsetMm: 8,
     material: "paper-white",
@@ -37,16 +35,13 @@ export const cup12oz: CustomizationTemplate = {
       name: "Thân ly",
       xMm: 0,
       yMm: 0,
-      widthMm: 279.67,
-      heightMm: 120.85,
-      safeMarginMm: 3,
-      bleedMm: 2,
+      widthMm: 269.39,
+      heightMm: 117.43,
       shape: {
         type: "annular-sector",
         innerRadiusMm: 230.04,
         outerRadiusMm: 327.05,
         sweepRad: 0.84894,
-        seamMm: 8,
       },
       uvMapping: { meshPart: "body" },
     },
@@ -61,8 +56,6 @@ function bagFace(code: PrintArea["code"], name: string, widthMm: number): PrintA
     yMm: 0,
     widthMm,
     heightMm: 280,
-    safeMarginMm: 5,
-    bleedMm: 3,
     shape: { type: "rect" },
     uvMapping: { meshPart: code.toLowerCase() },
   };
@@ -75,10 +68,9 @@ export const bagM: CustomizationTemplate = {
   name: "Túi kraft size M – in 4 mặt",
   sku: "BAG-KRAFT-M",
   minDpi: 300,
-  colorMode: "RGB",
+  printColor: "FULL_COLOR",
   allowedFileFormats: ["image/png", "image/jpeg", "image/webp"],
   maxFileSizeMb: 20,
-  maxColors: null,
   allowedFontCodes: null,
   model: {
     kind: "parametric-bag",
@@ -86,7 +78,7 @@ export const bagM: CustomizationTemplate = {
     gussetMm: 120,
     heightMm: 320,
     topFoldMm: 40,
-    handle: "twisted",
+    bottomMarginMm: 0,
     material: "kraft-brown",
   },
   printAreas: [
@@ -214,13 +206,32 @@ const CTX_METHODS = new Set([
   "clearRect",
   "translate",
   "scale",
+  "getImageData",
+  "putImageData",
+  "createImageData",
 ]);
+
+/** What a method answers besides being recorded; pixel reads answer a fresh canvas's pixels. */
+type MethodResults = Record<string, (...args: unknown[]) => unknown>;
+
+const blankPixels = (width: unknown, height: unknown) => ({
+  data: new Uint8ClampedArray(Number(width) * Number(height) * 4),
+  width: Number(width),
+  height: Number(height),
+});
+
+const DEFAULT_RESULTS: MethodResults = {
+  getImageData: (_sx, _sy, sw, sh) => blankPixels(sw, sh),
+  createImageData: (sw, sh) => blankPixels(sw, sh),
+};
 
 type RecordingOptions = {
   /** Whether the fake supports `letterSpacing` (`"letterSpacing" in ctx`), like Chrome and Safari 17+. */
   letterSpacing?: boolean;
   /** Width `measureText` reports for a string (default 0). */
   glyphWidth?: (text: string) => number;
+  /** What some methods do besides being recorded (a fake with real pixels); their result is returned. */
+  methods?: MethodResults;
 };
 
 export function recordingCtx(opts: RecordingOptions = {}): RecordingCtx {
@@ -247,6 +258,7 @@ export function recordingCtx(opts: RecordingOptions = {}): RecordingCtx {
       return (...args: unknown[]) => {
         calls.push([prop, ...args]);
         log.push([prop, ...args]);
+        return (opts.methods?.[prop] ?? DEFAULT_RESULTS[prop])?.(...args);
       };
     },
     set(_target, prop, value) {

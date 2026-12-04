@@ -1,3 +1,10 @@
+import { goodsName } from "@/lib/domain/goods-name";
+
+import { MOCK_COMPANY_BANK, mockInstallmentsOf, mockOrderInstallments } from "./installments";
+import { MOCK_AMENDED_ORDER, MOCK_SUPPLEMENT_IDS } from "./quote-supplements";
+
+import type { MockCatalog } from "./catalog";
+
 /**
  * In-memory customer order history that mirrors the BE contract, for USE_MOCK=true and tests.
  *
@@ -18,10 +25,9 @@
  * Intentionally independent from mock-data.ts (legacy, non-BE shapes).
  */
 
-import type { MockCatalog } from "./catalog";
-
 export type MockOrderStatus =
   | "DRAFT"
+  | "PENDING_CONTRACT"
   | "PENDING_PAYMENT"
   | "CONFIRMED"
   | "IN_PRODUCTION"
@@ -56,9 +62,41 @@ export interface MockOrderLine {
   reservationIds: string[];
   designSnapshotId?: string;
   designChecksum?: string;
+  /** BE `CustomerOrderLine.productName` / `variantName`; absent for a SKU the catalogue does not know. */
+  productName?: string;
+  variantName?: string;
+  /** BE `CustomerOrderLine.designName` (R5-3): the customer's design the SKU was printed to. */
+  designName?: string;
 }
 
 export type MockPaymentTerm = "PREPAID" | "DEPOSIT" | "CREDIT";
+
+/** What one shipment carried of an order line (BE `CustomerOrderShipmentLine`, before returns). */
+export interface MockShipmentLine {
+  lineId: string;
+  quantity: number;
+}
+
+/** One handed-over shipment of the order (BE `CustomerOrderShipment`, WF-05 TH-1). */
+export interface MockShipment {
+  shipmentId: string;
+  shipmentCode: string;
+  status: "HANDED_OVER" | "DELIVERED" | "DELIVERY_FAILED" | "RETURNED";
+  packageCount: number;
+  carrierName: string;
+  handedOverAt: string;
+  outcomeAt?: string;
+  lines: MockShipmentLine[];
+}
+
+/** What one return line holds of an order line (BE `ReturnLine.claimedUnits`), for its shipment. */
+export interface MockReturnClaim {
+  shipmentId: string | null;
+  orderLineId: string;
+  units: number;
+  /** The return is still open: no second return of the line on the same shipment. */
+  open: boolean;
+}
 
 export interface MockHistoryEntry {
   status: MockOrderStatus;
@@ -97,6 +135,8 @@ export interface MockOrder {
   contactPhone?: string;
   shippingAddress?: MockOrderAddress;
   billingAddress?: MockOrderAddress;
+  /** Bought through an accepted quote (seed data; every order is, since 14 BR-01). */
+  fromQuote?: boolean;
   /** Idempotency key of the checkout that placed it (absent on seeded history). */
   requestId?: string;
   paymentTerm: MockPaymentTerm;
@@ -110,6 +150,39 @@ export interface MockOrder {
   pendingCancellation?: MockCancellationRequest;
   /** Stock was held by this mock when the order was placed, so cancelling gives it back. */
   stockHeld?: boolean;
+  /** Handed-over shipments, oldest first; absent: the order left as a whole with none recorded. */
+  shipments?: MockShipment[];
+  /** OrderSupplementViews (flow audit §6): the supplements applied to the order, oldest first. */
+  amendments?: MockOrderAmendment[];
+  /** A supplementary quote of the order still open: the contract waits for it (§6.4). */
+  openSupplement?: {
+    quoteId: string;
+    quoteNumber: string;
+    status: string;
+    visibleToCustomer: boolean;
+  };
+  /** CustomerOrderDetailResponse.fees: plate fee, shipping fee, carton surcharges; absent for none. */
+  fees?: Array<{
+    kind: string;
+    sku?: string;
+    amount: number;
+    taxRate: number;
+    taxAmount: number;
+    /** CARTON_SURCHARGE only: per carton, why, and its cartons (amount = per carton × cartons). */
+    cartonSurchargePerCarton?: number;
+    cartonSurchargeReason?: string;
+    cartons?: number;
+  }>;
+}
+
+/** BE OrderSupplementViews.Applied, as the customer reads it. */
+export interface MockOrderAmendment {
+  supplementQuoteId: string;
+  supplementNumber: string;
+  appliedAt: string;
+  totalBefore: number;
+  totalAfter: number;
+  contractRevision: number;
 }
 
 /** The customer's commercial terms, as the BE's CreditTerms (the customer reads them at GET /orders/payment-terms). */
@@ -124,8 +197,6 @@ export interface MockCreditTerms {
   /** An overdue receivable: credit orders wait for approval whatever the limit. */
   overdue?: boolean;
 }
-
-const PAYMENT_TERM_VALUES = ["PREPAID", "DEPOSIT", "CREDIT"];
 
 export const DEFAULT_MOCK_TERMS: MockCreditTerms = {
   defaultTerm: "PREPAID",
@@ -154,6 +225,7 @@ const fail = (
   errorCode: string,
   message: string,
   fieldErrors?: Array<{ field: string; message: string; code?: string }>,
+  details?: Record<string, unknown>,
 ): MockResult => ({
   status,
   data: {
@@ -161,6 +233,7 @@ const fail = (
     errorCode,
     message,
     ...(fieldErrors ? { fieldErrors } : {}),
+    ...(details ? { details } : {}),
     correlationId: `mock-${Date.now()}`,
     timestamp: new Date().toISOString(),
   },
@@ -170,6 +243,7 @@ const fail = (
 const CANCELLABLE = new Set<MockOrderStatus>(["DRAFT", "PENDING_PAYMENT", "CONFIRMED"]);
 // OrderStatus#canTransitionTo(CANCELLED) for the rest: the customer may ask (202).
 const REQUESTABLE = new Set<MockOrderStatus>([
+  "PENDING_CONTRACT",
   "IN_PRODUCTION",
   "READY_TO_FULFILL",
   "IN_FULFILMENT",
@@ -198,9 +272,15 @@ const CANCELLATION_REASON_CODES = [
 ];
 
 // BE CustomerOrdersService#statusGroup / #deliveryState.
+const customerVisible = (order: MockOrder) =>
+  order.status !== "DRAFT" || order.history.some((step) => step.status === "PENDING_CONTRACT");
+
 function statusGroup(status: MockOrderStatus): string {
   switch (status) {
+    case "PENDING_CONTRACT":
+      return "AWAITING_CONTRACT";
     case "DRAFT":
+      return "CONTRACT_UPDATING";
     case "PENDING_PAYMENT":
       return "AWAITING_PAYMENT";
     case "ON_HOLD":
@@ -222,6 +302,38 @@ function deliveryState(status: MockOrderStatus): string {
   if (status === "SHIPPED") return "IN_TRANSIT";
   if (status === "DELIVERED" || status === "COMPLETED") return "DELIVERED";
   return status === "RETURNED" ? "RETURNED" : "NOT_SHIPPED";
+}
+
+const DAY = 86_400_000;
+const VN = 7 * 3_600_000;
+/** BE `ReturnPolicy.windowDays` default; the contract may set another. */
+export const MOCK_RETURN_WINDOW_DAYS = 7;
+
+/** BE `ReturnPolicy.endOfDays`: the start of the VN day `days` whole days after `from`'s day. */
+export const endOfVnDays = (fromIso: string, days: number) =>
+  new Date(Math.floor((Date.parse(fromIso) + VN) / DAY) * DAY + (days + 1) * DAY - VN);
+
+/**
+ * How many units of an order line a return opened now against `shipment` may claim (BE
+ * `CustomerOrderShipmentLine.returnableQuantity`): what the shipment delivered less what its other
+ * returns hold, bounded by what the line's returns hold in all; `open` when a return of the line is
+ * open on this shipment. The order status and the window are the caller's.
+ */
+export function mockShipmentReturnable(
+  order: Pick<MockOrder, "lines">,
+  shipment: Pick<MockShipment, "shipmentId" | "lines">,
+  lineId: string,
+  claims: readonly MockReturnClaim[],
+): { open: boolean; max: number } {
+  const carried = shipment.lines.find((line) => line.lineId === lineId)?.quantity ?? 0;
+  const ordered = order.lines.find((line) => line.lineId === lineId)?.quantity ?? 0;
+  const ofLine = claims.filter((claim) => claim.orderLineId === lineId);
+  const here = ofLine.filter((claim) => claim.shipmentId === shipment.shipmentId);
+  const sum = (list: readonly MockReturnClaim[]) => list.reduce((s, c) => s + c.units, 0);
+  return {
+    open: here.some((claim) => claim.open),
+    max: Math.max(0, Math.min(carried - sum(here), ordered - sum(ofLine))),
+  };
 }
 
 /** CustomerOrdersService#production: every line has one; stock goods are NOT_REQUIRED. */
@@ -252,13 +364,55 @@ const toCard = (order: MockOrder) => ({
   placedAt: order.placedAt,
   lineCount: order.lines.length,
   deliveryState: deliveryState(order.status),
+  // BE CustomerOrdersService.firstItemNames: the first line's design, else "product (variant)", else
+  // its SKU code.
+  firstItemName: order.lines[0] ? (goodsName(order.lines[0]) ?? order.lines[0].sku) : null,
 });
 
+/** What the detail needs beyond the order: the clock and what the customer's returns hold. */
+interface DetailContext {
+  now: Date;
+  claims: readonly MockReturnClaim[];
+}
+
+/** BE `CustomerOrderShipment` with its lines and what a return of each may still claim. */
+function toShipment(order: MockOrder, shipment: MockShipment, context: DetailContext) {
+  const windowOpen =
+    order.status === "DELIVERED" &&
+    shipment.status === "DELIVERED" &&
+    !!shipment.outcomeAt &&
+    endOfVnDays(shipment.outcomeAt, MOCK_RETURN_WINDOW_DAYS).getTime() > context.now.getTime();
+  return {
+    shipmentId: shipment.shipmentId,
+    shipmentCode: shipment.shipmentCode,
+    status: shipment.status,
+    packageCount: shipment.packageCount,
+    carrierName: shipment.carrierName,
+    handedOverAt: shipment.handedOverAt,
+    ...(shipment.outcomeAt ? { outcomeAt: shipment.outcomeAt } : {}),
+    lines: shipment.lines.map((line) => {
+      const { open, max } = mockShipmentReturnable(order, shipment, line.lineId, context.claims);
+      const ordered = order.lines.find((l) => l.lineId === line.lineId);
+      return {
+        orderLineId: line.lineId,
+        sku: ordered?.sku ?? "",
+        quantity: line.quantity,
+        returnableQuantity: windowOpen && !open ? max : 0,
+        // BE CustomerOrderShipmentLine (NON_NULL): the names of the order line, when known.
+        ...(ordered?.productName ? { productName: ordered.productName } : {}),
+        ...(ordered?.variantName ? { variantName: ordered.variantName } : {}),
+      };
+    }),
+  };
+}
+
 /** CustomerOrderDetailResponse: no reservations, checksums, actors or contact block. */
-const toDetail = (order: MockOrder) => {
-  const { lineCount: _lineCount, ...card } = toCard(order);
+const toDetail = (order: MockOrder, context: DetailContext) => {
+  const { lineCount: _lineCount, firstItemName: _firstItemName, ...card } = toCard(order);
   return {
     ...card,
+    amendments: order.amendments ?? [],
+    openSupplement: order.openSupplement ?? null,
     // Set only while ON_HOLD: a credit hold waits for an approver, any other is a plain review.
     ...(order.status === "ON_HOLD"
       ? {
@@ -283,6 +437,13 @@ const toDetail = (order: MockOrder) => {
           },
         }
       : {}),
+    // CustomerOrdersService#allowedActions
+    allowedActions: {
+      cancel: CANCELLABLE.has(order.status),
+      // A decided request (approved, rejected, expired) does not stop the customer asking again.
+      requestCancellation:
+        REQUESTABLE.has(order.status) && order.pendingCancellation?.status !== "PENDING",
+    },
     ...(order.shippingAddress ? { shippingAddress: order.shippingAddress } : {}),
     payment: {
       status: paymentStatus(order),
@@ -297,15 +458,25 @@ const toDetail = (order: MockOrder) => {
       unitPrice: line.unitPrice,
       lineTotal: line.lineTotal,
       ...(line.designSnapshotId ? { designSnapshotId: line.designSnapshotId } : {}),
+      ...(line.productName ? { productName: line.productName } : {}),
+      ...(line.variantName ? { variantName: line.variantName } : {}),
+      ...(line.designName ? { designName: line.designName } : {}),
       production: production(order, line),
+      // Where the SKU is on sale today; NON_NULL drops them for a SKU that is not, and for a design line.
     })),
-    timeline: order.history.map((entry) => ({
-      status: entry.status,
-      statusGroup: statusGroup(entry.status),
-      occurredAt: entry.occurredAt,
-      // Only the cancellation step carries a reason code; the free-text note is never exposed.
-      ...(entry.reasonCode ? { reasonCode: entry.reasonCode } : {}),
-    })),
+    timeline: order.history
+      .filter((entry) => entry.status !== "DRAFT")
+      .map((entry) => ({
+        status: entry.status,
+        statusGroup: statusGroup(entry.status),
+        occurredAt: entry.occurredAt,
+        // Only the cancellation step carries a reason code; the free-text note is never exposed.
+        ...(entry.reasonCode ? { reasonCode: entry.reasonCode } : {}),
+      })),
+    ...(order.shipments
+      ? { shipments: order.shipments.map((shipment) => toShipment(order, shipment, context)) }
+      : {}),
+    ...(order.fees ? { fees: order.fees } : {}),
   };
 };
 
@@ -331,10 +502,10 @@ const toPlaced = (order: MockOrder) => ({
   paymentStatus: paymentStatus(order),
 });
 
+/** BE stockflow.order.duplicate-window default (PT24H, awaiting the owner's confirmation). */
 const MAX_PAGE_SIZE = 200;
 const DEFAULT_PAGE_SIZE = 20;
 const NOTE_MAX = 1000;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function toInt(value: unknown, fallback: number): number {
   if (value === undefined || value === null || value === "") return fallback;
@@ -351,6 +522,66 @@ const orderNumberFor = (placed: Date, sequence: number) => {
   return `SO-${day}-${String(sequence).padStart(6, "0")}`;
 };
 
+const ymd = (iso: string) => iso.slice(0, 10).replaceAll("-", "");
+
+/**
+ * The issued invoices of a delivered order (BE `CustomerEInvoiceResponse`): one per delivered
+ * shipment (one for an order that left as a whole), 8 % VAT. A completed order's first invoice was
+ * replaced two days later (TT 91 Điều 10), each naming the other by id and code.
+ */
+function mockInvoicesOf(order: MockOrder, index: number) {
+  const deliveredAt =
+    order.history.find((h) => h.status === "DELIVERED")?.occurredAt ?? order.lastModifiedAt;
+  const priceOf = (lineId: string) => order.lines.find((l) => l.lineId === lineId)?.unitPrice ?? 0;
+  const deliveries = order.shipments
+    ? order.shipments
+        .filter((s) => s.status === "DELIVERED")
+        .map((s) => ({
+          code: s.shipmentCode,
+          at: s.outcomeAt ?? deliveredAt,
+          subtotal: s.lines.reduce((sum, l) => sum + priceOf(l.lineId) * l.quantity, 0),
+        }))
+    : [{ code: `${order.orderNumber}-S1`, at: deliveredAt, subtotal: order.totalAmount }];
+  const invoices = deliveries.map((delivery, k) => {
+    const tax = Math.round(delivery.subtotal * 0.08);
+    return {
+      id: `5e1a000${k}${order.orderId.slice(8)}`,
+      code: `EINV-${ymd(delivery.at)}-${String(100 + index * 10 + k).padStart(4, "0")}`,
+      type: "ORIGINAL",
+      status: "ISSUED",
+      adjusted: false,
+      orderId: order.orderId,
+      orderNumber: order.orderNumber,
+      shipmentCode: delivery.code,
+      issueDate: delivery.at.slice(0, 10),
+      templateCode: "1",
+      symbol: "C26TAA",
+      invoiceNumber: 100 + index * 10 + k,
+      subtotal: delivery.subtotal,
+      taxTotal: tax,
+      grandTotal: delivery.subtotal + tax,
+      issuedAt: delivery.at,
+    };
+  });
+  const original = invoices[0];
+  if (order.status !== "COMPLETED" || !original) return invoices.map(({ code: _code, ...i }) => i);
+  const at = new Date(Date.parse(original.issuedAt) + 2 * 86_400_000).toISOString();
+  const replacement = {
+    ...original,
+    id: `5e1a00f0${order.orderId.slice(8)}`,
+    code: `EINV-${ymd(at)}-${String(900 + index).padStart(4, "0")}`,
+    type: "REPLACEMENT",
+    issueDate: at.slice(0, 10),
+    invoiceNumber: 900 + index,
+    issuedAt: at,
+  };
+  return [
+    ...invoices.slice(1),
+    { ...original, status: "REPLACED", replacedBy: { id: replacement.id, code: replacement.code } },
+    { ...replacement, replaces: { id: original.id, code: original.code } },
+  ].map(({ code: _code, ...i }) => i);
+}
+
 /** What the book needs from the rest of the mock BE: stock, prices, and the address book. */
 export interface MockOrderDeps {
   catalog?: MockCatalog;
@@ -359,6 +590,8 @@ export interface MockOrderDeps {
   /** The customer's default SHIPPING address id, if any. */
   defaultShippingAddressId?: () => string | undefined;
   terms?: MockCreditTerms;
+  /** The clock the return windows run on (tests pin it). */
+  now?: () => Date;
 }
 
 export function createMockOrderBook(
@@ -368,67 +601,21 @@ export function createMockOrderBook(
 ) {
   const orders = seed.map((order) => structuredClone(order));
   const terms = deps.terms ?? DEFAULT_MOCK_TERMS;
+  const now = deps.now ?? (() => new Date());
+  // What the customer's returns hold, per order; the returns mock attaches itself (mock-orders.ts).
+  let returnClaims: (orderId: string) => readonly MockReturnClaim[] = () => [];
   let sequence = 1000;
   const own = (orderId: string) =>
     orders.find((o) => o.orderId === orderId && o.customerId === customerId);
   const notFound = (orderId: string) => fail(404, "NOT_FOUND", `No order with id ${orderId}`);
-
-  const allowedTerms = (): MockPaymentTerm[] => [
-    ...PAYMENT_TERM_VALUES.filter(
-      (t): t is MockPaymentTerm =>
-        terms.allowed.includes(t as MockPaymentTerm) || (t === "CREDIT" && terms.creditLimit > 0),
-    ),
-  ];
-
-  // Owed on credit orders not yet delivered: what the terms start with plus what this session placed.
-  const exposure = () =>
-    (terms.exposure ?? 0) +
+  // The customer's issued invoices: one per delivery of a delivered or completed order.
+  const issuedInvoices = () =>
     orders
-      .filter((o) => o.requestId && o.paymentTerm === "CREDIT" && o.status !== "CANCELLED")
-      .reduce((sum, o) => sum + o.totalAmount, 0);
-
-  /** BE PlaceOrderRequest bean validation, plus OrderWebMapper.wholeVnd. */
-  function validatePlace(body: Record<string, unknown>) {
-    const errors: Array<{ field: string; message: string; code: string }> = [];
-    if (typeof body.requestId !== "string" || !UUID_RE.test(body.requestId)) {
-      errors.push({ field: "requestId", message: "requestId is required", code: "NotNull" });
-    }
-    if (typeof body.customerId !== "string" || !UUID_RE.test(body.customerId)) {
-      errors.push({ field: "customerId", message: "customerId is required", code: "NotNull" });
-    }
-    const lines = Array.isArray(body.lines) ? (body.lines as Array<Record<string, unknown>>) : [];
-    if (lines.length === 0) {
-      errors.push({
-        field: "lines",
-        message: "An order needs at least one line",
-        code: "NotEmpty",
-      });
-    }
-    let fractional = false;
-    lines.forEach((line, i) => {
-      if (typeof line.sku !== "string" || !line.sku.trim()) {
-        errors.push({ field: `lines[${i}].sku`, message: "sku is required", code: "NotBlank" });
-      }
-      if (!Number.isInteger(line.quantity) || (line.quantity as number) < 1) {
-        errors.push({
-          field: `lines[${i}].quantity`,
-          message: "quantity must be at least 1",
-          code: "Min",
-        });
-      }
-      if (typeof line.unitPrice !== "number" || line.unitPrice < 0) {
-        errors.push({
-          field: `lines[${i}].unitPrice`,
-          message: "unitPrice must not be negative",
-          code: "DecimalMin",
-        });
-      } else if (!Number.isInteger(line.unitPrice)) {
-        fractional = true; // OrderWebMapper.wholeVnd: VALIDATION_FAILED without a field
-      }
-    });
-    if (errors.length === 0 && fractional) return { wholeVnd: false as const };
-    return errors.length ? { errors } : { lines };
-  }
+      .filter(
+        (o) =>
+          o.customerId === customerId && (o.status === "DELIVERED" || o.status === "COMPLETED"),
+      )
+      .flatMap((o, index) => mockInvoicesOf(o, index));
 
   const releaseStock = (order: MockOrder) => {
     if (!order.stockHeld || !deps.catalog) return;
@@ -439,8 +626,8 @@ export function createMockOrderBook(
   return {
     customerId,
 
-    /** GET /orders/me?page=&size= */
-    page(query: { page?: unknown; size?: unknown } = {}): MockResult {
+    /** GET /orders/me?page=&size=&status= (BE OrderController#myOrders: `status` repeated, any of them). */
+    page(query: { page?: unknown; size?: unknown; status?: unknown } = {}): MockResult {
       const page = toInt(query.page, 0);
       const size = toInt(query.size, DEFAULT_PAGE_SIZE);
       // Same refusals as BE Pages.of: negative page, size < 1, size above the 200 cap.
@@ -451,8 +638,14 @@ export function createMockOrderBook(
           `page must be >= 0 and size between 1 and ${MAX_PAGE_SIZE}`,
         );
       }
+      const wanted = new Set(
+        (Array.isArray(query.status) ? query.status : [query.status]).filter(
+          (s): s is string => typeof s === "string" && s.length > 0,
+        ),
+      );
       const mine = orders
-        .filter((o) => o.customerId === customerId)
+        .filter((o) => o.customerId === customerId && customerVisible(o))
+        .filter((o) => wanted.size === 0 || wanted.has(o.status))
         .sort((a, b) => b.lastModifiedAt.localeCompare(a.lastModifiedAt));
       const totalPages = Math.ceil(mine.length / size);
       return ok({
@@ -466,177 +659,213 @@ export function createMockOrderBook(
       });
     },
 
+    /**
+     * A supplementary quote accepted (BE SupplementApplication, §6.4): the order records the amendment, its
+     * open supplement is settled and its total is the supplement's.
+     */
+    applySupplement(orderId: string, amendment: MockOrderAmendment): void {
+      const order = orders.find((o) => o.orderId === orderId);
+      if (!order) return;
+      order.amendments = [...(order.amendments ?? []), amendment];
+      delete order.openSupplement;
+      order.totalAmount = amendment.totalAfter;
+      order.status = "DRAFT";
+      order.history.push({ status: "DRAFT", occurredAt: amendment.appliedAt });
+      order.lastModifiedAt = amendment.appliedAt;
+    },
+
     /** GET /orders/me/{orderId} */
     get(orderId: string): MockResult {
       const order = own(orderId);
-      return order ? ok(toDetail(order)) : notFound(orderId);
+      return order && customerVisible(order)
+        ? ok(toDetail(order, { now: now(), claims: returnClaims(order.orderId) }))
+        : notFound(orderId);
     },
 
     /**
-     * GET /orders/payment-terms (BE CreditPosition): the terms the caller may use, the default, the
-     * deposit share and the caller's own credit position (limit, what is owed, what is left).
+     * GET /einvoices/me?orderId= (BE CustomerEInvoiceController): one issued invoice per delivery of a
+     * delivered order, dated the delivery day (kltn-docs 21 §4.1), newest first; `orderId` narrows it
+     * to one of the customer's orders (any other id: an empty page). A completed order's invoice was
+     * replaced once, so the chain (`replaces` / `replacedBy`, omitted when null) is on screen.
      */
-    paymentTerms(): MockResult {
-      const allowed = allowedTerms();
+    myEInvoices(query: { orderId?: unknown } = {}): MockResult {
+      const items = issuedInvoices()
+        .filter((invoice) => query.orderId == null || invoice.orderId === query.orderId)
+        // Newest invoice date first; the same day, the later issued first.
+        .sort((a, b) => `${b.issueDate}${b.issuedAt}`.localeCompare(`${a.issueDate}${a.issuedAt}`));
+      return ok({
+        items,
+        page: 0,
+        size: items.length || 1,
+        totalElements: items.length,
+        totalPages: 1,
+        hasNext: false,
+        hasPrevious: false,
+      });
+    },
+
+    /** GET /einvoices/me/{id} (WF-05 F-19): one of the customer's issued invoices, else 404. */
+    myEInvoice(id: string): MockResult {
+      const invoice = issuedInvoices().find((i) => i.id === id);
+      return invoice ? ok(invoice) : fail(404, "EINVOICE_NOT_FOUND", `No e-invoice ${id}`);
+    },
+
+    /** GET /einvoices/me/{id}/error-notices: 04/SS notices of the invoice; the mock has none. */
+    myEInvoiceErrorNotices(id: string): MockResult {
+      return issuedInvoices().some((i) => i.id === id)
+        ? ok([])
+        : fail(404, "EINVOICE_NOT_FOUND", `No e-invoice ${id}`);
+    },
+
+    /** GET /einvoices/me/{id}/files/{kind}: a short-lived link to the file. */
+    myEInvoiceFile(id: string, kind: string): MockResult {
+      return ok({
+        url: `https://files.example/einvoices/${id}.${kind.toLowerCase()}`,
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      });
+    },
+
+    /** GET /refunds/me/orders/{orderId}: what a cancelled order that had money paid gets back (15 §4.5). */
+    myOrderRefund(orderId: string): MockResult {
+      const order = own(orderId);
+      if (!order) return notFound(orderId);
+      const refundable = order.status === "CANCELLED" ? order.paidAmount : 0;
+      return ok({
+        orderId,
+        orderNumber: order.orderNumber,
+        currency: order.currency,
+        refundStatus: refundable > 0 ? "PENDING" : "NONE",
+        refundable,
+        refunded: 0,
+        remaining: refundable,
+        records: [],
+      });
+    },
+
+    /** GET /installments/me/orders/{orderId} (BE InstallmentController.myOrder). */
+    orderInstallments(orderId: string): MockResult {
+      const order = own(orderId);
+      const plan = order ? mockOrderInstallments(order) : undefined;
+      return plan
+        ? ok(plan)
+        : fail(404, "INSTALLMENT_NOT_FOUND", `Order ${orderId} has no installments`);
+    },
+
+    /** GET /installments/me?orderId=&status=&page=&size= (earliest due first). */
+    myInstallments(
+      query: { orderId?: unknown; status?: unknown; page?: unknown; size?: unknown } = {},
+    ): MockResult {
+      const page = toInt(query.page, 0);
+      const size = toInt(query.size, DEFAULT_PAGE_SIZE);
+      if (!(page >= 0) || !(size >= 1) || size > MAX_PAGE_SIZE) {
+        return fail(
+          400,
+          "UNSUPPORTED_PARAMETER",
+          `page must be >= 0 and size between 1 and ${MAX_PAGE_SIZE}`,
+        );
+      }
+      const all = orders
+        .filter((o) => o.customerId === customerId)
+        .filter((o) => query.orderId == null || o.orderId === query.orderId)
+        .flatMap((o) => mockInstallmentsOf(o) ?? [])
+        .filter((i) => query.status == null || i.status === query.status)
+        .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+      const totalPages = Math.ceil(all.length / size);
+      return ok({
+        items: all.slice(page * size, (page + 1) * size),
+        page,
+        size,
+        totalElements: all.length,
+        totalPages,
+        hasNext: page + 1 < totalPages,
+        hasPrevious: page > 0,
+      });
+    },
+
+    /**
+     * GET /installments/me/{installmentId} (BE myOne): the installment with the receipt that paid
+     * it - one RECORDED receipt for the money the mock allocated to it, none when nothing was paid.
+     */
+    installment(installmentId: string): MockResult {
+      const installment = orders
+        .filter((o) => o.customerId === customerId)
+        .flatMap((o) => mockInstallmentsOf(o) ?? [])
+        .find((i) => i.installmentId === installmentId);
+      if (!installment) return fail(404, "INSTALLMENT_NOT_FOUND", "Installment not found");
+      const recordedAt = installment.paidAt ?? installment.reachedAt ?? new Date().toISOString();
+      const receipts =
+        installment.paidAmount > 0
+          ? [
+              {
+                receiptId: `2b6f00${installmentId.slice(6)}`,
+                reference: `FT${installment.contractNumber.replace(/\D/g, "").slice(-8)}${installment.seq}`,
+                receivedOn: recordedAt.slice(0, 10),
+                amount: installment.paidAmount,
+                status: "RECORDED",
+                recordedAt,
+              },
+            ]
+          : [];
+      return ok({ ...installment, receipts });
+    },
+
+    /** GET /installments/me/{installmentId}/transfer-instructions (15 §4.2 step 5). */
+    installmentTransfer(installmentId: string): MockResult {
+      const installment = orders
+        .filter((o) => o.customerId === customerId)
+        .flatMap((o) => mockInstallmentsOf(o) ?? [])
+        .find((i) => i.installmentId === installmentId);
+      if (!installment) return fail(404, "INSTALLMENT_NOT_FOUND", "Installment not found");
+      if (installment.status === "PAID" || installment.status === "CANCELLED") {
+        return fail(409, "INSTALLMENT_NOT_PAYABLE", "This installment is paid or cancelled");
+      }
+      return ok({
+        installmentId,
+        contractNumber: installment.contractNumber,
+        orderNumber: installment.orderNumber,
+        seq: installment.seq,
+        name: installment.name,
+        ...MOCK_COMPANY_BANK,
+        amountDue: installment.outstanding,
+        currency: installment.currency,
+        reference: installment.transferReference,
+        ...(installment.dueDate ? { dueDate: installment.dueDate } : {}),
+        // R5-9: the BE draws up a VietQR for the transfer; a stand-in payload, so the mock shows the
+        // QR beside the account details as the real page does. Not a payable code.
+        vietQr: `MOCK-VIETQR|${MOCK_COMPANY_BANK.accountNumber}|${installment.outstanding}|${installment.transferReference ?? ""}`,
+      });
+    },
+
+    /**
+     * GET /orders/credit-position/me (BE CreditPositionResponse, 15 §4.3): the limit, what the
+     * AFTER_DELIVERY installments still owe, what is overdue among them.
+     */
+    creditPosition(): MockResult {
+      const owed = orders
+        .filter((o) => o.customerId === customerId)
+        .flatMap((o) => mockInstallmentsOf(o) ?? [])
+        .filter((i) => i.milestone === "AFTER_DELIVERY" && i.status !== "CANCELLED");
+      const exposureNow = owed.reduce((sum, i) => sum + i.outstanding, 0);
+      const overdue = owed.filter((i) => i.overdue);
+      const oldest = overdue
+        .map((i) => i.dueDate)
+        .filter((d): d is string => d !== undefined)
+        .sort()[0];
       return ok({
         customerId,
-        allowedTerms: allowed,
-        defaultTerm: terms.defaultTerm,
-        ...(allowed.includes("DEPOSIT") ? { depositPercent: terms.depositPercent } : {}),
         ...(terms.creditLimit > 0
           ? {
               creditLimit: terms.creditLimit,
               creditTermDays: terms.creditTermDays,
-              exposure: exposure(),
-              availableCredit: terms.creditLimit - exposure(),
+              availableCredit: Math.max(0, terms.creditLimit - exposureNow),
             }
           : {}),
+        exposure: exposureNow,
         currency: "VND",
-        hasOverdue: terms.overdue === true,
+        hasOverdue: overdue.length > 0 || terms.overdue === true,
+        overdueAmount: overdue.reduce((sum, i) => sum + i.outstanding, 0),
+        ...(oldest ? { oldestOverdueDueDate: oldest } : {}),
       });
-    },
-
-    /** POST /orders — the checkout: one transaction, nothing is left behind on a refusal. */
-    place(body: Record<string, unknown>): MockResult {
-      const catalog = deps.catalog;
-      if (!catalog) return fail(501, "INTERNAL_ERROR", "The mock order book has no catalogue");
-      // Controller: a customerId that is not the caller's is hidden behind a plain 404.
-      if (typeof body.customerId === "string" && body.customerId !== customerId) {
-        return fail(404, "NOT_FOUND", "Resource not found");
-      }
-      const checked = validatePlace(body);
-      if ("wholeVnd" in checked) return fail(400, "VALIDATION_FAILED", "Invalid request data");
-      if ("errors" in checked)
-        return fail(400, "VALIDATION_FAILED", "Dữ liệu không hợp lệ", checked.errors);
-      const requestId = body.requestId as string;
-
-      // Idempotency first: the original order comes back, whatever the new request says.
-      const already = orders.find((o) => o.requestId === requestId);
-      if (already) {
-        return already.customerId === customerId
-          ? ok(toPlaced(already), 201)
-          : fail(
-              422,
-              "IDEMPOTENCY_KEY_REUSED",
-              "This idempotency key was already used for a different request",
-            );
-      }
-
-      const lines = checked.lines.map((l) => ({
-        sku: String(l.sku).trim().toUpperCase(),
-        quantity: l.quantity as number,
-        unitPrice: l.unitPrice as number,
-      }));
-      // SCRUM-428: a SKU is priced on the order's total of it; the client's price is only what it expects.
-      const totals = new Map<string, number>();
-      for (const l of lines) totals.set(l.sku, (totals.get(l.sku) ?? 0) + l.quantity);
-      const prices = new Map<string, number>();
-      for (const [sku, total] of totals) {
-        const priced = catalog.checkoutPrice(sku, total);
-        if ("error" in priced) {
-          return priced.error === "NOT_PURCHASABLE"
-            ? fail(
-                409,
-                "PRODUCT_NOT_PURCHASABLE",
-                "This product is not currently available for purchase",
-              )
-            : priced.error === "NO_PRICE"
-              ? fail(409, "PRICE_NOT_AVAILABLE", "No selling price is available for this SKU")
-              : fail(
-                  409,
-                  "CUSTOMER_PRICE_BELOW_MOQ",
-                  "The quantity is below this customer's price list minimum for the SKU; ask Sales for a quote",
-                );
-        }
-        prices.set(sku, priced.price);
-      }
-      if (lines.some((l) => prices.get(l.sku) !== l.unitPrice)) {
-        return fail(
-          409,
-          "CHECKOUT_PRICE_CHANGED",
-          "The selling price changed; review the basket and confirm again",
-        );
-      }
-
-      const addressId =
-        typeof body.shippingAddressId === "string"
-          ? body.shippingAddressId
-          : deps.defaultShippingAddressId?.();
-      if (!addressId)
-        return fail(
-          409,
-          "SHIPPING_ADDRESS_REQUIRED",
-          "Add a shipping address before placing an order",
-        );
-      const shipping = deps.shippingAddress?.(addressId);
-      if (!shipping) return fail(404, "ADDRESS_NOT_FOUND", "Address not found");
-
-      // BE: a paymentTerm that is not PREPAID/DEPOSIT/CREDIT cannot be read (400); none means the
-      // customer's default. A term the customer may not use is 409 PAYMENT_TERM_NOT_ALLOWED (BR-01).
-      if (body.paymentTerm != null && !PAYMENT_TERM_VALUES.includes(String(body.paymentTerm))) {
-        return fail(400, "MALFORMED_REQUEST", "The request body could not be read");
-      }
-      const term = (body.paymentTerm ?? terms.defaultTerm) as MockPaymentTerm;
-      if (!allowedTerms().includes(term)) {
-        return fail(409, "PAYMENT_TERM_NOT_ALLOWED", `Customer may not be sold on ${term} terms`);
-      }
-
-      // inventory.reserve: all or nothing.
-      const held: typeof lines = [];
-      for (const l of lines) {
-        if (!catalog.reserve(l.sku, l.quantity)) {
-          for (const h of held) catalog.release(h.sku, h.quantity);
-          return fail(
-            409,
-            "INSUFFICIENT_STOCK",
-            `Insufficient stock for SKU ${l.sku}: requested ${l.quantity}, available ${catalog.stockOf(l.sku)}`,
-          );
-        }
-        held.push(l);
-      }
-
-      const now = new Date();
-      const total = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
-      sequence += 1;
-      const status: MockOrderStatus =
-        term === "CREDIT"
-          ? !terms.overdue && total <= terms.creditLimit - exposure()
-            ? "CONFIRMED"
-            : "ON_HOLD"
-          : "PENDING_PAYMENT";
-      const order: MockOrder = {
-        orderId: `0b7d3c1e-0000-4000-8000-${(0xf000 + sequence).toString(16).padStart(12, "0")}`,
-        orderNumber: orderNumberFor(now, 431 + sequence),
-        customerId,
-        status,
-        totalAmount: total,
-        currency: "VND",
-        lines: lines.map((l, i) => ({
-          lineId: `1a2b3c4d-0000-4000-8000-${(0xf0000 + sequence * 100 + i).toString(16).padStart(12, "0")}`,
-          sku: l.sku,
-          quantity: l.quantity,
-          unitPrice: l.unitPrice,
-          lineTotal: l.unitPrice * l.quantity,
-          reservationIds: [
-            `5e6f7a8b-0000-4000-8000-${(0xf0000 + sequence * 100 + i).toString(16).padStart(12, "0")}`,
-          ],
-        })),
-        placedAt: now.toISOString(),
-        createdBy: "customer",
-        lastModifiedAt: now.toISOString(),
-        shippingAddress: shipping,
-        requestId,
-        paymentTerm: term,
-        paidAmount: 0,
-        ...(term === "DEPOSIT"
-          ? { depositRequired: Math.round((total * terms.depositPercent) / 100) }
-          : {}),
-        ...(term === "CREDIT" ? { creditTermDays: terms.creditTermDays } : {}),
-        history: [{ status, occurredAt: now.toISOString() }],
-        stockHeld: true,
-      };
-      orders.push(order);
-      return ok(toPlaced(order), 201);
     },
 
     /**
@@ -706,6 +935,14 @@ export function createMockOrderBook(
       );
     },
 
+    /** The customer's own order as stored (returns mock reads its lines and delivery). */
+    ownOrder: (orderId: string): Readonly<MockOrder> | undefined => own(orderId),
+
+    /** The returns mock tells the book what its returns hold, so shipments say what is left. */
+    attachReturnClaims(claimsOf: (orderId: string) => readonly MockReturnClaim[]) {
+      returnClaims = claimsOf;
+    },
+
     /** Test hook: the order's latest cancellation request, as Sales see it (with its id). */
     pendingCancellationOf: (orderId: string) => own(orderId)?.pendingCancellation,
 
@@ -744,10 +981,30 @@ export const MOCK_SHIPPING_ADDRESS: MockOrderAddress = {
 const SHIPPING = MOCK_SHIPPING_ADDRESS;
 
 const PRODUCTS = [
-  { sku: "TEE-CLASSIC-WHT-M", unitPrice: 189000 },
-  { sku: "HOODIE-ESS-BLK-L", unitPrice: 459000 },
-  { sku: "MUG-CERAMIC-11OZ", unitPrice: 129000 },
-  { sku: "TOTE-CANVAS-NAT", unitPrice: 159000 },
+  {
+    sku: "TEE-CLASSIC-WHT-M",
+    unitPrice: 189000,
+    productName: "Áo thun Classic",
+    variantName: "Trắng / M",
+  },
+  {
+    sku: "HOODIE-ESS-BLK-L",
+    unitPrice: 459000,
+    productName: "Hoodie Essential",
+    variantName: "Đen / L",
+  },
+  {
+    sku: "MUG-CERAMIC-11OZ",
+    unitPrice: 129000,
+    productName: "Cốc sứ",
+    variantName: "11 oz",
+  },
+  {
+    sku: "TOTE-CANVAS-NAT",
+    unitPrice: 159000,
+    productName: "Túi tote canvas",
+    variantName: "Mộc",
+  },
 ];
 
 // Newest first after sorting: the first page shows every status with a cancel/no-cancel mix.
@@ -769,6 +1026,7 @@ const STATUS_CYCLE: MockOrderStatus[] = [
 /** The statuses an order went through to reach `status`, oldest first (BE status history). */
 const PATH: Record<MockOrderStatus, MockOrderStatus[]> = {
   DRAFT: ["DRAFT"],
+  PENDING_CONTRACT: ["DRAFT", "PENDING_CONTRACT"],
   PENDING_PAYMENT: ["PENDING_PAYMENT"],
   CONFIRMED: ["PENDING_PAYMENT", "CONFIRMED"],
   IN_PRODUCTION: ["PENDING_PAYMENT", "CONFIRMED", "IN_PRODUCTION"],
@@ -807,6 +1065,39 @@ const PATH: Record<MockOrderStatus, MockOrderStatus[]> = {
 
 const HOUR = 3_600_000;
 
+/**
+ * A delivered order of several lines left in two shipments (WF-05 TH-1, G4-Q3): the first line is
+ * split across both, the others alternate. The first arrived an hour before the second.
+ */
+function seedShipments(
+  n: number,
+  orderNumber: string,
+  placed: Date,
+  lines: readonly MockOrderLine[],
+): MockShipment[] {
+  const at = (hours: number) => new Date(placed.getTime() + hours * HOUR).toISOString();
+  const carried = (k: 1 | 2): MockShipmentLine[] =>
+    lines.flatMap((line, i) => {
+      if (i === 0) {
+        const quantity =
+          k === 1 ? line.quantity - Math.floor(line.quantity / 2) : Math.floor(line.quantity / 2);
+        return quantity > 0 ? [{ lineId: line.lineId, quantity }] : [];
+      }
+      return (i % 2 === 1) === (k === 1) ? [{ lineId: line.lineId, quantity: line.quantity }] : [];
+    });
+  return ([1, 2] as const).map((k) => ({
+    shipmentId: uuid("5b1d0e00", n * 10 + k),
+    shipmentCode: `${orderNumber}-S${k}`,
+    status: "DELIVERED",
+    packageCount: k,
+    carrierName: "Giao Hàng Nhanh",
+    // Both left with the order's SHIPPED step (placed + 8 h); the second arrived at its DELIVERED step.
+    handedOverAt: at(8),
+    outcomeAt: at(k === 1 ? 9 : 10),
+    lines: carried(k),
+  }));
+}
+
 function seedOrder(n: number, customerId: string, status: MockOrderStatus): MockOrder {
   const placed = new Date(Date.UTC(2026, 9, 7, 3, 0) - n * 26 * HOUR);
   const lineCount = (n % 3) + 1;
@@ -819,6 +1110,8 @@ function seedOrder(n: number, customerId: string, status: MockOrderStatus): Mock
       quantity,
       unitPrice: product.unitPrice,
       lineTotal: product.unitPrice * quantity,
+      productName: product.productName,
+      variantName: product.variantName,
       reservationIds: status === "DRAFT" ? [] : [uuid("5e6f7a8b", n * 10 + i)],
       ...(i === 0 && (n % 4 === 0 || status === "IN_PRODUCTION")
         ? { designSnapshotId: uuid("9c0d1e2f", n), designChecksum: `sha256:mock${n}` }
@@ -839,9 +1132,10 @@ function seedOrder(n: number, customerId: string, status: MockOrderStatus): Mock
         : paymentTerm === "DEPOSIT" && !finished
           ? depositRequired
           : totalAmount;
+  const orderNumber = orderNumberFor(placed, 431 + n);
   return {
     orderId: uuid("0b7d3c1e", n),
-    orderNumber: orderNumberFor(placed, 431 + n),
+    orderNumber,
     customerId,
     status,
     totalAmount,
@@ -876,6 +1170,9 @@ function seedOrder(n: number, customerId: string, status: MockOrderStatus): Mock
         ? { reasonCode: n % 2 === 0 ? "CUSTOMER_REQUEST" : "PAYMENT_NOT_RECEIVED" }
         : {}),
     })),
+    ...(status === "DELIVERED" && lines.length > 1
+      ? { shipments: seedShipments(n, orderNumber, placed, lines) }
+      : {}),
     // Older orders were placed before contact/billing were captured — NON_NULL omits them.
     ...(n % 5 === 4
       ? {}
@@ -890,13 +1187,138 @@ function seedOrder(n: number, customerId: string, status: MockOrderStatus): Mock
   };
 }
 
-/** Orders of `customerId` (more than one page) plus one order owned by somebody else. */
+/**
+ * WF-02 DS-02a's order (kltn-docs 14 §4.2–§4.3): made from the accepted quote of 60 cartons of the
+ * customer's own cup, its contract SENT and waiting to be signed. Its id is
+ * `MOCK_CONTRACT_ORDER_IDS.sent` of wf02.ts (spelled out here: wf02.ts imports this file). Placed
+ * before the cycle's orders so the history pages keep their order.
+ */
+export const MOCK_PENDING_CONTRACT_ORDER_ID = "0c0e0000-0000-4000-8000-000000000001";
+
+function seedContractOrder(customerId: string): MockOrder {
+  const placed = Date.UTC(2026, 8, 10, 3, 0);
+  return {
+    orderId: MOCK_PENDING_CONTRACT_ORDER_ID,
+    orderNumber: "SO-20260910-900001",
+    customerId,
+    status: "PENDING_CONTRACT",
+    // 60 cartons × 1.000 cups × 1.150 đ + plate fee 1.500.000 đ, VAT 8 % (plan §3 DS-02a step 3).
+    totalAmount: 76_140_000,
+    currency: "VND",
+    lines: [
+      {
+        lineId: uuid("1a2b3c4d", 9001),
+        sku: "LY-GIAY-DEMO-12OZ-XANH",
+        quantity: 60_000,
+        unitPrice: 1150,
+        lineTotal: 69_000_000,
+        productName: "Ly giấy 12oz",
+        designName: "Ly giấy 12oz logo xanh",
+        reservationIds: [],
+      },
+    ],
+    placedAt: new Date(placed).toISOString(),
+    createdBy: "sales",
+    lastModifiedAt: new Date(placed + 2 * HOUR).toISOString(),
+    lastModifiedBy: "sales",
+    shippingAddress: SHIPPING,
+    fromQuote: true,
+    paymentTerm: "DEPOSIT",
+    paidAmount: 0,
+    // UX round 3: Sales sent QT-20260905-9001-BS1 before it was signed, so the contract waits for it.
+    openSupplement: {
+      quoteId: MOCK_SUPPLEMENT_IDS.open,
+      quoteNumber: "QT-20260905-9001-BS1",
+      status: "SENT",
+      visibleToCustomer: true,
+    },
+    fees: [
+      {
+        kind: "PLATE_FEE",
+        sku: "LY-GIAY-DEMO-12OZ-XANH",
+        amount: 1_500_000,
+        taxRate: 8,
+        taxAmount: 120_000,
+      },
+    ],
+    history: [
+      { status: "DRAFT", occurredAt: new Date(placed).toISOString() },
+      { status: "PENDING_CONTRACT", occurredAt: new Date(placed + 2 * HOUR).toISOString() },
+    ],
+  };
+}
+
+/**
+ * An order amended by a supplementary quote already accepted (`MOCK_AMENDED_ORDER`): 40 → 60 cartons of
+ * the cup, its contract reopened for redrawing at revision 2 (mock-fixtures/contracts.ts).
+ */
+function seedAmendedOrder(customerId: string): MockOrder {
+  const placed = Date.UTC(2026, 9, 15, 3, 0);
+  const a = MOCK_AMENDED_ORDER;
+  return {
+    orderId: a.orderId,
+    orderNumber: a.orderNumber,
+    customerId,
+    status: "DRAFT",
+    totalAmount: a.totalAfter,
+    currency: "VND",
+    lines: [
+      {
+        lineId: uuid("1a2b3c4d", 9002),
+        sku: "LY-GIAY-DEMO-12OZ-XANH",
+        quantity: 60_000,
+        unitPrice: 1150,
+        lineTotal: 69_000_000,
+        productName: "Ly giấy 12oz",
+        designName: "Ly giấy 12oz logo xanh",
+        reservationIds: [],
+      },
+    ],
+    placedAt: new Date(placed).toISOString(),
+    createdBy: "sales",
+    lastModifiedAt: a.appliedAt,
+    lastModifiedBy: "sales",
+    shippingAddress: SHIPPING,
+    fromQuote: true,
+    paymentTerm: "DEPOSIT",
+    paidAmount: 0,
+    amendments: [
+      {
+        supplementQuoteId: MOCK_SUPPLEMENT_IDS.applied,
+        supplementNumber: a.supplementNumber,
+        appliedAt: a.appliedAt,
+        totalBefore: a.totalBefore,
+        totalAfter: a.totalAfter,
+        contractRevision: a.contractRevision,
+      },
+    ],
+    history: [
+      { status: "DRAFT", occurredAt: new Date(placed).toISOString() },
+      { status: "PENDING_CONTRACT", occurredAt: new Date(placed + 2 * HOUR).toISOString() },
+    ],
+  };
+}
+
+/**
+ * Orders of `customerId` (more than one page, the WF-02 order awaiting its contract last) plus one
+ * order owned by somebody else.
+ */
 export function seedMockOrders(customerId: string, count = 24): MockOrder[] {
   const mine = Array.from({ length: count }, (_, n) =>
     seedOrder(n, customerId, STATUS_CYCLE[n % STATUS_CYCLE.length]!),
   );
-  return [...mine, seedOrder(count, "CUS-OTHER", "CONFIRMED")];
+  return [
+    ...mine,
+    seedContractOrder(customerId),
+    seedAmendedOrder(customerId),
+    seedOrder(count, "CUS-OTHER", "CONFIRMED"),
+  ];
 }
+
+/** Id of the n-th seeded order (its status is the n-th of the status cycle). */
+export const seededMockOrderId = (n: number) => uuid("0b7d3c1e", n);
+/** Index of the first seeded order with this status. */
+export const seededMockOrderIndex = (status: MockOrderStatus) => STATUS_CYCLE.indexOf(status);
 
 /** Id of the seeded order that belongs to another customer (404 demo). */
 export const foreignMockOrderId = (count = 24) => uuid("0b7d3c1e", count);

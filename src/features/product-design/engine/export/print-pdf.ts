@@ -1,52 +1,82 @@
-import type { PDFDocument as PdfDocument, PDFPage } from "pdf-lib";
+import type { PDFDocument as PdfDocument, PDFPage, PDFRef } from "pdf-lib";
 
 import type { PathCmd } from "../geometry/types";
 import { mmToPt } from "../geometry/units";
+import type { Guide } from "../surfaces/types";
 import type { PrintAreaCode } from "../template/schema";
-import { pathToPdf } from "./pdf-path";
-import { A4_HEIGHT_MM, A4_WIDTH_MM } from "./spec-sheet";
+import { pathBounds, pathToPdf } from "./pdf-path";
+import {
+  asPdf16,
+  makePdfx,
+  srgbColorSpace,
+  tagSrgb,
+  type PdfxInfo,
+  type PrintProfiles,
+} from "./pdfx";
+import { addVectorArt, resourceDict, type VectorPage } from "./vector-page";
+
+/** A horizontal slice of a page's raster, as a PNG of its own `heightPx` rows (`printBands`). */
+export type PrintBand = { png: Uint8Array; heightPx: number };
+
+/** The two lines of the 2D template, on the file's non-printing layer (owner decision 2026-12-01). */
+export type PrintGuideKind = Guide["kind"];
+
+/** A guide line on the non-printing layer, in the raster's flat mm. */
+export type PrintGuide = { kind: PrintGuideKind; path: PathCmd[] };
+
+/** The name of the non-printing layer that carries the product's and the print area's outlines. */
+export const GUIDES_LAYER_NAME = "Đường thân sản phẩm và vùng in (không in)";
 
 /**
- * A horizontal slice of a page's raster, as a PNG: `heightPx` rows of its own, then `overlapPx`
- * rows that the next band draws over again (`BAND_OVERLAP_PX`, none for the last band).
+ * One print area of the design file: its artwork at its true size, the page's TrimBox exactly the
+ * area's bounding box (BE `PrintFileGeometry`: one page per print area, its trim the area's size).
+ * The page itself (MediaBox) reaches round the product's outline with a margin, so the guides show
+ * whole. No bleed, die line, glue flap or white underlay: the producer builds those (docs 12 §3).
  */
-export type PrintBand = { png: Uint8Array; heightPx: number; overlapPx?: number };
-
-/** One print area ready for the press: its raster, the page size, and the die-cut line over it. */
 export type PrintPage = {
   code: PrintAreaCode;
-  /** Page size: the bleed box of the surface, in mm. The raster covers all of it. */
+  /** The print area's bounding box, in mm: the page's TrimBox, and the raster covers all of it. */
   widthMm: number;
   heightMm: number;
   /**
    * The raster, top to bottom (one band, or several where a canvas could not hold the whole page):
-   * each spans the page's width and a share of its height in proportion to its rows.
+   * each spans the page's width and a share of its height in proportion to its rows. Unused (and
+   * may be empty) when the page has `vector` art.
    */
   bands: PrintBand[];
-  /** The trim outline in the same flat mm space as the raster (`PrintSurface.outline("trim")`). */
-  cutPath: PathCmd[];
+  /** The artwork as vectors, each element on its own layer: drawn instead of `bands`. */
+  vector?: VectorPage;
+  /** The product's and the print area's outlines (`PrintSurface.guides()`), in the page's flat mm. */
+  guides: PrintGuide[];
 };
 
-/**
- * The spot colour the press's cutter reads: a Separation named `CutContour` that falls back to
- * 100 % magenta (CMYK `0 1 0 0`) for viewers that cannot print spot colours.
- */
-const CUT_COLOR_NAME = "CutContour";
-const CUT_LINE_PT = 0.25;
-/**
- * The cut line overprints (Q11): a RIP that cuts along the `CutContour` separation and leaves it
- * unprinted must not find a white hairline knocked out of the artwork beneath it. `OPM 1` keeps the
- * process inks under the line as they are.
- */
-const CUT_GRAPHICS_STATE = "GSCut";
+/** The whole design file: its pages, the profiles it embeds and what identifies it. */
+export type PrintJob = PdfxInfo & { profiles: PrintProfiles; pages: PrintPage[] };
+
+/** The guides' optional-content tag in a page's `/Properties`. */
+const GUIDES_TAG = "OCGuides";
+const GUIDE_LINE_PT = 0.5;
+/** The product's line gray (dashed), the print area's red (solid), as the studio draws them. */
+const GUIDE_CMYK: Record<PrintGuideKind, number[]> = {
+  product: [0, 0, 0, 0.5],
+  area: [0, 1, 1, 0],
+};
+const GUIDE_DASH: Record<PrintGuideKind, number[]> = { product: [4, 2], area: [] };
+/** White round the product's outline (and the print area) on the page, so the file reads at a glance. */
+export const PAGE_MARGIN_MM = 5;
+/** ISO A4 portrait, in mm: the default sheet page. */
+export const A4_WIDTH_MM = 210;
+export const A4_HEIGHT_MM = 297;
 /** Coordinates are written to 1/10000 pt (~3.5 nm): exact for printing, and short in the stream. */
 const COORDINATE_SCALE = 1e4;
 
 /**
- * Plain objects, no object streams: older prepress RIPs and preflight tools that cannot open
- * compressed object streams still read the file, and the spot colour name stays visible in the raw bytes.
+ * Plain objects, no object streams: older prepress tools that cannot open compressed object streams
+ * still read the file.
  */
 const SAVE_OPTIONS = { useObjectStreams: false } as const;
+
+type PdfLib = typeof import("pdf-lib");
 
 /** Appends a page `widthMm × heightMm` (in pt) with `png` stretched over all of it. */
 async function addPngPage(
@@ -62,54 +92,84 @@ async function addPngPage(
 }
 
 /**
- * A page `widthMm × heightMm` (in pt) with the bands stacked over it from the top, each as wide as
- * the page and as tall as its share of the rows: the page and its raster are those of one PNG. A
- * band's overlap rows reach into the next band's share, which is drawn after it, over them.
+ * The page round a print area, in pt: the area's box and every guide (the product's outline reaches
+ * past the area by its unprinted bands) with `PAGE_MARGIN_MM` of white, as `[x, y, width, height]` in
+ * the area's own PDF space — the area's box is `(0, 0)`–`(width, height)`, so the page may start below
+ * zero and nothing drawn on the area moves.
  */
-async function addBandedPage(
+export function pageBoxPt(widthMm: number, heightMm: number, guides: readonly PrintGuide[]) {
+  let [x0, y0, x1, y1] = [0, 0, widthMm, heightMm];
+  for (const { path } of guides) {
+    const b = pathBounds(path);
+    [x0, y0] = [Math.min(x0, b.x), Math.min(y0, b.y)];
+    [x1, y1] = [Math.max(x1, b.x + b.width), Math.max(y1, b.y + b.height)];
+  }
+  const m = PAGE_MARGIN_MM;
+  // Flat mm grow downwards, PDF y upwards: the flat top `y0` is the PDF top `heightMm − y0`.
+  return [
+    mmToPt(x0 - m),
+    mmToPt(heightMm - y1 - m),
+    mmToPt(x1 - x0 + 2 * m),
+    mmToPt(y1 - y0 + 2 * m),
+  ] as const;
+}
+
+/**
+ * A page whose TrimBox and BleedBox are the print area's box `widthMm × heightMm` (in pt) at the
+ * origin, and whose MediaBox (`pageBoxPt`) holds the guides with a margin. The artwork is the page's
+ * vectors, else its bands stacked from the top, each as wide as the area and as tall as its share of
+ * the rows; bands meet edge to edge and never cover each other, so every row is painted once
+ * (`BandRows`). Returns the page and the optional-content groups of its layers.
+ */
+async function addPrintPage(
   pdf: PdfDocument,
-  bands: PrintBand[],
-  widthMm: number,
-  heightMm: number,
-): Promise<PDFPage> {
+  lib: PdfLib,
+  srgb: PDFRef,
+  { bands, vector, widthMm, heightMm, guides }: PrintPage,
+): Promise<{ page: PDFPage; layers: PDFRef[] }> {
   const [width, height] = [mmToPt(widthMm), mmToPt(heightMm)];
   const page = pdf.addPage([width, height]);
+  page.setMediaBox(...pageBoxPt(widthMm, heightMm, guides));
+  page.setBleedBox(0, 0, width, height);
+  page.setTrimBox(0, 0, width, height);
+
+  if (vector) return { page, layers: await addVectorArt(pdf, lib, page, srgb, vector) };
   const rows = bands.reduce((sum, band) => sum + band.heightPx, 0);
   let top = 0;
   for (const band of bands) {
     const share = (height * band.heightPx) / rows;
-    const drawn = (height * (band.heightPx + (band.overlapPx ?? 0))) / rows;
+    const image = await pdf.embedPng(band.png);
+    await tagSrgb(pdf, lib, image, srgb);
     // PDF y grows upwards: a band's bottom edge is the page height less its top and its height.
-    page.drawImage(await pdf.embedPng(band.png), {
-      x: 0,
-      y: height - top - drawn,
-      width,
-      height: drawn,
-    });
+    page.drawImage(image, { x: 0, y: height - top - share, width, height: share });
     top += share;
   }
-  return page;
+  return { page, layers: [] };
 }
 
-/** One page per print area, each `widthMm × heightMm` with its raster over it and the cut line on top. */
-export async function buildPrintPdf(pages: PrintPage[]): Promise<Uint8Array> {
+/**
+ * The design file (PDF/X-4, ISO 15930-7, `PRINT_READY`): one page per print area, each its artwork
+ * at true size over the area's box (sRGB, converted by the RIP to the OutputIntent), with the
+ * product's and the area's outlines on a layer that is off, so never printed (docs 12 §3).
+ */
+export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
+  const { pages, profiles } = job;
   if (pages.length === 0) throw new Error("A print PDF needs at least one page");
-  const { PDFDocument, PDFName, PDFNumber, PDFOperator, PDFOperatorNames, PDFDict } =
-    await import("pdf-lib");
+  const lib = await import("pdf-lib");
+  const { PDFDocument, PDFHexString, PDFName, PDFNumber, PDFOperator, PDFOperatorNames } = lib;
 
   const pdf = await PDFDocument.create();
+  makePdfx(pdf, lib, job, profiles.output);
   const { context } = pdf;
-  const cutColorSpace = context.register(
-    context.obj([
-      "Separation",
-      CUT_COLOR_NAME,
-      "DeviceCMYK",
-      { FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: [0, 1, 0, 0], N: 1 },
-    ]),
-  );
-  const cutGraphicsState = context.register(
-    context.obj({ Type: "ExtGState", OP: true, op: true, OPM: 1 }),
-  );
+  const srgb = srgbColorSpace(pdf, lib, profiles.rgb);
+  // The guides' layer is listed but off in the default configuration: viewers can show it, and a
+  // PDF/X RIP (which prints the default configuration) leaves it out. The artwork's layers are on.
+  const hasGuides = pages.some((page) => page.guides.length > 0);
+  const guidesLayer = hasGuides
+    ? context.register(context.obj({ Type: "OCG", Name: PDFHexString.fromText(GUIDES_LAYER_NAME) }))
+    : null;
+  const artLayers: PDFRef[] = [];
+
   const num = (value: number) =>
     PDFNumber.of(Math.round(value * COORDINATE_SCALE) / COORDINATE_SCALE);
   const op = PDFOperator.of;
@@ -120,50 +180,62 @@ export async function buildPrintPdf(pages: PrintPage[]): Promise<Uint8Array> {
     c: names.AppendBezierCurve,
     h: names.ClosePath,
   };
+  const pathOps = (path: PathCmd[], heightMm: number) =>
+    pathToPdf(path, heightMm).map(({ op: name, args }) => op(pathOperators[name], args.map(num)));
 
-  for (const { widthMm, heightMm, bands, cutPath } of pages) {
-    if (bands.length === 0) throw new Error("A print page needs its raster");
-    const page = await addBandedPage(pdf, bands, widthMm, heightMm);
+  for (const printPage of pages) {
+    const { bands, vector, heightMm, guides } = printPage;
+    if (bands.length === 0 && !vector) throw new Error("A print page needs its raster");
+    const { page, layers } = await addPrintPage(pdf, lib, srgb, printPage);
+    artLayers.push(...layers);
 
-    // `/Resources /ColorSpace` and `/ExtGState` are not dictionaries pdf-lib creates on demand.
-    const { Resources: resources } = page.node.normalizedEntries();
-    const resourceDict = (key: string) => {
-      const existing = resources.lookupMaybe(PDFName.of(key), PDFDict);
-      if (existing) return existing;
-      const created = context.obj({});
-      resources.set(PDFName.of(key), created);
-      return created;
-    };
-    resourceDict("ColorSpace").set(PDFName.of(CUT_COLOR_NAME), cutColorSpace);
-    resourceDict("ExtGState").set(PDFName.of(CUT_GRAPHICS_STATE), cutGraphicsState);
-
-    page.pushOperators(
-      op(names.PushGraphicsState),
-      op(names.SetGraphicsStateParams, [PDFName.of(CUT_GRAPHICS_STATE)]),
-      op(names.StrokingColorspace, [PDFName.of(CUT_COLOR_NAME)]),
-      op(names.StrokingColorN, [num(1)]),
-      op(names.SetLineWidth, [num(CUT_LINE_PT)]),
-      ...pathToPdf(cutPath, heightMm).map(({ op: name, args }) =>
-        op(pathOperators[name], args.map(num)),
-      ),
-      op(names.StrokePath),
-      op(names.PopGraphicsState),
+    if (guidesLayer && guides.length > 0) {
+      // `/Resources /Properties` is not created on demand by pdf-lib.
+      resourceDict(pdf, lib, page, "Properties").set(PDFName.of(GUIDES_TAG), guidesLayer);
+      page.pushOperators(
+        op(names.BeginMarkedContentSequence, [PDFName.of("OC"), PDFName.of(GUIDES_TAG)]),
+        op(names.PushGraphicsState),
+        op(names.SetLineWidth, [num(GUIDE_LINE_PT)]),
+        ...guides.flatMap(({ kind, path }) => [
+          op(names.StrokingColorCmyk, GUIDE_CMYK[kind].map(num)),
+          op(names.SetLineDashPattern, [context.obj(GUIDE_DASH[kind]), num(0)]),
+          ...pathOps(path, heightMm),
+          op(names.StrokePath),
+        ]),
+        op(names.PopGraphicsState),
+        op(names.EndMarkedContent),
+      );
+    }
+  }
+  const layers = [...artLayers, ...(guidesLayer ? [guidesLayer] : [])];
+  if (layers.length > 0) {
+    pdf.catalog.set(
+      PDFName.of("OCProperties"),
+      context.obj({
+        OCGs: layers,
+        D: {
+          Name: PDFHexString.fromText("Mặc định"),
+          Order: layers,
+          ...(guidesLayer ? { OFF: [guidesLayer] } : {}),
+        },
+      }),
     );
   }
-  return pdf.save(SAVE_OPTIONS);
+  return asPdf16(await pdf.save(SAVE_OPTIONS));
 }
 
 /**
- * A single page `widthMm × heightMm` (A4 by default) with `png` over all of it: the technical-spec
- * sheet, rasterised by the caller at the page's aspect ratio.
+ * A sheet of `pngs`, one page each, `widthMm × heightMm` (A4 portrait by default), every picture over
+ * its whole page: the design brief, rasterised by the caller at the page's aspect ratio.
  */
 export async function buildSheetPdf(
-  png: Uint8Array,
+  pngs: Uint8Array | Uint8Array[],
   widthMm = A4_WIDTH_MM,
   heightMm = A4_HEIGHT_MM,
 ): Promise<Uint8Array> {
   const { PDFDocument } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
-  await addPngPage(pdf, png, widthMm, heightMm);
+  for (const png of Array.isArray(pngs) ? pngs : [pngs])
+    await addPngPage(pdf, png, widthMm, heightMm);
   return pdf.save(SAVE_OPTIONS);
 }

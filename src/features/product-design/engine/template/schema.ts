@@ -7,6 +7,12 @@ import { cupSector, isCylindricalCup } from "../surfaces/cup";
  * All lengths are millimetres.
  */
 
+/** BE `PrintColor`: what a design on a template may print in (kltn-docs 01 §4.10, 2026-12-02). */
+export const PRINT_COLORS = ["FULL_COLOR", "BLACK_ONLY"] as const;
+export type PrintColor = (typeof PRINT_COLORS)[number];
+/** The one colour a black-only design may set (BE `PrintColor.BLACK`): no white, the unprinted part is the product's. */
+export const BLACK_INK = "#000000";
+
 export const printAreaCodeSchema = z.enum(["BODY", "FRONT", "BACK", "LEFT", "RIGHT"]);
 
 const lengthMm = z.number().positive();
@@ -18,10 +24,10 @@ export const cupModelSchema = z.object({
   bottomDiameterMm: lengthMm,
   heightMm: lengthMm,
   rimMm: offsetMm,
-  seamMm: offsetMm,
   bandTopOffsetMm: offsetMm,
   bandBottomOffsetMm: offsetMm,
-  material: z.enum(["paper-white", "kraft", "pet-clear"]),
+  // kltn-docs 01 §4.10: paper, kraft, PET and PP (PP added 2026-12-02), read from the `.glb`'s `stock:<code>`
+  material: z.enum(["paper-white", "kraft", "pet-clear", "pp"]),
 });
 
 export const bagModelSchema = z.object({
@@ -29,8 +35,11 @@ export const bagModelSchema = z.object({
   widthMm: lengthMm,
   gussetMm: lengthMm,
   heightMm: lengthMm,
+  // kltn-docs 01 §4.10 (2026-12-03): the top fold and the band along the base are measured on the `.glb`, like a cup's
+  // bands; a template saved before then has no bottom margin (0). A handle is only a shape in the file, not a figure:
+  // an old template's `handle` is dropped by the parse.
   topFoldMm: offsetMm,
-  handle: z.enum(["twisted", "flat", "none"]),
+  bottomMarginMm: offsetMm.default(0),
   material: z.enum(["kraft-brown", "kraft-white"]),
 });
 
@@ -47,7 +56,10 @@ export const productModelSchema = z.discriminatedUnion("kind", [
   gltfModelSchema,
 ]);
 
-/** `shape_json`: a cup's sector keeps a prepress copy of the trim values derived in §4.3. */
+/**
+ * `shape_json`: a cup's sector keeps a copy of the band derived in §4.3. No glue flap, safe margin or
+ * bleed: the template says where the artwork sits, the producer adds the rest (BE contract 2026-12-01).
+ */
 const printAreaShapeSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("rect") }),
   z.object({
@@ -55,7 +67,6 @@ const printAreaShapeSchema = z.discriminatedUnion("type", [
     innerRadiusMm: lengthMm,
     outerRadiusMm: lengthMm,
     sweepRad: z.number().positive(),
-    seamMm: offsetMm,
   }),
 ]);
 
@@ -67,8 +78,6 @@ export const printAreaSchema = z.object({
   yMm: z.number(),
   widthMm: lengthMm,
   heightMm: lengthMm,
-  safeMarginMm: offsetMm,
-  bleedMm: offsetMm,
   shape: printAreaShapeSchema,
   uvMapping: z.object({ meshPart: z.string().min(1) }),
 });
@@ -86,8 +95,7 @@ function shapeMatchesCup(shape: PrintArea["shape"], model: CupModel): boolean {
   return (
     near(shape.innerRadiusMm, sector.trimInnerMm, SECTOR_RADIUS_TOLERANCE_MM) &&
     near(shape.outerRadiusMm, sector.trimOuterMm, SECTOR_RADIUS_TOLERANCE_MM) &&
-    near(shape.sweepRad, sector.sweepRad, SECTOR_SWEEP_TOLERANCE_RAD) &&
-    near(shape.seamMm, model.seamMm, SECTOR_RADIUS_TOLERANCE_MM)
+    near(shape.sweepRad, sector.sweepRad, SECTOR_SWEEP_TOLERANCE_RAD)
   );
 }
 
@@ -99,10 +107,13 @@ export const customizationTemplateSchema = z
     /** The template hangs off the variant (BE decision D5). */
     sku: z.string().min(1),
     minDpi: z.number().positive(),
-    colorMode: z.enum(["RGB", "CMYK"]),
+    /**
+     * kltn-docs 01 §4.10 (2026-12-02): In màu / Chỉ in đen, in place of the colour mode and count. Black only binds the
+     * colours a design sets (text, outline, strokes, background); an uploaded image is never recoloured.
+     */
+    printColor: z.enum(PRINT_COLORS),
     allowedFileFormats: z.array(z.string().min(1)),
     maxFileSizeMb: z.number().positive(),
-    maxColors: z.number().int().positive().nullable(),
     /** `null` = every font in the FE registry. */
     allowedFontCodes: z.array(z.string().min(1)).nullable(),
     model: productModelSchema,

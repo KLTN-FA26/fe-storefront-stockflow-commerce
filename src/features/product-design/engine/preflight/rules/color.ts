@@ -1,9 +1,10 @@
 import type { Background, DesignElement, Hex } from "../../document/schema";
-import type { CustomizationTemplate } from "../../template/schema";
+import { BLACK_INK, type CustomizationTemplate } from "../../template/schema";
 import type { PreflightIssue, SurfaceScope } from "../types";
 
-// WHITE_ON_KRAFT and TOO_MANY_COLORS: docs 12 §3 (print colour count and limits), no numbered BR.
-// CMYK_CONVERSION: BR-07 (docs 12 §6, screen colours can differ from the printed result).
+// WHITE_ON_KRAFT: docs 12 §3, no numbered BR. COLOR_NOT_ALLOWED / IMAGE_NOT_BLACK: docs 01 §4.10, 12 §4.3, BR-05
+// (print colour In màu / Chỉ in đen, 2026-12-02 - in place of the colour count and the colour mode notes).
+// The notice itself is sourced from `.claude/rules/mode-b-storefront.md` (Module 12).
 
 /** WCAG relative luminance above which a colour counts as white on kraft paper. */
 const NEAR_WHITE_LUMINANCE = 0.92;
@@ -51,25 +52,55 @@ function backgroundColors(background: Background): Hex[] {
   }
 }
 
-/** `WHITE_ON_KRAFT` for the text or strokes of one element. */
+const blackOnly = (template: CustomizationTemplate) => template.printColor === "BLACK_ONLY";
+const isBlack = (hex: Hex) => hex.toUpperCase() === BLACK_INK;
+
+/**
+ * The colours one element sets, against its stock and its template:
+ *  - `WHITE_ON_KRAFT` (note) for white text or strokes on kraft;
+ *  - `COLOR_NOT_ALLOWED` (fail) on a black-only template for text, an outline or a stroke that is not black — the
+ *    server refuses it too (BE `LayoutPreflight`, kltn-docs 12 BR-05, 2026-12-02);
+ *  - `IMAGE_NOT_BLACK` (note, never blocks) on a black-only template for an image with tones other than black and
+ *    white: it is not recoloured, the Production Coordinator judges it at review (kltn-docs 12 §4.4).
+ */
 export function elementColorIssues(scope: SurfaceScope, el: DesignElement): PreflightIssue[] {
-  if (!isKraft(scope.input.template) || !elementColors(el).some(isNearWhite)) return [];
-  return [
-    {
+  const { template, assets } = scope.input;
+  const issues: PreflightIssue[] = [];
+  if (isKraft(template) && elementColors(el).some(isNearWhite)) {
+    issues.push({
       ruleId: "WHITE_ON_KRAFT",
-      level: "warning",
+      level: "note",
       message: "Giấy kraft không in được màu trắng.",
       surfaceCode: scope.code,
       elementId: el.id,
-    },
-  ];
+    });
+  }
+  if (!blackOnly(template)) return issues;
+  if (!elementColors(el).every(isBlack)) {
+    issues.push({
+      ruleId: "COLOR_NOT_ALLOWED",
+      level: "fail",
+      message: "Ly này chỉ in màu đen: đổi màu chữ, viền chữ, nét vẽ sang màu đen.",
+      surfaceCode: scope.code,
+      elementId: el.id,
+    });
+  }
+  if (el.type === "image" && assets[el.assetId]?.inkTones !== "black-white") {
+    issues.push({
+      ruleId: "IMAGE_NOT_BLACK",
+      level: "note",
+      message:
+        "Ly này chỉ in màu đen: ảnh có màu khác đen, trắng. Điều phối sản xuất sẽ kiểm ảnh có in được bằng một màu đen không.",
+      surfaceCode: scope.code,
+      elementId: el.id,
+    });
+  }
+  return issues;
 }
 
 /**
- * Surface-wide colour rules: `WHITE_ON_KRAFT` for the background, and `TOO_MANY_COLORS` when the
- * surface prints more distinct solid colours than `maxColors`, or any image while a limit is set
- * (a photo is not a handful of solid colours). Each print area is printed on its own, so colours
- * are counted per surface.
+ * Surface-wide colour rules: `WHITE_ON_KRAFT` for the background, and on a black-only template `COLOR_NOT_ALLOWED`
+ * for a background that is not black - any pattern included, as it has two colours (kltn-docs 12 BR-05, 2026-12-02).
  */
 export function surfaceColorIssues(scope: SurfaceScope): PreflightIssue[] {
   const { template } = scope.input;
@@ -79,41 +110,20 @@ export function surfaceColorIssues(scope: SurfaceScope): PreflightIssue[] {
   if (isKraft(template) && backgroundColors(background).some(isNearWhite)) {
     issues.push({
       ruleId: "WHITE_ON_KRAFT",
-      level: "warning",
+      level: "note",
       message: "Giấy kraft không in được màu trắng.",
       surfaceCode: scope.code,
     });
   }
-
-  const { maxColors } = template;
-  if (maxColors !== null) {
-    const colors = new Set(
-      [...backgroundColors(background), ...scope.elements.flatMap(elementColors)].map((c) =>
-        c.toUpperCase(),
-      ),
-    );
-    const hasImage = scope.elements.some((el) => el.type === "image");
-    if (colors.size > maxColors || hasImage) {
-      issues.push({
-        ruleId: "TOO_MANY_COLORS",
-        level: "warning",
-        message: `Thiết kế dùng nhiều màu hơn mức cho phép (${maxColors}).`,
-        surfaceCode: scope.code,
-      });
-    }
+  const blackBackground =
+    background.kind === "none" || (background.kind === "color" && isBlack(background.color));
+  if (blackOnly(template) && !blackBackground) {
+    issues.push({
+      ruleId: "COLOR_NOT_ALLOWED",
+      level: "fail",
+      message: "Ly này chỉ in màu đen: nền chỉ được là màu đen hoặc để trống, không dùng hoa văn.",
+      surfaceCode: scope.code,
+    });
   }
-
   return issues;
-}
-
-/** `CMYK_CONVERSION`: one document-level info issue for a CMYK template. */
-export function colorModeIssues(template: CustomizationTemplate): PreflightIssue[] {
-  if (template.colorMode !== "CMYK") return [];
-  return [
-    {
-      ruleId: "CMYK_CONVERSION",
-      level: "info",
-      message: "Màu sẽ được chuyển sang CMYK khi in, có thể nhạt hơn trên màn hình.",
-    },
-  ];
 }

@@ -1,6 +1,9 @@
 /**
- * Mock routes for the BE orders a customer reaches: POST /orders (checkout), GET /orders/payment-terms, /orders/me,
- * /orders/me/{orderId} and /orders/{orderId}/cancellation. Responses use the real ApiResponse
+ * Mock routes for the BE orders a customer reaches: /orders/me,
+ * /orders/me/{orderId} and /orders/{orderId}/cancellation, and the customer's
+ * contract installments (GET /installments/me, /installments/me/orders/{orderId},
+ * /installments/me/{installmentId}/transfer-instructions), and the customer's returns
+ * (/orders/{orderId}/returns, /returns/me…, mock-fixtures/returns). Responses use the real ApiResponse
  * envelope; the mock adapter rejects error statuses so the client interceptor turns them into
  * ApiError. `GET /orders` (the back-office list) is not mocked here.
  */
@@ -8,14 +11,24 @@
 import type { AxiosRequestConfig } from "axios";
 
 import { registerMockRoute } from "./mock-adapter";
+import { registerDocumentMockRoutes } from "./mock-documents";
+import { downloadableMockLink } from "./mock-file-link";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
 import {
   createMockOrderBook,
   seedMockOrders,
+  seededMockOrderId,
+  seededMockOrderIndex,
   type MockOrderBook,
   type MockOrderDeps,
   type MockResult,
 } from "./mock-fixtures/orders";
+import {
+  createMockReturnBook,
+  seedMockReturns,
+  type MockReturnBook,
+} from "./mock-fixtures/returns";
+import { onMockChatEvent, type MockChatEvent } from "./mock-fixtures/wf02";
 
 const respond = (result: MockResult) => ({ status: result.status, data: result.data, headers: {} });
 
@@ -43,6 +56,23 @@ const safeParse = (text: string): unknown => {
   }
 };
 
+let unsubscribe: (() => void) | undefined;
+
+/** A supplementary quote accepted on the quote mock amends its order here (BE SupplementApplication). */
+function amendOnSupplement(book: MockOrderBook) {
+  return (event: MockChatEvent) => {
+    if (event.type !== "SUPPLEMENT_APPLIED") return;
+    book.applySupplement(event.orderId, {
+      supplementQuoteId: event.supplementQuoteId,
+      supplementNumber: event.quoteNumber,
+      appliedAt: event.appliedAt,
+      totalBefore: event.totalBefore,
+      totalAfter: event.totalAfter,
+      contractRevision: event.contractRevision,
+    });
+  };
+}
+
 export function registerOrderMockRoutes(
   deps: MockOrderDeps = {},
   book: MockOrderBook = createMockOrderBook(
@@ -51,13 +81,96 @@ export function registerOrderMockRoutes(
     deps,
   ),
 ): void {
-  registerMockRoute("POST", "/orders", (config) => respond(book.place(bodyOf(config) ?? {})));
-  registerMockRoute("GET", "/orders/payment-terms", () => respond(book.paymentTerms()));
+  unsubscribe?.();
+  unsubscribe = onMockChatEvent(amendOnSupplement(book));
+  registerMockRoute("GET", "/orders/credit-position/me", () => respond(book.creditPosition()));
   registerMockRoute("GET", "/orders/me", (config) => respond(book.page(queryParams(config))));
   registerMockRoute("GET", "/orders/me/:orderId", (config) =>
     respond(book.get(pathParams(config).orderId ?? "")),
   );
+  registerMockRoute("GET", "/einvoices/me", (config) =>
+    respond(book.myEInvoices(queryParams(config))),
+  );
+  registerMockRoute("GET", "/einvoices/me/:id", (config) =>
+    respond(book.myEInvoice(pathParams(config).id ?? "")),
+  );
+  registerMockRoute("GET", "/einvoices/me/:id/error-notices", (config) =>
+    respond(book.myEInvoiceErrorNotices(pathParams(config).id ?? "")),
+  );
+  registerMockRoute("GET", "/einvoices/me/:id/files/:kind", (config) =>
+    respond(
+      downloadableMockLink(
+        book.myEInvoiceFile(pathParams(config).id ?? "", pathParams(config).kind ?? "PDF"),
+      ),
+    ),
+  );
+  registerMockRoute("GET", "/refunds/me/orders/:orderId", (config) =>
+    respond(book.myOrderRefund(pathParams(config).orderId ?? "")),
+  );
+  registerMockRoute("GET", "/installments/me", (config) =>
+    respond(book.myInstallments(queryParams(config))),
+  );
+  registerMockRoute("GET", "/installments/me/orders/:orderId", (config) =>
+    respond(book.orderInstallments(pathParams(config).orderId ?? "")),
+  );
+  registerMockRoute("GET", "/installments/me/:installmentId/transfer-instructions", (config) =>
+    respond(book.installmentTransfer(pathParams(config).installmentId ?? "")),
+  );
+  // Before `/installments/me/:installmentId`: the first registered pattern that matches wins.
+  registerDocumentMockRoutes();
+  registerMockRoute("GET", "/installments/me/:installmentId", (config) =>
+    respond(book.installment(pathParams(config).installmentId ?? "")),
+  );
   registerMockRoute("POST", "/orders/:orderId/cancellation", (config) =>
     respond(book.cancel(pathParams(config).orderId ?? "", bodyOf(config))),
+  );
+  registerReturnMockRoutes(defaultReturnBook(book));
+}
+
+function defaultReturnBook(book: MockOrderBook): MockReturnBook {
+  const orderOf = (orderId: string) => book.ownOrder(orderId);
+  const returns = createMockReturnBook(
+    book.customerId,
+    orderOf,
+    seedMockReturns(book.customerId, orderOf, {
+      awaiting: seededMockOrderId(seededMockOrderIndex("DELIVERED")),
+      resolved: seededMockOrderId(seededMockOrderIndex("RETURNED")),
+    }),
+  );
+  // The order detail's shipments say what a return may still claim, net of these returns.
+  book.attachReturnClaims(returns.claimsOf);
+  return returns;
+}
+
+export function registerReturnMockRoutes(returns: MockReturnBook): void {
+  registerMockRoute("POST", "/orders/:orderId/returns", (config) =>
+    respond(returns.open(pathParams(config).orderId ?? "", bodyOf(config))),
+  );
+  registerMockRoute("GET", "/returns/me", (config) => respond(returns.mine(queryParams(config))));
+  registerMockRoute("GET", "/returns/me/:returnId", (config) =>
+    respond(returns.one(pathParams(config).returnId ?? "")),
+  );
+  registerMockRoute("POST", "/returns/:returnId/evidence/uploads", (config) =>
+    respond(returns.beginUpload(pathParams(config).returnId ?? "", bodyOf(config))),
+  );
+  registerMockRoute("PUT", "/__mock-storage/:uploadId", (config) =>
+    respond(returns.receiveUpload(pathParams(config).uploadId ?? "")),
+  );
+  // One path, two bodies as on the BE: multipart `file`, or JSON `{uploadId}` of a signed upload.
+  registerMockRoute("POST", "/returns/:returnId/evidence", (config) => {
+    const returnId = pathParams(config).returnId ?? "";
+    if (!(config.data instanceof FormData))
+      return respond(returns.attachUpload(returnId, bodyOf(config)));
+    const file = config.data.get("file");
+    const name = file instanceof File ? file.name : undefined;
+    return respond(returns.addEvidence(returnId, name));
+  });
+  registerMockRoute("GET", "/returns/:returnId/evidence/:evidenceId/download-url", (config) =>
+    respond(
+      returns.evidenceLink(pathParams(config).returnId ?? "", pathParams(config).evidenceId ?? ""),
+    ),
+  );
+  registerMockRoute("POST", "/returns/:returnId/cancellation", (config) =>
+    respond(returns.cancel(pathParams(config).returnId ?? "")),
   );
 }

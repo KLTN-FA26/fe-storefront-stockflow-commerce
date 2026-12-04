@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { formatMoney } from "@/lib/format/money";
+
 import { describeError } from "../errors";
 import {
   cancelOrderInputSchema,
@@ -31,6 +33,12 @@ describe("order list schema follows BE CustomerOrderCardResponse / PageResponse"
     const page = orderPageDtoSchema.parse(bePage());
     expect(page.items).toHaveLength(1);
     expect(page).toMatchObject({ page: 0, totalElements: 1, hasNext: false });
+  });
+
+  it("reads currency as BE's plain string: a code this FE does not list still parses", () => {
+    expect(orderCardDtoSchema.parse({ ...beCard, currency: "EUR" }).currency).toBe("EUR");
+    expect(orderDtoSchema.safeParse({ ...beOrder, currency: "EUR" }).success).toBe(true);
+    expect(formatMoney(1000, "XYZ")).toContain("XYZ");
   });
 
   it("accepts a card whose deliveryState is absent (NON_NULL)", () => {
@@ -89,6 +97,50 @@ describe("order detail schema follows BE CustomerOrderDetailResponse", () => {
     ]);
   });
 
+  it("reads the shipments' lines with their returnable units and names (WF-05 TH-1)", () => {
+    const S1 = "5e000000-0000-4000-8000-000000000001";
+    const parsed = orderDtoSchema.parse({
+      ...beOrder,
+      lines: beOrder.lines.map((line) => ({
+        ...line,
+        productName: "Cốc sứ",
+        variantName: "11 oz",
+      })),
+      shipments: [
+        {
+          shipmentId: S1,
+          shipmentCode: "SO-20261002-000436-S1",
+          status: "DELIVERED",
+          packageCount: 1,
+          outcomeAt: "2026-11-02T03:00:00Z",
+          lines: [
+            {
+              orderLineId: beOrder.lines[0]!.lineId,
+              sku: beOrder.lines[0]!.sku,
+              quantity: 2,
+              returnableQuantity: 1,
+              productName: "Cốc sứ",
+              variantName: "11 oz",
+            },
+          ],
+        },
+        // The shipment the BE makes up for an order that left as a whole: no id, no code, no names.
+        {
+          status: "DELIVERED",
+          packageCount: 0,
+          lines: [{ orderLineId: beOrder.lines[0]!.lineId, quantity: 2, returnableQuantity: 0 }],
+        },
+      ],
+    });
+    expect(parsed.lines[0]).toMatchObject({ productName: "Cốc sứ", variantName: "11 oz" });
+    expect(parsed.shipments?.[0]?.lines?.[0]).toMatchObject({
+      returnableQuantity: 1,
+      productName: "Cốc sứ",
+    });
+    expect(parsed.shipments?.[1]?.shipmentId).toBeUndefined();
+    expect(parsed.shipments?.[1]?.lines?.[0]?.productName).toBeUndefined();
+  });
+
   it("accepts a shipping address without line2/postalCode", () => {
     const shippingAddress = {
       recipientName: "Nguyễn Hoài Nam",
@@ -134,29 +186,20 @@ describe("order detail schema follows BE CustomerOrderDetailResponse", () => {
   });
 });
 
-describe("order detail schema reads payment, production and timeline enums tolerantly", () => {
-  it("parses what is reported for a deposit order with a printed line", () => {
+describe("order detail schema reads production, hold and timeline enums tolerantly", () => {
+  it("parses what is reported for a held order with a printed line", () => {
     const parsed = orderDtoSchema.parse({
       ...beOrder,
-      paymentTerm: "DEPOSIT",
-      payment: { status: "PARTIALLY_PAID", paidAmount: 100000, depositRequired: 150000 },
       holdReasonPublic: "AWAITING_CREDIT_APPROVAL",
     });
-    expect(parsed.paymentTerm).toBe("DEPOSIT");
-    expect(parsed.payment).toEqual({
-      status: "PARTIALLY_PAID",
-      paidAmount: 100000,
-      depositRequired: 150000,
-    });
     expect(parsed.holdReasonPublic).toBe("AWAITING_CREDIT_APPROVAL");
+    expect(parsed.lines[1]?.production?.state).toBe("IN_PROGRESS");
   });
 
   it("turns values newer than the FE into UNKNOWN instead of failing the order", () => {
     const parsed = orderDtoSchema.parse({
       ...beOrder,
-      paymentTerm: "BARTER",
       holdReasonPublic: "SOMETHING_NEW",
-      payment: { status: "REFUNDED" },
       lines: [
         {
           ...beOrder.lines[1],
@@ -172,24 +215,22 @@ describe("order detail schema reads payment, production and timeline enums toler
         },
       ],
     });
-    expect(parsed.paymentTerm).toBe("UNKNOWN");
     expect(parsed.holdReasonPublic).toBe("UNKNOWN");
-    expect(parsed.payment?.status).toBe("UNKNOWN");
     expect(parsed.lines[0]?.production?.state).toBe("UNKNOWN");
     expect(parsed.timeline?.[0]?.reasonCode).toBe("UNKNOWN");
   });
 
-  it("omits what the BE omits (NON_NULL): no payment, no term, no hold reason", () => {
-    const { payment: _payment, paymentTerm: _term, ...order } = beOrder;
-    const parsed = orderDtoSchema.parse(order);
-    expect(parsed.payment).toBeUndefined();
-    expect(parsed.paymentTerm).toBeUndefined();
+  it("ignores the payment fields an older BE sent: payment lives on the installments (4B-10)", () => {
+    const parsed = orderDtoSchema.parse({
+      ...beOrder,
+      paymentTerm: "DEPOSIT",
+      payment: { status: "PARTIALLY_PAID", paidAmount: 100000 },
+    });
+    expect(parsed).not.toHaveProperty("payment");
+    expect(parsed).not.toHaveProperty("paymentTerm");
   });
 
-  it("still rejects a payment without a status or a line whose production is not an object", () => {
-    expect(orderDtoSchema.safeParse({ ...beOrder, payment: { paidAmount: 1 } }).success).toBe(
-      false,
-    );
+  it("still rejects a line whose production is not an object", () => {
     expect(
       orderDtoSchema.safeParse({
         ...beOrder,
@@ -265,5 +306,15 @@ describe("order ids the dev BE really sends (no RFC version/variant bits)", () =
     expect(cancellationResultDtoSchema.shape.requestId.safeParse(id).success).toBe(true);
     expect(isValidOrderId(id)).toBe(true);
     expect(isValidOrderId("not-an-order")).toBe(false);
+  });
+});
+
+describe("order detail: allowedActions (SCRUM-190)", () => {
+  it("reads a damaged allowedActions flag as false instead of failing the order", () => {
+    const parsed = orderDtoSchema.parse({ ...beOrder, allowedActions: { cancel: "yes" } });
+    expect(parsed.allowedActions).toEqual({
+      cancel: false,
+      requestCancellation: false,
+    });
   });
 });

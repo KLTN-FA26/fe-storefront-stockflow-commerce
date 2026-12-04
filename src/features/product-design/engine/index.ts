@@ -6,7 +6,9 @@
 
 // Template and print surfaces
 export {
+  BLACK_INK,
   customizationTemplateSchema,
+  PRINT_COLORS,
   printAreaCodeSchema,
   type BagModel,
   type CupModel,
@@ -14,9 +16,13 @@ export {
   type MaterialKind,
   type PrintArea,
   type PrintAreaCode,
+  type PrintColor,
   type ProductModel,
 } from "./template/schema";
+export { inkTonesOf, inkTonesOfPixels, type InkTones } from "./render/ink-tones";
 export {
+  areaFramed,
+  areaFramedSet,
   createSurfaces,
   cupSector,
   isCylindricalCup,
@@ -25,7 +31,6 @@ export {
   type Guide,
   type PrintSurface,
   type SurfacePoint,
-  type SurfaceRegion,
   type SurfaceSet,
 } from "./surfaces";
 
@@ -61,6 +66,7 @@ export {
   updateElement,
 } from "./document/commands";
 export { DocumentHistory } from "./document/history";
+export { retargetDocument } from "./document/retarget";
 export { PRINT_SWATCHES } from "./document/palette";
 
 // Geometry
@@ -84,10 +90,18 @@ export {
   elementOutline,
   hitTest,
   isWrapped,
-  wrapStripMatrix,
+  wrapColumnMatrix,
   type ElementSizer,
   type Flip,
 } from "./geometry/element";
+export {
+  polarWarp,
+  warpBounds,
+  warpStretch,
+  warpToFlat,
+  warpToLocal,
+  type PolarWarp,
+} from "./geometry/polar-warp";
 export { alongEdges, boundsOf, pointInPolygon } from "./geometry/polygon";
 export { simplifyRdp } from "./geometry/simplify";
 export type { PathCmd, PointMm, RectMm } from "./geometry/types";
@@ -103,10 +117,16 @@ export {
   type TextMeasurer,
 } from "./render/fonts";
 export { layoutText, type TextLayout, type TextLine } from "./render/text-layout";
-export type { ComposeTarget, DrawOp, Strip, WarpableOp } from "./render/ops";
+export type { ComposeTarget, DrawOp } from "./render/ops";
 export { compose, KRAFT_INK_TINT, type ComposeInput } from "./render/compose";
-export { WARP_STRIP_COUNT, warpStrips } from "./render/warp";
-export { execute, type ChromeColors, type Ctx2D, type RenderEnv } from "./render/execute";
+export { arcGlyphs, type ArcGlyph } from "./render/arc-text";
+export {
+  execute,
+  type AroundOp,
+  type ChromeColors,
+  type Ctx2D,
+  type RenderEnv,
+} from "./render/execute";
 export { drawPattern } from "./render/patterns";
 export { strokePolygon } from "./render/brush";
 export {
@@ -121,7 +141,12 @@ export {
 export { renderSurface, surfacePx } from "./render/render-surface";
 
 // Uploaded images and SVG logos
-export { readImageDimensions, type ImageHeader, type ImageHeaderType } from "./assets/image-header";
+export {
+  MAX_IMAGE_PIXELS,
+  readImageDimensions,
+  type ImageHeader,
+  type ImageHeaderType,
+} from "./assets/image-header";
 export {
   prepareSvg,
   rasterizeSvg,
@@ -133,12 +158,8 @@ export {
 // Preflight
 export { runPreflight } from "./preflight/run";
 export { isKraft, isNearWhite, relativeLuminance } from "./preflight/rules/color";
-export {
-  dpiTier,
-  placedDpi,
-  printDpi,
-  PRINT_DPI_FLOOR,
-} from "./preflight/rules/resolution";
+export { VARIANT_OK } from "./preflight/rules/variant";
+export { dpiTier, placedDpi, printDpi, PRINT_DPI_FLOOR } from "./preflight/rules/resolution";
 export type {
   PreflightAsset,
   PreflightInput,
@@ -146,19 +167,45 @@ export type {
   PreflightLevel,
   PreflightReport,
   PreflightRuleId,
+  PreflightVariant,
 } from "./preflight/types";
 
 // Export
 export { canonicalJson, documentChecksum, sha256Hex } from "./export/checksum";
 export { buildSpecSummary, specText, type SpecSummary } from "./export/summary";
-export { buildPrintPdf, buildSheetPdf, type PrintBand, type PrintPage } from "./export/print-pdf";
-export { MAX_BAND_PIXELS, printBands, type BandRows } from "./export/print-bands";
 export {
   A4_HEIGHT_MM,
   A4_WIDTH_MM,
-  drawSpecSheet,
-  type SpecSheetOptions,
-} from "./export/spec-sheet";
+  buildPrintPdf,
+  buildSheetPdf,
+  GUIDES_LAYER_NAME,
+  type PrintBand,
+  type PrintGuide,
+  type PrintGuideKind,
+  type PrintJob,
+  type PrintPage,
+} from "./export/print-pdf";
+export { ISO_COATED_V2, type OutputCondition, type PrintProfiles } from "./export/pdfx";
+export { pathBounds } from "./export/pdf-path";
+export {
+  createPdfCanvas,
+  type GlyphCmd,
+  type GlyphOutliner,
+  type TextOutline,
+  type VectorArt,
+} from "./export/pdf-canvas";
+export type { VectorPage } from "./export/vector-page";
+export { elementLayerName, printLayerNames } from "./export/print-layers";
+export { MAX_BAND_PIXELS, printBands, type BandRows } from "./export/print-bands";
+export {
+  buildDesignBrief,
+  type BriefArea,
+  type BriefElement,
+  type DesignBrief,
+} from "./export/brief/model";
+export { BRIEF_PAGE_MM, briefPages, type BriefPage } from "./export/brief/layout";
+export { drawBriefPage, type BriefImages } from "./export/brief/draw";
+export type { BriefCtx, BriefStyle } from "./export/brief/pen";
 
 // Editor
 export { snapPlacement, surfaceSnapTargets, type SnapResult, type SnapTarget } from "./editor/snap";
@@ -177,7 +224,18 @@ export {
   type ShortcutKeyEvent,
 } from "./editor/shortcuts";
 
-// Live 3D preview (three.js enters the barrel only through here)
+// The .glb link of a print configuration (spec 2026-11-13 §3)
+export { model3dRefSchema, type Model3dRef } from "./model3d/schema";
+export {
+  buildGlbScene,
+  disposeGlbScene,
+  disposeGlbTree,
+  loadGlb,
+  Model3dError,
+  type Model3dErrorCode,
+  type Model3dLoadReason,
+} from "./model3d";
+
+// Live 3D preview (the viewer's three.js; the .glb loader above is imported on demand)
 export { ProductViewer, type ViewerOptions } from "./viewer3d/product-viewer";
-export { printUnderlay } from "./viewer3d/materials";
 export { isWebGLAvailable } from "./viewer3d/webgl";

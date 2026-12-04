@@ -1,0 +1,141 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect, useEffectEvent, useRef } from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+
+import { projectQuoteFieldErrorsOf } from "../quote-request-errors";
+import { draftQuoteLines, projectQuoteFormSchema } from "../quote-request-schemas";
+import type { QuoteRow } from "../quote-request-rules";
+import type { Design, ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
+import { QuoteRowList } from "./project-quote-row-list";
+import { ProjectQuoteDateField } from "./project-quote-rows";
+import { QuotePreparationFields } from "./quote-preparation-fields";
+import { useQuotePreparation } from "./use-quote-preparation";
+
+export function BatchQuoteForm({
+  projectId,
+  designs,
+  visible,
+  error,
+  formRef,
+  onReady,
+}: {
+  projectId: string;
+  designs: readonly Design[];
+  visible: boolean;
+  error: unknown;
+  formRef: React.Ref<HTMLFormElement>;
+  onReady: (input?: ProjectQuoteRequestInput) => void;
+}) {
+  const toggle = useForm({ defaultValues: { enabled: false } });
+  const enabled = useWatch({ control: toggle.control, name: "enabled" });
+  const preparation = useQuotePreparation(projectId);
+  const rows: QuoteRow[] = designs.map((design) => ({
+    designId: design.id,
+    name: design.name,
+    status: design.status,
+    returned: !!design.lastReturn,
+    unitsPerCarton: design.unitsPerCarton,
+    disabled: false,
+    chosen: true,
+    cartons: "",
+  }));
+  const form = useForm<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>({
+    resolver: zodResolver(projectQuoteFormSchema),
+    defaultValues: {
+      lines: rows.map(({ designId, chosen, cartons }) => ({ designId, chosen, cartons })),
+      desiredDeliveryDate: "",
+    },
+  });
+  const { fields } = useFieldArray({ control: form.control, name: "lines" });
+  const typed = useWatch({ control: form.control, name: "lines" });
+  const last = useRef<ProjectQuoteRequestInput | null>(null);
+  const applyRefusal = useEffectEvent((error: unknown) => {
+    if (!error || !last.current) return;
+    preparation.capture(error, last.current);
+    const found = projectQuoteFieldErrorsOf(error);
+    if (found?.desiredDeliveryDate)
+      form.setError("desiredDeliveryDate", { message: found.desiredDeliveryDate });
+    for (const [index, message] of found?.cartons ?? []) {
+      const id = last.current.lines[index]?.designId;
+      const row = form.getValues("lines").findIndex((line) => line.designId === id);
+      if (row >= 0)
+        form.setError(("lines." + row + ".cartons") as `lines.${number}.cartons`, { message });
+    }
+  });
+  useEffect(() => {
+    applyRefusal(error);
+  }, [error]);
+  return (
+    <form
+      ref={formRef}
+      hidden={!visible}
+      noValidate
+      className={visible ? "grid gap-4" : "hidden"}
+      onSubmit={(event) => {
+        if (!enabled) {
+          event.preventDefault();
+          onReady();
+          return;
+        }
+        void form.handleSubmit(async (input) => {
+          last.current = input;
+          const prepared = await preparation.prepare(input);
+          if (prepared) onReady(prepared);
+        })(event);
+      }}
+    >
+      <div className="flex min-h-11 items-center gap-2">
+        <Controller
+          control={toggle.control}
+          name="enabled"
+          render={({ field }) => (
+            <Checkbox
+              id="batch-quote-enabled"
+              checked={field.value}
+              onCheckedChange={(checked) => field.onChange(checked === true)}
+            />
+          )}
+        />
+        <Label htmlFor="batch-quote-enabled">{L.batchQuote}</Label>
+      </div>
+      {enabled ? (
+        <>
+          <QuoteRowList
+            legend={L.batchQuote}
+            projectStatus="ACTIVE"
+            rows={rows}
+            fields={fields}
+            typed={typed}
+            refusedRows={new Map()}
+            form={form}
+            pending={preparation.checking}
+          />
+          <ProjectQuoteDateField
+            control={form.control}
+            error={form.formState.errors.desiredDeliveryDate?.message}
+            disabled={preparation.checking}
+          />
+          <QuotePreparationFields
+            state={preparation}
+            disabled={preparation.checking}
+            draft={{
+              lines: draftQuoteLines(
+                rows.map((row, index) => ({
+                  designId: row.designId,
+                  chosen: typed[index]?.chosen,
+                  cartons: typed[index]?.cartons,
+                })),
+              ),
+            }}
+          />
+        </>
+      ) : null}
+    </form>
+  );
+}
