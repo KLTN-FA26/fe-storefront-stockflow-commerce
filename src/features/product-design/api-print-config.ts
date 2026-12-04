@@ -1,69 +1,58 @@
 import { api } from "@/lib/api/client";
-import { isDesignMockMode } from "@/lib/api/design-mock-flag";
 import { ApiError } from "@/lib/api/error";
 
 import { designPath, withSignal } from "./api-request";
 import {
   customizationDtoSchema,
-  productIdDtoSchema,
-  productTitleDtoSchema,
   templateDtoSchema,
+  variantIdDtoSchema,
   type CustomizationDto,
 } from "./print-config-dtos";
 import { toPrintConfig } from "./print-config-mappers";
 import type { Design, PrintConfig } from "./types";
 
 // The print configuration, which the BE serves as two reads (F-22, F-23); re-exported by `api.ts`.
-//  - a variant's, for the launcher and for creating a design: the product's customization, by SKU;
+//  - a variant's, for the launcher and for creating a design: the variant's customization;
 //  - a design's, for the studio and the export: the design's own template, beside what the
 //    customization says of the variant (its carton spec and whether it can still be designed on).
+// The storefront goes by variant (kltn-docs 13 chốt lại 2026-12-02): every slug here is a variant page's.
 
-const productPath = (slug: string) => `/catalog/products/${encodeURIComponent(slug)}`;
+const variantPath = (slug: string) => `/catalog/variants/${encodeURIComponent(slug)}`;
 
 /**
- * GET /catalog/products/{slug}/customization. In design mock mode only, a `sku` query rides along as
- * a hint the mock uses for a product it does not know; the real BE gets the plain read.
+ * GET /catalog/variants/{slug}/customization: the variant's templates. 404 when the variant is not on the storefront
+ * (13 Q8); none listed when it has no active template (Q14).
  */
 export async function readCustomization(
-  productSlug: string,
-  sku: string,
+  variantSlug: string,
   signal?: AbortSignal,
 ): Promise<CustomizationDto> {
-  const { data } = await api.get<unknown>(`${productPath(productSlug)}/customization`, {
-    ...(isDesignMockMode() ? { params: { sku } } : {}),
-    ...withSignal(signal),
-  });
+  const { data } = await api.get<unknown>(
+    `${variantPath(variantSlug)}/customization`,
+    withSignal(signal),
+  );
   return customizationDtoSchema.parse(data);
 }
 
-/** The template a customization lists for `sku`, or the 404 the old print-config read answered. */
-export function templateOfSku(customization: CustomizationDto, sku: string) {
-  const found = customization.templates.find((template) => template.sku === sku);
+/**
+ * The template a variant's customization lists (for `sku` when given, else its first), or the 404 the old
+ * print-config read answered.
+ */
+export function templateOfSku(customization: CustomizationDto, sku?: string) {
+  const found = customization.templates.find((template) => !sku || template.sku === sku);
   if (!found) {
     throw new ApiError(404, "PRINT_CONFIG_NOT_FOUND", "This variant has no customization template");
   }
   return found;
 }
 
-/** The product's title for the default design name (F-7); its slug when the catalogue cannot say. */
-async function readProductTitle(slug: string, signal?: AbortSignal): Promise<string> {
-  try {
-    const { data } = await api.get<unknown>(productPath(slug), withSignal(signal));
-    return productTitleDtoSchema.parse(data).title;
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    console.warn(`The title of product ${slug} could not be read; its slug stands in.`, error);
-    return slug;
-  }
-}
-
 /**
- * The product's id, for "Chat với Sale" about it (16 BR-02: the chat's context is named by id, kind PRODUCT). The
- * launcher knows the product only by its slug.
+ * The variant's id, for "Chat với Sale" about it (16 BR-02: the chat's context is named by id, kind VARIANT). The
+ * launcher knows the variant only by its slug.
  */
-export async function readProductId(slug: string, signal?: AbortSignal): Promise<string> {
-  const { data } = await api.get<unknown>(productPath(slug), withSignal(signal));
-  return productIdDtoSchema.parse(data).productId;
+export async function readVariantId(slug: string, signal?: AbortSignal): Promise<string> {
+  const { data } = await api.get<unknown>(variantPath(slug), withSignal(signal));
+  return variantIdDtoSchema.parse(data).variantId;
 }
 
 /**
@@ -73,45 +62,41 @@ export async function readProductId(slug: string, signal?: AbortSignal): Promise
  * product. A product that is not customizable is 409 `PRODUCT_NOT_CUSTOMIZABLE`, as the BE says.
  */
 export async function getPrintConfig(
-  productSlug: string,
-  sku: string,
+  variantSlug: string,
   signal?: AbortSignal,
 ): Promise<PrintConfig> {
-  return printConfigOfSku(await readProductCustomization(productSlug, sku, signal), sku);
+  return printConfigOfSku(await readProductCustomization(variantSlug, signal));
 }
 
-/** A product's customization and its title: what every variant's print configuration is made from. */
+/** A variant's customization and its title: what its print configuration is made from. */
 export type ProductCustomization = {
   slug: string;
   customization: CustomizationDto;
   title: string;
 };
 
-/**
- * The two reads a product's print configurations share (the customization lists every variant's
- * template), made once for all its variants (Data M-7). `sku` is only the design mock's hint.
- */
+/** The variant's customization, with the title the BE sends beside it (its slug when it sends none). */
 export async function readProductCustomization(
-  productSlug: string,
-  sku: string,
+  variantSlug: string,
   signal?: AbortSignal,
 ): Promise<ProductCustomization> {
-  const [customization, title] = await Promise.all([
-    readCustomization(productSlug, sku, signal),
-    readProductTitle(productSlug, signal),
-  ]);
-  return { slug: productSlug, customization, title };
+  const customization = await readCustomization(variantSlug, signal);
+  return {
+    slug: variantSlug,
+    customization,
+    title: customization.productTitle?.trim() || variantSlug,
+  };
 }
 
-/** One variant's print configuration from its product's customization (see `getPrintConfig`). */
+/** The variant's print configuration from its customization (see `getPrintConfig`). */
 export function printConfigOfSku(
-  { slug: productSlug, customization, title }: ProductCustomization,
-  sku: string,
+  { slug, customization, title }: ProductCustomization,
+  sku?: string,
 ): PrintConfig {
   const listed = templateOfSku(customization, sku);
   return toPrintConfig({
     template: templateDtoSchema.parse(listed),
-    product: { slug: productSlug, title, status: "PUBLISHED" },
+    product: { slug, title, status: "PUBLISHED" },
     variantStatus: "ACTIVE",
     hasCartonSpec: listed.hasCartonSpec ?? false,
   });
@@ -149,10 +134,10 @@ export async function getDesignPrintConfig(
   const { slug, title } = design.product;
   const [template, customization] = await Promise.all([
     api.get<unknown>(designPath(design.id, "/template"), withSignal(signal)),
-    // A product that is gone has no slug to read: it lists nothing, as a 404 would say.
+    // A variant that is gone has no slug to read: it lists nothing, as a 404 would say.
     slug === null
       ? null
-      : readCustomization(slug, design.variant.sku, signal).catch((error: unknown) => {
+      : readCustomization(slug, signal).catch((error: unknown) => {
           if (isNotListed(error)) return null;
           throw error;
         }),

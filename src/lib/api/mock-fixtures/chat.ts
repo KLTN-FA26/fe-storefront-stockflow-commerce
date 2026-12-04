@@ -131,6 +131,7 @@ export interface MockChatDeps {
 
 export const CHAT_CONTEXT_KINDS = [
   "PRODUCT",
+  "VARIANT",
   "CUSTOMER_SKU",
   "DESIGN",
   "DESIGN_PROJECT",

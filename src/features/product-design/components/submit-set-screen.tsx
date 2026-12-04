@@ -17,12 +17,13 @@ import { ProjectNotFound } from "./project-screen-states";
 import type { ExportRenderer } from "./studio/export-renderer";
 import { BatchQuoteForm } from "./batch-quote-form";
 import { SetPanel } from "./submit-set-panel";
-import { SetRows } from "./submit-set-rows";
+import { SetRows, SetSummary } from "./submit-set-rows";
 import {
   SetAnnouncer,
   SetClosed,
   SetFrame,
   SetHeader,
+  SetIntro,
   SetLoadError,
   SetSteps,
   SetTooSmall,
@@ -142,40 +143,48 @@ function SubmitSetRun({
   }, [state.phase, replace, back]);
 
   return (
-    <SetFrame>
-      <SetHeader projectId={project.id} name={project.name} count={designs.length} left={left} />
-      <SetSteps step={state.step} />
+    <SetFrame bar={<SetHeader projectId={project.id} name={project.name} count={designs.length} />}>
       <SetAnnouncer announcement={state.announcement} />
-      <SetRows designs={designs} rows={state.rows} />
-      <BatchQuoteForm
-        projectId={project.id}
-        designs={designs}
-        formRef={quoteForm}
-        visible={
-          state.phase === "confirm" ||
-          (state.phase === "stalled" && state.canRetry && !state.roundUnknown)
-        }
-        error={state.error}
-        onReady={(input) => {
-          if (state.phase === "confirm") run.confirm(input);
-          else {
-            run.updateQuoteRequest(input);
-            run.retry();
-          }
-        }}
-      />
-      <SetPanel
-        state={state}
-        count={designs.length}
-        back={back}
-        onConfirm={() => quoteForm.current?.requestSubmit()}
-        onRetry={() => quoteForm.current?.requestSubmit()}
-        onRecheck={run.recheck}
-        onCancel={() => {
-          run.stop(); // nothing more is sent: no round is opened
-          replace(back);
-        }}
-      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <SetIntro count={designs.length} left={left} />
+          <SetRows designs={designs} rows={state.rows} />
+          <BatchQuoteForm
+            projectId={project.id}
+            designs={designs}
+            formRef={quoteForm}
+            visible={
+              state.phase === "confirm" ||
+              (state.phase === "stalled" && state.canRetry && !state.roundUnknown)
+            }
+            error={state.error}
+            onReady={(input) => {
+              if (state.phase === "confirm") run.confirm(input);
+              else {
+                run.updateQuoteRequest(input);
+                run.retry();
+              }
+            }}
+          />
+        </div>
+        <aside className="bg-bg-surface border-border-default flex flex-col gap-5 rounded-[var(--r-lg)] border p-5 shadow-[var(--sh-sm)] lg:sticky lg:top-20">
+          <SetSteps step={state.step} />
+          <span aria-hidden className="bg-border-default h-px" />
+          <SetSummary rows={state.rows} count={designs.length} />
+          <SetPanel
+            state={state}
+            count={designs.length}
+            back={back}
+            onConfirm={() => quoteForm.current?.requestSubmit()}
+            onRetry={() => quoteForm.current?.requestSubmit()}
+            onRecheck={run.recheck}
+            onCancel={() => {
+              run.stop(); // nothing more is sent: no round is opened
+              replace(back);
+            }}
+          />
+        </aside>
+      </div>
     </SetFrame>
   );
 }

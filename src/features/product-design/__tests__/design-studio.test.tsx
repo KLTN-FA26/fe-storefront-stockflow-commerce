@@ -97,9 +97,9 @@ describe("DesignStudio", () => {
     expect(
       screen.getByRole("img", { name: "Bản thiết kế Thân ly, 0 phần tử" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Thiết kế của tôi" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Dự án thiết kế" })).toHaveAttribute(
       "href",
-      "/design",
+      "/design/projects",
     );
     expect(screen.getByText("Bản nháp")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Thiết kế thử" })).toBeInTheDocument();
@@ -142,7 +142,7 @@ describe("DesignStudio", () => {
     // The design's own template, and the customization for the carton spec (F-22, F-23).
     const urls = get.mock.calls.map(([url]) => url);
     expect(urls).toContain(`/designs/${MOCK_DESIGN_IDS.draft}/template`);
-    expect(urls).toContain("/catalog/products/tui-giay-kraft/customization");
+    expect(urls).toContain("/catalog/variants/bag-kraft-m/customization");
   });
 
   it("says so when the design's variant no longer has a print configuration", async () => {
@@ -169,9 +169,9 @@ describe("DesignStudio", () => {
     expect(
       await screen.findByText("Không tìm thấy thiết kế", undefined, OPENED),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Về thiết kế của tôi" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Về dự án thiết kế" })).toHaveAttribute(
       "href",
-      "/design",
+      "/design/projects",
     );
   });
 
@@ -199,7 +199,7 @@ describe("DesignStudio", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Không tìm thấy thiết kế")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Về thiết kế của tôi" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Về dự án thiết kế" })).toBeInTheDocument();
   });
 
   // A later document read (the conflict dialog's own fetch) that 404s after another tab deleted the

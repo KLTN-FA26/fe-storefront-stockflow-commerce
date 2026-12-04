@@ -52,16 +52,23 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const skusOf = (skus: string[]) => vi.fn(async () => skus);
+/** The product's group of GET /catalog/designable-products, as the page reads it (Q11). */
+const variantsOf = (skus: string[]) =>
+  vi.fn(async () => skus.map((sku) => ({ slug: sku.toLowerCase(), sku, name: null })));
 
 function show(design: Design, skus: string[], onOpenChange = vi.fn()) {
   return renderWithProviders(
-    <CloneDesignDialog design={design} open onOpenChange={onOpenChange} skusOf={skusOf(skus)} />,
+    <CloneDesignDialog
+      design={design}
+      open
+      onOpenChange={onOpenChange}
+      variantsOf={variantsOf(skus)}
+    />,
   );
 }
 
 const startOf = (config: { productSlug: string; sku: string }, extra = {}) =>
-  createDesign({ ...config, name: "Ly sáng", ...extra });
+  createDesign({ variantSlug: config.sku.toLowerCase(), name: "Ly sáng", ...extra });
 
 const confirm = () => userEvent.click(screen.getByRole("button", { name: "Nhân bản" }));
 const option = (sku: string) => screen.findByRole("radio", { name: sku }, WAIT);
@@ -69,13 +76,12 @@ const option = (sku: string) => screen.findByRole("radio", { name: sku }, WAIT);
 describe("CloneDesignDialog", () => {
   it("offers only the other variants of the product that take designs", async () => {
     const design = await startOf(CUP);
-    show(design, [CUP.sku, "CUP-PAPER-8OZ-KRAFT", BLOCKED_CUP, "CUP-PAPER-8OZ-UNKNOWN"]);
+    show(design, [CUP.sku, "CUP-PAPER-8OZ-KRAFT", BLOCKED_CUP]);
 
     expect(await option("CUP-PAPER-8OZ-KRAFT")).toBeInTheDocument();
-    // Its own variant, one that is blocked and one without a print configuration are not offered.
+    // Its own variant and one blocked since the list was read are not offered.
     expect(screen.queryByRole("radio", { name: CUP.sku })).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: BLOCKED_CUP })).not.toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: "CUP-PAPER-8OZ-UNKNOWN" })).not.toBeInTheDocument();
     // The one variant left to copy to is chosen for the customer.
     expect(await option("CUP-PAPER-8OZ-KRAFT")).toBeChecked();
     expect(screen.getByRole("button", { name: "Nhân bản" })).toBeEnabled();
@@ -280,11 +286,17 @@ describe("CloneDesignDialog", () => {
   it("says when the variants cannot be read and tries again", async () => {
     const design = await startOf(CUP);
     const load = vi
-      .fn<(slug: string) => Promise<string[]>>()
+      .fn<(productId: string) => Promise<{ slug: string; sku: string; name: null }[]>>()
       .mockRejectedValueOnce(new ApiError(403, "FORBIDDEN", "x"))
-      .mockResolvedValue([CUP.sku, "CUP-PAPER-8OZ-KRAFT"]);
+      .mockResolvedValue(
+        [CUP.sku, "CUP-PAPER-8OZ-KRAFT"].map((sku) => ({
+          slug: sku.toLowerCase(),
+          sku,
+          name: null,
+        })),
+      );
     renderWithProviders(
-      <CloneDesignDialog design={design} open onOpenChange={vi.fn()} skusOf={load} />,
+      <CloneDesignDialog design={design} open onOpenChange={vi.fn()} variantsOf={load} />,
     );
 
     expect(

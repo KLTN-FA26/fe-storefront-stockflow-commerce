@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { availabilityOf, createMockCatalog, seedMockCatalog, type MockResult } from "./catalog";
+import {
+  availabilityOf,
+  createMockCatalog,
+  seedMockCatalog,
+  variantSlugOf,
+  type MockResult,
+} from "./catalog";
 import { MOCK_PRINT_CONFIGS } from "./design-print-configs";
 
 const catalog = () => createMockCatalog(seedMockCatalog());
@@ -19,59 +25,60 @@ interface Page {
 }
 const pageOf = (result: MockResult) => dataOf(result) as Page;
 
-describe("mock catalogue mirrors the BE catalogue rules", () => {
+describe("mock catalogue mirrors the BE catalogue rules (by variant, kltn-docs 13 chốt lại 2026-12-02)", () => {
   it("pages zero-based and lists more than one page of 12", () => {
-    const first = pageOf(catalog().list({ page: 0, size: 12 }));
+    const first = pageOf(catalog().variantList({ page: 0, size: 12 }));
     expect(first).toMatchObject({ page: 0, hasNext: true, hasPrevious: false, totalPages: 2 });
     expect(first.items).toHaveLength(12);
-    const second = pageOf(catalog().list({ page: "1", size: "12" }));
+    const second = pageOf(catalog().variantList({ page: "1", size: "12" }));
     expect(second).toMatchObject({ hasNext: false, hasPrevious: true });
     expect(second.items.length).toBeGreaterThan(0);
   });
 
   it("answers 400 UNSUPPORTED_PARAMETER for a bad page, size or sort (price included)", () => {
-    expect(catalog().list({ page: -1 }).status).toBe(400);
-    expect(catalog().list({ size: 0 }).status).toBe(400);
-    expect(catalog().list({ size: 201 }).status).toBe(400);
-    expect(catalog().list({ sort: "price" })).toMatchObject({
+    expect(catalog().variantList({ page: -1 }).status).toBe(400);
+    expect(catalog().variantList({ size: 0 }).status).toBe(400);
+    expect(catalog().variantList({ size: 201 }).status).toBe(400);
+    expect(catalog().variantList({ sort: "price" })).toMatchObject({
       status: 400,
       data: { errorCode: "UNSUPPORTED_PARAMETER" },
     });
   });
 
   it("answers 400 VALIDATION_FAILED for search text over 100 characters", () => {
-    expect(catalog().list({ q: "x".repeat(101) })).toMatchObject({
+    expect(catalog().variantList({ q: "x".repeat(101) })).toMatchObject({
       status: 400,
       data: { errorCode: "VALIDATION_FAILED" },
     });
   });
 
   it("searches titles and SKUs ignoring case and diacritics", () => {
-    expect(pageOf(catalog().list({ q: "LY GIAY" })).items.map((c) => c.slug)).toContain(
-      "ly-giay-2-lop-8oz",
+    expect(pageOf(catalog().variantList({ q: "LY GIAY" })).items.map((c) => c.slug)).toContain(
+      "cup-paper-8oz-wht",
     );
-    expect(pageOf(catalog().list({ q: "hoodie-ess" })).items.map((c) => c.slug)).toEqual([
-      "ao-hoodie-essential",
+    expect(pageOf(catalog().variantList({ q: "hoodie-ess" })).items.map((c) => c.slug)).toEqual([
+      "hoodie-ess-blk-l",
     ]);
-    expect(pageOf(catalog().list({ q: "zzzz-nothing" })).totalElements).toBe(0);
+    expect(pageOf(catalog().variantList({ q: "zzzz-nothing" })).totalElements).toBe(0);
   });
 
   it("sorts by title when asked", () => {
-    const titles = pageOf(catalog().list({ sort: "title", size: 200 })).items.map((c) => c.title);
+    const titles = pageOf(catalog().variantList({ sort: "title", size: 200 })).items.map(
+      (c) => c.title,
+    );
     expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b, "vi")));
   });
 
   it("omits what the BE omits: no seoTitle on a card, no null anywhere", () => {
-    const card = pageOf(catalog().list({ size: 1 })).items[0]!;
+    const card = pageOf(catalog().variantList({ size: 1 })).items[0]!;
     expect(card).not.toHaveProperty("seoTitle");
-    expect(JSON.stringify(catalog().detail("ly-giay-2-lop-8oz").data)).not.toContain("null");
+    expect(JSON.stringify(catalog().variantDetail("cup-paper-8oz-wht").data)).not.toContain("null");
   });
 
-  it("detail knows only IN_STOCK / OUT_OF_STOCK; /availability adds LOW_STOCK (≤ 5 units)", () => {
-    const detail = dataOf(catalog().detail("ly-giay-2-lop-8oz")) as {
-      variants: Array<{ sku: string; availability: string }>;
-    };
-    expect(detail.variants.map((v) => v.availability)).toEqual(["IN_STOCK", "IN_STOCK"]);
+  it("a variant's page has no stock (13 BR-11); /availability (own SKUs) adds LOW_STOCK (≤ 5 units)", () => {
+    expect(JSON.stringify(catalog().variantDetail("cup-paper-8oz-wht").data)).not.toContain(
+      "availability",
+    );
     expect(dataOf(catalog().availability(["CUP-PAPER-8OZ-WHT", "CUP-PAPER-8OZ-KRAFT"]))).toEqual([
       { sku: "CUP-PAPER-8OZ-WHT", availability: "IN_STOCK" },
       { sku: "CUP-PAPER-8OZ-KRAFT", availability: "LOW_STOCK" },
@@ -108,48 +115,13 @@ describe("mock catalogue mirrors the BE catalogue rules", () => {
     expect(prices[0]?.tiers).toHaveLength(2);
   });
 
-  it("gives an unknown slug 404 NOT_FOUND on the detail and the gallery", () => {
-    expect(catalog().detail("nope")).toMatchObject({
+  it("gives an unknown slug 404 NOT_FOUND on the page and the gallery, and no alternatives (Q8)", () => {
+    expect(catalog().variantDetail("nope")).toMatchObject({
       status: 404,
       data: { errorCode: "NOT_FOUND" },
     });
-    expect(catalog().gallery("nope").status).toBe(404);
-  });
-
-  it("completes only 2 or more letters or digits, at most `limit` results", () => {
-    expect(catalog().suggestions({ q: "l" }).status).toBe(400);
-    expect(catalog().suggestions({ q: "ly", limit: 11 }).status).toBe(400);
-    const found = dataOf(catalog().suggestions({ q: "cup-paper-12", limit: 3 })) as Array<{
-      slug: string;
-      sku: string;
-    }>;
-    expect(found[0]).toMatchObject({ slug: "ly-giay-2-lop-12oz", sku: "CUP-PAPER-12OZ-WHT" });
-  });
-
-  it("refuses a completion text over 100 characters like the BE: 400 VALIDATION_FAILED on q", () => {
-    expect(catalog().suggestions({ q: "a".repeat(100) }).status).toBe(200);
-    expect(catalog().suggestions({ q: "a".repeat(101) })).toMatchObject({
-      status: 400,
-      data: { errorCode: "VALIDATION_FAILED", fieldErrors: [{ field: "q" }] },
-    });
-  });
-
-  it("allows 30 completions per 10 s, then answers 429 RATE_LIMITED with Retry-After", () => {
-    let now = 0;
-    const c = createMockCatalog(seedMockCatalog(), { now: () => now });
-    for (let i = 0; i < 30; i++) expect(c.suggestions({ q: "ly" }).status).toBe(200);
-
-    const limited = c.suggestions({ q: "ly" });
-    expect(limited).toMatchObject({
-      status: 429,
-      data: { success: false, errorCode: "RATE_LIMITED" },
-      headers: { "Retry-After": "1" },
-    });
-    // A refused call is counted too, as on the BE (the limiter runs before validation).
-    expect(c.suggestions({ q: "l" }).status).toBe(429);
-
-    now += 1000; // the bucket refills 3 calls per second
-    expect(c.suggestions({ q: "ly" }).status).toBe(200);
+    expect(catalog().variantGallery("nope").status).toBe(404);
+    expect(dataOf(catalog().alternatives("nope"))).toEqual([]);
   });
 
   it("prices checkout on the SKU's total quantity and holds stock all or nothing", () => {
@@ -167,55 +139,20 @@ describe("mock catalogue mirrors the BE catalogue rules", () => {
 });
 
 describe("mock catalogue tells customizable products from standard ones", () => {
-  const CUSTOMIZABLE = [
-    "ly-giay-2-lop-8oz",
-    "ly-giay-2-lop-12oz",
-    "ly-nhua-pet-500ml",
-    "ly-giay-in-logo",
-    "tui-giay-kraft",
-    "ly-giay-kraft-16oz",
-  ];
-
-  it("sends `kind` on the detail", () => {
-    expect(dataOf(catalog().detail("tui-giay-kraft"))).toMatchObject({ kind: "CUSTOMIZABLE" });
-    expect(dataOf(catalog().detail("nap-ly-90mm"))).toMatchObject({ kind: "STANDARD" });
+  it("sends `kind` on a variant's page", () => {
+    expect(dataOf(catalog().variantDetail("bag-kraft-m"))).toMatchObject({ kind: "CUSTOMIZABLE" });
+    expect(dataOf(catalog().variantDetail("lid-90mm-blk"))).toMatchObject({ kind: "STANDARD" });
   });
 
-  it("sends `kind` on every list card", () => {
-    const cards = pageOf(catalog().list({ size: 200 })).items as Array<Card & { kind?: string }>;
-    expect(cards.every((card) => card.kind === "STANDARD" || card.kind === "CUSTOMIZABLE")).toBe(
-      true,
-    );
-    expect(
-      cards
-        .filter((c) => c.kind === "CUSTOMIZABLE")
-        .map((c) => c.slug)
-        .sort(),
-    ).toEqual([...CUSTOMIZABLE].sort());
-  });
-
-  it("answers the design backend per slug: product id, kind and every SKU, even without a price", () => {
-    const c = catalog();
-    const bag = seedMockCatalog().find((p) => p.slug === "tui-giay-kraft")!;
-    expect(c.kindOf("tui-giay-kraft")).toEqual({
-      productId: bag.productId,
-      kind: "CUSTOMIZABLE",
-      skus: ["BAG-KRAFT-M", "BAG-KRAFT-L"],
-    });
-    // The detail of this product is 409 PRICE_NOT_AVAILABLE, but it is still customizable.
-    expect(c.detail("ly-giay-kraft-16oz").status).toBe(409);
-    expect(c.kindOf("ly-giay-kraft-16oz")).toMatchObject({ kind: "CUSTOMIZABLE" });
-    expect(c.kindOf("nap-ly-90mm")).toMatchObject({ kind: "STANDARD", skus: ["LID-90MM-BLK"] });
-    expect(c.kindOf("khong-ton-tai")).toBeUndefined();
-  });
-
-  it("is CUSTOMIZABLE exactly where a SKU has a print configuration", () => {
+  it("is CUSTOMIZABLE exactly where a variant of the product has a print configuration", () => {
     const c = catalog();
     for (const product of seedMockCatalog()) {
       const hasConfig = product.variants.some((v) => v.sku in MOCK_PRINT_CONFIGS);
-      expect(c.kindOf(product.slug)?.kind, product.slug).toBe(
-        hasConfig ? "CUSTOMIZABLE" : "STANDARD",
-      );
+      for (const variant of product.variants) {
+        expect(dataOf(c.variantDetail(variantSlugOf(variant.sku))), variant.sku).toMatchObject({
+          kind: hasConfig ? "CUSTOMIZABLE" : "STANDARD",
+        });
+      }
     }
   });
 });

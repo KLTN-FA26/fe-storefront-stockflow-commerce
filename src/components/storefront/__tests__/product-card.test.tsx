@@ -5,21 +5,20 @@ import { ProductCard } from "../product-card";
 import { ProductGrid } from "../product-grid";
 
 describe("ProductCard", () => {
-  it("shows the media host's image as is and the stock badge, never a price (kltn-docs 13 BR-04)", () => {
+  it("shows the media host's image as is, never a price nor a stock badge (kltn-docs 13 BR-04, BR-11)", () => {
     render(
       <ProductCard
         href="/catalog/ly"
         name="Ly giấy"
         imageSrc="https://cdn.example.vn/p/ly.jpg"
         imageAlt="Ly trắng"
-        availability="low-stock"
       />,
     );
     const image = screen.getByRole("img", { name: "Ly trắng" });
     // Unoptimised: the BE's media host is not in next.config's remote patterns.
     expect(image.getAttribute("src")).toBe("https://cdn.example.vn/p/ly.jpg");
     expect(screen.queryByText(/₫/)).not.toBeInTheDocument();
-    expect(screen.getByText("Sắp hết")).toBeInTheDocument();
+    expect(screen.queryByText(/Còn hàng|Sắp hết|Hết hàng/)).not.toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "/catalog/ly");
   });
 

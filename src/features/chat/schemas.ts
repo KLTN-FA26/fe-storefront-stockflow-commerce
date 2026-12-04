@@ -25,6 +25,8 @@ export const chatContextDtoSchema = z.object({
   primary: z.boolean().nullish(),
   label: z.string().nullish(),
   status: z.string().nullish(),
+  // A VARIANT's storefront slug: its page /catalog/variants/{slug} (BE fix/chat-variant-context-slug).
+  slug: z.string().min(1).nullish(),
   attachedAt: instant.nullish(),
 });
 
@@ -160,6 +162,7 @@ export const QUOTE_FEEDBACK_MAX = 2000;
 /** The documents a customer may open a conversation about (BE ContextKind, the customer's subset). */
 export const CHAT_CONTEXT_KINDS = [
   "PRODUCT",
+  "VARIANT", // the storefront's variant page (kltn-docs 16, chốt 2026-12-02)
   "CUSTOMER_SKU",
   "DESIGN",
   "DESIGN_PROJECT",

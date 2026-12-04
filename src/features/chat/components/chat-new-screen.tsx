@@ -81,7 +81,7 @@ export function ChatNewScreen({ kind, id, attach, open: openIntent }: ChatNewScr
               <>
                 {FLOW_TEXT.chatNewScreenText8}{" "}
                 <span className="text-ink-primary font-medium">
-                  {contextKindLabel(context.contextKind)}
+                  {contextKindLabel(context.contextKind).toLowerCase()}
                 </span>{" "}
                 {FLOW_TEXT.chatNewScreenText9}
               </>

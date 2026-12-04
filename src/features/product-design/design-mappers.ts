@@ -35,8 +35,8 @@ export function toDesign(dto: DesignDraftDto, project: ProjectRefDto | null): De
     status: dto.status,
     product: {
       id: dto.productId ?? null,
-      slug: dto.productSlug ?? null,
-      title: dto.productName?.trim() || dto.productSlug || dto.sku,
+      slug: dto.variantSlug ?? null,
+      title: dto.productName?.trim() || dto.sku,
     },
     variant: { sku: dto.sku, label: dto.variantName?.trim() || dto.sku },
     version: dto.version,

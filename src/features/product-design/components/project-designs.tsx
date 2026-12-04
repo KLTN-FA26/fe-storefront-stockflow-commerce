@@ -14,6 +14,7 @@ type Props = {
   onChoose: (design: Design, checked: boolean) => void;
   onView3D: (design: Design) => void;
   onClone: (design: Design) => void;
+  onDelete: (design: Design) => void;
 };
 
 /** The project's designs side by side: one column on a phone, two from `sm`, three from `lg`. */
@@ -25,6 +26,7 @@ export function ProjectDesigns({
   onChoose,
   onView3D,
   onClone,
+  onDelete,
 }: Props) {
   if (designs.length === 0) {
     return (
@@ -55,6 +57,7 @@ export function ProjectDesigns({
               onCheckedChange={onChoose}
               onView3D={onView3D}
               onClone={onClone}
+              onDelete={onDelete}
             />
           </li>
         ))}

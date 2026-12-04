@@ -59,7 +59,7 @@ describe("create and revision (spec §4.4: lists, draftCount)", () => {
     const { invalidate, wrapper } = setup();
     const { result } = renderHook(() => useCreateDesign(), { wrapper });
 
-    result.current.mutate({ productSlug: "ly", sku: "CUP-1", name: "Ly" });
+    result.current.mutate({ variantSlug: "cup-1", name: "Ly" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(post).toHaveBeenCalledWith("/designs/mine", {

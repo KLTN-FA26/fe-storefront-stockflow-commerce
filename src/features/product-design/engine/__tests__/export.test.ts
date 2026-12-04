@@ -22,6 +22,7 @@ import {
   buildPrintPdf,
   buildSheetPdf,
   GUIDES_LAYER_NAME,
+  PAGE_MARGIN_MM,
   type PrintJob,
   type PrintPage,
 } from "../export/print-pdf";
@@ -411,15 +412,22 @@ const frontPage = (overrides: Partial<PageInput> = {}): PageInput => ({
 });
 
 describe("design file PDF (one page per print area, the page the area's size)", () => {
-  it("makes the page the print area: MediaBox, BleedBox and TrimBox all of it, nothing for the press", async () => {
+  it("trims the page to the print area, with a white margin round it and nothing for the press", async () => {
     const bytes = await buildPrintPdf(job([frontPage()]));
     const pdf = await PDFDocument.load(bytes);
     const page = pdf.getPage(0);
     const area = [0, 0, mmToPt(260), mmToPt(280)];
-    // BE `PrintFileGeometry`: the page is the area's size (±0.5 mm); no bleed, no slug, no margin.
-    expectArgs(Object.values(page.getMediaBox()), area);
+    // BE `PrintFileGeometry`: the trim is the area's size (±0.5 mm); no bleed.
     expectArgs(Object.values(page.getBleedBox()), area);
     expectArgs(Object.values(page.getTrimBox()), area);
+    // The page is roomier: the margin all round, the area's own coordinates unmoved.
+    const m = mmToPt(PAGE_MARGIN_MM);
+    expectArgs(Object.values(page.getMediaBox()), [
+      -m,
+      -m,
+      mmToPt(260) + 2 * m,
+      mmToPt(280) + 2 * m,
+    ]);
     // No die line, no white underlay: the producer builds those (docs 12 §3, owner decision 2026-12-01).
     const raw = Buffer.from(bytes).toString("latin1");
     expect(raw).not.toContain("/CutContour");
@@ -430,7 +438,7 @@ describe("design file PDF (one page per print area, the page the area's size)", 
     const pages: PageInput[] = [frontPage(), frontPage({ code: "LEFT", widthMm: 120 })];
     const pdf = await PDFDocument.load(await buildPrintPdf(job(pages)));
     expect(pdf.getPageCount()).toBe(2);
-    expect(pdf.getPage(1).getMediaBox().width).toBeCloseTo(mmToPt(120), 2);
+    expect(pdf.getPage(1).getTrimBox().width).toBeCloseTo(mmToPt(120), 2);
     for (const index of [0, 1]) {
       const resources = pdf.getPage(index).node.Resources()!;
       const xObjects = resources.lookup(PDFName.of("XObject"), PDFDict);
@@ -817,7 +825,7 @@ describe("design file PDF/X-4", () => {
     expect(spaces[0]!.get(1)).toBe(spaces[1]!.get(1));
   });
 
-  it("boxes a cup page: the page is the band's bounding box, as BE `CupGeometry.box`", async () => {
+  it("boxes a cup page: the trim is the band's bounding box, as BE `CupGeometry.box`", async () => {
     const { pdf } = await load();
     const page = pdf.getPage(0);
     // The band sampled finely through the surface's own mapping fills the page edge to edge.
@@ -834,12 +842,24 @@ describe("design file PDF/X-4", () => {
     expect(Math.max(...ys)).toBeCloseTo(cup.flatBounds.height, 2);
     const bounds = pathBounds(cup.outline());
     expect(bounds.width).toBeCloseTo(cup.flatBounds.width, 3);
-    for (const box of [page.getMediaBox(), page.getBleedBox(), page.getTrimBox()]) {
+    for (const box of [page.getBleedBox(), page.getTrimBox()]) {
       expectArgs(
         [box.x, box.y, box.width, box.height],
         [0, 0, mmToPt(cup.flatBounds.width), mmToPt(cup.flatBounds.height)],
       );
     }
+    // The page holds the cup's whole outline, which reaches past the band, with the margin round it.
+    const media = page.getMediaBox();
+    const product = cup.guides().find((guide) => guide.kind === "product")!;
+    const outline = pathBounds(product.path);
+    const m = mmToPt(PAGE_MARGIN_MM);
+    expect(media.x).toBeCloseTo(mmToPt(Math.min(0, outline.x)) - m, 2);
+    expect(media.width).toBeCloseTo(
+      mmToPt(Math.max(cup.flatBounds.width, outline.x + outline.width) - Math.min(0, outline.x)) +
+        2 * m,
+      2,
+    );
+    expect(media.height).toBeGreaterThan(mmToPt(cup.flatBounds.height) + 2 * m);
   });
 
   it("puts the product's and the area's lines on a layer that is off, so the press never prints them", async () => {

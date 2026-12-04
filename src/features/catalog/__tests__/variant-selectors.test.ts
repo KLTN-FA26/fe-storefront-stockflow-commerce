@@ -11,7 +11,6 @@ const option = (axisCode: string, axisName: string, valueCode: string, label: st
 });
 const variant = (sku: string, ...options: ReturnType<typeof option>[]): CatalogVariant => ({
   sku,
-  availability: "IN_STOCK",
   options,
 });
 const size = (code: string) => option("SIZE", "Dung tích", code, code.toLowerCase());
@@ -46,7 +45,7 @@ describe("variant axes (BE #493 options)", () => {
   });
 
   it("gives no axes when a variant carries none, or misses an axis", () => {
-    expect(variantAxes([...grid, { sku: "X", availability: "IN_STOCK" }])).toEqual([]);
+    expect(variantAxes([...grid, { sku: "X" }])).toEqual([]);
     expect(variantAxes([...grid, variant("16", size("16OZ"))])).toEqual([]);
     expect(variantAxes([])).toEqual([]);
   });

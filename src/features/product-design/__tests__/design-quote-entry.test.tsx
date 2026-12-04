@@ -95,6 +95,17 @@ describe("Xin báo giá", () => {
     expect(project.designs.map((d) => d.id)).toEqual([approved]);
   });
 
+  it("is the approved card's primary step, with \"Xem\" moved to the card's menu", async () => {
+    const user = userEvent.setup();
+    const design = await getDesign(approved);
+    renderWithProviders(<DesignCard design={design} />);
+    await screen.findByRole("button", { name: `Xin báo giá: ${design.name}` }, READ);
+    expect(screen.queryByRole("link", { name: /^Xem/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Thao tác khác/ }));
+    const menu = within(await screen.findByRole("menu"));
+    expect(menu.getByRole("menuitem", { name: /^Xem/ })).toBeInTheDocument();
+  });
+
   it("is not offered on a draft, nor on a design already in a project", async () => {
     const loose = await getDesign(draft);
     renderWithProviders(<DesignCard design={loose} />);

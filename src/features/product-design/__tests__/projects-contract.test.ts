@@ -93,8 +93,7 @@ describe("the project mock, read through the feature's API layer", () => {
   it("creates a design inside a project and parses its project field", async () => {
     const project = await createProject({ name: "Bộ túi" });
     const made = await createDesign({
-      productSlug: "tui-giay-kraft",
-      sku: "BAG-KRAFT-M",
+      variantSlug: "bag-kraft-m",
       name: "Túi M",
       projectId: project.id,
     });

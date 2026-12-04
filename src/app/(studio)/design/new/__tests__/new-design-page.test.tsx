@@ -4,9 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import NewDesignPage from "../page";
 
 vi.mock("@/features/product-design/components/new-design-screen", () => ({
-  NewDesignScreen: ({ product, sku }: { product: string; sku: string }) => (
-    <p>{`launcher for ${product} / ${sku}`}</p>
-  ),
+  NewDesignScreen: ({ variant }: { variant: string }) => <p>{`launcher for ${variant}`}</p>,
 }));
 
 // The chooser reads the catalogue and opens the dialog: it has its own test.
@@ -20,28 +18,25 @@ const open = async (searchParams: Record<string, string | string[] | undefined>)
   render(await NewDesignPage({ searchParams: Promise.resolve(searchParams) }));
 
 describe("/design/new", () => {
-  it("opens the launcher for the product and SKU of the link", async () => {
-    await open({ product: "ly-giay-2-lop-12oz", sku: "CUP-PAPER-12OZ-WHT" });
-    expect(screen.getByText("launcher for ly-giay-2-lop-12oz / CUP-PAPER-12OZ-WHT")).toBeVisible();
+  it("opens the launcher for the variant of the link (kltn-docs 13 chốt lại 2026-12-02)", async () => {
+    await open({ variant: "cup-paper-12oz-wht" });
+    expect(screen.getByText("launcher for cup-paper-12oz-wht")).toBeVisible();
   });
 
   it("takes the first value of a repeated parameter", async () => {
-    await open({ product: ["tui-giay-kraft", "other"], sku: ["BAG-KRAFT-L", "BAG-KRAFT-M"] });
-    expect(screen.getByText("launcher for tui-giay-kraft / BAG-KRAFT-L")).toBeVisible();
+    await open({ variant: ["bag-kraft-l", "bag-kraft-m"] });
+    expect(screen.getByText("launcher for bag-kraft-l")).toBeVisible();
   });
 
   it.each([
-    ["no product", {}],
-    ["no SKU", { product: "ly-giay-2-lop-12oz" }],
-    ["a blank SKU", { product: "ly-giay-2-lop-12oz", sku: "  " }],
-  ])(
-    "opens the product chooser instead of the launcher when the link has %s",
-    async (_name, params) => {
-      await open(params);
-      expect(screen.getByText("chooser")).toBeVisible();
-      expect(screen.queryByText(/launcher for/)).not.toBeInTheDocument();
-    },
-  );
+    ["no variant", {}],
+    ["a blank variant", { variant: "  " }],
+    ["only an old product link", { product: "ly-giay-2-lop-12oz", sku: "CUP-PAPER-12OZ-WHT" }],
+  ])("opens the chooser instead of the launcher when the link has %s", async (_name, params) => {
+    await open(params);
+    expect(screen.getByText("chooser")).toBeVisible();
+    expect(screen.queryByText(/launcher for/)).not.toBeInTheDocument();
+  });
 
   it("keeps the project the link names when it opens the chooser", async () => {
     await open({ project: "p-1" });

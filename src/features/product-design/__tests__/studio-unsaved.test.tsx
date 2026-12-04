@@ -166,7 +166,7 @@ describe("edits that are not stored yet", () => {
     const user = userEvent.setup();
     const { store: studio } = await designBackend();
     const { seen } = await openStudio(await draftCup(studio));
-    const back = screen.getByRole("link", { name: "Thiết kế của tôi" });
+    const back = screen.getByRole("link", { name: "Dự án thiết kế" });
 
     paintBody(seen.current!, "#FF0000"); // pending: inside autosave's 1.5 s wait
     await user.click(back);
@@ -183,7 +183,7 @@ describe("edits that are not stored yet", () => {
         { name: "Rời đi" },
       ),
     );
-    expect(env.push).toHaveBeenCalledWith(STORE_ROUTES.design.list);
+    expect(env.push).toHaveBeenCalledWith(STORE_ROUTES.design.projects);
   });
 
   it("asks the browser to confirm a page leave while an edit is unsaved", async () => {

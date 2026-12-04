@@ -44,7 +44,7 @@ export function HomeHero() {
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
-              href={STORE_ROUTES.design.list}
+              href={STORE_ROUTES.design.projects}
               className={cn(cta, focusRing, "bg-brand text-ink-inverse hover:bg-brand-hover")}
             >
               Bắt đầu thiết kế

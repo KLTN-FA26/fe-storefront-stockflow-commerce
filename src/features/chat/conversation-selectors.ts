@@ -17,12 +17,17 @@ import type { ChatAttachIntent } from "@/constants/routes";
  * (`contractOrderId`, SF-UX-26).
  */
 export function contextHref(
-  context: Pick<ChatContext, "kind" | "refId"> & { status?: string | null | undefined },
+  context: Pick<ChatContext, "kind" | "refId"> & {
+    status?: string | null | undefined;
+    slug?: string | null | undefined;
+  },
   contractOrderId?: string | null,
 ): string | null {
   if ((context.kind === "QUOTE" || context.kind === "ORDER") && context.status === "DRAFT")
     return null;
   switch (context.kind) {
+    case "VARIANT":
+      return context.slug ? STORE_ROUTES.catalog.detail(context.slug) : null;
     case "DESIGN":
       return STORE_ROUTES.design.detail(context.refId);
     case "DESIGN_PROJECT":

@@ -7,7 +7,6 @@ import { useSignedIn } from "@/lib/auth/use-signed-in";
 import type { FontRegistry } from "../engine";
 import { isDesignGone } from "../errors";
 import { useProject, useProjectDesigns } from "../queries";
-import { DesignSectionSwitch } from "./design-section-switch";
 import { LauncherSignIn } from "./launcher-states";
 import { type DesignableCatalogue } from "./new-design-dialog";
 import { ProjectBody } from "./project-body";
@@ -32,7 +31,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
   if (signedIn) return <SignedInProject {...props} />;
   return (
     <PageShell>
-      <DesignSectionSwitch current="projects" />
       {signedIn === undefined ? (
         <ProjectSkeleton />
       ) : (
@@ -70,10 +68,5 @@ function SignedInProject({ projectId, catalogue, loadFonts, askQuote }: ProjectS
     }
     return <ProjectSkeleton />;
   })();
-  return (
-    <PageShell>
-      <DesignSectionSwitch current="projects" />
-      {body}
-    </PageShell>
-  );
+  return <PageShell>{body}</PageShell>;
 }

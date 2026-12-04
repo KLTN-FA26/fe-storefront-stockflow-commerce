@@ -41,6 +41,8 @@ afterEach(() => {
 
 const CUP = "ly-giay-2-lop-12oz";
 const CUP_SKU = "CUP-PAPER-12OZ-WHT";
+/** The 12oz cup's storefront page: the launcher's link names it (kltn-docs 13 chốt lại 2026-12-02). */
+const CUP_PAGE = "cup-paper-12oz-wht";
 /** Drafts of another variant fill the limit without being offered as the draft to go on with. */
 const OTHER_CUP = { productSlug: "ly-giay-2-lop-8oz", sku: "CUP-PAPER-8OZ-WHT" };
 const NAME = "Ly giấy 2 lớp 12oz · CUP-PAPER-12OZ-WHT";
@@ -56,9 +58,9 @@ const keyOf = (post: { mock: { calls: unknown[][] } }, n: number) =>
 describe("NewDesignScreen: going on with an untouched draft (S08-11)", () => {
   it("asks 'Tiếp tục bản nháp gần nhất?' when a draft of this variant has nothing drawn on it, and goes on with it", async () => {
     const { post } = await designBackend();
-    const draft = await createDesign({ productSlug: CUP, sku: CUP_SKU, name: "Ly khai trương" });
+    const draft = await createDesign({ variantSlug: CUP_PAGE, name: "Ly khai trương" });
     const made = post.mock.calls.length; // the draft above
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     expect(
       await screen.findByText("Tiếp tục bản nháp gần nhất?", undefined, WAIT),
@@ -74,7 +76,7 @@ describe("NewDesignScreen: going on with an untouched draft (S08-11)", () => {
   it("makes a new design when 'Tạo bản mới' is chosen", async () => {
     const { store, post } = await designBackend();
     await store.create({ productSlug: CUP, sku: CUP_SKU, name: "Ly khai trương" });
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Tạo bản mới" }, WAIT));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1), WAIT);
@@ -84,7 +86,7 @@ describe("NewDesignScreen: going on with an untouched draft (S08-11)", () => {
     const { store, post } = await designBackend();
     await cupWithText(store); // a draft of the 12oz cup with a text on it
     await store.create({ ...OTHER_CUP, name: "Ly 8oz" });
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1), WAIT);
     expect(screen.queryByText("Tiếp tục bản nháp gần nhất?")).not.toBeInTheDocument();
@@ -94,7 +96,7 @@ describe("NewDesignScreen: going on with an untouched draft (S08-11)", () => {
 describe("NewDesignScreen", () => {
   it("creates the design named after the product and variant, and opens its studio", async () => {
     const { post } = await designBackend();
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     await waitFor(
       () => expect(env.replace).toHaveBeenCalledWith(expect.stringMatching(/^\/design\/.+/)),
@@ -118,7 +120,7 @@ describe("NewDesignScreen", () => {
     const { post } = await designBackend();
     const project = await createProject({ name: "Bộ ly" });
     env.search = new URLSearchParams({ project: project.id });
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     await waitFor(() => expect(env.replace).toHaveBeenCalledTimes(1), WAIT);
     expect(post).toHaveBeenCalledWith(
@@ -141,8 +143,8 @@ describe("NewDesignScreen", () => {
     signOut();
     await designBackend();
     env.search = new URLSearchParams({ project: "p-1" });
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
-    const next = encodeURIComponent(`/design/new?product=${CUP}&sku=${CUP_SKU}&project=p-1`);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
+    const next = encodeURIComponent(`/design/new?variant=${CUP_PAGE}&project=p-1`);
     expect(await screen.findByRole("link", { name: "Đăng nhập" }, WAIT)).toHaveAttribute(
       "href",
       `/login?next=${next}`,
@@ -153,7 +155,7 @@ describe("NewDesignScreen", () => {
     const { post } = await designBackend();
     renderWithProviders(
       <StrictMode>
-        <NewDesignScreen product={CUP} sku={CUP_SKU} />
+        <NewDesignScreen variant={CUP_PAGE} />
       </StrictMode>,
     );
 
@@ -164,12 +166,12 @@ describe("NewDesignScreen", () => {
   it("asks a visitor to sign in, brings them back, and creates nothing", async () => {
     signOut();
     const { post, get } = await designBackend();
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     expect(
       await screen.findByText("Đăng nhập để bắt đầu thiết kế", undefined, WAIT),
     ).toBeInTheDocument();
-    const next = encodeURIComponent(`/design/new?product=${CUP}&sku=${CUP_SKU}`);
+    const next = encodeURIComponent(`/design/new?variant=${CUP_PAGE}`);
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute(
       "href",
       `/login?next=${next}`,
@@ -180,7 +182,7 @@ describe("NewDesignScreen", () => {
 
   it("says a variant without a print configuration takes no design, and offers Sales", async () => {
     const { post } = await designBackend();
-    renderWithProviders(<NewDesignScreen product="tui-giay-kraft" sku="BAG-KRAFT-L" />);
+    renderWithProviders(<NewDesignScreen variant="bag-kraft-l" />);
 
     expect(
       await screen.findByText("Quy cách này chưa nhận thiết kế.", undefined, WAIT),
@@ -194,7 +196,7 @@ describe("NewDesignScreen", () => {
 
   it("says a blocked variant takes no design either", async () => {
     const { post } = await designBackend();
-    renderWithProviders(<NewDesignScreen product="ly-giay-kraft-16oz" sku={MOCK_BLOCKED_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={MOCK_BLOCKED_SKU.toLowerCase()} />);
 
     // The BE lists no blocked variant (F-22): it reads as one without a template.
     expect(
@@ -211,7 +213,7 @@ describe("NewDesignScreen", () => {
         return config && { ...config, product: { ...config.product, status: "ARCHIVED" } };
       },
     });
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     expect(
       await screen.findByText("Quy cách này chưa nhận thiết kế.", undefined, WAIT),
@@ -224,12 +226,12 @@ describe("NewDesignScreen", () => {
     for (let i = 0; i < 48; i += 1) {
       await store.create({ ...OTHER_CUP, name: `Ly ${i}` });
     }
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     expect(await screen.findByText("Bạn đã có 50 bản nháp", undefined, WAIT)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Thiết kế của tôi" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Xem dự án thiết kế" })).toHaveAttribute(
       "href",
-      "/design",
+      "/design/projects",
     );
     expect(post).not.toHaveBeenCalled();
     expect(env.replace).not.toHaveBeenCalled();
@@ -240,7 +242,7 @@ describe("NewDesignScreen", () => {
     for (let i = 0; i < 47; i += 1) {
       await store.create({ ...OTHER_CUP, name: `Ly ${i}` });
     }
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     await waitFor(() => expect(env.replace).toHaveBeenCalledTimes(1), WAIT);
     expect(screen.queryByText("Bạn đã có 50 bản nháp")).not.toBeInTheDocument();
@@ -249,7 +251,7 @@ describe("NewDesignScreen", () => {
   it("shows why the BE refused, and retries on request", async () => {
     const { post } = await designBackend();
     post.mockRejectedValueOnce(new ApiError(500, "SERVER_ERROR", "boom"));
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     const retry = await screen.findByRole("button", { name: /Thử lại/ }, WAIT);
     expect(screen.getByText("Không bắt đầu được thiết kế")).toBeInTheDocument();
@@ -266,7 +268,7 @@ describe("NewDesignScreen", () => {
     for (let i = 0; i < 48; i += 1) {
       await store.create({ ...OTHER_CUP, name: `Ly ${i}` });
     }
-    const { client } = renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    const { client } = renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
     expect(await screen.findByText("Bạn đã có 50 bản nháp", undefined, WAIT)).toBeInTheDocument();
 
     // A refusal is not retried by itself: the re-read fails at once.
@@ -282,11 +284,11 @@ describe("NewDesignScreen", () => {
     const { post } = await designBackend();
     // The first load's create never answers (the page is reloaded meanwhile).
     post.mockImplementationOnce(() => new Promise(() => undefined));
-    const first = renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    const first = renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1), WAIT);
     first.unmount();
 
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2), WAIT);
 
     expect(keyOf(post, 1)).toBe(keyOf(post, 0));
@@ -294,11 +296,11 @@ describe("NewDesignScreen", () => {
 
   it("a new visit after success uses a new key", async () => {
     const { post } = await designBackend();
-    const first = renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    const first = renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
     await waitFor(() => expect(env.replace).toHaveBeenCalledTimes(1), WAIT);
     first.unmount();
 
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
     // The draft the first visit made is untouched: the prompt offers it; a new design is asked for.
     await userEvent.click(await screen.findByRole("button", { name: "Tạo bản mới" }, WAIT));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2), WAIT);
@@ -318,7 +320,7 @@ describe("NewDesignScreen", () => {
       0,
     );
     post.mockRejectedValueOnce(busy);
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     await waitFor(() => expect(env.replace).toHaveBeenCalledTimes(1), WAIT);
     expect(post).toHaveBeenCalledTimes(2);
@@ -338,7 +340,7 @@ describe("NewDesignScreen", () => {
       1,
     );
     post.mockRejectedValueOnce(busy);
-    const view = renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    const view = renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1), WAIT);
     const keyBefore = keyOf(post, 0);
     view.unmount();
@@ -349,7 +351,7 @@ describe("NewDesignScreen", () => {
       .filter((k) => k.startsWith("sf.design.create-key:"))
       .map((k) => window.sessionStorage.getItem(k));
     expect(kept).toContain(keyBefore);
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2), WAIT);
     expect(keyOf(post, 1)).toBe(keyBefore);
   });
@@ -357,7 +359,7 @@ describe("NewDesignScreen", () => {
   it("a refusal the BE stores for the key is not retried with that key", async () => {
     const { post } = await designBackend();
     post.mockRejectedValueOnce(new ApiError(422, "IDEMPOTENCY_KEY_REUSED", "x"));
-    renderWithProviders(<NewDesignScreen product={CUP} sku={CUP_SKU} />);
+    renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
 
     await userEvent.click(await screen.findByRole("button", { name: /Thử lại/ }, WAIT));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2), WAIT);
@@ -367,9 +369,7 @@ describe("NewDesignScreen", () => {
 
   it("does not open the studio once the customer has left the launcher (L12)", async () => {
     const { post } = await designBackend();
-    const { client, unmount } = renderWithProviders(
-      <NewDesignScreen product={CUP} sku={CUP_SKU} />,
-    );
+    const { client, unmount } = renderWithProviders(<NewDesignScreen variant={CUP_PAGE} />);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1), WAIT);
 
     unmount();

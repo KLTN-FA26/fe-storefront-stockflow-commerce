@@ -2,9 +2,19 @@
  * Storefront routes — same pattern as ADMIN_ROUTES but for (storefront) group.
  */
 
-/** The documents a customer may open a conversation about (BE chat ContextKind, the customer's subset). */
+/**
+ * The documents a customer may open a conversation about (BE chat ContextKind, the customer's subset). The storefront
+ * opens a chat about a VARIANT (kltn-docs 16, chốt 2026-12-02); PRODUCT stays for older conversations.
+ */
 export type ChatContextKind =
-  "PRODUCT" | "CUSTOMER_SKU" | "DESIGN" | "DESIGN_PROJECT" | "QUOTE" | "ORDER" | "CONTRACT";
+  | "PRODUCT"
+  | "VARIANT"
+  | "CUSTOMER_SKU"
+  | "DESIGN"
+  | "DESIGN_PROJECT"
+  | "QUOTE"
+  | "ORDER"
+  | "CONTRACT";
 
 /**
  * What the page that sent the customer to the chat wants them to send there. `pdf`: the signed copy of the contract
@@ -32,15 +42,15 @@ export const APP_ROUTES = {
 export const STORE_ROUTES = {
   catalog: {
     list: "/catalog",
-    detail: (slug: string) => `/catalog/products/${slug}`,
+    /** A variant's page (kltn-docs 13 chốt lại 2026-12-02): the storefront shows variants, not products. */
+    detail: (slug: string) => `/catalog/variants/${slug}`,
     search: "/search",
   },
   design: {
-    list: "/design",
     new: "/design/new",
-    /** The launcher for a product, and for one of its SKUs when the customer already chose it. */
-    newFor: (slug: string, sku?: string | null, projectId?: string | null) =>
-      `/design/new?product=${encodeURIComponent(slug)}${sku ? `&sku=${encodeURIComponent(sku)}` : ""}${projectId ? `&project=${encodeURIComponent(projectId)}` : ""}`,
+    /** The launcher for a variant, by its storefront slug (kltn-docs 13 chốt lại 2026-12-02). */
+    newFor: (variantSlug: string, projectId?: string | null) =>
+      `/design/new?variant=${encodeURIComponent(variantSlug)}${projectId ? `&project=${encodeURIComponent(projectId)}` : ""}`,
     detail: (id: string) => `/design/${id}`,
     projects: "/design/projects",
     project: (id: string) => `/design/projects/${id}`,

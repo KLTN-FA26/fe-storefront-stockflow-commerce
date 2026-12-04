@@ -4,18 +4,23 @@ import { z } from "zod";
 import { api } from "@/lib/api/client";
 import { getAvailability } from "@/lib/catalog/api";
 
-import { getCatalogGallery, getCatalogPage, getCatalogProduct, getSearchSuggestions } from "../api";
-import { beGallery, bePage, beProduct } from "./fixtures";
+import {
+  getCatalogVariant,
+  getCatalogVariantGallery,
+  getCatalogVariants,
+  getSearchSuggestions,
+} from "../api";
+import { beGallery, bePage, beVariant } from "./fixtures";
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("catalogue API (BE StorefrontCatalogController / CatalogSearchController)", () => {
-  it("lists /catalog/products with the BE's 0-based page and without empty filters", async () => {
+describe("catalogue API (BE StorefrontVariantController, kltn-docs 13 chốt lại 2026-12-02)", () => {
+  it("lists /catalog/variants with the BE's 0-based page and without empty filters", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: bePage({ page: 2 }) });
 
-    const page = await getCatalogPage({ page: 3, size: 12 });
+    const page = await getCatalogVariants({ page: 3, size: 12 });
 
-    expect(get).toHaveBeenCalledWith("/catalog/products", {
+    expect(get).toHaveBeenCalledWith("/catalog/variants", {
       params: { q: undefined, sort: undefined, page: 2, size: 12 },
     });
     expect(page.page).toBe(3);
@@ -23,7 +28,7 @@ describe("catalogue API (BE StorefrontCatalogController / CatalogSearchControlle
 
   it("sends the trimmed search text and the sort", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: bePage() });
-    await getCatalogPage({ q: "  ly giấy ", sort: "title", page: 1, size: 12 });
+    await getCatalogVariants({ q: "  ly giấy ", sort: "title", page: 1, size: 12 });
     expect(get.mock.calls[0]?.[1]).toMatchObject({
       params: { q: "ly giấy", sort: "title", page: 0, size: 12 },
     });
@@ -31,42 +36,51 @@ describe("catalogue API (BE StorefrontCatalogController / CatalogSearchControlle
 
   it("never sends a negative page, and refuses text the BE would refuse without calling it", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValue({ data: bePage() });
-    await getCatalogPage({ page: 0, size: 12 });
+    await getCatalogVariants({ page: 0, size: 12 });
     expect(get.mock.calls[0]?.[1]).toMatchObject({ params: { page: 0 } });
 
-    await expect(getCatalogPage({ q: "x".repeat(101), page: 1, size: 12 })).rejects.toBeInstanceOf(
-      z.ZodError,
-    );
+    await expect(
+      getCatalogVariants({ q: "x".repeat(101), page: 1, size: 12 }),
+    ).rejects.toBeInstanceOf(z.ZodError);
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it("reads one product by slug, encoding it", async () => {
-    const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: beProduct });
-    await expect(getCatalogProduct("ly giấy/8oz")).resolves.toMatchObject({ slug: beProduct.slug });
-    expect(get).toHaveBeenCalledWith("/catalog/products/ly%20gi%E1%BA%A5y%2F8oz", {});
+  it("reads one variant's page by slug, encoding it", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: beVariant });
+    await expect(getCatalogVariant("ly giấy/8oz")).resolves.toMatchObject({ slug: beVariant.slug });
+    expect(get).toHaveBeenCalledWith("/catalog/variants/ly%20gi%E1%BA%A5y%2F8oz", {});
   });
 
-  it("reads the gallery of a product", async () => {
+  it("reads the gallery of a variant", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: beGallery });
-    const gallery = await getCatalogGallery("ly-giay");
-    expect(get).toHaveBeenCalledWith("/catalog/products/ly-giay/gallery", {});
+    const gallery = await getCatalogVariantGallery("cup-paper-8oz-wht");
+    expect(get).toHaveBeenCalledWith("/catalog/variants/cup-paper-8oz-wht/gallery", {});
     expect(gallery.images).toHaveLength(2);
   });
 
   it("rejects with a ZodError when the BE breaks the contract", async () => {
     vi.spyOn(api, "get").mockResolvedValueOnce({
-      data: { ...beProduct, variants: [{ name: "no sku" }] },
+      data: { ...beVariant, siblings: [{ slug: "no-sku" }] },
     });
-    await expect(getCatalogProduct("ly-giay")).rejects.toBeInstanceOf(z.ZodError);
+    await expect(getCatalogVariant("cup-paper-8oz-wht")).rejects.toBeInstanceOf(z.ZodError);
   });
 
-  it("asks 5 suggestions, and only for 2 characters or more", async () => {
-    const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: [] });
+  it("asks the first 5 variants the search finds, and only for 2 characters or more", async () => {
+    const empty = {
+      items: [],
+      page: 0,
+      size: 5,
+      totalElements: 0,
+      totalPages: 0,
+      hasNext: false,
+      hasPrevious: false,
+    };
+    const get = vi.spyOn(api, "get").mockResolvedValueOnce({ data: empty });
     await expect(getSearchSuggestions("l")).rejects.toBeInstanceOf(z.ZodError);
     expect(get).not.toHaveBeenCalled();
     await getSearchSuggestions(" ly ");
-    expect(get).toHaveBeenCalledWith("/catalog/search/suggestions", {
-      params: { q: "ly", limit: 5 },
+    expect(get).toHaveBeenCalledWith("/catalog/variants", {
+      params: { q: "ly", sort: "relevance", page: 0, size: 5 },
     });
   });
 });

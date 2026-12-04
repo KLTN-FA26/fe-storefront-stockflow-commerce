@@ -78,17 +78,6 @@ export function CatalogLoadError({
   );
 }
 
-/** Products came back but the stock indicator did not: say so instead of showing blanks. */
-export function FiguresNotice({ error }: { error: unknown }) {
-  return (
-    <div role="status">
-      <Alert tone="warning" title="Chưa hiển thị được tình trạng còn hàng.">
-        {describeCatalogError(error)}
-      </Alert>
-    </div>
-  );
-}
-
 /** /search without a text: nothing is asked, the visitor is told what the box accepts. */
 export function SearchPrompt() {
   return (

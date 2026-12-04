@@ -9,7 +9,6 @@ export type FooterColumn = { title: string; links: NavLink[] };
 // installments by transfer. There is no cart, no retail category tree, no card payment.
 
 const productsLink: NavLink = { href: STORE_ROUTES.catalog.list, label: "Sản phẩm" };
-const designsLink: NavLink = { href: STORE_ROUTES.design.list, label: "Thiết kế của tôi" };
 const projectsLink: NavLink = { href: STORE_ROUTES.design.projects, label: "Dự án thiết kế" };
 /** The print samples to approve per SKU (D137); the account rail carries the waiting count. */
 const printSamplesLink: NavLink = {
@@ -27,7 +26,7 @@ const openAccountLink: NavLink = {
 };
 
 /** The header's main row: the products, then the customer's own work, design to quote. */
-export const mainLinks: NavLink[] = [productsLink, designsLink, projectsLink, quotesLink];
+export const mainLinks: NavLink[] = [productsLink, projectsLink, quotesLink];
 
 /** The header's right-hand links on a wide screen; the chat has its own icon link with the badge. */
 export const utilityLinks: NavLink[] = [ordersLink, paymentsLink];
@@ -47,10 +46,7 @@ export const supportLinks: NavLink[] = [chatLink, openAccountLink];
 export const ORDER_FLOW_ANCHOR = "quy-trinh-dat-in";
 
 export const footerColumns: FooterColumn[] = [
-  {
-    title: "Sản phẩm & thiết kế",
-    links: [productsLink, designsLink, projectsLink, printSamplesLink],
-  },
+  { title: "Sản phẩm & thiết kế", links: [productsLink, projectsLink, printSamplesLink] },
   { title: "Đặt in", links: [quotesLink, ordersLink, paymentsLink] },
   {
     title: "Tài khoản",

@@ -34,7 +34,8 @@ function waitingLine(conversation: ChatConversation): string | null {
 
 /**
  * Subject, status, Sale in charge (marked online only when the BE or the socket says so), when Sales should answer,
- * the link to cancel or return an order the conversation is about (D11.6), and "Chứng từ (n)".
+ * what the conversation is about (each a link to its page), and the link to cancel or return an order it is about
+ * (D11.6).
  */
 export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeaderProps) {
   const status = conversationStatusOf(conversation);
@@ -86,6 +87,11 @@ export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeader
             withinBusinessHours={conversation.withinBusinessHours}
           />
         ) : null}
+        {contexts.length > 0 ? (
+          <div className="pt-1.5">
+            <ThreadDocuments contexts={contexts} contractOrders={contractOrders} />
+          </div>
+        ) : null}
         {orders.length > 0 ? (
           <div className="-ml-2 flex flex-wrap gap-x-2">
             {orders.map((order) => (
@@ -97,11 +103,6 @@ export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeader
               </Link>
             ))}
           </div>
-        ) : null}
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {contexts.length > 0 ? (
-          <ThreadDocuments contexts={contexts} contractOrders={contractOrders} />
         ) : null}
       </div>
     </header>

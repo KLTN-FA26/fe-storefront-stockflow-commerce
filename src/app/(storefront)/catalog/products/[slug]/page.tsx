@@ -1,15 +1,11 @@
-import { ProductWithDesign } from "./product-with-design";
+import { redirect } from "next/navigation";
 
-/** Route params arrive percent-encoded for non-ASCII slugs; a stray `%` must not crash the page. */
-function readSlug(raw: string) {
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
+import { STORE_ROUTES } from "@/constants";
 
-export default async function ProductDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  return <ProductWithDesign slug={readSlug(slug)} />;
+/**
+ * Old product page: the storefront shows variants since kltn-docs 13 chốt lại 2026-12-02, and a product has no page
+ * nor slug of its own. Its links only ever existed on dev, so they go to the catalogue (Q5), not to a variant.
+ */
+export default function OldProductPage() {
+  redirect(STORE_ROUTES.catalog.list);
 }

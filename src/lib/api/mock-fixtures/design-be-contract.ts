@@ -16,7 +16,7 @@
  * in `mock-design.ts`; the old path may stay until nothing calls it.
  */
 
-import { seedMockCatalog } from "./catalog";
+import { mockVariantId, seedMockCatalog, variantSlugOf } from "./catalog";
 import { isUsable, type PrintConfigRow } from "./design-print-configs";
 import {
   asRecord,
@@ -131,6 +131,16 @@ export function beDraft(dto: DesignDto, templateCode: string | undefined): Recor
     status: dto.status,
     version: dto.version,
     productSlug: dto.product.slug,
+    // The product the design is drawn on, as the BE always sends it (clone reads its group by it).
+    ...(dto.product.slug
+      ? {
+          productId:
+            seedMockCatalog().find((p) => p.slug === dto.product.slug)?.productId ??
+            mockProductId(dto.product.slug),
+        }
+      : {}),
+    // The storefront page of the variant (kltn-docs 13 chốt lại 2026-12-02); none once the product is gone.
+    ...(dto.product.slug ? { variantSlug: variantSlugOf(dto.variant.sku) } : {}),
     productName: dto.product.title,
     sku: dto.variant.sku,
     variantName: dto.variant.label,
@@ -253,6 +263,112 @@ export function customizationOf(
   if (skuHint) skus.add(skuHint);
   const templates = [...skus].flatMap((sku) => listed(configFor(slug, sku)));
   return ok(omitNulls({ productId: product.productId, kind: product.kind, templates }));
+}
+
+/** The mock catalogue's product and variant of a variant page's slug, when it is on the storefront. */
+function variantOfSlug(slug: string) {
+  for (const product of seedMockCatalog()) {
+    if (product.published === false) continue;
+    const index = product.variants.findIndex((v) => !v.unlisted && variantSlugOf(v.sku) === slug);
+    if (index >= 0) return { product, variant: product.variants[index]!, index };
+  }
+  return undefined;
+}
+
+/**
+ * `GET /catalog/variants/{slug}/customization`: the variant's templates, its product's id and the page's title (BE
+ * `variantCustomization`, kltn-docs 13 chốt lại 2026-12-02). A slug not on the storefront 404 `NOT_FOUND`; a variant
+ * without a usable template lists none (Q14). ASSUMPTION (mock only): a slug the mock catalogue does not know (the real
+ * catalogue's, under DESIGN_USE_MOCK) is read as the product's slug with its SKU in capitals, which gets the default cup
+ * or bag configuration.
+ */
+export function variantCustomizationOf(
+  slug: string,
+  configFor: (slug: string, sku: string) => PrintConfigRow | null,
+): MockResult {
+  const found = variantOfSlug(slug);
+  // A variant the fixtures add to a catalogue product (a test's own `printConfigFor`): served as that product's.
+  const sku = slug.toUpperCase();
+  const owner = found
+    ? undefined
+    : seedMockCatalog().find((p) => p.kind === "CUSTOMIZABLE" && configFor(p.slug, sku) !== null);
+  if (owner) {
+    const config = configFor(owner.slug, sku);
+    const templates =
+      config && isUsable(config)
+        ? [{ ...templateShape(config), hasCartonSpec: config.hasCartonSpec }]
+        : [];
+    return ok(
+      omitNulls({
+        productId: owner.productId,
+        kind: owner.kind,
+        templates,
+        productTitle: `${owner.title} · ${sku}`,
+      }),
+    );
+  }
+  if (!found) {
+    // shortcut: a real slug carries an 8-hex id suffix, so its SKU guessed from it is wrong; and the design mock answers
+    // /catalog/designable-products from mock products. Fine for USE_MOCK; ask the real BE for both if
+    // DESIGN_USE_MOCK over the real catalogue is still used.
+    const answer = customizationOf(slug, configFor, sku);
+    const body = asRecord(asRecord(answer.data).data);
+    return answer.status === 200 ? ok(omitNulls({ ...body, productTitle: slug })) : answer;
+  }
+  const { product, variant } = found;
+  const answer = customizationOf(product.slug, configFor);
+  if (answer.status !== 200) return answer;
+  const body = asRecord(asRecord(answer.data).data);
+  const templates = (Array.isArray(body.templates) ? body.templates : []).filter(
+    (template) => asRecord(template).sku === variant.sku,
+  );
+  const title = `${product.title} · ${variant.name ?? variant.sku}`;
+  return ok(omitNulls({ ...body, templates, productTitle: title }));
+}
+
+/**
+ * `GET /catalog/designable-products?q=&productId=&page=&size=` (kltn-docs 13 §4.5, Q11): customizable products with
+ * the variants a design may start on (on the storefront, usable template), grouped, paged by product.
+ */
+export function designableProductsOf(
+  query: Record<string, unknown>,
+  configFor: (slug: string, sku: string) => PrintConfigRow | null,
+): MockResult {
+  const q = typeof query.q === "string" ? query.q.trim().toLowerCase() : "";
+  const page = Math.max(Number(query.page ?? 0) || 0, 0);
+  const size = Math.min(Math.max(Number(query.size ?? 20) || 20, 1), 50);
+  const groups = seedMockCatalog()
+    .filter((p) => p.published !== false && p.kind === "CUSTOMIZABLE")
+    .filter((p) => !query.productId || p.productId === query.productId)
+    .map((product) => {
+      const named = !q || product.title.toLowerCase().includes(q);
+      const variants = product.variants.flatMap((variant, index) => {
+        const config = variant.unlisted ? null : configFor(product.slug, variant.sku);
+        if (!config || !isUsable(config)) return [];
+        if (!named && !variant.sku.toLowerCase().startsWith(q)) return [];
+        return [
+          omitNulls({
+            variantId: mockVariantId(product.productId, index),
+            sku: variant.sku,
+            slug: variantSlugOf(variant.sku),
+            name: variant.name ?? null,
+            templateCode: config.template.code,
+          }),
+        ];
+      });
+      return { productId: product.productId, productName: product.title, variants };
+    })
+    .filter((group) => group.variants.length > 0);
+  const totalPages = Math.ceil(groups.length / size);
+  return ok({
+    items: groups.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    totalElements: groups.length,
+    totalPages,
+    hasNext: page + 1 < totalPages,
+    hasPrevious: page > 0,
+  });
 }
 
 /**

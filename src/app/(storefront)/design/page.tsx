@@ -1,24 +1,8 @@
-import { Suspense } from "react";
+import { redirect } from "next/navigation";
 
-import { DesignAreaSkeleton } from "@/features/product-design/components/design-area-skeleton";
-import { MockReviewPanel } from "@/features/product-design/components/mock-review-panel";
+import { STORE_ROUTES } from "@/constants";
 
-import { DesignListWithCatalog } from "./designable-products";
-
-import type { Metadata } from "next";
-
-export const metadata: Metadata = { title: "Thiết kế của tôi" };
-
-export default function DesignListPage() {
-  return (
-    <>
-      {/* nuqs reads search params: Suspense keeps the rest of the route static. */}
-      <Suspense
-        fallback={<DesignAreaSkeleton section="designs" />}
-      >
-        <DesignListWithCatalog />
-      </Suspense>
-      <MockReviewPanel />
-    </>
-  );
+/** "Thiết kế của tôi" was dropped (2026-12-04): every design lives in a project (docs 12 BR-23), so old links land on the projects. */
+export default function DesignPage() {
+  redirect(STORE_ROUTES.design.projects);
 }

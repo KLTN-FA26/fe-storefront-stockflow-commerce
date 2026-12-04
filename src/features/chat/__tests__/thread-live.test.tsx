@@ -243,11 +243,9 @@ describe("thread header (SF-UX-22, -26, -27)", () => {
   ];
 
   it("links the contract to its order's contract section and hides the production order", async () => {
-    const user = userEvent.setup();
     mockBackend({ conversation: { contexts } });
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    await user.click(await screen.findByRole("button", { name: /Chứng từ/ }));
-    const chips = await screen.findByRole("list", { name: "Chứng từ của cuộc trò chuyện" });
+    const chips = await screen.findByRole("list", { name: "Nội dung đang trao đổi" });
     expect(within(chips).getByRole("link", { name: "Hợp đồng HD-1" })).toHaveAttribute(
       "href",
       `/account/orders/${ORDER_ID}#hop-dong`,
@@ -256,17 +254,33 @@ describe("thread header (SF-UX-22, -26, -27)", () => {
     expect(chips).not.toHaveTextContent("Đơn sản xuất");
   });
 
-  it("keeps the documents in a side panel behind 'Chứng từ (n)', counting only the shown ones", async () => {
-    const user = userEvent.setup();
+  it("shows what the conversation is about in plain sight, without a 'Chứng từ' button", async () => {
     mockBackend({ conversation: { contexts } });
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    const toggle = await screen.findByRole("button", { name: "Chứng từ (2)" });
+    const chips = await screen.findByRole("list", { name: "Nội dung đang trao đổi" });
+    expect(within(chips).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Chứng từ/ })).not.toBeInTheDocument();
+  });
+
+  it("links a product back to its storefront page by its slug", async () => {
+    mockBackend({
+      conversation: {
+        contexts: [
+          {
+            id: "v1",
+            kind: "VARIANT",
+            refId: "60e3b397-b139-326f-b8ff-67835eb4190c",
+            label: "Hộp giấy đựng bánh in logo - cỡ M",
+            status: "PUBLISHED",
+            slug: "hop-banh-m",
+          },
+        ],
+      },
+    });
+    renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
     expect(
-      screen.queryByRole("list", { name: "Chứng từ của cuộc trò chuyện" }),
-    ).not.toBeInTheDocument();
-    await user.click(toggle);
-    const panel = await screen.findByRole("dialog", { name: "Chứng từ của cuộc trò chuyện" });
-    expect(within(panel).getAllByRole("listitem")).toHaveLength(2);
+      await screen.findByRole("link", { name: "Sản phẩm Hộp giấy đựng bánh in logo - cỡ M" }),
+    ).toHaveAttribute("href", "/catalog/variants/hop-banh-m");
   });
 
   it("promises nothing when the BE does not say it is business hours", async () => {

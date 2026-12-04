@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { pageResponseSchema } from "@/lib/api/page-response";
-import { availabilitySchema } from "@/lib/catalog/schemas";
 import { beId } from "@/lib/validation/primitives";
 
 // Jackson runs with `default-property-inclusion: non_null`: a nullable field is absent from the
@@ -9,37 +8,13 @@ import { beId } from "@/lib/validation/primitives";
 // Ids are beId() (any 8-4-4-4-12 hex): the dev catalogue has ids without RFC version/variant bits.
 
 /**
- * `kind` is sent by the BE on the card and the product detail (BE PR #200; product.products.kind).
+ * `kind` is sent by the BE on a variant's page (BE PR #200; product.products.kind).
  * It stays optional so an older BE keeps working: a missing value reads as "not known to be
  * customizable". A kind the FE does not know yet (a new BE value) reads the same way instead of
  * failing the catalogue page or the PDP.
  */
 export const productKindSchema = z.enum(["STANDARD", "CUSTOMIZABLE"]);
 const productKindField = productKindSchema.optional().catch(undefined);
-
-/** A variant on a list row: its SKU and name (never a price - the portal shows none - nor stock: /availability). */
-export const catalogCardSkuDtoSchema = z.object({
-  sku: z.string().min(1),
-  name: z.string().nullish(),
-});
-
-/**
- * One row of GET /catalog/products (CatalogCardResponse): never a price or stock. `primaryImageUrl`
- * and `skus` were added to the row so a card needs no detail and gallery call of its own; a BE
- * without them sends neither, so both stay optional and the list falls back to those calls.
- * `skus` present (even empty) means the BE answered the new row; `primaryImageUrl` is then absent
- * only for a product with no approved image.
- */
-export const catalogCardDtoSchema = z.object({
-  productId: beId(),
-  slug: z.string().min(1),
-  title: z.string().min(1),
-  kind: productKindField,
-  seoTitle: z.string().nullish(),
-  primaryImageUrl: z.string().min(1).nullish(),
-  skus: z.array(catalogCardSkuDtoSchema).nullish(),
-});
-export const catalogPageDtoSchema = pageResponseSchema(catalogCardDtoSchema);
 
 /** One axis value of a variant, e.g. axis "Dung tích" = "12oz" (BE CatalogProductResponse.Option). */
 export const catalogVariantOptionDtoSchema = z.object({
@@ -51,13 +26,12 @@ export const catalogVariantOptionDtoSchema = z.object({
 
 /**
  * A variant (quy cách) of the product page (BE CatalogProductResponse.VariantResponse). No price on the portal and no
- * stock (kltn-docs 13 BR-04, BR-11): the indicator is GET /catalog/products/availability; an older BE sent one, read it
- * when present. Since BE #493 (ADR-0013) it also carries its id, name, axis values and description - all optional so
+ * stock (kltn-docs 13 BR-04, BR-11): a variant has none - only a customer's own SKU has an indicator; an older BE's
+ * `availability` field is dropped by the parse. Since BE #493 (ADR-0013) it also carries its id, name, axis values and description - all optional so
  * an older BE keeps working.
  */
 export const catalogVariantDtoSchema = z.object({
   sku: z.string().min(1),
-  availability: availabilitySchema.nullish(),
   variantId: beId().nullish(),
   name: z.string().nullish(),
   /** The variant's own description, else the product's: HTML the BE cleaned to its allow-list. */
@@ -95,25 +69,80 @@ export const catalogAttributeDtoSchema = z.object({
   bool: z.boolean().nullish(),
 });
 
-/**
- * GET /catalog/products/{slug} (CatalogProductResponse). `description` is HTML since BE #493 (Tiptap, cleaned by the BE
- * to an allow-list - ADR-0013); render it through `RichTextView`, never as text. `brand`, `category` and `attributes`
- * came with it, optional for an older BE.
- */
-export const catalogProductDtoSchema = z.object({
+/* ── The storefront by variant (kltn-docs 13 chốt lại 2026-12-02, BR-19): a card and a page are one variant ── */
+
+/** One card of GET /catalog/variants (CatalogVariantCardResponse): never a price or stock (13 BR-04, BR-11). */
+export const catalogVariantCardDtoSchema = z.object({
+  variantId: beId(),
   productId: beId(),
+  sku: z.string().min(1),
+  slug: z.string().min(1),
+  /** "Product · variant". */
+  title: z.string().min(1),
+  seoTitle: z.string().nullish(),
+  primaryImageUrl: z.string().min(1).nullish(),
+});
+export const catalogVariantCardPageDtoSchema = pageResponseSchema(catalogVariantCardDtoSchema);
+/** GET /catalog/variants/{slug}/alternatives (13 Q8): the other variants of the product still on the storefront. */
+export const catalogAlternativesDtoSchema = z.array(catalogVariantCardDtoSchema);
+
+/** Another variant of the same product on the storefront, this one included (CatalogVariantResponse.Sibling). */
+export const catalogSiblingDtoSchema = z.object({
+  variantId: beId(),
+  sku: z.string().min(1),
+  slug: z.string().min(1),
+  name: z.string().nullish(),
+  options: z.array(catalogVariantOptionDtoSchema).nullish(),
+});
+
+/**
+ * GET /catalog/variants/{slug} (CatalogVariantResponse): the variant, the facts of its product and its siblings. A
+ * slug not on the storefront answers 404 NOT_FOUND (13 Q8). `descriptionHtml` is the variant's own, else its
+ * product's: render it through `RichTextView`.
+ */
+export const catalogVariantDetailDtoSchema = z.object({
+  variantId: beId(),
+  productId: beId(),
+  sku: z.string().min(1),
   slug: z.string().min(1),
   title: z.string().min(1),
-  kind: productKindField,
-  description: z.string().nullish(),
+  productName: z.string().min(1),
+  descriptionHtml: z.string().nullish(),
+  ownDescription: z.boolean().nullish(),
   seoTitle: z.string().nullish(),
   seoDescription: z.string().nullish(),
+  options: z.array(catalogVariantOptionDtoSchema).nullish(),
   brand: catalogBrandDtoSchema.nullish(),
   category: catalogCategoryDtoSchema.nullish(),
   attributes: z.array(catalogAttributeDtoSchema).nullish(),
-  variants: z.array(catalogVariantDtoSchema),
+  siblings: z.array(catalogSiblingDtoSchema),
   galleryUrl: z.string().nullish(),
+  kind: productKindField,
 });
+
+/**
+ * One group of GET /catalog/designable-products (DesignableProductResponse; kltn-docs 13 §4.5, 12 §4.7, Q11): a
+ * product with the variants a design may start on - marked for the storefront, with an active template. The BE
+ * groups and filters; the storefront only shows it.
+ */
+export const designableProductDtoSchema = z.object({
+  productId: beId(),
+  productName: z.string().min(1),
+  imageUrl: z.string().min(1).nullish(),
+  variants: z.array(
+    z.object({
+      variantId: beId(),
+      sku: z.string().min(1),
+      slug: z.string().min(1),
+      name: z.string().nullish(),
+      imageUrl: z.string().min(1).nullish(),
+      templateCode: z.string().nullish(),
+    }),
+  ),
+});
+export const designableProductPageDtoSchema = pageResponseSchema(designableProductDtoSchema);
+/** BE DesignableProductsController: at most this many products per page. */
+export const DESIGNABLE_PAGE_SIZE_MAX = 50;
 
 export const galleryImageDtoSchema = z.object({
   id: beId(),
@@ -129,10 +158,7 @@ export const galleryImageDtoSchema = z.object({
 /** GET /catalog/products/{slug}/gallery (CatalogGalleryResponse). */
 export const catalogGalleryDtoSchema = z.object({ images: z.array(galleryImageDtoSchema) });
 
-/**
- * GET /catalog/search/suggestions (SearchSuggestionResponse). `sku` is the SKU the text matched,
- * else the listing's first published one; with none published it is null, so absent (non_null).
- */
+/** A search-box completion: a variant the search found (made from a GET /catalog/variants card). */
 export const searchSuggestionDtoSchema = z.object({
   title: z.string().min(1),
   slug: z.string().min(1),

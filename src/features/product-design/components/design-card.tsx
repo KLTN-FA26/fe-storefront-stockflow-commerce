@@ -31,12 +31,13 @@ import { allowedActions, isReturned } from "../lifecycle";
 import { designCardView } from "../selectors";
 import type { Design } from "../types";
 import { DesignQuoteEntryButton, useMayEnterQuote } from "./design-quote-entry-button";
+import { DesignImage } from "./design-image";
 import { DesignStatusBadge } from "./design-status-badge";
 import { useMayAddToProjectQuote } from "./add-to-project-quote-button";
 import { ADD_TO_PROJECT_QUOTE, AddToProjectQuoteDialog } from "./quote-request-dialog";
 
 /** The preview image of a design, or a placeholder when it has none yet. */
-function Thumbnail({ src, alt }: { src: string | null; alt: string }) {
+export function Thumbnail({ src, alt }: { src: string | null; alt: string }) {
   if (src) {
     return (
       <Image
@@ -105,8 +106,7 @@ export function DesignCard({
   notes,
   offerProjectQuote = true,
 }: DesignCardProps) {
-  const { title, subtitle, updatedLabel, status, returnReason, previewUrl } =
-    designCardView(design);
+  const { title, subtitle, updatedLabel, status, returnReason } = designCardView(design);
   const actions = allowedActions(design);
   const href = STORE_ROUTES.design.detail(design.id);
   const quoteOffered = useMayAddToProjectQuote(design) && offerProjectQuote;
@@ -121,7 +121,11 @@ export function DesignCard({
     <article className="bg-bg-surface border-border-default flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--card-shadow)] transition-shadow duration-200 hover:shadow-[var(--sh-md)]">
       {/* Every card keeps the 4:3 frame, with or without a preview, so a grid row lines up. */}
       <div className="bg-bg-subtle relative aspect-[4/3] overflow-hidden">
-        <Thumbnail src={previewUrl} alt={`Bản xem trước ${title}`} />
+        <DesignImage
+          design={design}
+          alt={`Bản xem trước ${title}`}
+          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+        />
         {selection ? <div className="absolute top-1 left-1">{selection}</div> : null}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-[var(--card-pad)]">

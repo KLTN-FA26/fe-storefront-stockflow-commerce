@@ -127,17 +127,16 @@ export async function getDraftCount(signal?: AbortSignal): Promise<DraftCount> {
 
 /**
  * POST /designs/mine — a DRAFT from a variant with a template (docs 12 BR-01, BR-02). The BE wants
- * the product's id and the template's code, which the product's customization read lists by SKU
- * (F-12); a SKU it does not list has no template to design on (404 PRINT_CONFIG_NOT_FOUND).
+ * the product's id, the SKU and the template's code, which the variant's customization read gives
+ * (F-12); a variant it lists no template for cannot be designed on (404 PRINT_CONFIG_NOT_FOUND).
  */
 export async function createDesign(input: CreateDesignInput): Promise<Design> {
-  const { productSlug, sku, name, projectId, idempotencyKey } =
-    createDesignInputSchema.parse(input);
-  const customization = await readCustomization(productSlug, sku);
-  const template = templateOfSku(customization, sku);
+  const { variantSlug, name, projectId, idempotencyKey } = createDesignInputSchema.parse(input);
+  const customization = await readCustomization(variantSlug);
+  const template = templateOfSku(customization);
   const body = {
     productId: customization.productId,
-    sku,
+    sku: template.sku,
     templateCode: template.code,
     name,
     ...(projectId ? { projectId } : {}),

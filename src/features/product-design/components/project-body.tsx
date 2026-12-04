@@ -15,6 +15,7 @@ import type { Design, DesignProject } from "../types";
 import { MockReviewPanel } from "./mock-review-panel";
 import { AddDesignsDialog } from "./add-designs-dialog";
 import { CloneDesignDialog } from "./clone-design-dialog";
+import { DeleteDesignDialog } from "./delete-design-dialog";
 import { Design3DDialog } from "./design-3d-dialog";
 import { DesignListSkeleton, DesignLoadError } from "./design-list-states";
 import { NewDesignDialog, type DesignableCatalogue } from "./new-design-dialog";
@@ -56,6 +57,7 @@ export function ProjectBody({
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<Design | null>(null);
   const [cloning, setCloning] = useState<Design | null>(null);
+  const [deleting, setDeleting] = useState<Design | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [askingQuote, setAskingQuote] = useState(askQuote);
   const open = project.status === "ACTIVE";
@@ -123,6 +125,7 @@ export function ProjectBody({
           onChoose={choose}
           onView3D={setViewing}
           onClone={setCloning}
+          onDelete={setDeleting}
         />
       ) : designs.isError ? (
         <DesignLoadError
@@ -150,11 +153,12 @@ export function ProjectBody({
         </>
       ) : null}
       <Design3DDialog design={viewing} onClose={() => setViewing(null)} loadFonts={loadFonts} />
+      <DeleteDesignDialog design={deleting} onClose={() => setDeleting(null)} />
       <CloneDesignDialog
         design={cloning}
         open={cloning !== null}
         onOpenChange={(next) => (next ? undefined : setCloning(null))}
-        skusOf={catalogue.skusOf}
+        variantsOf={catalogue.variantsOf}
       />
     </div>
   );

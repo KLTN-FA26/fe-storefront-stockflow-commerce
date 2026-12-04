@@ -72,9 +72,9 @@ describe("TC-F13-01: opening a conversation about one of the customer's document
     renderWithProviders(<ChatNewScreen kind="ORDER" id="someone-elses-order" />);
     await user.click(screen.getByRole("button", { name: "Bắt đầu trò chuyện" }));
     expect(
-      await screen.findByText(/không tìm thấy chứng từ này trong tài khoản của bạn/i),
+      await screen.findByText(/không tìm thấy nội dung này trong tài khoản của bạn/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat với Sale không gắn chứng từ" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Chat với Sale không gắn nội dung" })).toHaveAttribute(
       "href",
       "/chat/new",
     );

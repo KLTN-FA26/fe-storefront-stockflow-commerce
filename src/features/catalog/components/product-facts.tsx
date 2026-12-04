@@ -1,11 +1,17 @@
 import { attributeText } from "../selectors";
-import type { CatalogProduct } from "../types";
+import type { CatalogVariantDetail } from "../types";
 
 /**
- * Brand, category and descriptive attributes of a product (BE #493, ADR-0013). Each part shows only when the BE sends
+ * Brand and category of the product, and the descriptive attributes of this variant (BE #493, ADR-0013). The values
+ * are the variant's own, not its product's (kltn-docs 13 chốt lại 2026-12-04): two variants of one cup may show
+ * different specs, and an attribute the variant has no value for is not sent. Each part shows only when the BE sends
  * it; nothing at all for an older BE. The category is text: the storefront has no category page to link to yet.
  */
-export function ProductFacts({ product }: { product: CatalogProduct }) {
+export function ProductFacts({
+  product,
+}: {
+  product: Pick<CatalogVariantDetail, "brand" | "category" | "attributes">;
+}) {
   const facts = [
     ...(product.brand ? [{ label: "Thương hiệu", value: product.brand.name }] : []),
     ...(product.category ? [{ label: "Danh mục", value: product.category.name }] : []),

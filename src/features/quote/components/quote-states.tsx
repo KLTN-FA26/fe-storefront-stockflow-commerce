@@ -126,7 +126,7 @@ export function NoQuotesYet() {
       description="Gửi yêu cầu báo giá từ một thiết kế đã duyệt, hoặc chat với Sale. Báo giá Sale gửi sẽ hiện tại đây."
       action={
         <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={STORE_ROUTES.design.list}>Xem thiết kế của tôi</Link>
+          <Link href={STORE_ROUTES.design.projects}>Xem dự án thiết kế</Link>
         </Button>
       }
     />

@@ -73,9 +73,9 @@ describe("DesktopOnlyGate", () => {
 
     expect(screen.getByRole("heading", { name: NOTICE })).toBeInTheDocument();
     expect(screen.queryByLabelText("Tên thiết kế")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Thiết kế của tôi" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Dự án thiết kế" })).toHaveAttribute(
       "href",
-      "/design",
+      "/design/projects",
     );
   });
 

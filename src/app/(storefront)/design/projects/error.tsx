@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { STORE_ROUTES } from "@/constants";
+import { APP_ROUTES } from "@/constants";
 import { Alert } from "@/components/shared";
 import { PageShell } from "@/components/storefront/layout";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ export default function ProjectsError({ error, reset }: { error: Error; reset: (
         </Alert>
         <div className="flex flex-wrap gap-3">
           <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
-            <Link href={STORE_ROUTES.design.list}>Về thiết kế của tôi</Link>
+            <Link href={APP_ROUTES.home}>Về trang chủ</Link>
           </Button>
           <Button className="min-h-11 rounded-[var(--r-md)] px-4" onClick={() => reset()}>
             Thử lại

@@ -5,12 +5,14 @@ import { designBackend } from "@/features/product-design/__tests__/design-backen
 import { printConfigFor } from "@/lib/api/mock-fixtures/design-print-configs";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { ProductWithDesign } from "../product-with-design";
+import { VariantWithDesign } from "../variant-with-design";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 // The mock adapter adds latency per request, and the page reads several (product, stock, print config…).
 const WAIT = { timeout: 5000 };
 
-const CUP = "ly-giay-2-lop-12oz";
+const CUP = "cup-paper-12oz-wht";
 const CUP_SKU = "CUP-PAPER-12OZ-WHT";
 
 beforeEach(() => {
@@ -21,15 +23,15 @@ afterEach(() => {
   signOut();
 });
 
-/** The product page as the route composes it: the catalog screen with the design feature's entry. */
-describe("the product page of a customizable product", () => {
+/** The variant page as the route composes it: the catalog screen with the design feature's entry. */
+describe("the variant page of a customizable product", () => {
   it("offers 'Thiết kế' for a variant with a print configuration, beside the Sale chat", async () => {
     await designBackend();
-    renderWithProviders(<ProductWithDesign slug={CUP} />);
+    renderWithProviders(<VariantWithDesign slug={CUP} />);
 
     expect(await screen.findByRole("link", { name: "Thiết kế" }, WAIT)).toHaveAttribute(
       "href",
-      `/design/new?product=${CUP}&sku=${CUP_SKU}`,
+      `/design/new?variant=${CUP}`,
     );
     expect(screen.getAllByRole("link", { name: "Chat với Sale" })).toHaveLength(1);
   });
@@ -38,7 +40,7 @@ describe("the product page of a customizable product", () => {
     await designBackend({
       printConfigFor: (slug, sku) => (sku === CUP_SKU ? null : printConfigFor(slug, sku)),
     });
-    renderWithProviders(<ProductWithDesign slug={CUP} />);
+    renderWithProviders(<VariantWithDesign slug={CUP} />);
 
     expect(
       await screen.findByText("Quy cách này chưa nhận thiết kế", undefined, WAIT),

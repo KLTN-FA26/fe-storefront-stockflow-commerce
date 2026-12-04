@@ -57,12 +57,16 @@ afterEach(() => {
 const catalogue: DesignableCatalogue = {
   status: "ready",
   products: [
-    { slug: "ly-giay-2-lop-12oz", title: "Ly giấy 2 lớp 12oz", skus: ["CUP-PAPER-12OZ-WHT"] },
+    {
+      productId: "p-cup",
+      title: "Ly giấy 2 lớp 12oz",
+      variants: [{ slug: "cup-paper-12oz-wht", sku: "CUP-PAPER-12OZ-WHT", name: null }],
+    },
   ],
   stale: false,
   more: null,
   onSearch: vi.fn(),
-  skusOf: async () => ["CUP-PAPER-12OZ-WHT"],
+  variantsOf: async () => [{ slug: "cup-paper-12oz-wht", sku: "CUP-PAPER-12OZ-WHT", name: null }],
 };
 
 const show = (projectId: string) =>
@@ -318,15 +322,18 @@ describe("ProjectScreen", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Tạo bản mới trong dự án" }, WAIT),
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Ly giấy 2 lớp 12oz" }));
-    const sku = await screen.findByRole("radio", { name: "CUP-PAPER-12OZ-WHT" }, WAIT);
-    await waitFor(() => expect(sku).toBeEnabled(), WAIT);
-    await userEvent.click(sku);
+    // The only printable variant is chosen for the customer (R6).
+    const sku = await screen.findByRole(
+      "radio",
+      { name: "Ly giấy 2 lớp 12oz (CUP-PAPER-12OZ-WHT)" },
+      WAIT,
+    );
+    await waitFor(() => expect(sku).toBeChecked(), WAIT);
     const start = screen.getByRole("button", { name: "Bắt đầu" });
     await waitFor(() => expect(start).toBeEnabled(), WAIT);
     await userEvent.click(start);
     expect(env.push).toHaveBeenCalledWith(
-      `/design/new?product=ly-giay-2-lop-12oz&sku=CUP-PAPER-12OZ-WHT&project=${project.id}`,
+      `/design/new?variant=cup-paper-12oz-wht&project=${project.id}`,
     );
   });
 
@@ -409,6 +416,19 @@ describe("ProjectScreen", () => {
     expect(within(await cardOf(n.draft)).getByRole("checkbox")).toBeInTheDocument();
     expect(within(await cardOf(n.pending)).queryByRole("checkbox")).toBeNull();
     expect(within(await cardOf(n.approved)).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("deletes a draft from its card's menu, after a confirmation ('Thiết kế của tôi' is gone)", async () => {
+    const project = await projectWith(draft);
+    const n = await names();
+    show(project.id);
+    await userEvent.click(
+      within(await cardOf(n.draft)).getByRole("button", { name: `Thao tác khác với ${n.draft}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: `Xoá ${n.draft}` }));
+    expect(
+      await screen.findByRole("dialog", { name: "Xoá bản nháp này?" }, WAIT),
+    ).toBeInTheDocument();
   });
 
   it("renames the project in place", async () => {
