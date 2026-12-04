@@ -5,8 +5,9 @@ import { Controller } from "react-hook-form";
 
 import { STORE_ROUTES } from "@/constants";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
+import { addressMapPoint } from "@/lib/domain/customer-address";
 
-import { Alert } from "@/components/shared";
+import { Alert, LocationMap } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -39,6 +40,8 @@ export function QuotePreparationFields({
   const shown = draft ? state.foresee(draft) : undefined;
   // The question is said with its choices, before any send, unless the send's notice says it.
   const askNow = shown !== undefined && shown.length > 0 && state.message !== L.alreadyAsked;
+  // The chosen address on the map, when it has a point; the pin is moved in the address book only.
+  const chosen = state.addresses.find((address) => address.addressId === state.addressId);
   return (
     <div className="grid gap-3">
       <div className="grid gap-2">
@@ -59,7 +62,7 @@ export function QuotePreparationFields({
                 ref={field.ref}
                 onBlur={field.onBlur}
                 id="quote-delivery-address"
-                className="min-h-11 w-full"
+                className="min-h-11 w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
                 aria-invalid={!!error}
                 aria-describedby={error ? "quote-address-error" : undefined}
               >
@@ -79,6 +82,7 @@ export function QuotePreparationFields({
             </Select>
           )}
         />
+        <LocationMap point={chosen ? addressMapPoint(chosen) : null} />
         {error ? (
           <p id="quote-address-error" role="alert" className="text-danger text-sm">
             {error}
@@ -111,6 +115,10 @@ export function QuotePreparationFields({
         <p role="alert" className="text-ink-secondary text-sm">
           {state.message}
         </p>
+      ) : null}
+      {!state.message && state.options.isError ? (
+        // Fail-open: quote-options could not be read; the ask can still be sent (BE checks it).
+        <p className="text-ink-tertiary text-xs">{L.optionsUnchecked}</p>
       ) : null}
       {askNow ? <p className="text-ink-secondary text-sm">{L.alreadyAsked}</p> : null}
       <QuoteConflictFields state={state} disabled={disabled} shown={shown} />

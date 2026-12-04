@@ -8,10 +8,11 @@ import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
-import { projectQuoteFieldErrorsOf } from "../quote-request-errors";
+import { dateRefusalsOf, projectQuoteFieldErrorsOf } from "../quote-request-errors";
 import { draftQuoteLines, projectQuoteFormSchema } from "../quote-request-schemas";
 import type { QuoteRow } from "../quote-request-rules";
 import type { Design, ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
+import { focusFirstInvalid } from "./focus-invalid";
 import { QuoteRowList } from "./project-quote-row-list";
 import { ProjectQuoteDateField } from "./project-quote-rows";
 import { QuotePreparationFields } from "./quote-preparation-fields";
@@ -50,6 +51,8 @@ export function BatchQuoteForm({
     defaultValues: {
       lines: rows.map(({ designId, chosen, cartons }) => ({ designId, chosen, cartons })),
       desiredDeliveryDate: "",
+      multipleDates: false,
+      deliveryDates: [],
     },
   });
   const { fields } = useFieldArray({ control: form.control, name: "lines" });
@@ -59,8 +62,10 @@ export function BatchQuoteForm({
     if (!error || !last.current) return;
     preparation.capture(error, last.current);
     const found = projectQuoteFieldErrorsOf(error);
-    if (found?.desiredDeliveryDate)
-      form.setError("desiredDeliveryDate", { message: found.desiredDeliveryDate });
+    for (const [name, message] of found
+      ? dateRefusalsOf(found, form.getValues("multipleDates"))
+      : [])
+      form.setError(name, { message });
     for (const [index, message] of found?.cartons ?? []) {
       const id = last.current.lines[index]?.designId;
       const row = form.getValues("lines").findIndex((line) => line.designId === id);
@@ -83,11 +88,14 @@ export function BatchQuoteForm({
           onReady();
           return;
         }
-        void form.handleSubmit(async (input) => {
-          last.current = input;
-          const prepared = await preparation.prepare(input);
-          if (prepared) onReady(prepared);
-        })(event);
+        void form.handleSubmit(
+          async (input) => {
+            last.current = input;
+            const prepared = await preparation.prepare(input);
+            if (prepared) onReady(prepared);
+          },
+          (_errors, invalid) => focusFirstInvalid(invalid),
+        )(event);
       }}
     >
       <div className="flex min-h-11 items-center gap-2">
@@ -118,8 +126,15 @@ export function BatchQuoteForm({
           />
           <ProjectQuoteDateField
             control={form.control}
-            error={form.formState.errors.desiredDeliveryDate?.message}
+            errors={form.formState.errors}
             disabled={preparation.checking}
+            hinted
+            // A submission's ask joins the open request: a blank date keeps its dates (BE mergeLines).
+            keptDate={
+              preparation.options.isSuccess
+                ? preparation.keptDates(preparation.options.data.openRequest)
+                : undefined
+            }
           />
           <QuotePreparationFields
             state={preparation}

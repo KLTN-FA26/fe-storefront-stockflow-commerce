@@ -117,7 +117,7 @@ describe("ProjectQuoteSection", () => {
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "40");
     await pickDate(
       user,
-      within(dialog).getByLabelText("Ngày giao mong muốn chung của dự án (không bắt buộc)"),
+      within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)"),
       FUTURE_DAY,
     );
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
@@ -155,7 +155,7 @@ describe("ProjectQuoteSection", () => {
     const dialog = await openDialog(user, "Thêm bản vào yêu cầu");
     // Every design is offered so another address can ask separately; the only fresh design starts chosen.
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(2);
-    expect(within(dialog).getByText(/báo giá sẽ chờ bản đó được duyệt/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Báo giá sẽ chờ bản chưa duyệt")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "6");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
 
@@ -335,11 +335,9 @@ describe("ProjectQuoteSection", () => {
     await screen.findByText("10 thùng", undefined, FIRST_READ);
     const dialog = await openDialog(user, "Thêm bản vào yêu cầu");
 
-    const date = within(dialog).getByLabelText(
-      "Ngày giao mong muốn chung của dự án (không bắt buộc)",
-    );
+    const date = within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)");
     expect(date).toHaveTextContent("Chọn ngày");
-    expect(date).toHaveAccessibleDescription(/Để trống thì giữ ngày này/);
+    expect(date).toHaveAccessibleDescription(/Hiện tại:/);
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "2");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
     expect(
@@ -457,9 +455,7 @@ describe("ProjectQuoteSection", () => {
     const dialog = await openDialog(user, "Yêu cầu báo giá cả dự án");
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1);
     expect(within(dialog).queryByText(nameOf(project, returned))).not.toBeInTheDocument();
-    expect(
-      within(dialog).getByText(/Dự án đã đóng nên chỉ chọn được bản đã duyệt/),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Chỉ bản đã duyệt · Số thùng là gợi ý")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "7");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
     expect(
@@ -655,8 +651,13 @@ it("shows each open request under its own delivery address", async () => {
     deliveryAddressId: "7a2d3b4c-5e6f-4a70-9b82-1c3d4e5f6a71",
   });
   await renderSection(id);
-  await screen.findByText(/Địa chỉ giao hàng: 12 Nguyễn Huệ/, undefined, FIRST_READ);
-  expect(screen.getByText(/Địa chỉ giao hàng: 45 Tràng Tiền/)).toBeInTheDocument();
+  // The label is lighter than the address it names: two spans of one line.
+  const addressLine = (address: RegExp) => (_: string, element: Element | null) =>
+    element?.tagName === "P" && /^Địa chỉ giao hàng: /.test(element.textContent ?? "")
+      ? address.test(element.textContent ?? "")
+      : false;
+  await screen.findByText(addressLine(/12 Nguyễn Huệ/), undefined, FIRST_READ);
+  expect(screen.getByText(addressLine(/45 Tràng Tiền/))).toBeInTheDocument();
   expect(screen.getAllByRole("list", { name: "Các bản trong yêu cầu" })).toHaveLength(2);
   expect(screen.getByText("10 thùng")).toBeInTheDocument();
   expect(screen.getByText("20 thùng")).toBeInTheDocument();

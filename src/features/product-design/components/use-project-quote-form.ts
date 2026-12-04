@@ -16,6 +16,7 @@ import {
   isCustomerInactive,
   isQuoteRequestClosed,
   isQuoteRequestConflict,
+  dateRefusalsOf,
   projectQuoteFieldErrorsOf,
   refusedQuoteDesignIdsOf,
 } from "../quote-request-errors";
@@ -23,6 +24,7 @@ import { useAddProjectQuoteLines, useEditProjectQuoteRequest } from "../quote-re
 import { addRowsOf, editRowsOf, formValuesOf, wouldHoldQuote } from "../quote-request-rules";
 import { projectQuoteFormSchema } from "../quote-request-schemas";
 
+import { focusFirstInvalid } from "./focus-invalid";
 import { useQuotePreparation } from "./use-quote-preparation";
 import { useQuoteRequestReread } from "./use-quote-request-reread";
 
@@ -99,16 +101,14 @@ export function useProjectQuoteForm({
     resolver: zodResolver(projectQuoteFormSchema),
     // An add's date starts blank and is sent only when picked: blank keeps the request's own (a
     // past one, or one just changed in another tab), which an add cannot check by a version.
-    defaultValues: formValuesOf(rows, mode === "edit" ? base?.desiredDeliveryDate : null),
+    defaultValues: formValuesOf(rows, mode === "edit" ? base : null),
   });
   const { fields } = useFieldArray({ control: form.control, name: "lines" });
   const typed = useWatch({ control: form.control, name: "lines" });
   const reread = useQuoteRequestReread(project.id, (fresh) => {
     setBase(fresh);
     if (fresh) {
-      form.reset(
-        formValuesOf(editRowsOf(designs, fresh, project.status), fresh.desiredDeliveryDate),
-      );
+      form.reset(formValuesOf(editRowsOf(designs, fresh, project.status), fresh));
     }
   });
 
@@ -129,8 +129,10 @@ export function useProjectQuoteForm({
       });
     }
     const found = projectQuoteFieldErrorsOf(error);
-    if (found?.desiredDeliveryDate) {
-      form.setError("desiredDeliveryDate", { message: found.desiredDeliveryDate });
+    for (const [name, message] of found
+      ? dateRefusalsOf(found, form.getValues("multipleDates"))
+      : []) {
+      form.setError(name, { message });
     }
     for (const [line, message] of found?.cartons ?? []) {
       const row = sent[line];
@@ -138,32 +140,35 @@ export function useProjectQuoteForm({
     }
   };
 
-  const submit = form.handleSubmit(async (rawInput) => {
-    const input = await preparation.prepare(rawInput);
-    if (!input) return;
-    // The form rows of the lines sent, in order: `lines[k]` of a refusal is row `sent[k]`.
-    const sent = form.getValues("lines").flatMap((line, index) => (line.chosen ? [index] : []));
-    reread.clearNotice();
-    const onError = (error: unknown) => {
-      preparation.capture(error, rawInput);
-      refused(error, sent);
-    };
-    if (mode === "edit") {
-      if (!base) return;
-      edit.mutate({ ...input, requestId: base.id, version: base.version }, { onError });
-      return;
-    }
-    add.mutate(conversationId ? { ...input, conversationId } : input, {
-      // A new request opens the chat with Sale, where its card is (docs 12 §4.11.34). Push, so Back
-      // returns to the project. A changed request keeps the sent screen with its chat link.
-      onSuccess: (outcome) => {
-        if (outcome.created && redirectToChat)
-          router.push(STORE_ROUTES.chat.aboutNow("DESIGN_PROJECT", project.id));
-        onSent?.();
-      },
-      onError,
-    });
-  });
+  const submit = form.handleSubmit(
+    async (rawInput) => {
+      const input = await preparation.prepare(rawInput);
+      if (!input) return;
+      // The form rows of the lines sent, in order: `lines[k]` of a refusal is row `sent[k]`.
+      const sent = form.getValues("lines").flatMap((line, index) => (line.chosen ? [index] : []));
+      reread.clearNotice();
+      const onError = (error: unknown) => {
+        preparation.capture(error, rawInput);
+        refused(error, sent);
+      };
+      if (mode === "edit") {
+        if (!base) return;
+        edit.mutate({ ...input, requestId: base.id, version: base.version }, { onError });
+        return;
+      }
+      add.mutate(conversationId ? { ...input, conversationId } : input, {
+        // A new request opens the chat with Sale, where its card is (docs 12 §4.11.34). Push, so Back
+        // returns to the project. A changed request keeps the sent screen with its chat link.
+        onSuccess: (outcome) => {
+          if (outcome.created && redirectToChat)
+            router.push(STORE_ROUTES.chat.aboutNow("DESIGN_PROJECT", project.id));
+          onSent?.();
+        },
+        onError,
+      });
+    },
+    (_errors, event) => focusFirstInvalid(event),
+  );
 
   const error = ask.error;
   const gone = mode === "edit" && !base;

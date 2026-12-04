@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { GoongMapKey } from "@/components/shared/GoongMapKey";
 import { SessionGuard } from "@/features/auth/components/session-guard";
 import { MockReviewPanel } from "@/features/product-design/components/mock-review-panel";
 import { DesktopOnlyGate } from "@/features/product-design/components/desktop-only-gate";
@@ -14,7 +15,7 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
     <div className="bg-bg-subtle text-ink-primary flex min-h-dvh flex-col">
       <SessionGuard>
         <DesktopOnlyGate>
-          {children}
+          <GoongMapKey>{children}</GoongMapKey>
           <MockReviewPanel placement="studio" />
         </DesktopOnlyGate>
       </SessionGuard>

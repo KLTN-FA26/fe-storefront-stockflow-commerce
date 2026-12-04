@@ -312,8 +312,6 @@ describe("SF-UX-24: the signed copy sent in the thread", () => {
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
     const card = await screen.findByRole("region", { name: /Hợp đồng mua bán/ });
     expect(within(card).getByText("Chờ Sale xác nhận")).toBeInTheDocument();
-    expect(within(card).getByRole("status")).toHaveTextContent(
-      /Đã gửi bản ký lúc .*chờ Sale xác nhận/,
-    );
+    expect(within(card).getByRole("status")).toHaveTextContent(/Đã gửi bản ký lúc .*chờ xác nhận/);
   });
 });

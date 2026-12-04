@@ -54,7 +54,6 @@ export function ChatEntryComposer({ state }: { state: ReturnType<typeof useChatE
           {textError}
         </p>
       ) : null}
-      <p className="text-ink-tertiary mt-1.5 text-xs">{FLOW_TEXT.chatEntryComposerText5}</p>
     </form>
   );
 }

@@ -37,8 +37,9 @@ export function ImageGallery({ images: given, productName = "" }: ImageGalleryPr
   }
 
   return (
-    <div className="space-y-3">
-      <div className="border-border-default bg-bg-subtle relative aspect-square overflow-hidden rounded-[var(--r-lg)] border">
+    // Thumbnails run down the left of the picture on a wide screen, under it on a phone.
+    <div className="flex flex-col gap-3 lg:flex-row-reverse">
+      <div className="border-border-default bg-bg-subtle relative aspect-square min-w-0 flex-1 overflow-hidden rounded-[var(--r-lg)] border lg:aspect-[5/4]">
         <Image
           src={selected.src}
           alt={selected.alt}
@@ -48,13 +49,15 @@ export function ImageGallery({ images: given, productName = "" }: ImageGalleryPr
           className="object-contain"
         />
       </div>
-      <div className="-m-1 flex gap-2 overflow-x-auto p-1">
+      <div className="-m-1 flex shrink-0 gap-2 overflow-x-auto p-1 lg:max-h-[min(36rem,70dvh)] lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
         {images.map((image, index) => (
           <Button
             key={`${index}-${image.src}`}
             type="button"
             variant="ghost"
-            className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border p-0 ${active === index ? "border-accent" : "border-border-default"}`}
+            aria-label={`Xem ảnh ${index + 1}`}
+            aria-pressed={active === index}
+            className={`bg-bg-surface relative size-20 shrink-0 overflow-hidden rounded-[var(--r-md)] border p-0 lg:size-24 ${active === index ? "border-accent ring-accent ring-1" : "border-border-default"}`}
             onClick={() => setActive(index)}
           >
             <Image
@@ -62,8 +65,8 @@ export function ImageGallery({ images: given, productName = "" }: ImageGalleryPr
               alt={image.alt}
               fill
               unoptimized={isRemoteImage(image.src)}
-              sizes="64px"
-              className="object-cover"
+              sizes="96px"
+              className="object-contain p-1"
             />
           </Button>
         ))}

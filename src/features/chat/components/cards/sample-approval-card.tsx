@@ -117,7 +117,6 @@ export function SampleApprovalCard({
           />
         </div>
       ) : null}
-      {canApprove ? <p className="text-ink-secondary">{L.card.hint}</p> : null}
       {action.error && target?.kind !== "reprint" ? (
         <p role="alert" className="text-danger">
           {action.error}

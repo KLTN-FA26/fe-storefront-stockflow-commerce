@@ -5,7 +5,7 @@ import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
 import { FLOW_TEXT } from "@/constants/chat-quote-request-card-text";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 
-import { formatDate } from "@/lib/format/date";
+import { desiredDeliveryText } from "@/lib/domain/desired-delivery-dates";
 import { formatNumber } from "@/lib/format/number";
 
 import { MergeAskStatus } from "@/components/storefront/merge-ask";
@@ -51,6 +51,7 @@ export function DesignQuoteRequestCard({ payload }: { payload: DesignQuoteReques
     <CardFrame
       eyebrow={FLOW_TEXT.quoteRequestCardText4}
       title={payload.designName}
+      titleMono={false}
       status={requestStatusMeta(payload.requestStatus, payload.quoteId)}
       footer={
         <Link href={STORE_ROUTES.design.detail(payload.designId)} className={CARD_LINK}>
@@ -74,7 +75,7 @@ export function DesignQuoteRequestCard({ payload }: { payload: DesignQuoteReques
           {cartonsText(payload.cartons)}
         </Fact>
         <Fact label={FLOW_TEXT.quoteRequestCardText10} numeric>
-          {payload.desiredDeliveryDate ? formatDate(payload.desiredDeliveryDate) : "—"}
+          {desiredDeliveryText(payload.desiredDeliveryDate, payload.desiredDeliveryDates, "—")}
         </Fact>
       </Facts>
       {returned ? (
@@ -95,6 +96,7 @@ export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequ
     <CardFrame
       eyebrow={FLOW_TEXT.quoteRequestCardText12}
       title={payload.projectName}
+      titleMono={false}
       status={
         mergeRequestStatusMeta(merge?.state) ?? requestStatusMeta(payload.status, payload.quoteId)
       }
@@ -109,7 +111,7 @@ export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequ
           <Fact label={L.address}>{payload.deliveryAddressLabel}</Fact>
         ) : null}
         <Fact label={FLOW_TEXT.quoteRequestCardText14} numeric>
-          {payload.desiredDeliveryDate ? formatDate(payload.desiredDeliveryDate) : "—"}
+          {desiredDeliveryText(payload.desiredDeliveryDate, payload.desiredDeliveryDates, "—")}
         </Fact>
       </Facts>
       <ul className="divide-border-default border-border-default divide-y rounded-[var(--r-md)] border">

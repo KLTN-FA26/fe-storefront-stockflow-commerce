@@ -89,7 +89,7 @@ function SignedInProjectList() {
           aria-label="Danh sách dự án"
           aria-busy={isPlaceholderData}
           className={cn(
-            "grid items-start gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3",
+            "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4",
             isPlaceholderData && "opacity-60",
           )}
         >

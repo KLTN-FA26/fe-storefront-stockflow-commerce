@@ -96,7 +96,7 @@ function CurrentStep({
       <p className="text-ink-secondary text-sm">
         {formatNumber(approved)} bản đã duyệt.{" "}
         {mayAskQuote
-          ? "Yêu cầu một báo giá cho cả bộ, với một ngày giao chung."
+          ? "Yêu cầu một báo giá cho cả bộ."
           : "Chat với Sale để nhận báo giá cho các bản đã duyệt."}
       </p>
       {mayAskQuote ? (

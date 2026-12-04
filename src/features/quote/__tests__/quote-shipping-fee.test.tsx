@@ -126,8 +126,7 @@ describe("QuoteDetailScreen — Chi tiết phí vận chuyển (pricing plan §2
     expect(section.getByText("Đợt 2 · 0,6 m³")).toBeInTheDocument();
     expect(section.getAllByText("Phí điểm giao")).toHaveLength(2);
     expect(section.getByText("Áp mức phí tối thiểu")).toBeInTheDocument();
-    expect(section.getByText(/có thể lệch vài đồng do làm tròn/)).toBeInTheDocument();
-    expect(section.queryByText(/Sale đã chốt phí vận chuyển khác/)).not.toBeInTheDocument();
+    expect(section.queryByText(/Phí đã chốt riêng/)).not.toBeInTheDocument();
   });
 
   it("says when Sales chose the band by hand, and when their fee differs from the policy's sum", async () => {
@@ -142,20 +141,20 @@ describe("QuoteDetailScreen — Chi tiết phí vận chuyển (pricing plan §2
     );
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     const section = await detailSection();
-    expect(section.getByText(/Sale chọn mức giá theo khoảng cách/)).toBeInTheDocument();
+    expect(section.getByText(/Giá theo khoảng cách/)).toBeInTheDocument();
     expect(section.queryByText(/km$/)).not.toBeInTheDocument();
     expect(section.getByText("Phí vận chuyển").nextElementSibling).toHaveTextContent(/1\.100\.000/);
     expect(section.getByText("Cộng theo bảng giá").nextElementSibling).toHaveTextContent(
       /1\.070\.000/,
     );
-    expect(section.getByText(/Sale đã chốt phí vận chuyển khác/)).toBeInTheDocument();
+    expect(section.getByText(/Phí đã chốt riêng/)).toBeInTheDocument();
   });
 
   it.each([
-    ["NO_ORIGIN", /Chưa chọn kho xuất hàng/],
-    ["NO_DESTINATION", /chưa xác định được vị trí/],
+    ["NO_ORIGIN", /Chưa chọn kho xuất/],
+    ["NO_DESTINATION", /Chưa định vị địa chỉ giao/],
     ["UNAVAILABLE", /Chưa đo được quãng đường/],
-    ["NOTHING_ESTIMABLE", /Chưa có thùng hàng nào đo được thể tích/],
+    ["NOTHING_ESTIMABLE", /Chưa đo được thể tích/],
     ["SOMETHING_NEW", /Chưa có chi tiết cách tính/],
   ])("explains %s in one sentence, without figures", async (status, sentence) => {
     backend(
@@ -186,7 +185,7 @@ describe("QuoteDetailScreen — Chi tiết phí vận chuyển (pricing plan §2
     );
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     const section = await detailSection();
-    expect(section.getByText(/Sale đang bổ sung kích thước thùng/)).toBeInTheDocument();
+    expect(section.getByText(/Đang bổ sung kích thước thùng/)).toBeInTheDocument();
     expect(section.getByText(/LY-GIAY-DEMO-12OZ-XANH/)).toBeInTheDocument();
     expect(section.queryByText(/₫/)).not.toBeInTheDocument();
   });
@@ -209,8 +208,8 @@ describe("QuoteDetailScreen — Chi tiết phí vận chuyển (pricing plan §2
     const charged = section.getAllByText("Bạn trả cho đợt này");
     expect(charged).toHaveLength(2);
     expect(charged[0]?.nextElementSibling).toHaveTextContent(/570\.300/);
-    expect(section.getByText(/làm tròn lên mỗi thùng/)).toHaveTextContent(/400/);
-    expect(section.queryByText(/Sale đã chốt phí vận chuyển khác/)).not.toBeInTheDocument();
+    expect(section.getByText(/Làm tròn lên/)).toHaveTextContent(/400/);
+    expect(section.queryByText(/Phí đã chốt riêng/)).not.toBeInTheDocument();
     expect(section.queryByText("B2")).not.toBeInTheDocument();
   });
 

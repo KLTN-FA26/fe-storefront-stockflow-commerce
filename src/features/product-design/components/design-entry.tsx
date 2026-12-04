@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { Palette, RefreshCw } from "lucide-react";
 
 import { Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
-import { STORE_ROUTES } from "@/constants";
 
 import { usePrintConfig } from "../queries";
 import { isPrintConfigUsable } from "../selectors";
+import { DesignNowButton } from "./choose-project-dialog";
 import { ProductChatLink } from "./launcher-states";
 
 /**
@@ -50,12 +49,13 @@ export function DesignEntry({
   }
   if (config.data && isPrintConfigUsable(config.data)) {
     return (
-      <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)]">
-        <Link href={STORE_ROUTES.design.newFor(variantSlug)}>
-          <Palette aria-hidden className="size-4" />
-          Thiết kế
-        </Link>
-      </Button>
+      <DesignNowButton
+        variantSlug={variantSlug}
+        className="min-h-11 w-full rounded-[var(--r-md)] text-base font-semibold"
+      >
+        <Palette aria-hidden className="size-4" />
+        Thiết kế
+      </DesignNowButton>
     );
   }
   if (!withSalesChat) {

@@ -419,7 +419,7 @@ describe("contract signing screens", () => {
     );
     expect(screen.getByRole("button", { name: "Ký hợp đồng" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Tải lên bản đã ký" })).toBeDisabled();
-    expect(screen.getByText(/Quá hạn ký/)).toHaveTextContent("liên hệ Sale");
+    expect(screen.getByText("Quá hạn ký")).toBeInTheDocument();
   });
   it("hides unsupported signing after an optional endpoint refusal", async () => {
     const { user, post } = await openOtp();
@@ -482,6 +482,6 @@ describe("final round signing blocks", () => {
           quoteNumber: "QT-1",
         }),
       ),
-    ).toContain("báo giá QT-1; Sale cần trả lời trước khi ký");
+    ).toContain("Đang chờ yêu cầu gộp vào QT-1");
   });
 });

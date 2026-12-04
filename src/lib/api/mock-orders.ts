@@ -88,6 +88,14 @@ export function registerOrderMockRoutes(
   registerMockRoute("GET", "/orders/me/:orderId", (config) =>
     respond(book.get(pathParams(config).orderId ?? "")),
   );
+  // BE CustomerShippingController: the mock books no vehicle, so an order of the customer has none
+  // (the page then shows no tracking instead of a failed read on every shipped order).
+  registerMockRoute("GET", "/fulfillment/orders/me/:orderId/vehicles", (config) => {
+    const found = book.get(pathParams(config).orderId ?? "");
+    return found.status === 200
+      ? { status: 200, data: { success: true, data: [] }, headers: {} }
+      : respond(found);
+  });
   registerMockRoute("GET", "/einvoices/me", (config) =>
     respond(book.myEInvoices(queryParams(config))),
   );

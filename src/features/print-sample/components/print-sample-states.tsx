@@ -19,13 +19,7 @@ export function PrintSampleListSkeleton() {
 }
 
 export function NoPrintSamplesYet() {
-  return (
-    <EmptyState
-      icon={<Images aria-hidden className="size-6" />}
-      title={L.emptyTitle}
-      description={L.emptyBody}
-    />
-  );
+  return <EmptyState icon={<Images aria-hidden className="size-6" />} title={L.emptyTitle} />;
 }
 
 /** A query failed with nothing on screen: the refusal in the customer's words, and a retry. */

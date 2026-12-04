@@ -25,7 +25,7 @@ export function PrintSamplesScreen() {
     return <SampleRoundScreen roundId={round} onBack={() => void setUrl({ round: null })} />;
   return (
     <>
-      <PageHeader title={L.pageTitle} subtitle={L.pageSubtitle} />
+      <PageHeader title={L.pageTitle} />
       <PrintSampleList page={page} onPageChange={(next) => void setUrl({ page: next })} />
     </>
   );

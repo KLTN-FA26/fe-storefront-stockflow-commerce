@@ -3,6 +3,7 @@ import { vnDateOf } from "@/features/product-design/quote-request-rules";
 import { quoteShippingAddresses } from "./customer-addresses";
 import { invalidQuoteAddress, readQuoteAddress, resolveMockAsked } from "./design-quote-options";
 import { asRecord, fail, ok, projectNotFound, stableGuid } from "./design-rows";
+import { readDesiredDates, sameDates } from "./design-quote-dates";
 import { createMockDeals, planMockMerge, readMergeDestination } from "./design-store-merge";
 import { emitMockChatEvent } from "./wf02";
 
@@ -13,6 +14,7 @@ import type {
   ProjectQuoteRequestRow,
   ProjectRow,
 } from "./design-rows";
+import type { AskedDates } from "./design-quote-dates";
 import type { StoreContext } from "./design-store-context";
 
 /**
@@ -113,6 +115,7 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
         })()
       : null,
     desiredDeliveryDate: row.desiredDeliveryDate,
+    ...(row.desiredDeliveryDates?.length ? { desiredDeliveryDates: row.desiredDeliveryDates } : {}),
     requestedBy: MOCK_CUSTOMER.userId,
     requestedAt: row.requestedAt,
     status: row.status,
@@ -164,6 +167,7 @@ function tellProjectAsked(
         deliveryAddressId: view.deliveryAddressId,
         deliveryAddressLabel: view.deliveryAddressLabel,
         desiredDeliveryDate: view.desiredDeliveryDate,
+        ...(view.desiredDeliveryDates ? { desiredDeliveryDates: view.desiredDeliveryDates } : {}),
         requestedAt: view.requestedAt,
         lines: view.lines.map(({ customerSku, returnReason: _reason, ...line }) =>
           customerSku ? { ...line, customerSku } : line,
@@ -227,12 +231,19 @@ function readLines(value: unknown, min: 0 | 1): { lines: LineAsk[] } | { refused
   return { lines };
 }
 
-/** The date of a request's body: none, or today in Vietnam or later. */
+/**
+ * The dates of a request's body: none, or today in Vietnam or later; with `desiredDeliveryDates`
+ * (kế hoạch 2 §C) the list sorted, its first date being `desiredDeliveryDate`.
+ */
 function readAskedDate(
-  value: unknown,
+  raw: Record<string, unknown>,
   today: string,
-): { date: string | null } | { refused: MockResult } {
-  const date = readDate(value);
+): AskedDates | { refused: MockResult } {
+  const list = readDesiredDates(raw.desiredDeliveryDates, today, isLocalDate);
+  if (list === "malformed") return { refused: malformed() };
+  if ("errors" in list) return { refused: invalidFields(list.errors) };
+  if (list.dates.length > 0) return { date: list.dates[0] ?? null, dates: list.dates };
+  const date = readDate(raw.desiredDeliveryDate);
   if (date === "malformed") return { refused: malformed() };
   if (date !== null && date < today) {
     return {
@@ -242,7 +253,7 @@ function readAskedDate(
       ),
     };
   }
-  return { date };
+  return { date, dates: [] };
 }
 
 /** A design that can be a line (BR-25): waiting for review, returned, or approved. */
@@ -339,14 +350,15 @@ export function createQuoteOps(ctx: StoreContext) {
   /** Opens a request (version 0) on the project. */
   function opened(
     projectId: string,
-    date: string | null,
+    when: AskedDates,
     deliveryAddressId: string | null,
   ): ProjectQuoteRequestRow {
     const request: ProjectQuoteRequestRow = {
       id: ctx.newId(),
       projectId,
       deliveryAddressId,
-      desiredDeliveryDate: date,
+      desiredDeliveryDate: when.date,
+      desiredDeliveryDates: when.dates,
       status: "OPEN",
       version: 0,
       requestedAt: ctx.stamp(),
@@ -398,7 +410,7 @@ export function createQuoteOps(ctx: StoreContext) {
       const raw = asRecord(body);
       const read = readLines(raw.lines, 1);
       if ("refused" in read) return read.refused;
-      const when = readAskedDate(raw.desiredDeliveryDate, today());
+      const when = readAskedDate(raw, today());
       if ("refused" in when) return when.refused;
       const project = ctx.findProject(id);
       if (!project) return projectNotFound();
@@ -413,11 +425,14 @@ export function createQuoteOps(ctx: StoreContext) {
         if ("refused" in plan) return plan.refused;
         if ("unchanged" in plan) return ok(projectView(ctx, plan.unchanged, project), 200);
         deals.askedToChange(target.quoteId);
-        const request = plan.waiting ?? opened(id, when.date, address.id);
+        const request = plan.waiting ?? opened(id, when, address.id);
         request.merge ??= { quoteId: target.quoteId, quoteNumber: null, state: "PENDING" };
         request.lines = plan.lines;
         // BE askMerge: a date left out keeps the waiting ask's.
-        if (plan.waiting && when.date !== null) request.desiredDeliveryDate = when.date;
+        if (plan.waiting && when.date !== null) {
+          request.desiredDeliveryDate = when.date;
+          request.desiredDeliveryDates = when.dates;
+        }
         request.version += plan.waiting ? 1 : 0;
         return asked(project, request, plan.designs, read.lines, !plan.waiting);
       }
@@ -438,17 +453,26 @@ export function createQuoteOps(ctx: StoreContext) {
           ...open.lines.map((line) => resolved.find((n) => n.designId === line.designId) ?? line),
           ...resolved.filter((line) => !open.lines.some((had) => had.designId === line.designId)),
         ];
-        const date = raw.desiredDeliveryDate === undefined ? open.desiredDeliveryDate : when.date;
+        // A date left out (neither field) keeps the request's dates.
+        const kept =
+          raw.desiredDeliveryDate === undefined && raw.desiredDeliveryDates === undefined;
+        const date = kept ? open.desiredDeliveryDate : when.date;
+        const dates = kept ? (open.desiredDeliveryDates ?? []) : when.dates;
         // Asked again exactly: the request as it is, written by nobody and told to nobody.
-        if (sameLines(open.lines, merged) && date === open.desiredDeliveryDate) {
+        if (
+          sameLines(open.lines, merged) &&
+          date === open.desiredDeliveryDate &&
+          sameDates(open.desiredDeliveryDates, dates)
+        ) {
           return ok(projectView(ctx, open, project), 200);
         }
         open.lines = merged;
         open.desiredDeliveryDate = date;
+        open.desiredDeliveryDates = dates;
         open.version += 1;
         return asked(project, open, checked.designs, read.lines, false);
       }
-      const request = opened(id, when.date, address.id);
+      const request = opened(id, when, address.id);
       request.lines = read.lines;
       return asked(project, request, checked.designs, read.lines, true);
     },
@@ -476,7 +500,7 @@ export function createQuoteOps(ctx: StoreContext) {
       }
       const read = readLines(raw.lines, 0);
       if ("refused" in read) return read.refused;
-      const when = readAskedDate(raw.desiredDeliveryDate, today());
+      const when = readAskedDate(raw, today());
       if ("refused" in when) return when.refused;
       const project = ctx.findProject(id);
       if (!project) return projectNotFound();
@@ -519,11 +543,16 @@ export function createQuoteOps(ctx: StoreContext) {
       if ("refused" in checked) return checked.refused;
 
       if (open) {
-        if (sameLines(open.lines, read.lines) && open.desiredDeliveryDate === when.date) {
+        if (
+          sameLines(open.lines, read.lines) &&
+          open.desiredDeliveryDate === when.date &&
+          sameDates(open.desiredDeliveryDates, when.dates)
+        ) {
           return ok(projectView(ctx, open, project), 200);
         }
         open.lines = read.lines;
         open.desiredDeliveryDate = when.date;
+        open.desiredDeliveryDates = when.dates;
         open.version += 1;
         if (read.lines.length === 0) {
           open.status = "CLOSED";
@@ -532,7 +561,7 @@ export function createQuoteOps(ctx: StoreContext) {
         }
         return asked(project, open, checked.designs, read.lines, false);
       }
-      const request = opened(id, when.date, address.id);
+      const request = opened(id, when, address.id);
       request.lines = read.lines;
       return asked(project, request, checked.designs, read.lines, true);
     },

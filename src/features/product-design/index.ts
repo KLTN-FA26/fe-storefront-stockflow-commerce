@@ -40,6 +40,7 @@ export {
   uploadDesignAsset,
 } from "./api";
 export { DesignEntry } from "./components/design-entry";
+export { DesignNowButton } from "./components/choose-project-dialog";
 export type {
   DesignableCatalogue,
   DesignableProduct,

@@ -50,12 +50,7 @@ export function QuoteRequestSent({
               : updated
                 ? FLOW_TEXT.quoteRequestSentText1
                 : FLOW_TEXT.quoteRequestSentText2}
-          </strong>{" "}
-          {waiting
-            ? M.waitingHint
-            : updated
-              ? FLOW_TEXT.quoteRequestSentText3
-              : FLOW_TEXT.quoteRequestSentText4}
+          </strong>
         </p>
       </div>
       {inChat ? null : (

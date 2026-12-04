@@ -345,9 +345,7 @@ describe("ReturnDetailScreen (kltn-docs 17 §4.10)", () => {
       data: beReturn({ status: "RESOLVED", refundedAmount: 0, offsetAmount: 0 }),
     });
     renderWithProviders(<ReturnDetailScreen returnId={RETURN_ID} />);
-    const status = (
-      await screen.findByText(/Yêu cầu đã kết thúc và không có khoản hoàn tiền nào/)
-    ).closest("[role=status]")!;
+    const status = (await screen.findByText(/Không có khoản hoàn tiền/)).closest("[role=status]")!;
     expect(status).toHaveTextContent("Đã xử lý — không hoàn tiền");
     expect(screen.queryByText("Đã hoàn tiền")).toBeNull();
     expect(screen.queryByRole("region", { name: "Hoàn tiền" })).toBeNull();

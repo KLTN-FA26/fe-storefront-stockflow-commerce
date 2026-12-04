@@ -81,7 +81,6 @@ export function SampleRoundDetail({ sample, round, onBack }: SampleRoundDetailPr
       {general.length > 0 ? (
         <section aria-label={L.generalMedia} className="space-y-2">
           <h2 className="text-ink-primary font-semibold">{L.generalMedia}</h2>
-          <p className="text-ink-secondary text-sm">{L.generalMediaHint}</p>
           <SampleMediaStrip roundId={round.id} title={L.generalMedia} media={general} />
         </section>
       ) : null}

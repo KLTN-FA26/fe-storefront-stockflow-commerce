@@ -54,12 +54,16 @@ function ProjectQuoteFacts({
           </span>
         ) : null}
         <span className="text-ink-secondary tabular-nums">
-          Ngày giao: {desiredDateLabel(request.desiredDeliveryDate)}
+          Ngày giao:{" "}
+          <span className="text-ink-primary font-medium">
+            {desiredDateLabel(request.desiredDeliveryDate, request.desiredDeliveryDates)}
+          </span>
         </span>
       </div>
       {request.deliveryAddressLabel ? (
         <p className="text-ink-secondary">
-          {L.address}: {request.deliveryAddressLabel}
+          {L.address}:{" "}
+          <span className="text-ink-primary font-medium">{request.deliveryAddressLabel}</span>
         </p>
       ) : null}
       <ul aria-label="Các bản trong yêu cầu" className="grid gap-2">
@@ -174,10 +178,6 @@ function ProjectQuoteRequestSection({
           >
             Báo giá cả dự án
           </h2>
-          <p className="text-ink-secondary text-sm">
-            Một yêu cầu cho nhiều bản, với một ngày giao chung. Sale lập một báo giá cho cả bộ khi
-            mọi bản đã được duyệt.
-          </p>
         </div>
         {offered && read && !(current && isPendingMergeAsk(current)) ? (
           <div className="flex flex-wrap gap-2">

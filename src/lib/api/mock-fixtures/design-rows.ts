@@ -262,6 +262,8 @@ export type ProjectQuoteRequestRow = {
   projectId: string;
   /** `yyyy-MM-dd`; null when none was asked. */
   desiredDeliveryDate: string | null;
+  /** Kế hoạch 2 §C: several dates suggested, ascending (the first is the date above). */
+  desiredDeliveryDates?: string[];
   status: QuoteRequestStatus;
   /** Moves with every change of the request or of its lines; a new request starts at 0. */
   version: number;

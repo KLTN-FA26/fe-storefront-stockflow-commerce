@@ -7,6 +7,9 @@ import { renderWithProviders, signIn, signOut } from "@/test/render";
 import { DesignEntry } from "../components/design-entry";
 import { designBackend } from "./design-backend";
 
+// "Thiết kế" opens the project dialog, which navigates with the router.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 beforeEach(async () => {
   signIn();
   await designBackend();
@@ -20,10 +23,8 @@ describe("DesignEntry", () => {
   it("offers 'Thiết kế' to the launcher for a variant with a print configuration", async () => {
     renderWithProviders(<DesignEntry variantSlug="cup-paper-12oz-wht" />);
 
-    expect(await screen.findByRole("link", { name: "Thiết kế" })).toHaveAttribute(
-      "href",
-      "/design/new?variant=cup-paper-12oz-wht",
-    );
+    // A design starts in a project (BR-23): the button asks which before the launcher.
+    expect(await screen.findByRole("button", { name: "Thiết kế" })).toBeInTheDocument();
     expect(screen.queryByText("Quy cách này chưa nhận thiết kế")).not.toBeInTheDocument();
   });
 

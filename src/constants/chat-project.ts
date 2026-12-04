@@ -33,8 +33,8 @@ export const CHAT_PROJECT_LABELS = {
   quoteRequest: "Yêu cầu báo giá",
   /** "Yêu cầu báo giá" from the general conversation: the project is chosen first. */
   chooseProject: "Chọn dự án",
-  chooseProjectHint: "Yêu cầu báo giá được gửi vào cuộc trò chuyện của dự án bạn chọn.",
-  noProjects: "Chưa có dự án nào có thiết kế đã duyệt để yêu cầu báo giá.",
+  chooseProjectHint: "Chọn một dự án",
+  noProjects: "Chưa có dự án có bản đã duyệt.",
   projectsError: "Không tải được danh sách dự án.",
   retry: "Thử lại",
   loading: "Đang tải…",

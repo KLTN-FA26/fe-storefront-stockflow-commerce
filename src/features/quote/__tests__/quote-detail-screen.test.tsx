@@ -709,9 +709,7 @@ describe("Sales withdrawal (flow audit 2026-12-03)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Chấp nhận" }));
     await screen.findByText("Sale đang sửa báo giá");
     expect(screen.getByText("Cập nhật phí vận chuyển.")).toBeInTheDocument();
-    expect(
-      screen.getAllByText("Sale đang sửa báo giá này, vui lòng chờ bản mới.").length,
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("Chờ bản mới").length).toBeGreaterThan(0);
     expect(get.mock.calls.filter(([url]) => url === "/quotes/" + quoteId).length).toBeGreaterThan(
       1,
     );

@@ -12,6 +12,11 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({}),
 }));
 // The design API is on the mock (the server flag, threaded by context).
+// The map key is read by an async server component; jsdom renders the layout's client tree only.
+vi.mock("@/components/shared/GoongMapKey", () => ({
+  GoongMapKey: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 vi.mock("@/providers/app-providers", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/providers/app-providers")>();
   return { ...actual, useIsDesignMock: () => true };

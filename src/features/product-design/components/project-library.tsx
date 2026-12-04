@@ -42,7 +42,7 @@ export function ProjectLibrary({ project }: { project: DesignProject }) {
 
   return (
     <section aria-labelledby="project-library-title" className="space-y-3">
-      <h2 id="project-library-title" className="text-ink-primary text-lg font-semibold">
+      <h2 id="project-library-title" className="sr-only">
         Thư viện dự án
       </h2>
       <p className="text-ink-secondary text-sm">

@@ -14,8 +14,9 @@ export {
 // BR-13: suggestions from 3 typed characters, asked once typing pauses, at most 5 (BE caps it too).
 export const ADDRESS_SUGGESTION_RULES = { minChars: 3, maxItems: 5, debounceMs: 300 } as const;
 
-// BR-13: a point comes only from a picked Goong suggestion, so GOONG is the only source.
-export const GEO_SOURCES = ["GOONG"] as const;
+// BR-13: GOONG = the point of a picked Goong suggestion; PIN = the customer dragged the pin on the map
+// (BE SaveAddressRequest.geoSource @Pattern("GOONG|PIN"), flow audit 2026-12-03 Việc 2).
+export const GEO_SOURCES = ["GOONG", "PIN"] as const;
 
 // BR-13 bounds, as BE SaveAddressRequest / GeoPoint (Vietnam, islands included).
 const latitudeSchema = z.number().min(6).max(24);

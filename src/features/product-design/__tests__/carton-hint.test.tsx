@@ -62,9 +62,7 @@ describe("the quote request's cartons in pieces (SF-UX-9)", () => {
       "after:content-['*']",
       "after:text-danger",
     );
-    expect(
-      screen.getByText("Ngày giao mong muốn chung của dự án (không bắt buộc)"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Ngày giao mong muốn (không bắt buộc)")).toBeInTheDocument();
   });
 
   it("says nothing of pieces without the carton spec", async () => {

@@ -10,8 +10,10 @@ import { registerMockRoute } from "@/lib/api/mock-adapter";
 import { registerCustomerAddressMockRoutes } from "@/lib/api/mock-customer-addresses";
 import { seedMockAddresses } from "@/lib/api/mock-fixtures/customer-addresses";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
+import { goongFake } from "@/test/goong-js-fake";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
+import { MapKeyProvider } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 
 import { createProject, addDesignToProject, addProjectQuoteLines } from "../api";
@@ -21,6 +23,8 @@ import { useQuotePreparation } from "../components/use-quote-preparation";
 import { designBackend } from "./design-backend";
 
 import type { ProjectQuoteRequestInput } from "../types";
+
+vi.mock("@goongmaps/goong-js", () => import("@/test/goong-js-fake"));
 
 const [defaultAddress, otherAddress, billing] = seedMockAddresses("customer");
 const input = { lines: [{ designId: MOCK_DESIGN_IDS.approved, cartons: 25 }] };
@@ -58,6 +62,7 @@ async function project() {
   return project.id;
 }
 beforeEach(async () => {
+  goongFake.reset();
   signIn();
   await designBackend();
   registerCustomerAddressMockRoutes();
@@ -84,6 +89,24 @@ describe("quote preparation: address and explicit already-asked intent", () => {
     await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({ ...input, deliveryAddressId: otherAddress!.addressId }),
+    );
+  });
+  it("shows the chosen address on the map, with a pin that does not move", async () => {
+    const user = userEvent.setup();
+    const id = await project();
+    renderWithProviders(
+      <MapKeyProvider mapKey="test-key">
+        <Harness projectId={id} send={vi.fn()} />
+      </MapKeyProvider>,
+    );
+    await screen.findByRole("img", { name: "Ghim vị trí" });
+    expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
+    expect(goongFake.pin().lngLat).toEqual([defaultAddress!.longitude, defaultAddress!.latitude]);
+    expect(goongFake.pin().draggable).toBe(false);
+    await user.click(screen.getByLabelText(L.address));
+    await user.click(screen.getByRole("option", { name: new RegExp(otherAddress!.line1) }));
+    await waitFor(() =>
+      expect(goongFake.pin().lngLat).toEqual([otherAddress!.longitude, otherAddress!.latitude]),
     );
   });
   it.each(["REPLACE", "ADD"] as const)(
@@ -197,7 +220,7 @@ describe("quote preparation: address and explicit already-asked intent", () => {
     );
     expect(screen.queryByRole("radio", { name: /Đổi số thùng|Cộng thêm/ })).not.toBeInTheDocument();
   });
-  it("does not send when quote-options cannot be read", async () => {
+  it("fails open: sends the ask with a note when quote-options cannot be read", async () => {
     const user = userEvent.setup();
     const id = await project();
     registerMockRoute("GET", "/design-projects/:id/quote-options", () => ({
@@ -209,8 +232,57 @@ describe("quote preparation: address and explicit already-asked intent", () => {
     renderWithProviders(<Harness projectId={id} send={send} />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Gửi yêu cầu" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
-    await screen.findByText(L.optionsError, undefined, { timeout: 3000 });
-    expect(send).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith({ ...input, deliveryAddressId: defaultAddress!.addressId }),
+    );
+    expect(screen.getByText(L.optionsUnchecked)).toBeInTheDocument();
+    expect(screen.queryByText(L.optionsError)).not.toBeInTheDocument();
+  });
+  it("fails open, then asks the BE's REPLACE / ADD choice when the send is refused", async () => {
+    const user = userEvent.setup();
+    const id = await project();
+    registerMockRoute("GET", "/design-projects/:id/quote-options", () => ({
+      status: 503,
+      data: { success: false, errorCode: "UNAVAILABLE" },
+      headers: {},
+    }));
+    const refusal = new ApiError(
+      409,
+      "QUOTE_REQUEST_DESIGN_ALREADY_ASKED",
+      "Choose",
+      [{ field: "lines[0].whenAlreadyAsked", message: "Chọn cách xử lý" }],
+      undefined,
+      {
+        conflicts: [
+          {
+            index: 0,
+            designId: MOCK_DESIGN_IDS.approved,
+            where: "REQUEST",
+            cartonsNow: 10,
+            cartonsAsked: 25,
+            choices: ["REPLACE", "ADD"],
+          },
+        ],
+      },
+    );
+    const send = vi.fn();
+    renderWithProviders(<Harness projectId={id} send={send} refusal={refusal} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Gửi yêu cầu" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
+    const add = await screen.findByRole("radio", { name: "Cộng thêm 25 thùng" }, { timeout: 3000 });
+    expect(screen.getByRole("radio", { name: "Đổi số thùng thành 25 thùng" })).toBeInTheDocument();
+    expect(send).toHaveBeenCalledTimes(1);
+    // The choice is asked before the second send, which carries it.
+    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
+    expect(send).toHaveBeenCalledTimes(1);
+    await user.click(add);
+    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
+    await waitFor(() =>
+      expect(send).toHaveBeenLastCalledWith({
+        deliveryAddressId: defaultAddress!.addressId,
+        lines: [{ ...input.lines[0], whenAlreadyAsked: "ADD" }],
+      }),
+    );
   });
   it("places a 400 address refusal under the address control", async () => {
     const user = userEvent.setup();

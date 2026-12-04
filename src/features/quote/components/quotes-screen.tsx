@@ -34,11 +34,7 @@ export function QuotesScreen() {
   } = state;
   return (
     <>
-      <PageHeader
-        titleHidden
-        title={FLOW_TEXT.quotesScreenText1}
-        subtitle={FLOW_TEXT.quotesScreenText2}
-      />
+      <PageHeader titleHidden title={FLOW_TEXT.quotesScreenText1} />
       <QuotesFilters state={state} />
       <div className="space-y-4">
         {isPending ? (
