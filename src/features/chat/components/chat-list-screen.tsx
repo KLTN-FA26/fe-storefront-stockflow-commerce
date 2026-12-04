@@ -13,28 +13,45 @@ import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
 
 import { EmptyState } from "@/components/shared";
+import { Button } from "@/components/ui/button";
 import { ListPagination } from "@/components/storefront/list-pagination";
 
-import { projectConversations } from "../project-conversations";
+import { useProjectsWithoutConversation } from "../project-start-queries";
 import { CHAT_PAGE_SIZE, useMyConversations } from "../queries";
 
 import { ConversationListSkeleton, LoadError } from "./chat-states";
-import { ConversationRow } from "./conversation-row";
+import { ConversationGroups } from "./conversation-groups";
 import { ResponseExpectation } from "./response-expectation";
+
+import type { ChatProjectEntry } from "./project-entry-row";
 
 const pageParser = parseAsInteger.withDefault(1).withOptions({ history: "push", scroll: false });
 
 /**
  * The customer's conversations (C2), the most recently active first, ended ones shown closed: the left column of the
- * chat area, as a messaging app's inbox. The open conversation is highlighted.
+ * chat area, as a messaging app's inbox, grouped by project (`ConversationGroups`). The open conversation is
+ * highlighted. After the conversations, on the first page, each of the customer's design `projects` (passed in by the
+ * page: they are the design feature's) that has no conversation at all, so the customer can start one.
  */
-export function ChatListScreen() {
+export function ChatListScreen({
+  projects = [],
+  onRetryProjects,
+}: {
+  projects?: readonly ChatProjectEntry[];
+  /** Set when the projects failed to load: their part of the list offers a retry instead. */
+  onRetryProjects?: (() => void) | undefined;
+}) {
   const canCreate = useHasPermission(PERM.chatCreate);
   const canRead = useHasPermission(PERM.chatRead);
   const [urlPage, setPage] = useQueryState("page", pageParser);
   const page = Number.isInteger(urlPage) && urlPage >= 1 ? urlPage : 1;
   const list = useMyConversations({ page, size: CHAT_PAGE_SIZE }, canRead);
-  const conversations = projectConversations(list.data?.items ?? []);
+  const rows = list.data?.items ?? [];
+  const starts = useProjectsWithoutConversation(
+    projects,
+    rows,
+    canRead && canCreate && list.isSuccess && page === 1,
+  );
   const withinBusinessHours = list.data?.items[0]?.withinBusinessHours;
   // UX round 3 K11: an open conversation says the hours in its own header; the inbox says them only while none is.
   const [projectId] = useQueryState("projectId");
@@ -52,7 +69,7 @@ export function ChatListScreen() {
         />
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {canRead && canCreate && list.isSuccess && !conversations.some((row) => !row.project) ? (
+        {canRead && canCreate && list.isSuccess && !rows.some((row) => !row.project) ? (
           <Link
             className="text-accent flex min-h-11 items-center px-4"
             href={STORE_ROUTES.chat.new}
@@ -61,10 +78,7 @@ export function ChatListScreen() {
           </Link>
         ) : null}
         {!canRead ? (
-          <EmptyState
-            title={FLOW_TEXT.chatListScreenText1}
-            description={FLOW_TEXT.chatListScreenText2}
-          />
+          <EmptyState title={FLOW_TEXT.chatListScreenText1} />
         ) : list.isPending ? (
           <div className="p-4">
             <ConversationListSkeleton />
@@ -77,17 +91,19 @@ export function ChatListScreen() {
               onRetry={() => void list.refetch()}
             />
           </div>
-        ) : !list.data || list.data.items.length === 0 ? (
-          <EmptyState title={P.empty} description={P.emptyHint} />
+        ) : !list.data || (list.data.items.length === 0 && starts.length === 0) ? (
+          <EmptyState title={P.empty} />
         ) : (
           <>
-            <ul className="p-2">
-              {conversations.map((conversation) => (
-                <li key={conversation.id}>
-                  <ConversationRow conversation={conversation} />
-                </li>
-              ))}
-            </ul>
+            <ConversationGroups rows={rows} starts={starts} />
+            {onRetryProjects && page === 1 ? (
+              <div className="text-ink-secondary flex items-center gap-2 px-4 pb-2 text-xs">
+                {P.projectsError}
+                <Button variant="ghost" size="sm" className="min-h-11" onClick={onRetryProjects}>
+                  {P.retry}
+                </Button>
+              </div>
+            ) : null}
             {list.data.totalPages > 1 ? (
               <div className="px-3 pb-3">
                 <ListPagination

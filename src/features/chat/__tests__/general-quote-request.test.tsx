@@ -9,13 +9,13 @@ import { renderWithProviders } from "@/test/render";
 
 import { Button } from "@/components/ui/button";
 
-import { ThreadTop } from "../components/thread-top";
+import { ThreadSidePanel } from "../components/thread-context-panel";
 import { chatConversationDtoSchema } from "../schemas";
 
 import { conversationJson, CONVERSATION_ID } from "./fixtures";
 
 // The general conversation "Trao đổi chung" asks a quote too: the design feature's project picker
-// sits in its header, and once sent the customer lands in that project's conversation.
+// sits in its context panel, and once sent the customer lands in that project's conversation.
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -43,7 +43,7 @@ function serve(permissions: string[]) {
 /** Stands in for the design feature's picker the workspace passes: one button that "sends". */
 function renderTop(row: Record<string, unknown> = general) {
   return renderWithProviders(
-    <ThreadTop
+    <ThreadSidePanel
       conversation={chatConversationDtoSchema.parse(row)}
       contractOrders={{}}
       renderProjectActions={() => <p>project actions</p>}

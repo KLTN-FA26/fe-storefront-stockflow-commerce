@@ -1,54 +1,50 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
-import { contextKindLabel } from "../labels";
-import { contextHref } from "../selectors";
-import type { ChatContext } from "../types";
+import { CHAT_THREAD_PANEL_TEXT as T } from "@/constants/chat-thread-panel-text";
 
-interface ThreadDocumentsProps {
-  /** The contexts the customer is shown (`shownContexts`). */
-  contexts: readonly ChatContext[];
-  /** Contract id → order id, so a contract chip opens its order's contract section. */
-  contractOrders: Readonly<Record<string, string>>;
-}
+import { ToneBadge } from "@/components/storefront/tone-badge";
 
-const CHIP =
-  "border-border-default bg-bg-surface inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-sm";
+import type { ContextRow } from "../context-status";
+
+const ROW = "flex min-h-11 items-center gap-2 rounded-[var(--r-md)] px-2 py-1.5 text-sm";
 
 /**
- * What the conversation is about, in plain sight under its title: one chip each (kind, then its name or number), a
- * link to its page when the customer has one - a product's back to its storefront page.
+ * What the conversation is about, one row each: kind, number or name, its current status when known; a link to its
+ * page when the customer has one.
  */
-export function ThreadDocuments({ contexts, contractOrders }: ThreadDocumentsProps) {
+export function ThreadDocuments({ rows }: { rows: readonly ContextRow[] }) {
+  if (rows.length === 0) return <p className="text-ink-tertiary px-2 text-sm">{T.empty}</p>;
   return (
-    <ul aria-label="Nội dung đang trao đổi" className="flex flex-wrap gap-2">
-      {contexts.map((context) => {
-        const href = contextHref(context, contractOrders[context.refId]);
-        const kind = contextKindLabel(context.kind);
-        const text = `${kind}${context.label ? ` ${context.label}` : ""}`;
+    <ul aria-label={T.title} className="space-y-0.5">
+      {rows.map((row) => {
+        const text = `${row.kind}${row.name !== row.kind ? ` ${row.name}` : ""}`;
         const body = (
           <>
-            <span className="text-ink-tertiary shrink-0">{kind}</span>
-            <span className="text-ink-primary min-w-0 truncate font-medium">
-              {context.label ?? kind}
+            <span className="min-w-0 flex-1">
+              <span className="text-ink-tertiary block text-xs">{row.kind}</span>
+              <span className="text-ink-primary block truncate font-medium">{row.name}</span>
             </span>
+            {row.status ? (
+              <ToneBadge label={row.status.label} tone={row.status.tone} size="sm" />
+            ) : null}
           </>
         );
         return (
-          <li key={context.id} className="max-w-full min-w-0">
-            {href ? (
+          <li key={row.id}>
+            {row.href ? (
               <Link
-                href={href}
+                href={row.href}
                 aria-label={text}
-                className={`${CHIP} hover:bg-bg-subtle focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none`}
+                className={`${ROW} hover:bg-bg-subtle focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none`}
               >
                 {body}
                 <ChevronRight aria-hidden className="text-ink-tertiary size-4 shrink-0" />
               </Link>
             ) : (
-              <span aria-label={text} className={CHIP}>
+              <div aria-label={text} className={ROW}>
                 {body}
-              </span>
+              </div>
             )}
           </li>
         );

@@ -1,25 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, Undo2 } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
 
 import { ToneBadge } from "@/components/storefront/tone-badge";
 
 import { conversationStatusOf, waitingOnText } from "../labels";
-import { afterSalesLinksOf } from "../after-sales-links";
 import { conversationTitle, isEnded } from "../selectors";
-import { shownContexts } from "../thread-facts";
 import type { ChatConversation } from "../types";
-import { CARD_LINK } from "./cards/card-frame";
 import { ResponseExpectation, responseExpectationText } from "./response-expectation";
-import { ThreadDocuments } from "./thread-documents";
 
 interface ThreadHeaderProps {
   conversation: ChatConversation;
-  /** Contract id → order id, so a contract chip opens its order's contract section. */
-  contractOrders?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -33,19 +27,17 @@ function waitingLine(conversation: ChatConversation): string | null {
 }
 
 /**
- * Subject, status, Sale in charge (marked online only when the BE or the socket says so), when Sales should answer,
- * what the conversation is about (each a link to its page), and the link to cancel or return an order it is about
- * (D11.6).
+ * One compact block: subject, status, Sale in charge (marked online only when the BE or the socket says so) and when
+ * Sales should answer. What the conversation is about is the context panel's (`ThreadContextPanel`): the general
+ * conversation gathers every context over time, and a header that listed them grew without limit.
  */
-export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeaderProps) {
+export function ThreadHeader({ conversation }: ThreadHeaderProps) {
   const status = conversationStatusOf(conversation);
   // UX round 3 K11: never "online" beside "outside business hours"; the hours say what to expect.
   const online = conversation.agentOnline === true && conversation.withinBusinessHours !== false;
-  const contexts = shownContexts(conversation.contexts);
   const ended = isEnded(conversation.status);
   const expectation = !ended && responseExpectationText(conversation) !== null;
   const waiting = waitingLine(conversation);
-  const orders = conversation.mergedIntoId ? [] : afterSalesLinksOf(contexts);
   return (
     <header className="flex items-center gap-3">
       <Link
@@ -86,23 +78,6 @@ export function ThreadHeader({ conversation, contractOrders = {} }: ThreadHeader
             expectedResponseAt={conversation.expectedResponseAt}
             withinBusinessHours={conversation.withinBusinessHours}
           />
-        ) : null}
-        {contexts.length > 0 ? (
-          <div className="pt-1.5">
-            <ThreadDocuments contexts={contexts} contractOrders={contractOrders} />
-          </div>
-        ) : null}
-        {orders.length > 0 ? (
-          <div className="-ml-2 flex flex-wrap gap-x-2">
-            {orders.map((order) => (
-              <Link key={order.orderId} href={order.href} className={CARD_LINK}>
-                <Undo2 aria-hidden className="size-4" />
-                {orders.length === 1 || !order.label
-                  ? "Yêu cầu huỷ / trả hàng cho đơn này"
-                  : `Yêu cầu huỷ / trả hàng cho đơn ${order.label}`}
-              </Link>
-            ))}
-          </div>
         ) : null}
       </div>
     </header>

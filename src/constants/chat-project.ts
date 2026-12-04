@@ -10,6 +10,9 @@ export const CHAT_PROJECT_API = {
  */
 export const CHAT_QUOTE_PROJECTS_PAGE = { page: 1, size: 100 } as const;
 
+/** The ACTIVE design projects the chat's list offers to start a conversation about: the BE's largest page. */
+export const CHAT_INBOX_PROJECTS_PAGE = { page: 1, size: 100, status: "ACTIVE" } as const;
+
 export const CHAT_PROJECT_LABELS = {
   continuing: (title: string) => "Đang tiếp tục cuộc trò chuyện «" + title + "».",
   dismiss: "Đóng thông báo",
@@ -19,9 +22,7 @@ export const CHAT_PROJECT_LABELS = {
   general: "Trao đổi chung",
   projects: "Trao đổi theo dự án",
   choose: "Chọn dự án để trao đổi",
-  hint: "Chọn Trao đổi chung hoặc một dự án để xem tin nhắn cùng báo giá, hợp đồng, đơn hàng liên quan.",
   empty: "Chưa có cuộc trao đổi",
-  emptyHint: "Các trao đổi của dự án sẽ xuất hiện tại đây.",
   dossier: "Hồ sơ dự án",
   requests: "Yêu cầu báo giá",
   quotes: "Báo giá",

@@ -19,19 +19,26 @@ import { conversationTitle, isEnded, messagePreview } from "../selectors";
 
 import type { ChatConversation } from "../types";
 
-/** One conversation of the list: subject, what it is about, last message, unread, status. */
-export function ConversationRow({ conversation }: { conversation: ChatConversation }) {
+/**
+ * One conversation of the list: subject, what it is about, last message, unread, status. It opens itself; `current`
+ * marks a project's current conversation, the one `/chat?projectId=` shows, so it is highlighted there too.
+ */
+export function ConversationRow({
+  conversation,
+  current = false,
+}: {
+  conversation: ChatConversation;
+  current?: boolean;
+}) {
   const status = conversationStatusOf(conversation);
   const latest = latestStatusView(conversation.latestStatus);
   const ended = isEnded(conversation.status);
   const unread = conversation.unread ?? 0;
-  const href = conversation.project
-    ? STORE_ROUTES.chat.project(conversation.project.id)
-    : STORE_ROUTES.chat.detail(conversation.id);
+  const href = STORE_ROUTES.chat.detail(conversation.id);
   const [selectedProject] = useQueryState("projectId");
   const active =
     usePathname() === STORE_ROUTES.chat.detail(conversation.id) ||
-    Boolean(conversation.project && selectedProject === conversation.project.id);
+    Boolean(current && conversation.project && selectedProject === conversation.project.id);
   const kinds = [
     ...new Set(conversation.contexts.map((context) => contextKindLabel(context.kind))),
   ];

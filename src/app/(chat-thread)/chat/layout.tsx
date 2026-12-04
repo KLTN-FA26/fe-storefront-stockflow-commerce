@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { ChatListScreen } from "@/features/chat";
+import { ChatInbox } from "@/components/storefront/chat-inbox";
 import { ChatShell } from "@/features/chat/components/chat-shell";
 import { ConversationListSkeleton } from "@/features/chat/components/chat-states";
 
@@ -13,7 +13,7 @@ export default function ChatLayout({ children }: { children: ReactNode }) {
       inbox={
         // nuqs reads the list's page: Suspense keeps the rest of the route static.
         <Suspense fallback={<ConversationListSkeleton />}>
-          <ChatListScreen />
+          <ChatInbox />
         </Suspense>
       }
     >

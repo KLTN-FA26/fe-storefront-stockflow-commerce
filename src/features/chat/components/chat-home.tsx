@@ -1,11 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useQueryState } from "nuqs";
 
+import { STORE_ROUTES } from "@/constants";
+
 import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
+import { CHAT_PROJECT_ENTRY_TEXT as E } from "@/constants/chat-thread-panel-text";
 
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
+
+import { Button } from "@/components/ui/button";
 
 import { conversationForProject } from "../project-conversations";
 import { useMyConversations } from "../queries";
@@ -30,7 +36,6 @@ export function ChatHome({
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
         <h1 className="font-display text-lg font-semibold">{P.choose}</h1>
-        <p className="text-ink-secondary text-sm">{P.hint}</p>
       </div>
     );
   if (list.isPending || list.isPlaceholderData) return <ThreadSkeleton />;
@@ -44,7 +49,16 @@ export function ChatHome({
       />
     );
   const conversation = conversationForProject(list.data?.items ?? [], projectId);
-  if (!conversation) return <p className="p-6 text-sm">{P.empty}</p>;
+  // A project nobody wrote in yet: its first message opens the conversation (BE C1 about the project).
+  if (!conversation)
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+        <h1 className="font-display text-lg font-semibold">{P.empty}</h1>
+        <Button asChild className="min-h-11 rounded-[var(--r-md)] px-4">
+          <Link href={STORE_ROUTES.chat.about("DESIGN_PROJECT", projectId)}>{E.start}</Link>
+        </Button>
+      </div>
+    );
   return (
     <ChatThreadScreen
       key={conversation.id}
