@@ -113,8 +113,15 @@ export function OrderDetailContent({
           />
           <OrderTimelineCard order={order} />
         </div>
-        <div className="space-y-5 lg:sticky lg:top-[var(--sticky-top)] lg:-mx-1 lg:max-h-[calc(100dvh-var(--sticky-top)-1rem)] lg:self-start lg:overflow-y-auto lg:px-1">
-          <OrderTotalCard order={order} />
+        {/*
+          The column flows with the page, so both tops stay aligned; only the total sticks. On desktop the
+          account column is the scroller and sticky offsets start inside its lg:py-8, so -top-8 docks the
+          total at the column's top edge with no strip of scrolling cards above it.
+        */}
+        <div className="space-y-5 lg:self-stretch">
+          <div className="lg:sticky lg:-top-8 lg:z-10 lg:rounded-[var(--r-lg)] lg:shadow-[var(--sh-sm)]">
+            <OrderTotalCard order={order} />
+          </div>
           {paymentFirst ? null : payment}
           <OrderInvoicesCard order={order} />
           <OrderRefundCard order={order} />

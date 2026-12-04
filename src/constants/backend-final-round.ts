@@ -2,6 +2,7 @@
 export const BACKEND_FINAL_LABELS = {
   contractUpdating: "Hợp đồng đang được cập nhật",
   contractUpdatingHint: "Chờ bản mới",
+  scheduleInContract: "Theo hợp đồng",
   mergeAskPending: (number?: string | null) =>
     "Đang chờ yêu cầu gộp" + (number ? " vào " + number : ""),
   supplementInPreparation: "Đơn đang được điều chỉnh",

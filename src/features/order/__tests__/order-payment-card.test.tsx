@@ -102,11 +102,7 @@ describe("OrderPaymentCard", () => {
     );
     renderWithProviders(<OrderPaymentCard order={orderWith()} />);
 
-    expect(
-      await screen.findByText(
-        /Lịch thanh toán dự kiến nằm trong hợp đồng; các đợt mở để thanh toán khi hợp đồng được ký/,
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Theo hợp đồng")).toBeInTheDocument();
   });
 
   it("shows nothing for an order cancelled before it had a contract", async () => {

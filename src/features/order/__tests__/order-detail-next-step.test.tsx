@@ -383,7 +383,7 @@ describe("final round order next step", () => {
     });
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
     expect(await screen.findByText("Hợp đồng đang được cập nhật")).toBeInTheDocument();
-    expect(screen.getByText("Chờ bản mới")).toBeInTheDocument();
+    expect(screen.queryByText("Chờ bản mới")).not.toBeInTheDocument();
     expect(screen.queryByText("Xem hợp đồng cần ký")).not.toBeInTheDocument();
   });
   it.each(["mergeAskPending", "supplementInPreparation"])(
