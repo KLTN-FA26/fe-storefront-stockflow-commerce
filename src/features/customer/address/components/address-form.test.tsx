@@ -136,7 +136,7 @@ describe("AddressForm", () => {
       <AddressForm snapshot={{ ...snapshot, defaultAddress: false }} onSubmit={onSubmit} />,
     );
 
-    await user.click(screen.getByRole("radio", { name: "Thanh toán" }));
+    await user.click(screen.getByRole("radio", { name: "Xuất hoá đơn" }));
     await user.click(screen.getByRole("button", { name: "Lưu địa chỉ" }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());

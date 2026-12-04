@@ -4,6 +4,8 @@ export const ADDRESS_GEO_LABELS = {
   located: "Đã xác định vị trí trên bản đồ",
   notLocated: "Chưa xác định vị trí trên bản đồ",
   suggestions: "Gợi ý địa chỉ",
+  /** Under the map of a shipping address: tap the map (or drag the pin) to set the spot. */
+  mapHint: "Chạm để ghim",
 } as const;
 
 /** The street field that offers the suggestions. */

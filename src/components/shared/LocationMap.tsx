@@ -78,11 +78,14 @@ class MapCanvasLoader extends Component<
 }
 
 interface LocationMapProps {
-  /** Where the pin stands. None → no map (nothing to show yet). */
+  /**
+   * Where the pin stands. None → a read-only map has nothing to show (no map); a `draggable` one shows Vietnam
+   * without a pin, for the customer to tap a spot.
+   */
   point: MapPoint | null | undefined;
-  /** Let the customer drag the pin; moving it is never required. */
+  /** Let the customer drag the pin, or tap the map to set it; moving it is never required. */
   draggable?: boolean;
-  /** A dragged pin; return `false` to refuse it (the pin goes back). */
+  /** A dragged or tapped pin; return `false` to refuse it (the pin goes back). */
   onPinMove?: (point: MapPoint) => boolean;
   /** Defaults to the key the page hands down (`MapKeyProvider`, read on the server). Empty → no map. */
   apiKey?: string;
@@ -90,7 +93,8 @@ interface LocationMapProps {
 }
 
 /**
- * A Goong map with one pin. Shown only with a map key and a point, with retry when loading fails.
+ * A Goong map with one pin. Shown only with a map key, and a point unless the customer may set one (`draggable`), with
+ * retry when loading fails.
  */
 export function LocationMap({
   point,
@@ -101,7 +105,7 @@ export function LocationMap({
 }: LocationMapProps) {
   const pageKey = useMapKey();
   const apiKey = givenKey ?? pageKey;
-  if (!apiKey || !point) return null;
+  if (!apiKey || (!point && !draggable)) return null;
   return (
     <div
       role="region"
@@ -113,7 +117,7 @@ export function LocationMap({
     >
       <MapCanvasLoader
         apiKey={apiKey}
-        point={point}
+        point={point ?? null}
         draggable={draggable}
         pinLabel={LOCATION_MAP_LABELS.pin}
         onPinMove={onPinMove}

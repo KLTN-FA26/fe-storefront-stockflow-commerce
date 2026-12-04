@@ -211,14 +211,58 @@ describe("address payload with a pin on the map (PIN)", () => {
     expect(goongFake.maps).toHaveLength(0);
   });
 
-  it("shows no map until the address has a point, then flies to the picked place", async () => {
+  it("shows the map of Vietnam without a pin before any point, then flies to the picked place", async () => {
     renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
     await street();
-    expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
+    expect(screen.getByText("Chạm để ghim")).toBeInTheDocument();
+    await waitFor(() => expect(goongFake.maps).toHaveLength(1));
+    expect(goongFake.hasPin()).toBe(false);
     await pickSuggestion();
     await pinShown();
     expect(goongFake.pin().lngLat).toEqual([105.76239, 21.180561]);
     expect(goongFake.pin().draggable).toBe(true);
+    expect(goongFake.map().flyTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [105.76239, 21.180561] }),
+    );
+  });
+
+  it("a tap on the map sets the pin there, sent with geoSource PIN — no suggestion needed", async () => {
+    renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
+    await street();
+    await waitFor(() => expect(goongFake.maps).toHaveLength(1));
+    act(() => goongFake.map().click(10.77654321, 106.70123456));
+    await pinShown();
+    expect(await screen.findByText("Đã xác định vị trí trên bản đồ")).toBeInTheDocument();
+    await save();
+
+    expect(await sentBody()).toMatchObject({
+      latitude: 10.776543,
+      longitude: 106.701235,
+      geoSource: "PIN",
+    });
+  });
+
+  it("refuses a tap out of Vietnam: no pin, nothing sent", async () => {
+    renderWithKey(<AddressEditor addressId={ADDRESS_ID} />);
+    await street();
+    await waitFor(() => expect(goongFake.maps).toHaveLength(1));
+    act(() => goongFake.map().click(48.85, 2.35));
+    expect(goongFake.hasPin()).toBe(false);
+    await save();
+
+    const body = await sentBody();
+    for (const key of GEO_KEYS) expect(body).not.toHaveProperty(key);
+  });
+
+  it("a billing address has no map (only a shipping address is delivered to)", async () => {
+    renderWithKey(<AddressEditor />);
+    await street();
+    expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Xuất hoá đơn" }));
+    expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Giao hàng" }));
+    expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
   });
 
   it("offers the same draggable map on the new-address form", async () => {
@@ -260,7 +304,9 @@ describe("address payload with a pin on the map (PIN)", () => {
     await pinShown();
     act(() => goongFake.pin().drag(21.1812, 105.7634));
     await userEvent.type(await street(), " lô CN3");
-    expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument();
+    // The map stays (to pin again), without the pin of the text no longer there.
+    expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
+    expect(goongFake.hasPin()).toBe(false);
     await save();
 
     const body = await sentBody();

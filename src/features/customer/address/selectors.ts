@@ -11,7 +11,7 @@ import type {
 
 export const ADDRESS_TYPE_LABELS: Record<AddressType, string> = {
   SHIPPING: "Giao hàng",
-  BILLING: "Thanh toán",
+  BILLING: "Xuất hoá đơn",
 };
 
 export const EMPTY_ADDRESS_FORM: AddressFormInput = {
