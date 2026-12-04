@@ -6,5 +6,5 @@ export const FLOW_TEXT = {
   chatThreadScreenText5: "Không tải được tin nhắn",
   chatThreadScreenText6: "Hãy gửi câu hỏi đầu tiên, Sale sẽ phản hồi trong cuộc trò chuyện này.",
   chatThreadScreenText7: "Tài khoản của bạn chỉ xem được cuộc trò chuyện, không gửi được tin nhắn.",
-  chatThreadScreenText8: "Cuộc trò chuyện đã được giải quyết. Nhắn tiếp để mở lại.",
+  chatThreadScreenText8: "Đã giải quyết",
 } as const;

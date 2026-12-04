@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { ListPagination } from "@/components/storefront/list-pagination";
 
+import { listedConversations } from "../project-conversations";
 import { useProjectsWithoutConversation } from "../project-start-queries";
 import { CHAT_PAGE_SIZE, useMyConversations } from "../queries";
 
@@ -46,14 +47,15 @@ export function ChatListScreen({
   const [urlPage, setPage] = useQueryState("page", pageParser);
   const page = Number.isInteger(urlPage) && urlPage >= 1 ? urlPage : 1;
   const list = useMyConversations({ page, size: CHAT_PAGE_SIZE }, canRead);
-  const rows = list.data?.items ?? [];
+  const rows = listedConversations(list.data?.items ?? []);
   const starts = useProjectsWithoutConversation(
     projects,
     rows,
     canRead && canCreate && list.isSuccess && page === 1,
   );
-  const withinBusinessHours = list.data?.items[0]?.withinBusinessHours;
-  // UX round 3 K11: an open conversation says the hours in its own header; the inbox says them only while none is.
+  // Owner review 2026-12-04: the inbox promises nothing in business hours; outside them it says so once, and only
+  // while no conversation is open (UX round 3 K11: an open one says it in its own header).
+  const outOfHours = list.data?.items[0]?.withinBusinessHours === false;
   const [projectId] = useQueryState("projectId");
   const threadOpen = usePathname() !== STORE_ROUTES.chat.list || Boolean(projectId);
 
@@ -62,10 +64,10 @@ export function ChatListScreen({
       <div className="border-border-default flex items-center justify-between gap-2 border-b px-4 py-2.5">
         <h1 className="font-display text-ink-primary text-lg font-semibold">{CHAT_WITH_SALES}</h1>
       </div>
-      {threadOpen ? null : (
+      {threadOpen || !outOfHours ? null : (
         <ResponseExpectation
           className="border-border-default border-b px-4 py-2"
-          withinBusinessHours={withinBusinessHours}
+          withinBusinessHours={false}
         />
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -91,7 +93,7 @@ export function ChatListScreen({
               onRetry={() => void list.refetch()}
             />
           </div>
-        ) : !list.data || (list.data.items.length === 0 && starts.length === 0) ? (
+        ) : !list.data || (rows.length === 0 && starts.length === 0) ? (
           <EmptyState title={P.empty} />
         ) : (
           <>

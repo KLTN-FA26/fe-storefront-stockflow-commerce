@@ -201,7 +201,7 @@ describe("contextStatusMeta never invents a status", () => {
 });
 
 describe("the inbox, grouped by project", () => {
-  it("puts Trao đổi chung first, then each project's conversations, closed ones too, under its name", async () => {
+  it("puts Trao đổi chung first, then each project's conversations, closed ones folded, under its name", async () => {
     serve([
       conversationJson({ id: "g", general: true, project: null, subject: null }),
       conversationJson({ id: "pa1", project: { id: "p-a", name: "PhuongHung" } }),
@@ -213,6 +213,12 @@ describe("the inbox, grouped by project", () => {
     const phuongHung = screen.getByRole("region", { name: "Dự án PhuongHung" });
     const thai = screen.getByRole("region", { name: "Dự án Thái" });
     expect(within(general).getAllByRole("link")).toHaveLength(1);
+    expect(
+      within(phuongHung)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/chat/pa1"]);
+    await userEvent.setup().click(within(phuongHung).getByRole("button", { name: "Cũ (1)" }));
     expect(
       within(phuongHung)
         .getAllByRole("link")

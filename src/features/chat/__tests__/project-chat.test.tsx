@@ -56,6 +56,17 @@ describe("project conversations and dossier", () => {
     expect(projectConversations([resolved, active])[0]?.id).toBe("active");
   });
 
+  it("never picks a merged conversation as a scope's current one (C1/D129)", () => {
+    const merged = chatConversationDtoSchema.parse(
+      conversationJson({ id: "merged", project, status: "ACTIVE", mergedIntoId: "active" }),
+    );
+    const closed = chatConversationDtoSchema.parse(
+      conversationJson({ id: "closed", project, status: "CLOSED" }),
+    );
+    expect(projectConversations([merged, closed]).map((row) => row.id)).toEqual(["closed"]);
+    expect(projectConversations([merged])).toEqual([]);
+  });
+
   it("sends projectId to the list boundary and retains latestStatus", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValue({
       data: {

@@ -2,17 +2,31 @@ import { isEnded } from "./selectors";
 
 import type { ChatConversation } from "./types";
 
+/**
+ * The conversations the inbox shows: one merged into another (a legacy CLOSED row with `mergedIntoId`) is never
+ * listed nor chosen, since merging conversations is gone (C1, D129); its own page still says where it went.
+ */
+export const listedConversations = (rows: readonly ChatConversation[]) =>
+  rows.filter((row) => !row.mergedIntoId);
+
+/**
+ * A scope's current conversation and the older ones: the newest still open, else the newest of all, rows in the BE's
+ * order (newest activity first). `older` keeps that order, without the current one.
+ */
+export function splitCurrent(conversations: readonly ChatConversation[]): {
+  current: ChatConversation | undefined;
+  older: ChatConversation[];
+} {
+  const current = conversations.find((row) => !isEnded(row.status)) ?? conversations[0];
+  return { current, older: conversations.filter((row) => row !== current) };
+}
+
 /** Backend sorts general first; retain one current conversation for each project scope. */
 export function projectConversations(rows: readonly ChatConversation[]) {
-  const scopes = new Map<string, ChatConversation>();
-  for (const row of rows) {
-    const key = row.project?.id ?? "general";
-    const current = scopes.get(key);
-    if (!current || (isEnded(current.status) && !isEnded(row.status))) scopes.set(key, row);
-  }
-  return [...scopes.values()].sort(
-    (a, b) => Number(Boolean(a.project)) - Number(Boolean(b.project)),
-  );
+  const { general, projects } = groupConversations(rows);
+  return [general, ...projects.map((group) => group.conversations)]
+    .map((scope) => splitCurrent(scope).current)
+    .filter((row): row is ChatConversation => row !== undefined);
 }
 
 export const conversationForProject = (rows: readonly ChatConversation[], projectId: string) =>
@@ -26,7 +40,8 @@ export interface ProjectConversationGroup {
 
 /**
  * The inbox's sections: the conversations about no project ("Trao đổi chung") first, then one group per project in
- * the order its newest conversation comes (the BE sorts by latest activity), each holding all its conversations.
+ * the order its newest conversation comes (the BE sorts by latest activity), each holding all its listed
+ * conversations.
  */
 export function groupConversations(rows: readonly ChatConversation[]): {
   general: ChatConversation[];
@@ -34,7 +49,7 @@ export function groupConversations(rows: readonly ChatConversation[]): {
 } {
   const general: ChatConversation[] = [];
   const groups = new Map<string, ProjectConversationGroup>();
-  for (const row of rows) {
+  for (const row of listedConversations(rows)) {
     if (!row.project) {
       general.push(row);
       continue;

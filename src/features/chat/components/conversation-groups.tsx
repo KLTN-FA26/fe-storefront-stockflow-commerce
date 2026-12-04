@@ -1,9 +1,18 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useId, useState } from "react";
+
+import { STORE_ROUTES } from "@/constants";
 import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
 import { CHAT_PROJECT_ENTRY_TEXT as E } from "@/constants/chat-thread-panel-text";
 
-import { groupConversations, projectConversations } from "../project-conversations";
+import { cn } from "@/lib/cn";
+
+import { Button } from "@/components/ui/button";
+
+import { groupConversations, splitCurrent } from "../project-conversations";
 
 import { ConversationRow } from "./conversation-row";
 import { ProjectEntryRow } from "./project-entry-row";
@@ -14,9 +23,63 @@ import type { ChatProjectEntry } from "./project-entry-row";
 const HEADING = "text-ink-tertiary px-3 pt-3 pb-1 text-xs font-semibold";
 
 /**
- * The inbox grouped by project: "Trao đổi chung" first, then each project under its own heading with all its
- * conversations (closed ones too), then the projects with no conversation yet (`starts`), each offering to start one.
- * A project's current conversation (open first, `projectConversations`) is the one `/chat?projectId=` shows.
+ * One scope's conversations: its current one (`splitCurrent`: the newest open, else the newest), then the older ones
+ * folded under "Cũ (n)", unfolded from the start when the open page is one of them.
+ */
+function ConversationFold({
+  conversations,
+  inProject = false,
+  label,
+}: {
+  conversations: readonly ChatConversation[];
+  inProject?: boolean;
+  label?: string;
+}) {
+  const { current, older } = splitCurrent(conversations);
+  const pathname = usePathname();
+  const [expanded, setExpanded] = useState(() =>
+    older.some((row) => pathname === STORE_ROUTES.chat.detail(row.id)),
+  );
+  const panel = useId();
+  if (!current) return null;
+  return (
+    <ul aria-label={label}>
+      <li>
+        <ConversationRow conversation={current} current inProject={inProject} />
+      </li>
+      {older.length > 0 ? (
+        <li>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={expanded}
+            aria-controls={panel}
+            onClick={() => setExpanded((open) => !open)}
+            className="text-ink-secondary min-h-11 w-full justify-start px-3"
+          >
+            <ChevronDown aria-hidden className={cn("size-4", expanded && "rotate-180")} />
+            {P.older(older.length)}
+          </Button>
+          {expanded ? (
+            <ul id={panel}>
+              {older.map((conversation) => (
+                <li key={conversation.id}>
+                  <ConversationRow conversation={conversation} inProject={inProject} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+/**
+ * The inbox grouped by project: "Trao đổi chung" first, then each project under its own heading, then the projects
+ * with no conversation yet (`starts`), each offering to start one. Each scope shows one conversation, the current one
+ * (the one `/chat?projectId=` shows), and folds the older ones. A merged conversation is never listed.
  */
 export function ConversationGroups({
   rows,
@@ -26,18 +89,9 @@ export function ConversationGroups({
   starts: readonly ChatProjectEntry[];
 }) {
   const { general, projects } = groupConversations(rows);
-  const current = new Set(projectConversations(rows).map((row) => row.id));
   return (
     <div className="p-2">
-      {general.length > 0 ? (
-        <ul aria-label={P.general}>
-          {general.map((conversation) => (
-            <li key={conversation.id}>
-              <ConversationRow conversation={conversation} current />
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {general.length > 0 ? <ConversationFold conversations={general} label={P.general} /> : null}
       {projects.map(({ project, conversations }) => {
         const name = E.title(project.name || P.projects);
         return (
@@ -45,16 +99,7 @@ export function ConversationGroups({
             <p aria-hidden className={HEADING}>
               {name}
             </p>
-            <ul>
-              {conversations.map((conversation) => (
-                <li key={conversation.id}>
-                  <ConversationRow
-                    conversation={conversation}
-                    current={current.has(conversation.id)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <ConversationFold conversations={conversations} inProject />
           </section>
         );
       })}

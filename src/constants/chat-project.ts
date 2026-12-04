@@ -21,6 +21,8 @@ export const CHAT_PROJECT_LABELS = {
   closedRequest: "Yêu cầu đã đóng",
   general: "Trao đổi chung",
   projects: "Trao đổi theo dự án",
+  /** The inbox's fold of a scope's older conversations, with how many it holds. */
+  older: (count: number) => `Cũ (${count})`,
   choose: "Chọn dự án để trao đổi",
   empty: "Chưa có cuộc trao đổi",
   dossier: "Hồ sơ dự án",

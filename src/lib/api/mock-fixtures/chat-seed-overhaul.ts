@@ -1,8 +1,9 @@
 /**
  * Demo conversations of the chat overhaul (CHAT-HOP-DONG §5): an order's after-sales thread waiting on another team
  * with the four new cards (cancellation request, return request, failed delivery, printing progress), a general
- * conversation still waiting for Sales' answer, and a conversation merged into it (D7). Built by the chat mock's own
- * writers, so seq, ids and views follow the same rules as everything else in the store.
+ * conversation still waiting for Sales' answer, and a legacy conversation merged into it (D7), kept only as hidden
+ * data: merging is gone (C1, D129), so the list never shows it and the general one never names it. Built by the chat
+ * mock's own writers, so seq, ids and views follow the same rules as everything else in the store.
  *
  * Mock layer only.
  */
@@ -13,9 +14,9 @@ import { MOCK_AGENT } from "./chat-seed";
 export const MOCK_CHAT_OVERHAUL_IDS = {
   /** About a delivered order: WAITING_ON_INTERNAL, the four after-sales cards. */
   afterSalesThread: "c4a70000-0000-4000-8000-000000000004",
-  /** General, ACTIVE, the customer's last message unanswered; the merged one went into it. */
+  /** General, ACTIVE, the customer's last message unanswered. */
   generalThread: "c4a70000-0000-4000-8000-000000000005",
-  /** Merged into `generalThread` (CLOSED, `mergedIntoId`). */
+  /** Legacy, hidden: merged into `generalThread` (CLOSED, `mergedIntoId`), off the list, linked from nowhere. */
   mergedThread: "c4a70000-0000-4000-8000-000000000006",
 } as const;
 
@@ -231,13 +232,6 @@ export function seedOverhaulConversations(ctx: OverhaulSeedContext): void {
     sentAt: ago(DAY),
   });
   merged.customerReadSeq = merged.messages.at(-1)?.seq ?? 0;
-  ctx.post(general, {
-    kind: "SYSTEM",
-    visibility: "CUSTOMER",
-    senderType: "SYSTEM",
-    body: `Đã gộp cuộc trò chuyện «${merged.subject ?? ""}» vào đây`,
-    sentAt: ago(DAY),
-  });
   ctx.post(general, {
     kind: "TEXT",
     visibility: "CUSTOMER",
