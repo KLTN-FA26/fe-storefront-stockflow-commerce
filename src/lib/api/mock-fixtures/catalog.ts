@@ -166,8 +166,15 @@ export function createMockCatalog(seed: readonly MockProduct[]) {
       ),
     );
   type Page = ReturnType<typeof pages>[number];
-  const titleOf = ({ product, variant }: Page) =>
-    variant.name ? `${product.title} · ${variant.name}` : `${product.title} · ${variant.sku}`;
+  // As the BE names a variant's page (CatalogProjectionService.variantTitle): its own name when that already starts
+  // with the product's, else "product · variant"; the product's name for a variant without one.
+  const titleOf = ({ product, variant }: Page) => {
+    const name = variant.name?.trim();
+    if (!name) return product.title;
+    return name.toLowerCase().startsWith(product.title.trim().toLowerCase())
+      ? name
+      : `${product.title} · ${name}`;
+  };
   /** The variant's own picture, else the product's lead one. */
   const imageOfPage = ({ product, variant }: Page) =>
     product.images.find((image) => image.sku === variant.sku) ?? leadImage(product);

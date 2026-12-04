@@ -44,7 +44,7 @@ function ProjectQuoteState({ projectId }: { projectId: string }) {
 }
 
 /** Up to four previews in a strip; empty slots stay as quiet tiles so every card keeps its shape. */
-function PreviewStrip({ urls, name }: { urls: readonly string[]; name: string }) {
+export function PreviewStrip({ urls, name }: { urls: readonly string[]; name: string }) {
   return (
     <div className="bg-bg-subtle grid grid-cols-4 gap-1 p-2">
       {[0, 1, 2, 3].map((i) => {

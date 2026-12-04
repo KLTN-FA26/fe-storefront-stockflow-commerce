@@ -1,80 +1,76 @@
 "use client";
 
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, PenTool, ReceiptText } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { variantLabel } from "@/lib/catalog/variant-label";
-
-import type { CatalogVariant } from "../types";
-import { VariantPicker } from "./variant-picker";
 
 interface ProductPurchasePanelProps {
-  variants: CatalogVariant[];
-  /** The product's title: a variant's name starts with it, so only what follows is shown. */
-  productTitle: string;
   sku: string;
-  onSkuChange: (sku: string) => void;
+  /** The product's brand, on the panel's top line beside the SKU. */
+  brandName?: string | undefined;
   /** The design feature's entry for the chosen SKU (composed by the page); absent for a product that cannot be customized. */
   designEntry?: ReactNode;
   /** Where the customer talks to Sales about this product. */
   chatHref: string;
 }
 
+function Note({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <li className="border-border-default text-ink-secondary flex items-center gap-2 rounded-[var(--r-md)] border px-3 py-2 text-xs sm:text-sm">
+      <span className="text-accent shrink-0">{icon}</span>
+      {children}
+    </li>
+  );
+}
+
 /**
- * What a customer can do on a product (kltn-docs 13 §4, BR-01): see the versions (no stock - BR-11),
- * design one printed to their own artwork, or ask Sales. The portal shows no price
- * and takes no order (13, 14 BR-01 — decided 2026-11-04/05): Sales quote by the carton and draw
- * the order up from the accepted quote.
+ * What a customer can do on a product (kltn-docs 13 §4, BR-01): design one printed to their own artwork, or ask Sales.
+ * The portal shows no price and takes no order (13, 14 BR-01 — decided 2026-11-04/05): Sales quote by the carton and
+ * draw the order up from the accepted quote. Each variant is its own page (13, 2026-12-02): no picker here.
  */
 export function ProductPurchasePanel({
-  variants,
-  productTitle,
   sku,
-  onSkuChange,
+  brandName,
   designEntry,
   chatHref,
 }: ProductPurchasePanelProps) {
-  const chosen = variants.find((variant) => variant.sku === sku);
-
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        {chosen?.name ? (
-          <span className="text-ink-primary text-sm font-medium">
-            {variantLabel(chosen, productTitle)}
-          </span>
-        ) : null}
-        <span className="text-ink-tertiary font-mono text-xs">Mã {sku}</span>
+    <div className="border-border-default bg-bg-surface rounded-[var(--r-lg)] border shadow-[var(--sh-sm)]">
+      <div className="border-border-default flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-3 text-sm">
+        <span className="text-ink-secondary">
+          {brandName ? (
+            <>
+              Thương hiệu: <span className="text-ink-primary font-medium">{brandName}</span>
+            </>
+          ) : null}
+        </span>
+        <span className="text-ink-secondary">
+          SKU: <span className="text-accent font-mono font-semibold">{sku}</span>
+        </span>
       </div>
-
-      <VariantPicker
-        variants={variants}
-        sku={sku}
-        onSkuChange={onSkuChange}
-        productTitle={productTitle}
-      />
-
-      <div className="space-y-3">
-        <div className={designEntry ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
-          {designEntry ?? null}
-          <Button
-            asChild
-            variant={designEntry ? "outline" : "default"}
-            className="min-h-11 rounded-[var(--r-md)]"
-          >
-            <Link href={chatHref}>
-              <MessageCircle className="size-4" aria-hidden="true" />
-              Chat với Sale
-            </Link>
+      <div className="space-y-3 p-4">
+        {designEntry ?? null}
+        <ul className="grid gap-2 sm:grid-cols-2">
+          <Note icon={<ReceiptText aria-hidden className="size-4" />}>Sale báo giá theo thùng</Note>
+          {designEntry ? (
+            <Note icon={<PenTool aria-hidden className="size-4" />}>
+              In logo theo thiết kế của bạn
+            </Note>
+          ) : null}
+        </ul>
+        <div className="bg-bg-subtle flex flex-wrap items-center gap-3 rounded-[var(--r-md)] px-3 py-2.5">
+          <span className="bg-bg-surface text-accent border-border-default flex size-9 shrink-0 items-center justify-center rounded-full border">
+            <MessageCircle aria-hidden className="size-4" />
+          </span>
+          <span className="text-ink-primary min-w-0 flex-1 text-sm font-semibold">
+            Cần báo giá hoặc tư vấn?
+          </span>
+          <Button asChild variant="outline" className="min-h-10 rounded-[var(--r-md)]">
+            <Link href={chatHref}>Chat với Sale</Link>
           </Button>
         </div>
-        <p className="bg-bg-subtle text-ink-secondary rounded-[var(--r-md)] p-3 text-sm">
-          {designEntry
-            ? "Thiết kế in theo mẫu của bạn; khi bản thiết kế được duyệt, gửi yêu cầu báo giá để Sale báo giá theo số thùng bạn cần."
-            : "Giá không hiển thị trên sàn: Sale báo giá theo số thùng bạn cần và chốt đơn với bạn qua hợp đồng."}
-        </p>
       </div>
     </div>
   );
