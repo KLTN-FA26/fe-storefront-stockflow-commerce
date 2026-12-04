@@ -30,13 +30,11 @@ import { isRemoteImage } from "@/lib/remote-image";
 import { allowedActions, isReturned } from "../lifecycle";
 import { designCardView } from "../selectors";
 import type { Design } from "../types";
+import { DesignQuoteEntryButton, useMayEnterQuote } from "./design-quote-entry-button";
 import { DesignImage } from "./design-image";
 import { DesignStatusBadge } from "./design-status-badge";
-import {
-  ADD_TO_PROJECT_QUOTE,
-  AddToProjectQuoteDialog,
-  useMayAddToProjectQuote,
-} from "./quote-request-dialog";
+import { useMayAddToProjectQuote } from "./add-to-project-quote-button";
+import { ADD_TO_PROJECT_QUOTE, AddToProjectQuoteDialog } from "./quote-request-dialog";
 
 /** The preview image of a design, or a placeholder when it has none yet. */
 export function Thumbnail({ src, alt }: { src: string | null; alt: string }) {
@@ -84,6 +82,11 @@ type DesignCardProps = {
   extraActions?: ReactNode;
   /** Short lines under the title (why a button is locked). */
   notes?: ReactNode;
+  /**
+   * "Thêm vào yêu cầu báo giá của dự án" may show. The project page passes false while its project
+   * has no open request: there "Yêu cầu báo giá cả dự án" opens one (UX round 3, K4).
+   */
+  offerProjectQuote?: boolean;
 };
 
 /**
@@ -101,11 +104,14 @@ export function DesignCard({
   selection,
   extraActions,
   notes,
+  offerProjectQuote = true,
 }: DesignCardProps) {
   const { title, subtitle, updatedLabel, status, returnReason } = designCardView(design);
   const actions = allowedActions(design);
   const href = STORE_ROUTES.design.detail(design.id);
-  const quoteOffered = useMayAddToProjectQuote(design);
+  const quoteOffered = useMayAddToProjectQuote(design) && offerProjectQuote;
+  // An approved design in no project: "Xin báo giá" picks or makes its project first (K3).
+  const entryOffered = useMayEnterQuote(design);
   // The next step of an approved design (SF-UX-7) is its primary button; a design still waiting
   // for review, or returned, can join the request too, from the "more" menu.
   const quotePrimary = quoteOffered && design.status === "APPROVED";
@@ -150,7 +156,9 @@ export function DesignCard({
             (the WF-02 next step), else "Tiếp tục thiết kế" on a draft, else "Xem". Everything else sits in the
             "more" menu beside it. */}
         <div className="mt-auto flex flex-wrap items-center gap-2">
-          {quotePrimary ? (
+          {entryOffered ? (
+            <DesignQuoteEntryButton design={design} className={ACTION_CLASS} />
+          ) : quotePrimary ? (
             <Button
               type="button"
               className={ACTION_CLASS}
@@ -184,7 +192,7 @@ export function DesignCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-52">
-              {quotePrimary ? (
+              {quotePrimary || entryOffered ? (
                 <DropdownMenuItem asChild className={MENU_ITEM}>
                   <Link
                     href={href}

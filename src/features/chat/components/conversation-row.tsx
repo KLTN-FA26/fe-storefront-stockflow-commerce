@@ -1,26 +1,37 @@
 "use client";
 
+import { MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageCircle } from "lucide-react";
+import { useQueryState } from "nuqs";
 
 import { STORE_ROUTES } from "@/constants";
-import { formatRelative } from "@/lib/format/date";
+import { FLOW_TEXT } from "@/constants/chat-conversation-row-text";
+
 import { cn } from "@/lib/cn";
+import { formatRelative } from "@/lib/format/date";
 
 import { ToneBadge } from "@/components/storefront/tone-badge";
 
 import { contextKindLabel, conversationStatusOf } from "../labels";
+import { latestStatusView } from "../latest-status";
 import { conversationTitle, isEnded, messagePreview } from "../selectors";
+
 import type { ChatConversation } from "../types";
 
 /** One conversation of the list: subject, what it is about, last message, unread, status. */
 export function ConversationRow({ conversation }: { conversation: ChatConversation }) {
   const status = conversationStatusOf(conversation);
+  const latest = latestStatusView(conversation.latestStatus);
   const ended = isEnded(conversation.status);
   const unread = conversation.unread ?? 0;
-  const href = STORE_ROUTES.chat.detail(conversation.id);
-  const active = usePathname() === href;
+  const href = conversation.project
+    ? STORE_ROUTES.chat.project(conversation.project.id)
+    : STORE_ROUTES.chat.detail(conversation.id);
+  const [selectedProject] = useQueryState("projectId");
+  const active =
+    usePathname() === STORE_ROUTES.chat.detail(conversation.id) ||
+    Boolean(conversation.project && selectedProject === conversation.project.id);
   const kinds = [
     ...new Set(conversation.contexts.map((context) => contextKindLabel(context.kind))),
   ];
@@ -59,18 +70,27 @@ export function ConversationRow({ conversation }: { conversation: ChatConversati
           ) : null}
         </div>
         {kinds.length > 0 ? (
-          <p className="text-ink-tertiary truncate text-xs">Về: {kinds.join(", ")}</p>
+          <p className="text-ink-tertiary truncate text-xs">
+            {FLOW_TEXT.conversationRowText1}
+            {kinds.join(", ")}
+          </p>
         ) : null}
         <p
           className={cn("truncate text-sm", unread > 0 ? "text-ink-primary" : "text-ink-secondary")}
         >
           {messagePreview(conversation.lastMessage)}
         </p>
+        {latest ? (
+          <p className="text-ink-secondary flex min-w-0 items-center gap-2 text-xs">
+            <span className="truncate">{latest.title}</span>
+            <ToneBadge label={latest.badge.label} tone={latest.badge.tone} size="sm" />
+          </p>
+        ) : null}
         <div className="flex items-center gap-2 pt-1">
           <ToneBadge label={status.label} tone={status.tone} size="sm" />
           {unread > 0 ? (
             <span
-              aria-label={`${unread} tin chưa đọc`}
+              aria-label={FLOW_TEXT.conversationRowText2(unread)}
               className="bg-accent text-ink-inverse rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
             >
               {unread > 99 ? "99+" : unread}

@@ -1,4 +1,11 @@
-import { AlertTriangle, OctagonAlert, type LucideIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  FileSignature,
+  FileText,
+  OctagonAlert,
+  Printer,
+  type LucideIcon,
+} from "lucide-react";
 
 import { NOTIFICATION_LABELS } from "@/constants/notifications";
 
@@ -40,6 +47,27 @@ function SeverityBadge({ severity }: { severity: NotificationItem["severity"] })
   );
 }
 
+/** What a notice is about, for the categories the customer acts on (constants/notifications.ts). */
+const CATEGORY_ICON: Record<keyof typeof NOTIFICATION_LABELS.category, LucideIcon> = {
+  QUOTE: FileText,
+  SALES_CONTRACT: FileSignature,
+  PRINT_SAMPLE: Printer,
+};
+
+const isTaggedCategory = (category: string): category is keyof typeof CATEGORY_ICON =>
+  Object.hasOwn(CATEGORY_ICON, category);
+
+function CategoryTag({ category }: { category: string }) {
+  if (!isTaggedCategory(category)) return null;
+  const Icon = CATEGORY_ICON[category];
+  return (
+    <span className="text-ink-secondary inline-flex items-center gap-1 text-xs font-medium">
+      <Icon aria-hidden className="size-3.5" />
+      {NOTIFICATION_LABELS.category[category]}
+    </span>
+  );
+}
+
 export function NotificationItems({
   items,
   onSelect,
@@ -57,7 +85,10 @@ export function NotificationItems({
             className={`hover:bg-bg-subtle focus-visible:ring-accent flex min-h-11 w-full flex-col gap-1.5 px-4 py-3 text-left text-sm focus-visible:ring-2 focus-visible:outline-none ${item.read ? "" : "bg-info/5"}`}
           >
             <span className="flex w-full items-center justify-between gap-2">
-              <SeverityBadge severity={item.severity} />
+              <span className="flex items-center gap-2">
+                <CategoryTag category={item.category} />
+                <SeverityBadge severity={item.severity} />
+              </span>
               <span className="text-ink-tertiary ml-auto text-xs tabular-nums">
                 {formatDateTime(item.createdAt)}
               </span>

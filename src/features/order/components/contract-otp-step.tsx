@@ -14,6 +14,7 @@ export function ContractOtpStep({
   form,
   attemptsLeft,
   pending,
+  locked = false,
   onResend,
   expiredByServer,
 }: {
@@ -21,6 +22,8 @@ export function ContractOtpStep({
   form: UseFormReturn<SigningInput>;
   attemptsLeft: number | undefined;
   pending: boolean;
+  /** 429 CONTRACT_OTP_LOCKED: neither a new code nor another try until Sales extend the deadline. */
+  locked?: boolean;
   onResend: () => void;
   expiredByServer: boolean;
 }) {
@@ -75,7 +78,7 @@ export function ContractOtpStep({
       {otp.expiresAt && (
         <p className="text-ink-secondary text-sm">Hết hạn: {formatDateTime(otp.expiresAt)}</p>
       )}
-      {(expired || attemptsLeft === 0) && (
+      {!locked && (expired || attemptsLeft === 0) && (
         <p role="status" className="text-danger-ink text-sm">
           Mã đã hết hạn hoặc hết lượt nhập. Vui lòng gửi mã mới.
         </p>
@@ -84,7 +87,7 @@ export function ContractOtpStep({
         type="button"
         variant="outline"
         className="min-h-11"
-        disabled={pending || resendSeconds === null || resendSeconds > 0}
+        disabled={locked || pending || resendSeconds === null || resendSeconds > 0}
         onClick={onResend}
       >
         {pending
@@ -101,7 +104,7 @@ export function ContractOtpStep({
       <Button
         type="submit"
         className="min-h-11 w-full"
-        disabled={pending || expired || attemptsLeft === 0}
+        disabled={locked || pending || expired || attemptsLeft === 0}
       >
         {pending ? "Đang xác thực..." : "Xác thực và ký hợp đồng"}
       </Button>

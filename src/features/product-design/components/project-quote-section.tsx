@@ -3,22 +3,26 @@
 import { RotateCw } from "lucide-react";
 import { useState } from "react";
 
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 import { Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { PERM } from "@/lib/auth/permission-codes";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
+import { isPendingMergeAsk } from "@/lib/domain/quote-merge-ask";
 
 import {
   currentQuoteRequest,
   openQuoteRequest,
   useProjectQuoteRequests,
+  visibleQuoteRequests,
 } from "../quote-request-queries";
 import { addRowsOf } from "../quote-request-rules";
 import type { Design, DesignProject, ProjectQuoteRequest } from "../types";
 import { DesignStatusBadge } from "./design-status-badge";
 import { ProjectQuoteDialog } from "./project-quote-dialog";
+import { ProjectMergeAsk } from "./project-merge-ask";
 import { useProjectQuoteWithdraw } from "./project-quote-withdraw";
 import {
   ACTION_BUTTON,
@@ -33,7 +37,13 @@ import {
  * it once all are), the shared date, and each design with its status, cartons, SKU and the reason
  * it was returned.
  */
-function ProjectQuoteFacts({ request }: { request: ProjectQuoteRequest }) {
+function ProjectQuoteFacts({
+  request,
+  offered,
+}: {
+  request: ProjectQuoteRequest;
+  offered: boolean;
+}) {
   return (
     <div className="bg-bg-subtle grid gap-2 rounded-[var(--r-md)] p-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -47,6 +57,11 @@ function ProjectQuoteFacts({ request }: { request: ProjectQuoteRequest }) {
           Ngày giao: {desiredDateLabel(request.desiredDeliveryDate)}
         </span>
       </div>
+      {request.deliveryAddressLabel ? (
+        <p className="text-ink-secondary">
+          {L.address}: {request.deliveryAddressLabel}
+        </p>
+      ) : null}
       <ul aria-label="Các bản trong yêu cầu" className="grid gap-2">
         {request.lines.map((line) => (
           <li key={line.designId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -71,6 +86,7 @@ function ProjectQuoteFacts({ request }: { request: ProjectQuoteRequest }) {
           </li>
         ))}
       </ul>
+      <ProjectMergeAsk projectId={request.projectId} request={request} offered={offered} />
       <AnsweringQuoteLink request={request} />
     </div>
   );
@@ -83,18 +99,20 @@ function ProjectQuoteFacts({ request }: { request: ProjectQuoteRequest }) {
  * approved designs only. With nothing to ask over and nothing asked it is not shown: the page's
  * steps say what comes first (UI/UX 27/11, sf-12).
  */
-export function ProjectQuoteSection({
+function ProjectQuoteRequestSection({
   project,
   designs,
   asking: askingProp,
   onAskingChange,
+  request,
 }: {
+  request?: ProjectQuoteRequest;
   project: DesignProject;
   /** Undefined while the designs are read. */
   designs: readonly Design[] | undefined;
   /** The ask dialog is open; the page's step bar opens it too. Its own state when not given. */
-  asking?: boolean;
-  onAskingChange?: (open: boolean) => void;
+  asking?: boolean | undefined;
+  onAskingChange?: ((open: boolean) => void) | undefined;
 }) {
   const requests = useProjectQuoteRequests(project.id);
   const offered = useHasPermission(PERM.designQuoteRequest);
@@ -102,8 +120,13 @@ export function ProjectQuoteSection({
   const [editing, setEditing] = useState(false);
   const asking = askingProp ?? askingOwn;
   const setAsking = onAskingChange ?? setAskingOwn;
-  const current = currentQuoteRequest(requests.data);
-  const open = openQuoteRequest(requests.data);
+  const current = request ?? currentQuoteRequest(requests.data);
+  // A merge ask waiting for Sales is open, yet no design joins or edits it here (flow audit §4.1).
+  const open = request
+    ? request.status === "OPEN" && !isPendingMergeAsk(request)
+      ? request
+      : null
+    : openQuoteRequest(requests.data);
   // Until the requests are read, an add could not tell a new request from the open one (and its
   // lines' cartons): nothing is offered, and a failed read says so with "Thử lại" below.
   const read = requests.isSuccess;
@@ -140,12 +163,15 @@ export function ProjectQuoteSection({
   }
   return (
     <section
-      aria-labelledby="project-quote-title"
+      aria-labelledby={"project-quote-title-" + (current?.id ?? project.id)}
       className="bg-bg-surface border-border-default grid gap-3 rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--card-shadow)]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h2 id="project-quote-title" className="text-ink-primary text-base font-semibold">
+          <h2
+            id={"project-quote-title-" + (current?.id ?? project.id)}
+            className="text-ink-primary text-base font-semibold"
+          >
             Báo giá cả dự án
           </h2>
           <p className="text-ink-secondary text-sm">
@@ -153,7 +179,7 @@ export function ProjectQuoteSection({
             mọi bản đã được duyệt.
           </p>
         </div>
-        {offered && read ? (
+        {offered && read && !(current && isPendingMergeAsk(current)) ? (
           <div className="flex flex-wrap gap-2">
             {open && !locked ? (
               <Button
@@ -207,11 +233,35 @@ export function ProjectQuoteSection({
           </Button>
         </div>
       ) : current ? (
-        <ProjectQuoteFacts request={current} />
+        <ProjectQuoteFacts request={current} offered={offered} />
       ) : (
         <p className="text-ink-tertiary text-sm">Dự án chưa có yêu cầu báo giá nào.</p>
       )}
       {dialogs}
     </section>
+  );
+}
+
+/** One open request per project and address (flow audit §5.2). */
+export function ProjectQuoteSection(props: {
+  project: DesignProject;
+  designs: readonly Design[] | undefined;
+  asking?: boolean;
+  onAskingChange?: (open: boolean) => void;
+}) {
+  const requests = useProjectQuoteRequests(props.project.id);
+  const [first, ...others] = visibleQuoteRequests(requests.data);
+  return (
+    <div className="grid gap-4">
+      <ProjectQuoteRequestSection key="primary" {...props} {...(first ? { request: first } : {})} />
+      {others.map((request) => (
+        <ProjectQuoteRequestSection
+          key={request.id}
+          project={props.project}
+          designs={props.designs}
+          request={request}
+        />
+      ))}
+    </div>
   );
 }

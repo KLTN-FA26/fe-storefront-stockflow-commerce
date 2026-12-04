@@ -64,3 +64,7 @@ export const QUOTE_DELIVERY_ADDRESS_LABEL = "Địa chỉ giao hàng";
 /** VC-8: accepting the quote confirms delivery to that address; the fee was priced for it. */
 export const QUOTE_ACCEPT_CONFIRMS_ADDRESS =
   "Chấp nhận báo giá là đồng ý giao tới địa chỉ này. Phí vận chuyển trên báo giá được tính cho địa chỉ này.";
+
+/** The same, for a quote that charges no shipping fee (UX round 3, K9): said plainly, not implied. */
+export const QUOTE_ACCEPT_CONFIRMS_ADDRESS_NO_FEE =
+  "Chấp nhận báo giá là đồng ý giao tới địa chỉ này. Báo giá này không thu phí vận chuyển.";

@@ -2,6 +2,7 @@ import { skipToken, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
+import { isPendingMergeAsk } from "@/lib/domain/quote-merge-ask";
 
 import { listProjectQuoteRequests } from "./api";
 import { projectKeys } from "./project-queries";
@@ -57,10 +58,30 @@ export function currentQuoteRequest(
   requests: readonly ProjectQuoteRequest[] | undefined,
 ): ProjectQuoteRequest | null {
   if (!requests?.length) return null;
-  return requests.find((request) => request.status === "OPEN") ?? requests[0] ?? null;
+  return openQuoteRequest(requests) ?? requests[0] ?? null;
 }
 
-/** The request still open, which an added design joins instead of opening another. */
+/**
+ * The request still open, which an added design joins instead of opening another. A merge ask
+ * waiting for Sales is open too, but no design joins it from here (BE requestIsMergeAsk).
+ */
 export const openQuoteRequest = (
   requests: readonly ProjectQuoteRequest[] | undefined,
-): ProjectQuoteRequest | null => requests?.find((request) => request.status === "OPEN") ?? null;
+): ProjectQuoteRequest | null =>
+  requests?.find((request) => request.status === "OPEN" && !isPendingMergeAsk(request)) ?? null;
+
+/**
+ * Open requests at each address, merge asks waiting for Sales included; when none are open, keep
+ * the latest outcome as before.
+ */
+export function visibleQuoteRequests(
+  requests: readonly ProjectQuoteRequest[] | undefined,
+): ProjectQuoteRequest[] {
+  const open = requests?.filter((request) => request.status === "OPEN") ?? [];
+  // The address's own requests first: the primary section is where designs are added.
+  const ordered = [
+    ...open.filter((request) => !isPendingMergeAsk(request)),
+    ...open.filter(isPendingMergeAsk),
+  ];
+  return ordered.length ? ordered : [...(requests?.slice(0, 1) ?? [])];
+}

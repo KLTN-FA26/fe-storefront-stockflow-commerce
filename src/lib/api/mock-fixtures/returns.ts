@@ -65,6 +65,8 @@ export interface MockReturn {
   description: string | null;
   requestedAt: string;
   returnDeadline: string | null;
+  returnWarehouseName?: string;
+  returnWarehouseAddress?: string;
   rejectionReason: string | null;
   receivedAt: string | null;
   closedAt: string | null;
@@ -120,6 +122,8 @@ function toCustomer(r: MockReturn) {
     requestedAt: r.requestedAt,
     returnRequired: r.status === "REQUESTED" ? null : true,
     returnDeadline: r.returnDeadline,
+    ...(r.returnWarehouseName ? { returnWarehouseName: r.returnWarehouseName } : {}),
+    ...(r.returnWarehouseAddress ? { returnWarehouseAddress: r.returnWarehouseAddress } : {}),
     rejectionReason: r.rejectionReason,
     receivedAt: r.receivedAt,
     closedAt: r.closedAt,
@@ -163,6 +167,8 @@ function toRow(r: MockReturn) {
     channel: "PORTAL",
     requestedAt: r.requestedAt,
     returnDeadline: r.returnDeadline,
+    ...(r.returnWarehouseName ? { returnWarehouseName: r.returnWarehouseName } : {}),
+    ...(r.returnWarehouseAddress ? { returnWarehouseAddress: r.returnWarehouseAddress } : {}),
     settlementAmount: c.refundedAmount,
     refundedAmount: c.refundedAmount,
     offsetAmount: c.offsetAmount,
@@ -204,7 +210,11 @@ export function createMockReturnBook(
   /** BE `ReturnRequest.requireEvidenceAllowed` for a CLAIM photo. */
   const refuseEvidence = (r: MockReturn): MockResult | null => {
     if (r.status !== "REQUESTED" && r.status !== "AWAITING_RETURN")
-      return fail(409, "RETURN_INVALID_TRANSITION", "Photos only while REQUESTED or AWAITING_RETURN");
+      return fail(
+        409,
+        "RETURN_INVALID_TRANSITION",
+        "Photos only while REQUESTED or AWAITING_RETURN",
+      );
     if (r.evidence.length >= MAX_EVIDENCE)
       return fail(409, "RETURN_EVIDENCE_LIMIT_REACHED", "Too many photos");
     return null;
@@ -567,6 +577,8 @@ export function seedMockReturns(
       description: resolved ? "Bản in bị lem ở mặt sau." : "Thùng bị móp, 1 cái vỡ.",
       requestedAt: at(1),
       returnDeadline: at(16),
+      returnWarehouseName: "Kho Bình Dương",
+      returnWarehouseAddress: "12 Đại lộ Bình Dương, Bình Dương",
       rejectionReason: null,
       receivedAt: resolved ? at(4) : null,
       closedAt: resolved ? at(6) : null,

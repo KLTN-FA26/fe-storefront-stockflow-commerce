@@ -1,3 +1,16 @@
+import { registerMockRoute } from "./mock-adapter";
+import { mockContractCardPayload } from "./mock-contracts";
+import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
+import { createMockChatStore } from "./mock-fixtures/chat";
+import { MOCK_FOREIGN_CONTEXT_ID, localContractPayload } from "./mock-fixtures/chat-seed";
+import { foreignMockOrderId, seedMockOrders, seededMockOrderId } from "./mock-fixtures/orders";
+import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS, onMockChatEvent } from "./mock-fixtures/wf02";
+import { mockQuoteCardAction, mockQuoteCardPayload } from "./mock-quotes";
+
+import type { MockChatStore } from "./mock-fixtures/chat";
+import type { MockResult } from "./mock-fixtures/orders";
+import type { AxiosRequestConfig } from "axios";
+
 /**
  * Mock routes for the customer's chat: /chat/me/conversations… (plan Phụ lục B §B.2 C1–C14), with
  * the WF-02 cards (QUOTE_REQUEST, QUOTE, CONTRACT, PAYMENT_INFO / PAYMENT_REMINDER, CSAT_SURVEY,
@@ -5,22 +18,6 @@
  * mocks and listens to `mock-fixtures/wf02.ts` for the quote requests and quote changes made
  * elsewhere (the BE posts or refreshes those cards after commit, 16 §4.2–§4.4).
  */
-
-import type { AxiosRequestConfig } from "axios";
-
-import { registerMockRoute } from "./mock-adapter";
-import { mockContractCardPayload } from "./mock-contracts";
-import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
-import { createMockChatStore, type MockChatStore } from "./mock-fixtures/chat";
-import { MOCK_FOREIGN_CONTEXT_ID, localContractPayload } from "./mock-fixtures/chat-seed";
-import {
-  foreignMockOrderId,
-  seedMockOrders,
-  seededMockOrderId,
-  type MockResult,
-} from "./mock-fixtures/orders";
-import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS, onMockChatEvent } from "./mock-fixtures/wf02";
-import { mockQuoteCardAction, mockQuoteCardPayload } from "./mock-quotes";
 
 const respond = (result: MockResult) => ({ status: result.status, data: result.data, headers: {} });
 
@@ -142,6 +139,9 @@ export function registerChatMockRoutes(
   unsubscribe?.();
   unsubscribe = onMockChatEvent((event) => store.onEvent(event));
 
+  registerMockRoute("GET", "/chat/me/projects/:projectId/dossier", (config) =>
+    respond(store.dossier(pathParams(config).projectId ?? "")),
+  );
   const base = "/chat/me/conversations";
   const id = (config: AxiosRequestConfig) => pathParams(config).id ?? "";
   const messageId = (config: AxiosRequestConfig) => pathParams(config).messageId ?? "";

@@ -88,6 +88,17 @@ describe("mock adapter settles like a real HTTP adapter", () => {
     expect(error).toMatchObject({ status: 500, code: "MOCK_RANDOM_ERROR" });
   });
 
+  it("never fails a mutation at random: a POST does not retry", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.01);
+
+    const error = await api
+      .post("/customer/production-samples/no-such-round/answers", {})
+      .catch((err: unknown) => err);
+
+    // The handler ran: its own 404, not the random 500.
+    expect(error).toMatchObject({ status: 404, code: "SAMPLE_ROUND_NOT_FOUND" });
+  });
+
   it("keeps the random server error for design requests in the full mock", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.01);
 
@@ -202,6 +213,8 @@ describe("isDesignMockPath", () => {
     "http://localhost:3000/api/designs/x/document",
     "https://be.example.vn/api/v1/designs?page=0",
     "https://be.example.vn/__mock/reset#top",
+    "/design-project-quote-requests/x/merge-withdrawal",
+    "/api/v1/design-project-quote-requests/x/merge-withdrawal",
   ])("is true for %s", (url) => {
     expect(isDesignMockPath(url)).toBe(true);
   });

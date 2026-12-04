@@ -1,6 +1,5 @@
-import { ChatHome } from "@/features/chat/components/chat-home";
+import { ChatWorkspace } from "@/components/storefront/chat-workspace";
 
-/** `/chat`: the list is the layout's left column; here, the pane before a conversation is picked. */
 export default function ChatPage() {
-  return <ChatHome />;
+  return <ChatWorkspace />;
 }

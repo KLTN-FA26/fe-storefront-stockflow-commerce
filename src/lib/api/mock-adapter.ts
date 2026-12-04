@@ -73,11 +73,11 @@ export function paginate<T>(
 /* ── Match URL to registered pattern ─────────────────────────────────── */
 
 /**
- * The design API the design mock serves (spec 2026-11-09 §5; projects: part E spec §4), as a
- * path of the route table.
+ * The design API the design mock serves (spec 2026-11-09 §5; projects: part E spec §4; a project's
+ * quote requests, e.g. the merge withdrawal, flow audit §4.5), as a path of the route table.
  */
 const DESIGN_PATH =
-  /^(?:\/designs(?:\/.*)?|\/design-projects(?:\/.*)?|\/design-fonts|\/catalog\/products\/[^/]+\/customization|\/__mock(?:\/.*)?)$/;
+  /^(?:\/designs(?:\/.*)?|\/design-projects(?:\/.*)?|\/design-project-quote-requests(?:\/.*)?|\/design-fonts|\/catalog\/products\/[^/]+\/customization|\/__mock(?:\/.*)?)$/;
 
 /**
  * A design URL as the route table knows it, null for any other: without an origin
@@ -172,7 +172,9 @@ function designMockReady(): Promise<void> {
 type MockAdapterOptions = {
   /**
    * A 5% chance of a 500 `MOCK_RANDOM_ERROR` before the handler runs (resilience testing in the
-   * full mock). Off for the design-only mock: Module 12 ships on it, and mutations do not retry.
+   * full mock), on reads only: a query retries, a mutation does not, and a walk through the flows
+   * read a random failure of "Gửi trả lời" as a broken screen (UX round 3, K1). Off for the
+   * design-only mock: Module 12 ships on it.
    */
   randomErrors: boolean;
 };
@@ -197,8 +199,8 @@ async function mockAdapter(
   // Simulate latency
   await delay();
 
-  // 5% random server error for resilience testing
-  if (randomErrors && Math.random() < 0.05) {
+  // 5% random server error for resilience testing, on reads only (see MockAdapterOptions)
+  if (randomErrors && method === "GET" && Math.random() < 0.05) {
     return settle(config, {
       status: 500,
       data: {

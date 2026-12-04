@@ -15,6 +15,7 @@ import type { CardActionBody } from "../../types";
 /** Refusals that mean the card on screen is out of date: say so and reload the thread. */
 const STALE_CODES = new Set([
   "QUOTE_EXPIRED",
+  "QUOTE_BEING_REVISED",
   "OPTIMISTIC_LOCK",
   "INVALID_QUOTE_TRANSITION",
   "CHAT_CARD_ACTION_NOT_ALLOWED",

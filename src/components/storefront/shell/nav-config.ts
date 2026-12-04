@@ -1,4 +1,5 @@
 import { APP_ROUTES, CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { PRINT_SAMPLE_LABELS } from "@/constants/print-samples";
 
 export type NavLink = { href: string; label: string; highlight?: boolean };
 export type FooterColumn = { title: string; links: NavLink[] };
@@ -9,6 +10,11 @@ export type FooterColumn = { title: string; links: NavLink[] };
 
 const productsLink: NavLink = { href: STORE_ROUTES.catalog.list, label: "Sản phẩm" };
 const projectsLink: NavLink = { href: STORE_ROUTES.design.projects, label: "Dự án thiết kế" };
+/** The print samples to approve per SKU (D137); the account rail carries the waiting count. */
+const printSamplesLink: NavLink = {
+  href: STORE_ROUTES.printSamples.list,
+  label: PRINT_SAMPLE_LABELS.navLabel,
+};
 const quotesLink: NavLink = { href: STORE_ROUTES.account.quotes.list, label: "Báo giá của tôi" };
 const ordersLink: NavLink = { href: STORE_ROUTES.account.orders.list, label: "Đơn hàng" };
 const paymentsLink: NavLink = { href: STORE_ROUTES.account.payments, label: "Thanh toán" };
@@ -28,6 +34,7 @@ export const utilityLinks: NavLink[] = [ordersLink, paymentsLink];
 /** The account group of the phone menu. */
 export const accountLinks: NavLink[] = [
   { href: STORE_ROUTES.account.home, label: "Tài khoản" },
+  printSamplesLink,
   ordersLink,
   paymentsLink,
 ];
@@ -39,7 +46,7 @@ export const supportLinks: NavLink[] = [chatLink, openAccountLink];
 export const ORDER_FLOW_ANCHOR = "quy-trinh-dat-in";
 
 export const footerColumns: FooterColumn[] = [
-  { title: "Sản phẩm & thiết kế", links: [productsLink, projectsLink] },
+  { title: "Sản phẩm & thiết kế", links: [productsLink, projectsLink, printSamplesLink] },
   { title: "Đặt in", links: [quotesLink, ordersLink, paymentsLink] },
   {
     title: "Tài khoản",

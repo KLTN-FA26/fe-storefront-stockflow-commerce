@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert } from "@/components/shared";
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
+import { Alert, Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,9 +14,18 @@ import {
 import { cn } from "@/lib/cn";
 
 import { describeQuoteRequestError, isTransientFailure } from "../quote-request-errors";
+import { draftQuoteLines } from "../quote-request-schemas";
+import { QuotePreparationFields } from "./quote-preparation-fields";
 import { QuoteRowList } from "./project-quote-row-list";
 import { ProjectQuoteDateField } from "./project-quote-rows";
-import { ACTION_BUTTON, DIALOG_CONTENT, QuoteRequestSent } from "./quote-request-parts";
+import {
+  ACTION_BUTTON,
+  DIALOG_CONTENT_FIXED_FOOTER,
+  DIALOG_FIXED_FOOTER,
+  DIALOG_FORM,
+  DIALOG_SCROLL_BODY,
+  QuoteRequestSent,
+} from "./quote-request-parts";
 import { QuoteRereadNotices } from "./quote-reread-notices";
 import { useProjectQuoteForm, type ProjectQuoteFormProps } from "./use-project-quote-form";
 
@@ -44,6 +54,19 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
   const { ask, base, gone } = state;
   const copy = COPY[mode];
   const title = mode === "add" && base ? COPY.add.more : copy.title;
+  if (
+    state.preparation.book.isLoading ||
+    (!state.preparation.book.error && state.preparation.options.isPending)
+  )
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{project.name}</DialogDescription>
+        </DialogHeader>
+        <Skeleton className="h-40 w-full" />
+      </>
+    );
   if (ask.isSuccess) {
     return (
       <>
@@ -51,7 +74,11 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{project.name}</DialogDescription>
         </DialogHeader>
-        <QuoteRequestSent updated={!ask.data.created} projectId={project.id} />
+        <QuoteRequestSent
+          updated={!ask.data.created}
+          projectId={project.id}
+          merge={ask.data.request.merge}
+        />
         <DialogFooter className="gap-2">
           <Button type="button" className={ACTION_BUTTON} onClick={onClose}>
             Đóng
@@ -63,7 +90,7 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
 
   const error = ask.error;
   return (
-    <form onSubmit={state.submit} noValidate className="grid gap-4">
+    <form onSubmit={state.submit} noValidate className={DIALOG_FORM}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
@@ -74,39 +101,58 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
               : `Chọn các bản của ${project.name}, nhập số thùng mong muốn cho từng bản (chỉ là gợi ý) và một ngày giao chung. Sale lập một báo giá cho cả bộ khi mọi bản đã được duyệt.`}
         </DialogDescription>
       </DialogHeader>
-      <QuoteRereadNotices reread={state.reread} />
-      {gone ? null : (
-        <>
-          {state.holds ? (
-            <Alert tone="warning">
-              Mọi bản trong yêu cầu đều đã được duyệt. Nếu thêm bản chưa duyệt, báo giá sẽ chờ bản
-              đó được duyệt.
-            </Alert>
-          ) : null}
-          <QuoteRowList
-            legend={copy.legend}
-            projectStatus={project.status}
-            rows={state.rows}
-            fields={state.fields}
-            typed={state.typed}
-            refusedRows={state.refusedRows}
-            form={state.form}
-            pending={ask.isPending}
-          />
-          <ProjectQuoteDateField
-            control={state.form.control}
-            error={state.form.formState.errors.desiredDeliveryDate?.message}
-            disabled={ask.isPending}
-            keptDate={mode === "add" ? (base?.desiredDeliveryDate ?? null) : undefined}
-          />
-        </>
-      )}
-      {error && !state.onFields && !state.movedOn ? (
-        <div role="alert">
-          <Alert tone="danger">{describeQuoteRequestError(error)}</Alert>
-        </div>
-      ) : null}
-      <DialogFooter className="gap-2">
+      <div className={DIALOG_SCROLL_BODY}>
+        <QuoteRereadNotices reread={state.reread} />
+        {gone ? null : (
+          <>
+            {state.holds ? (
+              <Alert tone="warning">
+                Mọi bản trong yêu cầu đều đã được duyệt. Nếu thêm bản chưa duyệt, báo giá sẽ chờ bản
+                đó được duyệt.
+              </Alert>
+            ) : null}
+            <QuoteRowList
+              legend={copy.legend}
+              projectStatus={project.status}
+              rows={state.rows}
+              fields={state.fields}
+              typed={state.typed}
+              refusedRows={state.refusedRows}
+              form={state.form}
+              pending={ask.isPending}
+            />
+            {mode === "edit" ? (
+              <p className="text-ink-secondary text-sm">{L.editReplacement}</p>
+            ) : null}
+            <QuotePreparationFields
+              state={state.preparation}
+              disabled={ask.isPending || state.preparation.checking}
+              addressLocked={mode === "edit"}
+              draft={{
+                lines: draftQuoteLines(
+                  state.rows.map((row, index) => ({
+                    designId: row.designId,
+                    chosen: state.typed[index]?.chosen,
+                    cartons: state.typed[index]?.cartons,
+                  })),
+                ),
+              }}
+            />
+            <ProjectQuoteDateField
+              control={state.form.control}
+              error={state.form.formState.errors.desiredDeliveryDate?.message}
+              disabled={ask.isPending}
+              keptDate={mode === "add" ? (base?.desiredDeliveryDate ?? null) : undefined}
+            />
+          </>
+        )}
+        {error && !state.onFields && !state.movedOn ? (
+          <div role="alert">
+            <Alert tone="danger">{describeQuoteRequestError(error)}</Alert>
+          </div>
+        ) : null}
+      </div>
+      <DialogFooter className={DIALOG_FIXED_FOOTER}>
         <Button
           type="button"
           variant="outline"
@@ -146,7 +192,7 @@ export function ProjectQuoteDialog({
 }: ProjectQuoteFormProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn(DIALOG_CONTENT, "sm:max-w-lg")}>
+      <DialogContent className={cn(DIALOG_CONTENT_FIXED_FOOTER, "sm:max-w-lg")}>
         {open ? <ProjectQuoteForm {...props} onClose={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>

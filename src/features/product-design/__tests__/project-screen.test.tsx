@@ -7,7 +7,7 @@ import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
 import { settle } from "@/test/fake-backend";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { addDesignToProject, archiveProject, createProject } from "../api";
+import { addDesignToProject, addProjectQuoteLines, archiveProject, createProject } from "../api";
 import { OpenRoundBanner } from "../components/open-round-banner";
 import { ProjectScreen } from "../components/project-screen";
 import type { DesignableCatalogue } from "../components/new-design-dialog";
@@ -174,6 +174,44 @@ describe("ProjectScreen", () => {
     await waitFor(() => expect(ask).toBeEnabled(), WAIT);
     await userEvent.click(ask);
     expect(await screen.findByRole("dialog", undefined, WAIT)).toBeInTheDocument();
+  });
+
+  it("offers 'Thêm vào yêu cầu…' on a card only once the project has an open request (K4)", async () => {
+    const project = await projectWith(approved);
+    const n = await names();
+    const view = show(project.id);
+    const card = within(await cardOf(n.approved));
+    await screen.findByRole("button", { name: "Yêu cầu báo giá cả dự án" }, WAIT);
+    // No request yet: the project's own ask is the one way; the card does not offer a second.
+    expect(card.queryByRole("button", { name: /Thêm vào yêu cầu báo giá của dự án/ })).toBeNull();
+    view.unmount();
+
+    await addProjectQuoteLines(project.id, { lines: [{ designId: approved, cartons: 10 }] });
+    show(project.id);
+    const open = within(await cardOf(n.approved));
+    expect(
+      await open.findByRole(
+        "button",
+        { name: `Thêm vào yêu cầu báo giá của dự án: ${n.approved}` },
+        WAIT,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the project's quote request at once when reached by 'Xin báo giá' (?ask=quote, K3)", async () => {
+    const project = await projectWith(approved);
+    renderWithProviders(
+      <ProjectScreen
+        projectId={project.id}
+        catalogue={catalogue}
+        loadFonts={async () => TEST_FONTS}
+        askQuote
+      />,
+    );
+    const dialog = await screen.findByRole("dialog", undefined, WAIT);
+    expect(
+      within(dialog).getByRole("heading", { name: "Yêu cầu báo giá cả dự án" }),
+    ).toBeInTheDocument();
   });
 
   it("offers 'Đóng dự án' when no design is under review", async () => {

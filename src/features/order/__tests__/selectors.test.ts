@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { customerTimeline, orderItemsSummary } from "../selectors";
+import { customerTimeline, orderItemsSummary, orderLineName } from "../selectors";
 import type { OrderTimelineEntry } from "../types";
 
 const at = (hour: number) => `2026-10-07T0${hour}:00:00Z`;
@@ -77,5 +77,22 @@ describe("orderItemsSummary (UI/UX 27/11 sf-06)", () => {
     expect(orderItemsSummary({ lineCount: 2 })).toBe("2 mặt hàng");
     expect(orderItemsSummary({ firstItemName: null, lineCount: 2 })).toBe("2 mặt hàng");
     expect(orderItemsSummary({ firstItemName: "  ", lineCount: 1 })).toBe("1 mặt hàng");
+  });
+});
+
+describe("orderLineName (UX round 3, K8): a name first, the SKU code second", () => {
+  it("leads with the design, else the product and its variant", () => {
+    expect(orderLineName({ designName: "Ly logo xanh", productName: "Ly giấy 12oz" })).toBe(
+      "Ly logo xanh",
+    );
+    expect(orderLineName({ productName: "Ly giấy 12oz", variantName: "Xanh" })).toBe(
+      "Ly giấy 12oz (Xanh)",
+    );
+    expect(orderLineName({ designName: " ", productName: "Ly giấy 12oz" })).toBe("Ly giấy 12oz");
+  });
+
+  it("is null when the BE names neither, so the SKU code is the only label", () => {
+    expect(orderLineName({ variantName: "Xanh" })).toBeNull();
+    expect(orderLineName({})).toBeNull();
   });
 });

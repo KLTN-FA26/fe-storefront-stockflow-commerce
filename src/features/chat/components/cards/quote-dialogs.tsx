@@ -4,19 +4,20 @@ import type { FormEvent } from "react";
 
 import { QUOTE_FIXED_QUANTITIES_NOTE, quoteChangeRequestHint } from "@/lib/domain/quote-acceptance";
 import { hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
-import { quoteFeeLabel } from "@/lib/domain/quote-fees";
+import { chargesShipping, quoteBreakdownFees } from "@/lib/domain/quote-fees";
 import { UNSELLABLE_QUOTE_NOTICE } from "@/lib/domain/quote-purchasability";
 import { formatNumber } from "@/lib/format/number";
 
 import { ChangeRequestHint } from "@/components/storefront/change-request-hint";
 import { AcceptDeliveryAddress } from "@/components/storefront/delivery-address";
-import { LineGoods } from "@/components/storefront/line-goods";
 import { QuoteMoneyBreakdown } from "@/components/storefront/quote-money-breakdown";
+import { ShippingFeeDetail } from "@/components/storefront/shipping-fee-detail";
 
 import type { QuoteCardLine } from "../../card-payloads";
 import type { QuotePricing } from "../../types";
 import { CardDialog } from "./card-dialog";
 import { cardMoney } from "./card-frame";
+import { QuoteAcceptLines } from "./quote-accept-lines";
 
 interface AcceptDialogProps {
   open: boolean;
@@ -60,8 +61,8 @@ export function AcceptQuoteDialog({
   onAccept,
   onRequestChanges,
 }: AcceptDialogProps) {
-  const money = (amount: number | null | undefined) =>
-    amount == null ? "—" : cardMoney(amount, currency);
+  const cardAmount = (amount: number) => cardMoney(amount, currency);
+  const money = (amount: number | null | undefined) => (amount == null ? "—" : cardAmount(amount));
   const address = hasDeliveryAddress(pricing?.deliveryAddress)
     ? (pricing?.deliveryAddress ?? null)
     : null;
@@ -87,35 +88,13 @@ export function AcceptQuoteDialog({
           {UNSELLABLE_QUOTE_NOTICE}
         </p>
       ) : null}
-      <ul className="divide-border-default border-border-default divide-y rounded-[var(--r-md)] border">
-        {lines.map((line) => {
-          // The design's name and picture once the quote is read, as on the quote page; the SKU until then.
-          const read = pricing?.lines.find((candidate) => candidate.id === line.id);
-          return (
-            <li key={line.id} className="space-y-1.5 p-3">
-              <LineGoods
-                prefix={`Dòng ${line.lineNo} · `}
-                sku={line.sku}
-                designName={read?.designName}
-                previewUrl={read?.previewUrl}
-                unitsPerCarton={line.unitsPerCarton ?? read?.unitsPerCarton}
-              />
-              <dl className="text-ink-secondary grid grid-cols-2 gap-x-3 gap-y-0.5 text-sm tabular-nums">
-                <dt>Số lượng</dt>
-                <dd className="text-ink-primary text-right">
-                  {line.cartons == null ? "—" : `${formatNumber(line.cartons)} thùng`}
-                  {line.units == null ? "" : ` = ${formatNumber(line.units)} cái`}
-                </dd>
-                <dt>Đơn giá / cái</dt>
-                <dd className="text-ink-primary text-right">{money(line.unitPrice)}</dd>
-                <dt>Thành tiền</dt>
-                <dd className="text-ink-primary text-right font-medium">{money(line.lineTotal)}</dd>
-              </dl>
-            </li>
-          );
-        })}
-      </ul>
-      {address ? <AcceptDeliveryAddress address={address} /> : null}
+      <QuoteAcceptLines lines={lines} pricing={pricing} money={money} />
+      {address ? (
+        <AcceptDeliveryAddress
+          address={address}
+          chargesShipping={pricing ? chargesShipping(pricing.fees) : true}
+        />
+      ) : null}
       <ChangeRequestHint
         hint={quoteChangeRequestHint(address !== null)}
         onRequestChanges={onRequestChanges}
@@ -124,17 +103,21 @@ export function AcceptQuoteDialog({
       {pricing ? (
         <QuoteMoneyBreakdown
           subtotal={pricing.proposed?.subtotal}
-          fees={pricing.fees.map((fee, index) => ({
-            id: fee.id ?? `${fee.kind ?? "fee"}-${index}`,
-            label: quoteFeeLabel(fee.kind),
-            amount: fee.amount,
-          }))}
+          fees={quoteBreakdownFees(pricing.fees, cardAmount, formatNumber)}
           tax={pricing.proposed?.tax}
           total={pricing.proposed?.total ?? total}
-          money={(amount) => cardMoney(amount, currency)}
+          money={cardAmount}
           className="border-border-default border-t pt-3"
         />
-      ) : (
+      ) : null}
+      {pricing?.shippingFeeDetail ? (
+        <ShippingFeeDetail
+          detail={pricing.shippingFeeDetail}
+          money={cardAmount}
+          className="border-border-default border-t pt-3"
+        />
+      ) : null}
+      {pricing ? null : (
         <>
           <p className="text-ink-secondary text-sm" role="status">
             {pricingFailed

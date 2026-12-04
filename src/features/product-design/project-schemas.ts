@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pageResponseSchema } from "@/lib/api/page-response";
 import { beId } from "@/lib/validation/primitives";
 
+import { projectQuoteRequestInputSchema } from "./quote-request-schemas";
 import { designSchema, preflightIssueSchema, projectStatusSchema } from "./schemas";
 
 // The DOMAIN schemas of projects the screens read, and the INPUT schemas of their forms and writes.
@@ -34,6 +35,7 @@ export const projectSummarySchema = z.object({
   version: z.number().int().nonnegative(),
   /** Designs that count against the limit (not ARCHIVED). */
   designCount: z.number().int().nonnegative(),
+  approvedCount: z.number().int().nonnegative().optional(),
   createdAt: instant,
   archivedAt: instant.nullable(),
 });
@@ -109,6 +111,7 @@ export const projectUpdateInputSchema = z.object({
 
 /** POST /design-projects/{id}/review-rounds: 1 to 20 DRAFT designs, each once, at the version their files were sent at. */
 export const openReviewRoundInputSchema = z.object({
+  quoteRequest: projectQuoteRequestInputSchema.optional(),
   designs: z
     .array(z.object({ id: beId(), version: z.number().int().nonnegative() }))
     .min(MIN_SET_SIZE, `Chọn ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt`)

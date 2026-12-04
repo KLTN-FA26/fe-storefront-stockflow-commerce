@@ -26,6 +26,7 @@ export const beProjectSummary = (project: ProjectDto) => ({
   status: project.status,
   version: project.version,
   designCount: project.designCount,
+  approvedCount: project.approvedCount ?? 0,
   createdAt: project.createdAt,
   archivedAt: project.status === "ARCHIVED" ? project.updatedAt : null,
 });

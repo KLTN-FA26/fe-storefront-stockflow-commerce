@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
 import { canMoveFromProject } from "../project-rules";
+import { openQuoteRequest, useProjectQuoteRequests } from "../quote-request-queries";
 import type { Design } from "../types";
 import { DesignCard } from "./design-card";
 import { MoveDesignDialog } from "./move-design-dialog";
@@ -37,6 +38,10 @@ export function ProjectDesignCard({
   onDelete,
 }: Props) {
   const [moving, setMoving] = useState(false);
+  // While no request is open the section's "Yêu cầu báo giá cả dự án" opens one; a card offers
+  // "Thêm vào yêu cầu…" only once there is one to join (UX round 3, K4).
+  const requests = useProjectQuoteRequests(projectId);
+  const requestOpen = openQuoteRequest(requests.data) !== null;
   const gate = canMoveFromProject(design);
   const reasonId = `move-${design.id}-reason`;
   // Only a draft can go in a set (docs 12 BR-19).
@@ -45,6 +50,7 @@ export function ProjectDesignCard({
     <DesignCard
       design={design}
       hideProject
+      offerProjectQuote={requestOpen}
       onClone={onClone}
       onDelete={onDelete}
       selection={

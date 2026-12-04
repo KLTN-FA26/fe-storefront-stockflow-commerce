@@ -1,6 +1,7 @@
 import { deliveryAddressLine, hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
-import { quoteFeeLabel } from "@/lib/domain/quote-fees";
+import { quoteBreakdownFees } from "@/lib/domain/quote-fees";
 import { tierFor } from "@/lib/domain/quote-pricing";
+import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 
 import type { Quote, QuoteFee, QuoteLine, QuoteTransition } from "./types";
@@ -81,6 +82,9 @@ export function deliveryAddressText(quote: Pick<Quote, "deliveryAddress">): stri
     .join(" · ");
 }
 
-/** The fee lines as the money breakdown names them: the shipping fee is one of them (VC-1). */
+/**
+ * The fee lines as the money breakdown names them: the shipping fee is one of them (VC-1), and a carton
+ * surcharge says "đơn giá/thùng × số thùng · lý do" (pricing plan 2026-12-03 §4).
+ */
 export const breakdownFees = (fees: readonly QuoteFee[]) =>
-  fees.map((fee) => ({ id: fee.id, label: quoteFeeLabel(fee.kind), amount: fee.amount }));
+  quoteBreakdownFees(fees, (amount) => formatMoney(amount), formatNumber);

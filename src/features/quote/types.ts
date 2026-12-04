@@ -36,6 +36,7 @@ export interface MyQuotesParams {
   page: number;
   size: number;
   status?: QuoteStatusFilter | null;
+  projectId?: string | null;
 }
 
 /** One page of quotes on the FE side: `page` is 1-based, the rest is the BE PageResponse. */

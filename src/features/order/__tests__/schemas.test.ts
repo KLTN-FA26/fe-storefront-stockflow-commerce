@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { formatMoney } from "@/lib/format/money";
+
 import { describeError } from "../errors";
 import {
   cancelOrderInputSchema,
@@ -31,6 +33,12 @@ describe("order list schema follows BE CustomerOrderCardResponse / PageResponse"
     const page = orderPageDtoSchema.parse(bePage());
     expect(page.items).toHaveLength(1);
     expect(page).toMatchObject({ page: 0, totalElements: 1, hasNext: false });
+  });
+
+  it("reads currency as BE's plain string: a code this FE does not list still parses", () => {
+    expect(orderCardDtoSchema.parse({ ...beCard, currency: "EUR" }).currency).toBe("EUR");
+    expect(orderDtoSchema.safeParse({ ...beOrder, currency: "EUR" }).success).toBe(true);
+    expect(formatMoney(1000, "XYZ")).toContain("XYZ");
   });
 
   it("accepts a card whose deliveryState is absent (NON_NULL)", () => {

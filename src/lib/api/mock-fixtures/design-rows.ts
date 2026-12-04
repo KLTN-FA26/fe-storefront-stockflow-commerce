@@ -256,6 +256,8 @@ export type QuoteRequestStatus = "OPEN" | "CLOSED";
  * answered: the request shows them as they are now (16 BR-11).
  */
 export type ProjectQuoteRequestRow = {
+  deliveryAddressId?: string | null;
+  deliveryAddressLabel?: string | null;
   id: string;
   projectId: string;
   /** `yyyy-MM-dd`; null when none was asked. */
@@ -273,6 +275,13 @@ export type ProjectQuoteRequestRow = {
   closedOutcome: "QUOTED" | "CLOSED_BY_STAFF" | null;
   /** In the order asked; the answer sorts them by design id, as the BE does. */
   lines: Array<{ designId: string; cartons: number }>;
+  /** Flow audit §4.1: the live quote this request asks to be merged into; absent on an ordinary one. */
+  merge?: {
+    quoteId: string;
+    quoteNumber: string | null;
+    state: "PENDING" | "ABSORBED" | "DECLINED" | "WITHDRAWN";
+    declineReason?: string | null;
+  };
 };
 
 /** Everything the store keeps, saved whole as `DesignMockSnapshot.rows` after every write. */

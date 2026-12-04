@@ -90,9 +90,8 @@ export function addRowsOf(
   open: ProjectQuoteRequest | null,
   projectStatus: DesignProject["status"],
 ): QuoteRow[] {
-  const rows = designs
-    .filter((design) => mayJoinProjectQuote(design, projectStatus))
-    .filter((design) => !open?.lines.some((line) => line.designId === design.id));
+  const rows = designs.filter((design) => mayJoinProjectQuote(design, projectStatus));
+  const fresh = rows.filter((design) => !open?.lines.some((line) => line.designId === design.id));
   return rows.map((design) => ({
     designId: design.id,
     name: design.name,
@@ -101,7 +100,7 @@ export function addRowsOf(
     returned: isReturned(design),
     unitsPerCarton: design.unitsPerCarton,
     disabled: false,
-    chosen: rows.length === 1,
+    chosen: fresh.length === 1 && fresh[0]?.id === design.id,
     cartons: "",
   }));
 }

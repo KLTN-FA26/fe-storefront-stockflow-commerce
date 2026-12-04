@@ -114,12 +114,15 @@ export function createProjectOps(ctx: StoreContext, files: DesignFiles) {
           ),
         }
       : undefined;
-    return toProjectDto(
-      project,
-      designs.length,
-      designs.flatMap((design) => (design.previewUrl ? [design.previewUrl] : [])).slice(0, 4),
-      waiting,
-    );
+    return {
+      approvedCount: designs.filter((design) => design.status === "APPROVED").length,
+      ...toProjectDto(
+        project,
+        designs.length,
+        designs.flatMap((design) => (design.previewUrl ? [design.previewUrl] : [])).slice(0, 4),
+        waiting,
+      ),
+    };
   }
 
   return {

@@ -80,15 +80,20 @@ export function NotificationBell() {
       >
         <div className="border-border-default flex items-center justify-between gap-2 border-b px-4 py-3">
           <h2 className="font-display text-base font-semibold">{L.title}</h2>
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-accent h-11 shrink-0 px-2 text-xs"
-            disabled={unreadCount === 0 || markAll.isPending}
-            onClick={() => markAll.mutate(undefined, { onError: () => toast.error(L.updateError) })}
-          >
-            {L.markAllRead}
-          </Button>
+          {/* Nothing unread, nothing to mark (UX round 3, K15): no button that does nothing. */}
+          {unreadCount > 0 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-accent h-11 shrink-0 px-2 text-xs"
+              disabled={markAll.isPending}
+              onClick={() =>
+                markAll.mutate(undefined, { onError: () => toast.error(L.updateError) })
+              }
+            >
+              {L.markAllRead}
+            </Button>
+          ) : null}
         </div>
         <div className="border-border-default flex gap-1 border-b px-3 py-1.5">
           {([false, true] as const).map((onlyUnread) => (

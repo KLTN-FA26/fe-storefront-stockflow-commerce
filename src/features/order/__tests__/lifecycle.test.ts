@@ -38,8 +38,9 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
 
   it("has wording for every status group the BE sends, plus UNKNOWN", () => {
     // CustomerOrders.StatusGroup: AWAITING_CONTRACT and AWAITING_STOCK came with the rescope,
-    // RETURN_REQUESTED with BE #380, PARTIALLY_RETURNED with WF-05 F-2 (BE-35).
-    expect(ORDER_STATUS_GROUPS).toHaveLength(13);
+    // RETURN_REQUESTED with BE #380, PARTIALLY_RETURNED with WF-05 F-2 (BE-35),
+    // CONTRACT_UPDATING when a sent contract returns to DRAFT for revision (final round C1).
+    expect(ORDER_STATUS_GROUPS).toHaveLength(14);
     expect(Object.keys(ORDER_STATUS_GROUP_META).sort()).toEqual(
       [...ORDER_STATUS_GROUPS, "UNKNOWN"].sort(),
     );
@@ -121,6 +122,7 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
 
   it("places the new groups on the stepper: awaiting the contract first, awaiting stock in production", () => {
     expect(currentStep("AWAITING_CONTRACT", null)).toBe("contract");
+    expect(currentStep("CONTRACT_UPDATING", null)).toBe("contract");
     expect(currentStep("AWAITING_STOCK", true)).toBe("production");
     expect(ORDER_STATUS_GROUP_META.AWAITING_CONTRACT.label).toBe("Chờ ký hợp đồng");
     expect(ORDER_STATUS_GROUP_META.AWAITING_STOCK.label).toBe("Đang chờ hàng");

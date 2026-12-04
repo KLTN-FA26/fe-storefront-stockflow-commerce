@@ -1,5 +1,5 @@
-import type { z } from "zod";
-
+import type { chatMergedSourceDtoSchema } from "./conversation-overhaul-schemas";
+import type { openConversationInputSchema } from "./open-conversation-input";
 import type {
   acceptQuoteInputSchema,
   chatAttachmentDtoSchema,
@@ -17,8 +17,7 @@ import type {
   requestReprintInputSchema,
   sendTextInputSchema,
 } from "./schemas";
-import type { chatMergedSourceDtoSchema } from "./conversation-overhaul-schemas";
-import type { newTopicInputSchema, openConversationInputSchema } from "./open-conversation-input";
+import type { z } from "zod";
 
 export type ChatContext = z.infer<typeof chatContextDtoSchema>;
 export type ChatAttachment = z.infer<typeof chatAttachmentDtoSchema>;
@@ -34,7 +33,6 @@ export type ChatMergedSource = z.infer<typeof chatMergedSourceDtoSchema>;
 export type QuotePricing = z.infer<typeof quotePricingDtoSchema>;
 
 export type OpenConversationInput = z.input<typeof openConversationInputSchema>;
-export type NewTopicInput = z.input<typeof newTopicInputSchema>;
 export type SendTextInput = z.input<typeof sendTextInputSchema>;
 export type AcceptQuoteInput = z.input<typeof acceptQuoteInputSchema>;
 export type RequestChangesInput = z.input<typeof requestChangesInputSchema>;
@@ -48,6 +46,7 @@ export interface SendAttachmentInput {
 }
 
 export interface ChatListParams {
+  projectId?: string | undefined;
   /** 1-based, as the UI counts; the wire is 0-based. */
   page: number;
   size: number;
@@ -56,6 +55,10 @@ export interface ChatListParams {
 export type CardActionBody =
   | ({ action: "ACCEPT" } & AcceptQuoteInput)
   | ({ action: "REQUEST_CHANGES" } & RequestChangesInput)
-  | { action: "APPROVE" }
-  | ({ action: "REQUEST_REPRINT" } & RequestReprintInput)
+  /** D137: one SKU of the round when `productionOrderLineId` names it, else every SKU still waiting. */
+  | { action: "APPROVE"; productionOrderLineId?: string | undefined }
+  | ({
+      action: "REQUEST_REPRINT";
+      productionOrderLineId?: string | undefined;
+    } & RequestReprintInput)
   | ({ action: "RATE" } & RateInput);

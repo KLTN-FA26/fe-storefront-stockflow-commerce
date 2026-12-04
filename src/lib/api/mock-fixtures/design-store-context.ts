@@ -28,6 +28,11 @@ export interface DesignMockDeps {
   revokeUrl?: (url: string) => void;
   /** Defaults to the mock's own print configurations. */
   printConfigFor?: (slug: string, sku: string) => PrintConfigRow | null;
+  /**
+   * Seed the demo's project too (`MOCK_PROJECT_IDS`, the one the seeded quotes name, UX round 3
+   * K16). The app's mock does; a test's store starts with no project unless it asks.
+   */
+  seedProjects?: boolean;
 }
 
 async function browserImageSize(blob: Blob) {

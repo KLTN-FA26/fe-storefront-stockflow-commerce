@@ -1,16 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
-import { parseAsInteger, parseAsStringLiteral, useQueryStates } from "nuqs";
+import { FLOW_TEXT } from "@/constants/quote-quotes-screen-text";
 
 import { PageHeader } from "@/components/shared";
 import { ListPagination } from "@/components/storefront/list-pagination";
 import { Button } from "@/components/ui/button";
-import { FilterPill } from "@/components/storefront/filter-pill";
 
-import { QUOTE_STATUS_FILTERS } from "../lifecycle";
-import { QUOTE_PAGE_SIZE, useMyQuotes } from "../queries";
-import type { QuoteStatusFilter } from "../types";
 import { QuoteRowCard } from "./quote-row-card";
 import {
   NoQuotesForFilter,
@@ -19,63 +14,39 @@ import {
   QuoteLoadError,
   QuoteStaleNotice,
 } from "./quote-states";
+import { QuotesFilters } from "./quotes-filters";
+import { useQuotesScreenState } from "./use-quotes-screen-state";
 
 /** "Cần phản hồi" is the quotes waiting on the customer: sent, not yet accepted or sent back for changes. */
-const NEEDS_REPLY: QuoteStatusFilter = "SENT";
-const urlState = {
-  page: parseAsInteger.withDefault(1),
-  status: parseAsStringLiteral(QUOTE_STATUS_FILTERS),
-};
-
-/** "Báo giá của tôi" (WF-02 D2): the quotes Sale sent, newest first, all or the ones waiting on the customer (`?status=SENT`), as the orders list does (S04-9). */
 export function QuotesScreen() {
-  const [{ page: urlPage, status }, setUrl] = useQueryStates(urlState, {
-    history: "push",
-    scroll: true,
-  });
-  const page = Number.isInteger(urlPage) && urlPage >= 1 ? urlPage : 1;
-  const query = useMyQuotes({ page, size: QUOTE_PAGE_SIZE, status });
-  const { data, isPending, isFetching, isPlaceholderData, error, refetch } = query;
-
-  // An out-of-range URL page goes back to a real one (replace, so Back skips the bad URL).
-  useEffect(() => {
-    if (urlPage !== page) void setUrl({ page }, { history: "replace" });
-    else if (data && !isPlaceholderData && page > Math.max(data.totalPages, 1)) {
-      void setUrl({ page: Math.max(data.totalPages, 1) }, { history: "replace" });
-    }
-  }, [urlPage, page, data, isPlaceholderData, setUrl]);
-
-  // Changing the filter starts again at page 1 (state-persistence rules).
-  const filter = (value: QuoteStatusFilter | null) => void setUrl({ status: value, page: 1 });
-
+  const state = useQuotesScreenState();
+  const {
+    page,
+    status,
+    projectId,
+    setUrl,
+    data,
+    isPending,
+    isFetching,
+    isPlaceholderData,
+    error,
+    refetch,
+  } = state;
   return (
     <>
-      <PageHeader titleHidden title="Báo giá của tôi" subtitle="Báo giá Sale đã gửi cho bạn." />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Lọc báo giá" className="flex flex-wrap gap-2">
-          <FilterPill
-            active={status === null}
-            aria-pressed={status === null}
-            onClick={() => filter(null)}
-          >
-            Tất cả
-          </FilterPill>
-          <FilterPill
-            active={status === NEEDS_REPLY}
-            aria-pressed={status === NEEDS_REPLY}
-            onClick={() => filter(NEEDS_REPLY)}
-          >
-            Cần phản hồi
-          </FilterPill>
-        </div>
-      </div>
+      <PageHeader
+        titleHidden
+        title={FLOW_TEXT.quotesScreenText1}
+        subtitle={FLOW_TEXT.quotesScreenText2}
+      />
+      <QuotesFilters state={state} />
       <div className="space-y-4">
         {isPending ? (
           <QuoteListSkeleton />
         ) : error && !data ? (
           <div className="space-y-3">
             <QuoteLoadError
-              title="Không tải được danh sách báo giá"
+              title={FLOW_TEXT.quotesScreenText3}
               error={error}
               onRetry={() => void refetch()}
               retrying={isFetching}
@@ -87,13 +58,15 @@ export function QuotesScreen() {
                 className="min-h-11 rounded-[var(--r-md)] px-4"
                 onClick={() => void setUrl({ page: 1 })}
               >
-                Về trang đầu
+                {FLOW_TEXT.quotesScreenText4}
               </Button>
             )}
           </div>
         ) : !data || data.totalElements === 0 ? (
-          status ? (
-            <NoQuotesForFilter onClear={() => void setUrl({ status: null, page: 1 })} />
+          status || projectId ? (
+            <NoQuotesForFilter
+              onClear={() => void setUrl({ status: null, projectId: null, page: 1 })}
+            />
           ) : (
             <NoQuotesYet />
           )
@@ -116,7 +89,7 @@ export function QuotesScreen() {
               ))}
             </ul>
             <ListPagination
-              label="Phân trang báo giá"
+              label={FLOW_TEXT.quotesScreenText5}
               page={data.page}
               totalPages={data.totalPages}
               hasPrevious={data.hasPrevious}

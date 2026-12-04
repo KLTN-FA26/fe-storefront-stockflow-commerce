@@ -54,12 +54,24 @@ export const STORE_ROUTES = {
     detail: (id: string) => `/design/${id}`,
     projects: "/design/projects",
     project: (id: string) => `/design/projects/${id}`,
+    /** The project page with its quote request open at once ("Xin báo giá" on a design, UX round 3 K3). */
+    projectQuote: (id: string) => `/design/projects/${id}?ask=quote`,
     /** The set submission of a project: the chosen drafts travel in `ids`. */
     projectSubmit: (id: string, ids: readonly string[]) =>
       `/design/projects/${id}/submit?ids=${ids.map(encodeURIComponent).join(",")}`,
   },
+  /**
+   * The print samples to approve per SKU (D137). The BE's permission route, its bell notice and its e-mail link all name
+   * `/my-designs/print-samples?round={id}`: change it together with the BE.
+   */
+  printSamples: {
+    list: "/my-designs/print-samples",
+    round: (roundId: string) => `/my-designs/print-samples?round=${encodeURIComponent(roundId)}`,
+  },
   chat: {
     list: "/chat",
+    /** A project's conversation, as the list opens it: the chat home resolves the current one. */
+    project: (projectId: string) => `/chat?projectId=${encodeURIComponent(projectId)}`,
     detail: (id: string, attach?: ChatAttachIntent) => `/chat/${id}${attachQuery(attach, "?")}`,
     /**
      * Opens, or reuses, a conversation about one of the customer's own documents (BE C1: the only
@@ -80,7 +92,6 @@ export const STORE_ROUTES = {
      */
     new: "/chat/new",
     /** "Cuộc trò chuyện mới": always a new general conversation, with a subject (chat overhaul D2, `fresh: true`). */
-    newTopic: "/chat/new?fresh=1",
     /** A conversation "Chat với Sale" continued instead of opening one: the thread says so once (D2). */
     continued: (id: string) => `/chat/${id}?continued=1`,
   },

@@ -1,29 +1,55 @@
-import Link from "next/link";
-import { MessagesSquare } from "lucide-react";
+"use client";
 
-import { STORE_ROUTES } from "@/constants";
-import { Button } from "@/components/ui/button";
+import { useQueryState } from "nuqs";
 
-/** The right pane of `/chat` before a conversation is picked (desktop only: a phone shows the list there). */
-export function ChatHome() {
+import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
+
+import { useHasPermission } from "@/lib/auth/my-permissions";
+import { PERM } from "@/lib/auth/permission-codes";
+
+import { conversationForProject } from "../project-conversations";
+import { useMyConversations } from "../queries";
+
+import { LoadError, ThreadSkeleton } from "./chat-states";
+import { ChatThreadScreen } from "./chat-thread-screen";
+
+import type { ReactNode } from "react";
+
+export function ChatHome({
+  renderProjectActions,
+}: {
+  renderProjectActions?: ((projectId: string, conversationId: string) => ReactNode) | undefined;
+}) {
+  const [projectId] = useQueryState("projectId");
+  const canRead = useHasPermission(PERM.chatRead);
+  const list = useMyConversations(
+    { page: 1, size: 20, projectId: projectId ?? undefined },
+    canRead && !!projectId,
+  );
+  if (!projectId || !canRead)
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+        <h1 className="font-display text-lg font-semibold">{P.choose}</h1>
+        <p className="text-ink-secondary text-sm">{P.hint}</p>
+      </div>
+    );
+  if (list.isPending || list.isPlaceholderData) return <ThreadSkeleton />;
+  if (list.error)
+    return (
+      <LoadError
+        title={P.error}
+        error={list.error}
+        onRetry={() => void list.refetch()}
+        backToList
+      />
+    );
+  const conversation = conversationForProject(list.data?.items ?? [], projectId);
+  if (!conversation) return <p className="p-6 text-sm">{P.empty}</p>;
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-      <span
-        aria-hidden
-        className="bg-accent/10 text-accent mb-5 flex size-16 items-center justify-center rounded-full"
-      >
-        <MessagesSquare className="size-7" />
-      </span>
-      <h1 className="font-display text-ink-primary text-lg font-semibold">
-        Chọn một cuộc trò chuyện
-      </h1>
-      <p className="text-ink-secondary mt-1.5 max-w-[42ch] text-sm leading-6">
-        Mở một cuộc trò chuyện bên trái để xem tin nhắn, hoặc bắt đầu cuộc mới để hỏi hàng, báo giá
-        và đơn hàng.
-      </p>
-      <Button asChild className="mt-6 min-h-11 rounded-[var(--r-md)] px-5">
-        <Link href={STORE_ROUTES.chat.newTopic}>Cuộc trò chuyện mới</Link>
-      </Button>
-    </div>
+    <ChatThreadScreen
+      key={conversation.id}
+      conversationId={conversation.id}
+      renderProjectActions={renderProjectActions}
+    />
   );
 }

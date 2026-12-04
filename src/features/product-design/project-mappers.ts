@@ -28,6 +28,7 @@ export function toProjectSummary(dto: ProjectSummaryDto): ProjectSummary {
     status: dto.status,
     version: dto.version,
     designCount: dto.designCount,
+    ...(dto.approvedCount !== undefined ? { approvedCount: dto.approvedCount } : {}),
     createdAt: dto.createdAt,
     archivedAt: dto.archivedAt ?? null,
   };
@@ -51,7 +52,11 @@ export function toProject(dto: ProjectDto): DesignProject {
     .toSorted()
     .at(0);
   return {
-    ...toProjectSummary({ ...dto, designCount: designs.length }),
+    ...toProjectSummary({
+      ...dto,
+      designCount: designs.length,
+      approvedCount: designs.filter((design) => design.status === "APPROVED").length,
+    }),
     previewUrls: designs
       .flatMap((design) => (design.previewUrl ? [design.previewUrl] : []))
       .slice(0, PROJECT_PREVIEW_MAX),

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveNotificationLink, toSafeNotificationPath } from "./link";
+import { seedMockCustomerNotifications } from "@/lib/api/mock-fixtures/notifications";
+
+import { notificationDto } from "./schemas";
+import { notificationTarget, resolveNotificationLink, toSafeNotificationPath } from "./link";
 
 describe("toSafeNotificationPath — strict root-relative storefront policy (SCRUM-147)", () => {
   it.each([
@@ -91,8 +94,83 @@ describe("resolveNotificationLink — one case per link prefix the BE writes for
     expect(resolveNotificationLink(`/orders/${id}`)).toBe(`/account/orders/${id}`);
   });
 
+  it("opens a quote or contract notice where the BE links it (SalesDocumentNotificationListener)", () => {
+    expect(resolveNotificationLink(`/account/quotes/${id}`)).toBe(`/account/quotes/${id}`);
+    expect(resolveNotificationLink(`/account/orders/${id}`)).toBe(`/account/orders/${id}`);
+  });
+
   it("opens the e-invoice and chat links where the BE points (they are storefront pages)", () => {
     expect(resolveNotificationLink(`/einvoices/${id}`)).toBe(`/einvoices/${id}`);
     expect(resolveNotificationLink(`/chat/${id}`)).toBe(`/chat/${id}`);
+  });
+});
+
+it("maps a quote merge decision's project link to the customer project", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  expect(resolveNotificationLink("/design-projects/" + id)).toBe("/design/projects/" + id);
+});
+
+describe("notificationTarget — PRINT_SAMPLE opens the samples page (D137), QUOTE its quote", () => {
+  const round = "5a3e0002-0000-4000-8000-000000000002";
+  const page = `/my-designs/print-samples?round=${round}`;
+
+  it("keeps the BE's link to the round, and builds it from sourceId when the link is missing or older", () => {
+    expect(notificationTarget({ category: "PRINT_SAMPLE", link: page, sourceId: round })).toBe(
+      page,
+    );
+    expect(notificationTarget({ category: "PRINT_SAMPLE", link: null, sourceId: round })).toBe(
+      page,
+    );
+    expect(
+      notificationTarget({ category: "PRINT_SAMPLE", link: "/somewhere", sourceId: round }),
+    ).toBe(page);
+    expect(notificationTarget({ category: "PRINT_SAMPLE", link: null, sourceId: "x" })).toBe(
+      "/my-designs/print-samples",
+    );
+  });
+
+  it("opens a QUOTE notice stored without a link at the quote its sourceId names", () => {
+    const quote = "5a1e0000-0000-4000-8000-000000000001";
+    expect(notificationTarget({ category: "QUOTE", link: null, sourceId: quote })).toBe(
+      `/account/quotes/${quote}`,
+    );
+    expect(notificationTarget({ category: "QUOTE", link: null, sourceId: "x" })).toBeNull();
+    expect(
+      notificationTarget({ category: "QUOTE", link: `/account/quotes/${round}`, sourceId: quote }),
+    ).toBe(`/account/quotes/${round}`);
+  });
+
+  it("leaves every other category's link alone", () => {
+    expect(notificationTarget({ category: "ORDER", link: "/chat/1", sourceId: round })).toBe(
+      "/chat/1",
+    );
+  });
+
+  it("applies when the inbox row is parsed", () => {
+    const row = notificationDto.parse({
+      id: "0e380000-0000-4000-8000-000000000201",
+      category: "PRINT_SAMPLE",
+      severity: "INFO",
+      title: "Mẫu in lần 2 đã sẵn sàng",
+      sourceType: "PRINT_SAMPLE_ROUND",
+      sourceId: round,
+      createdAt: "2026-12-02T03:00:00Z",
+      read: false,
+    });
+    expect(row.link).toBe(page);
+  });
+});
+
+describe("the demo customer's mock bell (UX round 3)", () => {
+  it("parses, and every notice opens the page where the customer acts", () => {
+    const targets = seedMockCustomerNotifications(new Date("2026-12-04T03:00:00Z")).map(
+      (notice) => notificationDto.parse(notice).link,
+    );
+    expect(targets).toEqual([
+      "/my-designs/print-samples?round=5a3e0002-0000-4000-8000-000000000002",
+      "/account/quotes/5a1e0000-0000-4000-8000-000000000009",
+      "/account/orders/0c0e0000-0000-4000-8000-000000000001",
+      "/account/quotes/5a1e0000-0000-4000-8000-000000000001",
+    ]);
   });
 });
