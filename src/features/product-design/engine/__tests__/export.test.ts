@@ -862,7 +862,7 @@ describe("design file PDF/X-4", () => {
     expect(media.height).toBeGreaterThan(mmToPt(cup.flatBounds.height) + 2 * m);
   });
 
-  it("puts the product's and the area's lines on a layer that is off, so the press never prints them", async () => {
+  it("puts the product's and the area's lines on their own layer, on by default so a viewer shows them", async () => {
     const { pdf } = await load();
     const properties = pdf.catalog.lookup(PDFName.of("OCProperties"), PDFDict);
     const layer = properties.lookup(PDFName.of("OCGs"), PDFArray).get(0);
@@ -871,7 +871,7 @@ describe("design file PDF/X-4", () => {
     expect(ocg.lookup(PDFName.of("Name"), PDFHexString).decodeText()).toBe(GUIDES_LAYER_NAME);
     const defaults = properties.lookup(PDFName.of("D"), PDFDict);
     expect(defaults.lookup(PDFName.of("Name"), PDFHexString).decodeText()).toBe("Mặc định");
-    expect(defaults.lookup(PDFName.of("OFF"), PDFArray).asArray()).toEqual([layer]);
+    expect(defaults.has(PDFName.of("OFF"))).toBe(false);
     expect(defaults.has(PDFName.of("AS"))).toBe(false); // PDF/X-4 forbids auto-state
 
     const resources = pdf.getPage(0).node.Resources()!;
