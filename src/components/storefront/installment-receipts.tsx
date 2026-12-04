@@ -78,10 +78,10 @@ export function InstallmentReceipts({ installment }: { installment: Installment 
         variant="ghost"
         aria-expanded={open}
         aria-controls={panelId}
-        className="text-accent min-h-11 w-full justify-between rounded-[var(--r-md)] px-3"
+        className="text-accent h-auto min-h-11 w-full justify-between gap-2 rounded-[var(--r-md)] px-3 text-left whitespace-normal"
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? "Ẩn các lần đã thanh toán" : "Các lần đã thanh toán và phiếu xác nhận"}
+        {open ? "Ẩn các lần đã thanh toán" : "Các lần đã thanh toán"}
         <ChevronDown
           aria-hidden
           className={cn("size-4 transition-transform", open && "rotate-180")}

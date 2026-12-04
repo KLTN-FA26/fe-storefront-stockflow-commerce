@@ -68,6 +68,10 @@ export function OrderStatusHero({
 }) {
   const { label, tone, hint } = ORDER_DISPLAY_META[group];
   const Icon = GROUP_ICON[group];
+  // The CONTRACT_UPDATING title says it all on the detail page; the list keeps its short hint.
+  const description =
+    waitingHint ??
+    (holdReason ? HOLD_REASON_LABEL[holdReason] : group === "CONTRACT_UPDATING" ? null : hint);
 
   return (
     <section
@@ -87,9 +91,7 @@ export function OrderStatusHero({
           <h2 id="order-status-heading" className="font-display text-ink-primary text-lg font-bold">
             {label}
           </h2>
-          <p className="text-ink-secondary mt-0.5 text-sm">
-            {waitingHint ?? (holdReason ? HOLD_REASON_LABEL[holdReason] : hint)}
-          </p>
+          {description ? <p className="text-ink-secondary mt-0.5 text-sm">{description}</p> : null}
         </div>
       </div>
       {action}

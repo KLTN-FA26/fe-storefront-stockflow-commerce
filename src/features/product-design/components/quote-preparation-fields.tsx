@@ -59,7 +59,7 @@ export function QuotePreparationFields({
                 ref={field.ref}
                 onBlur={field.onBlur}
                 id="quote-delivery-address"
-                className="min-h-11 w-full"
+                className="min-h-11 w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
                 aria-invalid={!!error}
                 aria-describedby={error ? "quote-address-error" : undefined}
               >
@@ -111,6 +111,10 @@ export function QuotePreparationFields({
         <p role="alert" className="text-ink-secondary text-sm">
           {state.message}
         </p>
+      ) : null}
+      {!state.message && state.options.isError ? (
+        // Fail-open: quote-options could not be read; the ask can still be sent (BE checks it).
+        <p className="text-ink-tertiary text-xs">{L.optionsUnchecked}</p>
       ) : null}
       {askNow ? <p className="text-ink-secondary text-sm">{L.alreadyAsked}</p> : null}
       <QuoteConflictFields state={state} disabled={disabled} shown={shown} />

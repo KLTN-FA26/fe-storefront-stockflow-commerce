@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -39,7 +38,6 @@ export function MergeAskStatus({ merge }: { merge: Parameters<typeof mergeAskSum
         tone={MERGE_ASK_TONES[summary.state] ?? "neutral"}
         label={summary.text}
       />
-      {summary.state === "PENDING" ? <p className="text-ink-secondary">{M.waitingHint}</p> : null}
       {summary.reason ? (
         <p className="text-ink-secondary break-words">
           <span className="text-ink-primary font-medium">{M.declinedReason}: </span>
@@ -84,10 +82,9 @@ export function MergeWithdrawal({
         {M.withdraw}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="rounded-[var(--r-xl)] sm:max-w-md">
+        <DialogContent className="rounded-[var(--r-xl)] sm:max-w-md" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{M.withdrawTitle(quoteNumber)}</DialogTitle>
-            <DialogDescription>{M.withdrawHint}</DialogDescription>
           </DialogHeader>
           <RadioGroup
             aria-label={M.withdraw}

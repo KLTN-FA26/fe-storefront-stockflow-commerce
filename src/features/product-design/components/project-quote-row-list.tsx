@@ -1,5 +1,7 @@
 "use client";
 
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
+
 import type { FieldArrayWithId, UseFormReturn } from "react-hook-form";
 
 import type { QuoteRow } from "../quote-request-rules";
@@ -68,8 +70,8 @@ export function QuoteRowList({
       ) : null}
       <p className="text-ink-tertiary text-xs">
         {projectStatus === "ACTIVE"
-          ? "Số thùng chỉ là gợi ý: Sale sẽ đề xuất số thùng và giá trong báo giá."
-          : "Dự án đã đóng nên chỉ chọn được bản đã duyệt. Số thùng chỉ là gợi ý."}
+          ? L.cartonsSuggested
+          : `${L.approvedOnly} · ${L.cartonsSuggested}`}
       </p>
     </fieldset>
   );

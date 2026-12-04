@@ -129,8 +129,6 @@ export function ContractCard({ payload, signedCopyAt }: ContractCardProps) {
           <span className="tabular-nums">{formatDateTime(sentCopy)}</span>
           {FLOW_TEXT.contractCardText15}
         </p>
-      ) : waiting ? (
-        <p className="text-ink-secondary">{FLOW_TEXT.contractCardText16}</p>
       ) : cancelled ? (
         <p className="text-ink-secondary">{FLOW_TEXT.contractCardText17}</p>
       ) : null}

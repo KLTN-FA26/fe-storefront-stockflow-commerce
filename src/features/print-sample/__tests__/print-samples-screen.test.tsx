@@ -158,9 +158,7 @@ describe("PrintSamplesScreen — one round (?round=)", () => {
     const cup = await screen.findByRole("region", { name: "Ly giấy 12oz" });
     expect(within(cup).getByText("Đã duyệt")).toBeInTheDocument();
     expect(within(cup).queryByRole("button", { name: "Duyệt mẫu" })).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Đơn vị sản xuất bắt đầu in hàng loạt.", { exact: false }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Đang in hàng loạt", { exact: false })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Gửi trả lời" })).not.toBeInTheDocument();
   });
 

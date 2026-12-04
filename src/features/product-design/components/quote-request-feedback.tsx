@@ -8,8 +8,9 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { MAX_QUOTE_CARTONS, vnToday } from "../quote-request-rules";
+import { MAX_QUOTE_CARTONS, vnToday, type KeptDates } from "../quote-request-rules";
 
+import { QuoteDesiredDates } from "./desired-dates-controls";
 import { described, CartonsInPieces } from "./quote-request-fields";
 import {
   SHARED_DATE_LABEL,
@@ -46,10 +47,12 @@ export function QuoteRequestFields({
   /** The cartons as typed, for the live count of pieces. */
   cartons?: string | undefined;
   /** The open request's date, kept when the field is left blank. */
-  keptDate?: string | null | undefined;
+  /** What a blank date keeps (`sharedDateHint`); undefined while not known. */
+  keptDate?: KeptDates | null | undefined;
 }) {
   const cartonsId = `${idPrefix}-cartons`;
   const dateId = `${idPrefix}-date`;
+  const dateHint = keptDate === undefined ? null : sharedDateHint(keptDate);
   const cartonsError = errors.cartons?.message;
   const dateError = errors.desiredDeliveryDate?.message;
   return (
@@ -90,35 +93,43 @@ export function QuoteRequestFields({
           </p>
         ) : null}
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor={dateId}>{SHARED_DATE_LABEL}</Label>
-        <Controller
-          control={control}
-          name="desiredDeliveryDate"
-          render={({ field }) => (
-            <DatePicker
-              id={dateId}
-              value={field.value ?? ""}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              ref={field.ref}
-              min={vnToday()}
-              clearable
-              disabled={disabled}
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={described(dateId, dateError)}
-            />
-          )}
-        />
-        <p id={`${dateId}-hint`} className="text-ink-tertiary text-xs">
-          {sharedDateHint(keptDate)}
-        </p>
-        {dateError ? (
-          <p id={`${dateId}-error`} role="alert" className={FIELD_ERROR}>
-            {dateError}
-          </p>
-        ) : null}
-      </div>
+      <QuoteDesiredDates control={control} errors={errors} idPrefix={idPrefix} disabled={disabled}>
+        <div className="grid gap-2">
+          <Label htmlFor={dateId}>{SHARED_DATE_LABEL}</Label>
+          <Controller
+            control={control}
+            name="desiredDeliveryDate"
+            render={({ field }) => (
+              <DatePicker
+                id={dateId}
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                ref={field.ref}
+                min={vnToday()}
+                clearable
+                disabled={disabled}
+                aria-invalid={dateError ? true : undefined}
+                aria-describedby={
+                  [dateHint ? `${dateId}-hint` : "", dateError ? `${dateId}-error` : ""]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
+              />
+            )}
+          />
+          {dateHint ? (
+            <p id={`${dateId}-hint`} className="text-ink-tertiary text-xs">
+              {dateHint}
+            </p>
+          ) : null}
+          {dateError ? (
+            <p id={`${dateId}-error`} role="alert" className={FIELD_ERROR}>
+              {dateError}
+            </p>
+          ) : null}
+        </div>
+      </QuoteDesiredDates>
     </div>
   );
 }

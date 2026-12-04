@@ -145,9 +145,7 @@ describe("CONVERTED hint", () => {
         kind: "SUPPLEMENT",
         convertedOrderNumber: "SO-20260910-900001",
       }),
-    ).toBe(
-      "Đơn SO-20260910-900001 đã được sửa theo báo giá bổ sung này. Hợp đồng đang được soạn lại và sẽ gửi bạn ký lại.",
-    );
+    ).toBe("Đã áp dụng vào đơn SO-20260910-900001");
   });
 
   it("a list row follows the order's real status when the BE sends it (BE PR #497)", () => {

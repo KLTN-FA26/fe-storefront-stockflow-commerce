@@ -61,10 +61,12 @@ describe("TransferInstructionsBlock", () => {
     );
     expect(screen.getByRole("img", { name: "Mã VietQR chuyển khoản" })).toBeInTheDocument();
     // The bank feed records the transfer in seconds (SePay): no "accountant in office hours" any more.
-    expect(screen.getByText(/Hệ thống tự xác nhận khoản tiền vài giây/)).toBeInTheDocument();
+    expect(screen.getByText("Quét để trả")).toBeInTheDocument();
+    expect(screen.getByText("Đúng nội dung")).toBeInTheDocument();
+    expect(screen.getByText("Tự xác nhận")).toBeInTheDocument();
     expect(screen.queryByText(/kế toán/)).not.toBeInTheDocument();
     // The chat card does not re-read the installment, so it does not promise the page updates.
-    expect(screen.queryByText(/Trang này tự cập nhật/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Tự cập nhật")).not.toBeInTheDocument();
     unmount();
     renderWithProviders(<TransferInstructionsBlock transfer={transfer} />);
     expect(screen.queryByRole("img", { name: "Mã VietQR chuyển khoản" })).not.toBeInTheDocument();
@@ -105,7 +107,7 @@ describe("InstallmentTransferSection", () => {
       expect.anything(),
     );
     // Its pages (order, "Thanh toán") re-read what is due by themselves.
-    expect(screen.getByText(/Trang này tự cập nhật/)).toBeInTheDocument();
+    expect(screen.getByText("Tự cập nhật")).toBeInTheDocument();
   });
 
   it("tells the customer to ask Sale when the shop has no account set up (503)", async () => {

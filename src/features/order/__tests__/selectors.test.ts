@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { customerTimeline, orderItemsSummary, orderLineName } from "../selectors";
+import {
+  customerTimeline,
+  invoiceEmptyLabel,
+  orderItemsSummary,
+  orderLineName,
+} from "../selectors";
 import type { OrderTimelineEntry } from "../types";
 
 const at = (hour: number) => `2026-10-07T0${hour}:00:00Z`;
@@ -94,5 +99,38 @@ describe("orderLineName (UX round 3, K8): a name first, the SKU code second", ()
   it("is null when the BE names neither, so the SKU code is the only label", () => {
     expect(orderLineName({ variantName: "Xanh" })).toBeNull();
     expect(orderLineName({})).toBeNull();
+  });
+});
+
+describe("invoiceEmptyLabel (owner 04/12: a short label, no notes)", () => {
+  it("says the invoice is being issued once a delivery succeeded", () => {
+    expect(invoiceEmptyLabel({ deliveryState: "DELIVERED" })).toBe("Đang phát hành");
+    expect(invoiceEmptyLabel({ deliveryState: "PARTIALLY_DELIVERED" })).toBe("Đang phát hành");
+    expect(invoiceEmptyLabel({ deliveryState: "PARTIALLY_RETURNED" })).toBe("Đang phát hành");
+    expect(
+      invoiceEmptyLabel({
+        deliveryState: "DELIVERY_FAILED",
+        shipments: [
+          { shipmentId: "a", status: "DELIVERY_FAILED" },
+          { shipmentId: "b", status: "DELIVERED" },
+        ],
+      }),
+    ).toBe("Đang phát hành");
+  });
+
+  it("says there is no invoice while no delivery succeeded", () => {
+    expect(invoiceEmptyLabel({ deliveryState: "NOT_SHIPPED" })).toBe("Chưa có hoá đơn");
+    expect(
+      invoiceEmptyLabel({
+        deliveryState: "DELIVERY_FAILED",
+        shipments: [{ shipmentId: "a", status: "DELIVERY_FAILED" }],
+      }),
+    ).toBe("Chưa có hoá đơn");
+    expect(
+      invoiceEmptyLabel({
+        deliveryState: "IN_TRANSIT",
+        shipments: [{ shipmentId: "a", status: "HANDED_OVER" }],
+      }),
+    ).toBe("Chưa có hoá đơn");
   });
 });

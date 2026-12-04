@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { Alert, Skeleton } from "@/components/shared";
+import { BACKEND_FINAL_LABELS as FINAL } from "@/constants/backend-final-round";
 import { Button } from "@/components/ui/button";
 import { describeApiError } from "@/lib/api/describe-error";
 import { formatMoney } from "@/lib/format/money";
@@ -119,9 +120,7 @@ export function OrderPaymentCard({
           className="h-24 w-full rounded-[var(--r-md)]"
         />
       ) : isNoInstallments(query.error) ? (
-        <p className="text-ink-secondary text-sm">
-          Lịch thanh toán dự kiến nằm trong hợp đồng; các đợt mở để thanh toán khi hợp đồng được ký.
-        </p>
+        <p className="text-ink-secondary text-sm">{FINAL.scheduleInContract}</p>
       ) : query.error ? (
         <div className="space-y-2" role="alert">
           <Alert tone="warning" title="Không tải được lịch thanh toán.">

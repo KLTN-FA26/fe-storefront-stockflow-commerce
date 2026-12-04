@@ -88,7 +88,7 @@ describe("phí vận chuyển và phụ phí theo thùng trong hộp chấp nh�
     expect(dialog.queryByText("B2")).not.toBeInTheDocument();
     expect(dialog.getByText("Đợt 1 · 2,4 m³")).toBeInTheDocument();
     expect(dialog.getByText("Phí km vượt").nextElementSibling).toHaveTextContent(/410\.000/);
-    expect(dialog.getByText(/chưa gồm VAT/)).toBeInTheDocument();
+    expect(dialog.getByText(/Chưa gồm VAT/)).toBeInTheDocument();
   });
 
   it("phí chưa tính được: một câu giải thích, không con số", async () => {
@@ -97,7 +97,7 @@ describe("phí vận chuyển và phụ phí theo thùng trong hộp chấp nh�
         pricingJson({ status: "NO_DESTINATION", bandChosenByHand: false, policyVersionNo: 3 }),
       ),
     );
-    expect(dialog.getByText(/chưa xác định được vị trí/)).toBeInTheDocument();
+    expect(dialog.getByText(/Chưa định vị địa chỉ giao/)).toBeInTheDocument();
     expect(dialog.queryByText("Đợt 1", { exact: false })).not.toBeInTheDocument();
   });
 

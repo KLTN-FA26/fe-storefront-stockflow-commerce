@@ -14,6 +14,6 @@ export const FLOW_TEXT = {
   quoteCardText13: "Chưa có giá",
   quoteCardText14: "Tổng đề xuất (có VAT)",
   quoteCardText15: "Tổng đã chấp nhận (có VAT)",
-  quoteCardText16: "Báo giá đã quá thời hạn hiệu lực. Vui lòng nhắn Sale để được lập báo giá mới.",
+  quoteCardText16: "Báo giá đã hết hiệu lực.",
   quoteCardText17: (...values: unknown[]) => " · bản " + String(values[0]) + "",
 } as const;

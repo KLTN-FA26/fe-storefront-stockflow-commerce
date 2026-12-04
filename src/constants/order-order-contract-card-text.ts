@@ -3,7 +3,6 @@ export const FLOW_TEXT = {
   orderContractCardText2: "Đang tải",
   orderContractCardText3: "Không tải được hợp đồng.",
   orderContractCardText4: "Thử lại",
-  orderContractCardText5:
-    "Đã gửi yêu cầu chỉnh sửa. Sale đang cập nhật hợp đồng; bạn sẽ nhận phiên bản mới để đọc và ký.",
+  orderContractCardText5: "Đã gửi yêu cầu chỉnh sửa.",
   orderContractCardText6: "Ngày ký:",
 } as const;

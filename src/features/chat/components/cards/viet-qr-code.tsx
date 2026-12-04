@@ -1,5 +1,7 @@
 import { QRCodeSVG } from "qrcode.react";
 
+import { TRANSFER_LABELS } from "@/constants/labels";
+
 /**
  * VietQR của đợt (kế hoạch E1, kltn-docs 16 §4.4 bước 9, BR-06): BE gửi sẵn chuỗi EMVCo/NAPAS (`vietQr`) có ngân
  * hàng, số tài khoản, số tiền còn phải trả và nội dung chuyển khoản — FE chỉ vẽ, không tự ghép chuỗi. Ứng dụng ngân
@@ -21,7 +23,7 @@ export function VietQrCode({ payload }: { payload: string }) {
         aria-label="Mã VietQR chuyển khoản"
       />
       <figcaption className="text-ink-on-light max-w-[16rem] text-center text-xs">
-        Quét bằng ứng dụng ngân hàng: tài khoản, số tiền và nội dung chuyển khoản được điền sẵn.
+        {TRANSFER_LABELS.scanToPay}
       </figcaption>
     </figure>
   );

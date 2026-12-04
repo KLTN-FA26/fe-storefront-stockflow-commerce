@@ -59,6 +59,8 @@ export const projectQuoteRequestDtoSchema = z.object({
   projectId: beId(),
   projectName: z.string(),
   desiredDeliveryDate: localDate.nullish(),
+  /** Kế hoạch 2 §C: the dates suggested, ascending; left out when none were. */
+  desiredDeliveryDates: z.array(localDate).nullish(),
   deliveryAddressId: beId().nullish(),
   deliveryAddressLabel: z.string().nullish(),
   status: quoteRequestStatusSchema,
@@ -101,6 +103,7 @@ export const desiredDeliveryDateSchema = localDate.refine((date) => date >= vnTo
 export const quoteRequestInputSchema = z.object({
   cartons: cartonsSchema,
   desiredDeliveryDate: desiredDeliveryDateSchema.optional(),
+  desiredDeliveryDates: z.array(desiredDeliveryDateSchema).optional(),
 });
 
 export const PICK_ONE = FLOW_TEXT.quoteRequestResponseSchemasText6;

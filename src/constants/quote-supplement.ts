@@ -24,35 +24,31 @@ export const QUOTE_SUPPLEMENT_LABELS = {
   plateFeeRemoved: "Phí khuôn của mã này bỏ theo.",
   orderTotal: "Tổng đơn có VAT",
   shippingFee: "Phí vận chuyển",
-  totalsUnknown: "Tổng mới có khi Sale báo đủ giá.",
+  totalsUnknown: "Chưa đủ giá",
   acceptTitle: "Chấp nhận báo giá bổ sung",
   acceptEffect: (orderNumber: string | null | undefined) =>
-    `Khi bạn chấp nhận, đơn ${orderNumber ?? "của bạn"} được sửa theo báo giá này. Hợp đồng sẽ được Sale soạn lại và gửi bạn ký lại.`,
-  sentHint:
-    "Báo giá bổ sung đang chờ bạn chấp nhận hoặc yêu cầu sửa. Trong lúc chờ, hợp đồng của đơn chưa ký được.",
+    `Đơn ${orderNumber ?? "của bạn"} sẽ được sửa theo báo giá này.`,
+  sentHint: "Chờ bạn trả lời",
   appliedHint: (orderNumber: string | null | undefined) =>
-    `Đơn ${orderNumber ?? "của bạn"} đã được sửa theo báo giá bổ sung này. Hợp đồng đang được soạn lại và sẽ gửi bạn ký lại.`,
-  acceptedHint: "Bạn đã chấp nhận báo giá bổ sung. Đơn đang được cập nhật.",
+    `Đã áp dụng vào đơn ${orderNumber ?? "của bạn"}`,
+  acceptedHint: "Đang cập nhật đơn",
   listOf: (baseNumber: string) => `Bổ sung của ${baseNumber}`,
   amendedTitle: "Đơn đã được sửa",
   amendedBy: (quoteNumber: string) => `Theo báo giá bổ sung ${quoteNumber}`,
   amendedTotals: "Tổng đơn có VAT",
   contractRevising: (revision: number | null | undefined) =>
-    revision
-      ? `Hợp đồng đang được Sale soạn lại (bản ${revision}) và sẽ gửi bạn ký lại.`
-      : "Hợp đồng đang được Sale soạn lại và sẽ gửi bạn ký lại.",
+    revision ? `Đang soạn lại hợp đồng (bản ${revision})` : "Đang soạn lại hợp đồng",
   contractResent: (revision: number | null | undefined) =>
     revision
       ? `Hợp đồng bản ${revision} đã gửi lại để bạn ký.`
       : "Hợp đồng sửa đổi đã gửi lại để bạn ký.",
   openTitle: "Đang có báo giá bổ sung chưa xong",
   openHint: (quoteNumber: string | null | undefined) =>
-    `Đơn đang có báo giá bổ sung ${quoteNumber ?? ""} chưa xong, nên chưa ký được hợp đồng. Hãy chấp nhận hoặc yêu cầu sửa báo giá bổ sung trước; hợp đồng sẽ được soạn lại theo đó.`,
+    `Trả lời ${quoteNumber ?? "báo giá bổ sung"} trước khi ký`,
   viewSupplement: "Xem báo giá bổ sung",
   /**
    * 409 CONTRACT_SUPPLEMENT_IN_PREPARATION (audit round 2 Q3): Sales are drawing up a supplement the
    * customer cannot see yet, so its number is not named; Sales were told and send it or cancel it.
    */
-  inPreparation:
-    "Sale đang chuẩn bị điều chỉnh cho đơn này nên hợp đồng chưa ký được lúc này. Vui lòng chờ Sale gửi điều chỉnh; cần gấp thì nhắn Sale.",
+  inPreparation: "Đơn đang được điều chỉnh, chưa ký được.",
 } as const;
