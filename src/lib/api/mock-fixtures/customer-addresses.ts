@@ -125,7 +125,8 @@ function validate(body: Record<string, unknown>): FieldError[] {
       message: "phải nằm trong khoảng 102 đến 118",
       code: "DecimalMin",
     });
-  if (body.geoSource != null && body.geoSource !== "GOONG")
+  // GOONG = a picked suggestion, PIN = a dragged pin (BE @Pattern("GOONG|PIN")).
+  if (body.geoSource != null && body.geoSource !== "GOONG" && body.geoSource !== "PIN")
     errors.push({ field: "geoSource", message: "không hợp lệ", code: "Pattern" });
   const version = body.version;
   if (version != null && (typeof version !== "number" || version < 0))
@@ -279,6 +280,10 @@ export function seedMockAddresses(customerId: string): MockAddress[] {
       provinceName: "Thành phố Hồ Chí Minh",
       postalCode: "700000",
       defaultAddress: true,
+      // A picked suggestion's point (GOONG) and, below, a dragged pin (PIN): the dev map shows both.
+      latitude: 10.774312,
+      longitude: 106.703488,
+      geoSource: "GOONG",
     },
     {
       ...base,
@@ -292,6 +297,9 @@ export function seedMockAddresses(customerId: string): MockAddress[] {
       provinceCode: "01",
       provinceName: "Thành phố Hà Nội",
       defaultAddress: false,
+      latitude: 21.024772,
+      longitude: 105.856934,
+      geoSource: "PIN",
     },
     {
       ...base,

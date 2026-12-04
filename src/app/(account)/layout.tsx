@@ -1,5 +1,6 @@
 import { SessionGuard } from "@/features/auth/components/session-guard";
 
+import { GoongMapKey } from "@/components/shared/GoongMapKey";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
 
 import type { ReactNode } from "react";
@@ -11,7 +12,9 @@ import type { ReactNode } from "react";
 export default function AccountGroupLayout({ children }: { children: ReactNode }) {
   return (
     <StorefrontShell footer={false}>
-      <SessionGuard>{children}</SessionGuard>
+      <SessionGuard>
+        <GoongMapKey>{children}</GoongMapKey>
+      </SessionGuard>
     </StorefrontShell>
   );
 }

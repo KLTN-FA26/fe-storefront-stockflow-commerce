@@ -28,7 +28,7 @@ export const EMPTY_ADDRESS_FORM: AddressFormInput = {
   defaultAddress: false,
 };
 
-/** A whole, in-bounds GOONG point, or null (kltn-docs 18 BR-13: all three or none). */
+/** A whole, in-bounds point, or null (kltn-docs 18 BR-13: all three or none). */
 function wholePoint(value: {
   latitude?: number | null | undefined;
   longitude?: number | null | undefined;
@@ -50,6 +50,21 @@ export function placeToGeoPoint(place: AddressPlace | null): GeoPoint | null {
   return place
     ? wholePoint({ latitude: place.lat, longitude: place.lng, geoSource: "GOONG" })
     : null;
+}
+
+// Coordinates are kept to 6 decimals (~10 cm), as the suggestions give them.
+const roundCoordinate = (value: number) => Math.round(value * 1e6) / 1e6;
+
+/**
+ * The point for a pin the customer dragged on the map (source PIN), or null when it lies outside the
+ * bounds the BE accepts — the pin then goes back to where it was.
+ */
+export function pinToGeoPoint(latitude: number, longitude: number): GeoPoint | null {
+  return wholePoint({
+    latitude: roundCoordinate(latitude),
+    longitude: roundCoordinate(longitude),
+    geoSource: "PIN",
+  });
 }
 
 const normalizeRegionName = (name: string) => name.trim().normalize("NFC").toLocaleLowerCase("vi");

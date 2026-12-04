@@ -6,6 +6,7 @@ import {
   formatAddressLine,
   groupAddressesByType,
   matchSingleOption,
+  pinToGeoPoint,
   placeToGeoPoint,
   toAddressFormInput,
   toSaveAddressRequest,
@@ -221,5 +222,30 @@ describe("matchSingleOption (BR-13)", () => {
         "Thành phố Hà Nội",
       ),
     ).toBeUndefined();
+  });
+});
+
+// Flow audit 2026-12-03 Việc 2: a dragged pin is saved as PIN; a picked suggestion stays GOONG.
+describe("pinToGeoPoint", () => {
+  it("keeps a dragged pin inside Vietnam as PIN, rounded to 6 decimals", () => {
+    expect(pinToGeoPoint(10.77431249, 106.70348851)).toEqual({
+      latitude: 10.774312,
+      longitude: 106.703489,
+      geoSource: "PIN",
+    });
+  });
+
+  it("refuses a pin outside the bounds the BE accepts", () => {
+    expect(pinToGeoPoint(48.85, 2.35)).toBeNull();
+    expect(pinToGeoPoint(10.77, 120)).toBeNull();
+  });
+
+  it("lets a PIN point through the save request and the edit form", () => {
+    const pin = { latitude: 21.024772, longitude: 105.856934, geoSource: "PIN" } as const;
+    const body = toSaveAddressRequest(addressFormSchema.parse({ ...validForm, ...pin }), 1);
+    expect(body).toMatchObject(pin);
+    expect(saveAddressRequestSchema.safeParse(body).success).toBe(true);
+    expect(toAddressFormInput({ ...dto, ...pin })).toMatchObject(pin);
+    expect(placeToGeoPoint({ lat: 21.02, lng: 105.85 })?.geoSource).toBe("GOONG");
   });
 });

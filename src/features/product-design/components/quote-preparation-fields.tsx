@@ -5,8 +5,9 @@ import { Controller } from "react-hook-form";
 
 import { STORE_ROUTES } from "@/constants";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
+import { addressMapPoint } from "@/lib/domain/customer-address";
 
-import { Alert } from "@/components/shared";
+import { Alert, LocationMap } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -39,6 +40,8 @@ export function QuotePreparationFields({
   const shown = draft ? state.foresee(draft) : undefined;
   // The question is said with its choices, before any send, unless the send's notice says it.
   const askNow = shown !== undefined && shown.length > 0 && state.message !== L.alreadyAsked;
+  // The chosen address on the map, when it has a point; the pin is moved in the address book only.
+  const chosen = state.addresses.find((address) => address.addressId === state.addressId);
   return (
     <div className="grid gap-3">
       <div className="grid gap-2">
@@ -79,6 +82,7 @@ export function QuotePreparationFields({
             </Select>
           )}
         />
+        <LocationMap point={chosen ? addressMapPoint(chosen) : null} />
         {error ? (
           <p id="quote-address-error" role="alert" className="text-danger text-sm">
             {error}

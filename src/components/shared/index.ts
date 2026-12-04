@@ -25,3 +25,5 @@ export { Logo } from "./Logo";
 export { SearchableCombobox, type ComboboxOption } from "./SearchableCombobox";
 export { ScrollAfterItems } from "./ScrollAfterItems";
 export { RichTextView, sanitizeRichText } from "./RichTextView";
+export { LocationMap, type MapPoint } from "./LocationMap";
+export { MapKeyProvider, useMapKey } from "./MapKeyProvider";
