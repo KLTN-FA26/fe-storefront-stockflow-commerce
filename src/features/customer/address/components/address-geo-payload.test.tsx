@@ -259,7 +259,7 @@ describe("address payload with a pin on the map (PIN)", () => {
     renderWithKey(<AddressEditor />);
     await street();
     expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Thanh toán" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Xuất hoá đơn" }));
     expect(screen.queryByRole("region", { name: "Bản đồ vị trí" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Giao hàng" }));
     expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
