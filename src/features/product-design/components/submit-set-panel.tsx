@@ -29,7 +29,7 @@ type View = {
 
 type Handlers = { onConfirm: () => void; onRetry: () => void; onRecheck: () => void };
 
-function viewOf(state: SetState, count: number, on: Handlers): View {
+function viewOf(state: SetState, count: number, on: Handlers, doneNote: string): View {
   switch (state.phase) {
     case "checking":
       return {
@@ -103,7 +103,7 @@ function viewOf(state: SetState, count: number, on: Handlers): View {
           tone: "info",
           role: "status",
           title: `Đã gửi duyệt ${count} bản.`,
-          body: "Đang về trang dự án…",
+          body: doneNote,
         },
         secondary: null,
         primary: null,
@@ -116,6 +116,8 @@ type PanelProps = Handlers & {
   count: number;
   /** The project page. */
   back: string;
+  /** In a dialog (the studio's "Gửi duyệt"): "Đóng" closes it instead of going to `back`. */
+  onBack?: () => void;
   onCancel: () => void;
 };
 
@@ -125,7 +127,7 @@ type PanelProps = Handlers & {
  * The main button keeps its place while the run works (it says what it is doing, `aria-disabled`
  * so it keeps the focus), and each stop takes the focus to what stopped it (WCAG 2.4.3).
  */
-export function SetPanel({ state, count, back, onCancel, ...on }: PanelProps) {
+export function SetPanel({ state, count, back, onBack, onCancel, ...on }: PanelProps) {
   const messageRef = useRef<HTMLDivElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
   const { phase } = state;
@@ -134,7 +136,12 @@ export function SetPanel({ state, count, back, onCancel, ...on }: PanelProps) {
     else if (phase === "confirm") primaryRef.current?.focus();
   }, [phase]);
 
-  const { message, secondary, primary } = viewOf(state, count, on);
+  const { message, secondary, primary } = viewOf(
+    state,
+    count,
+    on,
+    onBack ? "Đang đóng…" : "Đang về trang dự án…",
+  );
   return (
     <section aria-label="Gửi duyệt" className="flex flex-col gap-4">
       {message ? (
@@ -154,6 +161,10 @@ export function SetPanel({ state, count, back, onCancel, ...on }: PanelProps) {
         {secondary === "cancel" ? (
           <Button type="button" variant="outline" className={BUTTON} onClick={onCancel}>
             Huỷ
+          </Button>
+        ) : secondary === "back" && onBack ? (
+          <Button type="button" variant="outline" className={BUTTON} onClick={onBack}>
+            Đóng
           </Button>
         ) : secondary === "back" ? (
           <Button asChild variant="outline" className={BUTTON}>

@@ -185,6 +185,19 @@ describe("the header of a design in a project", () => {
     expect(env.push).toHaveBeenCalledWith(STORE_ROUTES.design.project(project.id));
   });
 
+  it("switches to another design of the project from the name combobox", async () => {
+    const user = userEvent.setup();
+    const { designId, project, store } = await inProject();
+    const other = await draftIn(store, STUDIO_PRODUCTS.cup, emptyDocument(cup12oz), "Ly thứ hai");
+    await addDesignToProject(project.id, other);
+    await openStudio(designId);
+
+    await user.click(screen.getByRole("combobox", { name: /Ly thử/ }));
+    const list = await screen.findByRole("listbox");
+    await user.click(await within(list).findByRole("option", { name: /Ly thứ hai/ }, LISTED));
+    expect(env.push).toHaveBeenCalledWith(STORE_ROUTES.design.detail(other));
+  });
+
   it("shows nothing new for a design outside any project", async () => {
     const backend = await designBackend();
     await openStudio(await draftIn(backend.store, STUDIO_PRODUCTS.cup, emptyDocument(cup12oz)));

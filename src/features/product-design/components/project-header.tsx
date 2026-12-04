@@ -11,6 +11,7 @@ import { PROJECT_DESIGN_LIMIT } from "../project-schemas";
 import type { DesignProject } from "../types";
 import { ChatAboutButton } from "./chat-about-button";
 import { CloseProjectDialog } from "./close-project-dialog";
+import { MoveIntoProjectDialog } from "./move-into-project-dialog";
 import { useDeviceFit } from "./desktop-only-gate";
 import { DESIGN_NEEDS_COMPUTER } from "./new-design-action";
 import { ProjectStatusBadge } from "./project-status-badge";
@@ -24,7 +25,6 @@ type Props = {
   /** "Tạo bản mới" is the page's primary action while the project is at its design step. */
   primaryCreate: boolean;
   onCreate: () => void;
-  onAdd: () => void;
 };
 
 /**
@@ -49,17 +49,11 @@ const reasonsOf = (...gates: Gate[]) => [
  * only those it allows now, an action it does not allow being left out with its reason said once
  * (UI/UX 27/11, sf-12) rather than shown locked. A closed project has none: it is for reading.
  */
-export function ProjectHeader({
-  project,
-  actions,
-  createGate,
-  primaryCreate,
-  onCreate,
-  onAdd,
-}: Props) {
+export function ProjectHeader({ project, actions, createGate, primaryCreate, onCreate }: Props) {
   const [closing, setClosing] = useState(false);
+  const [movingIn, setMovingIn] = useState(false);
   const open = project.status === "ACTIVE";
-  const reasons = reasonsOf(createGate, actions.addDesign);
+  const reasons = reasonsOf(createGate);
   return (
     <header className="space-y-4">
       <div className="space-y-2">
@@ -91,8 +85,13 @@ export function ProjectHeader({
               </Button>
             ) : null}
             {actions.addDesign.allowed ? (
-              <Button type="button" variant="outline" className={ACTION} onClick={onAdd}>
-                Thêm bản sẵn có
+              <Button
+                type="button"
+                variant="outline"
+                className={ACTION}
+                onClick={() => setMovingIn(true)}
+              >
+                Chuyển thiết kế vào dự án
               </Button>
             ) : null}
             {/* Closing is the rare move: quiet, and only offered with no design under review. */}
@@ -113,7 +112,10 @@ export function ProjectHeader({
         </div>
       ) : null}
       {open ? (
-        <CloseProjectDialog project={project} open={closing} onOpenChange={setClosing} />
+        <>
+          <CloseProjectDialog project={project} open={closing} onOpenChange={setClosing} />
+          <MoveIntoProjectDialog project={project} open={movingIn} onOpenChange={setMovingIn} />
+        </>
       ) : null}
     </header>
   );

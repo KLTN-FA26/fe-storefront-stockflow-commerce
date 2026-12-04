@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,26 +7,16 @@ import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { printConfigFor } from "@/lib/api/mock-fixtures/design-print-configs";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
-import { renderWithProviders, signIn, signOut } from "@/test/render";
+import { signOut } from "@/test/render";
 
-import {
-  addDesignToProject,
-  cloneDesign,
-  createDesign,
-  createProject,
-  getDesign,
-  getDesignDocument,
-} from "../api";
-import { DesignCard } from "../components/design-card";
-import { ProjectScreen } from "../components/project-screen";
-import type { DesignableCatalogue } from "../components/new-design-dialog";
+import { cloneDesign, createDesign, getDesign, getDesignDocument } from "../api";
 import { retargetDocument } from "../engine/document/retarget";
 import { describeDesignError } from "../errors";
 import { useCloneDesign } from "../mutations";
 import { designKeys, projectKeys } from "../queries";
 import { cloneDtoSchema } from "../project-dtos";
 import { cloneDesignInputSchema } from "../schemas";
-import { TEST_FONTS, cupDocument, design, designDraftDto, ids } from "./fixtures";
+import { cupDocument, designDraftDto, ids } from "./fixtures";
 import { designBackend } from "./design-backend";
 
 const env = vi.hoisted(() => ({ push: vi.fn() }));
@@ -174,78 +163,5 @@ describe("clone through the mock", () => {
     expect(result.design).toMatchObject({ status: "DRAFT", version: 0 });
     expect(result.design.variant.sku).toBe("CUP-PAPER-8OZ-KRAFT");
     expect(await getDesign(MOCK_DESIGN_IDS.returned)).toEqual(before);
-  });
-});
-
-describe("the card and the list: Nhân bản sang quy cách khác", () => {
-  it("shows the button only when the page can handle it, and reports the design", async () => {
-    const onClone = vi.fn();
-    const target = design({ name: "Ly sáng" });
-    // With providers: every card now offers "Chat với Sale", which reads the permission list (Q7).
-    const first = renderWithProviders(
-      <DesignCard design={target} onDelete={vi.fn()} onRevise={vi.fn()} />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: /Thao tác khác/ }));
-    expect(await screen.findByRole("menu")).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: /sang quy cách khác/ })).not.toBeInTheDocument();
-    first.unmount();
-
-    renderWithProviders(
-      <DesignCard design={target} onDelete={vi.fn()} onRevise={vi.fn()} onClone={onClone} />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: /Thao tác khác/ }));
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Nhân bản Ly sáng sang quy cách khác" }),
-    );
-    expect(onClone).toHaveBeenCalledWith(target);
-  });
-
-  it("opens the dialog from the project page for the card's design", async () => {
-    signIn();
-    await designBackend();
-    const catalogue: DesignableCatalogue = {
-      status: "ready",
-      products: [],
-      stale: false,
-      more: null,
-      onSearch: () => undefined,
-      variantsOf: async () =>
-        ["CUP-PAPER-8OZ-WHT", "CUP-PAPER-8OZ-KRAFT"].map((sku) => ({
-          slug: sku.toLowerCase(),
-          sku,
-          name: null,
-        })),
-    };
-    const project = await createProject({ name: "Bộ ly" });
-    await addDesignToProject(project.id, MOCK_DESIGN_IDS.returned);
-    renderWithProviders(
-      <ProjectScreen
-        projectId={project.id}
-        catalogue={catalogue}
-        loadFonts={async () => TEST_FONTS}
-      />,
-    );
-
-    const list = await screen.findByRole(
-      "list",
-      { name: "Các bản trong dự án" },
-      { timeout: 3000 },
-    );
-    const heading = await within(list).findByRole("heading", { name: "Ly cà phê Sáng 8oz" });
-    await userEvent.click(
-      within(heading.closest("li") as HTMLElement).getByRole("button", { name: /Thao tác khác/ }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", {
-        name: "Nhân bản Ly cà phê Sáng 8oz sang quy cách khác",
-      }),
-    );
-
-    expect(
-      await screen.findByRole("dialog", { name: "Nhân bản sang quy cách khác" }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("radio", { name: "CUP-PAPER-8OZ-KRAFT" }, { timeout: 4000 }),
-    ).toBeInTheDocument();
   });
 });

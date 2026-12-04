@@ -4,7 +4,6 @@ import { STORE_ROUTES } from "@/constants";
 import { PageShell } from "@/components/storefront/layout";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 
-import type { FontRegistry } from "../engine";
 import { isDesignGone } from "../errors";
 import { useProject, useProjectDesigns } from "../queries";
 import { LauncherSignIn } from "./launcher-states";
@@ -16,8 +15,6 @@ type ProjectScreenProps = {
   projectId: string;
   /** The catalogue's printable products, for "Tạo bản mới trong dự án" and the clone dialog. */
   catalogue: DesignableCatalogue;
-  /** The text fonts of the 3D view: the page hands them over, loaded only when "Xem 3D" is used. */
-  loadFonts: () => Promise<FontRegistry>;
   /** Open the project's quote request at once (`?ask=quote`, "Xin báo giá" on a design, K3). */
   askQuote?: boolean;
 };
@@ -40,7 +37,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
   );
 }
 
-function SignedInProject({ projectId, catalogue, loadFonts, askQuote }: ProjectScreenProps) {
+function SignedInProject({ projectId, catalogue, askQuote }: ProjectScreenProps) {
   const project = useProject(projectId);
   const designs = useProjectDesigns(projectId);
   const body = (() => {
@@ -52,7 +49,6 @@ function SignedInProject({ projectId, catalogue, loadFonts, askQuote }: ProjectS
           project={project.data}
           designs={designs}
           catalogue={catalogue}
-          loadFonts={loadFonts}
           askQuote={askQuote ?? false}
         />
       );

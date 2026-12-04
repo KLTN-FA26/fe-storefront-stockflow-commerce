@@ -178,68 +178,12 @@ describe("the studio per status", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
-  it("lists the three files a submitted design was sent with; a link is asked for, and opened beside the studio, when one is clicked", async () => {
-    const user = userEvent.setup();
-    const replace = vi.fn();
-    const open = vi.fn(() => ({ opener: window, location: { replace }, close: vi.fn() }));
-    vi.stubGlobal("open", open);
-    const { get } = await designBackend();
+  it("offers no submitted files on a design waiting for review", async () => {
+    await designBackend();
     await openStudio(MOCK_DESIGN_IDS.pending);
-    const linksAsked = () =>
-      get.mock.calls.filter(([url]) => String(url).endsWith("/download-url")).length;
 
-    await user.click(await screen.findByRole("button", { name: "File đã gửi" }));
-    expect(linksAsked()).toBe(0); // none until a file is asked for
-
-    // What the client got back: the file list (newest first) and each link it was handed.
-    const answer = async <T,>(index: number) =>
-      ((await get.mock.results[index]!.value) as { data: T }).data;
-    const listIndex = get.mock.calls.findLastIndex(
-      ([url]) => url === `/designs/${MOCK_DESIGN_IDS.pending}/artifacts`,
-    );
-    const listed = await answer<Array<{ artifactId: string; role: string }>>(listIndex);
-
-    for (const [index, [label, role]] of (
-      [
-        [/Ảnh xem trước/, "CUSTOMER_PREVIEW"],
-        [/File in \(PDF\)/, "PRINT_READY"],
-        [/Mô tả thiết kế \(PDF\)/, "TECHNICAL_SPEC"],
-      ] as const
-    ).entries()) {
-      await user.click(await screen.findByRole("button", { name: label }));
-      // A signed link on another origin ignores `download`: it opens in a new tab, opened in the
-      // click itself (no popup blocked), its opener cut, then sent to the link.
-      expect(open).toHaveBeenCalledTimes(index + 1);
-      expect(open.mock.calls[index]).toEqual(["", "_blank"]);
-      await waitFor(() => expect(replace).toHaveBeenCalledTimes(index + 1));
-      // The link asked for is the clicked file's, and the tab goes to exactly that link.
-      const file = listed.find((artifact) => artifact.role === role)!;
-      const linkIndex = get.mock.calls.findLastIndex(([url]) =>
-        String(url).endsWith("/download-url"),
-      );
-      expect(get.mock.calls[linkIndex]![0]).toBe(
-        `/designs/${MOCK_DESIGN_IDS.pending}/artifacts/${file.artifactId}/download-url`,
-      );
-      const link = await answer<{ url: string }>(linkIndex);
-      expect(replace.mock.calls[index]).toEqual([link.url]);
-    }
-    expect(linksAsked()).toBe(3);
-  });
-
-  it("reads the files again each time File đã gửi opens, so their short-lived links are fresh", async () => {
-    const user = userEvent.setup();
-    const { get } = await designBackend();
-    const id = MOCK_DESIGN_IDS.pending;
-    await openStudio(id);
-    const trigger = await screen.findByRole("button", { name: "File đã gửi" });
-    const reads = () => get.mock.calls.filter(([url]) => url === `/designs/${id}/artifacts`).length;
-    const before = reads();
-
-    await user.click(trigger);
-    await waitFor(() => expect(reads()).toBe(before + 1));
-    await user.keyboard("{Escape}");
-    await user.click(trigger);
-    await waitFor(() => expect(reads()).toBe(before + 2));
+    expect(await screen.findByText(/^Đang chờ duyệt/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "File đã gửi" })).not.toBeInTheDocument();
   });
 
   it("offers no files on a draft that was never sent", async () => {
@@ -258,14 +202,7 @@ describe("the studio per status", () => {
       screen.getByText(new RegExp(`^Đã duyệt lúc ${formatDateTime(approved.approvedAt!)}`)),
     ).toBeInTheDocument();
     expect(screen.getByText("Đã duyệt")).toBeInTheDocument();
-    const replace = vi.fn();
-    const open = vi.fn(() => ({ opener: window, location: { replace }, close: vi.fn() }));
-    vi.stubGlobal("open", open);
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "File đã gửi" }));
-    await user.click(await screen.findByRole("button", { name: /Ảnh xem trước/ }));
-    expect(open).toHaveBeenCalledWith("", "_blank");
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/logo.png"));
+    expect(screen.queryByRole("button", { name: "File đã gửi" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tạo bản sửa" })).toBeInTheDocument();
     expect(tools()).not.toBeInTheDocument();
     expect(toolOptions()).not.toBeInTheDocument();
@@ -273,7 +210,7 @@ describe("the studio per status", () => {
     expect(screen.queryByRole("button", { name: "Lưu" })).not.toBeInTheDocument();
   });
 
-  it("Gửi duyệt opens its project's submission with this design alone, once saved (BR-19, 2026-12-01)", async () => {
+  it("Gửi duyệt runs the submission in the same dialog, with no page of its own (BR-19, 2026-12-01)", async () => {
     const user = userEvent.setup();
     const { store } = await designBackend();
     const project = settle(await store.createProject({ name: "Quán Hoa" })).data as { id: string };
@@ -283,12 +220,54 @@ describe("the studio per status", () => {
     await openStudio(created.id);
 
     await user.click(screen.getByRole("button", { name: "Gửi duyệt" }));
+    const picker = await screen.findByRole("dialog", { name: "Gửi duyệt" });
+    await user.click(await within(picker).findByRole("checkbox", { name: /Ly A/ }));
+    await user.click(within(picker).getByRole("button", { name: "Gửi duyệt 1 bản" }));
 
-    await waitFor(() =>
-      expect(env.push).toHaveBeenCalledWith(
-        `/design/projects/${project.id}/submit?ids=${created.id}`,
-      ),
-    );
+    // The dialog turns into the run: its steps, the chosen draft's row, and no way out but its buttons.
+    expect(
+      await within(picker).findByText(/được kiểm tra và gửi cùng lúc/, undefined, {
+        timeout: 3000,
+      }),
+    ).toBeInTheDocument();
+    expect(within(picker).getByText("Dựng và tải lên")).toBeInTheDocument();
+    expect(within(picker).getByText("Ly A")).toBeInTheDocument();
+    expect(within(picker).queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    expect(env.push).not.toHaveBeenCalled();
+  });
+
+  it("Gửi duyệt lists only the project's drafts, none ticked, and sends the ones chosen (BR-19)", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend();
+    const project = settle(await store.createProject({ name: "Quán Hoa" })).data as { id: string };
+    const make = async (name: string) =>
+      (
+        settle(await store.create({ ...STUDIO_PRODUCTS.cup, name, projectId: project.id }))
+          .data as {
+          id: string;
+        }
+      ).id;
+    const a = await make("Ly A");
+    await make("Ly B");
+    await make("Ly C");
+    settle(await store.addToProject(project.id, { designId: MOCK_DESIGN_IDS.pending })); // in review
+    await openStudio(a);
+
+    await user.click(screen.getByRole("button", { name: "Gửi duyệt" }));
+    const picker = await screen.findByRole("dialog", { name: "Gửi duyệt" });
+    expect(await within(picker).findByRole("checkbox", { name: /Ly A/ })).not.toBeChecked();
+    expect(within(picker).getAllByRole("checkbox")).toHaveLength(3); // the pending one is not listed
+    expect(within(picker).getByRole("button", { name: "Gửi duyệt" })).toBeDisabled();
+
+    await user.click(within(picker).getByRole("checkbox", { name: /Ly A/ }));
+    await user.click(within(picker).getByRole("checkbox", { name: /Ly B/ }));
+    await user.click(within(picker).getByRole("button", { name: "Gửi duyệt 2 bản" }));
+    expect(
+      await within(picker).findByText(/^2 bản nháp được kiểm tra/, undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(within(picker).getByText("Ly A")).toBeInTheDocument();
+    expect(within(picker).getByText("Ly B")).toBeInTheDocument();
+    expect(within(picker).queryByText("Ly C")).not.toBeInTheDocument(); // not chosen
   });
 
   it("Tạo bản sửa makes a new draft from the approved design and opens it", async () => {

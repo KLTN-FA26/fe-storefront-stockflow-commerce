@@ -483,8 +483,12 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     await waitFor(() =>
       expect(backend.get.mock.calls.map(([url]) => url)).toContain("/identity/me/permissions"),
     );
-    await screen.findByRole("link", { name: `Xem ${designs[0]!.name}` }, FIRST_READ);
-    expect(screen.queryByRole("button", { name: new RegExp(LABEL) })).toBeNull();
+    await screen.findByRole("link", { name: designs[0]!.name }, FIRST_READ);
+    // Once the permissions are read, the button is not offered.
+    await waitFor(
+      () => expect(screen.queryByRole("button", { name: new RegExp(LABEL) })).toBeNull(),
+      FIRST_READ,
+    );
   });
 });
 

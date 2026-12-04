@@ -49,14 +49,14 @@ function CurrentStep({
     if (drafts >= MIN_SET_SIZE) {
       return (
         <p className="text-ink-secondary text-sm">
-          Đánh dấu các bản nháp muốn gửi bên dưới, rồi bấm “Gửi duyệt” ở cuối trang.
+          Mở một bản nháp trong studio rồi bấm “Gửi duyệt” để chọn các bản gửi cùng lượt.
         </p>
       );
     }
     return (
       <p className="text-ink-secondary text-sm">
         {createGate.allowed
-          ? "Tạo hoặc thêm bản thiết kế bằng các nút ở trên, rồi chọn bản nháp để gửi duyệt."
+          ? "Tạo bản thiết kế bằng nút ở trên, rồi gửi duyệt từ studio."
           : (createGate.reason ?? `Cần ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt.`)}
       </p>
     );
