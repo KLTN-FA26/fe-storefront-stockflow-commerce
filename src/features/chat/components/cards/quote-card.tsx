@@ -1,50 +1,46 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { STORE_ROUTES } from "@/constants";
+import { FLOW_TEXT } from "@/constants/chat-quote-card-text";
+
 import { hasUnsellableLine, UNSELLABLE_QUOTE_NOTICE } from "@/lib/domain/quote-purchasability";
-import { formatDate, formatDateTime } from "@/lib/format/date";
-import { formatNumber } from "@/lib/format/number";
+import { QUOTE_REVISING_STATUS, quoteStatusMetaOf } from "@/lib/domain/status-map";
 
 import { Button } from "@/components/ui/button";
 
-import type { QuoteCardPayload } from "../../card-payloads";
 import { closedCardMeta, quoteStatusMeta } from "../../labels";
 import { useQuotePricing } from "../../queries";
 import { isPastValidity, quoteButtonsOf } from "../../selectors";
-import type { ChatCard } from "../../types";
+
+import { CARD_LINK, CardFrame } from "./card-frame";
+import { QuoteCardDetails } from "./quote-card-details";
 import { RequestChangesDialog } from "./quote-changes-dialog";
 import { AcceptQuoteDialog } from "./quote-dialogs";
-import { CARD_LINK, CardFrame, Fact, Facts, cardMoney } from "./card-frame";
 import { useCardActionState } from "./use-card-action";
 
-interface QuoteCardProps {
-  conversationId: string;
-  messageId: string;
-  card: ChatCard;
-  payload: QuoteCardPayload;
-  /** The customer may act here (chat-conversations:UPDATE). */
-  canAct: boolean;
-}
+import type { QuoteCardProps } from "./quote-card-props";
 
-const BUTTON_LABEL = { ACCEPT: "Chấp nhận", REQUEST_CHANGES: "Yêu cầu sửa" } as const;
+const BUTTON_LABEL = {
+  ACCEPT: FLOW_TEXT.quoteCardText1,
+  REQUEST_CHANGES: FLOW_TEXT.quoteCardText2,
+} as const;
 
 /** QUOTE card (plan B.7.3): the buttons are exactly `customerActions`, off once `validUntil` passed. */
 export function QuoteCard({ conversationId, messageId, card, payload, canAct }: QuoteCardProps) {
   const [dialog, setDialog] = useState<"ACCEPT" | "REQUEST_CHANGES" | null>(null);
   const action = useCardActionState(conversationId, messageId);
   const expired = isPastValidity(payload.validUntil);
+  const revising = payload.revising === true;
   const status =
+    (revising && payload.revisionCause === "SALES_WITHDRAWN" ? QUOTE_REVISING_STATUS : null) ??
     closedCardMeta(card.state) ??
     (expired && payload.status === "SENT"
       ? quoteStatusMeta("EXPIRED")
-      : quoteStatusMeta(payload.status));
-  const buttons = canAct ? quoteButtonsOf(card, payload.validUntil) : [];
-  // The card has neither whether each line may still be bought, nor the design names, nor the delivery
-  // address: read them from the quote while ACCEPT is offered (WF-02 FE-1), and again when the
-  // acceptance dialog opens.
+      : quoteStatusMetaOf(payload.status, payload.kind));
+  const buttons = canAct && !revising ? quoteButtonsOf(card, payload.validUntil) : [];
   const acceptOffered = buttons.some(
     ({ action: name, disabled }) => name === "ACCEPT" && !disabled,
   );
@@ -62,7 +58,9 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
 
   return (
     <CardFrame
-      eyebrow={`Báo giá${payload.revision ? ` · bản ${payload.revision}` : ""}`}
+      eyebrow={FLOW_TEXT.quoteCardText3(
+        payload.revision ? FLOW_TEXT.quoteCardText17(payload.revision) : "",
+      )}
       title={payload.number}
       status={status}
       footer={
@@ -83,80 +81,25 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
             </Button>
           ))}
           <Link href={STORE_ROUTES.account.quotes.detail(payload.quoteId)} className={CARD_LINK}>
-            Xem chi tiết báo giá
+            {FLOW_TEXT.quoteCardText4}
           </Link>
         </>
       }
     >
-      <Facts>
-        {payload.validUntil ? (
-          <Fact label="Hiệu lực đến" numeric>
-            {formatDateTime(payload.validUntil)}
-          </Fact>
-        ) : null}
-        {payload.requestedDeliveryDate ? (
-          <Fact label="Ngày giao yêu cầu" numeric>
-            {formatDate(payload.requestedDeliveryDate)}
-          </Fact>
-        ) : null}
-      </Facts>
-      <ul className="divide-border-default border-border-default divide-y rounded-[var(--r-md)] border">
-        {payload.lines.map((line) => (
-          <li key={line.id} className="space-y-0.5 p-2.5">
-            <p className="text-ink-primary font-medium">
-              Dòng {line.lineNo} · <span className="font-mono">{line.sku}</span>
-            </p>
-            <p className="text-ink-secondary tabular-nums">
-              {line.cartons ? `${formatNumber(line.cartons)} thùng = ` : ""}
-              {line.units !== null && line.units !== undefined
-                ? `${formatNumber(line.units)} cái`
-                : ""}
-              {line.unitPrice !== null && line.unitPrice !== undefined
-                ? ` × ${cardMoney(line.unitPrice, payload.currency)}`
-                : ""}
-            </p>
-            {line.acceptedCartons !== null && line.acceptedCartons !== undefined ? (
-              <p className="text-positive tabular-nums">
-                Bạn đã chấp nhận {formatNumber(line.acceptedCartons)} thùng
-              </p>
-            ) : null}
-            <p className="text-ink-primary text-right font-semibold tabular-nums">
-              {line.lineTotal !== null && line.lineTotal !== undefined
-                ? cardMoney(line.lineTotal, payload.currency)
-                : "Chưa có giá"}
-            </p>
-          </li>
-        ))}
-      </ul>
-      <Facts>
-        {payload.proposedTotal !== null && payload.proposedTotal !== undefined ? (
-          <Fact label="Tổng đề xuất (có VAT)" numeric>
-            {cardMoney(payload.proposedTotal, payload.currency)}
-          </Fact>
-        ) : null}
-        {payload.acceptedTotal !== null && payload.acceptedTotal !== undefined ? (
-          <Fact label="Tổng đã chấp nhận (có VAT)" numeric>
-            {cardMoney(payload.acceptedTotal, payload.currency)}
-          </Fact>
-        ) : null}
-      </Facts>
+      <QuoteCardDetails payload={payload} revising={revising} pricing={pricing.data} />
       {unsellable && acceptOffered ? (
         <p className="text-warning-ink">{UNSELLABLE_QUOTE_NOTICE}</p>
       ) : null}
       {expired && card.state === "OPEN" ? (
-        <p className="text-ink-secondary">
-          Báo giá đã quá thời hạn hiệu lực. Vui lòng nhắn Sale để được lập báo giá mới.
-        </p>
+        <p className="text-ink-secondary">{FLOW_TEXT.quoteCardText16}</p>
       ) : null}
       {payload.convertedOrderId ? (
-        // BE-17: the card payload carries `convertedOrder*` only once the order is past DRAFT (the
-        // contract sent) and is redrawn when the contract is withdrawn, so an id here is a real page.
         <p className="text-ink-secondary">
           <Link
             href={STORE_ROUTES.account.orders.detail(payload.convertedOrderId)}
             className={CARD_LINK}
           >
-            {quoteStatusMeta("CONVERTED").label}{" "}
+            {quoteStatusMetaOf("CONVERTED", payload.kind).label}{" "}
             <span className="font-mono tabular-nums">{payload.convertedOrderNumber ?? ""}</span>
           </Link>
         </p>
@@ -167,7 +110,7 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
         </p>
       ) : null}
       <AcceptQuoteDialog
-        open={dialog === "ACCEPT"}
+        open={dialog === "ACCEPT" && !revising}
         onOpenChange={close}
         lines={payload.lines}
         total={payload.proposedTotal}
@@ -190,7 +133,7 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
         }
       />
       <RequestChangesDialog
-        open={dialog === "REQUEST_CHANGES"}
+        open={dialog === "REQUEST_CHANGES" && !revising}
         onOpenChange={close}
         pending={action.pending}
         error={action.error}

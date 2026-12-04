@@ -52,6 +52,14 @@ export const revisionDtoSchema = z.object({
   changeRequestReason: z.string().nullish(),
   changeRequestedAt: instant.nullish(),
   documentAvailable: z.boolean().optional(),
+  /**
+   * BE SalesContracts.RevisionView (flow audit §6.4): why the revision ended - CUSTOMER_REQUEST or
+   * SUPPLEMENT; null while it stands. Read it, never the wording of `changeRequestReason` (for a
+   * supplement that is an internal English note).
+   */
+  changeCause: z.string().nullish(),
+  /** For SUPPLEMENT, the supplementary quote's number (QT-…-BSn); else null. */
+  supplementNumber: z.string().nullish(),
 });
 export const verificationDtoSchema = z.object({
   contractNumber: z.string().optional(),

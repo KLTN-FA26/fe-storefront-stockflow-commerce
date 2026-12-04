@@ -14,6 +14,7 @@ import { LogoutButton } from "@/features/auth/components/logout-button";
 import { ChatUnreadBadge } from "@/features/chat/components/chat-entry";
 
 import { accountNavItems, type AccountNavItem } from "./account-nav-items";
+import { PrintSampleBadge } from "./print-sample-badge";
 
 function isActive(pathname: string, item: AccountNavItem) {
   return item.exact
@@ -59,7 +60,7 @@ export function AccountSidebar() {
             const active = isActive(pathname, item);
             const Icon = item.icon;
             return (
-              <li key={item.href}>
+              <li key={item.href} className={item.badge ? "relative" : undefined}>
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
@@ -73,6 +74,7 @@ export function AccountSidebar() {
                   <Icon className="size-4" aria-hidden="true" />
                   {item.label}
                 </Link>
+                {item.badge ? <PrintSampleBadge placement="corner" /> : null}
               </li>
             );
           })}
@@ -128,6 +130,7 @@ export function AccountSidebar() {
                       aria-hidden="true"
                     />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {item.badge ? <PrintSampleBadge placement="inline" /> : null}
                   </Link>
                 </li>
               );

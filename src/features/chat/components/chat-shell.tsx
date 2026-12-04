@@ -1,10 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useQueryState } from "nuqs";
 
 import { STORE_ROUTES } from "@/constants";
+import { FLOW_TEXT } from "@/constants/chat-chat-shell-text";
+
 import { cn } from "@/lib/cn";
+
+import type { ReactNode } from "react";
 
 /**
  * The chat area as a messaging app: the conversation list in a column on the left and the open conversation on the
@@ -12,11 +16,12 @@ import { cn } from "@/lib/cn";
  * the conversation (or a new one) everywhere else.
  */
 export function ChatShell({ inbox, children }: { inbox: ReactNode; children: ReactNode }) {
-  const onList = usePathname() === STORE_ROUTES.chat.list;
+  const [projectId] = useQueryState("projectId");
+  const onList = usePathname() === STORE_ROUTES.chat.list && !projectId;
   return (
     <div className="bg-bg-surface lg:grid lg:h-[calc(100dvh-var(--header-h))] lg:grid-cols-[22rem_minmax(0,1fr)] lg:overflow-hidden">
       <aside
-        aria-label="Danh sách cuộc trò chuyện"
+        aria-label={FLOW_TEXT.chatShellText1}
         className={cn(
           "border-border-default min-h-[calc(100dvh-var(--header-h))] flex-col lg:flex lg:min-h-0 lg:border-r",
           onList ? "flex" : "hidden",

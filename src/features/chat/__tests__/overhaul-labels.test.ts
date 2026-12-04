@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { productionStepOf, returnRequestMeta } from "../after-sales-labels";
+import { afterSalesLinksOf } from "../after-sales-links";
 import {
   MERGED_STATUS,
   conversationStatusMeta,
   conversationStatusOf,
   waitingOnText,
 } from "../labels";
-import { chatConversationDtoSchema } from "../schemas";
-import { afterSalesLinksOf } from "../after-sales-links";
-import { tooManyOpenDetailsSchema } from "../conversation-overhaul-schemas";
 import { openConversationInputSchema } from "../open-conversation-input";
+import { chatConversationDtoSchema } from "../schemas";
+
 import { conversationJson } from "./fixtures";
 
 const STATUSES = [
@@ -98,34 +98,13 @@ describe("chat overhaul schemas", () => {
     expect(parsed.mergedFrom[0]).toMatchObject({ id: "src", subject: "Giá ly 16oz" });
   });
 
-  it("D2: fresh needs a subject of 3–120 characters and names no document", () => {
-    expect(openConversationInputSchema.safeParse({ fresh: true }).success).toBe(false);
-    expect(openConversationInputSchema.safeParse({ fresh: true, subject: "ab" }).success).toBe(
-      false,
-    );
+  it("accepts legacy fresh flags while preserving context validation", () => {
+    expect(openConversationInputSchema.safeParse({ fresh: true }).success).toBe(true);
     expect(
-      openConversationInputSchema.safeParse({ fresh: true, subject: "x".repeat(121) }).success,
-    ).toBe(false);
-    expect(
-      openConversationInputSchema.safeParse({
-        fresh: true,
-        subject: "Hỏi giá ly",
-        contextKind: "ORDER",
-        contextId: "o-1",
-      }).success,
-    ).toBe(false);
-    expect(
-      openConversationInputSchema.safeParse({ fresh: true, subject: "Hỏi giá ly" }).success,
+      openConversationInputSchema.safeParse({ fresh: true, contextKind: "ORDER", contextId: "o-1" })
+        .success,
     ).toBe(true);
-    // Not fresh: no subject needed (the reuse of "Chat với Sale").
-    expect(openConversationInputSchema.safeParse({}).success).toBe(true);
-  });
-
-  it("reads the cap's open conversation ids, an absent list as none", () => {
-    expect(tooManyOpenDetailsSchema.parse({ openConversationIds: ["a", "b"] })).toEqual({
-      openConversationIds: ["a", "b"],
-    });
-    expect(tooManyOpenDetailsSchema.parse({}).openConversationIds).toEqual([]);
+    expect(openConversationInputSchema.safeParse({ contextKind: "ORDER" }).success).toBe(false);
   });
 });
 

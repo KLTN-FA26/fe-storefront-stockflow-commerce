@@ -2,8 +2,11 @@
  * The designs the mock starts with (and starts again with after `__mock/reset`): one per status of
  * the docs' lifecycle, for the one mock customer the mock serves — a DRAFT kraft bag, a DRAFT cup
  * returned with a reason, a cup PENDING_REVIEW, an APPROVED cup with a logo (snapshot, SKU code),
- * and an ARCHIVED cup that is never listed. Ids are fixed so tests and links can name them. None is
- * in a project, so none has a quote request (only a project asks one, BE PR #560).
+ * and an ARCHIVED cup that is never listed. Ids are fixed so tests and links can name them. No design
+ * is in a project: the approved cup shows the way to a quote through one ("Xin báo giá", UX round 3
+ * K3). With `projects` (the app's mock, not the tests' stores) one open project is seeded too, "Bộ ly
+ * quán Nhà Mình" (`MOCK_PROJECT_IDS.cups`): the one the seeded quote QT-20261118-0105 names, so its
+ * link opens (K16); it holds no design yet.
  *
  * The customer preview of a seeded submission is the static `/logo.png` (its real size and
  * SHA-256); the print-ready file and the technical spec are small placeholder blobs, not renderable
@@ -42,6 +45,11 @@ export const MOCK_DESIGN_IDS = {
   approvedSnapshot: "7d51f000-0000-4000-8000-0000000000c1",
   /** The logo image on the approved cup's document. */
   logoAsset: "7d51f000-0000-4000-8000-0000000000e1",
+} as const;
+
+/** The seeded project: the id the seeded quotes (mock-fixtures/quotes.ts) name. */
+export const MOCK_PROJECT_IDS = {
+  cups: "5a1e3300-0000-4000-8000-000000000001",
 } as const;
 
 /** `public/logo.png`. */
@@ -173,6 +181,7 @@ async function seedBundle(designId: string, storedAt: string) {
 
 export async function seedDesignState(
   now: Date,
+  { projects: withProjects = false }: { projects?: boolean } = {},
 ): Promise<{ state: DesignMockState; blobs: Array<[string, Blob]> }> {
   const t = now.getTime();
   const ago = (ms: number) => new Date(t - ms).toISOString();
@@ -348,14 +357,37 @@ export async function seedDesignState(
       history,
       files,
       artifactUploads: [],
-      projects: [],
-      projectEvents: [],
+      projects: withProjects
+        ? [
+            {
+              id: MOCK_PROJECT_IDS.cups,
+              seq: 1,
+              name: "Bộ ly quán Nhà Mình",
+              description: "Ly và nắp in logo cho quán Nhà Mình.",
+              status: "ACTIVE",
+              version: 1,
+              createdAt: ago(7 * DAY),
+              updatedAt: ago(3 * HOUR),
+            },
+          ]
+        : [],
+      projectEvents: withProjects
+        ? [
+            {
+              projectId: MOCK_PROJECT_IDS.cups,
+              type: "PROJECT_CREATED",
+              at: ago(7 * DAY),
+              version: 1,
+              note: null,
+            },
+          ]
+        : [],
       library: [],
       reviewRounds: [],
       submissionUploads: [],
       failNextApproval: [],
       projectQuoteRequests: [],
-      seq: { design: designs.length, project: 0 },
+      seq: { design: designs.length, project: withProjects ? 1 : 0 },
     },
     blobs,
   };

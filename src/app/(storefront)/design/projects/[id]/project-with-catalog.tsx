@@ -13,7 +13,20 @@ const loadFonts = (): Promise<FontRegistry> =>
   import("@/app/(studio)/design/fonts").then((mod) => mod.STUDIO_FONTS);
 
 /** The catalogue is read here (the design feature does not know it), as on `/design`. */
-export function ProjectWithCatalog({ projectId }: { projectId: string }) {
+export function ProjectWithCatalog({
+  projectId,
+  askQuote = false,
+}: {
+  projectId: string;
+  askQuote?: boolean;
+}) {
   const catalogue = useDesignableCatalogue();
-  return <ProjectScreen projectId={projectId} catalogue={catalogue} loadFonts={loadFonts} />;
+  return (
+    <ProjectScreen
+      projectId={projectId}
+      catalogue={catalogue}
+      loadFonts={loadFonts}
+      askQuote={askQuote}
+    />
+  );
 }

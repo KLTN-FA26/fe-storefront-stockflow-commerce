@@ -1,29 +1,29 @@
 import Link from "next/link";
 
 import { STORE_ROUTES } from "@/constants";
+import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
+import { FLOW_TEXT } from "@/constants/chat-quote-request-card-text";
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
+
 import { formatDate } from "@/lib/format/date";
 import { formatNumber } from "@/lib/format/number";
 
+import { MergeAskStatus } from "@/components/storefront/merge-ask";
 import { ToneBadge } from "@/components/storefront/tone-badge";
 
-import type { DesignQuoteRequestPayload, ProjectQuoteRequestPayload } from "../../card-payloads";
-import { designStatusMeta, requestStatusMeta } from "../../labels";
+import { designStatusMeta, mergeRequestStatusMeta, requestStatusMeta } from "../../labels";
+
 import { CARD_LINK, CardFrame, Fact, Facts } from "./card-frame";
 
-/**
- * QUOTE_REQUEST cards (plan B.7.1–B.7.2, 16 BR-11). The customer has no button on them: drawing
- * the quote up is Sales' (`staffActions: CREATE_QUOTE`), which the storefront never reads.
- */
+import type { DesignQuoteRequestPayload, ProjectQuoteRequestPayload } from "../../card-payloads";
 
-/**
- * Sales drew a quote up from the request. The payload does not say whether it was sent: a quote still DRAFT answers
- * 404 to the customer, so this is no link (WF-02 audit, item 6) — once sent, the QUOTE card arrives in the thread with
- * its own "Xem chi tiết báo giá".
- */
+/** Customer quote requests; Sales performs the document actions. */
+
+/** A drafted quote is not linked until Sales sends it. */
 function QuoteDrawnUp({ quoteNumber }: { quoteNumber: string | null | undefined }) {
   return (
     <p className="text-ink-secondary">
-      Sale đã lập báo giá
+      {FLOW_TEXT.quoteRequestCardText1}
       {quoteNumber ? (
         <>
           {" "}
@@ -32,13 +32,13 @@ function QuoteDrawnUp({ quoteNumber }: { quoteNumber: string | null | undefined 
           </span>
         </>
       ) : null}{" "}
-      từ yêu cầu này. Báo giá sẽ hiện trong cuộc trò chuyện khi Sale gửi.
+      {FLOW_TEXT.quoteRequestCardText2}
     </p>
   );
 }
 
 const cartonsText = (cartons: number | null | undefined) =>
-  cartons ? `${formatNumber(cartons)} thùng` : "—";
+  cartons ? FLOW_TEXT.quoteRequestCardText3(formatNumber(cartons)) : "—";
 
 /**
  * A card of a single design's request, from before only a project asked a quote (BE PR #560): the
@@ -49,32 +49,37 @@ export function DesignQuoteRequestCard({ payload }: { payload: DesignQuoteReques
   const design = designStatusMeta(payload.designStatus, returned);
   return (
     <CardFrame
-      eyebrow="Yêu cầu báo giá"
+      eyebrow={FLOW_TEXT.quoteRequestCardText4}
       title={payload.designName}
-      status={requestStatusMeta(payload.requestStatus)}
+      status={requestStatusMeta(payload.requestStatus, payload.quoteId)}
       footer={
         <Link href={STORE_ROUTES.design.detail(payload.designId)} className={CARD_LINK}>
-          Xem bản thiết kế
+          {FLOW_TEXT.quoteRequestCardText5}
         </Link>
       }
     >
       <Facts>
-        <Fact label="Bản thiết kế">
+        {payload.deliveryAddressLabel ? (
+          <Fact label={L.address}>{payload.deliveryAddressLabel}</Fact>
+        ) : null}
+        <Fact label={FLOW_TEXT.quoteRequestCardText6}>
           <ToneBadge label={design.label} tone={design.tone} size="sm" />
         </Fact>
-        <Fact label="SKU riêng">
-          <span className="font-mono">{payload.customerSku ?? "Có sau khi bản được duyệt"}</span>
+        <Fact label={FLOW_TEXT.quoteRequestCardText7}>
+          <span className="font-mono">
+            {payload.customerSku ?? FLOW_TEXT.quoteRequestCardText8}
+          </span>
         </Fact>
-        <Fact label="Số thùng mong muốn" numeric>
+        <Fact label={FLOW_TEXT.quoteRequestCardText9} numeric>
           {cartonsText(payload.cartons)}
         </Fact>
-        <Fact label="Ngày giao mong muốn" numeric>
+        <Fact label={FLOW_TEXT.quoteRequestCardText10} numeric>
           {payload.desiredDeliveryDate ? formatDate(payload.desiredDeliveryDate) : "—"}
         </Fact>
       </Facts>
       {returned ? (
         <p className="border-danger/30 bg-danger/5 text-ink-primary rounded-[var(--r-md)] border p-2.5">
-          <span className="font-semibold">Lý do trả lại: </span>
+          <span className="font-semibold">{FLOW_TEXT.quoteRequestCardText11}</span>
           {payload.returnReason}
         </p>
       ) : null}
@@ -84,19 +89,26 @@ export function DesignQuoteRequestCard({ payload }: { payload: DesignQuoteReques
 }
 
 export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequestPayload }) {
+  const merge = payload.merge;
+  const merged = payload.outcome === "MERGED" || merge?.state === "ABSORBED";
   return (
     <CardFrame
-      eyebrow="Yêu cầu báo giá cả dự án"
+      eyebrow={FLOW_TEXT.quoteRequestCardText12}
       title={payload.projectName}
-      status={requestStatusMeta(payload.status)}
+      status={
+        mergeRequestStatusMeta(merge?.state) ?? requestStatusMeta(payload.status, payload.quoteId)
+      }
       footer={
         <Link href={STORE_ROUTES.design.project(payload.projectId)} className={CARD_LINK}>
-          Xem dự án
+          {FLOW_TEXT.quoteRequestCardText13}
         </Link>
       }
     >
       <Facts>
-        <Fact label="Ngày giao mong muốn" numeric>
+        {payload.deliveryAddressLabel ? (
+          <Fact label={L.address}>{payload.deliveryAddressLabel}</Fact>
+        ) : null}
+        <Fact label={FLOW_TEXT.quoteRequestCardText14} numeric>
           {payload.desiredDeliveryDate ? formatDate(payload.desiredDeliveryDate) : "—"}
         </Fact>
       </Facts>
@@ -110,7 +122,9 @@ export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequ
                 <ToneBadge label={design.label} tone={design.tone} size="sm" className="shrink-0" />
               </div>
               <p className="text-ink-secondary tabular-nums">
-                <span className="font-mono">{line.customerSku ?? "Chưa có SKU riêng"}</span>
+                <span className="font-mono">
+                  {line.customerSku ?? FLOW_TEXT.quoteRequestCardText15}
+                </span>
                 {" · "}
                 {cartonsText(line.cartons)}
               </p>
@@ -118,7 +132,15 @@ export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequ
           );
         })}
       </ul>
-      {payload.quoteId ? <QuoteDrawnUp quoteNumber={payload.quoteNumber} /> : null}
+      <MergeAskStatus merge={merge} />
+      {payload.outcome === "CLOSED_BY_STAFF" ? (
+        <p className="text-ink-secondary">{P.closedByStaff}</p>
+      ) : payload.outcome === "CLOSED" ? (
+        <p className="text-ink-secondary">{P.closed}</p>
+      ) : payload.outcome === "MERGED" && !merge ? (
+        <p className="text-ink-secondary">{P.merged}</p>
+      ) : null}
+      {payload.quoteId && !merged ? <QuoteDrawnUp quoteNumber={payload.quoteNumber} /> : null}
     </CardFrame>
   );
 }

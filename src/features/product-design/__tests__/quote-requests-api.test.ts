@@ -113,7 +113,7 @@ describe("quote-request-lines: adding designs", () => {
 
     // The approved design takes the cartons sent now; the returned one stays; a date sent replaces.
     const again = await addProjectQuoteLines(id, {
-      lines: [{ designId: approved, cartons: 60 }],
+      lines: [{ designId: approved, cartons: 60, whenAlreadyAsked: "REPLACE" }],
       desiredDeliveryDate: "2026-12-24",
     });
     expect(again.request.version).toBe(2);
@@ -210,12 +210,12 @@ describe("quote-requests: the customer's edit", () => {
       desiredDeliveryDate: "2026-12-20",
     });
     const edited = await editProjectQuoteRequest(id, {
-      lines: [{ designId: approved, cartons: 12 }],
+      lines: [{ designId: approved, cartons: 12, whenAlreadyAsked: "REPLACE" }],
       requestId: asked.request.id,
       version: asked.request.version,
     });
     expect(backend.post).toHaveBeenLastCalledWith(`/design-projects/${id}/quote-requests`, {
-      lines: [{ designId: approved, cartons: 12 }],
+      lines: [{ designId: approved, cartons: 12, whenAlreadyAsked: "REPLACE" }],
       requestId: asked.request.id,
       version: asked.request.version,
     });

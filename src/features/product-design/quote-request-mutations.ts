@@ -1,6 +1,9 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "@/lib/api/describe-error";
+import { MERGE_ASKS_QUERY_ROOT, QUOTES_QUERY_ROOT } from "@/lib/api/query-keys";
+import { withdrawMergeAsk } from "@/lib/api/quote-merge-asks";
+import type { MergeWithdrawalMode } from "@/lib/domain/quote-merge-ask";
 
 import { addProjectQuoteLines, editProjectQuoteRequest, withdrawProjectQuoteRequest } from "./api";
 import { isDesignGone } from "./errors";
@@ -30,7 +33,13 @@ function asked(
     ...now.filter((had) => had.id !== request.id),
   ]);
   void client.invalidateQueries({ queryKey: projectKeys.quoteRequests(projectId) });
+  void client.invalidateQueries({ queryKey: projectKeys.quoteOptionsAll(projectId) });
   void client.invalidateQueries({ queryKey: projectKeys.history(projectId) });
+  if (request.merge) {
+    // A merge ask asks a sent quote to change for the customer (§4.3): the quote and its page move.
+    void client.invalidateQueries({ queryKey: QUOTES_QUERY_ROOT });
+    void client.invalidateQueries({ queryKey: [...MERGE_ASKS_QUERY_ROOT, projectId] });
+  }
   for (const line of request.lines) {
     void client.invalidateQueries({ queryKey: designKeys.history(line.designId) });
   }
@@ -95,5 +104,24 @@ export function useEditProjectQuoteRequest(projectId: string) {
       if (isQuoteRequestConflict(error) || isQuoteRequestClosed(error)) return;
       refused(client, projectId, error);
     },
+  });
+}
+
+/**
+ * "Rút yêu cầu gộp" (flow audit §4.5): CLOSE or SEPARATE. Settled either way, the project's
+ * requests and options are read again: a refusal (already decided, the address taken) means the
+ * view is stale.
+ */
+export function useWithdrawMergeAsk(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ requestId, mode }: { requestId: string; mode: MergeWithdrawalMode }) =>
+      withdrawMergeAsk(requestId, mode),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: projectKeys.quoteRequests(projectId) }),
+        client.invalidateQueries({ queryKey: projectKeys.quoteOptionsAll(projectId) }),
+        client.invalidateQueries({ queryKey: [...MERGE_ASKS_QUERY_ROOT, projectId] }),
+      ]),
   });
 }

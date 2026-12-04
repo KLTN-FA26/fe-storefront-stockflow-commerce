@@ -10,7 +10,7 @@ import { PERM } from "@/lib/auth/permission-codes";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { QuoteDetailScreen } from "../components/quote-detail-screen";
-import { beSentQuote, beTwoLineQuote, quoteId } from "./fixtures";
+import { beAddressedQuote, beSentQuote, beTwoLineQuote, quoteId } from "./fixtures";
 
 const notFound = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -124,7 +124,8 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
       ],
     });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    expect(await screen.findByText("Ly cà phê Nhà Mình")).toBeInTheDocument();
+    // The line, and its plate fee named by the same design (K8).
+    expect(await screen.findAllByText("Ly cà phê Nhà Mình")).toHaveLength(2);
     expect(screen.getByText(/1\.000 cái\/thùng/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Xem ảnh thiết kế Ly cà phê Nhà Mình (mở tab mới)" }),
@@ -219,6 +220,70 @@ describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
     expect(screen.getAllByText(/Dữ liệu vừa thay đổi/)).toHaveLength(1);
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
     expect(post).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("QuoteDetailScreen — the answers always in reach (UX round 3, K7, K9)", () => {
+  it("keeps the total and both answers in one sticky bar, opening the same confirmation", async () => {
+    backend(beSentQuote);
+    const user = userEvent.setup();
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    const bar = await screen.findByRole("region", { name: "Trả lời báo giá" });
+    expect(bar).toHaveClass("sticky", "bottom-0");
+    expect(within(bar).getByText(/76\.140\.000/)).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Yêu cầu sửa" })).toBeEnabled();
+    await user.click(within(bar).getByRole("button", { name: "Chấp nhận báo giá" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(/Chấp nhận báo giá/);
+  });
+
+  it("has no answer bar once the quote cannot be answered", async () => {
+    backend({ ...beSentQuote, status: "EXPIRED" });
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    expect(await screen.findByText("Hết hiệu lực")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Trả lời báo giá" })).not.toBeInTheDocument();
+  });
+
+  it("leads a line and its plate fee with the product name, the SKU code below (K8)", async () => {
+    const [cup] = beSentQuote.lines;
+    backend({
+      ...beSentQuote,
+      lines: [{ ...cup, productName: "Ly giấy 12oz", variantName: "Xanh" }],
+    });
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    const lines = within(await screen.findByRole("region", { name: /Sản phẩm/ }));
+    expect(lines.getAllByText("Ly giấy 12oz (Xanh)")).toHaveLength(2);
+    expect(lines.getAllByText(/LY-GIAY-DEMO-12OZ-XANH/).length).toBeGreaterThan(0);
+  });
+
+  it("says plainly that a quote without a shipping fee charges none", async () => {
+    backend({ ...beAddressedQuote, fees: [] });
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    const address = await screen.findByRole("region", { name: "Địa chỉ giao hàng" });
+    expect(address).toHaveTextContent("Báo giá này không thu phí vận chuyển.");
+    expect(address).not.toHaveTextContent(/được tính cho địa chỉ này/);
+  });
+
+  it("does not count a carton surcharge as shipping (BE FeeKind: part of the goods' price)", async () => {
+    backend({
+      ...beAddressedQuote,
+      fees: [
+        {
+          id: "5a1e2200-0000-4000-8000-000000000009",
+          kind: "CARTON_SURCHARGE",
+          sku: "LY-GIAY-DEMO-12OZ-XANH",
+          amount: 150000,
+          taxClass: "STANDARD",
+          taxRate: 8.0,
+          tax: 12000,
+          cartonSurchargePerCarton: 3000,
+          cartons: 50,
+          reason: "Đơn nhỏ",
+        },
+      ],
+    });
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    const address = await screen.findByRole("region", { name: "Địa chỉ giao hàng" });
+    expect(address).toHaveTextContent("Báo giá này không thu phí vận chuyển.");
   });
 });
 
@@ -596,5 +661,60 @@ describe("QuoteDetailScreen — the PDF", () => {
         "Không tìm thấy báo giá, hoặc báo giá không thuộc tài khoản của bạn.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Sales withdrawal (flow audit 2026-12-03)", () => {
+  it("shows Sales' note and project, with no accept control while revising", async () => {
+    backend({
+      ...beSentQuote,
+      status: "CHANGES_REQUESTED",
+      revising: true,
+      revisionCause: "SALES_WITHDRAWN",
+      revisionNote: "Điều chỉnh lịch giao theo trao đổi.",
+    });
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    expect(await screen.findByText("Sale đang sửa báo giá")).toBeInTheDocument();
+    expect(screen.getByText("Điều chỉnh lịch giao theo trao đổi.")).toBeInTheDocument();
+    expect(screen.getByText("Dự án: Bộ ly quán Nhà Mình")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Chấp nhận báo giá" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bạn đã yêu cầu sửa/)).not.toBeInTheDocument();
+  });
+  it("maps QUOTE_BEING_REVISED to Vietnamese and refreshes after an acceptance race", async () => {
+    let withdrawn = false;
+    const get = backend(() =>
+      withdrawn
+        ? {
+            ...beSentQuote,
+            status: "CHANGES_REQUESTED",
+            revising: true,
+            revisionCause: "SALES_WITHDRAWN",
+            revisionNote: "Cập nhật phí vận chuyển.",
+          }
+        : beSentQuote,
+    );
+    vi.spyOn(api, "post").mockImplementation(async () => {
+      withdrawn = true;
+      throw new ApiError(409, "QUOTE_BEING_REVISED", "being revised");
+    });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <ToastProvider />
+        <QuoteDetailScreen quoteId={quoteId} />
+      </>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Chấp nhận báo giá" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Chấp nhận" }));
+    await screen.findByText("Sale đang sửa báo giá");
+    expect(screen.getByText("Cập nhật phí vận chuyển.")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("Sale đang sửa báo giá này, vui lòng chờ bản mới.").length,
+    ).toBeGreaterThan(0);
+    expect(get.mock.calls.filter(([url]) => url === "/quotes/" + quoteId).length).toBeGreaterThan(
+      1,
+    );
+    expect(screen.queryByRole("button", { name: "Chấp nhận báo giá" })).not.toBeInTheDocument();
   });
 });

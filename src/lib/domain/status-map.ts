@@ -1,3 +1,10 @@
+import { BACKEND_FINAL_LABELS as FINAL } from "@/constants/backend-final-round";
+import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
+import { QUOTE_REQUEST_LABELS } from "@/constants/quote-request";
+import { QUOTE_SUPPLEMENT_LABELS } from "@/constants/quote-supplement";
+
+import type { SemanticTone } from "./types";
+
 /**
  * One status map per domain (FRONTEND-AI-RULES §0.6, SF-UX-2): what a customer reads for a quote, a
  * contract, an order, an installment and a payment milestone, and the badge tone of each. The pages
@@ -10,8 +17,6 @@
  *
  * The generic English-keyed table still lives at `@/lib/status-map` (StatusDot).
  */
-
-import type { SemanticTone } from "./types";
 
 export { toneOf, STATUS_LABEL_VI, type SemanticTone } from "@/lib/status-map";
 export type { StatusDomain, Currency } from "./types";
@@ -42,6 +47,11 @@ export type QuoteStatusKey =
   | "CONVERTED"
   | "UNKNOWN";
 
+export const QUOTE_REVISING_STATUS = {
+  label: QUOTE_REQUEST_LABELS.revising,
+  tone: "info",
+} as const;
+
 export const QUOTE_STATUS: Readonly<Record<QuoteStatusKey, StatusMeta>> = {
   DRAFT: { label: "Nháp", tone: "neutral" },
   SENT: { label: "Chờ bạn phản hồi", tone: "warning" },
@@ -52,6 +62,25 @@ export const QUOTE_STATUS: Readonly<Record<QuoteStatusKey, StatusMeta>> = {
   CONVERTED: { label: "Đã tạo đơn", tone: "positive" },
   UNKNOWN: { label: "Đang cập nhật", tone: "neutral" },
 };
+
+/** A supplementary quote (QT-…-BSn) that was accepted: CONVERTED, but applied to its order rather than made one. */
+export const QUOTE_SUPPLEMENT_APPLIED_STATUS: StatusMeta = {
+  label: QUOTE_SUPPLEMENT_LABELS.appliedStatus,
+  tone: "positive",
+};
+
+/**
+ * A quote's label and tone wherever its status is shown (list, page, chat card, project dossier): the shared
+ * table, except a CONVERTED supplementary quote (`kind` SUPPLEMENT), which never "made an order".
+ */
+export function quoteStatusMetaOf(
+  status: string | null | undefined,
+  kind?: string | null,
+  fallback = "Báo giá",
+): StatusMeta {
+  if (kind === "SUPPLEMENT" && status === "CONVERTED") return QUOTE_SUPPLEMENT_APPLIED_STATUS;
+  return statusMetaOf(QUOTE_STATUS, status, fallback);
+}
 
 // ── Sales contract (kltn-docs 14 §5.2) ──
 
@@ -86,6 +115,7 @@ export const CONTRACT_STATUS: Readonly<Record<ContractStatusKey, StatusMeta>> = 
 
 export type OrderDisplayGroupKey =
   | "AWAITING_CONTRACT"
+  | "CONTRACT_UPDATING"
   | "AWAITING_PAYMENT"
   | "UNDER_REVIEW"
   | "CONFIRMED"
@@ -103,6 +133,7 @@ export type OrderDisplayGroupKey =
   | "UNKNOWN";
 
 export const ORDER_STATUS: Readonly<Record<OrderDisplayGroupKey, StatusMeta>> = {
+  CONTRACT_UPDATING: { label: FINAL.contractUpdating, tone: "info" },
   AWAITING_CONTRACT: { label: "Chờ ký hợp đồng", tone: "warning" },
   AWAITING_PAYMENT: { label: "Chờ thanh toán", tone: "warning" },
   UNDER_REVIEW: { label: "Đang xem xét", tone: "warning" },
@@ -211,3 +242,14 @@ export const INSTALLMENT_MILESTONE: Readonly<Record<InstallmentMilestoneKey, str
 export const milestoneLabelOf = (milestone: string | null | undefined): string =>
   (milestone ? (INSTALLMENT_MILESTONE as Record<string, string>)[milestone] : undefined) ??
   INSTALLMENT_MILESTONE.UNKNOWN;
+
+export const QUOTE_REQUEST_STATUS: Readonly<Record<string, StatusMeta>> = {
+  OPEN: { label: P.waitingQuote, tone: "info" },
+  CLOSED: { label: P.closedRequest, tone: "muted" },
+};
+export const MERGE_ASK_TONES: Readonly<Record<string, SemanticTone>> = {
+  PENDING: "info",
+  ABSORBED: "positive",
+  DECLINED: "warning",
+  WITHDRAWN: "muted",
+};

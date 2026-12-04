@@ -308,3 +308,17 @@ export function seedMockAddresses(customerId: string): MockAddress[] {
     },
   ];
 }
+
+// Quote requests read the very same book the customer's address routes mutate.
+let quoteAddressBook: MockAddressBook | undefined;
+export function bindQuoteAddressBook(book: MockAddressBook) {
+  quoteAddressBook = book;
+}
+export function quoteShippingAddresses(): MockAddress[] {
+  if (!quoteAddressBook)
+    return seedMockAddresses("c0ffee00-0000-4000-8000-000000000010").filter(
+      (a) => a.type === "SHIPPING",
+    );
+  const result = quoteAddressBook.list().data as { data: MockAddress[] };
+  return result.data.filter((a) => a.type === "SHIPPING");
+}

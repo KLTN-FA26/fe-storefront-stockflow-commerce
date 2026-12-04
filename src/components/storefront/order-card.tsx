@@ -3,7 +3,6 @@ import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import type { Currency } from "@/lib/domain/types";
 import { formatMoney } from "@/lib/format/money";
 
 interface OrderCardProps {
@@ -15,7 +14,8 @@ interface OrderCardProps {
   createdAt: string;
   /** Replaces the plain status badge, e.g. a feature badge with a localized label and tone. */
   statusBadge?: ReactNode;
-  currency?: Currency;
+  /** The record's ISO 4217 code (a BE order sends any string). */
+  currency?: string;
   /** What the order contains, e.g. the first line and "and N more". Defaults to the item count. */
   preview?: ReactNode;
   /** One line telling the customer what happens next. */

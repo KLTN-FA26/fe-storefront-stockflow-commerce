@@ -1,3 +1,4 @@
+import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 import { ApiError } from "@/lib/api/error";
 import { describeBeRefusal, hasErrorCode } from "@/lib/api/describe-error";
 import { QUOTE_CARTONS_FIXED_MESSAGE } from "@/lib/domain/quote-acceptance";
@@ -8,6 +9,7 @@ import { QUOTE_CARTONS_FIXED_MESSAGE } from "@/lib/domain/quote-acceptance";
  * own words: the ones whose text is not about the quote's content.
  */
 const QUOTE_MESSAGE_BY_CODE: Record<string, string> = {
+  QUOTE_BEING_REVISED: L.beingRevised,
   NOT_FOUND: "Không tìm thấy báo giá, hoặc báo giá không thuộc tài khoản của bạn.",
   CUSTOMER_NOT_FOUND: "Tài khoản chưa được liên kết với hồ sơ khách hàng.",
   OPTIMISTIC_LOCK: "Dữ liệu vừa thay đổi, đã tải lại. Hãy xem lại báo giá rồi thử lại.",
@@ -29,7 +31,13 @@ export const isApiError = (error: unknown): error is ApiError => error instanceo
  * shows nothing more for it (one message, not two).
  */
 export const isToastedQuoteError = (error: unknown): boolean =>
-  hasErrorCode(error, "INVALID_QUOTE_TRANSITION") || hasErrorCode(error, "OPTIMISTIC_LOCK");
+  hasErrorCode(error, "QUOTE_BEING_REVISED") ||
+  hasErrorCode(error, "INVALID_QUOTE_TRANSITION") ||
+  hasErrorCode(error, "OPTIMISTIC_LOCK");
+
+/** What a form shows inline of a refusal: nothing for one already said in a toast. */
+export const inlineQuoteError = (error: unknown): string | undefined =>
+  error && !isToastedQuoteError(error) ? describeQuoteError(error) : undefined;
 
 /** The quote is missing or someone else's: the BE answers 404 NOT_FOUND for both. */
 export const isQuoteNotFound = (error: unknown): error is ApiError =>

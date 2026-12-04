@@ -5,6 +5,8 @@ export interface BreakdownFee {
   id: string;
   label: string;
   amount: number | null | undefined;
+  /** How the fee was made, under its name: a carton surcharge's "đơn giá/thùng × số thùng · lý do". */
+  detail?: string | null | undefined;
 }
 
 interface QuoteMoneyBreakdownProps {
@@ -39,7 +41,12 @@ export function QuoteMoneyBreakdown({
       </div>
       {fees.map((fee) => (
         <div key={fee.id} className="flex justify-between gap-4">
-          <dt className="text-ink-secondary">{fee.label}</dt>
+          <dt className="text-ink-secondary min-w-0">
+            {fee.label}
+            {fee.detail ? (
+              <span className="text-ink-tertiary block text-xs tabular-nums">{fee.detail}</span>
+            ) : null}
+          </dt>
           <dd className="text-ink-primary tabular-nums">{shown(fee.amount)}</dd>
         </div>
       ))}

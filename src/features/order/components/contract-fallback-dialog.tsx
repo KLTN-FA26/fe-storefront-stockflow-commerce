@@ -23,8 +23,8 @@ import {
   uploadContractSignature,
 } from "../contract-signing-api";
 import { signingKeys, useContractAction } from "../contract-signing-queries";
-import { describeSigningError } from "../contract-signing-rules";
 import { ContractSignerFields } from "./contract-signer-fields";
+import { ContractSigningError } from "./contract-signing-error";
 
 export function ContractFallbackDialog({
   mode,
@@ -107,11 +107,7 @@ function ChangeForm({ contract, onClose, onUnavailable }: Props) {
           {form.formState.errors.reason.message}
         </p>
       )}
-      {mutation.error && (
-        <p role="alert" className="text-danger-ink text-sm">
-          {describeSigningError(mutation.error)}
-        </p>
-      )}
+      {mutation.error && <ContractSigningError error={mutation.error} orderId={contract.orderId} />}
       <Button type="submit" className="min-h-11 w-full" disabled={mutation.isPending}>
         {mutation.isPending ? "Đang gửi..." : "Xác nhận gửi yêu cầu"}
       </Button>
@@ -171,11 +167,7 @@ function UploadForm({ contract, onClose, onUnavailable }: Props) {
           </p>
         )}
       </fieldset>
-      {mutation.error && (
-        <p role="alert" className="text-danger-ink text-sm">
-          {describeSigningError(mutation.error)}
-        </p>
-      )}
+      {mutation.error && <ContractSigningError error={mutation.error} orderId={contract.orderId} />}
       <Button type="submit" className="min-h-11 w-full" disabled={mutation.isPending}>
         {mutation.isPending ? "Đang kiểm tra file..." : "Tải lên và xác nhận ký"}
       </Button>

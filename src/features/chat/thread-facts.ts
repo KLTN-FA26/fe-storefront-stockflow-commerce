@@ -89,6 +89,11 @@ export function sampleCardTitle(payload: SampleCardPayload): { title: string; na
   const name = payload.designName?.trim() || payload.productName?.trim();
   const round = payload.roundNo ? ` · lần ${payload.roundNo}` : "";
   if (name) return { title: `${name}${round}`, named: true };
+  // D137: a SKU object names its goods; `nameOf` reads the name before the code, so a card whose SKUs
+  // carry names is titled in words, not set as codes.
   const skus = [...new Set(payload.skus.map(nameOf).filter((sku): sku is string => sku !== null))];
-  return { title: `${skus.length > 0 ? skus.join(", ") : "Mẫu in"}${round}`, named: false };
+  return {
+    title: `${skus.length > 0 ? skus.join(", ") : "Mẫu in"}${round}`,
+    named: payload.skus.some((sku) => Boolean(sku.name?.trim())),
+  };
 }

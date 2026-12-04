@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { createMockChatStore } from "./chat";
 import { MOCK_CHAT_IDS, MOCK_FOREIGN_CONTEXT_ID, MOCK_QUOTE_LINE_ID } from "./chat-seed";
-import { createMockChatStore, type MockChatDeps } from "./chat";
 import { MOCK_QUOTE_IDS } from "./wf02";
 
+import type { MockChatDeps } from "./chat";
 import type { MockResult } from "./orders";
 
 const CUSTOMER = "c0ffee00-0000-4000-8000-000000000010";
@@ -74,9 +75,11 @@ describe("C1 open (16 BR-02, reuse)", () => {
     const again = chat.open({ contextKind: "ORDER", contextId: OWN_ORDER, text: "Hỏi thêm" });
     expect(again.status).toBe(201);
     expect(data<Row>(again).id).toBe(first.id);
-    expect(first.contexts).toEqual([expect.objectContaining({ kind: "ORDER", refId: OWN_ORDER })]);
+    expect(first.contexts).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: "ORDER", refId: OWN_ORDER })]),
+    );
     const other = data<Row>(chat.open({ contextKind: "QUOTE", contextId: MOCK_QUOTE_IDS.sent }));
-    expect(other.id).not.toBe(first.id);
+    expect(other.id).toBe(first.id);
   });
 
   it("another customer's conversation answers 404", () => {
@@ -94,12 +97,34 @@ describe("C4 messages (BR-07, seq paging)", () => {
     expect(page.items.some((m) => m.kind === "INTERNAL_NOTE" || m.visibility === "STAFF")).toBe(
       false,
     );
+    // UX round 3 K16: one contract per thread; the signed order's transfer card has a thread of its own.
     expect(page.items.map((m) => m.card?.kind).filter(Boolean)).toEqual([
-      "PAYMENT_INFO",
       "CONTRACT",
       "QUOTE",
       "QUOTE_REQUEST",
     ]);
+  });
+
+  it("keeps one contract per thread: the transfer card is the signed order's own thread (K16)", () => {
+    const { chat } = store();
+    const cards = (id: string) =>
+      data<Page>(chat.messages(id, { limit: 100 })).items.flatMap((m) => (m.card ? [m.card] : []));
+    const contracts = cards(MOCK_CHAT_IDS.quoteThread).filter((c) => c.kind === "CONTRACT");
+    expect(contracts).toHaveLength(1);
+    const payment = cards(MOCK_CHAT_IDS.paymentThread);
+    expect(payment.map((c) => c.kind)).toEqual(["PAYMENT_INFO"]);
+    expect(payment[0]?.payload.contractNumber).not.toBe(contracts[0]?.payload.number);
+    const row = data<Row>(chat.get(MOCK_CHAT_IDS.paymentThread));
+    expect(row.contexts.map((c) => c.refId)).toContain(payment[0]?.payload.orderId);
+  });
+
+  it("never has the Sale online outside business hours (K11)", () => {
+    const { chat, advance } = store();
+    const online = () => data<Row & { agentOnline: boolean }>(chat.get(MOCK_CHAT_IDS.quoteThread));
+    // 03:00Z is 10:00 in Vietnam on a Wednesday: on shift.
+    expect(online().agentOnline).toBe(true);
+    advance(12 * 3_600_000); // 22:00 in Vietnam
+    expect(online()).toMatchObject({ agentOnline: false, withinBusinessHours: false });
   });
 
   it("pages back with before and catches up with since", () => {
@@ -139,11 +164,11 @@ describe("unread, read, ended, reopen", () => {
   it("counts unread per customer and clears them on read", () => {
     const { chat } = store();
     expect(data<{ conversations: number; messages: number }>(chat.unread())).toEqual({
-      conversations: 2,
-      messages: 4,
+      conversations: 3,
+      messages: 6,
     });
     chat.read(MOCK_CHAT_IDS.quoteThread, {});
-    expect(data<{ messages: number }>(chat.unread()).messages).toBe(1);
+    expect(data<{ messages: number }>(chat.unread()).messages).toBe(3);
   });
 
   it("a closed conversation refuses messages and C9 continues it in a new one", () => {

@@ -16,16 +16,17 @@ import {
 import { ApiError } from "@/lib/api/error";
 import type { Contract } from "../contract-schemas";
 import { requestContractOtp, signContract, isSigningUnavailable } from "../contract-signing-api";
+import { isOtpLocked } from "../contract-signing-rules";
 import {
   ELECTRONIC_CONSENT,
   signingInputSchema,
   signingConsentSchema,
   type SigningInput,
 } from "../contract-signing-schemas";
-import { describeSigningError } from "../contract-signing-rules";
 import { useContractAction } from "../contract-signing-queries";
 import { ContractDownloadButton } from "./contract-download-button";
 import { ContractSignerFields } from "./contract-signer-fields";
+import { ContractSigningError } from "./contract-signing-error";
 import { ContractOtpStep } from "./contract-otp-step";
 
 export function ContractSigningDialog({
@@ -95,6 +96,8 @@ export function ContractSigningDialog({
     }),
   );
   const error = otp.error ?? sign.error;
+  // 429 CONTRACT_OTP_LOCKED: no code is issued until Sales extend the deadline, so none is asked for.
+  const locked = isOtpLocked(otp.error) || isOtpLocked(sign.error);
   return (
     <Dialog
       open
@@ -160,7 +163,12 @@ export function ContractSigningDialog({
                       Vui lòng xác nhận đã đọc và đồng ý ký điện tử.
                     </p>
                   )}
-                  <Button type="button" className="min-h-11 w-full" onClick={sendOtp}>
+                  <Button
+                    type="button"
+                    className="min-h-11 w-full"
+                    disabled={locked}
+                    onClick={sendOtp}
+                  >
                     {pending ? "Đang gửi mã..." : "Gửi mã xác thực"}
                   </Button>
                 </>
@@ -173,6 +181,7 @@ export function ContractSigningDialog({
                     form={form}
                     attemptsLeft={attemptsLeft}
                     pending={pending}
+                    locked={locked}
                     expiredByServer={
                       sign.error instanceof ApiError && sign.error.code === "CONTRACT_OTP_EXPIRED"
                     }
@@ -181,11 +190,7 @@ export function ContractSigningDialog({
                 )
               )}
             </fieldset>
-            {error && (
-              <p role="alert" className="text-danger-ink text-sm">
-                {describeSigningError(error)}
-              </p>
-            )}
+            {error && <ContractSigningError error={error} orderId={contract.orderId} />}
           </form>
         )}
       </DialogContent>

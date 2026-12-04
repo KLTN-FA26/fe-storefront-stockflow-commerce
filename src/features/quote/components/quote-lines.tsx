@@ -1,11 +1,14 @@
 import { LineGoods } from "@/components/storefront/line-goods";
-import { quoteFeeLabel } from "@/lib/domain/quote-fees";
+import { goodsName } from "@/lib/domain/goods-name";
+import { cartonSurchargeLineText } from "@/lib/domain/quote-fees";
 import { isUnsellable, UNSELLABLE_LINE_TAG } from "@/lib/domain/quote-purchasability";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 
 import { shownLine } from "../selectors";
-import type { Quote, QuoteFee, QuoteLine } from "../types";
+import type { Quote, QuoteLine } from "../types";
+import { QuoteFees } from "./quote-fee-list";
+import { QuoteShippingFeeCard } from "./quote-shipping-fee-card";
 import { QuoteTierList, ratePercent } from "./quote-tiers";
 
 export const QUOTE_CARD =
@@ -41,12 +44,13 @@ function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: b
   const shown = shownLine(line);
   const cartonPrice =
     shown.unitPrice != null && line.unitsPerCarton ? shown.unitPrice * line.unitsPerCarton : null;
+  const surcharge = cartonSurchargeLineText(line, formatMoney);
   return (
     <li className="space-y-3 py-3">
       <LineGoods
         prefix={`Dòng ${line.lineNo} · `}
         sku={line.sku}
-        designName={line.designName}
+        designName={goodsName(line)}
         previewUrl={line.previewUrl}
         unitsPerCarton={line.unitsPerCarton}
       />
@@ -70,41 +74,15 @@ function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: b
           {money(shown.tax)}
         </Fact>
       </dl>
+      {surcharge ? <p className="text-ink-secondary text-sm tabular-nums">{surcharge}</p> : null}
       {line.tiers.length > 1 ? <QuoteTierList tiers={line.tiers} applied={shown.tier} /> : null}
     </li>
   );
 }
 
-/** Fee lines: plate fee of a SKU produced for the first time, shipping (14 BR-17, BR-20). */
-export function QuoteFees({ fees }: { fees: readonly QuoteFee[] }) {
-  if (fees.length === 0) return null;
-  return (
-    <div className="border-border-default border-t pt-3">
-      <h3 className="text-ink-primary text-sm font-semibold">Phí</h3>
-      <ul className="divide-border-default divide-y">
-        {fees.map((fee) => (
-          <li key={fee.id} className="flex items-start justify-between gap-4 py-2 text-sm">
-            <div className="min-w-0">
-              <p className="text-ink-primary">{quoteFeeLabel(fee.kind)}</p>
-              {fee.sku ? <p className="text-ink-tertiary font-mono text-xs">{fee.sku}</p> : null}
-            </div>
-            <div className="text-right tabular-nums">
-              <p className="text-ink-primary font-medium">{money(fee.amount)}</p>
-              {fee.tax != null ? (
-                <p className="text-ink-tertiary text-xs">
-                  VAT {ratePercent(fee.taxRate)}: {money(fee.tax)}
-                </p>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /**
- * The quote's lines and fees, read only: accepted figures once accepted, proposed before.
+ * The quote's lines and fees, read only, then how its shipping fee was computed (pricing plan 2026-12-03
+ * §2) as a card of its own: accepted figures once accepted, proposed before.
  * `markUnsellable` tags a line that can no longer be bought — only while the quote is still
  * open, since an accepted or converted quote's lines are past that question.
  */
@@ -112,26 +90,29 @@ export function QuoteLinesCard({
   quote,
   markUnsellable = false,
 }: {
-  quote: Pick<Quote, "lines" | "fees">;
+  quote: Pick<Quote, "lines" | "fees" | "shippingFeeDetail">;
   markUnsellable?: boolean;
 }) {
   return (
-    <section className={QUOTE_CARD} aria-labelledby="quote-lines-heading">
-      <h2
-        id="quote-lines-heading"
-        className="font-display text-ink-primary text-base font-semibold"
-      >
-        Sản phẩm{" "}
-        <span className="text-ink-secondary text-sm font-normal tabular-nums">
-          ({quote.lines.length} dòng)
-        </span>
-      </h2>
-      <ul className="divide-border-default divide-y">
-        {quote.lines.map((line) => (
-          <LineItem key={line.id} line={line} markUnsellable={markUnsellable} />
-        ))}
-      </ul>
-      <QuoteFees fees={quote.fees} />
-    </section>
+    <>
+      <section className={QUOTE_CARD} aria-labelledby="quote-lines-heading">
+        <h2
+          id="quote-lines-heading"
+          className="font-display text-ink-primary text-base font-semibold"
+        >
+          Sản phẩm{" "}
+          <span className="text-ink-secondary text-sm font-normal tabular-nums">
+            ({quote.lines.length} dòng)
+          </span>
+        </h2>
+        <ul className="divide-border-default divide-y">
+          {quote.lines.map((line) => (
+            <LineItem key={line.id} line={line} markUnsellable={markUnsellable} />
+          ))}
+        </ul>
+        <QuoteFees fees={quote.fees} lines={quote.lines} />
+      </section>
+      <QuoteShippingFeeCard quote={quote} className={QUOTE_CARD} />
+    </>
   );
 }

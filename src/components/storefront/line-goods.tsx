@@ -5,8 +5,12 @@ import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format/number";
 import { isRemoteImage } from "@/lib/remote-image";
 
+/** What a line with neither a name nor a SKU code reads as. */
+const NO_SKU = "—";
+
 interface LineGoodsProps {
-  sku: string;
+  /** The SKU code; absent or null on a card that does not carry one (the name still shows). */
+  sku?: string | null | undefined;
   /** The design printed on the goods (BE R5-3 `designName`); absent on an older BE. */
   designName?: string | null | undefined;
   /** A short-lived signed URL of the design's preview image; absent or null when there is none. */
@@ -32,6 +36,7 @@ export function LineGoods({
   className,
 }: LineGoodsProps) {
   const name = designName?.trim();
+  const code = sku?.trim() || null;
   return (
     <div className={cn("flex min-w-0 items-start gap-3", className)}>
       {previewUrl ? (
@@ -39,7 +44,7 @@ export function LineGoods({
           href={previewUrl}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Xem ảnh thiết kế ${name ?? sku} (mở tab mới)`}
+          aria-label={`Xem ảnh thiết kế ${name ?? code ?? ""} (mở tab mới)`}
           className="border-border-default bg-bg-subtle focus-visible:ring-accent relative block size-12 shrink-0 overflow-hidden rounded-[var(--r-md)] border focus-visible:ring-2 focus-visible:outline-none"
         >
           <Image
@@ -65,13 +70,13 @@ export function LineGoods({
           {name ? (
             <span className="font-semibold break-words">{name}</span>
           ) : (
-            <span className="font-mono font-semibold break-all">{sku}</span>
+            <span className="font-mono font-semibold break-all">{code ?? NO_SKU}</span>
           )}
         </p>
-        {name || unitsPerCarton ? (
+        {(name && code) || unitsPerCarton ? (
           <p className="text-ink-secondary text-xs tabular-nums">
-            {name ? <span className="font-mono break-all">{sku}</span> : null}
-            {name && unitsPerCarton ? " · " : null}
+            {name && code ? <span className="font-mono break-all">{code}</span> : null}
+            {name && code && unitsPerCarton ? " · " : null}
             {unitsPerCarton ? `${formatNumber(unitsPerCarton)} cái/thùng` : null}
           </p>
         ) : null}

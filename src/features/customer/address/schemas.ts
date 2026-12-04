@@ -1,10 +1,14 @@
 import { z } from "zod";
 
-import { beId, requiredString, vietnamPhone } from "@/lib/validation/primitives";
+import { addressTypeSchema } from "@/lib/domain/customer-address";
+import { requiredString, vietnamPhone } from "@/lib/validation/primitives";
 
 // Mirrors BE customer.internal.domain.AddressType. Default address is tracked per type.
-export const ADDRESS_TYPES = ["SHIPPING", "BILLING"] as const;
-export const addressTypeSchema = z.enum(ADDRESS_TYPES);
+export {
+  ADDRESS_TYPES,
+  addressTypeSchema,
+  customerAddressDtoSchema,
+} from "@/lib/domain/customer-address";
 
 // ── Address suggestions & coordinates — kltn-docs 18 BR-13 (decided 2026-12-01) ──
 // BR-13: suggestions from 3 typed characters, asked once typing pauses, at most 5 (BE caps it too).
@@ -60,30 +64,6 @@ export const addressPlaceDtoSchema = z.object({
   lng: z.number(),
   provinceName: z.string().nullable().optional(),
   wardName: z.string().nullable().optional(),
-});
-
-// ── DTO — mirrors BE CustomerAddressResponse (NON_NULL: optional fields may be absent) ──
-export const customerAddressDtoSchema = z.object({
-  addressId: beId(),
-  // Kept as string like customerProfileSchema.customerId (dev mock uses non-UUID ids).
-  customerId: z.string().min(1),
-  type: addressTypeSchema,
-  recipientName: z.string().min(1),
-  phone: z.string().min(1),
-  line1: z.string().min(1),
-  line2: z.string().nullable().optional(),
-  wardCode: z.string().min(1),
-  wardName: z.string().min(1),
-  provinceCode: z.string().min(1),
-  provinceName: z.string().min(1),
-  countryCode: z.string().min(1),
-  postalCode: z.string().nullable().optional(),
-  defaultAddress: z.boolean(),
-  version: z.number().int().nonnegative(),
-  // BR-13: null (or absent under NON_NULL, and from an older BE) when the address is not on the map.
-  latitude: z.number().nullable().optional(),
-  longitude: z.number().nullable().optional(),
-  geoSource: z.string().nullable().optional(),
 });
 
 // ── Request — mirrors BE SaveAddressRequest bean validation ──

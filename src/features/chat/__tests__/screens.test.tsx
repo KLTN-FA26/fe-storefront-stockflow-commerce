@@ -114,12 +114,17 @@ describe("TC-F13-03: an internal note in the data is never rendered", () => {
 });
 
 describe("the thread header's Sale line (audit item 12)", () => {
-  const open = async (agentOnline: boolean) => {
+  const open = async (agentOnline: boolean, withinBusinessHours?: boolean) => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => {
       if (url === "/identity/me/permissions") return { data: PERMISSIONS };
       if (url.endsWith("/messages")) return { data: { items: [], lastSeq: 0 } };
       return {
-        data: conversationJson({ agentOnline, expectedResponseAt: "2099-11-20T09:00:00Z" }),
+        data: conversationJson({
+          agentOnline,
+          ...(withinBusinessHours === undefined
+            ? { expectedResponseAt: "2099-11-20T09:00:00Z" }
+            : { withinBusinessHours }),
+        }),
       };
     });
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
@@ -136,5 +141,11 @@ describe("the thread header's Sale line (audit item 12)", () => {
   it("says Đang trực tuyến only when the BE says the Sale is online", async () => {
     await open(true);
     expect(screen.getByText(/Đang trực tuyến/)).toBeInTheDocument();
+  });
+
+  it("never says Đang trực tuyến beside the out-of-hours note, which shows once (K11)", async () => {
+    await open(true, false);
+    expect(screen.queryByText(/Đang trực tuyến/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Ngoài giờ làm việc/)).toHaveLength(1);
   });
 });

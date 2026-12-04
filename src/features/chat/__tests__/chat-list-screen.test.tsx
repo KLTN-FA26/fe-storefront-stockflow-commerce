@@ -5,7 +5,14 @@ import { api } from "@/lib/api/client";
 import { renderWithProviders } from "@/test/render";
 
 import { ChatListScreen } from "../components/chat-list-screen";
+
 import { conversationJson } from "./fixtures";
+
+const route = vi.hoisted(() => ({ pathname: "/chat" }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  usePathname: () => route.pathname,
+}));
 
 const PERMISSIONS = {
   roles: ["CUSTOMER"],
@@ -22,19 +29,20 @@ const EMPTY_PAGE = {
   hasPrevious: false,
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  route.pathname = "/chat";
+});
 
 describe("ChatListScreen with no conversation yet (a phone shows only this list)", () => {
-  it("offers 'Nhắn cho Sale' in words, in the empty state and at the head of the list: a NEW conversation (D2)", async () => {
+  it("has no extra-conversation action", async () => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
       data: url === "/identity/me/permissions" ? PERMISSIONS : EMPTY_PAGE,
     }));
     renderWithProviders(<ChatListScreen />);
 
-    expect(await screen.findByText("Bạn chưa có cuộc trò chuyện nào")).toBeInTheDocument();
-    const links = screen.getAllByRole("link", { name: "Nhắn cho Sale" });
-    expect(links).toHaveLength(2);
-    for (const link of links) expect(link).toHaveAttribute("href", "/chat/new?fresh=1");
+    expect(await screen.findByText("Chưa có cuộc trao đổi")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Nhắn cho Sale" })).not.toBeInTheDocument();
   });
 
   it("lets a long conversation title run to two lines instead of cutting it at one (S04-5)", async () => {
@@ -55,5 +63,34 @@ describe("ChatListScreen with no conversation yet (a phone shows only this list)
     const heading = await screen.findByRole("heading", { name: title });
     expect(heading).toHaveClass("line-clamp-2");
     expect(heading).not.toHaveClass("truncate");
+  });
+});
+
+describe("the business-hours note shows once (UX round 3 K11)", () => {
+  const outOfHours = () =>
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
+      data:
+        url === "/identity/me/permissions"
+          ? PERMISSIONS
+          : {
+              ...EMPTY_PAGE,
+              items: [conversationJson({ withinBusinessHours: false })],
+              totalElements: 1,
+              totalPages: 1,
+            },
+    }));
+
+  it("on the inbox while no conversation is open", async () => {
+    outOfHours();
+    renderWithProviders(<ChatListScreen />);
+    expect(await screen.findByText(/Ngoài giờ làm việc/)).toBeInTheDocument();
+  });
+
+  it("not in the list column while a conversation's own header says it", async () => {
+    route.pathname = "/chat/c4a70000-0000-4000-8000-000000000001";
+    outOfHours();
+    renderWithProviders(<ChatListScreen />);
+    await screen.findAllByRole("heading", { level: 2 });
+    expect(screen.queryByText(/Ngoài giờ làm việc/)).not.toBeInTheDocument();
   });
 });

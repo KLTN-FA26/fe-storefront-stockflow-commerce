@@ -55,6 +55,8 @@ import {
   type DesignFailure,
   type RoundItem,
 } from "./design-store-rounds-input";
+import { createQuoteOps } from "./design-store-quotes";
+import { prefixQuoteRefusal } from "./design-quote-options";
 import { planOf } from "./design-store-artifacts";
 import { recheck } from "./design-store-submission";
 
@@ -66,6 +68,9 @@ const refusedDesigns = (
   designIds: readonly string[],
   extra: Record<string, unknown> = {},
 ) => fail(status, errorCode, message, { details: { designIds: [...designIds], ...extra } });
+
+// BE DesignProjectRules.MIN_BATCH: since 2026-12-01 even one design goes through its project.
+const MIN_REVIEW_DESIGNS = 1;
 
 const idsOf = (items: readonly { designId: string }[]) => items.map((item) => item.designId);
 
@@ -312,7 +317,7 @@ export function createRoundOps(ctx: StoreContext) {
       const items = Array.isArray(designs) ? designs.map(asRecord) : [];
       const ids = items.map((item) => item.id);
       if (
-        items.length < MIN_SET_SIZE ||
+        items.length < MIN_REVIEW_DESIGNS ||
         items.length > PROJECT_DESIGN_LIMIT ||
         ids.some((id) => typeof id !== "string" || !id.trim()) ||
         new Set(ids).size !== ids.length ||
@@ -320,7 +325,7 @@ export function createRoundOps(ctx: StoreContext) {
       ) {
         return invalid(
           "designs",
-          `${MIN_SET_SIZE} to ${PROJECT_DESIGN_LIMIT} designs, each once, with a version`,
+          `${MIN_REVIEW_DESIGNS} to ${PROJECT_DESIGN_LIMIT} designs, each once, with a version`,
         );
       }
       if (project.status !== "ACTIVE") return projectArchived();
@@ -402,6 +407,23 @@ export function createRoundOps(ctx: StoreContext) {
             },
           },
         );
+      }
+
+      const quoteRequest = asRecord(body).quoteRequest;
+      if (quoteRequest != null) {
+        const quote = asRecord(quoteRequest);
+        const lines = Array.isArray(quote.lines) ? quote.lines.map(asRecord) : [];
+        const outside = lines.findIndex((line) => !ids.includes(line.designId));
+        if (outside >= 0)
+          return prefixQuoteRefusal(
+            invalid("lines[" + outside + "].designId", "Chỉ chọn bản trong lượt gửi duyệt."),
+          );
+        const asked = await createQuoteOps(ctx).addLines(
+          projectId,
+          quoteRequest,
+          members.map((row) => row.id),
+        );
+        if (asRecord(asked.data).success !== true) return prefixQuoteRefusal(asked);
       }
 
       // Every design at the same instant: PENDING_REVIEW, SUBMITTED_FOR_REVIEW noting the round.

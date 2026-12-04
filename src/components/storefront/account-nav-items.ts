@@ -1,5 +1,6 @@
 import {
   FileText,
+  Images,
   Landmark,
   Lock,
   MapPin,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
+import { PRINT_SAMPLE_LABELS } from "@/constants/print-samples";
 
 export interface AccountNavItem {
   href: string;
@@ -19,6 +21,8 @@ export interface AccountNavItem {
   icon: LucideIcon;
   /** Only highlight on the exact path (the account home would otherwise match every child route). */
   exact?: boolean;
+  /** A count the item carries: the print sample rounds waiting for the customer's answer. */
+  badge?: "printSamples";
 }
 
 // Plain module (not "use client") so Server Components can read the list too.
@@ -35,6 +39,13 @@ export const accountNavItems: readonly AccountNavItem[] = [
     label: "Báo giá",
     description: "Báo giá Sale gửi cho bạn",
     icon: FileText,
+  },
+  {
+    href: STORE_ROUTES.printSamples.list,
+    label: PRINT_SAMPLE_LABELS.navLabel,
+    description: PRINT_SAMPLE_LABELS.navDescription,
+    icon: Images,
+    badge: "printSamples",
   },
   {
     href: STORE_ROUTES.account.orders.list,

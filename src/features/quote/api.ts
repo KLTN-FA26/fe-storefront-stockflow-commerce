@@ -5,6 +5,7 @@ import {
   quoteChangeRequestInputSchema,
   quoteDtoSchema,
   quotePageDtoSchema,
+  quoteProjectPageSchema,
 } from "./schemas";
 import type {
   MyQuotesParams,
@@ -29,6 +30,7 @@ export async function getMyQuotes(
       page: Math.max(params.page, 1) - 1,
       size: params.size,
       ...(params.status ? { status: params.status } : {}),
+      ...(params.projectId ? { projectId: params.projectId } : {}),
     },
     ...(signal ? { signal } : {}),
   });
@@ -74,4 +76,18 @@ export async function requestQuoteChanges(input: QuoteChangeRequestInput): Promi
     feedback,
   });
   return quoteDtoSchema.parse(data);
+}
+
+/** All of the customer's project names for the quote filter, including archived projects. */
+export async function getQuoteProjects(signal?: AbortSignal) {
+  const items: Array<{ id: string; name: string }> = [];
+  for (let page = 0; ; page += 1) {
+    const { data } = await api.get<unknown>("/design-projects", {
+      params: { page, size: 100 },
+      ...(signal ? { signal } : {}),
+    });
+    const result = quoteProjectPageSchema.parse(data);
+    items.push(...result.items);
+    if (!result.hasNext) return items;
+  }
 }

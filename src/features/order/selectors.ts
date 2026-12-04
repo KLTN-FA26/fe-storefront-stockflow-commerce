@@ -1,3 +1,4 @@
+import { goodsName } from "@/lib/domain/goods-name";
 import { formatNumber } from "@/lib/format";
 import { isPayable, type Installment, type OrderInstallments } from "@/lib/installments";
 
@@ -5,7 +6,8 @@ import type { Order, OrderCard, OrderTimelineEntry } from "./types";
 
 /**
  * What a list row says the order holds: "<first item>" or "<first item> và N sản phẩm khác"
- * (BE `firstItemName`, UI/UX 27/11 sf-06); the line count alone while the BE does not send it.
+ * (BE `firstItemName`, already named as the customer knows it: design, else "product (variant)", else
+ * the SKU code; UI/UX 27/11 sf-06); the line count alone when the BE sends none.
  * A "mặt hàng"/"sản phẩm" is an order line (one SKU), as on the detail.
  */
 export function orderItemsSummary(order: Pick<OrderCard, "firstItemName" | "lineCount">): string {
@@ -14,6 +16,9 @@ export function orderItemsSummary(order: Pick<OrderCard, "firstItemName" | "line
   const others = order.lineCount - 1;
   return others > 0 ? `${first} và ${formatNumber(others)} sản phẩm khác` : first;
 }
+
+/** The name a line leads with (UX round 3, K8): shared with quotes, `lib/domain/goods-name`. */
+export const orderLineName = goodsName;
 
 /**
  * The timeline as the customer reads it: one step per status group. The BE history has a row per

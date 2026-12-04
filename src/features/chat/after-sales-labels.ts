@@ -1,3 +1,4 @@
+import { BACKEND_FINAL_LABELS as FINAL } from "@/constants/backend-final-round";
 /**
  * The customer's words for the four after-sales cards (CHAT-HOP-DONG D11). The cancellation request reads as the
  * order page reads it (`features/order` CANCELLATION_REQUEST_META, copied: features do not import each other); the
@@ -66,6 +67,15 @@ export const DELIVERY_FAILURE_HELP: Record<string, string> = {
   REDELIVERED: "Phần hàng giao không thành công đã được giao lại.",
   CANCELLED: "Phần hàng chưa giao đã được huỷ theo thoả thuận với Sale.",
 };
+
+export const deliveryFailureHelp = (payload: {
+  status: string;
+  awaitingReceipt?: boolean | null | undefined;
+}) =>
+  payload.status === "OPEN" && payload.awaitingReceipt
+    ? FINAL.awaitingReceipt
+    : DELIVERY_FAILURE_HELP[payload.status];
+export const deliveryFailureDueText = FINAL.replyBefore;
 
 export function redeliveryText(
   mode: string | null | undefined,

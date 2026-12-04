@@ -18,7 +18,7 @@ interface CsatCardProps {
 /** CSAT_SURVEY (plan B.7.6): RATE while the card offers it. */
 export function CsatCard({ conversationId, messageId, card, payload, canAct }: CsatCardProps) {
   const action = useCardActionState(conversationId, messageId);
-  const canRate = canAct && card.customerActions.includes("RATE");
+  const canRate = canAct && card.state !== "CLOSED" && card.customerActions.includes("RATE");
   return (
     <CardFrame
       eyebrow="Khảo sát"

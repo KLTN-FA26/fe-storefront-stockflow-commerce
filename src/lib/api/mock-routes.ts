@@ -20,8 +20,10 @@ import {
 } from "./mock-fixtures/customer-addresses";
 import { createMockOrderBook, seedMockOrders, type MockOrderDeps } from "./mock-fixtures/orders";
 import { registerMyPermissionsMockRoute } from "./mock-my-permissions";
+import { registerCreditRequestMockRoutes } from "./mock-credit-requests";
 import { registerNotificationMockRoutes } from "./mock-notifications";
 import { registerOrderMockRoutes } from "./mock-orders";
+import { registerPrintSampleMockRoutes } from "./mock-print-samples";
 import { registerChatMockRoutes } from "./mock-chat";
 import { registerContractMockRoutes } from "./mock-contracts";
 import { registerQuoteMockRoutes } from "./mock-quotes";
@@ -213,12 +215,16 @@ export function registerAllMockRoutes(): void {
     createMockOrderBook(MOCK_CUSTOMER_ID, seedMockOrders(MOCK_CUSTOMER_ID), deps),
   );
   registerMyPermissionsMockRoute();
+  // The customer's credit requests (BE PR #490): the account page's credit card and /credit-requests/{id}.
+  registerCreditRequestMockRoutes(MOCK_CUSTOMER_ID);
 
   // WF-02 (kltn-docs 14, 16): the customer's quotes, the contract of an order, and the chat with
   // its document cards. The chat listens to the other two (mock-fixtures/wf02.ts).
   registerQuoteMockRoutes();
   registerContractMockRoutes();
   registerChatMockRoutes();
+  // The print samples the customer approves per SKU (D137): /my-designs/print-samples.
+  registerPrintSampleMockRoutes();
   // The customer's Sales, the change requests and the public lead form (KE-HOACH sales owner §10.3, §10.5).
   registerSalesOwnerMockRoutes();
 

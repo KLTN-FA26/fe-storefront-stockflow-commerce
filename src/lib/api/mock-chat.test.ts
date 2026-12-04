@@ -33,7 +33,6 @@ describe("chat mock routes through the API client", () => {
     expect(detail.contexts.length).toBeGreaterThan(0);
     const page = await getMessages(MOCK_CHAT_IDS.quoteThread, { limit: 100 });
     expect(page.items.map((m) => m.card?.view.type).filter(Boolean)).toEqual([
-      "TRANSFER",
       "CONTRACT",
       "QUOTE",
       "DESIGN_QUOTE_REQUEST",

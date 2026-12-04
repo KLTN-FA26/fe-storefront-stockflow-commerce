@@ -3,6 +3,7 @@ import { z } from "zod";
 import { api } from "@/lib/api/client";
 
 import { withSignal } from "./api-request";
+import { quoteOptionsDtoSchema } from "./quote-options-dto";
 import { projectQuoteRequestDtoSchema } from "./quote-request-schemas";
 import type {
   ProjectQuoteEditInput,
@@ -21,8 +22,15 @@ const projectPath = (id: string, tail = "") => `/design-projects/${encodeURIComp
 const CREATED = 201;
 
 const linesBody = (input: ProjectQuoteRequestInput) => ({
-  lines: input.lines.map((line) => ({ designId: line.designId, cartons: line.cartons })),
+  lines: input.lines.map(({ designId, cartons, whenAlreadyAsked }) => ({
+    designId,
+    cartons,
+    ...(whenAlreadyAsked ? { whenAlreadyAsked } : {}),
+  })),
+  ...(input.deliveryAddressId ? { deliveryAddressId: input.deliveryAddressId } : {}),
   ...(input.desiredDeliveryDate ? { desiredDeliveryDate: input.desiredDeliveryDate } : {}),
+  ...(input.destination ? { destination: input.destination } : {}),
+  ...(input.conversationId ? { conversationId: input.conversationId } : {}),
 });
 
 async function asked(
@@ -42,6 +50,8 @@ async function asked(
  * a design already on the open request takes the cartons sent now, every other line stays, and a
  * date left out keeps the request's. 201 opens a request, 200 adds to the open one (or it already
  * asked exactly that). 409 `DESIGN_NOT_APPROVED` / `DESIGN_PROJECT_ARCHIVED` name `details.designIds`.
+ * With `destination: {kind: MERGE, quoteId, quoteVersion}` (flow audit §4.3) the lines are a merge
+ * ask on that live quote instead: 409 `QUOTE_MERGE_TARGET_CHANGED` / `QUOTE_MERGE_TARGET_INVALID`.
  */
 export function addProjectQuoteLines(
   projectId: string,
@@ -90,4 +100,17 @@ export async function listProjectQuoteRequests(
     withSignal(signal),
   );
   return z.array(projectQuoteRequestDtoSchema).parse(data);
+}
+
+/** Read afresh before sending; the BE remains authoritative if the options change meanwhile. */
+export async function getProjectQuoteOptions(
+  projectId: string,
+  deliveryAddressId?: string,
+  signal?: AbortSignal,
+) {
+  const { data } = await api.get<unknown>(projectPath(projectId, "/quote-options"), {
+    params: deliveryAddressId ? { deliveryAddressId } : {},
+    ...withSignal(signal),
+  });
+  return quoteOptionsDtoSchema.parse(data);
 }

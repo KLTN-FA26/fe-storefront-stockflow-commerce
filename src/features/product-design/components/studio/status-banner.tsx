@@ -4,7 +4,8 @@ import { formatDateTime } from "@/lib/format";
 
 import { isReturned } from "../../lifecycle";
 import { ChatAboutButton } from "../chat-about-button";
-import { AddToProjectQuoteButton } from "../quote-request-dialog";
+import { DesignQuoteEntryButton } from "../design-quote-entry-button";
+import { AddToProjectQuoteButton } from "../add-to-project-quote-button";
 import type { Design } from "../../types";
 import { ReadOnlyBanner } from "./read-only-banner";
 import { StatusStrip } from "./status-strip";
@@ -55,6 +56,8 @@ export function StatusBanner({ design }: { design: Design }) {
         action={
           <div className="flex flex-wrap items-center gap-2">
             <AddToProjectQuoteButton design={design} className="px-3" />
+            {/* In no project: "Xin báo giá" picks or makes one first (UX round 3, K3). */}
+            <DesignQuoteEntryButton design={design} className="px-3" />
             <ChatAboutButton kind="DESIGN" id={design.id} name={design.name} className="px-3" />
             <SubmittedFiles designId={design.id} approved />
           </div>

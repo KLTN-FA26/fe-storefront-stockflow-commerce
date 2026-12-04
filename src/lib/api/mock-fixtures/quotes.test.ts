@@ -233,14 +233,15 @@ describe("mock contracts mirror the BE customer contract", () => {
 });
 
 describe("a quote Sale is revising (BE PR #388)", () => {
-  it("reads as CHANGES_REQUESTED at the sent revision, in the list too, with the DRAFT rows in its history", () => {
+  it("reads as CHANGES_REQUESTED at the sent revision, in the list too, with no DRAFT row in its history", () => {
     const view = body(book().get(IDS.revising)).data as {
       status: string;
       revision: number;
       history: Array<{ toStatus: string }>;
     };
     expect(view).toMatchObject({ status: "CHANGES_REQUESTED", revision: 1 });
-    expect(view.history.some((row) => row.toStatus === "DRAFT")).toBe(true);
+    // BE QuoteService.view(forCustomer): the customer's history has no DRAFT row.
+    expect(view.history.some((row) => row.toStatus === "DRAFT")).toBe(false);
 
     const page = body(book().page({ status: "CHANGES_REQUESTED" })).data as {
       items: Array<{ id: string; status: string; revision: number }>;
@@ -251,8 +252,17 @@ describe("a quote Sale is revising (BE PR #388)", () => {
     });
   });
 
-  it("refuses an answer with INVALID_QUOTE_TRANSITION before looking at the version", () => {
+  it("lists each row with its total, line count and first item (BE QuoteRowResponse R5-2)", () => {
+    const page = body(book().page()).data as {
+      items: Array<{ id: string; total?: number; lineCount: number; firstItemName?: string }>;
+    };
+    const sent = page.items.find((q) => q.id === IDS.sent);
+    expect(sent).toMatchObject({ lineCount: 2, firstItemName: expect.any(String) });
+    expect(sent?.total).toBeGreaterThan(0);
+  });
+
+  it("refuses an answer with QUOTE_BEING_REVISED before looking at the version", () => {
     const refusal = body(book().requestChanges(IDS.revising, { version: 1, feedback: "x" }));
-    expect(refusal.errorCode).toBe("INVALID_QUOTE_TRANSITION");
+    expect(refusal.errorCode).toBe("QUOTE_BEING_REVISED");
   });
 });

@@ -108,6 +108,8 @@ function afterSalesCards(ctx: OverhaulSeedContext, ago: (ms: number) => string) 
         ...order,
         shipmentCode: "SH-20261128-0003",
         status: "REDELIVERY",
+        awaitingReceipt: false,
+        dueAt: dueIn(3),
         reasonCode: "CUSTOMER_ABSENT",
         redeliveryMode: "WITH_BATCH",
         travelsWithBatchSeq: 2,

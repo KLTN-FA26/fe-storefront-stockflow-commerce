@@ -145,3 +145,25 @@ describe("chat overhaul D11: the four after-sales cards carry no customer action
     expect(screen.getByText("Giao không thành công: đơn SO-9")).toBeInTheDocument();
   });
 });
+
+it("distinguishes goods still returning and formats the response deadline", () => {
+  renderCard(
+    cardMessageJson("DELIVERY_FAILURE", {
+      caseId: "failure",
+      orderId: ORDER_ID,
+      status: "OPEN",
+      awaitingReceipt: true,
+      dueAt: "2026-12-10T03:00:00Z",
+    }),
+  );
+  expect(screen.getByText("Hàng đang trên đường về kho")).toBeInTheDocument();
+  expect(screen.getByText(/Vui lòng trả lời trước/)).toHaveTextContent("10/12/2026");
+  expect(screen.queryByText(/Hàng đã về kho/)).not.toBeInTheDocument();
+});
+it("CLOSED CSAT never offers RATE even when the cached actions still do", () => {
+  renderCard(
+    cardMessageJson("CSAT_SURVEY", { scale: 5 }, { state: "CLOSED", customerActions: ["RATE"] }),
+  );
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.getByText("Khảo sát đã đóng.")).toBeInTheDocument();
+});

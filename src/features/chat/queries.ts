@@ -16,22 +16,13 @@ import {
   getQuotePricing,
   listMyConversations,
 } from "./api";
-import { newestSeqOf, upsertMessages, type MessagePages } from "./selectors";
+import { chatKeys } from "./chat-query-keys";
+import { newestSeqOf, upsertMessages } from "./selectors";
+
+import type { MessagePages } from "./selectors";
 import type { ChatListParams, ChatMessage } from "./types";
 
-export const chatKeys = {
-  all: ["chat", "me"] as const,
-  lists: () => [...chatKeys.all, "list"] as const,
-  list: (params: ChatListParams) => [...chatKeys.lists(), params] as const,
-  details: () => [...chatKeys.all, "detail"] as const,
-  detail: (id: string) => [...chatKeys.details(), id] as const,
-  messages: (id: string) => [...chatKeys.all, "messages", id] as const,
-  catchUp: (id: string) => [...chatKeys.all, "catch-up", id] as const,
-  unread: () => [...chatKeys.all, "unread"] as const,
-  attachmentLink: (id: string, attachmentId: string) =>
-    [...chatKeys.all, "attachment-link", id, attachmentId] as const,
-  quotePricing: (quoteId: string) => [...chatKeys.all, "quote-pricing", quoteId] as const,
-};
+export { chatKeys } from "./chat-query-keys";
 
 /**
  * How often the REST reads run. With the socket up (`NEXT_PUBLIC_WS_URL`, `features/chat/realtime.ts`) new messages,

@@ -81,7 +81,9 @@ export async function createDesignMockStore(deps: DesignMockDeps) {
   const stamped = (result: MockResult) => stampedAt(result, ctx.stamp());
 
   async function seeded(): Promise<DesignMockState> {
-    const { state: fresh, blobs } = await seedDesignState(ctx.now());
+    const { state: fresh, blobs } = await seedDesignState(ctx.now(), {
+      projects: deps.seedProjects === true,
+    });
     for (const [key, blob] of blobs) await storage.putBlob(key, blob);
     await storage.save({ rows: fresh });
     return fresh;
@@ -168,6 +170,8 @@ export async function createDesignMockStore(deps: DesignMockDeps) {
     addProjectQuoteLines: operation(quotes.addLines),
     editProjectQuote: operation(quotes.replace),
     projectQuoteRequests: operation(quotes.listProject),
+    projectQuoteOptions: operation(quotes.options),
+    withdrawMergeAsk: operation(quotes.withdrawMerge),
     simulateQuoteProjectRequest: operation(quotes.simulateQuoted),
     simulateApprove: operation(simulation.simulateApprove),
     simulateReturn: operation(simulation.simulateReturn),

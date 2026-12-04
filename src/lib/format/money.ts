@@ -2,12 +2,20 @@
 
 import type { Currency } from "@/lib/domain/types";
 
-export function formatMoney(amount: number, currency: Currency = "VND"): string {
-  return new Intl.NumberFormat(currency === "USD" ? "en-US" : "vi-VN", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: currency === "VND" ? 0 : 2,
-  }).format(amount);
+/**
+ * `currency` is the record's ISO 4217 code (a BE order sends a plain string, not only a listed
+ * `Currency`); a code Intl does not know reads as the number and the code, never a thrown render.
+ */
+export function formatMoney(amount: number, currency: string = "VND"): string {
+  try {
+    return new Intl.NumberFormat(currency === "USD" ? "en-US" : "vi-VN", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: currency === "VND" ? 0 : 2,
+    }).format(amount);
+  } catch {
+    return `${amount.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ${currency}`;
+  }
 }
 
 export function formatCompact(amount: number, currency: Currency = "VND"): string {

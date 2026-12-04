@@ -50,16 +50,24 @@ type BodyProps = {
   designs: ReturnType<typeof useProjectDesigns>;
   catalogue: DesignableCatalogue;
   loadFonts: () => Promise<FontRegistry>;
+  /** The quote request opens at once: the page was reached by "Xin báo giá" on a design (K3). */
+  askQuote?: boolean;
 };
 
-export function ProjectBody({ project, designs, catalogue, loadFonts }: BodyProps) {
+export function ProjectBody({
+  project,
+  designs,
+  catalogue,
+  loadFonts,
+  askQuote = false,
+}: BodyProps) {
   const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<Design | null>(null);
   const [cloning, setCloning] = useState<Design | null>(null);
   const [deleting, setDeleting] = useState<Design | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const [askingQuote, setAskingQuote] = useState(false);
+  const [askingQuote, setAskingQuote] = useState(askQuote);
   const [view, setView] = useQueryState("view", viewParam);
   const open = project.status === "ACTIVE";
   const quoteRequests = useProjectQuoteRequests(project.id);

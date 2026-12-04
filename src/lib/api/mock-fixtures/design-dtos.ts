@@ -31,6 +31,7 @@ export type DesignDto = Omit<DesignRow, "seq" | "clone"> & {
  */
 export type OpenRoundDto = Pick<ReviewRoundRow, "id" | "designIds" | "openedAt">;
 export type ProjectDto = Omit<ProjectRow, "seq"> & {
+  approvedCount?: number;
   designCount: number;
   /** The first up to 4 preview URLs of the project's designs. */
   previewUrls: string[];

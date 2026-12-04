@@ -1,6 +1,10 @@
 "use client";
 
-import { CreditCard, PenLine } from "lucide-react";
+import Link from "next/link";
+import { CreditCard, FileText, PenLine } from "lucide-react";
+
+import { STORE_ROUTES } from "@/constants";
+import { QUOTE_SUPPLEMENT_LABELS as S } from "@/constants/quote-supplement";
 
 import { Button } from "@/components/ui/button";
 import { formatDayMonth } from "@/lib/format/date";
@@ -26,7 +30,8 @@ export function payLabel(installment: Installment): string {
 }
 
 /**
- * The status hero's call to action (SF-UX-29): a contract waiting to be signed leads to its three
+ * The status hero's call to action (SF-UX-29): an open supplementary quote leads to it first (signing waits for it);
+ * a contract waiting to be signed leads to its three
  * steps in the contract card, which holds the one "Tải hợp đồng" button of the page (UI/UX 27/11,
  * sf-07); an installment due now is paid from here, which opens its transfer details in the payment
  * card. Nothing when the order waits on no one but the shop.
@@ -43,6 +48,19 @@ export function OrderNextStep({
   payable: Installment | null;
   onPay: (installmentId: string) => void;
 }) {
+  // §6.4, UX round 3: an open supplementary quote comes before the signature, so the step is to answer it.
+  if (contract?.mergeAskPending || contract?.supplementInPreparation) return null;
+  const supplement = contract?.openSupplement;
+  if (group === "AWAITING_CONTRACT" && supplement) {
+    return (
+      <Button asChild className="min-h-11 w-full rounded-[var(--r-md)] px-4 sm:w-auto">
+        <Link href={STORE_ROUTES.account.quotes.detail(supplement.quoteId)}>
+          <FileText aria-hidden className="mr-2 size-4" />
+          {S.viewSupplement}
+        </Link>
+      </Button>
+    );
+  }
   if (group === "AWAITING_CONTRACT" && contract?.status === "SENT") {
     return (
       <Button asChild className="min-h-11 w-full rounded-[var(--r-md)] px-4 sm:w-auto">

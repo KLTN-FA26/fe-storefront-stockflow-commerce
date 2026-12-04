@@ -36,6 +36,8 @@ const { draft, returned, approved } = MOCK_DESIGN_IDS;
 // Several mock round trips (~0.2 s each) per test: room for a loaded parallel run.
 vi.setConfig({ testTimeout: 15_000 });
 
+const DEFAULT_ADDRESS_ID = "6f1c2a3b-4d5e-4f60-8a71-0b2c3d4e5f60";
+
 const FIRST_READ = { timeout: 3000 } as const;
 
 let backend: DesignBackend;
@@ -86,7 +88,9 @@ async function renderSectionView(projectId: string) {
 
 const openDialog = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(await screen.findByRole("button", { name }, FIRST_READ));
-  return screen.findByRole("dialog");
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findAllByRole("checkbox", undefined, FIRST_READ);
+  return dialog;
 };
 
 const nameOf = (project: Awaited<ReturnType<typeof getProject>>, id: string) =>
@@ -126,6 +130,7 @@ describe("ProjectQuoteSection", () => {
       ),
     ).toBeInTheDocument();
     expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-request-lines`, {
+      deliveryAddressId: DEFAULT_ADDRESS_ID,
       lines: [{ designId: approved, cartons: 40 }],
       desiredDeliveryDate: FUTURE_DAY,
     });
@@ -148,8 +153,8 @@ describe("ProjectQuoteSection", () => {
     await screen.findByText("Đã duyệt 1/1", undefined, FIRST_READ);
 
     const dialog = await openDialog(user, "Thêm bản vào yêu cầu");
-    // Only the design not yet on the request is offered; a single one starts chosen.
-    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1);
+    // Every design is offered so another address can ask separately; the only fresh design starts chosen.
+    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(2);
     expect(within(dialog).getByText(/báo giá sẽ chờ bản đó được duyệt/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "6");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
@@ -158,6 +163,7 @@ describe("ProjectQuoteSection", () => {
       await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
     ).toBeInTheDocument();
     expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-request-lines`, {
+      deliveryAddressId: DEFAULT_ADDRESS_ID,
       lines: [{ designId: returned, cartons: 6 }],
     });
     expect(push).not.toHaveBeenCalled();
@@ -192,12 +198,13 @@ describe("ProjectQuoteSection", () => {
     expect(cartons).toHaveValue(10);
     await user.clear(cartons);
     await user.type(cartons, "25");
-    await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+    await submitEdit(user, dialog);
 
     expect(
       await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
     ).toBeInTheDocument();
     expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-requests`, {
+      deliveryAddressId: DEFAULT_ADDRESS_ID,
       lines: [{ designId: approved, cartons: 25 }],
       requestId: asked.request.id,
       version: asked.request.version,
@@ -221,7 +228,7 @@ describe("ProjectQuoteSection", () => {
     const cartons = within(dialog).getByLabelText("Số thùng mong muốn");
     await user.clear(cartons);
     await user.type(cartons, "12");
-    await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+    await submitEdit(user, dialog);
 
     expect(
       await within(dialog).findByText(
@@ -239,7 +246,7 @@ describe("ProjectQuoteSection", () => {
     expect(approvedCartons).toHaveValue(10);
 
     backend.post.mockClear();
-    await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+    await submitEdit(user, dialog);
     expect(
       await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
     ).toBeInTheDocument();
@@ -258,7 +265,7 @@ describe("ProjectQuoteSection", () => {
     const dialog = await openDialog(user, "Sửa yêu cầu báo giá cả dự án");
     // Sales draw the quote while the dialog is open.
     settle(await backend.store.simulateQuoteProjectRequest(asked.request.id));
-    await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+    await submitEdit(user, dialog);
 
     expect(
       await within(dialog).findByText(/Sale đã lập báo giá cho yêu cầu này/, undefined, FIRST_READ),
@@ -287,7 +294,7 @@ describe("ProjectQuoteSection", () => {
       failOnce = false;
       return now;
     });
-    await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+    await submitEdit(user, dialog);
 
     expect(
       await within(dialog).findByText(/chưa tải lại được/, undefined, FIRST_READ),
@@ -306,7 +313,7 @@ describe("ProjectQuoteSection", () => {
     ).toBeInTheDocument();
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(2);
     backend.post.mockClear();
-    await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+    await submitEdit(user, dialog);
     expect(
       await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
     ).toBeInTheDocument();
@@ -339,6 +346,7 @@ describe("ProjectQuoteSection", () => {
       await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
     ).toBeInTheDocument();
     expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-request-lines`, {
+      deliveryAddressId: DEFAULT_ADDRESS_ID,
       lines: [{ designId: returned, cartons: 2 }],
     });
     expect((await listProjectQuoteRequests(id))[0]?.desiredDeliveryDate).toBe(FUTURE);
@@ -423,6 +431,7 @@ describe("ProjectQuoteSection", () => {
       ),
     ).toBeInTheDocument();
     expect(backend.post).toHaveBeenLastCalledWith(`/design-projects/${id}/quote-request-lines`, {
+      deliveryAddressId: DEFAULT_ADDRESS_ID,
       lines: [{ designId: approved, cartons: 5 }],
     });
   });
@@ -461,6 +470,7 @@ describe("ProjectQuoteSection", () => {
       ),
     ).toBeInTheDocument();
     expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-request-lines`, {
+      deliveryAddressId: DEFAULT_ADDRESS_ID,
       lines: [{ designId: approved, cartons: 7 }],
     });
   });
@@ -482,11 +492,12 @@ describe("ProjectQuoteSection", () => {
     const returnedBox = within(dialog).getByLabelText(new RegExp(nameOf(project, returned)));
     expect(returnedBox).not.toBeChecked();
     expect(returnedBox).toBeDisabled();
-    await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+    await submitEdit(user, dialog);
     expect(
       await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
     ).toBeInTheDocument();
     expect(backend.post).toHaveBeenCalledWith(`/design-projects/${id}/quote-requests`, {
+      deliveryAddressId: DEFAULT_ADDRESS_ID,
       lines: [{ designId: approved, cartons: 10 }],
       requestId: asked.request.id,
       version: asked.request.version,
@@ -618,4 +629,35 @@ describe("Rút yêu cầu báo giá (BR-25.3)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: WITHDRAW })).toBeNull());
     expect(screen.getByText("Sale đang soạn báo giá")).toBeInTheDocument();
   });
+});
+
+/**
+ * An edit restates the whole request (BE request()): it never asks "Đổi / Cộng / Riêng" for the
+ * request's own lines, changed or not, and goes out on the first click.
+ */
+async function submitEdit(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+  const edits = () =>
+    backend.post.mock.calls.filter(([url]) => String(url).endsWith("/quote-requests")).length;
+  const before = edits();
+  await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
+  await waitFor(() => expect(edits()).toBe(before + 1), FIRST_READ);
+  expect(within(dialog).queryAllByRole("radio")).toHaveLength(0);
+}
+
+it("shows each open request under its own delivery address", async () => {
+  const { id } = await projectWith(approved);
+  await addProjectQuoteLines(id, {
+    lines: [{ designId: approved, cartons: 10 }],
+    deliveryAddressId: DEFAULT_ADDRESS_ID,
+  });
+  await addProjectQuoteLines(id, {
+    lines: [{ designId: approved, cartons: 20 }],
+    deliveryAddressId: "7a2d3b4c-5e6f-4a70-9b82-1c3d4e5f6a71",
+  });
+  await renderSection(id);
+  await screen.findByText(/Địa chỉ giao hàng: 12 Nguyễn Huệ/, undefined, FIRST_READ);
+  expect(screen.getByText(/Địa chỉ giao hàng: 45 Tràng Tiền/)).toBeInTheDocument();
+  expect(screen.getAllByRole("list", { name: "Các bản trong yêu cầu" })).toHaveLength(2);
+  expect(screen.getByText("10 thùng")).toBeInTheDocument();
+  expect(screen.getByText("20 thùng")).toBeInTheDocument();
 });
