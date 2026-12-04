@@ -21,6 +21,7 @@ import { isReturned } from "../lifecycle";
 import { useDeleteDesign } from "../mutations";
 import { openQuoteRequest, useProjectQuoteRequests } from "../quote-request-queries";
 import type { Design } from "../types";
+import { DIALOG_FIXED_FOOTER } from "./quote-request-parts";
 
 /**
  * The design the dialog holds is out of date: it moved on (409 DESIGN_NOT_DRAFT), changed or
@@ -72,7 +73,7 @@ export function DeleteDesignDialog({
           </Alert>
         ) : null}
         {remove.error ? <Alert tone="danger">{describeDesignError(remove.error)}</Alert> : null}
-        <DialogFooter className="gap-2">
+        <DialogFooter className={DIALOG_FIXED_FOOTER}>
           <Button
             type="button"
             variant="outline"

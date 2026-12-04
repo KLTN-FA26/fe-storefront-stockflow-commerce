@@ -32,6 +32,9 @@ import {
 const DIALOG =
   "bg-bg-surface border-border-default max-h-[90dvh] gap-4 overflow-y-auto rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0";
 const BUTTON = "min-h-11 rounded-[var(--r-md)] px-4";
+// The footer band reaches the dialog's edges: the dialog pads with --card-pad, not the primitive's 1rem.
+const FOOTER =
+  "-mx-[var(--card-pad)] -mb-[var(--card-pad)] shrink-0 gap-2 rounded-b-[var(--r-xl)] px-[var(--card-pad)]";
 /** The "no preference" entry of the Sales list; sent as no `preferredSalesUserId`. */
 const NO_PREFERENCE: ComboboxOption = { value: "none", label: "Không chọn ai cụ thể" };
 
@@ -131,7 +134,7 @@ function RequestForm({ onClose }: { onClose: () => void }) {
         </div>
       ) : null}
 
-      <DialogFooter className="gap-2">
+      <DialogFooter className={FOOTER}>
         <Button
           type="button"
           variant="outline"
