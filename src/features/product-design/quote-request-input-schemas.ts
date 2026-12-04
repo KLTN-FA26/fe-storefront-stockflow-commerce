@@ -6,8 +6,13 @@ import { beId } from "@/lib/validation/primitives";
 
 import { whenAlreadyAskedSchema } from "./quote-options-schemas";
 import {
+  checkDesiredDates,
+  desiredDatesFormFields,
+  desiredDatesOf,
+  desiredDeliveryDatesSchema,
+} from "./quote-request-dates";
+import {
   CARTONS_RANGE,
-  DATE_PAST,
   cartonsSchema,
   desiredDeliveryDateSchema,
   PICK_ONE,
@@ -35,6 +40,8 @@ export const projectQuoteRequestInputSchema = z.object({
       FLOW_TEXT.quoteRequestInputSchemasText2,
     ),
   desiredDeliveryDate: desiredDeliveryDateSchema.optional(),
+  /** Kế hoạch 2 §C: several dates suggested, sorted; the first is `desiredDeliveryDate`. */
+  desiredDeliveryDates: desiredDeliveryDatesSchema.optional(),
   /**
    * Flow audit §4.3: `MERGE` asks Sales to add the lines to the live quote `quoteId`, at the
    * `quoteVersion` read from quote-options (a stale one answers 409 QUOTE_MERGE_TARGET_CHANGED).
@@ -69,11 +76,24 @@ export const dateText = z
   .transform((value) => (value === "" ? undefined : value))
   .pipe(desiredDeliveryDateSchema.optional());
 
-/** "Thêm vào yêu cầu báo giá của dự án" on one design (its card, the studio). */
-export const quoteRequestFormSchema = z.object({
-  cartons: cartonsText,
-  desiredDeliveryDate: dateText,
-});
+/**
+ * "Thêm vào yêu cầu báo giá của dự án" on one design (its card, the studio). Every field is checked
+ * in one pass, so a wrong date shows next to a wrong number of cartons.
+ */
+export const quoteRequestFormSchema = z
+  .object({ cartons: z.string(), ...desiredDatesFormFields })
+  .superRefine((value, ctx) => {
+    const cartons = cartonsText.safeParse(value.cartons);
+    if (!cartons.success) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["cartons"],
+        message: cartons.error.issues[0]?.message ?? CARTONS_RANGE,
+      });
+    }
+    checkDesiredDates(value, ctx);
+  })
+  .transform((value) => ({ cartons: Number(value.cartons.trim()), ...desiredDatesOf(value) }));
 
 /**
  * The project dialog: one row per design offered (`chosen`, its cartons) and one date. Only the
@@ -82,7 +102,7 @@ export const quoteRequestFormSchema = z.object({
 export const projectQuoteFormSchema = z
   .object({
     lines: z.array(z.object({ designId: beId(), chosen: z.boolean(), cartons: z.string() })),
-    desiredDeliveryDate: z.string(),
+    ...desiredDatesFormFields,
   })
   .superRefine((value, ctx) => {
     const chosen = value.lines.filter((line) => line.chosen).length;
@@ -106,24 +126,14 @@ export const projectQuoteFormSchema = z
         });
       }
     });
-    const date = dateText.safeParse(value.desiredDeliveryDate);
-    if (!date.success) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["desiredDeliveryDate"],
-        message: date.error.issues[0]?.message ?? DATE_PAST,
-      });
-    }
+    checkDesiredDates(value, ctx);
   })
-  .transform((value) => {
-    const date = value.desiredDeliveryDate.trim();
-    return {
-      lines: value.lines
-        .filter((line) => line.chosen)
-        .map((line) => ({ designId: line.designId, cartons: Number(line.cartons.trim()) })),
-      ...(date ? { desiredDeliveryDate: date } : {}),
-    };
-  });
+  .transform((value) => ({
+    lines: value.lines
+      .filter((line) => line.chosen)
+      .map((line) => ({ designId: line.designId, cartons: Number(line.cartons.trim()) })),
+    ...desiredDatesOf(value),
+  }));
 
 /**
  * What is typed so far, read as an add's lines: the chosen rows whose cartons read. The dialog asks

@@ -18,6 +18,7 @@ import { hasErrorCode } from "@/lib/api/describe-error";
 import { cn } from "@/lib/cn";
 
 import {
+  dateRefusalsOf,
   describeQuoteRequestError,
   isCustomerInactive,
   isTransientFailure,
@@ -71,9 +72,9 @@ function whatItDoes(
     return L.existingDesign(design.name, project);
   }
   if (current) {
-    return `Dự án ${project} đang có một yêu cầu chờ Sale báo giá. ${design.name} sẽ được thêm vào yêu cầu đó; các bản khác giữ nguyên.`;
+    return `${design.name} · ${project}`;
   }
-  return `Gửi Sale số thùng và ngày giao bạn mong muốn cho ${design.name}, trong yêu cầu báo giá của dự án ${project}. Sale sẽ liên hệ qua chat để báo giá.`;
+  return `${design.name} · ${project}`;
 }
 
 /** The form, mounted once the project's requests are read: it starts from the open one. */
@@ -89,20 +90,23 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
     register,
     handleSubmit,
     setError,
+    getValues,
     formState: { errors },
   } = useForm<QuoteRequestFormValues, unknown, QuoteRequestInput>({
     resolver: zodResolver(quoteRequestFormSchema),
     // The date starts blank: an add sends one only when the customer picks it, so the open
     // request's date (perhaps past, perhaps just changed in another tab) is kept, not re-sent.
-    defaultValues: { cartons: line ? String(line.cartons) : "", desiredDeliveryDate: "" },
+    defaultValues: {
+      cartons: line ? String(line.cartons) : "",
+      desiredDeliveryDate: "",
+      multipleDates: false,
+      deliveryDates: [],
+    },
   });
   const cartons = useWatch({ control, name: "cartons" });
 
-  const submit = handleSubmit(async ({ cartons: asked, desiredDeliveryDate }) => {
-    const input = {
-      lines: [{ designId: design.id, cartons: asked }],
-      ...(desiredDeliveryDate ? { desiredDeliveryDate } : {}),
-    };
+  const submit = handleSubmit(async ({ cartons: asked, ...dates }) => {
+    const input = { lines: [{ designId: design.id, cartons: asked }], ...dates };
     const prepared = await preparation.prepare(input);
     if (!prepared) return;
     add.mutate(prepared, {
@@ -110,8 +114,10 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
         preparation.capture(error, input);
         const fields = quoteFieldErrorsOf(error);
         if (fields?.cartons) setError("cartons", { message: fields.cartons });
-        if (fields?.desiredDeliveryDate)
-          setError("desiredDeliveryDate", { message: fields.desiredDeliveryDate });
+        for (const [name, message] of fields
+          ? dateRefusalsOf(fields, getValues("multipleDates"))
+          : [])
+          setError(name, { message });
       },
     });
   });
@@ -164,12 +170,7 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
         </DialogDescription>
       </DialogHeader>
       <div className={DIALOG_SCROLL_BODY}>
-        {wouldHoldQuote(active, design) ? (
-          <Alert tone="warning">
-            Mọi bản trong yêu cầu đều đã được duyệt. Nếu thêm bản này, báo giá sẽ chờ bản này được
-            duyệt.
-          </Alert>
-        ) : null}
+        {wouldHoldQuote(active, design) ? <Alert tone="warning">{L.holdsQuote}</Alert> : null}
         <QuoteRequestFields
           register={register}
           control={control}

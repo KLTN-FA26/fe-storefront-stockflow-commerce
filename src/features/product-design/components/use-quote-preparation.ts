@@ -109,6 +109,31 @@ export function useQuotePreparation(
     askDestinationAgain(M.chooseDestination);
     return "refused";
   };
+  /**
+   * quote-options could not be read (an error, a timeout, a BE not deployed yet): the ask is sent
+   * anyway, with a small note, and the BE decides. Only the choices the BE itself asked for (a
+   * refusal of these very lines) must be made first; a merge target keeps the version last read.
+   */
+  const failOpen = (input: ProjectQuoteRequestInput): ProjectQuoteRequestInput | null => {
+    const found = !editRequest && server?.key === inputKey(input) ? server.conflicts : [];
+    setConflicts(found);
+    const signature = conflictSignature(found, scope());
+    const missing = found.some((conflict) => {
+      const selected = form.getValues("choices")[conflict.designId];
+      return selected?.signature !== signature || !conflict.choices.includes(selected.choice);
+    });
+    if (missing) {
+      setMessage(L.alreadyAsked);
+      return null;
+    }
+    setMessage(L.optionsUnchecked);
+    return preparedQuoteInput(input, {
+      addressId,
+      deal: target,
+      found,
+      choices: form.getValues("choices"),
+    });
+  };
   const prepare = async (
     input: ProjectQuoteRequestInput,
   ): Promise<ProjectQuoteRequestInput | null> => {
@@ -117,12 +142,18 @@ export function useQuotePreparation(
     setMessage(null);
     form.clearErrors("deliveryAddressId");
     try {
-      const fresh = await client.fetchQuery({
-        queryKey: projectKeys.quoteOptions(projectId, addressId),
-        queryFn: ({ signal }) => getProjectQuoteOptions(projectId, addressId || undefined, signal),
-        staleTime: 0,
-        retry: false,
-      });
+      const fresh = await client
+        .fetchQuery({
+          queryKey: projectKeys.quoteOptions(projectId, addressId),
+          queryFn: ({ signal }) =>
+            getProjectQuoteOptions(projectId, addressId || undefined, signal),
+          staleTime: 0,
+          retry: false,
+        })
+        .catch(() => null);
+      // Fail-open: the options are a forecast; the BE checks the ask again on submit and answers
+      // a design asked again with 409 QUOTE_REQUEST_DESIGN_ALREADY_ASKED (`details.conflicts`).
+      if (!fresh) return failOpen(input);
       const deal = dealChosen(fresh);
       if (deal === "refused") return null;
       if (deal && unapprovedForMerge(fresh, input).length > 0) {

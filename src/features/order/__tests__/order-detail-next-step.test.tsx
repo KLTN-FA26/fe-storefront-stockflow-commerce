@@ -383,11 +383,7 @@ describe("final round order next step", () => {
     });
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
     expect(await screen.findByText("Hợp đồng đang được cập nhật")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Công ty đang soạn lại hợp đồng theo yêu cầu/điều chỉnh, bạn sẽ được báo khi có bản mới để ký",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Chờ bản mới")).toBeInTheDocument();
     expect(screen.queryByText("Xem hợp đồng cần ký")).not.toBeInTheDocument();
   });
   it.each(["mergeAskPending", "supplementInPreparation"])(
@@ -404,9 +400,7 @@ describe("final round order next step", () => {
       });
       renderWithProviders(<OrderDetailScreen orderId={orderId} />);
       const text =
-        flag === "mergeAskPending"
-          ? "Bạn đang có yêu cầu gộp thêm hàng vào báo giá QT-1; Sale cần trả lời trước khi ký"
-          : "Công ty đang điều chỉnh đơn, bạn sẽ ký sau";
+        flag === "mergeAskPending" ? "Đang chờ yêu cầu gộp vào QT-1" : "Đơn đang được điều chỉnh";
       expect(await screen.findAllByText(text)).toHaveLength(2);
       expect(screen.queryByText("Xem hợp đồng cần ký")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();

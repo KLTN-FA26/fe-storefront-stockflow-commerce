@@ -57,9 +57,23 @@ describe("TC-F13-02: card buttons are the customer's only", () => {
     const card = screen.getByRole("region", { name: /Yêu cầu báo giá cả dự án/ });
     expect(within(card).getByText("Đã lập báo giá")).toBeInTheDocument();
     expect(within(card).queryByText("Đã đóng")).not.toBeInTheDocument();
-    expect(
-      within(card).getByText(/Báo giá sẽ hiện trong cuộc trò chuyện khi Sale gửi/),
-    ).toBeInTheDocument();
+    expect(within(card).getByText(/từ yêu cầu này\./)).toBeInTheDocument();
+  });
+
+  it("a project request shows the delivery dates the customer suggested (kế hoạch 2 §C)", () => {
+    renderCard(
+      projectRequest({
+        status: "OPEN",
+        desiredDeliveryDate: "2026-12-10",
+        desiredDeliveryDates: ["2026-12-10", "2026-12-31"],
+      }),
+    );
+    expect(screen.getByText("Giao 2 đợt: 10/12/2026, 31/12/2026")).toBeInTheDocument();
+  });
+
+  it("a project request with one date shows that date", () => {
+    renderCard(projectRequest({ status: "OPEN", desiredDeliveryDate: "2026-12-10" }));
+    expect(screen.getByText("10/12/2026")).toBeInTheDocument();
   });
 
   it("a project request closed without a quote still says 'Đã đóng'", () => {

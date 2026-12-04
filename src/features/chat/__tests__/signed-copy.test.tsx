@@ -53,7 +53,7 @@ describe("the signed contract's hand-off from the order page to the chat (attach
       .spyOn(api, "post")
       .mockResolvedValue({ data: conversationJson({ id: "c-new" }) });
     renderWithProviders(<ChatNewScreen kind="CONTRACT" id={CONTRACT_ID} attach="pdf" />);
-    expect(screen.getByText(/chọn file hợp đồng đã ký \(PDF hoặc ảnh\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Rồi chọn file đã ký/)).toBeInTheDocument();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat/c-new?attach=pdf"));
     // One request, with the contract as context and no first message.
     expect(post).toHaveBeenCalledTimes(1);

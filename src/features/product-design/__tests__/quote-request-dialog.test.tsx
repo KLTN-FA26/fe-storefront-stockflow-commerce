@@ -38,7 +38,7 @@ vi.setConfig({ testTimeout: 15_000 });
 const DEFAULT_ADDRESS_ID = "6f1c2a3b-4d5e-4f60-8a71-0b2c3d4e5f60";
 
 const FIRST_READ = { timeout: 3000 } as const;
-const DATE_LABEL = "Ngày giao mong muốn chung của dự án (không bắt buộc)";
+const DATE_LABEL = "Ngày giao mong muốn (không bắt buộc)";
 
 let backend: DesignBackend;
 beforeEach(async () => {
@@ -106,7 +106,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "50");
     await pickDate(
       user,
-      within(dialog).getByLabelText("Ngày giao mong muốn chung của dự án (không bắt buộc)"),
+      within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)"),
       FUTURE_DAY,
     );
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
@@ -146,7 +146,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
     expect(await within(dialog).findByText("Số thùng từ 1 đến 1.000.000.")).toBeInTheDocument();
     expect(lineCalls()).toEqual([]);
-    expect(within(dialog).getByText(/Chỉ là gợi ý/)).toBeInTheDocument();
+    expect(within(dialog).getAllByText("Gợi ý").length).toBeGreaterThan(0);
   });
 
   it("starts from the open request when the design is on it, and changes its cartons only (200)", async () => {
@@ -161,7 +161,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     renderCard(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
 
-    expect(within(dialog).getByText(/đã có trong yêu cầu báo giá đang mở/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/đã có trong yêu cầu đang mở/)).toBeInTheDocument();
     const cartons = within(dialog).getByLabelText("Số thùng mong muốn");
     expect(cartons).toHaveValue(10);
     await user.clear(cartons);
@@ -246,7 +246,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     ).toBeInTheDocument();
     const dialog = await openDialog(user, design);
 
-    expect(within(dialog).getByText(/báo giá sẽ chờ bản này được duyệt/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Báo giá sẽ chờ bản chưa duyệt")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "8");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
     expect(
@@ -350,12 +350,8 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     const date = within(dialog).getByLabelText(DATE_LABEL);
     expect(date).toHaveTextContent("Chọn ngày");
     const [y, m, d] = FUTURE_DAY.split("-");
-    expect(
-      within(dialog).getByText(
-        `Yêu cầu của dự án đang có ngày giao ${d}/${m}/${y}. Để trống thì giữ ngày này; chọn ngày khác thì đổi cho cả yêu cầu.`,
-      ),
-    ).toBeInTheDocument();
-    expect(date).toHaveAccessibleDescription(/Để trống thì giữ ngày này/);
+    expect(within(dialog).getByText(`Hiện tại: ${d}/${m}/${y}`)).toBeInTheDocument();
+    expect(date).toHaveAccessibleDescription(/Hiện tại:/);
 
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "9");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
@@ -410,7 +406,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     }));
     renderCard(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
-    expect(within(dialog).getByText(/đang có ngày giao 15\/01\/2020/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Hiện tại: 15\/01\/2020/)).toBeInTheDocument();
 
     // The same cartons asked again are no conflict (BE askedAgain): sent on the first click.
     await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));

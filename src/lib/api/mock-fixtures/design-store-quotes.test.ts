@@ -113,3 +113,48 @@ describe("design mock quote requests", () => {
     expect(saved.projectQuoteRequests[0]).toMatchObject({ version: 1 });
   });
 });
+
+// Kế hoạch 2 §C: the dates a customer suggests, the BE's way.
+describe("design mock quote requests: desiredDeliveryDates", () => {
+  it("keeps the dates sorted, the first as desiredDeliveryDate, and answers them", async () => {
+    const { store } = await storeWithStorage();
+    const { id } = settle(await store.createProject({ name: "Bộ ly" })).data as { id: string };
+    settle(await store.addToProject(id, { designId: approved }));
+    const asked = await store.addProjectQuoteLines(id, {
+      lines: [{ designId: approved, cartons: 10 }],
+      desiredDeliveryDate: "2026-12-20",
+      desiredDeliveryDates: ["2026-12-20", "2026-12-01"],
+    });
+    expect(asked.status).toBe(201);
+    expect(settle(asked).data).toMatchObject({
+      desiredDeliveryDate: "2026-12-01",
+      desiredDeliveryDates: ["2026-12-01", "2026-12-20"],
+    });
+    // One date only: the list goes, and the answer has no such field.
+    const edited = settle(
+      await store.editProjectQuote(id, {
+        lines: [{ designId: approved, cartons: 10 }],
+        desiredDeliveryDate: "2026-12-05",
+      }),
+    ).data as Record<string, unknown>;
+    expect(edited.desiredDeliveryDate).toBe("2026-12-05");
+    expect(edited).not.toHaveProperty("desiredDeliveryDates");
+  });
+
+  it("refuses a past or repeated date on that date, and more than 20 on the list", async () => {
+    const { store } = await storeWithStorage();
+    const { id } = settle(await store.createProject({ name: "Bộ ly" })).data as { id: string };
+    settle(await store.addToProject(id, { designId: approved }));
+    const lines = [{ designId: approved, cartons: 10 }];
+    const fieldsOf = async (dates: string[]) => {
+      const refused = await store.addProjectQuoteLines(id, { lines, desiredDeliveryDates: dates });
+      expect(refused.status).toBe(400);
+      const body = refused.data as { fieldErrors: Array<{ field: string }> };
+      return body.fieldErrors.map((error) => error.field);
+    };
+    expect(await fieldsOf(["2026-12-01", "2026-11-17"])).toEqual(["desiredDeliveryDates[1]"]);
+    expect(await fieldsOf(["2026-12-01", "2026-12-01"])).toEqual(["desiredDeliveryDates[1]"]);
+    const many = Array.from({ length: 21 }, (_, i) => `2027-01-${String(i + 1).padStart(2, "0")}`);
+    expect(await fieldsOf(many)).toEqual(["desiredDeliveryDates"]);
+  });
+});

@@ -2,30 +2,32 @@
 export const QUOTE_REQUEST_LABELS = {
   address: "Địa chỉ giao hàng",
   defaultAddress: "Địa chỉ giao hàng mặc định",
-  noAddress: "Bạn chưa có địa chỉ giao hàng. Có thể bổ sung trong sổ địa chỉ.",
+  noAddress: "Chưa có địa chỉ giao hàng.",
   addressError: "Không tải được sổ địa chỉ. Vui lòng thử lại.",
   addressInvalid: "Địa chỉ giao hàng không còn hợp lệ. Hãy chọn lại địa chỉ trong sổ địa chỉ.",
   retry: "Thử lại",
   checking: "Đang kiểm tra yêu cầu…",
   optionsError: "Không kiểm tra được yêu cầu báo giá. Vui lòng thử lại.",
-  alreadyAsked: "Thiết kế đã được yêu cầu báo giá. Hãy chọn cách xử lý cho từng bản.",
+  /** Fail-open (04/12): quote-options could not be read; the ask is sent and the BE checks it. */
+  optionsUnchecked: "Kiểm tra khi gửi",
+  alreadyAsked: "Chọn cách xử lý cho từng bản.",
   choose: "Chọn cách xử lý",
   request: "Yêu cầu đang mở",
   quote: "Báo giá đang làm",
   supplement: "Báo giá bổ sung",
   signed: "Hợp đồng đã ký",
-  editReplacement: "Khi sửa yêu cầu, số thùng nhập sẽ thay số thùng hiện tại.",
   existingDesign: (design: string, project: string) =>
-    `${design} đã có trong yêu cầu báo giá đang mở của dự án ${project}. Hãy chọn đổi hoặc cộng số thùng trước khi gửi lại.`,
-  sameAddress:
-    "Mỗi địa chỉ chỉ có một yêu cầu đang mở. Hãy đổi hoặc cộng thêm số thùng vào yêu cầu này.",
+    `${design} đã có trong yêu cầu đang mở của ${project}.`,
+  sameAddress: "Đổi hoặc cộng số thùng",
   /**
    * ALREADY_QUOTED_AS_ASKED (audit round 2 Q12b): the design is on a live quote (or an unsigned
    * order) with exactly the cartons asked, so asking again changes nothing; a separate quote is the
    * one thing left to ask for.
    */
   alreadyQuotedAsAsked: (where: string, number: string | null | undefined) =>
-    `Thiết kế này đã có trong ${where === "SUPPLEMENT" ? "đơn" : "báo giá"} ${number ?? "đang làm"} với đúng số thùng bạn nhập, nên gửi lại không thay đổi gì. Nếu bạn cần một báo giá riêng, hãy chọn «Báo giá riêng».`,
+    `Đã có trong ${where === "SUPPLEMENT" ? "đơn" : "báo giá"} ${number ?? "đang làm"} với đúng số thùng này.`,
+  /** Every line is approved and an unapproved design would make the quote wait for it. */
+  holdsQuote: "Báo giá sẽ chờ bản chưa duyệt",
   viewQuote: "Xem báo giá",
   separate: "Báo giá riêng",
   replace: "Đổi số thùng thành",
@@ -38,7 +40,7 @@ export const QUOTE_REQUEST_LABELS = {
   allProjects: "Tất cả dự án",
   // UX round 3, K13: a quote outside any project is not "old"; say what it is.
   oldQuote: "Không thuộc dự án",
-  revisingListHint: "Báo giá đang được chỉnh sửa. Sale sẽ gửi bản mới.",
+  revisingListHint: "Đang sửa",
   revising: "Sale đang sửa báo giá",
-  beingRevised: "Sale đang sửa báo giá này, vui lòng chờ bản mới.",
+  beingRevised: "Chờ bản mới",
 } as const;

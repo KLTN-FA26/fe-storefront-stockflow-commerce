@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { MAX_QUOTE_CARTONS, vnToday, type QuoteRow } from "../quote-request-rules";
 import type { ProjectQuoteFormValues, ProjectQuoteRequestInput } from "../types";
 import { DesignStatusBadge } from "./design-status-badge";
+import { ProjectDesiredDates } from "./desired-dates-controls";
 import {
   CartonsInPieces,
   FIELD_ERROR,
@@ -122,56 +123,60 @@ export function QuoteRowItem({
 }
 
 /**
- * The request's one delivery date. On an add (`keptDate` given, null when no request is open) it
+ * The request's delivery date, or several with "Tôi muốn giao nhiều đợt". On an add (`keptDate` given, null when no request is open) it
  * starts blank and says which date blank keeps; on an edit it holds the request's date.
  */
 export function ProjectQuoteDateField({
   control,
-  error,
+  errors,
   disabled,
   keptDate,
 }: {
   control: Control<ProjectQuoteFormValues, unknown, ProjectQuoteRequestInput>;
-  error: string | undefined;
+  /** The form's errors: the one date's, or those of the list of dates (kế hoạch 2 §C). */
+  errors: FieldErrors<ProjectQuoteFormValues>;
   disabled: boolean;
   keptDate?: string | null | undefined;
 }) {
   const id = "project-quote-date";
+  const error = errors.desiredDeliveryDate?.message;
   const hinted = keptDate !== undefined;
   const describedBy = [hinted ? `${id}-hint` : "", error ? `${id}-error` : ""]
     .filter(Boolean)
     .join(" ");
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{SHARED_DATE_LABEL}</Label>
-      <Controller
-        control={control}
-        name="desiredDeliveryDate"
-        render={({ field }) => (
-          <DatePicker
-            id={id}
-            value={field.value ?? ""}
-            onChange={field.onChange}
-            onBlur={field.onBlur}
-            ref={field.ref}
-            min={vnToday()}
-            clearable
-            disabled={disabled}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={describedBy || undefined}
-          />
-        )}
-      />
-      {hinted ? (
-        <p id={`${id}-hint`} className="text-ink-tertiary text-xs">
-          {sharedDateHint(keptDate)}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${id}-error`} role="alert" className={FIELD_ERROR}>
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <ProjectDesiredDates control={control} errors={errors} idPrefix={id} disabled={disabled}>
+      <div className="grid gap-2">
+        <Label htmlFor={id}>{SHARED_DATE_LABEL}</Label>
+        <Controller
+          control={control}
+          name="desiredDeliveryDate"
+          render={({ field }) => (
+            <DatePicker
+              id={id}
+              value={field.value ?? ""}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              ref={field.ref}
+              min={vnToday()}
+              clearable
+              disabled={disabled}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={describedBy || undefined}
+            />
+          )}
+        />
+        {hinted ? (
+          <p id={`${id}-hint`} className="text-ink-tertiary text-xs">
+            {sharedDateHint(keptDate)}
+          </p>
+        ) : null}
+        {error ? (
+          <p id={`${id}-error`} role="alert" className={FIELD_ERROR}>
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </ProjectDesiredDates>
   );
 }

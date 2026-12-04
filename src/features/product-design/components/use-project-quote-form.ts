@@ -16,6 +16,7 @@ import {
   isCustomerInactive,
   isQuoteRequestClosed,
   isQuoteRequestConflict,
+  dateRefusalsOf,
   projectQuoteFieldErrorsOf,
   refusedQuoteDesignIdsOf,
 } from "../quote-request-errors";
@@ -99,16 +100,14 @@ export function useProjectQuoteForm({
     resolver: zodResolver(projectQuoteFormSchema),
     // An add's date starts blank and is sent only when picked: blank keeps the request's own (a
     // past one, or one just changed in another tab), which an add cannot check by a version.
-    defaultValues: formValuesOf(rows, mode === "edit" ? base?.desiredDeliveryDate : null),
+    defaultValues: formValuesOf(rows, mode === "edit" ? base : null),
   });
   const { fields } = useFieldArray({ control: form.control, name: "lines" });
   const typed = useWatch({ control: form.control, name: "lines" });
   const reread = useQuoteRequestReread(project.id, (fresh) => {
     setBase(fresh);
     if (fresh) {
-      form.reset(
-        formValuesOf(editRowsOf(designs, fresh, project.status), fresh.desiredDeliveryDate),
-      );
+      form.reset(formValuesOf(editRowsOf(designs, fresh, project.status), fresh));
     }
   });
 
@@ -129,8 +128,10 @@ export function useProjectQuoteForm({
       });
     }
     const found = projectQuoteFieldErrorsOf(error);
-    if (found?.desiredDeliveryDate) {
-      form.setError("desiredDeliveryDate", { message: found.desiredDeliveryDate });
+    for (const [name, message] of found
+      ? dateRefusalsOf(found, form.getValues("multipleDates"))
+      : []) {
+      form.setError(name, { message });
     }
     for (const [line, message] of found?.cartons ?? []) {
       const row = sent[line];

@@ -54,7 +54,7 @@ function ProjectQuoteFacts({
           </span>
         ) : null}
         <span className="text-ink-secondary tabular-nums">
-          Ngày giao: {desiredDateLabel(request.desiredDeliveryDate)}
+          Ngày giao: {desiredDateLabel(request.desiredDeliveryDate, request.desiredDeliveryDates)}
         </span>
       </div>
       {request.deliveryAddressLabel ? (
@@ -174,10 +174,6 @@ function ProjectQuoteRequestSection({
           >
             Báo giá cả dự án
           </h2>
-          <p className="text-ink-secondary text-sm">
-            Một yêu cầu cho nhiều bản, với một ngày giao chung. Sale lập một báo giá cho cả bộ khi
-            mọi bản đã được duyệt.
-          </p>
         </div>
         {offered && read && !(current && isPendingMergeAsk(current)) ? (
           <div className="flex flex-wrap gap-2">

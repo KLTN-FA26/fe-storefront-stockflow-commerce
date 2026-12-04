@@ -101,6 +101,9 @@ export const isTransientFailure = (error: unknown) =>
 export type QuoteFieldErrors = {
   cartons?: string;
   desiredDeliveryDate?: string;
+  /** Kế hoạch 2 §C: the list of dates (`desiredDeliveryDates`), and each date by its index. */
+  deliveryDatesList?: string;
+  deliveryDates?: ReadonlyMap<number, string>;
   deliveryAddressId?: string;
   whenAlreadyAsked?: string | undefined;
 };
@@ -118,9 +121,13 @@ export function quoteFieldErrorsOf(error: unknown): QuoteFieldErrors | null {
     ...(fields.deliveryAddressId ? { deliveryAddressId: fields.deliveryAddressId } : {}),
     ...(fields.whenAlreadyAsked.get(0) ? { whenAlreadyAsked: fields.whenAlreadyAsked.get(0) } : {}),
     ...(fields.desiredDeliveryDate ? { desiredDeliveryDate: fields.desiredDeliveryDate } : {}),
+    ...(fields.deliveryDatesList ? { deliveryDatesList: fields.deliveryDatesList } : {}),
+    ...(fields.deliveryDates.size ? { deliveryDates: fields.deliveryDates } : {}),
   };
   return found.cartons ||
     found.desiredDeliveryDate ||
+    found.deliveryDatesList ||
+    found.deliveryDates ||
     found.deliveryAddressId ||
     found.whenAlreadyAsked
     ? found
@@ -130,6 +137,9 @@ export function quoteFieldErrorsOf(error: unknown): QuoteFieldErrors | null {
 /** The field errors of a refused project request, `lines[i]` being the i-th line SENT. */
 export type ProjectQuoteFieldErrors = {
   desiredDeliveryDate?: string;
+  /** `desiredDeliveryDates` itself (too many, a duplicate) and each of its dates by index. */
+  deliveryDatesList?: string;
+  deliveryDates: ReadonlyMap<number, string>;
   /** By index in the request's `lines`. */
   cartons: ReadonlyMap<number, string>;
   deliveryAddressId?: string;
@@ -141,12 +151,17 @@ const LINE_CARTONS = /^lines\[(\d+)\]\.cartons$/;
 export function projectQuoteFieldErrorsOf(error: unknown): ProjectQuoteFieldErrors | null {
   if (!(error instanceof ApiError)) return null;
   let desiredDeliveryDate: string | undefined;
+  let deliveryDatesList: string | undefined;
+  const deliveryDates = new Map<number, string>();
   const cartons = new Map<number, string>();
   const whenAlreadyAsked = new Map<number, string>();
   let deliveryAddressId: string | undefined;
   for (const { field, message } of error.fieldErrorDetails) {
     const name = field.replace(/^quoteRequest\./, "");
     if (name === "desiredDeliveryDate") desiredDeliveryDate = message;
+    if (name === "desiredDeliveryDates") deliveryDatesList = message;
+    const date = /^desiredDeliveryDates\[(\d+)\]$/.exec(name);
+    if (date) deliveryDates.set(Number(date[1]), message);
     if (name === "deliveryAddressId") deliveryAddressId = message;
     const choice = /^lines\[(\d+)\]\.whenAlreadyAsked$/.exec(name);
     if (choice) whenAlreadyAsked.set(Number(choice[1]), message);
@@ -155,6 +170,8 @@ export function projectQuoteFieldErrorsOf(error: unknown): ProjectQuoteFieldErro
   }
   if (
     !desiredDeliveryDate &&
+    !deliveryDatesList &&
+    deliveryDates.size === 0 &&
     !deliveryAddressId &&
     cartons.size === 0 &&
     whenAlreadyAsked.size === 0
@@ -162,8 +179,32 @@ export function projectQuoteFieldErrorsOf(error: unknown): ProjectQuoteFieldErro
     return null;
   return {
     ...(desiredDeliveryDate ? { desiredDeliveryDate } : {}),
+    ...(deliveryDatesList ? { deliveryDatesList } : {}),
+    deliveryDates,
     ...(deliveryAddressId ? { deliveryAddressId } : {}),
     cartons,
     whenAlreadyAsked,
   };
+}
+
+/** The date fields of a form a refusal names: the one date, the list, or a date of the list. */
+export type DateFieldName = "desiredDeliveryDate" | "deliveryDates" | `deliveryDates.${number}`;
+
+/**
+ * Where a refusal's date errors go (kế hoạch 2 §C). With the list on, the BE's `desiredDeliveryDate`
+ * is its first date, so it goes under the list's first row; the list is sent sorted, as the form
+ * keeps it, so `desiredDeliveryDates[i]` is row i.
+ */
+export function dateRefusalsOf(
+  found: Pick<QuoteFieldErrors, "desiredDeliveryDate" | "deliveryDatesList" | "deliveryDates">,
+  multiple: boolean | undefined,
+): Array<[DateFieldName, string]> {
+  const out: Array<[DateFieldName, string]> = [];
+  if (found.desiredDeliveryDate)
+    out.push([multiple ? "deliveryDates.0" : "desiredDeliveryDate", found.desiredDeliveryDate]);
+  if (found.deliveryDatesList) out.push(["deliveryDates", found.deliveryDatesList]);
+  for (const [index, message] of found.deliveryDates ?? []) {
+    out.push([`deliveryDates.${index}`, message]);
+  }
+  return out;
 }

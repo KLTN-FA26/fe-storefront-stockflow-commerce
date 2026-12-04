@@ -117,7 +117,7 @@ describe("ProjectQuoteSection", () => {
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "40");
     await pickDate(
       user,
-      within(dialog).getByLabelText("Ngày giao mong muốn chung của dự án (không bắt buộc)"),
+      within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)"),
       FUTURE_DAY,
     );
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
@@ -155,7 +155,7 @@ describe("ProjectQuoteSection", () => {
     const dialog = await openDialog(user, "Thêm bản vào yêu cầu");
     // Every design is offered so another address can ask separately; the only fresh design starts chosen.
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(2);
-    expect(within(dialog).getByText(/báo giá sẽ chờ bản đó được duyệt/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Báo giá sẽ chờ bản chưa duyệt")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "6");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
 
@@ -335,11 +335,9 @@ describe("ProjectQuoteSection", () => {
     await screen.findByText("10 thùng", undefined, FIRST_READ);
     const dialog = await openDialog(user, "Thêm bản vào yêu cầu");
 
-    const date = within(dialog).getByLabelText(
-      "Ngày giao mong muốn chung của dự án (không bắt buộc)",
-    );
+    const date = within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)");
     expect(date).toHaveTextContent("Chọn ngày");
-    expect(date).toHaveAccessibleDescription(/Để trống thì giữ ngày này/);
+    expect(date).toHaveAccessibleDescription(/Hiện tại:/);
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "2");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
     expect(

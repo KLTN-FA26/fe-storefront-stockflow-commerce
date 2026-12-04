@@ -92,7 +92,6 @@ function DesignQuoteEntryBody({ design, onClose }: { design: Target; onClose: ()
             <Alert tone="danger">{describeProjectError(failure)}</Alert>
           </div>
         ) : null}
-        <p className="text-ink-tertiary text-xs">{L.next}</p>
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           <Button
             type="button"

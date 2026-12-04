@@ -44,8 +44,6 @@ export const PRINT_SAMPLE_CONFIG = {
 
 export const PRINT_SAMPLE_LABELS = {
   pageTitle: "Duyệt mẫu in",
-  pageSubtitle:
-    "Xem ảnh, video mẫu in của từng sản phẩm rồi duyệt hoặc yêu cầu in lại. Mẫu chờ bạn hiện trước.",
   navLabel: "Duyệt mẫu in",
   navDescription: "Ảnh mẫu in chờ bạn duyệt",
   navBadge: (count: number) => `${count} lần mẫu chờ bạn duyệt`,
@@ -71,8 +69,7 @@ export const PRINT_SAMPLE_LABELS = {
   viewOrder: "Xem đơn hàng",
   viewOrderNumber: (orderNumber: string) => `Xem đơn ${orderNumber}`,
   generalMedia: "Ảnh chung",
-  generalMediaHint: "Ảnh, video chụp chung cho cả lần mẫu này.",
-  noMedia: "Chưa có ảnh mẫu cho sản phẩm này. Điều phối sản xuất sẽ gửi ảnh trước khi bạn duyệt.",
+  noMedia: "Chưa có ảnh mẫu.",
   skuCode: "Mã",
   approve: "Duyệt mẫu",
   reprint: "Yêu cầu in lại",
@@ -93,20 +90,18 @@ export const PRINT_SAMPLE_LABELS = {
   confirmTitle: "Gửi trả lời mẫu in?",
   confirmApproved: "Duyệt",
   confirmReprint: "In lại",
-  confirmPending: (count: number) => `${count} sản phẩm chưa chọn vẫn chờ bạn trả lời sau.`,
-  confirmWarning:
-    "Sản phẩm đã duyệt sẽ được in hàng loạt theo mẫu, không đổi thiết kế được. Trả lời đã gửi không sửa được.",
+  confirmPending: (count: number) => `${count} sản phẩm chưa chọn`,
+  confirmWarning: "Gửi rồi không sửa được.",
   confirmSend: "Gửi trả lời",
   confirmBack: "Xem lại",
   sent: "Đã gửi trả lời mẫu in",
   sendError: "Chưa gửi được trả lời",
   allApprovedTitle: "Bạn đã duyệt tất cả mẫu",
-  allApprovedBody: "Đơn vị sản xuất bắt đầu in hàng loạt. Bạn theo dõi tiến độ trong đơn hàng.",
-  reprintBody: "Điều phối sản xuất sẽ gửi ảnh mẫu in lại theo ghi chú của bạn tại đây.",
+  allApprovedBody: "Đang in hàng loạt",
+  reprintBody: "Chờ ảnh mẫu in lại",
   closedBody: "Lần mẫu này không còn chờ trả lời.",
   earlierRounds: "Các lần mẫu trước",
   emptyTitle: "Chưa có mẫu in nào",
-  emptyBody: "Khi đơn vị sản xuất in mẫu cho đơn hàng của bạn, ảnh mẫu sẽ hiện ở đây để bạn duyệt.",
   loadError: "Không tải được mẫu in",
   roundNotFound: "Không tìm thấy lần mẫu in này, hoặc mẫu không thuộc tài khoản của bạn.",
   retry: "Thử lại",
@@ -129,17 +124,15 @@ export const PRINT_SAMPLE_LABELS = {
   },
   card: {
     eyebrow: "Duyệt mẫu in",
-    hint: "Duyệt từng sản phẩm ngay tại đây, hoặc mở trang mẫu in để xem ảnh lớn.",
     approveSku: "Duyệt",
     reprintSku: "In lại",
     reprintRound: "In lại mẫu",
     approveTitle: (name: string) => (name ? `Duyệt mẫu ${name}?` : "Duyệt mẫu?"),
-    approveDescription: "Sau khi duyệt sẽ in hàng loạt theo mẫu này, không đổi thiết kế được.",
+    approveDescription: "Duyệt rồi không đổi được.",
     /** A card posted before D137 is answered as one round: "lần N". */
     wholeRound: (roundNo: number | null | undefined) => (roundNo ? `lần ${roundNo}` : ""),
     reprintTitle: (name: string) => `Yêu cầu in lại ${name}`,
-    reprintDescription:
-      "Điều phối sản xuất sẽ gửi ảnh mẫu in lại theo ghi chú của bạn trong cuộc trò chuyện này.",
+    reprintDescription: "Theo ghi chú của bạn",
     reprintConfirm: "Gửi yêu cầu in lại",
   },
 } as const;

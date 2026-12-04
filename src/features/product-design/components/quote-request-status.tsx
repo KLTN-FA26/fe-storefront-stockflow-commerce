@@ -8,6 +8,7 @@ import { FLOW_TEXT } from "@/constants/product-design-quote-request-status-text"
 import { QUOTE_MERGE_LABELS as M } from "@/constants/quote-merge";
 
 import { cn } from "@/lib/cn";
+import { desiredDeliveryText } from "@/lib/domain/desired-delivery-dates";
 import { formatDate, formatNumber } from "@/lib/format";
 
 import { Badge } from "@/components/ui/badge";
@@ -109,8 +110,11 @@ export const cartonsLabel = (cartons: number) =>
   FLOW_TEXT.quoteRequestStatusText6(formatNumber(cartons));
 
 /** A `yyyy-MM-dd` as the customer reads it (Asia/Ho_Chi_Minh); "Chưa chọn" without one. */
-export const desiredDateLabel = (date: string | null | undefined) =>
-  date ? formatDate(date) : FLOW_TEXT.quoteRequestStatusText7;
+/** The one date asked, or "Giao 3 đợt: …" when several were suggested (kế hoạch 2 §C). */
+export const desiredDateLabel = (
+  date: string | null | undefined,
+  dates?: readonly string[] | null | undefined,
+) => desiredDeliveryText(date, dates, FLOW_TEXT.quoteRequestStatusText7);
 
 /** The date field of an add: it is the project request's one date, shared by every design. */
 export const SHARED_DATE_LABEL = FLOW_TEXT.quoteRequestStatusText8;

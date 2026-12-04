@@ -25,6 +25,8 @@ export const designQuoteRequestPayloadSchema = z.object({
   returnReason: text,
   cartons: count,
   desiredDeliveryDate: text,
+  /** Kế hoạch 2 §C: the dates suggested, ascending; absent when none were. */
+  desiredDeliveryDates: z.array(z.string()).nullish(),
   requestStatus: text,
   requestedAt: text,
   quoteId: text,
@@ -40,6 +42,8 @@ export const projectQuoteRequestPayloadSchema = z.object({
   projectName: z.string(),
   status: text,
   desiredDeliveryDate: text,
+  /** Kế hoạch 2 §C: the dates suggested, ascending; absent when none were. */
+  desiredDeliveryDates: z.array(z.string()).nullish(),
   requestedAt: text,
   lines: z
     .array(

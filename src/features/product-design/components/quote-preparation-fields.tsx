@@ -112,6 +112,10 @@ export function QuotePreparationFields({
           {state.message}
         </p>
       ) : null}
+      {!state.message && state.options.isError ? (
+        // Fail-open: quote-options could not be read; the ask can still be sent (BE checks it).
+        <p className="text-ink-tertiary text-xs">{L.optionsUnchecked}</p>
+      ) : null}
       {askNow ? <p className="text-ink-secondary text-sm">{L.alreadyAsked}</p> : null}
       <QuoteConflictFields state={state} disabled={disabled} shown={shown} />
     </div>

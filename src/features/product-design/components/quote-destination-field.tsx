@@ -48,7 +48,6 @@ export function QuoteDestinationField({
           <RadioGroupItem id="quote-destination-separate" value={SEPARATE_DESTINATION} />
           <Label htmlFor="quote-destination-separate" className="grid flex-1 gap-0.5">
             <span>{M.separate}</span>
-            <span className="text-ink-tertiary text-xs font-normal">{M.separateHint}</span>
           </Label>
         </div>
         {state.deals.map((deal) => {

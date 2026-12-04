@@ -1,4 +1,5 @@
 import { isReturned } from "./lifecycle";
+import { desiredDatesFormOf } from "./quote-request-date-values";
 import type {
   Design,
   DesignProject,
@@ -132,10 +133,11 @@ export function editRowsOf(
   });
 }
 
+/** The dialog's starting values: the rows, and the dates of the request edited (none on an add). */
 export const formValuesOf = (
   rows: readonly QuoteRow[],
-  desiredDeliveryDate: string | null | undefined,
+  request?: Pick<ProjectQuoteRequest, "desiredDeliveryDate" | "desiredDeliveryDates"> | null,
 ): ProjectQuoteFormValues => ({
   lines: rows.map(({ designId, chosen, cartons }) => ({ designId, chosen, cartons })),
-  desiredDeliveryDate: desiredDeliveryDate ?? "",
+  ...desiredDatesFormOf(request?.desiredDeliveryDate, request?.desiredDeliveryDates),
 });

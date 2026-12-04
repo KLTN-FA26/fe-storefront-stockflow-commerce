@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 
 import { MAX_QUOTE_CARTONS, vnToday } from "../quote-request-rules";
 
+import { QuoteDesiredDates } from "./desired-dates-controls";
 import { described, CartonsInPieces } from "./quote-request-fields";
 import {
   SHARED_DATE_LABEL,
@@ -90,35 +91,37 @@ export function QuoteRequestFields({
           </p>
         ) : null}
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor={dateId}>{SHARED_DATE_LABEL}</Label>
-        <Controller
-          control={control}
-          name="desiredDeliveryDate"
-          render={({ field }) => (
-            <DatePicker
-              id={dateId}
-              value={field.value ?? ""}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              ref={field.ref}
-              min={vnToday()}
-              clearable
-              disabled={disabled}
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={described(dateId, dateError)}
-            />
-          )}
-        />
-        <p id={`${dateId}-hint`} className="text-ink-tertiary text-xs">
-          {sharedDateHint(keptDate)}
-        </p>
-        {dateError ? (
-          <p id={`${dateId}-error`} role="alert" className={FIELD_ERROR}>
-            {dateError}
+      <QuoteDesiredDates control={control} errors={errors} idPrefix={idPrefix} disabled={disabled}>
+        <div className="grid gap-2">
+          <Label htmlFor={dateId}>{SHARED_DATE_LABEL}</Label>
+          <Controller
+            control={control}
+            name="desiredDeliveryDate"
+            render={({ field }) => (
+              <DatePicker
+                id={dateId}
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                ref={field.ref}
+                min={vnToday()}
+                clearable
+                disabled={disabled}
+                aria-invalid={dateError ? true : undefined}
+                aria-describedby={described(dateId, dateError)}
+              />
+            )}
+          />
+          <p id={`${dateId}-hint`} className="text-ink-tertiary text-xs">
+            {sharedDateHint(keptDate)}
           </p>
-        ) : null}
-      </div>
+          {dateError ? (
+            <p id={`${dateId}-error`} role="alert" className={FIELD_ERROR}>
+              {dateError}
+            </p>
+          ) : null}
+        </div>
+      </QuoteDesiredDates>
     </div>
   );
 }

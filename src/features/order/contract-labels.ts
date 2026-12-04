@@ -1,3 +1,5 @@
+import { DELIVER_BY_LABEL } from "@/constants/desired-delivery-dates";
+
 import { CONTRACT_STATUS, deliveryBatchStateOf, type StatusMeta } from "@/lib/domain/status-map";
 import {
   INSTALLMENT_MILESTONE_LABEL,
@@ -21,11 +23,17 @@ export const CONTRACT_SECTION_ID = "hop-dong";
 /** The contract's status in the customer's words (kltn-docs 14 §5.2): the map chat cards read too. */
 export const CONTRACT_STATUS_META: Readonly<Record<ContractStatus, StatusMeta>> = CONTRACT_STATUS;
 
-/** "15/12/2026 – 20/12/2026", one date when both are the same, or "Chưa xác định". */
+/**
+ * "15/12/2026 – 20/12/2026"; "Giao chậm nhất 15/12/2026" when both days are the same (kế hoạch 2 §B:
+ * Sales set one deadline, delivered any day up to it); "Chưa xác định" without a window. A contract
+ * drawn up with a real range still reads as the range.
+ */
 export function batchWindow(batch: Pick<ContractBatch, "windowStart" | "windowEnd">): string {
   const { windowStart, windowEnd } = batch;
-  if (windowStart && windowEnd && windowStart !== windowEnd) {
-    return `${formatDate(windowStart)} – ${formatDate(windowEnd)}`;
+  if (windowStart && windowEnd) {
+    return windowStart === windowEnd
+      ? DELIVER_BY_LABEL(formatDate(windowEnd))
+      : `${formatDate(windowStart)} – ${formatDate(windowEnd)}`;
   }
   const day = windowStart ?? windowEnd;
   return day ? formatDate(day) : "Chưa xác định";

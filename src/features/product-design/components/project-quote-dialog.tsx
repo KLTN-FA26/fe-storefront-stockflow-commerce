@@ -93,24 +93,13 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
     <form onSubmit={state.submit} noValidate className={DIALOG_FORM}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>
-          {mode === "edit"
-            ? "Bỏ chọn bản không cần báo giá nữa, đổi số thùng hoặc ngày giao. Muốn thêm bản, dùng “Thêm bản vào yêu cầu”."
-            : base
-              ? `Các bản chọn được thêm vào yêu cầu đang mở của ${project.name}; các bản đã có giữ nguyên.`
-              : `Chọn các bản của ${project.name}, nhập số thùng mong muốn cho từng bản (chỉ là gợi ý) và một ngày giao chung. Sale lập một báo giá cho cả bộ khi mọi bản đã được duyệt.`}
-        </DialogDescription>
+        <DialogDescription>{project.name}</DialogDescription>
       </DialogHeader>
       <div className={DIALOG_SCROLL_BODY}>
         <QuoteRereadNotices reread={state.reread} />
         {gone ? null : (
           <>
-            {state.holds ? (
-              <Alert tone="warning">
-                Mọi bản trong yêu cầu đều đã được duyệt. Nếu thêm bản chưa duyệt, báo giá sẽ chờ bản
-                đó được duyệt.
-              </Alert>
-            ) : null}
+            {state.holds ? <Alert tone="warning">{L.holdsQuote}</Alert> : null}
             <QuoteRowList
               legend={copy.legend}
               projectStatus={project.status}
@@ -121,9 +110,6 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
               form={state.form}
               pending={ask.isPending}
             />
-            {mode === "edit" ? (
-              <p className="text-ink-secondary text-sm">{L.editReplacement}</p>
-            ) : null}
             <QuotePreparationFields
               state={state.preparation}
               disabled={ask.isPending || state.preparation.checking}
@@ -140,7 +126,7 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
             />
             <ProjectQuoteDateField
               control={state.form.control}
-              error={state.form.formState.errors.desiredDeliveryDate?.message}
+              errors={state.form.formState.errors}
               disabled={ask.isPending}
               keptDate={mode === "add" ? (base?.desiredDeliveryDate ?? null) : undefined}
             />

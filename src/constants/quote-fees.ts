@@ -28,11 +28,10 @@ export const CARTON_SURCHARGE_TEXT = {
 export const SHIPPING_FEE_DETAIL_TEXT = {
   title: "Chi tiết phí vận chuyển",
   total: "Phí vận chuyển",
-  totalHint: "Số tính vào báo giá, chưa gồm VAT; VAT được cộng ở tổng báo giá.",
+  totalHint: "Chưa gồm VAT",
   distance: "Quãng đường",
   km: (km: string) => `${km} km`,
-  bandByHand:
-    "Không đo được quãng đường tới địa chỉ giao, nên Sale chọn mức giá theo khoảng cách cho bạn.",
+  bandByHand: "Giá theo khoảng cách",
   howComputed: "Cách tính theo từng đợt giao",
   batch: (batchNo: number, volume: string) => `Đợt ${batchNo} · ${volume} m³`,
   dropFee: "Phí điểm giao",
@@ -44,27 +43,18 @@ export const SHIPPING_FEE_DETAIL_TEXT = {
   /** Item 11: what the offer charges for the batch, from the lines' surcharges per carton. */
   batchCharged: "Bạn trả cho đợt này",
   distanceFee: "Cộng theo bảng giá",
-  adjusted:
-    "Sale đã chốt phí vận chuyển khác với cách tính theo bảng giá; số tính vào báo giá là số ở trên.",
-  rounding:
-    "Các số theo đợt chỉ để bạn thấy cách tính; chúng có thể lệch vài đồng do làm tròn so với phí tính vào báo giá và phí trên hoá đơn.",
+  adjusted: "Phí đã chốt riêng",
   /** Item 11: the surcharges per carton are rounded up, so the fee charged is a little above the policy's. */
-  roundingUp: (difference: string) =>
-    `Phí vận chuyển được chia theo thể tích cho từng thùng và làm tròn lên mỗi thùng, nên số bạn trả cao hơn cách tính theo bảng giá ${difference}.`,
-  unmeasured: (skus: string) =>
-    `Chưa đo được thể tích thùng của: ${skus}. Phí của các mã này chưa có trong cách tính.`,
+  roundingUp: (difference: string) => `Làm tròn lên: +${difference}`,
+  unmeasured: (skus: string) => `Chưa đo thể tích: ${skus}`,
   /** INCOMPLETE: the SKUs Sales are completing, without a figure. */
-  completing: (skus: string) => `Mã đang chờ bổ sung kích thước thùng: ${skus}.`,
+  completing: (skus: string) => `Chờ kích thước thùng: ${skus}`,
   notPriced: {
-    NO_ORIGIN: "Chưa chọn kho xuất hàng nên chưa tính được phí vận chuyển theo quãng đường.",
-    NO_DESTINATION:
-      "Địa chỉ giao chưa xác định được vị trí nên chưa tính được phí vận chuyển theo quãng đường.",
-    UNAVAILABLE:
-      "Chưa đo được quãng đường tới địa chỉ giao. Phí vận chuyển (nếu có) do Sale báo trong các khoản phí.",
-    NOTHING_ESTIMABLE:
-      "Chưa có thùng hàng nào đo được thể tích nên chưa tính được phí vận chuyển theo bảng giá.",
-    INCOMPLETE:
-      "Sale đang bổ sung kích thước thùng nên phí vận chuyển chưa tính xong. Phí sẽ có trong báo giá Sale gửi lại.",
+    NO_ORIGIN: "Chưa chọn kho xuất",
+    NO_DESTINATION: "Chưa định vị địa chỉ giao",
+    UNAVAILABLE: "Chưa đo được quãng đường",
+    NOTHING_ESTIMABLE: "Chưa đo được thể tích",
+    INCOMPLETE: "Đang bổ sung kích thước thùng",
     UNKNOWN: "Chưa có chi tiết cách tính phí vận chuyển.",
   },
 } as const;

@@ -100,7 +100,6 @@ export function ShippingFeeDetail({
           {T.unmeasured(figures.unmeasuredSkus.join(", "))}
         </p>
       ) : null}
-      <p className="text-ink-tertiary text-xs">{T.rounding}</p>
     </div>
   );
 }

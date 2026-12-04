@@ -122,9 +122,7 @@ describe("SAMPLE_APPROVAL card", () => {
     renderMessage(waiting());
     await user.click(screen.getByRole("button", { name: "Duyệt mẫu" }));
     const dialog = await screen.findByRole("dialog", { name: "Duyệt mẫu lần 1?" });
-    expect(dialog).toHaveTextContent(
-      "Sau khi duyệt sẽ in hàng loạt theo mẫu này, không đổi thiết kế được.",
-    );
+    expect(dialog).toHaveTextContent("Duyệt rồi không đổi được.");
     expect(post).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "Duyệt mẫu" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
@@ -282,9 +280,8 @@ describe("CONTRACT card waiting for the signature", () => {
       }),
     );
     expect(screen.getByText("Đã ký, chờ công ty ký")).toBeInTheDocument();
-    expect(screen.queryByText(/ký bằng mã xác thực email/)).not.toBeInTheDocument();
   });
-  it("says it waits for the customer, from their side (SF-UX-2), with how to send it back", () => {
+  it("says it waits for the customer, from their side (SF-UX-2), with no how-to note", () => {
     renderMessage(
       cardMessageJson("CONTRACT", {
         contractId: "66666666-6666-4666-8666-666666666666",
@@ -295,13 +292,12 @@ describe("CONTRACT card waiting for the signature", () => {
     );
     const card = screen.getByRole("region", { name: /Hợp đồng mua bán/ });
     expect(within(card).getByText("Chờ bạn ký")).toBeInTheDocument();
-    expect(within(card).getByText(/ký bằng mã xác thực email/)).toBeInTheDocument();
     expect(within(card).queryByText(/Đã gửi bản ký/)).not.toBeInTheDocument();
   });
 });
 
 describe("WF-02 FE-8: a CANCELLED contract card", () => {
-  it("says 'Đã huỷ', offers no download, signing nor order link, and that a new one comes here", () => {
+  it("says 'Đã huỷ', offers no download, signing nor order link, and says it is cancelled", () => {
     renderMessage(
       cardMessageJson("CONTRACT", {
         contractId: "66666666-6666-4666-8666-666666666666",
@@ -316,9 +312,7 @@ describe("WF-02 FE-8: a CANCELLED contract card", () => {
     // Owner decision 15: the order may be back in DRAFT while Sale redraws it, and its page a 404.
     expect(within(card).queryByRole("link", { name: "Xem đơn hàng" })).not.toBeInTheDocument();
     expect(within(card).queryByText(/gửi bản scan hoặc PDF có chữ ký/)).not.toBeInTheDocument();
-    expect(
-      within(card).getByText(/bạn sẽ nhận bản mới trong cuộc trò chuyện này/),
-    ).toBeInTheDocument();
+    expect(within(card).getByText("Hợp đồng đã huỷ.")).toBeInTheDocument();
   });
 
   it("downloads the contract through its short-lived link, opening no tab (no about:blank)", async () => {

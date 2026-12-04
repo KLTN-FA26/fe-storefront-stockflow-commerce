@@ -1,6 +1,6 @@
 export const FLOW_TEXT = {
   quoteRequestCardText1: "Sale đã lập báo giá",
-  quoteRequestCardText2: "từ yêu cầu này. Báo giá sẽ hiện trong cuộc trò chuyện khi Sale gửi.",
+  quoteRequestCardText2: "từ yêu cầu này.",
   quoteRequestCardText3: (...values: unknown[]) => "" + String(values[0]) + " thùng",
   quoteRequestCardText4: "Yêu cầu báo giá",
   quoteRequestCardText5: "Xem bản thiết kế",

@@ -385,7 +385,8 @@ describe("OrderContractCard — the window in force (kltn-docs 17 BR-28)", () =>
     const second = items.find((item) => /Đợt 2/.test(item.textContent ?? ""));
     expect(second).toBeDefined();
     expect(second).toHaveTextContent("28/12/2026 – 30/12/2026");
-    expect(second).toHaveTextContent("Lịch ban đầu theo hợp đồng: 23/12/2026");
+    // A one-day window is a deadline (kế hoạch 2 §B).
+    expect(second).toHaveTextContent("Lịch ban đầu theo hợp đồng: Giao chậm nhất 23/12/2026");
     expect(second).toHaveTextContent("Theo đề nghị của quý khách");
     expect(second).toHaveTextContent("dời ngày 28/11/2026");
     // The batch that did not move is as signed, with no mark
