@@ -3,9 +3,9 @@
 import { useRef } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { LocationMap, type MapPoint } from "@/components/shared";
+import { LocationMap, useMapKey, type MapPoint } from "@/components/shared";
 
-import { ADDRESS_LINE1_FIELD } from "../labels";
+import { ADDRESS_GEO_LABELS, ADDRESS_LINE1_FIELD } from "../labels";
 import { useAddressPlaceLookup } from "../queries";
 import { GEO_FIELDS } from "../schemas";
 import { pinToGeoPoint, placeToGeoPoint } from "../selectors";
@@ -19,17 +19,22 @@ type AddressForm = UseFormReturn<AddressFormInput, unknown, AddressFormValues>;
  * The street field (`line1`) with Goong suggestions, wired to the address form (kltn-docs 18 BR-13):
  *  - picking a suggestion fills line1 with its text and keeps its point (latitude, longitude, GOONG) when
  *    the place has one; a 204 / failed place keeps the text without a point, silently;
- *  - with a point, a map shows it; dragging the pin keeps the new spot (PIN) — moving it is never needed;
+ *  - a SHIPPING address always has the map (flow audit 2026-12-05): with a point it shows the pin, without one it
+ *    shows Vietnam; tapping the map or dragging the pin keeps the new spot (PIN) — moving it is never needed;
+ *    a BILLING address has no map (nothing is delivered there);
  *  - editing the text afterwards clears the point (it is no longer the place picked on the map);
  *  - typing by hand is always allowed, and a missing point never blocks saving.
  */
 export function AddressLine1Field({ form }: { form: AddressForm }) {
   const { control, register, setValue, getValues, formState } = form;
-  const [line1, latitude, longitude] = useWatch({
+  const [line1, latitude, longitude, type] = useWatch({
     control,
-    name: ["line1", "latitude", "longitude"],
+    name: ["line1", "latitude", "longitude", "type"],
   });
   const located = latitude !== undefined && longitude !== undefined;
+  // Flow audit 2026-12-05: only a shipping address needs its spot on the map (the distance fee is priced from it).
+  const mapKey = useMapKey();
+  const withMap = type === "SHIPPING" && mapKey !== "";
   const lookupPlace = useAddressPlaceLookup();
   const prefillRegion = useRegionPrefill(form);
   // Bumped by every edit and pick: a place answering after either belongs to a text no longer there.
@@ -91,7 +96,18 @@ export function AddressLine1Field({ form }: { form: AddressForm }) {
         error={formState.errors.line1?.message}
         onPick={(suggestion) => void pick(suggestion)}
       />
-      <LocationMap point={located ? { latitude, longitude } : null} draggable onPinMove={movePin} />
+      {withMap && (
+        <div className="space-y-1">
+          <LocationMap
+            point={
+              latitude !== undefined && longitude !== undefined ? { latitude, longitude } : null
+            }
+            draggable
+            onPinMove={movePin}
+          />
+          <p className="text-ink-tertiary text-xs">{ADDRESS_GEO_LABELS.mapHint}</p>
+        </div>
+      )}
     </div>
   );
 }

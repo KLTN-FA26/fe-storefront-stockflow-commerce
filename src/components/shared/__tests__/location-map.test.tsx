@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -79,6 +79,33 @@ describe("LocationMap", () => {
     render(<LocationMap apiKey="test-key" point={SAIGON} draggable onPinMove={() => false} />);
     await pinShown();
     act(() => goongFake.pin().drag(48.85, 2.35));
+    expect(goongFake.pin().lngLat).toEqual([SAIGON.longitude, SAIGON.latitude]);
+  });
+
+  it("an editable map without a point shows Vietnam without a pin; a tap places it and reports it", async () => {
+    const onPinMove = vi.fn(() => true);
+    render(<LocationMap apiKey="test-key" point={null} draggable onPinMove={onPinMove} />);
+    expect(screen.getByRole("region", { name: "Bản đồ vị trí" })).toBeInTheDocument();
+    await waitFor(() => expect(goongFake.maps).toHaveLength(1));
+    expect(goongFake.map().center).toEqual([106.0, 16.2]);
+    expect(goongFake.hasPin()).toBe(false);
+    act(() => goongFake.map().click(10.78, 106.7));
+    await pinShown();
+    expect(goongFake.pin().lngLat).toEqual([106.7, 10.78]);
+    expect(goongFake.pin().draggable).toBe(true);
+    expect(onPinMove).toHaveBeenCalledWith({ latitude: 10.78, longitude: 106.7 });
+  });
+
+  it("a refused tap leaves no pin; a read-only map ignores taps", async () => {
+    const { rerender } = render(
+      <LocationMap apiKey="test-key" point={null} draggable onPinMove={() => false} />,
+    );
+    await waitFor(() => expect(goongFake.maps).toHaveLength(1));
+    act(() => goongFake.map().click(48.85, 2.35));
+    expect(goongFake.hasPin()).toBe(false);
+    rerender(<LocationMap apiKey="test-key" point={SAIGON} />);
+    await pinShown();
+    act(() => goongFake.map().click(10.78, 106.7));
     expect(goongFake.pin().lngLat).toEqual([SAIGON.longitude, SAIGON.latitude]);
   });
 

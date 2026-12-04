@@ -2,7 +2,7 @@
 // `vi.mock("@goongmaps/goong-js", () => import("@/test/goong-js-fake"))` and read `goongFake`.
 import { vi } from "vitest";
 
-type Listener = () => void;
+type Listener = (event?: unknown) => void;
 
 class Emitter {
   private listeners = new Map<string, Listener[]>();
@@ -10,8 +10,8 @@ class Emitter {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
     return this;
   }
-  emit(type: string) {
-    for (const listener of this.listeners.get(type) ?? []) listener();
+  emit(type: string, event?: unknown) {
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
   }
 }
 
@@ -41,6 +41,10 @@ export class FakeMap extends Emitter {
   }
   resize() {
     return this;
+  }
+  /** What the customer does with a tap: a click on the map at that spot. */
+  click(latitude: number, longitude: number) {
+    this.emit("click", { lngLat: { lat: latitude, lng: longitude } });
   }
 }
 
@@ -97,6 +101,10 @@ export const goongFake = {
     const pin = this.markers.at(-1);
     if (!pin) throw new Error("no pin on the map");
     return pin;
+  },
+  /** Whether a pin stands on the map (made and not removed). */
+  hasPin(): boolean {
+    return this.markers.some((marker) => marker.element.isConnected);
   },
   map(): FakeMap {
     const map = this.maps.at(-1);
