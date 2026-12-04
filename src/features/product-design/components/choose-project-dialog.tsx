@@ -21,7 +21,7 @@ import { cn } from "@/lib/cn";
 import { describeProjectError } from "../errors";
 import { useCreateProject } from "../mutations";
 import { PROJECT_DESIGN_LIMIT, projectCreateInputSchema } from "../project-schemas";
-import { useProjectPreviews, useProjects } from "../queries";
+import { useProjectDesigns, useProjects } from "../queries";
 import type { ProjectSummary } from "../types";
 import { DesignListSkeleton, DesignLoadError } from "./design-list-states";
 import { PreviewStrip } from "./project-card";
@@ -107,7 +107,7 @@ function ProjectTile({
   checked: boolean;
   onCheck: (projectId: string) => void;
 }) {
-  const previews = useProjectPreviews(project.id);
+  const designs = useProjectDesigns(project.id).data;
   // docs 12 BR-23: a project holds at most PROJECT_DESIGN_LIMIT designs.
   const full = project.designCount >= PROJECT_DESIGN_LIMIT;
   return (
@@ -121,7 +121,7 @@ function ProjectTile({
             : "hover:border-border-strong cursor-pointer hover:shadow-[var(--sh-md)]",
         )}
       >
-        <PreviewStrip urls={previews} name={project.name} />
+        <PreviewStrip designs={designs} count={project.designCount} name={project.name} />
         <span className="flex flex-1 items-start gap-3 p-3">
           <Checkbox
             checked={checked}
