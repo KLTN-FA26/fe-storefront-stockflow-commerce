@@ -18,7 +18,7 @@ import {
   useProjectQuoteRequests,
   visibleQuoteRequests,
 } from "../quote-request-queries";
-import { addRowsOf } from "../quote-request-rules";
+import { reservedQuoteDesignIds } from "../quote-request-rules";
 import type { Design, DesignProject, ProjectQuoteRequest } from "../types";
 import { DesignStatusBadge } from "./design-status-badge";
 import { ProjectQuoteDialog } from "./project-quote-dialog";
@@ -40,9 +40,11 @@ import {
 function ProjectQuoteFacts({
   request,
   offered,
+  history,
 }: {
   request: ProjectQuoteRequest;
   offered: boolean;
+  history: boolean;
 }) {
   return (
     <div className="bg-bg-subtle grid gap-2 rounded-[var(--r-md)] p-3 text-sm">
@@ -53,14 +55,16 @@ function ProjectQuoteFacts({
             Đã duyệt {formatNumber(request.approvedCount)}/{formatNumber(request.lineCount)}
           </span>
         ) : null}
-        <span className="text-ink-secondary tabular-nums">
-          Ngày giao:{" "}
-          <span className="text-ink-primary font-medium">
-            {desiredDateLabel(request.desiredDeliveryDate, request.desiredDeliveryDates)}
+        {!request.merge && (request.desiredDeliveryDate || request.desiredDeliveryDates?.length) ? (
+          <span className="text-ink-secondary tabular-nums">
+            Ngày giao:{" "}
+            <span className="text-ink-primary font-medium">
+              {desiredDateLabel(request.desiredDeliveryDate, request.desiredDeliveryDates)}
+            </span>
           </span>
-        </span>
+        ) : null}
       </div>
-      {request.deliveryAddressLabel ? (
+      {!request.merge && request.deliveryAddressLabel ? (
         <p className="text-ink-secondary">
           {L.address}:{" "}
           <span className="text-ink-primary font-medium">{request.deliveryAddressLabel}</span>
@@ -69,14 +73,25 @@ function ProjectQuoteFacts({
       <ul aria-label="Các bản trong yêu cầu" className="grid gap-2">
         {request.lines.map((line) => (
           <li key={line.designId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-ink-primary min-w-0 flex-1 truncate">{line.designName}</span>
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate",
+                history ? "text-ink-secondary" : "text-ink-primary",
+              )}
+            >
+              {line.designName}
+            </span>
             {line.designStatus === "APPROVED" ? null : (
               <DesignStatusBadge
                 status={line.designStatus}
                 returned={line.designStatus === "DRAFT" && !!line.returnReason}
               />
             )}
-            <span className="text-ink-primary tabular-nums">{cartonsLabel(line.cartons)}</span>
+            <span
+              className={cn("tabular-nums", history ? "text-ink-secondary" : "text-ink-primary")}
+            >
+              {cartonsLabel(line.cartons)}
+            </span>
             {line.customerSku ? (
               <span className="text-ink-tertiary basis-full font-mono text-xs break-all">
                 {line.customerSku}
@@ -97,11 +112,8 @@ function ProjectQuoteFacts({
 }
 
 /**
- * The project's quote request on its page (docs 12 §4.11; only a project asks a quote, BE PR #560):
- * the one open now (else the latest), "Yêu cầu báo giá cả dự án" while none is open, and "Thêm bản
- * vào yêu cầu" / "Sửa yêu cầu báo giá cả dự án" / "Rút yêu cầu báo giá" while one is. A closed project still asks, over its
- * approved designs only. With nothing to ask over and nothing asked it is not shown: the page's
- * steps say what comes first (UI/UX 27/11, sf-12).
+ * Project quote facts and request editing. The steps own the request CTA on an active project;
+ * standalone and closed-project sections own it themselves. History follows active requests.
  */
 function ProjectQuoteRequestSection({
   project,
@@ -109,8 +121,10 @@ function ProjectQuoteRequestSection({
   asking: askingProp,
   onAskingChange,
   request,
+  secondary = false,
 }: {
   request?: ProjectQuoteRequest;
+  secondary?: boolean;
   project: DesignProject;
   /** Undefined while the designs are read. */
   designs: readonly Design[] | undefined;
@@ -135,19 +149,29 @@ function ProjectQuoteRequestSection({
   // lines' cartons): nothing is offered, and a failed read says so with "Thử lại" below.
   const read = requests.isSuccess;
   // Nothing left to add: every design that can join is on the open request already.
-  const locked = designs === undefined || addRowsOf(designs, open, project.status).length === 0;
+  const reserved = reservedQuoteDesignIds(requests.data);
+  const locked =
+    designs === undefined ||
+    !designs.some((design) => design.status === "APPROVED" && !reserved.has(design.id));
+  const ownsAsk = !secondary && (!onAskingChange || project.status !== "ACTIVE");
+  const history =
+    current?.status === "CLOSED" &&
+    current.closedOutcome !== "QUOTED" &&
+    current.closedOutcome !== "MERGED";
   // "Rút yêu cầu báo giá": only while a request is open (Sales have not quoted it yet).
   const withdraw = useProjectQuoteWithdraw(project, open);
   const dialogs = offered ? (
     <>
-      <ProjectQuoteDialog
-        mode="add"
-        project={project}
-        designs={designs ?? []}
-        current={open}
-        open={asking && read}
-        onOpenChange={setAsking}
-      />
+      {!secondary ? (
+        <ProjectQuoteDialog
+          mode="add"
+          project={project}
+          designs={designs ?? []}
+          current={open}
+          open={asking && read}
+          onOpenChange={setAsking}
+        />
+      ) : null}
       <ProjectQuoteDialog
         mode="edit"
         project={project}
@@ -168,7 +192,10 @@ function ProjectQuoteRequestSection({
   return (
     <section
       aria-labelledby={"project-quote-title-" + (current?.id ?? project.id)}
-      className="bg-bg-surface border-border-default grid gap-3 rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--card-shadow)]"
+      className={cn(
+        "bg-bg-surface border-border-default grid gap-3 rounded-[var(--r-lg)] border p-[var(--card-pad)]",
+        history ? "text-ink-secondary bg-bg-subtle" : "shadow-[var(--card-shadow)]",
+      )}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
@@ -176,19 +203,20 @@ function ProjectQuoteRequestSection({
             id={"project-quote-title-" + (current?.id ?? project.id)}
             className="text-ink-primary text-base font-semibold"
           >
-            Báo giá cả dự án
+            {secondary && history ? "Lịch sử" : L.projectQuotes}
           </h2>
+          {!secondary && history ? <p className="text-ink-tertiary text-xs">Lịch sử</p> : null}
         </div>
         {offered && read && !(current && isPendingMergeAsk(current)) ? (
           <div className="flex flex-wrap gap-2">
-            {open && !locked ? (
+            {ownsAsk && open && !locked ? (
               <Button
                 type="button"
                 variant="outline"
                 className={ACTION_BUTTON}
                 onClick={() => setAsking(true)}
               >
-                Thêm bản vào yêu cầu
+                {L.askMore}
               </Button>
             ) : null}
             {open ? (
@@ -199,16 +227,18 @@ function ProjectQuoteRequestSection({
                 className={ACTION_BUTTON}
                 onClick={() => setEditing(true)}
               >
-                Sửa yêu cầu báo giá cả dự án
+                {L.editRequest}
               </Button>
-            ) : locked ? null : (
+            ) : locked || !ownsAsk ? null : (
               <Button
                 type="button"
                 variant="outline"
                 className={ACTION_BUTTON}
                 onClick={() => setAsking(true)}
               >
-                Yêu cầu báo giá cả dự án
+                {current?.closedOutcome === "QUOTED" || current?.closedOutcome === "MERGED"
+                  ? L.askMore
+                  : L.askQuote}
               </Button>
             )}
             {withdraw.button}
@@ -233,7 +263,7 @@ function ProjectQuoteRequestSection({
           </Button>
         </div>
       ) : current ? (
-        <ProjectQuoteFacts request={current} offered={offered} />
+        <ProjectQuoteFacts request={current} offered={offered} history={history} />
       ) : (
         <p className="text-ink-tertiary text-sm">Dự án chưa có yêu cầu báo giá nào.</p>
       )}
@@ -260,6 +290,7 @@ export function ProjectQuoteSection(props: {
           project={props.project}
           designs={props.designs}
           request={request}
+          secondary
         />
       ))}
     </div>

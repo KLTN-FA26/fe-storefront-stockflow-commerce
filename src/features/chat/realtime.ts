@@ -12,6 +12,7 @@ import { z } from "zod";
 import { useRealtimeConnected, useRealtimeSubscription } from "@/lib/realtime";
 
 import { chatKeys } from "./queries";
+import { isThreadOnScreen, updateConversationLists } from "./conversation-list-cache";
 import { chatConversationDtoSchema, chatMessageDtoSchema, isCustomerVisible } from "./schemas";
 import { replaceMessages, upsertMessages, type MessagePages } from "./selectors";
 import type { ChatConversation } from "./types";
@@ -58,6 +59,7 @@ export function applyConversationEvent(client: QueryClient, raw: unknown): strin
         return "catch-up";
       }
       if (!isCustomerVisible(message.data)) return "ignored";
+      updateConversationLists(client, conversationId, message.data, type === "message.created");
       client.setQueryData<MessagePages>(chatKeys.messages(conversationId), (pages) =>
         type === "message.created"
           ? upsertMessages(pages, [message.data])
@@ -94,15 +96,6 @@ export function applyConversationEvent(client: QueryClient, raw: unknown): strin
   }
 }
 
-/** The thread is mounted in a visible tab: it marks what arrives as read, and that refreshes the badge. */
-function isThreadOnScreen(client: QueryClient, conversationId: string): boolean {
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") return false;
-  const query = client
-    .getQueryCache()
-    .find({ queryKey: chatKeys.messages(conversationId), exact: true });
-  return (query?.getObserversCount() ?? 0) > 0;
-}
-
 /**
  * An event on the customer's own queue (`/user/queue/chat`): every customer-visible message of every one of their
  * conversations, created or changed. Keeps the list fresh, and the badge when a new message is someone else's.
@@ -112,8 +105,15 @@ export function applyUserQueueEvent(client: QueryClient, raw: unknown): string {
   if (!event.success) return "ignored";
   const { type, data } = event.data;
   if (type === "message.created" || type === "message.updated") {
-    refresh(client, chatKeys.lists());
     const message = chatMessageDtoSchema.safeParse(data);
+    if (message.success && !isCustomerVisible(message.data)) return "ignored";
+    const conversationId =
+      event.data.conversationId ?? (message.success ? message.data.conversationId : null);
+    if (message.success && conversationId) {
+      updateConversationLists(client, conversationId, message.data, type === "message.created");
+    } else {
+      refresh(client, chatKeys.lists());
+    }
     // What the customer wrote is not unread for them; in the thread on screen the read marker moves the badge.
     const own = message.success && message.data.senderType === "CUSTOMER";
     if (

@@ -1,5 +1,9 @@
 /** Flow audit 2026-12-03: customer quote requests and revisions. */
 export const QUOTE_REQUEST_LABELS = {
+  askQuote: "Yêu cầu báo giá",
+  askMore: "Yêu cầu thêm",
+  editRequest: "Sửa yêu cầu",
+  projectQuotes: "Báo giá của dự án",
   /** Under the designs of a project ask (owner 04/12: notes of 1–3 words). */
   cartonsSuggested: "Số thùng là gợi ý",
   /** A closed project offers its approved designs only. */
@@ -30,8 +34,7 @@ export const QUOTE_REQUEST_LABELS = {
    */
   alreadyQuotedAsAsked: (where: string, number: string | null | undefined) =>
     `Đã có trong ${where === "SUPPLEMENT" ? "đơn" : "báo giá"} ${number ?? "đang làm"} với đúng số thùng này.`,
-  /** Every line is approved and an unapproved design would make the quote wait for it. */
-  holdsQuote: "Báo giá sẽ chờ bản chưa duyệt",
+  notApproved: "Chưa duyệt",
   viewQuote: "Xem báo giá",
   separate: "Báo giá riêng",
   replace: "Đổi số thùng thành",

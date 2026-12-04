@@ -13,6 +13,7 @@ import { useHasPermission } from "@/lib/auth/my-permissions";
 
 import { projectActions, projectStage, type Gate, type ProjectActions } from "../project-rules";
 import { currentQuoteRequest, useProjectQuoteRequests } from "../quote-request-queries";
+import { reservedQuoteDesignIds } from "../quote-request-rules";
 import type { Design, DesignProject } from "../types";
 import { MockReviewPanel } from "./mock-review-panel";
 import { AddDesignsDialog } from "./add-designs-dialog";
@@ -114,7 +115,14 @@ export function ProjectBody({
           createGate={createGate}
           quoteRequest={currentQuoteRequest(quoteRequests.data)}
           mayAskQuote={mayAskQuote}
-          askDisabled={!quoteRequests.isSuccess}
+          askDisabled={
+            !quoteRequests.isSuccess ||
+            !items.some(
+              (design) =>
+                design.status === "APPROVED" &&
+                !reservedQuoteDesignIds(quoteRequests.data).has(design.id),
+            )
+          }
           onAskQuote={() => setAskingQuote(true)}
         />
       ) : null}

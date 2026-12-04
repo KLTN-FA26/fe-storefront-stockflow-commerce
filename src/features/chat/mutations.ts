@@ -13,6 +13,7 @@ import {
   sendText,
 } from "./api";
 import { chatKeys } from "./queries";
+import { updateConversationLists } from "./conversation-list-cache";
 import { upsertMessages, type MessagePages } from "./selectors";
 import type {
   CardActionBody,
@@ -29,7 +30,13 @@ import type {
  */
 const QUOTES_QUERY_ROOT = ["quotes"] as const;
 
-function putMessage(client: QueryClient, conversationId: string, message: ChatMessage) {
+function putMessage(
+  client: QueryClient,
+  conversationId: string,
+  message: ChatMessage,
+  created = false,
+) {
+  updateConversationLists(client, conversationId, message, created);
   client.setQueryData<MessagePages>(chatKeys.messages(conversationId), (data) =>
     upsertMessages(data, [message]),
   );
@@ -60,7 +67,7 @@ export function useSendText(conversationId: string) {
   return useMutation({
     mutationFn: (input: SendTextInput) => sendText(conversationId, input),
     onSuccess: (message) => {
-      putMessage(client, conversationId, message);
+      putMessage(client, conversationId, message, true);
       refreshAround(client, conversationId);
     },
   });
@@ -72,7 +79,7 @@ export function useSendAttachment(conversationId: string) {
   return useMutation({
     mutationFn: (input: SendAttachmentInput) => sendAttachment(conversationId, input),
     onSuccess: (message) => {
-      putMessage(client, conversationId, message);
+      putMessage(client, conversationId, message, true);
       refreshAround(client, conversationId);
     },
   });

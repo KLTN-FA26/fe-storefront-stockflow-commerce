@@ -31,8 +31,13 @@ export function preparedQuoteInput(
   },
 ): ProjectQuoteRequestInput {
   return {
-    ...input,
-    ...(addressId ? { deliveryAddressId: addressId } : {}),
+    ...(deal
+      ? {
+          lines: input.lines,
+          ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+        }
+      : input),
+    ...(!deal && addressId ? { deliveryAddressId: addressId } : {}),
     ...(deal
       ? {
           destination: {

@@ -30,8 +30,8 @@ import { QuotePreparationFields } from "./quote-preparation-fields";
 import { useQuotePreparation } from "./use-quote-preparation";
 import type { QuotePreparation } from "./use-quote-preparation";
 import { useAddProjectQuoteLines } from "../quote-request-mutations";
-import { wouldHoldQuote } from "../quote-request-rules";
 import { draftQuoteLines, quoteRequestFormSchema } from "../quote-request-schemas";
+import { SEPARATE_DESTINATION } from "../quote-options-rules";
 import type {
   Design,
   ProjectQuoteRequest,
@@ -95,7 +95,14 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
     getValues,
     formState: { errors },
   } = useForm<QuoteRequestFormValues, unknown, QuoteRequestInput>({
-    resolver: zodResolver(quoteRequestFormSchema),
+    resolver: (values, context, options) =>
+      zodResolver(quoteRequestFormSchema)(
+        preparation.destination === SEPARATE_DESTINATION
+          ? values
+          : { ...values, desiredDeliveryDate: "", multipleDates: false, deliveryDates: [] },
+        context,
+        options,
+      ),
     // The date starts blank: an add sends one only when the customer picks it, so the open
     // request's date (perhaps past, perhaps just changed in another tab) is kept, not re-sent.
     defaultValues: {
@@ -109,6 +116,10 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
 
   const submit = handleSubmit(
     async ({ cartons: asked, ...dates }) => {
+      if (design.status !== "APPROVED") {
+        setError("cartons", { message: L.notApproved });
+        return;
+      }
       const input = { lines: [{ designId: design.id, cartons: asked }], ...dates };
       const prepared = await preparation.prepare(input);
       if (!prepared) return;
@@ -161,8 +172,9 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
 
   const error = add.error;
   const onFields = error !== null && quoteFieldErrorsOf(error) !== null;
-  // Asking again cannot help: the account, a draft never submitted, a closed project's draft.
+  // Ineligible designs and permanent backend refusals cannot be submitted again.
   const blocked =
+    design.status !== "APPROVED" ||
     isCustomerInactive(error) ||
     hasErrorCode(error, "DESIGN_NOT_APPROVED") ||
     hasErrorCode(error, "DESIGN_PROJECT_ARCHIVED");
@@ -175,7 +187,7 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
         </DialogDescription>
       </DialogHeader>
       <div className={DIALOG_SCROLL_BODY}>
-        {wouldHoldQuote(active, design) ? <Alert tone="warning">{L.holdsQuote}</Alert> : null}
+        {design.status !== "APPROVED" ? <Alert tone="warning">{L.notApproved}</Alert> : null}
         <QuoteRequestFields
           register={register}
           control={control}
@@ -185,12 +197,14 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
           unitsPerCarton={design.unitsPerCarton}
           cartons={cartons}
           keptDate={preparation.keptDates(preparation.options.isSuccess ? active : current)}
-        />
-        <QuotePreparationFields
-          state={preparation}
-          disabled={add.isPending || preparation.checking}
-          draft={{ lines: draftQuoteLines([{ designId: design.id, cartons }]) }}
-        />
+          showDelivery={preparation.destination === SEPARATE_DESTINATION}
+        >
+          <QuotePreparationFields
+            state={preparation}
+            disabled={add.isPending || preparation.checking}
+            draft={{ lines: draftQuoteLines([{ designId: design.id, cartons }]) }}
+          />
+        </QuoteRequestFields>
         {error && !onFields ? (
           <div role="alert">
             <Alert tone="danger">{describeQuoteRequestError(error)}</Alert>
@@ -225,7 +239,7 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
   );
 }
 
-/** Reads the project's requests first: the form starts from the open one and warns from it. */
+/** Reads the project's requests first: the form starts from the open one. */
 function AddToProjectQuoteBody({ design, onClose }: Pick<FormProps, "design" | "onClose">) {
   const preparation = useQuotePreparation(design.project.id, undefined, undefined, {
     allowMerge: true,
@@ -256,8 +270,7 @@ function AddToProjectQuoteBody({ design, onClose }: Pick<FormProps, "design" | "
  * "Thêm vào yêu cầu báo giá của dự án" on one design (owner decision 2026-12-01, BE PR #560): the
  * cartons wished for (a suggestion) and, if any, a delivery date, added to the project's open
  * request or opening one. Sent, it says so and offers "Chat với Sale"; a refusal is worded by the
- * BE, under its field when it names one. Adding a design not yet approved to a request whose every
- * line is approved warns that the quote will wait for it.
+ * BE, under its field when it names one. Only approved designs may be sent.
  */
 export function AddToProjectQuoteDialog({
   design,

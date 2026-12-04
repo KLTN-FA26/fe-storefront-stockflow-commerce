@@ -1008,92 +1008,21 @@ describe("Gửi duyệt: when there is no set to send", () => {
   });
 });
 
-describe("Gửi duyệt kèm yêu cầu báo giá (flow audit §5.2)", () => {
-  it("sends the chosen address and cartons atomically with the review round", async () => {
+describe("review submission with unapproved designs", () => {
+  it("disables the batch quote request and submits the review without it", async () => {
     const { store } = backend;
     const projectId = await newProject(store);
     const a = await draftOf(store, projectId, "Ly A");
     const { factory } = renderers();
     const user = userEvent.setup();
     open(projectId, [a], factory);
-    await screen.findByRole("button", { name: "Gửi duyệt 1 bản" }, SLOW);
-    await user.click(screen.getByLabelText("Yêu cầu báo giá cùng lượt gửi duyệt"));
-    await user.type(screen.getByLabelText("Số thùng mong muốn"), "35");
-    await waitFor(
-      () => expect(screen.getByLabelText("Địa chỉ giao hàng")).toHaveTextContent("12 Nguyễn Huệ"),
-      SLOW,
-    );
-    await user.click(screen.getByRole("button", { name: "Gửi duyệt 1 bản" }));
+    const send = await screen.findByRole("button", { name: /1 b/ }, SLOW);
+    expect(screen.getByRole("checkbox")).toBeDisabled();
+    await user.click(send);
     await waitFor(() => expect(rounds()).toHaveLength(1), SLOW);
-    await waitFor(
-      () => expect(env.replace).toHaveBeenCalledWith(STORE_ROUTES.design.project(projectId)),
-      SLOW,
-    );
-    const call = backend.post.mock.calls.find(([url]) => url.endsWith("/review-rounds"));
-    expect(call?.[1]).toMatchObject({
-      quoteRequest: {
-        deliveryAddressId: "6f1c2a3b-4d5e-4f60-8a71-0b2c3d4e5f60",
-        lines: [{ designId: a, cartons: 35 }],
-      },
-    });
-    const requests = settle(await store.projectQuoteRequests(projectId)).data as Array<{
-      deliveryAddressLabel: string;
-      lines: Array<{ designStatus: string; cartons: number }>;
-    }>;
-    expect(requests[0]?.deliveryAddressLabel).toContain("12 Nguyễn Huệ");
-    expect(requests[0]?.lines[0]).toMatchObject({ cartons: 35, designStatus: "PENDING_REVIEW" });
-  });
-  it("asks for the choice on a racing batch 409, then retries without uploading again", async () => {
-    const { store } = backend;
-    const projectId = await newProject(store);
-    const a = await draftOf(store, projectId, "Ly A");
-    const { factory } = renderers();
-    let refused = false;
-    backend.post.mockImplementation(async (url, ...rest) => {
-      if (url.endsWith("/review-rounds") && !refused) {
-        refused = true;
-        throw new ApiError(
-          409,
-          "QUOTE_REQUEST_DESIGN_ALREADY_ASKED",
-          "Chọn cách xử lý.",
-          [{ field: "quoteRequest.lines[0].whenAlreadyAsked", message: "Chọn cách xử lý." }],
-          undefined,
-          {
-            conflicts: [
-              {
-                index: 0,
-                designId: a,
-                designName: "Ly A",
-                where: "QUOTE",
-                quoteId: "5a1e0000-0000-4000-8000-000000000001",
-                quoteNumber: "QT-001",
-                cartonsNow: 20,
-                cartonsAsked: 35,
-                choices: ["SEPARATE"],
-                reason: "USE_MERGE",
-              },
-            ],
-          },
-        );
-      }
-      return realPost(url, ...rest);
-    });
-    const user = userEvent.setup();
-    open(projectId, [a], factory);
-    await screen.findByRole("button", { name: "Gửi duyệt 1 bản" }, SLOW);
-    await user.click(screen.getByLabelText("Yêu cầu báo giá cùng lượt gửi duyệt"));
-    await user.type(screen.getByLabelText("Số thùng mong muốn"), "35");
-    await user.click(screen.getByRole("button", { name: "Gửi duyệt 1 bản" }));
-    await user.click(await screen.findByRole("radio", { name: "Báo giá riêng" }, SLOW));
-    expect(rounds()).toHaveLength(1);
-    expect(env.replace).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Thử lại" }));
     await waitFor(() => expect(env.replace).toHaveBeenCalled(), SLOW);
-    const calls = backend.post.mock.calls.filter(([url]) => url.endsWith("/review-rounds"));
-    expect(calls).toHaveLength(2);
-    expect(calls[1]?.[1]).toMatchObject({
-      quoteRequest: { lines: [{ designId: a, cartons: 35, whenAlreadyAsked: "SEPARATE" }] },
-    });
-    expect(uploadsOf(a)).toHaveLength(FILES);
+    const call = backend.post.mock.calls.find(([url]) => url.endsWith("/review-rounds"));
+    expect(call?.[1]).not.toHaveProperty("quoteRequest");
+    expect(settle(await store.projectQuoteRequests(projectId)).data).toEqual([]);
   });
 });

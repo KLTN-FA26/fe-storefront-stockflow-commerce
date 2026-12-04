@@ -36,14 +36,13 @@ type Props = ProjectQuoteFormProps & { onClose: () => void };
 
 const COPY = {
   add: {
-    title: "Yêu cầu báo giá cả dự án",
-    more: "Thêm bản vào yêu cầu báo giá",
+    title: L.askQuote,
     legend: "Bản thiết kế",
     send: "Gửi yêu cầu",
     addMore: "Thêm vào yêu cầu",
   },
   edit: {
-    title: "Sửa yêu cầu báo giá cả dự án",
+    title: L.editRequest,
     legend: "Các bản trong yêu cầu",
     send: "Cập nhật yêu cầu",
   },
@@ -54,7 +53,7 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
   const state = useProjectQuoteForm(props);
   const { ask, base, gone } = state;
   const copy = COPY[mode];
-  const title = mode === "add" && base ? COPY.add.more : copy.title;
+  const title = copy.title;
   if (
     state.preparation.book.isLoading ||
     (!state.preparation.book.error && state.preparation.options.isPending)
@@ -100,7 +99,6 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
         <QuoteRereadNotices reread={state.reread} />
         {gone ? null : (
           <>
-            {state.holds ? <Alert tone="warning">{L.holdsQuote}</Alert> : null}
             <QuoteRowList
               legend={copy.legend}
               projectStatus={project.status}
@@ -119,19 +117,21 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
                 lines: draftQuoteLines(
                   state.rows.map((row, index) => ({
                     designId: row.designId,
-                    chosen: state.typed[index]?.chosen,
+                    chosen: !row.disabled && state.typed[index]?.chosen === true,
                     cartons: state.typed[index]?.cartons,
                   })),
                 ),
               }}
             />
-            <ProjectQuoteDateField
-              control={state.form.control}
-              errors={state.form.formState.errors}
-              disabled={ask.isPending}
-              keptDate={mode === "add" ? state.preparation.keptDates(base) : undefined}
-              hinted={mode === "add"}
-            />
+            {state.separate ? (
+              <ProjectQuoteDateField
+                control={state.form.control}
+                errors={state.form.formState.errors}
+                disabled={ask.isPending}
+                keptDate={mode === "add" ? state.preparation.keptDates(base) : undefined}
+                hinted={mode === "add"}
+              />
+            ) : null}
           </>
         )}
         {error && !state.onFields && !state.movedOn ? (
@@ -168,10 +168,9 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
 
 /**
  * The project's quote request (docs 12 §4.11, BE PR #560). "add" (`quote-request-lines`) opens one
- * over the chosen designs, or adds them to the open one, warning when an unapproved design would
- * hold a request ready to quote. "edit" (`quote-requests` with `requestId` and `version`) keeps the
- * chosen lines with their cartons and the date; a stale version re-reads the request and says so.
- * A closed project offers its approved designs only.
+ * over approved designs, or adds them to the open one. "edit" (`quote-requests` with `requestId`
+ * and `version`) keeps the chosen approved lines with their cartons and the date; a stale version
+ * re-reads the request and says so.
  */
 export function ProjectQuoteDialog({
   open,

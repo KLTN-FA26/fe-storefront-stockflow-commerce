@@ -27,8 +27,8 @@ const FUTURE_DAY = `${new Date().getFullYear() + 1}-12-31`;
 
 // "Thêm vào yêu cầu báo giá của dự án" on one design (owner decision 2026-12-01, BE PR #560) over the
 // design mock: offered on a design of a project that can join its request, the body sent to
-// `quote-request-lines`, the open request it starts from, the warning when an unapproved design
-// would hold a request ready to quote, the BE's refusals, and the permission that offers it.
+// `quote-request-lines`, the open request it starts from, approval gating, the BE's refusals,
+// and the permission that offers it.
 
 const { draft, returned, approved } = MOCK_DESIGN_IDS;
 const LABEL = "Thêm vào yêu cầu báo giá của dự án";
@@ -230,53 +230,6 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     expect(fields?.contains(send)).toBe(false);
   });
 
-  it("warns that the quote will wait when a returned design joins a request whose every line is approved", async () => {
-    const user = userEvent.setup();
-    const { id, designs } = await projectWith(approved, returned);
-    await addProjectQuoteLines(id, {
-      deliveryAddressId: DEFAULT_ADDRESS_ID,
-      lines: [{ designId: approved, cartons: 10 }],
-    });
-    const design = designs[1]!;
-    expect(design.status).toBe("DRAFT");
-    renderCard(design);
-    // Not the card's primary action: the returned draft's is to fix it.
-    expect(
-      await screen.findByRole("link", { name: `Tiếp tục thiết kế ${design.name}` }, FIRST_READ),
-    ).toBeInTheDocument();
-    const dialog = await openDialog(user, design);
-
-    expect(within(dialog).getByText("Báo giá sẽ chờ bản chưa duyệt")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "8");
-    await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
-    expect(
-      await within(dialog).findByText("Đã cập nhật yêu cầu.", undefined, FIRST_READ),
-    ).toBeInTheDocument();
-    expect(lineCalls()).toEqual([
-      [
-        `/design-projects/${id}/quote-request-lines`,
-        { deliveryAddressId: DEFAULT_ADDRESS_ID, lines: [{ designId: returned, cartons: 8 }] },
-      ],
-    ]);
-  });
-
-  it("does not warn when the request already waits for a design, or none is open", async () => {
-    const user = userEvent.setup();
-    const { id, designs } = await projectWith(approved, returned);
-    renderCard(designs[1]!);
-    let dialog = await openDialog(user, designs[1]!);
-    expect(within(dialog).queryByText(/báo giá sẽ chờ/)).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Huỷ" }));
-
-    await addProjectQuoteLines(id, {
-      deliveryAddressId: DEFAULT_ADDRESS_ID,
-      lines: [{ designId: returned, cartons: 3 }],
-    });
-    renderCard(designs[0]!);
-    dialog = await openDialog(user, designs[0]!);
-    expect(within(dialog).queryByText(/báo giá sẽ chờ/)).not.toBeInTheDocument();
-  });
-
   it("is not offered on a design in no project, nor on a draft never sent for review", async () => {
     // The seeded approved design is in no project: there is no request for it to join.
     const loose = await getDesign(approved);
@@ -445,26 +398,20 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     expect(within(dialog).queryByText(/phải từ hôm nay trở đi/)).not.toBeInTheDocument();
   });
 
-  it("says a closed project takes approved designs only (409 DESIGN_PROJECT_ARCHIVED) and asks no more", async () => {
-    const user = userEvent.setup();
-    const { id, designs } = await projectWith(approved, returned);
-    renderCard(designs[1]!);
-    const dialog = await openDialog(user, designs[1]!);
-    // The project is closed meanwhile, in another tab.
-    await archiveProject(id, { version: (await getProject(id)).version });
-    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "5");
-    await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
-
-    expect(
-      await within(dialog).findByText(
-        /Dự án đã đóng nên chỉ yêu cầu báo giá được cho bản đã duyệt\./,
-        undefined,
-        FIRST_READ,
-      ),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" })).toBeDisabled();
-    expect(await listProjectQuoteRequests(id)).toEqual([]);
-  });
+  it.each([MOCK_DESIGN_IDS.pending, returned, draft])(
+    "hides the quote action for unapproved design %s",
+    async (designId) => {
+      const user = userEvent.setup();
+      const { designs } = await projectWith(designId);
+      renderCard(designs[0]!);
+      await user.click(
+        await screen.findByRole("button", { name: `Thao tác khác với ${designs[0]!.name}` }),
+      );
+      await screen.findByRole("menu");
+      expect(screen.queryByRole("menuitem", { name: new RegExp(LABEL) })).toBeNull();
+      expect(lineCalls()).toEqual([]);
+    },
+  );
 
   it("shows the BE's words for 409 DESIGN_NOT_APPROVED and asks no more", async () => {
     const user = userEvent.setup();

@@ -51,14 +51,23 @@ export const fetchProjectQuoteRequests = (client: QueryClient, projectId: string
   });
 
 /**
- * The request a card shows: the open one (at most one per project), else the newest closed one;
- * null when none was ever asked.
+ * Prefer a visible quote, then an open request or a quote being drafted, before terminal history.
  */
 export function currentQuoteRequest(
   requests: readonly ProjectQuoteRequest[] | undefined,
 ): ProjectQuoteRequest | null {
   if (!requests?.length) return null;
-  return openQuoteRequest(requests) ?? requests[0] ?? null;
+  return (
+    requests.find(
+      (request) =>
+        !!request.quoteId &&
+        (request.closedOutcome === "QUOTED" || request.closedOutcome === "MERGED"),
+    ) ??
+    openQuoteRequest(requests) ??
+    requests.find((request) => request.status === "OPEN" || request.closedOutcome === "QUOTED") ??
+    requests[0] ??
+    null
+  );
 }
 
 /**
@@ -71,8 +80,7 @@ export const openQuoteRequest = (
   requests?.find((request) => request.status === "OPEN" && !isPendingMergeAsk(request)) ?? null;
 
 /**
- * Open requests at each address, merge asks waiting for Sales included; when none are open, keep
- * the latest outcome as before.
+ * Open requests at each address, followed by answered quotes, then terminal history.
  */
 export function visibleQuoteRequests(
   requests: readonly ProjectQuoteRequest[] | undefined,
@@ -83,5 +91,12 @@ export function visibleQuoteRequests(
     ...open.filter((request) => !isPendingMergeAsk(request)),
     ...open.filter(isPendingMergeAsk),
   ];
-  return ordered.length ? ordered : [...(requests?.slice(0, 1) ?? [])];
+  const closed = (requests ?? []).filter((request) => request.status !== "OPEN");
+  const answered = (request: ProjectQuoteRequest) =>
+    request.closedOutcome === "QUOTED" || request.closedOutcome === "MERGED";
+  return [
+    ...ordered,
+    ...closed.filter(answered),
+    ...closed.filter((request) => !answered(request)),
+  ];
 }

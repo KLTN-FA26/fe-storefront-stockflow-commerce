@@ -15,7 +15,8 @@ import {
 } from "../quote-options-rules";
 import { quoteConflictsDetailsSchema } from "../quote-options-schemas";
 import { projectQuoteFieldErrorsOf, quoteFieldErrorsOf } from "../quote-request-errors";
-import { visibleQuoteRequests } from "../quote-request-queries";
+import { currentQuoteRequest, visibleQuoteRequests } from "../quote-request-queries";
+import { reservedQuoteDesignIds } from "../quote-request-rules";
 import {
   projectQuoteRequestInputSchema,
   projectQuoteRequestDtoSchema,
@@ -232,12 +233,27 @@ describe("BE quote-options and structured refusals", () => {
   });
 });
 
-it("shows each open address request and only the latest closed outcome when none remain", () => {
+it("shows active requests before their history", () => {
   const open = request();
   const closed = { ...request(), id: quoteId, status: "CLOSED" as const };
-  expect(visibleQuoteRequests([closed, open])).toEqual([open]);
-  expect(visibleQuoteRequests([closed, { ...closed, id: ids.project }])).length(1);
+  expect(visibleQuoteRequests([closed, open])).toEqual([open, closed]);
+  expect(visibleQuoteRequests([closed, { ...closed, id: ids.project }])).length(2);
   expect(visibleQuoteRequests(undefined)).toEqual([]);
+});
+
+it("keeps a quote visible ahead of withdrawn history and reserves its designs", () => {
+  const quoted = { ...request(), status: "CLOSED" as const, closedOutcome: "QUOTED", quoteId };
+  const withdrawn = {
+    ...request(),
+    id: ids.project,
+    status: "CLOSED" as const,
+    closedOutcome: "WITHDRAWN",
+  };
+  expect(visibleQuoteRequests([withdrawn, quoted])).toEqual([quoted, withdrawn]);
+  expect(currentQuoteRequest([withdrawn, quoted])).toEqual(quoted);
+  expect(reservedQuoteDesignIds([quoted]).has(designId)).toBe(true);
+  expect(reservedQuoteDesignIds([request()]).has(designId)).toBe(true);
+  expect(reservedQuoteDesignIds([withdrawn]).has(designId)).toBe(false);
 });
 
 describe("withForeseenReasons: BE's null reason reads as the forecast's (no hint flicker)", () => {

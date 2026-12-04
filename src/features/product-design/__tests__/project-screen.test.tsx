@@ -163,12 +163,8 @@ describe("ProjectScreen", () => {
     expect(await within(steps).findByRole("listitem", { current: "step" }, WAIT)).toHaveTextContent(
       "Báo giá",
     );
-    const ask = await within(steps).findByRole(
-      "button",
-      { name: "Yêu cầu báo giá cả dự án" },
-      WAIT,
-    );
-    expect(screen.getAllByRole("button", { name: "Yêu cầu báo giá cả dự án" })).toHaveLength(1);
+    const ask = await within(steps).findByRole("button", { name: "Yêu cầu báo giá" }, WAIT);
+    expect(screen.getAllByRole("button", { name: "Yêu cầu báo giá" })).toHaveLength(1);
     // Enabled once the project's requests are read: until then an ask cannot tell a new request
     // from the open one.
     await waitFor(() => expect(ask).toBeEnabled(), WAIT);
@@ -181,7 +177,7 @@ describe("ProjectScreen", () => {
     const n = await names();
     const view = show(project.id);
     const card = within(await cardOf(n.approved));
-    await screen.findByRole("button", { name: "Yêu cầu báo giá cả dự án" }, WAIT);
+    await screen.findByRole("button", { name: "Yêu cầu báo giá" }, WAIT);
     // No request yet: the project's own ask is the one way; the card does not offer a second.
     expect(card.queryByRole("button", { name: /Thêm vào yêu cầu báo giá của dự án/ })).toBeNull();
     view.unmount();
@@ -209,9 +205,7 @@ describe("ProjectScreen", () => {
       />,
     );
     const dialog = await screen.findByRole("dialog", undefined, WAIT);
-    expect(
-      within(dialog).getByRole("heading", { name: "Yêu cầu báo giá cả dự án" }),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Yêu cầu báo giá" })).toBeInTheDocument();
   });
 
   it("offers 'Đóng dự án' when no design is under review", async () => {

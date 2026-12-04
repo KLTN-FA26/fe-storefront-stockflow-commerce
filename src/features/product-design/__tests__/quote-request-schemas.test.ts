@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/error";
 
 import { projectQuoteFieldErrorsOf, quoteFieldErrorsOf } from "../quote-request-errors";
-import { mayJoinProjectQuote, vnDateOf, vnToday, wouldHoldQuote } from "../quote-request-rules";
+import {
+  mayJoinProjectQuote,
+  vnDateOf,
+  vnToday,
+  areQuoteLinesApproved,
+} from "../quote-request-rules";
 import {
   projectQuoteFormSchema,
   projectQuoteRequestDtoSchema,
@@ -203,12 +208,12 @@ describe("field errors of a refusal", () => {
 describe("which designs can join a project's request (BR-25, BE PR #560)", () => {
   const returned = { reason: "Sửa", returnedAt: "2026-11-17T00:00:00Z" };
 
-  it("in an open project: an approved one, one waiting for review, a returned draft; never a plain draft", () => {
+  it("in an open project: pending review and drafts cannot be chosen", () => {
     expect(mayJoinProjectQuote({ status: "APPROVED", lastReturn: null }, "ACTIVE")).toBe(true);
     expect(mayJoinProjectQuote({ status: "PENDING_REVIEW", lastReturn: null }, "ACTIVE")).toBe(
-      true,
+      false,
     );
-    expect(mayJoinProjectQuote({ status: "DRAFT", lastReturn: returned }, "ACTIVE")).toBe(true);
+    expect(mayJoinProjectQuote({ status: "DRAFT", lastReturn: returned }, "ACTIVE")).toBe(false);
     expect(mayJoinProjectQuote({ status: "DRAFT", lastReturn: null }, "ACTIVE")).toBe(false);
   });
 
@@ -220,12 +225,15 @@ describe("which designs can join a project's request (BR-25, BE PR #560)", () =>
     expect(mayJoinProjectQuote({ status: "DRAFT", lastReturn: returned }, "ARCHIVED")).toBe(false);
   });
 
-  it("warns only when a design not yet approved would hold a request ready to quote", () => {
-    const ready = { approvedCount: 2, lineCount: 2 };
-    expect(wouldHoldQuote(ready, { status: "PENDING_REVIEW" })).toBe(true);
-    expect(wouldHoldQuote(ready, { status: "DRAFT" })).toBe(true);
-    expect(wouldHoldQuote(ready, { status: "APPROVED" })).toBe(false);
-    expect(wouldHoldQuote({ approvedCount: 1, lineCount: 2 }, { status: "DRAFT" })).toBe(false);
-    expect(wouldHoldQuote(null, { status: "DRAFT" })).toBe(false);
+  it("blocks submission of pending, draft and unknown designs", () => {
+    const designs = [
+      { id: "approved", status: "APPROVED" as const },
+      { id: "pending", status: "PENDING_REVIEW" as const },
+      { id: "draft", status: "DRAFT" as const },
+    ];
+    expect(areQuoteLinesApproved([{ designId: "approved" }], designs)).toBe(true);
+    for (const designId of ["pending", "draft", "unknown"]) {
+      expect(areQuoteLinesApproved([{ designId: "approved" }, { designId }], designs)).toBe(false);
+    }
   });
 });
