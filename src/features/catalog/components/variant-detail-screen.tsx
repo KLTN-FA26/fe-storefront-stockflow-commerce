@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { STORE_ROUTES } from "@/constants";
@@ -14,6 +13,7 @@ import { useCatalogVariant, useCatalogVariantGallery } from "../queries";
 import { sortedImages } from "../selectors";
 import type { CatalogVariantDetail } from "../types";
 import { CatalogLoadError, SignInRequired } from "./catalog-states";
+import { OrderPromiseBanner } from "./order-promise-banner";
 import { ProductFacts } from "./product-facts";
 import { ProductPurchasePanel } from "./product-purchase-panel";
 import { VariantUnavailable } from "./variant-unavailable";
@@ -45,7 +45,6 @@ export function VariantDetailScreen({
   /** The design feature's entry for this variant, composed by the page: catalog never imports design. */
   renderDesignEntry?: (variant: CatalogVariantDetail) => ReactNode;
 }) {
-  const router = useRouter();
   const signedIn = useSignedIn();
   const enabled = signedIn === true;
   const variant = useCatalogVariant(slug, enabled);
@@ -97,29 +96,29 @@ export function VariantDetailScreen({
           <ImageGallery key={data.slug} images={images} productName={data.title} />
         </div>
         <div className="min-w-0 space-y-5">
-          <div className="space-y-3">
-            {data.brand ? (
-              <p className="text-ink-tertiary text-sm font-medium">{data.brand.name}</p>
-            ) : null}
-            <h1 className="font-display text-ink-primary text-2xl font-bold tracking-tight sm:text-3xl">
-              {data.productName}
-            </h1>
-            <RichTextView html={data.descriptionHtml} className="text-sm sm:text-base" />
-          </div>
+          <h1 className="font-display text-ink-primary text-2xl font-bold tracking-tight sm:text-3xl">
+            {data.title}
+          </h1>
           <ProductPurchasePanel
-            variants={data.siblings.length > 0 ? data.siblings : [data]}
-            productTitle={data.productName}
             sku={data.sku}
-            onSkuChange={(sku) => {
-              const next = data.siblings.find((sibling) => sibling.sku === sku);
-              if (next && next.slug !== data.slug)
-                router.push(STORE_ROUTES.catalog.detail(next.slug));
-            }}
+            brandName={data.brand?.name}
             designEntry={data.kind === "CUSTOMIZABLE" ? renderDesignEntry?.(data) : undefined}
             chatHref={STORE_ROUTES.chat.about("VARIANT", data.variantId)}
           />
-          <ProductFacts product={data} />
         </div>
+      </section>
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-10">
+        {/* Level with the table, under the specs' title row (36px button + 12px gap); it does not grow with "Xem thêm". */}
+        <div className="lg:mt-12 lg:self-start">
+          <OrderPromiseBanner />
+        </div>
+        <ProductFacts product={data} />
+      </section>
+      <section aria-labelledby="variant-description-title" className="space-y-2">
+        <h2 id="variant-description-title" className="text-ink-primary text-base font-semibold">
+          Mô tả
+        </h2>
+        <RichTextView html={data.descriptionHtml} className="max-w-[75ch] text-sm sm:text-base" />
       </section>
     </PageShell>
   );

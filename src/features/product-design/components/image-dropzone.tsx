@@ -17,6 +17,8 @@ export function ImageDropzone({
   disabled,
   onFile,
   className,
+  note,
+  large = false,
 }: {
   accept: string;
   hint: ReactNode;
@@ -24,6 +26,10 @@ export function ImageDropzone({
   onFile: (file: File) => void;
   /** The box's own size, e.g. its min height. */
   className?: string;
+  /** A line under the hint, e.g. what an empty library is for. */
+  note?: ReactNode;
+  /** The roomy box of an empty library: the icon in a circle, a larger label and a "Chọn ảnh" mark. */
+  large?: boolean;
 }) {
   const [dragging, setDragging] = useState(false);
   const inputId = useId();
@@ -66,16 +72,35 @@ export function ImageDropzone({
           if (file) onFile(file);
         }}
       />
-      <Upload aria-hidden className="text-accent size-6" />
+      {large ? (
+        <span className="bg-accent/10 text-accent mb-2 flex size-12 items-center justify-center rounded-full">
+          <Upload aria-hidden className="size-5" />
+        </span>
+      ) : (
+        <Upload aria-hidden className="text-accent size-6" />
+      )}
       <label
         htmlFor={inputId}
-        className="text-ink-primary cursor-pointer text-sm font-medium after:absolute after:inset-0"
+        className={cn(
+          "text-ink-primary cursor-pointer font-medium after:absolute after:inset-0",
+          large ? "text-base" : "text-sm",
+        )}
       >
         Kéo thả hoặc chọn ảnh
       </label>
       <p id={hintId} className="text-ink-tertiary text-xs">
         {hint}
       </p>
+      {note ? <p className="text-ink-secondary mt-1 max-w-md text-sm">{note}</p> : null}
+      {large ? (
+        // Only a mark: the label above already covers the whole box.
+        <span
+          aria-hidden
+          className="bg-bg-surface border-border-default text-ink-primary mt-3 inline-flex min-h-10 items-center rounded-[var(--r-md)] border px-4 text-sm font-medium shadow-[var(--sh-sm)]"
+        >
+          Chọn ảnh
+        </span>
+      ) : null}
     </div>
   );
 }

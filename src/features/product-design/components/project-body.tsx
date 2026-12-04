@@ -1,8 +1,10 @@
 "use client";
 
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 
 import { Alert } from "@/components/shared";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import type { FontRegistry } from "../engine";
 import type { useProjectDesigns } from "../queries";
@@ -37,6 +39,12 @@ const WAITING_ACTIONS: ProjectActions = {
   submitSet: WAITING,
 };
 
+/** The page's two parts, the one shown kept in the URL (`?view=library`) so a reload or a shared link keeps it. */
+const VIEWS = ["designs", "library"] as const;
+const viewParam = parseAsStringLiteral(VIEWS).withDefault("designs");
+const VIEW_TAB =
+  "text-ink-secondary hover:text-ink-primary data-active:text-ink-primary flex-none px-3 text-sm data-active:border-transparent";
+
 type BodyProps = {
   project: DesignProject;
   designs: ReturnType<typeof useProjectDesigns>;
@@ -52,6 +60,7 @@ export function ProjectBody({ project, designs, catalogue, loadFonts }: BodyProp
   const [deleting, setDeleting] = useState<Design | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [askingQuote, setAskingQuote] = useState(false);
+  const [view, setView] = useQueryState("view", viewParam);
   const open = project.status === "ACTIVE";
   const quoteRequests = useProjectQuoteRequests(project.id);
   const mayAskQuote = useHasPermission(PERM.designQuoteRequest) && open;
@@ -108,27 +117,49 @@ export function ProjectBody({ project, designs, catalogue, loadFonts }: BodyProp
         asking={askingQuote}
         onAskingChange={setAskingQuote}
       />
-      {items ? (
-        <ProjectDesigns
-          designs={items}
-          projectId={project.id}
-          open={open}
-          chosen={new Set(chosenIds)}
-          onChoose={choose}
-          onView3D={setViewing}
-          onClone={setCloning}
-          onDelete={setDeleting}
-        />
-      ) : designs.isError ? (
-        <DesignLoadError
-          error={designs.error}
-          onRetry={() => void designs.refetch()}
-          retrying={designs.isFetching}
-        />
-      ) : (
-        <DesignListSkeleton />
-      )}
-      <ProjectLibrary project={project} />
+      <Tabs
+        value={view}
+        onValueChange={(next) => void setView(next === "library" ? "library" : null)}
+        className="gap-4"
+      >
+        <TabsList
+          variant="line"
+          aria-label="Nội dung dự án"
+          className="border-border-default w-full justify-start rounded-none border-b pb-1 group-data-horizontal/tabs:h-11"
+        >
+          <TabsTrigger value="designs" className={VIEW_TAB}>
+            Bản thiết kế
+          </TabsTrigger>
+          <TabsTrigger value="library" className={VIEW_TAB}>
+            Thư viện dự án
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="designs">
+          {items ? (
+            <ProjectDesigns
+              designs={items}
+              projectId={project.id}
+              open={open}
+              chosen={new Set(chosenIds)}
+              onChoose={choose}
+              onView3D={setViewing}
+              onClone={setCloning}
+              onDelete={setDeleting}
+            />
+          ) : designs.isError ? (
+            <DesignLoadError
+              error={designs.error}
+              onRetry={() => void designs.refetch()}
+              retrying={designs.isFetching}
+            />
+          ) : (
+            <DesignListSkeleton />
+          )}
+        </TabsContent>
+        <TabsContent value="library">
+          <ProjectLibrary project={project} />
+        </TabsContent>
+      </Tabs>
       {barShown ? (
         <SubmitSetBar projectId={project.id} chosen={chosenIds} gate={actions.submitSet} />
       ) : null}

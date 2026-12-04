@@ -59,7 +59,16 @@ async function sendable(file: File): Promise<File> {
  * PNG it is drawn to). `gate` locks it, with its reason written under it, when the library is full
  * or the project is closed.
  */
-export function LibraryDropzone({ projectId, gate }: { projectId: string; gate: Gate }) {
+export function LibraryDropzone({
+  projectId,
+  gate,
+  empty,
+}: {
+  projectId: string;
+  gate: Gate;
+  /** The library has no image yet: one roomy box says so, instead of a box and an empty state. */
+  empty: boolean;
+}) {
   const upload = useUploadLibraryImage(projectId);
   const [refused, setRefused] = useState<string | null>(null);
   const off = !gate.allowed || upload.isPending;
@@ -88,13 +97,19 @@ export function LibraryDropzone({ projectId, gate }: { projectId: string; gate: 
     refused ?? (upload.isError ? describeLibraryUploadError(upload.error, MAX_MB) : null);
 
   return (
-    <div className="space-y-2">
+    <div className="flex h-full flex-col gap-2">
       <ImageDropzone
         accept={[...ACCEPTED_TYPES, SVG_TYPE].join(",")}
         hint={`PNG, JPG, WebP hoặc SVG, tối đa ${MAX_MB} MB.`}
         disabled={off}
         onFile={(file) => void send(file)}
-        className="min-h-24"
+        large={empty}
+        note={
+          empty
+            ? "Thư viện chưa có ảnh. Ảnh ở đây dùng chung cho mọi bản trong dự án; cũng lưu được ảnh từ một bản trong studio."
+            : undefined
+        }
+        className={empty ? "bg-bg-surface min-h-64 p-8" : "h-full min-h-40"}
       />
       {gate.allowed ? null : <p className="text-ink-secondary text-sm">{gate.reason}</p>}
       {upload.isPending ? (

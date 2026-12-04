@@ -202,6 +202,65 @@ describe("the header of a design in a project", () => {
   });
 });
 
+describe("uploading an image in the studio of a project's design (UI 2026-12-04)", () => {
+  it("places it and copies it into the project's library, with no list of the design's own uploads", async () => {
+    const user = userEvent.setup();
+    const { designId, project } = await inProject();
+    const seen = await openStudio(designId);
+    await openImagePanel(user);
+    expect(screen.queryByRole("heading", { name: "Ảnh của bạn" })).not.toBeInTheDocument();
+    const before = (await listProjectLibrary(project.id)).filter((i) => i.kind === "IMAGE");
+
+    await user.upload(
+      screen.getByLabelText("Kéo thả hoặc chọn ảnh"),
+      new File([pngBytes(800, 800)], "menu.png", { type: "image/png" }),
+    );
+
+    await vi.waitFor(() => expect(imagesOf(seen)).toHaveLength(1), { timeout: 10_000 });
+    await vi.waitFor(
+      async () =>
+        expect(
+          (await listProjectLibrary(project.id)).filter((i) => i.kind === "IMAGE"),
+        ).toHaveLength(before.length + 1),
+      { timeout: 10_000 },
+    );
+  });
+});
+
+describe("removing a library image from the studio", () => {
+  it("asks first, then takes it out of the project's library", async () => {
+    const user = userEvent.setup();
+    const { designId, project } = await inProject();
+    await openStudio(designId);
+    await openImagePanel(user);
+    await libraryTile();
+
+    await user.click(screen.getByRole("button", { name: "Xoá ảnh logo.png khỏi thư viện dự án" }));
+    const confirm = await screen.findByRole("dialog", { name: "Xoá ảnh này?" });
+    await user.click(within(confirm).getByRole("button", { name: "Xoá" }));
+
+    await vi.waitFor(
+      async () =>
+        expect(
+          (await listProjectLibrary(project.id)).filter((i) => i.kind === "IMAGE"),
+        ).toHaveLength(0),
+      { timeout: 10_000 },
+    );
+  });
+
+  it("offers no ✕ in a closed project", async () => {
+    const user = userEvent.setup();
+    const { designId, project } = await inProject();
+    await close(project.id);
+    await openStudio(designId);
+    await openImagePanel(user);
+    await libraryTile();
+    expect(
+      screen.queryByRole("button", { name: /^Xoá ảnh .* khỏi thư viện dự án$/ }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("placing a library image", () => {
   it("copies it into the design through the server, then places the copy", async () => {
     const user = userEvent.setup();
