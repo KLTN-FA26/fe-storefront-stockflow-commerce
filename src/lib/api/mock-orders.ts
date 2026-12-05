@@ -13,6 +13,7 @@ import type { AxiosRequestConfig } from "axios";
 import { mockContractCardPayload } from "./mock-contracts";
 import { registerMockRoute } from "./mock-adapter";
 import { registerDocumentMockRoutes } from "./mock-documents";
+import { registerBankTransferMockRoutes } from "./mock-bank-transfers";
 import { downloadableMockLink } from "./mock-file-link";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
 import {
@@ -129,6 +130,7 @@ export function registerOrderMockRoutes(
   );
   // Before `/installments/me/:installmentId`: the first registered pattern that matches wins.
   registerDocumentMockRoutes();
+  registerBankTransferMockRoutes(book);
   registerMockRoute("GET", "/installments/me/:installmentId", (config) =>
     respond(book.installment(pathParams(config).installmentId ?? "")),
   );

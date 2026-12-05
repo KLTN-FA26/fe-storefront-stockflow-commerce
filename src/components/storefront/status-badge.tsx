@@ -2,6 +2,7 @@ import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
 
 import {
   CONTRACT_STATUS,
+  CUSTOMER_TRANSFER_STATUS,
   ORDER_STATUS,
   QUOTE_STATUS,
   QUOTE_REQUEST_STATUS,
@@ -11,6 +12,7 @@ import {
 import { ToneBadge } from "./tone-badge";
 
 const TABLES = {
+  customerTransfer: CUSTOMER_TRANSFER_STATUS,
   quote: QUOTE_STATUS,
   contract: CONTRACT_STATUS,
   order: ORDER_STATUS,

@@ -29,6 +29,16 @@ const transfer = {
   dueDate: "2026-10-01",
 };
 
+const noTransfers = {
+  items: [],
+  page: 0,
+  size: 5,
+  totalElements: 0,
+  totalPages: 0,
+  hasNext: false,
+  hasPrevious: false,
+};
+
 beforeEach(() => signIn());
 afterEach(() => {
   vi.restoreAllMocks();
@@ -59,17 +69,25 @@ describe("OrderPaymentCard", () => {
       .mockImplementation(async (url: string) =>
         url.endsWith("/transfer-instructions")
           ? { data: transfer }
-          : { data: beOrderInstallments() },
+          : url.endsWith("/bank-transactions")
+            ? { data: noTransfers }
+            : { data: beOrderInstallments() },
       );
     const user = userEvent.setup();
     renderWithProviders(<OrderPaymentCard order={orderWith()} />);
 
     // The overdue installment 2 is open from the start; the paid deposit has no toggle at all.
     expect(await screen.findByText("HD-20261108-000007-1 DOT2")).toBeInTheDocument();
-    expect(get).toHaveBeenLastCalledWith(
+    expect(get).toHaveBeenCalledWith(
       `/installments/me/${transfer.installmentId}/transfer-instructions`,
       expect.anything(),
     );
+    // K10: the order's own bank transfers sit under its installments.
+    expect(await screen.findByText("Chưa có")).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith("/installments/me/bank-transactions", {
+      params: { page: 0, size: 5, orderId },
+      signal: expect.anything(),
+    });
     const toggles = screen.getAllByRole("button", { name: /thông tin chuyển khoản/ });
     expect(toggles).toHaveLength(1);
     expect(toggles[0]).toHaveAttribute("aria-expanded", "true");
