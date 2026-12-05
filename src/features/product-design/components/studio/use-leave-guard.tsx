@@ -25,6 +25,8 @@ import { useStudio } from "./studio-context";
  */
 export function useLeaveGuard(unsaved: boolean): {
   guard: (href: string) => (event: MouseEvent) => void;
+  /** Goes to `href`, asking first while an edit is not stored: for a way out that is not a link. */
+  leave: (href: string) => void;
   dialog: ReactNode;
 } {
   const { editor, design } = useStudio();
@@ -36,6 +38,8 @@ export function useLeaveGuard(unsaved: boolean): {
     event.preventDefault();
     setAsking(href);
   };
+
+  const leave = (href: string) => (unsaved ? setAsking(href) : push(href));
 
   const dialog = (
     <Dialog open={asking !== null} onOpenChange={(open) => (open ? undefined : setAsking(null))}>
@@ -80,5 +84,5 @@ export function useLeaveGuard(unsaved: boolean): {
       </DialogContent>
     </Dialog>
   );
-  return { guard, dialog };
+  return { guard, leave, dialog };
 }

@@ -114,11 +114,14 @@ export function VariantDetailScreen({
         </div>
         <ProductFacts product={data} />
       </section>
-      <section aria-labelledby="variant-description-title" className="space-y-2">
+      <section
+        aria-labelledby="variant-description-title"
+        className="border-border-default bg-bg-surface space-y-2 rounded-[var(--r-lg)] border p-4 shadow-[var(--sh-sm)] sm:p-6"
+      >
         <h2 id="variant-description-title" className="text-ink-primary text-base font-semibold">
           Mô tả
         </h2>
-        <RichTextView html={data.descriptionHtml} className="max-w-[75ch] text-sm sm:text-base" />
+        <RichTextView html={data.descriptionHtml} className="text-sm sm:text-base" />
       </section>
     </PageShell>
   );

@@ -9,7 +9,6 @@ import { AddToProjectQuoteButton } from "../add-to-project-quote-button";
 import type { Design } from "../../types";
 import { ReadOnlyBanner } from "./read-only-banner";
 import { StatusStrip } from "./status-strip";
-import { SubmittedFiles } from "./submitted-files";
 
 /** An instant as the customer reads it (Asia/Ho_Chi_Minh); "—" when it cannot be read. */
 const timeOf = (iso: string | null | undefined) =>
@@ -34,8 +33,7 @@ function ApprovedLine({ design }: { design: Design }) {
 /**
  * Where the design stands, under the studio's header (spec §6.4): why a returned draft came back
  * and when; that a submitted design waits for the reviewer (Production Coordinator) since it was sent; when an
- * approved one was approved. A sent design also offers the files it was sent with, an approved
- * one "Thêm vào yêu cầu báo giá của dự án" too (only a project asks a quote, BE PR #560). Nothing
+ * approved one was approved. An approved design offers "Thêm vào yêu cầu báo giá của dự án" too (only a project asks a quote, BE PR #560). Nothing
  * for a plain draft.
  */
 export function StatusBanner({ design }: { design: Design }) {
@@ -45,9 +43,7 @@ export function StatusBanner({ design }: { design: Design }) {
   }
   if (design.status === "PENDING_REVIEW") {
     return (
-      <ReadOnlyBanner action={<SubmittedFiles designId={design.id} />}>
-        {`Đang chờ duyệt — gửi lúc ${timeOf(design.submittedAt)}`}
-      </ReadOnlyBanner>
+      <ReadOnlyBanner>{`Đang chờ duyệt — gửi lúc ${timeOf(design.submittedAt)}`}</ReadOnlyBanner>
     );
   }
   if (design.status === "APPROVED") {
@@ -59,7 +55,6 @@ export function StatusBanner({ design }: { design: Design }) {
             {/* In no project: "Xin báo giá" picks or makes one first (UX round 3, K3). */}
             <DesignQuoteEntryButton design={design} className="px-3" />
             <ChatAboutButton kind="DESIGN" id={design.id} name={design.name} className="px-3" />
-            <SubmittedFiles designId={design.id} approved />
           </div>
         }
       >

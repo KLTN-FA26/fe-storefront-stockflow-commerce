@@ -14,6 +14,7 @@ import { useRenameDesign } from "../../mutations";
 import { designKeys } from "../../queries";
 import { renameDesignInputSchema } from "../../schemas";
 import type { Design } from "../../types";
+import { DesignSwitcher } from "./design-switcher";
 import { useStudio } from "./studio-context";
 import { StudioIconButton } from "./studio-icon-button";
 
@@ -108,16 +109,20 @@ function NameForm({ onDone }: { onDone: () => void }) {
  * The design's name as the page heading, renamed in place through `PATCH /designs/{id}` while the
  * design may be renamed (`editable`: a DRAFT). Not offered once it is read-only.
  */
-export function DesignNameField({ editable }: { editable: boolean }) {
+export function DesignNameField({ editable, unsaved }: { editable: boolean; unsaved: boolean }) {
   const { design } = useStudio();
   const [editing, setEditing] = useState(false);
 
   if (editing && editable) return <NameForm onDone={() => setEditing(false)} />;
   return (
     <div className="flex min-w-32 items-center gap-0.5">
-      <h1 title={design.name} className="text-ink-primary truncate text-base font-semibold">
-        {design.name}
-      </h1>
+      {design.project ? (
+        <DesignSwitcher projectId={design.project.id} unsaved={unsaved} />
+      ) : (
+        <h1 title={design.name} className="text-ink-primary truncate text-base font-semibold">
+          {design.name}
+        </h1>
+      )}
       {editable ? (
         <StudioIconButton label="Đổi tên thiết kế" onClick={() => setEditing(true)}>
           <Pencil aria-hidden />

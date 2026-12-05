@@ -36,17 +36,10 @@ const studioPlace = (draft: boolean) => (draft ? "right-88" : "right-4");
 export function MockReviewPanel({
   designId,
   placement = "page",
-  liftForBar = false,
 }: {
   designId?: string;
   /** "page": the bottom-left corner; "studio": clear of the studio's bottom corners. */
   placement?: "page" | "studio";
-  /**
-   * A sticky bar sits at the bottom of the page (the project page's selection bar). Its height is
-   * not known (the reason and the phone note wrap), so on a phone the trigger moves to the top
-   * instead of being lifted by a guess; from `lg` it rises above the bar.
-   */
-  liftForBar?: boolean;
 }) {
   const designMocked = useIsDesignMock();
   const signedIn = useSignedIn();
@@ -61,7 +54,7 @@ export function MockReviewPanel({
   });
   const openId = designId ?? params?.id;
   const launcher = pathname?.endsWith("/design/new") ?? false;
-  // On /design/projects/[id] (and its /submit step) the route's id is a PROJECT id, not a design's:
+  // On /design/projects/[id] the route's id is a PROJECT id, not a design's:
   // the open-design part is left out there, the rounds stand in for it.
   const projects = pathname?.startsWith("/design/projects") ?? false;
   // The open design as the studio already holds it: read from its cache, not fetched for this.
@@ -75,8 +68,7 @@ export function MockReviewPanel({
   return (
     <div
       className={cn(
-        "fixed z-50",
-        liftForBar ? "top-[calc(var(--header-h)+0.75rem)] lg:top-auto lg:bottom-24" : "bottom-4",
+        "fixed bottom-4 z-50",
         studio ? studioPlace(open.data?.status === "DRAFT") : "left-4",
       )}
     >

@@ -62,7 +62,10 @@ export function StudioHeader({
       <StudioBackLink unsaved={canSave && isUnsaved(autosave.state)} />
       <span aria-hidden className="bg-border-default hidden h-6 w-px shrink-0 sm:block" />
       <StudioProjectCrumb unsaved={canSave && isUnsaved(autosave.state)} />
-      <DesignNameField editable={actions.includes("rename")} />
+      <DesignNameField
+        editable={actions.includes("rename")}
+        unsaved={canSave && isUnsaved(autosave.state)}
+      />
       {canSave ? (
         <SaveState
           state={autosave.state}

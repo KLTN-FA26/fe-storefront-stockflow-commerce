@@ -14,6 +14,7 @@ import {
 import { describeProjectError } from "../errors";
 import { useArchiveProject } from "../mutations";
 import type { DesignProject } from "../types";
+import { DIALOG_FIXED_FOOTER } from "./quote-request-parts";
 
 /**
  * "Đóng dự án" (docs 12 BR-22): the project turns read-only for good. A refusal (a design went
@@ -50,7 +51,7 @@ export function CloseProjectDialog({
         {archive.isError ? (
           <Alert tone="danger">{describeProjectError(archive.error)}</Alert>
         ) : null}
-        <DialogFooter className="gap-2">
+        <DialogFooter className={DIALOG_FIXED_FOOTER}>
           <Button
             type="button"
             variant="outline"

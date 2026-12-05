@@ -20,6 +20,7 @@ import { allowedActions } from "../../lifecycle";
 import { useCreateRevision } from "../../mutations";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import { useStudio } from "./studio-context";
+import { SubmitPickerDialog } from "./submit-picker-dialog";
 import { isStored } from "./use-autosave";
 
 const BUTTON = "min-h-11 min-w-11 shrink-0 rounded-[var(--r-md)] px-3 sm:px-4";
@@ -90,26 +91,26 @@ const NO_PROJECT = "Bản thiết kế chưa thuộc dự án nào nên chưa g�
 
 /**
  * "Gửi duyệt" (docs 12 §4.3, BR-19, owner decision 2026-12-01): a design is submitted only through
- * its project, even alone. What is pending is saved first; then the project's submission opens
- * with this design chosen, where it is checked, drawn and sent (`submit-set-*`).
+ * its project, even alone. It opens a dialog of the project's drafts to tick; on confirming, what
+ * is pending is saved first, then the same dialog checks, draws and sends the chosen drafts
+ * (`SubmitSetDialogRun`, the run of `submit-set-*`).
  */
 function SubmitThroughProject() {
-  const { design, autosave } = useStudio();
-  const { push } = useRouter();
+  const { design, autosave, fonts } = useStudio();
   const [opening, setOpening] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const projectId = design.projectId;
 
-  async function open() {
-    if (!projectId) return;
+  /** What is pending is saved before the run reads the design; refused (and said) when it cannot be. */
+  async function save(): Promise<boolean> {
     setOpening(true);
     await autosave.flush();
-    if (!isStored(autosave.latestState())) {
-      setOpening(false);
-      setRefusal(NOT_SAVED);
-      return;
-    }
-    push(STORE_ROUTES.design.projectSubmit(projectId, [design.id]));
+    setOpening(false);
+    if (isStored(autosave.latestState())) return true;
+    setPicking(false);
+    setRefusal(NOT_SAVED);
+    return false;
   }
 
   return (
@@ -119,7 +120,7 @@ function SubmitThroughProject() {
         className={BUTTON}
         disabled={opening || !projectId}
         title={projectId ? undefined : NO_PROJECT}
-        onClick={() => void open()}
+        onClick={() => setPicking(true)}
       >
         {opening ? (
           <Loader2 aria-hidden className="size-4 animate-spin" />
@@ -128,6 +129,17 @@ function SubmitThroughProject() {
         )}
         <ActionLabel>Gửi duyệt</ActionLabel>
       </Button>
+      {projectId ? (
+        <SubmitPickerDialog
+          projectId={projectId}
+          currentId={design.id}
+          open={picking}
+          onOpenChange={setPicking}
+          onStart={save}
+          busy={opening}
+          fonts={fonts}
+        />
+      ) : null}
       <Dialog open={refusal !== null} onOpenChange={(next) => !next && setRefusal(null)}>
         <DialogContent className="bg-bg-surface text-ink-primary rounded-[var(--r-xl)] sm:max-w-md">
           <DialogHeader>
