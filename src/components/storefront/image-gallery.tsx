@@ -6,6 +6,7 @@ import { useState } from "react";
 import { isPlaceholderImage, productShapeOf } from "@/lib/product-image";
 import { isRemoteImage } from "@/lib/remote-image";
 
+import { Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 
 import { ProductIllustration } from "./product-illustration";
@@ -19,13 +20,28 @@ interface ImageGalleryProps {
   images: GalleryImage[];
   /** The product's name: without a real image, the drawing of its kind (sf-01). */
   productName?: string | undefined;
+  /**
+   * The images are still being asked for. Until they answer, an empty list means "not known yet", not "none":
+   * drawing the product's kind then would flash a picture that is not this product before its own photos.
+   */
+  loading?: boolean;
 }
 
-export function ImageGallery({ images: given, productName = "" }: ImageGalleryProps) {
+export function ImageGallery({ images: given, productName = "", loading = false }: ImageGalleryProps) {
   const [active, setActive] = useState(0);
   // A placeholder service's grey box with the SKU on it is no image to a customer (sf-01).
   const images = given.filter((image) => !isPlaceholderImage(image.src));
   const selected = images[active] ?? images[0];
+
+  if (loading && !selected) {
+    return (
+      <Skeleton
+        role="status"
+        aria-label="Đang tải ảnh sản phẩm"
+        className="aspect-square w-full rounded-[var(--r-lg)] lg:aspect-[5/4]"
+      />
+    );
+  }
 
   if (!selected) {
     return (

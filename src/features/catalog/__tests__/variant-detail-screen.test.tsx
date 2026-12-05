@@ -66,6 +66,25 @@ describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-doc
     );
   });
 
+  it("holds a placeholder, not the drawing of the product's kind, while its pictures are on their way", async () => {
+    const answer = vi.mocked(api.get).getMockImplementation();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(api.get).mockImplementation(async (url, config) => {
+      if (url.endsWith("/gallery")) await held;
+      return answer?.(url, config) as never;
+    });
+    renderWithProviders(<VariantDetailScreen slug={WHITE} />);
+    await ready(WHITE_TITLE);
+    expect(screen.getByRole("status", { name: "Đang tải ảnh sản phẩm" })).toBeInTheDocument();
+    expect(screen.queryByText("Chưa có ảnh sản phẩm")).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("button", { name: "Xem ảnh 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Đang tải ảnh sản phẩm" })).not.toBeInTheDocument();
+  });
+
   it("offers no picker between a product's variants: each variant is a product of its own", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
     await ready(WHITE_TITLE);

@@ -93,7 +93,13 @@ export function VariantDetailScreen({
     <PageShell>
       <section className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-10">
         <div className="lg:sticky lg:top-[var(--sticky-top)] lg:self-start">
-          <ImageGallery key={data.slug} images={images} productName={data.title} />
+          {/* The gallery is asked only once the variant answered: until then no drawing stands in for the photos. */}
+          <ImageGallery
+            key={data.slug}
+            images={images}
+            productName={data.title}
+            loading={gallery.isPending}
+          />
         </div>
         <div className="min-w-0 space-y-5">
           <h1 className="font-display text-ink-primary text-2xl font-bold tracking-tight sm:text-3xl">
