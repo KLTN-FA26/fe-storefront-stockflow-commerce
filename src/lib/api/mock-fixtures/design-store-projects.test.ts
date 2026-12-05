@@ -186,15 +186,23 @@ describe("the demo's seeded project (UX round 3, K16)", () => {
   it("is listed and readable in the app's mock, and comes back after a reset; a test store has none", async () => {
     const app = await makeStore({ seedProjects: true });
     const listed = data<{ items: Project[] }>(await app.listProjects({ status: "ACTIVE" }));
-    expect(listed.items.map((p) => [p.id, p.name])).toEqual([
-      [MOCK_PROJECT_IDS.cups, "Bộ ly quán Nhà Mình"],
-    ]);
+    // The cups project, then chat by deal's two demo projects.
+    expect(listed.items.map((p) => [p.id, p.name])).toEqual(
+      expect.arrayContaining([
+        [MOCK_PROJECT_IDS.cups, "Bộ ly quán Nhà Mình"],
+        [MOCK_PROJECT_IDS.tet, "Ly giấy Tết 2027"],
+        [MOCK_PROJECT_IDS.mooncake, "Hộp bánh Trung thu"],
+      ]),
+    );
+    expect(listed.items).toHaveLength(3);
     expect(data<Project>(await app.getProject(MOCK_PROJECT_IDS.cups)).status).toBe("ACTIVE");
     // The next project the customer makes does not reuse its sequence.
     await newProject(app, "Mới");
     expect((await app.reset()).status).toBeLessThan(300);
     const again = data<{ items: Project[] }>(await app.listProjects({}));
-    expect(again.items.map((p) => p.id)).toEqual([MOCK_PROJECT_IDS.cups]);
+    expect(again.items.map((p) => p.id).sort()).toEqual(
+      [MOCK_PROJECT_IDS.cups, MOCK_PROJECT_IDS.tet, MOCK_PROJECT_IDS.mooncake].sort(),
+    );
 
     const bare = await makeStore();
     expect(data<{ items: Project[] }>(await bare.listProjects({})).items).toEqual([]);

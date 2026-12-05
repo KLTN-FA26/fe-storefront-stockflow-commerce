@@ -67,6 +67,17 @@ const WAITING_ON: Record<string, string> = {
 export const waitingOnText = (waitingOn: string | null | undefined): string | null =>
   (waitingOn ? WAITING_ON[waitingOn] : undefined) ?? null;
 
+/** The same, in at most three words, for the thread's one-row header: the full phrase is its tooltip. */
+const WAITING_ON_SHORT: Record<string, string> = {
+  SALES_CLAIM: "Chờ Sale nhận",
+  SALES: "Chờ Sale",
+  CUSTOMER: "Chờ bạn",
+  INTERNAL: "Hỏi nội bộ",
+  SUPERVISOR: "Quản lý xem",
+};
+export const waitingOnShortText = (waitingOn: string | null | undefined): string | null =>
+  (waitingOn ? WAITING_ON_SHORT[waitingOn] : undefined) ?? null;
+
 const CONTEXT_KIND: Record<string, string> = {
   PRODUCT: "Sản phẩm",
   VARIANT: "Sản phẩm",
@@ -169,4 +180,7 @@ export const CHAT_MESSAGE_BY_CODE: Record<string, string> = {
   // VC-16: as on the quote page.
   QUOTE_ACCEPTANCE_CARTONS_FIXED: QUOTE_CARTONS_FIXED_MESSAGE,
   QUOTE_BEING_REVISED: QUOTE_REQUEST_LABELS.beingRevised,
+  // Chat by deal: the deal is not (or no longer) one the customer sees; the quoted message is gone.
+  CHAT_DEAL_NOT_FOUND: "Giao dịch này không còn hiển thị với bạn. Hãy bỏ gắn rồi gửi lại.",
+  CHAT_MESSAGE_NOT_FOUND: "Không tìm thấy tin nhắn này.",
 };

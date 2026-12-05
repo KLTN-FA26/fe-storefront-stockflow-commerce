@@ -190,7 +190,7 @@ describe("A.1 with the STOMP socket up", () => {
       <ChatThreadScreen conversationId={CONVERSATION_ID} />,
       live.connection,
     );
-    await screen.findByText(/Sale phụ trách/);
+    await screen.findByText("Sale:");
     live.connect();
     // The catch-up after connecting has landed; the push comes after it.
     await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -286,7 +286,7 @@ describe("thread header (SF-UX-22, -26, -27)", () => {
   it("promises nothing when the BE does not say it is business hours", async () => {
     mockBackend({ conversation: { withinBusinessHours: null } });
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    await screen.findByText(/Sale phụ trách/);
+    await screen.findByText("Sale:");
     expect(screen.queryByText(/thường phản hồi trong ít phút/)).not.toBeInTheDocument();
   });
 });

@@ -13,6 +13,7 @@ import { useRealtimeConnected, useRealtimeSubscription } from "@/lib/realtime";
 
 import { chatKeys } from "./queries";
 import { isThreadOnScreen, updateConversationLists } from "./conversation-list-cache";
+import { refreshDeals, replaceInDealPages } from "./deal-api";
 import { chatConversationDtoSchema, chatMessageDtoSchema, isCustomerVisible } from "./schemas";
 import { replaceMessages, upsertMessages, type MessagePages } from "./selectors";
 import type { ChatConversation } from "./types";
@@ -65,6 +66,9 @@ export function applyConversationEvent(client: QueryClient, raw: unknown): strin
           ? upsertMessages(pages, [message.data])
           : replaceMessages(pages, [message.data]),
       );
+      // Chat by deal: a filtered thread holding it, and the counts (a new message, or one Sales tagged later).
+      replaceInDealPages(client, conversationId, [message.data]);
+      refreshDeals(client, conversationId);
       // Its header (`expectedResponseAt`, status) may follow a new message.
       if (type === "message.created") refresh(client, chatKeys.detail(conversationId));
       return type;

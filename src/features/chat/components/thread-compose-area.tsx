@@ -3,6 +3,7 @@ import { FLOW_TEXT } from "@/constants/chat-chat-thread-screen-text";
 import { isEnded } from "../selectors";
 
 import { MergedBanner } from "./merged-banner";
+import type { ComposerDealContext } from "./composer-deal-chip";
 import { ThreadComposer } from "./thread-composer";
 import { ReopenOffer } from "./thread-footer";
 
@@ -16,6 +17,7 @@ export function ThreadComposeArea({
   onEnded,
   onReopened,
   onSignedCopyDone,
+  dealContext,
 }: {
   conversationId: string;
   merged: string | null;
@@ -26,6 +28,7 @@ export function ThreadComposeArea({
   onEnded: () => void;
   onReopened: () => void;
   onSignedCopyDone: () => void;
+  dealContext?: ComposerDealContext | undefined;
 }) {
   return (
     <div className="bg-bg-surface border-border-default space-y-2 border-t px-4 py-2 sm:px-6">
@@ -43,6 +46,7 @@ export function ThreadComposeArea({
             onEnded={onEnded}
             askSignedCopy={attach === "pdf"}
             onSignedCopyDone={onSignedCopyDone}
+            dealContext={dealContext}
           />
         </>
       ) : (

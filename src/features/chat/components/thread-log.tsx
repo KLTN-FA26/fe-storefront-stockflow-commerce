@@ -3,9 +3,11 @@
 import type { ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
 
+import { cn } from "@/lib/cn";
+
 import { Button } from "@/components/ui/button";
 
-import type { ChatMessage } from "../types";
+import type { ChatMessage, ChatReplyTo } from "../types";
 import { MessageItem } from "./message-item";
 import { useThreadScroll } from "./use-thread-scroll";
 
@@ -20,7 +22,15 @@ interface ThreadLogProps {
   before?: ReactNode;
   status?: ReactNode;
   after?: ReactNode;
+  /** Chat by deal: "Trả lời" on a message or card, and a click on a reply's quote. */
+  onReply?: ((message: ChatMessage) => void) | undefined;
+  onJump?: ((replyTo: ChatReplyTo) => void) | undefined;
+  /** The message just jumped to, outlined for a moment. */
+  flashId?: string | null | undefined;
 }
+
+/** The element of a message in the log, for a jump to it. */
+export const messageElementId = (messageId: string) => `chat-message-${messageId}`;
 
 /** Bubbles from the same person within this long of each other read as one run. */
 const RUN_GAP_MS = 5 * 60 * 1000;
@@ -35,6 +45,8 @@ const sameRun = (a: ChatMessage | undefined, b: ChatMessage | undefined) =>
   isBubble(b) &&
   a.senderType === b.senderType &&
   a.senderName === b.senderName &&
+  // A run is one deal: its tag sits beside the run's last time.
+  (a.deal?.key ?? null) === (b.deal?.key ?? null) &&
   Math.abs(Date.parse(b.sentAt) - Date.parse(a.sentAt)) <= RUN_GAP_MS;
 
 /**
@@ -50,6 +62,9 @@ export function ThreadLog({
   before,
   status,
   after,
+  onReply,
+  onJump,
+  flashId,
 }: ThreadLogProps) {
   const last = timeline.at(-1);
   const { scroller, onScroll, unseen, toBottom } = useThreadScroll(
@@ -71,7 +86,15 @@ export function ThreadLog({
             const last = !sameRun(message, timeline[index + 1]);
             return (
               // A run's bubbles sit close together; a new run starts further down.
-              <div key={message.id} className={index === 0 ? undefined : first ? "mt-4" : "mt-0.5"}>
+              <div
+                key={message.id}
+                id={messageElementId(message.id)}
+                className={cn(
+                  index === 0 ? undefined : first ? "mt-4" : "mt-0.5",
+                  "rounded-[var(--r-lg)] transition-shadow duration-700",
+                  flashId === message.id && "ring-accent/50 ring-2 ring-offset-4",
+                )}
+              >
                 <MessageItem
                   conversationId={conversationId}
                   message={message}
@@ -80,6 +103,8 @@ export function ThreadLog({
                   signedCopyAt={signedCopies[message.id]}
                   first={first}
                   last={last}
+                  onReply={onReply}
+                  onJump={onJump}
                 />
               </div>
             );

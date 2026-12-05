@@ -8,6 +8,9 @@ export const CHAT_THREAD_PANEL_TEXT = {
   /** The phone's collapsed row: the panel's title with how many rows it holds. */
   toggle: (count: number) => `Nội dung đang trao đổi (${count})`,
   empty: "Chưa có",
+  /** The desktop panel's fold toggle (tooltip and accessible name). */
+  collapse: "Thu gọn",
+  expand: "Mở rộng",
   afterSalesOne: "Yêu cầu huỷ / trả hàng cho đơn này",
   afterSalesOf: (label: string) => `Yêu cầu huỷ / trả hàng cho đơn ${label}`,
 } as const;

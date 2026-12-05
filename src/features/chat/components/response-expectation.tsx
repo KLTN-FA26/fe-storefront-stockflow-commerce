@@ -34,6 +34,26 @@ export function responseExpectationText({
   return null;
 }
 
+/**
+ * The same promise in one to three words, for the thread's one-row header, where `responseExpectationText` is the
+ * tooltip. Null exactly when the full text is.
+ */
+export function responseExpectationShortText({
+  expectedResponseAt,
+  withinBusinessHours,
+}: Pick<ResponseExpectationProps, "expectedResponseAt" | "withinBusinessHours">): string | null {
+  if (expectedResponseAt) {
+    return `Dự kiến ${
+      isToday(expectedResponseAt)
+        ? formatTime(expectedResponseAt)
+        : formatDateTime(expectedResponseAt)
+    }`;
+  }
+  if (withinBusinessHours === false) return "Ngoài giờ";
+  if (withinBusinessHours === true) return "Trong giờ";
+  return null;
+}
+
 export function ResponseExpectation({ className, ...props }: ResponseExpectationProps) {
   const text = responseExpectationText(props);
   if (!text) return null;

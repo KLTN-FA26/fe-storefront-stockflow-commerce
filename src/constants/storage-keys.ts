@@ -7,4 +7,6 @@ export const STORAGE_KEYS = {
   adminInvoicesConfig: "stockflow:admin:invoices:config",
   adminVariantsConfig: "stockflow:admin:variants:config",
   storefrontCart: "stockflow:storefront:cart",
+  /** Whether the chat thread's right panel is folded to its rail (desktop). */
+  storefrontChatPanelCollapsed: "stockflow:storefront:chat:panel-collapsed",
 } as const;
