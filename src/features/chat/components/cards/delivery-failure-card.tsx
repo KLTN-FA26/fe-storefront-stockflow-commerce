@@ -31,7 +31,10 @@ export function DeliveryFailureCard({ payload }: { payload: DeliveryFailureCardP
       title={payload.orderNumber ?? "Đơn hàng"}
       status={status}
       footer={
-        <Link href={STORE_ROUTES.account.orders.detail(payload.orderId)} className={CARD_LINK}>
+        <Link
+          href={`${STORE_ROUTES.account.orders.detail(payload.orderId)}?tab=shipping`}
+          className={CARD_LINK}
+        >
           Xem đơn hàng
         </Link>
       }

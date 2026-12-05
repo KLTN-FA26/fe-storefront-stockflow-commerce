@@ -31,10 +31,23 @@ export function useOrderDetailScreen(rawOrderId: string) {
   useEffect(() => {
     const followAnchor = () => {
       const hash = window.location.hash;
-      if (hash === "#hop-dong") void setTab("contract");
-      else if (hash.startsWith("#einvoice-") || hash === "#order-invoices-heading")
-        void setTab("invoices");
-      else if (hash === "#order-payment-heading") void setTab("payments");
+      const target =
+        hash === "#hop-dong"
+          ? "contract"
+          : hash.startsWith("#einvoice-") || hash === "#order-invoices-heading"
+            ? "invoices"
+            : hash === "#order-payment-heading"
+              ? "payments"
+              : null;
+      if (!target) return;
+      // Drop the anchor once followed, so a reload keeps the tab the customer moved to since.
+      void setTab(target).then(() =>
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + window.location.search,
+        ),
+      );
     };
     followAnchor();
     window.addEventListener("hashchange", followAnchor);
