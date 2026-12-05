@@ -61,7 +61,11 @@ export function TransferCard({
       status={installmentStatusMeta(payload.status, overdue)}
       footer={
         payload.orderId ? (
-          <Link href={STORE_ROUTES.account.orders.detail(payload.orderId)} className={CARD_LINK}>
+          // The order page keeps payments in a tab; a transfer card lands on it (one click less).
+          <Link
+            href={`${STORE_ROUTES.account.orders.detail(payload.orderId)}?tab=payments`}
+            className={CARD_LINK}
+          >
             Xem đơn hàng
           </Link>
         ) : undefined
