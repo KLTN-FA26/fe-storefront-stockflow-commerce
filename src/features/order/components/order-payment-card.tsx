@@ -147,6 +147,7 @@ export function OrderPaymentCard({
                 key={installment.installmentId}
                 installment={installment}
                 withTransfer
+                grouped
                 invoiceHref={invoiceHref}
                 open={open.has(installment.installmentId)}
                 onOpenChange={(next) => {

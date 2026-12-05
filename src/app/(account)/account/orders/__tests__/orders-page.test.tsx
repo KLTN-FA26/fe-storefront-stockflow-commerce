@@ -402,6 +402,7 @@ describe("OrderDetailScreen", () => {
   it("shows where the order goes, from the shipping address only", async () => {
     const order = seeded("CONFIRMED");
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Giao hàng" }));
 
     const delivery = await screen.findByRole("region", { name: "Giao hàng" });
     expect(within(delivery).getByText(order.shippingAddress!.recipientName)).toBeInTheDocument();
@@ -603,6 +604,7 @@ describe("OrderDetailScreen: what the BE reports about the order", () => {
   it("shows the timeline oldest first, one step per customer-facing status", async () => {
     const order = seeded("IN_FULFILMENT"); // READY_TO_FULFILL + IN_FULFILMENT are one step: Đang chuẩn bị hàng
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Lịch sử" }));
 
     const timeline = await screen.findByRole("region", { name: "Lịch sử đơn hàng" });
     const steps = within(timeline).getAllByRole("listitem");
@@ -622,6 +624,7 @@ describe("OrderDetailScreen: what the BE reports about the order", () => {
         o.history.at(-1)?.reasonCode === "PAYMENT_NOT_RECEIVED",
     )!;
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Lịch sử" }));
     expect(
       await screen.findByText("Lý do: Chưa nhận được thanh toán đúng hạn"),
     ).toBeInTheDocument();
@@ -632,20 +635,22 @@ describe("OrderDetailScreen: what the BE reports about the order", () => {
       (o) => o.customerId === CUSTOMER && o.paymentTerm === "DEPOSIT" && o.status === "CONFIRMED",
     )!;
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Thanh toán" }));
 
     const payment = await screen.findByRole("region", { name: "Thanh toán" });
     const list = await within(payment).findByRole("list", { name: "Các đợt thanh toán" });
     const [deposit, rest] = within(list).getAllByRole("listitem");
-    expect(within(deposit!).getByText("Đợt 1 · Đặt cọc")).toBeInTheDocument();
-    expect(within(deposit!).getByText("Đã thanh toán")).toBeInTheDocument();
-    expect(within(rest!).getByText("Trước khi giao hàng")).toBeInTheDocument();
-    expect(within(rest!).getByText("Cần thanh toán trước khi giao hàng")).toBeInTheDocument();
+    expect(deposit).toHaveTextContent(/Đợt 1 · Đặt cọc.*Khi ký/);
+    expect(within(deposit!).getAllByText("Đã thanh toán").length).toBeGreaterThan(0);
+    expect(rest).toHaveTextContent(/Thanh toán trước giao.*Trước giao/);
     expect(
-      within(rest!).getByRole("button", { name: "Xem thông tin chuyển khoản" }),
+      within(rest!).getByRole("button", { name: /Xem thông tin chuyển khoản/ }),
     ).toBeInTheDocument();
+    // Inside the order the rows do not link back to the order or its contract.
+    expect(within(list).queryByText(/^Đơn SO-/)).not.toBeInTheDocument();
   });
 
-  it("shows a credit order's installment due after delivery, with no transfer asked yet", async () => {
+  it("shows a credit order's installment due after delivery, payable early", async () => {
     const order = seedMockOrders(CUSTOMER).find(
       (o) =>
         o.customerId === CUSTOMER &&
@@ -653,11 +658,14 @@ describe("OrderDetailScreen: what the BE reports about the order", () => {
         !["DRAFT", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED"].includes(o.status),
     )!;
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Thanh toán" }));
 
     const payment = await screen.findByRole("region", { name: "Thanh toán" });
-    expect(await within(payment).findByText("Sau khi giao hàng")).toBeInTheDocument();
-    expect(within(payment).getByText("Đến hạn sau khi giao hàng")).toBeInTheDocument();
+    expect(await within(payment).findByText(/Sau giao \+ 30 ngày/)).toBeInTheDocument();
     expect(within(payment).getByText("Chưa đến hạn")).toBeInTheDocument();
+    expect(
+      within(payment).getByRole("button", { name: /Xem thông tin chuyển khoản/ }),
+    ).toBeInTheDocument();
   });
 
   it("shows print progress for a printed line and nothing for stock goods", async () => {
@@ -681,6 +689,7 @@ describe("OrderDetailScreen: what the BE reports about the order", () => {
 
   it("shows where delivery stands, as recorded by staff", async () => {
     renderWithProviders(<OrderDetailScreen orderId={seeded("SHIPPED").orderId} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Giao hàng" }));
     const delivery = await screen.findByRole("region", { name: "Giao hàng" });
     expect(within(delivery).getByText("Đang trên đường giao")).toBeInTheDocument();
   });
