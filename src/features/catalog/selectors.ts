@@ -36,6 +36,3 @@ export function attributeText(attribute: CatalogAttribute): string {
     return attribute.bool ? "Có" : "Không";
   return "";
 }
-
-/** Every product on the storefront is printed to the customer's design (01 BR-19): each card says so. */
-export const DESIGNABLE_BADGE = "Thiết kế được";

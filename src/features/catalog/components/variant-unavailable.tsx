@@ -9,7 +9,6 @@ import { Section } from "@/components/storefront/layout";
 import { ProductGrid } from "@/components/storefront/product-grid";
 
 import { useCatalogAlternatives } from "../queries";
-import { DESIGNABLE_BADGE } from "../selectors";
 
 /**
  * A variant no longer on the storefront - taken off, blocked, obsolete, or its product hidden (kltn-docs 13 Q8):
@@ -38,7 +37,6 @@ export function VariantUnavailable({ slug }: { slug: string }) {
               href: STORE_ROUTES.catalog.detail(card.slug),
               name: card.title,
               sku: card.sku,
-              badge: DESIGNABLE_BADGE,
               actionKey: card.slug,
               imageSrc: card.primaryImageUrl ?? undefined,
               imageAlt: card.title,
