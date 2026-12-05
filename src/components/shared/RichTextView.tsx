@@ -90,7 +90,7 @@ export function RichTextView({
   if (!clean) return null;
   return (
     <div
-      className={`rich-text max-w-[68ch] ${className}`}
+      className={`rich-text ${className}`}
       // Cleaned by sanitizeRichText (the allow-list above): no script, style or event attribute.
       dangerouslySetInnerHTML={{ __html: clean }}
     />

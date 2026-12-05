@@ -43,7 +43,7 @@ describe("ProjectSteps", () => {
   it("starts at Thiết kế and points at the header's buttons while there is no draft", () => {
     renderWithProviders(<ProjectSteps {...base} stage="design" designs={[]} />);
     expect(current()).toMatch(/Thiết kế/);
-    expect(screen.getByText(/rồi chọn bản nháp để gửi duyệt/)).toBeInTheDocument();
+    expect(screen.getByText(/rồi gửi duyệt từ studio/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -62,7 +62,9 @@ describe("ProjectSteps", () => {
 
   it("tells how to send once there is a draft, one alone included (BR-19, 2026-12-01)", () => {
     renderWithProviders(<ProjectSteps {...base} stage="design" designs={drafts(1)} />);
-    expect(screen.getByText(/bấm “Gửi duyệt” ở cuối trang/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Mở một bản nháp trong studio rồi bấm “Gửi duyệt”/),
+    ).toBeInTheDocument();
   });
 
   it("marks Thiết kế done while the shop reviews", () => {

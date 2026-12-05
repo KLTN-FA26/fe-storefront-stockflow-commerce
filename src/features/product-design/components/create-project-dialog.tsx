@@ -25,7 +25,7 @@ import { describeProjectError } from "../errors";
 import { useCreateProject } from "../mutations";
 import { projectCreateInputSchema } from "../project-schemas";
 import type { CreateProjectInput } from "../types";
-import { REQUIRED_MARK } from "./quote-request-parts";
+import { DIALOG_FIXED_FOOTER, REQUIRED_MARK } from "./quote-request-parts";
 
 const FIELD_ERROR = "text-danger text-sm";
 
@@ -96,7 +96,7 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
         ) : null}
       </div>
       {create.isError ? <Alert tone="danger">{describeProjectError(create.error)}</Alert> : null}
-      <DialogFooter className="gap-2">
+      <DialogFooter className={DIALOG_FIXED_FOOTER}>
         <Button
           type="button"
           variant="outline"

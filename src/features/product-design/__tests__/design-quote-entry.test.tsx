@@ -109,7 +109,7 @@ describe("Xin báo giá", () => {
   it("is not offered on a draft, nor on a design already in a project", async () => {
     const loose = await getDesign(draft);
     renderWithProviders(<DesignCard design={loose} />);
-    await screen.findByRole("link", { name: `Tiếp tục thiết kế ${loose.name}` }, READ);
+    await screen.findByRole("link", { name: loose.name }, READ);
     expect(screen.queryByRole("button", { name: /Xin báo giá/ })).toBeNull();
   });
 });

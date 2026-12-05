@@ -2,9 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "@/lib/api/client";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
-import { settle } from "@/test/fake-backend";
+import { toast } from "@/components/shared/Toast";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { addDesignToProject, addProjectQuoteLines, archiveProject, createProject } from "../api";
@@ -13,13 +12,9 @@ import { ProjectScreen } from "../components/project-screen";
 import type { DesignableCatalogue } from "../components/new-design-dialog";
 import type { Design } from "../types";
 import { designBackend, draftIn, STUDIO_PRODUCTS, type DesignBackend } from "./design-backend";
-import { TEST_FONTS } from "./fixtures";
 
 const env = vi.hoisted(() => ({
   push: vi.fn(),
-  loadDesignSession: vi.fn(),
-  events: [] as string[],
-  signals: [] as (AbortSignal | undefined)[],
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: env.push }),
@@ -31,10 +26,6 @@ vi.mock("@/providers/app-providers", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/providers/app-providers")>();
   return { ...actual, useIsDesignMock: () => true };
 });
-// The session is the heavy part (canvases, fonts, WebGL): faked, so the render step runs for real.
-vi.mock("../components/studio/load-design-session", () => ({
-  loadDesignSession: env.loadDesignSession,
-}));
 
 const WAIT = { timeout: 4000 };
 vi.setConfig({ testTimeout: 30_000 });
@@ -43,9 +34,6 @@ const { draft, returned, pending, approved } = MOCK_DESIGN_IDS;
 let backend: DesignBackend;
 beforeEach(async () => {
   env.push.mockReset();
-  env.loadDesignSession.mockReset();
-  env.events.length = 0;
-  env.signals.length = 0;
   signIn();
   backend = await designBackend();
 });
@@ -70,13 +58,7 @@ const catalogue: DesignableCatalogue = {
 };
 
 const show = (projectId: string) =>
-  renderWithProviders(
-    <ProjectScreen
-      projectId={projectId}
-      catalogue={catalogue}
-      loadFonts={async () => TEST_FONTS}
-    />,
-  );
+  renderWithProviders(<ProjectScreen projectId={projectId} catalogue={catalogue} />);
 
 /** A project holding the given designs. */
 async function projectWith(...designIds: string[]) {
@@ -126,23 +108,69 @@ describe("ProjectScreen", () => {
     const n = await names();
     show(project.id);
 
+    // "Chuyển dự án" is in each card's "more" menu (the corner button).
     const pendingCard = within(await cardOf(n.pending));
-    expect(pendingCard.getByRole("button", { name: /Chuyển .* sang dự án khác/ })).toBeDisabled();
+    await userEvent.click(pendingCard.getByRole("button", { name: /Thao tác khác/ }));
+    expect(
+      await screen.findByRole("menuitem", { name: /Chuyển .* sang dự án khác/ }),
+    ).toHaveAttribute("aria-disabled", "true");
     expect(pendingCard.getByText("Bản đang chờ duyệt, chưa thể chuyển dự án")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
     // The old way out is gone: a design always belongs to a project (BR-23.4).
     expect(screen.queryByRole("button", { name: /khỏi dự án/ })).toBeNull();
 
     const draftCard = within(await cardOf(n.draft));
-    await userEvent.click(draftCard.getByRole("button", { name: /Chuyển .* sang dự án khác/ }));
-    const dialog = within(await screen.findByRole("dialog", undefined, WAIT));
-    const targets = within(
-      await dialog.findByRole("list", { name: "Dự án có thể chuyển sang" }, WAIT),
+    await userEvent.click(draftCard.getByRole("button", { name: /Thao tác khác/ }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Chuyển .* sang dự án khác/ }),
     );
-    // the project the design is in is not offered
-    expect(targets.queryByText("Bộ ly quán Hoa")).toBeNull();
-    await userEvent.click(targets.getByRole("button", { name: "Chuyển sang Bộ ly quán Lan" }));
+    const dialog = within(await screen.findByRole("dialog", undefined, WAIT));
+    // The projects on the left: never the one the design is in.
+    const targets = within(await dialog.findByRole("list", { name: "Dự án" }, WAIT));
+    expect(targets.queryByRole("button", { name: /Bộ ly quán Hoa/ })).toBeNull();
+    expect(dialog.getByRole("button", { name: "Chuyển" })).toBeDisabled(); // none chosen yet
+    await userEvent.click(targets.getByRole("button", { name: /Bộ ly quán Lan/ }));
+    expect(await dialog.findByText(/Các bản đang có trong/, undefined, WAIT)).toBeInTheDocument();
+    const success = vi.spyOn(toast, "success");
+    await userEvent.click(dialog.getByRole("button", { name: "Chuyển sang Bộ ly quán Lan" }));
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith(`Đã chuyển “${n.draft}” sang dự án Bộ ly quán Lan`),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), WAIT);
     await waitFor(() => expect(screen.queryByRole("heading", { name: n.draft })).toBeNull(), WAIT);
+    expect(await screen.findByText("1/20 bản", undefined, WAIT)).toBeInTheDocument();
+  });
+
+  it("moves designs of another project into this one; one under review is not listed (BR-23.4)", async () => {
+    const other = await createProject({ name: "Bộ ly quán Lan" });
+    await addDesignToProject(other.id, draft);
+    await addDesignToProject(other.id, pending);
+    const project = await projectWith();
+    const n = await names();
+    show(project.id);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Chuyển thiết kế vào dự án" }, WAIT),
+    );
+    const dialog = within(await screen.findByRole("dialog", undefined, WAIT));
+    const projects = within(await dialog.findByRole("list", { name: "Dự án" }, WAIT));
+    expect(projects.queryByRole("button", { name: /Bộ ly quán Hoa/ })).toBeNull(); // this one
+    await userEvent.click(projects.getByRole("button", { name: /Bộ ly quán Lan/ }));
+
+    // Only the draft is listed: the one under review cannot move, so it is not offered at all.
+    expect(
+      await dialog.findByRole("checkbox", { name: new RegExp(n.draft) }, WAIT),
+    ).toBeInTheDocument();
+    expect(dialog.getAllByRole("checkbox")).toHaveLength(1);
+    expect(dialog.queryByText(n.pending)).toBeNull();
+    await userEvent.click(dialog.getByRole("checkbox", { name: new RegExp(n.draft) }));
+    const success = vi.spyOn(toast, "success");
+    await userEvent.click(dialog.getByRole("button", { name: "Chuyển 1 bản vào dự án này" }));
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith("Đã chuyển 1 bản vào dự án Bộ ly quán Hoa"),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), WAIT);
+    expect(await cardOf(n.draft)).toBeInTheDocument();
     expect(await screen.findByText("1/20 bản", undefined, WAIT)).toBeInTheDocument();
   });
 
@@ -172,38 +200,19 @@ describe("ProjectScreen", () => {
     expect(await screen.findByRole("dialog", undefined, WAIT)).toBeInTheDocument();
   });
 
-  it("offers 'Thêm vào yêu cầu…' on a card only once the project has an open request (K4)", async () => {
+  it("offers no 'Thêm vào yêu cầu…' on a card: the quote section adds designs to the request", async () => {
     const project = await projectWith(approved);
-    const n = await names();
-    const view = show(project.id);
-    const card = within(await cardOf(n.approved));
-    await screen.findByRole("button", { name: "Yêu cầu báo giá" }, WAIT);
-    // No request yet: the project's own ask is the one way; the card does not offer a second.
-    expect(card.queryByRole("button", { name: /Thêm vào yêu cầu báo giá của dự án/ })).toBeNull();
-    view.unmount();
-
     await addProjectQuoteLines(project.id, { lines: [{ designId: approved, cartons: 10 }] });
+    const n = await names();
     show(project.id);
-    const open = within(await cardOf(n.approved));
-    expect(
-      await open.findByRole(
-        "button",
-        { name: `Thêm vào yêu cầu báo giá của dự án: ${n.approved}` },
-        WAIT,
-      ),
-    ).toBeInTheDocument();
+    const card = within(await cardOf(n.approved));
+    await screen.findByRole("region", { name: "Các bước của dự án" }, WAIT);
+    expect(card.queryByRole("button", { name: /Thêm vào yêu cầu báo giá của dự án/ })).toBeNull();
   });
 
   it("opens the project's quote request at once when reached by 'Xin báo giá' (?ask=quote, K3)", async () => {
     const project = await projectWith(approved);
-    renderWithProviders(
-      <ProjectScreen
-        projectId={project.id}
-        catalogue={catalogue}
-        loadFonts={async () => TEST_FONTS}
-        askQuote
-      />,
-    );
+    renderWithProviders(<ProjectScreen projectId={project.id} catalogue={catalogue} askQuote />);
     const dialog = await screen.findByRole("dialog", undefined, WAIT);
     expect(within(dialog).getByRole("heading", { name: "Yêu cầu báo giá" })).toBeInTheDocument();
   });
@@ -224,90 +233,6 @@ describe("ProjectScreen", () => {
       await screen.findByText("Dự án đã đóng, chỉ để xem", undefined, WAIT),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Đóng dự án" })).toBeNull();
-  });
-
-  it("adds an existing design: only those outside every project and not archived are offered", async () => {
-    const other = await createProject({ name: "Dự án khác" });
-    await addDesignToProject(other.id, returned);
-    const project = await projectWith(draft);
-    const n = await names();
-    show(project.id);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Thêm bản sẵn có" }, WAIT));
-    const dialog = await screen.findByRole("dialog", { name: "Thêm bản sẵn có" });
-    expect(await within(dialog).findByText(n.approved, undefined, WAIT)).toBeInTheDocument();
-    expect(within(dialog).queryByText(n.returned)).toBeNull(); // in another project
-    expect(within(dialog).queryByText(n.draft)).toBeNull(); // already here
-
-    await userEvent.click(within(dialog).getByRole("button", { name: `Thêm ${n.approved}` }));
-    // The added design leaves the offer; the dialog stays for the next one, then closes.
-    await waitFor(() => expect(within(dialog).queryByText(n.approved)).toBeNull(), WAIT);
-    await userEvent.keyboard("{Escape}");
-    expect(await cardOf(n.approved)).toBeInTheDocument();
-    expect(await screen.findByText("2/20 bản", undefined, WAIT)).toBeInTheDocument();
-  });
-
-  it("asks the BE for designs in no project (BE-15) and shows what it answers, with no page counter", async () => {
-    const full = await createProject({ name: "Đầy" });
-    for (let i = 0; i < 20; i += 1) {
-      await addDesignToProject(
-        full.id,
-        await draftIn(backend.store, STUDIO_PRODUCTS.cup, undefined, `Bản ${i}`),
-      );
-    }
-    const project = await createProject({ name: "Trống" });
-    const n = await names();
-    const get = vi.spyOn(api, "get");
-    show(project.id);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Thêm bản sẵn có" }, WAIT));
-    const dialog = await screen.findByRole("dialog", { name: "Thêm bản sẵn có" });
-    // The 20 designs of the other project are filtered out by the BE: page 1 already has the free one.
-    expect(await within(dialog).findByText(n.approved, undefined, WAIT)).toBeInTheDocument();
-    expect(within(dialog).queryByText("Không có bản nào để thêm")).toBeNull();
-    const asked = get.mock.calls.filter(([url]) => url === "/designs");
-    expect(asked).toHaveLength(1);
-    expect(asked[0]![1]).toMatchObject({ params: { inProject: false, page: 0 } });
-    expect(within(dialog).queryByRole("button", { name: "Trang sau" })).toBeNull();
-  });
-
-  it("reads another page only on 'Xem thêm', one request each, nothing hidden between them", async () => {
-    const { store } = backend;
-    const taken = await createProject({ name: "Đã có chỗ" });
-    const target = await createProject({ name: "Trống" });
-    const n = await names();
-    for (let i = 0; i < 20; i += 1) {
-      settle(
-        await store.create({ ...STUDIO_PRODUCTS.cup, name: `Đã có ${i}`, projectId: taken.id }),
-      );
-    }
-    for (let i = 0; i < 20; i += 1) {
-      settle(await store.create({ ...STUDIO_PRODUCTS.cup, name: `Tự do ${i}` }));
-    }
-    const get = vi.spyOn(api, "get");
-    show(target.id);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Thêm bản sẵn có" }, WAIT));
-    const dialog = await screen.findByRole("dialog", { name: "Thêm bản sẵn có" });
-    expect(
-      await within(dialog).findAllByRole("button", { name: /^Thêm Tự do/ }, WAIT),
-    ).toHaveLength(20);
-    expect(within(dialog).queryByText(n.approved)).toBeNull(); // on the next page
-    expect(within(dialog).queryByText(/^Đã có /)).toBeNull(); // never offered
-
-    await userEvent.click(within(dialog).getByRole("button", { name: "Xem thêm" }));
-    expect(await within(dialog).findByText(n.approved, undefined, WAIT)).toBeInTheDocument();
-    await waitFor(() =>
-      expect(within(dialog).queryByRole("button", { name: "Xem thêm" })).toBeNull(),
-    );
-    expect(within(dialog).getAllByRole("button", { name: /^Thêm Tự do/ })).toHaveLength(20);
-    const pages = get.mock.calls
-      .filter(([url]) => url === "/designs")
-      .map(([, config]) => (config as { params: { page: number; inProject: boolean } }).params);
-    expect(pages).toEqual([
-      { page: 0, size: 20, inProject: false },
-      { page: 1, size: 20, inProject: false },
-    ]);
   });
 
   it("starts a new design in the project: the new-design flow carries the project id", async () => {
@@ -364,52 +289,19 @@ describe("ProjectScreen", () => {
     expect(screen.queryByText(/Đã chọn/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Gỡ .* khỏi dự án/ })).toBeNull();
     // The designs inside still open on their own.
-    expect(
-      within(await cardOf(n.draft)).getByRole("link", { name: /Tiếp tục thiết kế/ }),
-    ).toBeInTheDocument();
+    expect(within(await cardOf(n.draft)).getByRole("link", { name: n.draft })).toBeInTheDocument();
   });
 
-  it("shows the selection bar once a draft is chosen; one draft alone is sent (BR-19, 2026-12-01)", async () => {
+  it("offers no check box nor selection bar: drafts are sent from the studio (BR-19)", async () => {
     const project = await projectWith(draft, returned);
     const n = await names();
     show(project.id);
-
-    // Nothing chosen: no bar over the designs, the steps say how to send the set (sf-12).
     expect(
-      await screen.findByText(/bấm “Gửi duyệt” ở cuối trang/, undefined, WAIT),
+      await screen.findByText(/Mở một bản nháp trong studio rồi bấm “Gửi duyệt”/, undefined, WAIT),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Đã chọn 0 bản nháp")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Gửi duyệt" })).toBeNull();
-
-    await userEvent.click(within(await cardOf(n.draft)).getByRole("checkbox"));
-    expect(screen.getByText("Đã chọn 1 bản nháp")).toBeInTheDocument();
-    const alone = new URL(
-      screen.getByRole("link", { name: "Gửi duyệt" }).getAttribute("href")!,
-      "http://localhost",
-    );
-    expect(alone.searchParams.get("ids")).toBe(draft);
-
-    await userEvent.click(within(await cardOf(n.returned)).getByRole("checkbox"));
-    expect(screen.getByText("Đã chọn 2 bản nháp")).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: "Gửi duyệt" });
-    // Adding a design to the project moves its version and time (the BE saves the draft), so the
-    // page lists them in the order of those times: the set is what counts, not its order.
-    const href = new URL(link.getAttribute("href")!, "http://localhost");
-    expect(href.pathname).toBe(`/design/projects/${project.id}/submit`);
-    expect(href.searchParams.get("ids")?.split(",").toSorted()).toEqual(
-      [draft, returned].toSorted(),
-    );
-    // A device the studio takes (the test DOM is one) is not told; a tablet is, whatever its width.
-    expect(screen.queryByText("Cần máy tính để gửi duyệt")).not.toBeInTheDocument();
-  });
-
-  it("offers a check box on drafts only", async () => {
-    const project = await projectWith(draft, pending, approved);
-    const n = await names();
-    show(project.id);
-    expect(within(await cardOf(n.draft)).getByRole("checkbox")).toBeInTheDocument();
-    expect(within(await cardOf(n.pending)).queryByRole("checkbox")).toBeNull();
-    expect(within(await cardOf(n.approved)).queryByRole("checkbox")).toBeNull();
+    expect(within(await cardOf(n.draft)).queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Gửi duyệt" })).toBeNull();
+    expect(screen.queryByText(/Đã chọn \d+ bản nháp/)).toBeNull();
   });
 
   it("deletes a draft from its card's menu, after a confirmation ('Thiết kế của tôi' is gone)", async () => {
@@ -425,22 +317,24 @@ describe("ProjectScreen", () => {
     ).toBeInTheDocument();
   });
 
-  it("renames the project in place", async () => {
+  it("renames the project in a dialog, which closes once saved", async () => {
     const project = await projectWith();
     show(project.id);
     await userEvent.click(
       await screen.findByRole("button", { name: "Sửa tên và mô tả dự án" }, WAIT),
     );
-    const box = screen.getByRole("textbox", { name: "Tên dự án" });
+    const dialog = await screen.findByRole("dialog", { name: "Sửa dự án" });
+    const box = within(dialog).getByRole("textbox", { name: "Tên dự án" });
     await userEvent.clear(box);
     await userEvent.type(box, "Bộ mới");
-    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
     expect(
       await screen.findByRole("heading", { name: "Bộ mới", level: 1 }, WAIT),
     ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sửa dự án" })).toBeNull());
   });
 
-  it("changes the description in place, and clears it when emptied", async () => {
+  it("changes the description in the dialog, and clears it when emptied", async () => {
     const user = userEvent.setup();
     const project = await projectWith();
     show(project.id);
@@ -469,98 +363,13 @@ describe("ProjectScreen", () => {
     expect(screen.getByRole("textbox", { name: "Tên dự án" })).toBeInTheDocument();
   });
 
-  /** One fake session per `loadDesignSession` call; `preview` is the test's to settle. */
-  const fakeSessions = (preview: () => Promise<Uint8Array>) => {
-    env.loadDesignSession.mockImplementation(async (...args: unknown[]) => {
-      env.events.push("load");
-      env.signals.push((args[3] as { signal?: AbortSignal } | undefined)?.signal);
-      return {
-        exportRenderer: { preview },
-        release: vi.fn(() => void env.events.push("release")),
-      };
-    });
-  };
-  const stubUrl = () =>
-    vi.stubGlobal(
-      "URL",
-      Object.assign(URL, { createObjectURL: vi.fn(() => "blob:3d"), revokeObjectURL: vi.fn() }),
-    );
-  const open3D = async () => {
+  it("opens a design in the studio from its name; there is no 'Xem 3D' any more", async () => {
     const project = await projectWith(draft);
     const n = await names();
     show(project.id);
-    await userEvent.click(
-      within(await cardOf(n.draft)).getByRole("button", { name: `Xem 3D ${n.draft}` }),
-    );
-    return { n, dialog: await screen.findByRole("dialog", { name: /Xem 3D/ }) };
-  };
-
-  it("loads the 3D view only when 'Xem 3D' is pressed, then lets the session go", async () => {
-    fakeSessions(async () => new Uint8Array([1, 2, 3]));
-    stubUrl();
-    const project = await projectWith(draft);
-    const n = await names();
-    show(project.id);
-
     const card = within(await cardOf(n.draft));
-    expect(env.loadDesignSession).not.toHaveBeenCalled();
-    await userEvent.click(card.getByRole("button", { name: `Xem 3D ${n.draft}` }));
-    const dialog = await screen.findByRole("dialog", { name: /Xem 3D/ });
-    expect(
-      await within(dialog).findByRole("img", { name: `Bản xem trước 3D ${n.draft}` }, WAIT),
-    ).toHaveAttribute("src", "blob:3d");
-    expect(
-      within(dialog).getByText("Màu sắc hiển thị có thể sai lệch so với thành phẩm in thật"),
-    ).toBeInTheDocument();
-    expect(env.events).toEqual(["load", "release"]);
-
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:3d"));
-    vi.unstubAllGlobals();
-  });
-
-  it("says when the 3D view cannot be drawn, lets the session go, and a retry starts after it", async () => {
-    let calls = 0;
-    fakeSessions(async () => {
-      calls += 1;
-      if (calls === 1) throw new Error("boom");
-      return new Uint8Array([1]);
-    });
-    stubUrl();
-    const { dialog } = await open3D();
-    expect(
-      await within(dialog).findByText("Không dựng được bản xem trước 3D", undefined, WAIT),
-    ).toBeInTheDocument();
-    expect(env.events).toEqual(["load", "release"]);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Thử lại" }));
-    expect(await within(dialog).findByRole("img", undefined, WAIT)).toBeInTheDocument();
-    // One session at a time: the first let go before the second loaded.
-    expect(env.events).toEqual(["load", "release", "load", "release"]);
-    vi.unstubAllGlobals();
-  });
-
-  it("aborts a 3D view still drawing when the dialog closes, and still lets the session go", async () => {
-    fakeSessions(() => new Promise<Uint8Array>(() => undefined));
-    stubUrl();
-    await open3D();
-    await waitFor(() => expect(env.events).toEqual(["load"]), WAIT);
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(env.events).toEqual(["load", "release"]), WAIT);
-    expect(env.signals[0]?.aborted).toBe(true);
-    vi.unstubAllGlobals();
-  });
-
-  it("offers the clone button on each design", async () => {
-    const project = await projectWith(draft);
-    const n = await names();
-    show(project.id);
-    await userEvent.click(
-      within(await cardOf(n.draft)).getByRole("button", { name: /Thao tác khác/ }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: `Nhân bản ${n.draft} sang quy cách khác` }),
-    );
-    expect(await screen.findByRole("dialog", { name: /Nhân bản/ })).toBeInTheDocument();
+    expect(card.getByRole("link", { name: n.draft })).toHaveAttribute("href", `/design/${draft}`);
+    expect(card.queryByRole("button", { name: /Xem 3D/ })).not.toBeInTheDocument();
   });
 
   it("shows an empty state for a project with no design", async () => {
@@ -635,27 +444,6 @@ describe("OpenRoundBanner", () => {
 });
 
 describe("MockReviewPanel on the project page", () => {
-  it("keeps clear of the sticky bar while it shows (top on a phone)", async () => {
-    const project = await createProject({ name: "Bộ" });
-    await addDesignToProject(project.id, draft);
-    renderWithProviders(
-      <ProjectScreen
-        projectId={project.id}
-        catalogue={catalogue}
-        loadFonts={async () => TEST_FONTS}
-      />,
-    );
-    await userEvent.click(
-      within(await cardOf(await nameOf(draft))).getByRole("checkbox", undefined),
-    );
-    await screen.findByText("Đã chọn 1 bản nháp", undefined, WAIT);
-    const trigger = await screen.findByRole(
-      "button",
-      { name: "Giả lập người duyệt thiết kế" },
-      WAIT,
-    );
-    expect(trigger.parentElement).toHaveClass("top-[calc(var(--header-h)+0.75rem)]");
-  });
   it("Xoá dữ liệu mock empties the page it stands on: the project is gone, not kept cached", async () => {
     const user = userEvent.setup();
     const project = await createProject({ name: "Bộ sắp mất" });

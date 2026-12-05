@@ -3,12 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
-  Copy,
   Eye,
   FilePen,
   FilePlus,
   MessageCircle,
-  MoreHorizontal,
+  EllipsisVertical,
   Palette,
   Trash2,
 } from "lucide-react";
@@ -68,8 +67,6 @@ type DesignCardProps = {
   onDelete?: (design: Design) => void;
   /** "Tạo bản sửa"; the button is left out without it. */
   onRevise?: (design: Design) => void;
-  /** "Nhân bản sang quy cách khác"; the button is left out without it. */
-  onClone?: (design: Design) => void;
   /** A revision of this design is being created. */
   revising?: boolean;
   /** A revision (of this design or another) is being created: "Tạo bản sửa" waits for it. */
@@ -78,8 +75,10 @@ type DesignCardProps = {
   hideProject?: boolean;
   /** Over the preview's top-left corner (the project page's check box). */
   selection?: ReactNode;
-  /** More buttons, after the card's own (the project page's "Xem 3D", "Chuyển dự án"). */
+  /** More content after the card's buttons (the project page's move dialog). */
   extraActions?: ReactNode;
+  /** More items in the "more" menu, before chat and delete (the project page's "Chuyển dự án"). */
+  extraMenuItems?: ReactNode;
   /** Short lines under the title (why a button is locked). */
   notes?: ReactNode;
   /**
@@ -97,12 +96,12 @@ export function DesignCard({
   design,
   onDelete,
   onRevise,
-  onClone,
   revising = false,
   reviseDisabled = revising,
   hideProject = false,
   selection,
   extraActions,
+  extraMenuItems,
   notes,
   offerProjectQuote = true,
 }: DesignCardProps) {
@@ -121,74 +120,31 @@ export function DesignCard({
     <article className="bg-bg-surface border-border-default flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--card-shadow)] transition-shadow duration-200 hover:shadow-[var(--sh-md)]">
       {/* Every card keeps the 4:3 frame, with or without a preview, so a grid row lines up. */}
       <div className="bg-bg-subtle relative aspect-[4/3] overflow-hidden">
-        <DesignImage
-          design={design}
-          alt={`Bản xem trước ${title}`}
-          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-        />
+        {/* The picture opens the design in the studio, like its name (the check box sits above it). */}
+        <Link
+          href={href}
+          tabIndex={-1}
+          aria-hidden
+          className="absolute inset-0 block transition-opacity hover:opacity-90"
+        >
+          <DesignImage
+            design={design}
+            alt={`Bản xem trước ${title}`}
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+          />
+        </Link>
         {selection ? <div className="absolute top-1 left-1">{selection}</div> : null}
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-[var(--card-pad)]">
-        <div className="space-y-2">
-          <DesignStatusBadge status={status} returned={isReturned(design)} />
-          <h2 className="text-ink-primary line-clamp-2 text-base font-semibold">{title}</h2>
-          <p className="text-ink-tertiary text-xs break-words">{subtitle}</p>
-          {design.customerSku ? (
-            <p className="text-ink-secondary text-xs break-all">
-              {"SKU riêng "}
-              <span className="font-mono">{design.customerSku}</span>
-            </p>
-          ) : null}
-          {design.project && !hideProject ? (
-            <p className="bg-bg-muted text-ink-secondary inline-block max-w-full truncate rounded-full px-3 py-1 text-xs font-medium">
-              {`Dự án: ${design.project.name}`}
-            </p>
-          ) : null}
-          {updatedLabel ? (
-            <p className="text-ink-secondary text-sm tabular-nums">Cập nhật {updatedLabel}</p>
-          ) : null}
-          {returnReason ? (
-            <p className="text-ink-secondary line-clamp-3 text-sm">Lý do trả lại: {returnReason}</p>
-          ) : null}
-          {notes}
-        </div>
-        {/* One primary button per status (SF-UX-7): "Thêm vào yêu cầu báo giá của dự án" on an approved design
-            (the WF-02 next step), else "Tiếp tục thiết kế" on a draft, else "Xem". Everything else sits in the
-            "more" menu beside it. */}
-        <div className="mt-auto flex flex-wrap items-center gap-2">
-          {entryOffered ? (
-            <DesignQuoteEntryButton design={design} className={ACTION_CLASS} />
-          ) : quotePrimary ? (
-            <Button
-              type="button"
-              className={ACTION_CLASS}
-              aria-label={`${ADD_TO_PROJECT_QUOTE}: ${title}`}
-              onClick={() => setQuoting(true)}
-            >
-              {ADD_TO_PROJECT_QUOTE}
-            </Button>
-          ) : actions.includes("edit") ? (
-            <Button asChild className={ACTION_CLASS}>
-              <Link href={href} aria-label={`Tiếp tục thiết kế ${title}`}>
-                Tiếp tục thiết kế
-              </Link>
-            </Button>
-          ) : (
-            <Button asChild variant="outline" className={ACTION_CLASS}>
-              <Link href={href} aria-label={`Xem ${title}`}>
-                Xem
-              </Link>
-            </Button>
-          )}
+        {/* Every other action, in the card's top-right corner. */}
+        <div className="absolute top-1 right-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
                 variant="outline"
-                className="ml-auto size-11 rounded-full p-0"
+                className="bg-bg-surface/90 size-11 rounded-full p-0 shadow-[var(--sh-sm)]"
                 aria-label={`Thao tác khác với ${title}`}
               >
-                <MoreHorizontal aria-hidden className="size-4" />
+                <EllipsisVertical aria-hidden className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-52">
@@ -224,18 +180,9 @@ export function DesignCard({
                   {revising ? "Đang tạo..." : "Tạo bản sửa"}
                 </DropdownMenuItem>
               ) : null}
-              {onClone ? (
-                <DropdownMenuItem
-                  className={MENU_ITEM}
-                  aria-label={`Nhân bản ${title} sang quy cách khác`}
-                  onSelect={() => onClone(design)}
-                >
-                  <Copy aria-hidden />
-                  Nhân bản sang quy cách khác
-                </DropdownMenuItem>
-              ) : null}
+              {extraMenuItems}
               {/* Any design can be talked over in chat (PO 2026-11-22, Q7: as the BE — Sale sees its
-                  name and status, never a draft's content). */}
+                    name and status, never a draft's content). */}
               {mayChat ? (
                 <DropdownMenuItem asChild className={MENU_ITEM}>
                   <Link
@@ -263,6 +210,54 @@ export function DesignCard({
               ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-[var(--card-pad)]">
+        <div className="space-y-2">
+          <DesignStatusBadge status={status} returned={isReturned(design)} />
+          <h2 className="text-ink-primary line-clamp-2 text-base font-semibold">
+            <Link
+              href={href}
+              className="focus-visible:ring-accent rounded-[var(--r-sm)] outline-none hover:underline focus-visible:ring-2"
+            >
+              {title}
+            </Link>
+          </h2>
+          <p className="text-ink-tertiary text-xs break-words">{subtitle}</p>
+          {design.customerSku ? (
+            <p className="text-ink-secondary text-xs break-all">
+              {"SKU riêng "}
+              <span className="font-mono">{design.customerSku}</span>
+            </p>
+          ) : null}
+          {design.project && !hideProject ? (
+            <p className="bg-bg-muted text-ink-secondary inline-block max-w-full truncate rounded-full px-3 py-1 text-xs font-medium">
+              {`Dự án: ${design.project.name}`}
+            </p>
+          ) : null}
+          {updatedLabel ? (
+            <p className="text-ink-secondary text-sm tabular-nums">Cập nhật {updatedLabel}</p>
+          ) : null}
+          {returnReason ? (
+            <p className="text-ink-secondary line-clamp-3 text-sm">Lý do trả lại: {returnReason}</p>
+          ) : null}
+          {notes}
+        </div>
+        {/* The next step of an approved design (SF-UX-7), when there is one: "Thêm vào yêu cầu báo giá của dự án"
+            or "Xin báo giá". The picture and name open the design; everything else is in the corner menu. */}
+        <div className="mt-auto flex flex-wrap items-center gap-2 empty:hidden">
+          {entryOffered ? (
+            <DesignQuoteEntryButton design={design} className={ACTION_CLASS} />
+          ) : quotePrimary ? (
+            <Button
+              type="button"
+              className={ACTION_CLASS}
+              aria-label={`${ADD_TO_PROJECT_QUOTE}: ${title}`}
+              onClick={() => setQuoting(true)}
+            >
+              {ADD_TO_PROJECT_QUOTE}
+            </Button>
+          ) : null}
           {extraActions}
         </div>
       </div>

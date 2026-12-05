@@ -301,7 +301,7 @@ describe("MockReviewPanel: Lượt duyệt dự án", () => {
     within(box).getByText(name).closest("li") as HTMLElement;
   const FAIL_SWITCH = { name: /Lần duyệt kế tiếp sẽ lỗi/ } as const;
 
-  function renderOnProjectPage(projectId: string, path = `/design/projects/${projectId}/submit`) {
+  function renderOnProjectPage(projectId: string, path = `/design/projects/${projectId}`) {
     env.pathname = path;
     env.params = { id: projectId };
     return renderWithProviders(<MockReviewPanel placement="studio" />);

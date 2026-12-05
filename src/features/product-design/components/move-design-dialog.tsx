@@ -1,89 +1,111 @@
 "use client";
 
+import { useState } from "react";
+
 import { Alert, EmptyState } from "@/components/shared";
+import { toast } from "@/components/shared/Toast";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 
 import { describeDesignError } from "../errors";
 import { useMoveDesign } from "../mutations";
-import { useProjects } from "../queries";
+import { PROJECT_DESIGN_LIMIT } from "../project-schemas";
 import type { Design } from "../types";
-import { DesignListSkeleton, DesignLoadError } from "./design-list-states";
+import {
+  MovePickerFrame,
+  ProjectDesignsPane,
+  ProjectSidebar,
+  useOtherProjects,
+} from "./move-picker-parts";
+import { DIALOG_FIXED_FOOTER } from "./quote-request-parts";
 
-// shortcut: the first 100 open projects only (the BE's page limit), when a customer has more, page this list.
-const PROJECTS = { page: 1, size: 100, status: "ACTIVE" } as const;
+export const MOVE_DIALOG_CLASS =
+  "bg-bg-surface border-border-default flex h-[min(88dvh,44rem)] flex-col gap-4 overflow-hidden rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0 sm:max-w-5xl";
 
-function TargetList({
+function MoveBody({
   design,
   fromId,
-  onMoved,
+  onDone,
 }: {
   design: Design;
   fromId: string;
-  onMoved: () => void;
+  onDone: () => void;
 }) {
-  const list = useProjects(PROJECTS);
+  const [toId, setToId] = useState<string | null>(null);
+  const { projects } = useOtherProjects(fromId);
   const move = useMoveDesign(fromId);
-  const targets = (list.data?.items ?? []).filter((project) => project.id !== fromId);
+  const target = projects.find((project) => project.id === toId) ?? null;
+  const full = target !== null && target.designCount >= PROJECT_DESIGN_LIMIT;
 
-  if (list.isPending) return <DesignListSkeleton />;
-  if (list.error && !list.data) {
-    return (
-      <DesignLoadError
-        error={list.error}
-        onRetry={() => void list.refetch()}
-        retrying={list.isFetching}
-      />
-    );
-  }
   return (
-    <div className="space-y-3">
+    <>
+      <MovePickerFrame
+        sidebar={<ProjectSidebar exceptId={fromId} selectedId={toId} onSelect={setToId} />}
+      >
+        {target ? (
+          <div className="space-y-3">
+            <p className="text-ink-secondary text-sm">
+              {"Các bản đang có trong "}
+              <span className="text-ink-primary font-medium">{target.name}</span>
+              {` (${target.designCount}/${PROJECT_DESIGN_LIMIT} bản).`}
+            </p>
+            <ProjectDesignsPane projectId={target.id} />
+          </div>
+        ) : (
+          <EmptyState
+            title="Chọn dự án đích"
+            description="Chọn một dự án ở cột bên trái để chuyển bản thiết kế sang."
+          />
+        )}
+      </MovePickerFrame>
       {move.isError ? <Alert tone="danger">{describeDesignError(move.error)}</Alert> : null}
-      {targets.length === 0 ? (
-        <EmptyState
-          title="Chưa có dự án nào khác"
-          description="Tạo thêm một dự án rồi chuyển bản thiết kế sang."
-        />
-      ) : (
-        <ul aria-label="Dự án có thể chuyển sang" className="space-y-2">
-          {targets.map((project) => (
-            <li
-              key={project.id}
-              className="border-border-default flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-md)] border p-3"
-            >
-              <div className="min-w-0 space-y-1">
-                <p className="text-ink-primary truncate text-sm font-semibold">{project.name}</p>
-                <p className="text-ink-tertiary text-xs">{project.designCount} bản</p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 rounded-[var(--r-md)] px-4"
-                disabled={move.isPending}
-                aria-label={`Chuyển sang ${project.name}`}
-                onClick={() =>
-                  move.mutate({ designId: design.id, toId: project.id }, { onSuccess: onMoved })
-                }
-              >
-                {move.isPending && move.variables?.toId === project.id
-                  ? "Đang chuyển..."
-                  : "Chuyển"}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+      {full ? <Alert tone="danger">{`Dự án này đã đủ ${PROJECT_DESIGN_LIMIT} bản.`}</Alert> : null}
+      <DialogFooter className={DIALOG_FIXED_FOOTER}>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 rounded-[var(--r-md)] px-4"
+          disabled={move.isPending}
+          onClick={onDone}
+        >
+          Huỷ
+        </Button>
+        <Button
+          type="button"
+          className="min-h-11 rounded-[var(--r-md)] px-4"
+          disabled={!target || full || move.isPending}
+          onClick={() =>
+            target &&
+            move.mutate(
+              { designId: design.id, toId: target.id },
+              {
+                onSuccess: () => {
+                  toast.success(`Đã chuyển “${design.name}” sang dự án ${target.name}`);
+                  onDone();
+                },
+              },
+            )
+          }
+        >
+          {move.isPending ? "Đang chuyển..." : target ? `Chuyển sang ${target.name}` : "Chuyển"}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
-/** "Chuyển dự án" (BR-23.4): a design always belongs to a project, so it changes project by moving. */
+/**
+ * "Chuyển dự án" (BR-23.4): a design always belongs to a project, so it changes project by moving.
+ * The customer picks the target in the left column (never the project it is in) and sees what that
+ * project already holds before moving.
+ */
 export function MoveDesignDialog({
   design,
   fromId,
@@ -97,7 +119,7 @@ export function MoveDesignDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-bg-surface border-border-default max-h-[90dvh] gap-4 overflow-y-auto rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0 sm:max-w-lg">
+      <DialogContent className={MOVE_DIALOG_CLASS}>
         <DialogHeader>
           <DialogTitle className="text-ink-primary text-lg font-semibold">
             Chuyển “{design.name}” sang dự án khác
@@ -107,7 +129,7 @@ export function MoveDesignDialog({
           </DialogDescription>
         </DialogHeader>
         {/* Unmounts with the dialog: the projects are read afresh each time it opens. */}
-        <TargetList design={design} fromId={fromId} onMoved={() => onOpenChange(false)} />
+        <MoveBody design={design} fromId={fromId} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );

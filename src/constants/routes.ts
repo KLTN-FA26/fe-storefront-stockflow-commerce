@@ -56,9 +56,6 @@ export const STORE_ROUTES = {
     project: (id: string) => `/design/projects/${id}`,
     /** The project page with its quote request open at once ("Xin báo giá" on a design, UX round 3 K3). */
     projectQuote: (id: string) => `/design/projects/${id}?ask=quote`,
-    /** The set submission of a project: the chosen drafts travel in `ids`. */
-    projectSubmit: (id: string, ids: readonly string[]) =>
-      `/design/projects/${id}/submit?ids=${ids.map(encodeURIComponent).join(",")}`,
   },
   /**
    * The print samples to approve per SKU (D137). The BE's permission route, its bell notice and its e-mail link all name
