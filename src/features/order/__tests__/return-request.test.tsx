@@ -18,6 +18,7 @@ import { ReturnRequestScreen } from "../components/return-request-screen";
 import {
   allowedReturnReasons,
   quantitiesFor,
+  returnClaims,
   returnFormSchema,
   returnableLines,
 } from "../return-form";
@@ -76,7 +77,8 @@ function returnsApi(opened = beReturn({ status: "REQUESTED", orderId, evidence: 
   return vi.spyOn(api, "post").mockImplementation(async (url: string) => {
     if (url === `/orders/${orderId}/returns`) return { data: opened };
     if (url === `/returns/${RETURN_ID}/evidence/uploads`) return { data: SLOT };
-    if (url === `/returns/${RETURN_ID}/evidence`) return { data: beReturn({ status: "REQUESTED" }) };
+    if (url === `/returns/${RETURN_ID}/evidence`)
+      return { data: beReturn({ status: "REQUESTED" }) };
     throw new ApiError(404, "NOT_FOUND", url);
   });
 }
@@ -242,6 +244,104 @@ describe("per-shipment limits (BE CustomerOrderShipmentLine.returnableQuantity, 
   });
 });
 
+/** The TEE line ordered in cartons (14 BR-08 4B-2): 3 cartons of 1,000 pieces. */
+const inCartons = (overrides: Record<string, unknown> = {}) => {
+  const order = delivered();
+  return {
+    ...order,
+    lines: order.lines.map((line) =>
+      line.lineId === TEE
+        ? { ...line, quantity: 3000, cartons: 3, unitsPerCarton: 1000, ...overrides }
+        : line,
+    ),
+  };
+};
+
+describe("returns in whole cartons (chốt 2026-12-05; 17 §4.10 bước 39)", () => {
+  const S1 = "5e000000-0000-4000-8000-000000000001";
+
+  it("counts a line ordered in cartons in whole cartons, and keeps the loose rest apart", () => {
+    const order = orderDtoSchema.parse(inCartons());
+    const lines = returnableLines(order.lines, [], {
+      shipmentId: S1,
+      lines: [{ orderLineId: TEE, quantity: 3000, returnableQuantity: 2400 }],
+    });
+    expect(lines.find((l) => l.lineId === TEE)).toMatchObject({
+      max: 2400,
+      choosable: 2,
+      leftover: 400,
+    });
+  });
+
+  it("keeps a line not ordered in cartons in pieces", () => {
+    const order = orderDtoSchema.parse(inCartons());
+    const mug = returnableLines(order.lines, []).find((l) => l.lineId === MUG);
+    expect(mug).toMatchObject({ max: 1, choosable: 1, leftover: 0 });
+  });
+
+  it("caps the form at whole cartons and sends the BE pieces", () => {
+    const order = orderDtoSchema.parse(inCartons());
+    const lines = returnableLines(order.lines, [], {
+      shipmentId: S1,
+      lines: [
+        { orderLineId: TEE, quantity: 3000, returnableQuantity: 2400 },
+        { orderLineId: MUG, quantity: 1, returnableQuantity: 1 },
+      ],
+    });
+    expect(quantitiesFor(lines, { [TEE]: 3, [MUG]: 1 })).toEqual({ [TEE]: 2, [MUG]: 1 });
+    const schema = returnFormSchema(lines);
+    const issues = schema.safeParse({
+      quantities: { [TEE]: 3 },
+      reasonCode: "DAMAGED_IN_TRANSIT",
+      description: "",
+      photos: [new File(["x"], "a.jpg", { type: "image/jpeg" })],
+    }).error?.issues;
+    expect(issues?.find((i) => i.path.join(".") === `quantities.${TEE}`)?.message).toBe(
+      "Tối đa 2 thùng.",
+    );
+    expect(returnClaims(lines, { [TEE]: 2, [MUG]: 1 })).toEqual([
+      { orderLineId: TEE, quantity: 2000 },
+      { orderLineId: MUG, quantity: 1 },
+    ]);
+    expect(returnClaims(lines, { [TEE]: 0, [MUG]: 0 })).toEqual([]);
+  });
+
+  it("lets the customer pick cartons and opens the return for their pieces", async () => {
+    backend(inCartons());
+    const post = returnsApi();
+    storeAnswers().mockResolvedValue({ status: 200 } as AxiosResponse);
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+
+    const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
+    expect(within(teeRow).getByText(/Đã giao 3 thùng \(1\.000 cái\/thùng\)/)).toBeInTheDocument();
+    expect(within(teeRow).getByText(/Còn trả được 3 thùng/)).toBeInTheDocument();
+    const more = within(teeRow).getByRole("button", { name: "Tăng số lượng" });
+    await userEvent.click(more);
+    await userEvent.click(more);
+    expect(within(teeRow).getByText("= 2.000 cái")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /Hư hỏng khi vận chuyển/ }));
+    await userEvent.upload(
+      screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
+      new File(["x"], "mop.jpg", { type: "image/jpeg" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu trả hàng" }));
+
+    await vi.waitFor(() => expect(post).toHaveBeenCalled());
+    expect(post.mock.calls[0]![1]).toMatchObject({ lines: [{ orderLineId: TEE, quantity: 2000 }] });
+  });
+
+  it("sends the loose rest that is not a whole carton to Sale", async () => {
+    backend(inCartons({ quantity: 400, cartons: null }));
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+
+    const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
+    expect(within(teeRow).getByText("Không trả thêm được")).toBeInTheDocument();
+    expect(
+      within(teeRow).getByText(/Còn 400 cái lẻ không đủ thùng — chat với Sale/),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("ReturnRequestScreen (kltn-docs 17 §4.10)", () => {
   it("opens the return, uploads its photo through a signed URL and goes to the return's page", async () => {
     backend(delivered());
@@ -310,7 +410,8 @@ describe("ReturnRequestScreen (kltn-docs 17 §4.10)", () => {
     backend(delivered());
     let attachTries = 0;
     const post = vi.spyOn(api, "post").mockImplementation(async (url: string) => {
-      if (url === `/orders/${orderId}/returns`) return { data: beReturn({ status: "REQUESTED", orderId }) };
+      if (url === `/orders/${orderId}/returns`)
+        return { data: beReturn({ status: "REQUESTED", orderId }) };
       if (url === `/returns/${RETURN_ID}/evidence/uploads`) return { data: SLOT };
       attachTries += 1;
       if (attachTries === 1) throw new ApiError(503, "SERVICE_UNAVAILABLE", "busy");
@@ -325,7 +426,9 @@ describe("ReturnRequestScreen (kltn-docs 17 §4.10)", () => {
 
     await vi.waitFor(() => expect(push).toHaveBeenCalled());
     expect(store).toHaveBeenCalledTimes(1);
-    expect(post.mock.calls.filter(([url]) => url === `/returns/${RETURN_ID}/evidence/uploads`)).toHaveLength(1);
+    expect(
+      post.mock.calls.filter(([url]) => url === `/returns/${RETURN_ID}/evidence/uploads`),
+    ).toHaveLength(1);
     expect(post.mock.calls.at(-1)?.[1]).toEqual({ uploadId: UPLOAD_ID });
   });
 
