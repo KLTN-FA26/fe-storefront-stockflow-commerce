@@ -9,6 +9,7 @@ import {
 } from "@/features/auth/components/header-account-link";
 import { ChatHeaderLink } from "@/features/chat/components/chat-entry";
 import { NotificationBell } from "@/features/notification";
+import { Logo } from "@/components/shared/Logo";
 import { ThemeToggle } from "@/components/storefront/theme-toggle";
 
 import { HeaderSearch } from "./header-search";
@@ -43,14 +44,18 @@ export function SiteHeader({ account = false }: { account?: boolean }) {
             href="/"
             aria-label={`${BRAND.name} – Trang chủ`}
             className={cn(
-              "font-display shrink-0 rounded-sm text-base font-bold tracking-tight sm:text-lg",
+              "font-display inline-flex shrink-0 items-center gap-2 rounded-sm text-base font-bold tracking-tight sm:text-lg",
               focusRing,
               account &&
                 "lg:flex lg:h-full lg:w-[var(--account-rail-width)] lg:items-center lg:px-[var(--account-rail-padding)]",
             )}
           >
-            <span>{BRAND.wordmark.primary}</span>
-            <span className="text-accent">{BRAND.wordmark.accent}</span>
+            {/* The link's name already says the brand: the picture is decoration beside the wordmark. */}
+            <Logo variant="mark" height={36} decorative />
+            <span>
+              {BRAND.wordmark.primary}
+              <span className="text-accent">{BRAND.wordmark.accent}</span>
+            </span>
           </Link>
           <div
             className={cn(
