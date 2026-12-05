@@ -41,13 +41,15 @@ const overdue = beInstallment({
   dueDate: "2026-10-01",
 });
 
-function backend(permissions = ["payment-installments:READ"]) {
+function backend(
+  permissions = ["payment-installments:READ"],
+  items = [paid, notDue, due, overdue],
+) {
   return vi.spyOn(api, "get").mockImplementation(async (url: string) => {
     if (url === "/identity/me/permissions") {
       return { data: { roles: ["CUSTOMER"], permissions, dataScope: "OWN" } };
     }
     if (url === "/installments/me") {
-      const items = [paid, notDue, due, overdue];
       return {
         data: {
           items,
@@ -88,6 +90,54 @@ afterEach(() => {
 });
 
 describe("PaymentsScreen (SF-UX-39)", () => {
+  it("groups installments under order and contract links", async () => {
+    backend(undefined, [
+      due,
+      overdue,
+      beInstallment({
+        orderId: id(8),
+        contractId: id(9),
+        orderNumber: "SO-2",
+        contractNumber: "HD-2",
+        status: "DUE",
+        outstanding: 10_000,
+      }),
+    ]);
+    renderWithProviders(<PaymentsScreen />);
+    const groups = await screen.findAllByRole("region", { name: /Đơn .* · / });
+    expect(groups).toHaveLength(2);
+    expect(within(groups[0]!).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(groups[1]!).getAllByRole("listitem")).toHaveLength(1);
+    const heading = within(groups[0]!).getByRole("heading");
+    expect(within(heading).getAllByRole("link")).toHaveLength(2);
+    expect(within(heading).getAllByRole("link")[1]).toHaveAttribute(
+      "href",
+      `/account/orders/${due.orderId}?tab=contract`,
+    );
+  });
+
+  it("opens and scrolls to an early installment deep link outside the default filter", async () => {
+    const get = backend();
+    const scroll = vi.fn();
+    vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(scroll);
+    renderWithProviders(<PaymentsScreen />, {
+      searchParams: `?installment=${notDue.installmentId}`,
+    });
+    expect(await screen.findByText("HD-20261108-000007-1 DOT4")).toBeInTheDocument();
+    expect(document.getElementById(`installment-${notDue.installmentId}`)).toHaveTextContent(
+      "Chưa đến hạn",
+    );
+    expect(get).toHaveBeenCalledWith(
+      `/installments/me/${notDue.installmentId}/transfer-instructions`,
+      expect.anything(),
+    );
+    expect(scroll).toHaveBeenCalled();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: /^Ẩn thông tin chuyển khoản/ }));
+    expect(screen.queryByText("HD-20261108-000007-1 DOT4")).not.toBeInTheDocument();
+  });
+
   it("lists what is due now with the overdue one first, and opens its transfer in place", async () => {
     const get = backend();
     const user = userEvent.setup();
@@ -138,9 +188,7 @@ describe("PaymentsScreen (SF-UX-39)", () => {
       /554\.900/,
     );
     expect(within(summary).getByText("Quá hạn").nextElementSibling).toHaveTextContent(/254\.900/);
-    expect(
-      within(summary).getByText("2 đợt, gồm cả đợt thanh toán khi ký hợp đồng"),
-    ).toBeInTheDocument();
+    expect(within(summary).getByText("2 đợt")).toBeInTheDocument();
   });
 
   it("asks again every few seconds while money is due, so a transfer shows without a reload", async () => {

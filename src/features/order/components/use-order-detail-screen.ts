@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
 import { useMyOrderEInvoices } from "@/lib/einvoices";
 import { useMyOrderInstallments } from "@/lib/installments";
@@ -16,13 +16,49 @@ import { isValidOrderId } from "../schemas";
 import { nextPayable } from "../selectors";
 
 export function useOrderDetailScreen(rawOrderId: string) {
+  const [tab, setTab] = useQueryState(
+    "tab",
+    parseAsStringLiteral([
+      "overview",
+      "contract",
+      "payments",
+      "shipping",
+      "invoices",
+      "history",
+    ] as const).withDefault("overview"),
+  );
+  // Preserve existing chat and notification anchors while moving documents into tabs.
+  useEffect(() => {
+    const followAnchor = () => {
+      const hash = window.location.hash;
+      const target =
+        hash === "#hop-dong"
+          ? "contract"
+          : hash.startsWith("#einvoice-") || hash === "#order-invoices-heading"
+            ? "invoices"
+            : hash === "#order-payment-heading"
+              ? "payments"
+              : null;
+      if (!target) return;
+      // Drop the anchor once followed, so a reload keeps the tab the customer moved to since.
+      void setTab(target).then(() =>
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + window.location.search,
+        ),
+      );
+    };
+    followAnchor();
+    window.addEventListener("hashchange", followAnchor);
+    return () => window.removeEventListener("hashchange", followAnchor);
+  }, [setTab]);
   // The BE serialises UUIDs lower-case; keying the query on the same spelling keeps the
   // post-cancel invalidation (keyed by order.orderId) hitting this query for a pasted upper-case URL.
   const orderId = rawOrderId.toLowerCase();
   const [dialog, setDialog] = useState<"cancel" | "request" | null>(null);
   // Installments whose transfer details are open; null = the payment card's default (due now).
   const [opened, setOpened] = useState<ReadonlySet<string> | null>(null);
-  const desktop = useMediaQuery("(min-width: 64rem)");
   const { data: order, isPending, isPaused, isFetching, error, refetch } = useOrder(orderId);
   // Shared with the payment and contract cards (same query keys): one request each.
   const installments = useMyOrderInstallments(orderId, isValidOrderId(orderId));
@@ -46,12 +82,13 @@ export function useOrderDetailScreen(rawOrderId: string) {
   );
 
   return {
+    tab,
+    setTab,
     orderId,
     dialog,
     setDialog,
     opened,
     setOpened,
-    desktop,
     order,
     isPending,
     isPaused,

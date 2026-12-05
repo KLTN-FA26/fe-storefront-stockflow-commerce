@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { cn } from "cn";
@@ -14,12 +14,13 @@ import { STORE_ROUTES } from "@/constants";
 import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import {
-  installmentMilestoneNote,
   installmentStatusMeta,
   installmentTitle,
   isPayable,
+  isDueNow,
   type Installment,
 } from "@/lib/installments";
+import { milestoneText } from "../milestone-text";
 
 function Cell({
   label,
@@ -46,8 +47,15 @@ function Cell({
 }
 
 /** "Chuyển khoản": the transfer details of an owing installment, asked from the BE when opened. */
-function TransferDisclosure({ installment }: { installment: Installment }) {
-  const [open, setOpen] = useState(false);
+function TransferDisclosure({
+  installment,
+  open,
+  onOpenChange,
+}: {
+  installment: Installment;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const panelId = `my-installment-transfer-${installment.installmentId}`;
   return (
     <>
@@ -58,9 +66,9 @@ function TransferDisclosure({ installment }: { installment: Installment }) {
         aria-controls={panelId}
         aria-label={`${open ? "Ẩn" : "Xem"} thông tin chuyển khoản ${installmentTitle(installment)}, đơn ${installment.orderNumber}`}
         className="min-h-11 w-full justify-between rounded-[var(--r-md)] px-3 sm:w-auto sm:gap-3"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => onOpenChange(!open)}
       >
-        {open ? "Ẩn thông tin chuyển khoản" : "Chuyển khoản"}
+        {open ? "Ẩn chuyển khoản" : "Chuyển khoản"}
         <ChevronDown
           aria-hidden
           className={cn("size-4 transition-transform", open && "rotate-180")}
@@ -84,15 +92,38 @@ function TransferDisclosure({ installment }: { installment: Installment }) {
 export function MyInstallmentRow({
   installment,
   withTransfer = false,
+  open: controlledOpen,
+  onOpenChange,
+  invoiceHref,
+  deepLinked = false,
+  grouped = false,
 }: {
   installment: Installment;
   withTransfer?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  invoiceHref?: string | undefined;
+  deepLinked?: boolean;
+  /** Under a group header that already names the order and contract: do not repeat them on the row. */
+  grouped?: boolean;
 }) {
+  const [ownOpen, setOwnOpen] = useState(deepLinked);
+  const open = controlledOpen ?? ownOpen;
+  const changeOpen = onOpenChange ?? setOwnOpen;
+  useEffect(() => {
+    if (deepLinked || controlledOpen) {
+      const row = document.getElementById(`installment-${installment.installmentId}`);
+      row?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      row?.focus({ preventScroll: true });
+    }
+  }, [deepLinked, controlledOpen, installment.installmentId]);
   const money = (amount: number) => formatMoney(amount, installment.currency);
   const meta = installmentStatusMeta(installment);
   const overdue = installment.overdue;
   return (
     <li
+      id={`installment-${installment.installmentId}`}
+      tabIndex={-1}
       data-overdue={overdue || undefined}
       className={cn(
         "space-y-2 rounded-[var(--r-md)] border p-3 text-sm sm:p-4",
@@ -103,18 +134,37 @@ export function MyInstallmentRow({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <Link
-            href={STORE_ROUTES.account.orders.detail(installment.orderId)}
-            className="text-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded font-semibold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-          >
-            Đơn {installment.orderNumber}
-          </Link>
+          {grouped ? null : (
+            <Link
+              href={STORE_ROUTES.account.orders.detail(installment.orderId)}
+              className="text-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded font-semibold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            >
+              Đơn {installment.orderNumber}
+            </Link>
+          )}
           <p className="text-ink-secondary">
-            {[installmentTitle(installment), installmentMilestoneNote(installment)]
-              .filter(Boolean)
-              .join(" · ")}
+            <span>{installmentTitle(installment)}</span>
+            {milestoneText(installment) ? <> · {milestoneText(installment)}</> : null}
           </p>
-          <p className="text-ink-tertiary font-mono text-xs">HĐ {installment.contractNumber}</p>
+          {grouped ? null : (
+            <Link
+              className="text-accent inline-flex min-h-11 items-center font-mono text-xs hover:underline"
+              href={`${STORE_ROUTES.account.orders.detail(installment.orderId)}?tab=contract`}
+            >
+              HĐ {installment.contractNumber}
+            </Link>
+          )}
+          {invoiceHref ? (
+            <Link
+              className={cn(
+                "text-accent inline-flex min-h-11 items-center text-xs hover:underline",
+                !grouped && "ml-3",
+              )}
+              href={invoiceHref}
+            >
+              Hoá đơn
+            </Link>
+          ) : null}
         </div>
         <Badge className={cn("h-7 rounded-full px-3 font-semibold", TONE_BADGE_CLASSES[meta.tone])}>
           {meta.label}
@@ -134,8 +184,11 @@ export function MyInstallmentRow({
           strong={overdue}
         />
       </dl>
+      {installment.milestone === "BEFORE_DELIVERY" && isDueNow(installment) ? (
+        <Badge variant="outline">Chờ thanh toán để giao</Badge>
+      ) : null}
       {withTransfer && isPayable(installment) ? (
-        <TransferDisclosure installment={installment} />
+        <TransferDisclosure installment={installment} open={open} onOpenChange={changeOpen} />
       ) : null}
       {withTransfer ? <InstallmentReceipts installment={installment} /> : null}
     </li>

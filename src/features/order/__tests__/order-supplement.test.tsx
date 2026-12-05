@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { QUOTE_SUPPLEMENT_LABELS as S } from "@/constants/quote-supplement";
@@ -220,6 +221,7 @@ describe("OrderDetailScreen with a supplementary quote", () => {
     });
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
 
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Hợp đồng" }));
     expect(await screen.findByText(S.openHint("QT-20261120-9001-BS1"))).toBeInTheDocument();
     expect(get.mock.calls.some(([url]) => String(url).startsWith("/quotes"))).toBe(false);
     expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
@@ -251,6 +253,7 @@ it("shows the backend revisingFor notice without a signing action or quote searc
     },
   });
   renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+  await userEvent.setup().click(await screen.findByRole("tab", { name: "Hợp đồng" }));
   expect(await screen.findByText(S.revisingFor("QT-20261120-9001-BS1"))).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
   expect(get.mock.calls.some(([url]) => String(url).startsWith("/quotes"))).toBe(false);

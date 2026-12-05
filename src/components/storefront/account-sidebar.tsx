@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { initialsOf } from "@/lib/text/initials";
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/auth/auth-store";
@@ -154,15 +155,6 @@ export function AccountSidebar() {
       </aside>
     </>
   );
-}
-
-/** Initials of a name for the avatar: "Công ty CP Trà Sữa Mây" → "CM". */
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  const first = words[0]?.[0] ?? "";
-  const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? "") : "";
-  return `${first}${last}`.toUpperCase();
 }
 
 /**

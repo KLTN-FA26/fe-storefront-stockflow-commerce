@@ -45,7 +45,10 @@ export function InvoiceCard({ card, payload }: { card: ChatCard; payload: Invoic
             </Button>
           ))}
           {payload.orderId ? (
-            <Link href={STORE_ROUTES.account.orders.detail(payload.orderId)} className={CARD_LINK}>
+            <Link
+              href={`${STORE_ROUTES.account.orders.detail(payload.orderId)}?tab=invoices`}
+              className={CARD_LINK}
+            >
               Xem đơn hàng
             </Link>
           ) : null}

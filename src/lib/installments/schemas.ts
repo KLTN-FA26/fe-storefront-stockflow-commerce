@@ -63,6 +63,8 @@ export const installmentDtoSchema = z.object({
   milestone: installmentMilestoneSchema,
   // The delivery batch it is tied to (17 §4.5); absent when none.
   deliveryBatchSeq: z.number().int().positive().nullish(),
+  // Use the contractual offset when supplied; never guess it before the milestone is reached.
+  dueDays: z.number().int().nonnegative().nullish(),
   // The same batch by id, and when it was delivered in full (HOP-DONG-API-2 BS3); absent when the
   // installment is tied to no batch, the batch is not delivered yet, or on an older BE.
   deliveryBatchId: beId().nullish(),

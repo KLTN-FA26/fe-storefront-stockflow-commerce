@@ -53,6 +53,8 @@ export const accountLinks: NavLink[] = [
   quotesLink,
   printSamplesLink,
   ordersLink,
+  { href: STORE_ROUTES.account.contracts, label: "Hợp đồng" },
+  { href: STORE_ROUTES.account.invoices, label: "Hoá đơn" },
   paymentsLink,
 ];
 

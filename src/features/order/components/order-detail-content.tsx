@@ -9,7 +9,7 @@ import { invoiceNumberText } from "@/lib/einvoices";
 import { returnEligibility } from "@/lib/returns";
 
 import { contractWaitingText } from "../contract-signing-rules";
-import { displayGroup, isOrderTerminal, orderProgress } from "../lifecycle";
+import { displayGroup, orderProgress } from "../lifecycle";
 import { TRACKED_GROUPS, hasGoodsOnTheRoad } from "../order-tracking-rules";
 import { firstInstallmentPaid, nextPayable } from "../selectors";
 
@@ -21,9 +21,11 @@ import { OrderDetailCancellation } from "./order-detail-cancellation";
 import { OrderDetailHeader } from "./order-detail-header";
 import { OrderDeliveryCard, OrderLinesCard, OrderTotalCard } from "./order-detail-sections";
 import { OrderHelpCard } from "./order-help-card";
-import { installmentRowId } from "./order-installment-row";
 import { OrderInvoicesCard } from "./order-invoices-card";
-import { OrderNextStep } from "./order-next-step";
+import { OrderActionBanner } from "./order-action-banner";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { ContractDeliverySchedule } from "./order-contract-schedule";
+import { useMyDeliverySchedule } from "../contract-queries";
 import { OrderPaymentCard } from "./order-payment-card";
 import { OrderRefundCard } from "./order-refund-card";
 import { OrderReturnsCard } from "./order-returns-card";
@@ -46,7 +48,8 @@ export function OrderDetailContent({
     setDialog,
     opened,
     setOpened,
-    desktop,
+    tab,
+    setTab,
     isFetching,
     error,
     refetch,
@@ -69,12 +72,20 @@ export function OrderDetailContent({
       : null;
   const payable = nextPayable(installments.data);
   const firstInvoice = state.canReadInvoices ? state.invoices.data?.[0] : undefined;
-  const paymentFirst = !desktop && payable !== null && !isOrderTerminal(order.status);
-  const payment = <OrderPaymentCard order={order} opened={opened} onOpenedChange={setOpened} />;
+  const schedule = useMyDeliverySchedule(order.orderId, Boolean(contract.data));
+  const payment = (
+    <OrderPaymentCard
+      order={order}
+      opened={opened}
+      onOpenedChange={setOpened}
+      invoiceHref={firstInvoice ? "?tab=invoices" : undefined}
+    />
+  );
   const pay = (installmentId: string) => {
+    void setTab("payments");
     setOpened((current) => new Set([...(current ?? []), installmentId]));
     requestAnimationFrame(() => {
-      const row = document.getElementById(installmentRowId(installmentId));
+      const row = document.getElementById("installment-" + installmentId);
       row?.scrollIntoView?.({ behavior: "smooth", block: "start" });
       row?.focus({ preventScroll: true });
     });
@@ -84,77 +95,148 @@ export function OrderDetailContent({
     <div className="space-y-5">
       <DocumentChain
         steps={[
-          {
-            label: "Báo giá",
-            detail: order.sourceQuoteNumber,
-            href: order.sourceQuoteId
-              ? STORE_ROUTES.account.quotes.detail(order.sourceQuoteId)
-              : undefined,
-          },
+          // An order with no source quote (none since the rescope; old rows only) starts the chain itself,
+          // rather than opening it on an empty "Báo giá" step.
+          ...(order.sourceQuoteNumber
+            ? [
+                {
+                  label: "Báo giá",
+                  detail: order.sourceQuoteNumber,
+                  href: order.sourceQuoteId
+                    ? STORE_ROUTES.account.quotes.detail(order.sourceQuoteId)
+                    : undefined,
+                },
+              ]
+            : []),
           { label: "Đơn hàng", detail: order.orderNumber, current: true },
           {
             label: "Hợp đồng",
-            detail: contract.data ? (
-              <>
-                <span className="font-mono">{contract.data.contractNumber}</span>{" "}
-                <ToneBadge
-                  size="sm"
-                  {...statusMetaOf(CONTRACT_STATUS, contract.data.status, "Đang cập nhật")}
-                />
-              </>
+            detail: contract.data ? contract.data.contractNumber : undefined,
+            status: contract.data ? (
+              <ToneBadge
+                size="sm"
+                {...statusMetaOf(CONTRACT_STATUS, contract.data.status, "Đang cập nhật")}
+              />
             ) : undefined,
-            href: contract.data ? "#hop-dong" : undefined,
+            href: contract.data ? "?tab=contract" : STORE_ROUTES.account.contracts,
+            state: !contract.data
+              ? "todo"
+              : ["SIGNED", "COMPLETED", "LIQUIDATED"].includes(contract.data.status)
+                ? "done"
+                : "active",
           },
           {
             label: "Thanh toán",
             detail: installments.data?.installments.length
               ? `Đã trả ${installments.data.installments.filter((item) => item.status === "PAID").length}/${installments.data.installments.length} đợt`
               : undefined,
-            href: installments.data?.installments.length ? "#order-payment-heading" : undefined,
+            href: "?tab=payments",
+            state: !installments.data?.installments.length
+              ? "todo"
+              : installments.data.installments.every((item) => item.status === "PAID")
+                ? "done"
+                : "active",
           },
           {
             label: "Hoá đơn",
             detail: firstInvoice ? invoiceNumberText(firstInvoice) : undefined,
-            href: firstInvoice ? "#order-invoices-heading" : undefined,
+            href: firstInvoice ? "?tab=invoices" : STORE_ROUTES.account.invoices,
           },
         ]}
       />
       <OrderDetailHeader order={order} returnHref={returnHref} />
+      <OrderActionBanner
+        order={order}
+        contract={contract.data}
+        payable={payable}
+        onContract={() => void setTab("contract")}
+        onShipping={() => void setTab("shipping")}
+        onPay={pay}
+      />
 
       {error ? (
         <OrderStaleNotice error={error} onRetry={() => void refetch()} retrying={isFetching} />
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-        <div className="min-w-0 space-y-5">
-          <OrderStatusHero
-            waitingHint={contractWaitingText(contract.data, order.sourceQuoteNumber)}
-            group={group}
-            holdReason={order.holdReasonPublic}
-            progress={orderProgress(group, firstInstallmentPaid(installments.data))}
-            action={
-              <OrderNextStep group={group} contract={contract.data} payable={payable} onPay={pay} />
-            }
-          />
-          {TRACKED_GROUPS.has(group) || hasGoodsOnTheRoad(order) ? (
-            <OrderVehiclesCard orderId={order.orderId} />
-          ) : null}
-          {paymentFirst ? payment : null}
-          <OrderCompletionHint order={order} windowDays={returnWindow.days} />
-          <OrderLinesCard order={order} />
-          <OrderAmendmentCard
-            amendments={order.amendments}
-            contract={contract.data}
-            currency={order.currency}
-          />
-          <OrderContractCard
-            quoteNumber={order.sourceQuoteNumber}
-            orderId={order.orderId}
-            orderStatus={order.status}
-            openSupplement={order.openSupplement ?? null}
-          />
-          <OrderTimelineCard order={order} />
-        </div>
+        <Tabs
+          value={tab}
+          onValueChange={(value) => void setTab(value as typeof tab)}
+          className="min-w-0 space-y-4"
+        >
+          <div className="overflow-x-auto overflow-y-hidden">
+            <TabsList
+              aria-label="Chi tiết đơn hàng"
+              className="justify-start group-data-horizontal/tabs:h-auto"
+            >
+              {(
+                [
+                  ["overview", "Tổng quan"],
+                  ["contract", "Hợp đồng"],
+                  ["payments", "Thanh toán"],
+                  ["shipping", "Giao hàng"],
+                  ["invoices", "Hoá đơn"],
+                  ["history", "Lịch sử"],
+                ] as const
+              ).map(([value, label]) => (
+                <TabsTrigger key={value} value={value} className="min-h-11 px-3">
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          <TabsContent value="overview" className="space-y-5">
+            <OrderStatusHero
+              waitingHint={contractWaitingText(contract.data, order.sourceQuoteNumber)}
+              group={group}
+              holdReason={order.holdReasonPublic}
+              progress={orderProgress(group, firstInstallmentPaid(installments.data))}
+            />
+            {TRACKED_GROUPS.has(group) || hasGoodsOnTheRoad(order) ? (
+              <OrderVehiclesCard orderId={order.orderId} />
+            ) : null}
+            <OrderCompletionHint order={order} windowDays={returnWindow.days} />
+            <OrderLinesCard order={order} />
+            <OrderAmendmentCard
+              amendments={order.amendments}
+              contract={contract.data}
+              currency={order.currency}
+            />
+            <OrderRefundCard order={order} />
+            <OrderReturnsCard order={order} />
+            {order.cancellationRequest && order.cancellationRequest.status !== "PENDING" ? (
+              <OrderCancellationCard request={order.cancellationRequest} />
+            ) : null}
+          </TabsContent>
+          <TabsContent value="contract">
+            <OrderContractCard
+              quoteNumber={order.sourceQuoteNumber}
+              orderId={order.orderId}
+              orderStatus={order.status}
+              openSupplement={order.openSupplement ?? null}
+            />
+          </TabsContent>
+          <TabsContent value="payments">{payment}</TabsContent>
+          <TabsContent value="shipping" className="space-y-5">
+            <OrderDeliveryCard order={order} contractNumber={contract.data?.contractNumber} />
+            {contract.data ? (
+              <ContractDeliverySchedule
+                batches={contract.data.deliverySchedule}
+                effective={schedule.data ?? undefined}
+                installments={installments.data?.installments}
+              />
+            ) : null}
+            {TRACKED_GROUPS.has(group) || hasGoodsOnTheRoad(order) ? (
+              <OrderVehiclesCard orderId={order.orderId} />
+            ) : null}
+          </TabsContent>
+          <TabsContent value="invoices">
+            <OrderInvoicesCard order={order} />
+          </TabsContent>
+          <TabsContent value="history">
+            <OrderTimelineCard order={order} />
+          </TabsContent>
+        </Tabs>
         {/*
           The column flows with the page, so both tops stay aligned; only the total sticks. On desktop the
           account column is the scroller and sticky offsets start inside its lg:py-8, so -top-8 docks the
@@ -164,14 +246,6 @@ export function OrderDetailContent({
           <div className="lg:sticky lg:-top-8 lg:z-10 lg:rounded-[var(--r-lg)] lg:shadow-[var(--sh-sm)]">
             <OrderTotalCard order={order} />
           </div>
-          {paymentFirst ? null : payment}
-          <OrderInvoicesCard order={order} />
-          <OrderRefundCard order={order} />
-          <OrderReturnsCard order={order} />
-          <OrderDeliveryCard order={order} contractNumber={contract.data?.contractNumber} />
-          {order.cancellationRequest && order.cancellationRequest.status !== "PENDING" ? (
-            <OrderCancellationCard request={order.cancellationRequest} />
-          ) : null}
           <OrderHelpCard
             order={order}
             onCancel={(mode) => {
