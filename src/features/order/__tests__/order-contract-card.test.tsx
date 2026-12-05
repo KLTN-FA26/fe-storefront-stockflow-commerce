@@ -241,6 +241,20 @@ describe("OrderContractCard downloads (audit item 27)", () => {
     expect(documentCalls(get)[1]?.[1] ?? {}).toEqual({});
   });
 
+  it("hợp đồng đã ký có liên kết phụ Bản gốc ký số gọi document?copy=original (BE #648)", async () => {
+    const get = setup({ ...beContract, status: "SIGNED", signedOn: "2026-11-18" });
+    const user = userEvent.setup();
+    renderWithProviders(<OrderContractCard orderId={orderId} />);
+
+    await user.click(await screen.findByRole("button", { name: /^Bản gốc ký số/ }));
+    await waitFor(() => expect(documentCalls(get)).toHaveLength(1));
+    expect(documentCalls(get)[0]).toEqual([
+      `/orders/me/${orderId}/contract/document`,
+      { params: { copy: "original" } },
+    ]);
+    await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1));
+  });
+
   it("Tải hợp đồng tải file ngay, không mở tab trống", async () => {
     const get = setup(beContract);
     const open = vi.spyOn(window, "open");
@@ -275,6 +289,7 @@ describe("OrderContractCard downloads (audit item 27)", () => {
 
     expect(await screen.findByRole("button", { name: /Tải hợp đồng/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Tải bản/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Bản gốc ký số/ })).not.toBeInTheDocument();
   });
 });
 

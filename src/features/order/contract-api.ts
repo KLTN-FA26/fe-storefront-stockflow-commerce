@@ -44,12 +44,14 @@ export async function getMyOrderContract(
 }
 
 /**
- * GET /orders/me/{orderId}/contract/document — a short-lived link: the signed file, else as sent.
- * `copy: "sent"` asks for the PDF as sent even once the contract is signed.
+ * GET /orders/me/{orderId}/contract/document — a short-lived link: once signed, the copy to read and
+ * print with a "ĐÃ KÝ" box per party (BE #648), else as sent. `copy: "sent"` asks for the PDF as sent
+ * even once the contract is signed; `copy: "original"` for the digitally signed (PAdES) file itself,
+ * the legal original.
  */
 export async function getMyOrderContractDocument(
   orderId: string,
-  copy?: "sent",
+  copy?: "sent" | "original",
 ): Promise<ContractDocument> {
   const { data } = await api.get<unknown>(
     `${base(orderId)}/document`,
