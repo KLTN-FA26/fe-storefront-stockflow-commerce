@@ -16,7 +16,7 @@ import {
 import { quoteConflictsDetailsSchema } from "../quote-options-schemas";
 import { projectQuoteFieldErrorsOf, quoteFieldErrorsOf } from "../quote-request-errors";
 import { currentQuoteRequest, visibleQuoteRequests } from "../quote-request-queries";
-import { reservedQuoteDesignIds } from "../quote-request-rules";
+import { onLiveDeal, reservedQuoteDesignIds } from "../quote-request-rules";
 import {
   projectQuoteRequestInputSchema,
   projectQuoteRequestDtoSchema,
@@ -241,7 +241,7 @@ it("shows active requests before their history", () => {
   expect(visibleQuoteRequests(undefined)).toEqual([]);
 });
 
-it("keeps a quote visible ahead of withdrawn history and reserves its designs", () => {
+it("keeps a quote visible ahead of withdrawn history", () => {
   const quoted = { ...request(), status: "CLOSED" as const, closedOutcome: "QUOTED", quoteId };
   const withdrawn = {
     ...request(),
@@ -251,9 +251,40 @@ it("keeps a quote visible ahead of withdrawn history and reserves its designs", 
   };
   expect(visibleQuoteRequests([withdrawn, quoted])).toEqual([quoted, withdrawn]);
   expect(currentQuoteRequest([withdrawn, quoted])).toEqual(quoted);
-  expect(reservedQuoteDesignIds([quoted]).has(designId)).toBe(true);
   expect(reservedQuoteDesignIds([request()]).has(designId)).toBe(true);
   expect(reservedQuoteDesignIds([withdrawn]).has(designId)).toBe(false);
+});
+
+describe("reservedQuoteDesignIds: an answered request holds its designs only while its deal is live", () => {
+  const answered = (alreadyOn?: { where: string; cartons: number }[], outcome = "QUOTED") => {
+    const base = request();
+    return {
+      ...base,
+      status: "CLOSED" as const,
+      closedOutcome: outcome,
+      quoteId,
+      lines: base.lines.map((line) => ({ ...line, alreadyOn })),
+    };
+  };
+  it("holds a design still on a quote, an unsigned order or a merge ask", () => {
+    for (const where of ["QUOTE", "SUPPLEMENT", "MERGE_ASK"]) {
+      expect(reservedQuoteDesignIds([answered([{ where, cartons: 10 }])]).has(designId)).toBe(true);
+    }
+    expect(
+      reservedQuoteDesignIds([answered([{ where: "QUOTE", cartons: 10 }], "MERGED")]).has(designId),
+    ).toBe(true);
+  });
+  it("frees a design whose quote became a signed contract: asking again is a reorder", () => {
+    const signed = answered([{ where: "SIGNED_CONTRACT", cartons: 20 }]);
+    expect(reservedQuoteDesignIds([signed]).has(designId)).toBe(false);
+    expect(onLiveDeal(signed.lines[0]!.alreadyOn)).toBe(false);
+  });
+  it("frees a design whose quote expired or was declined: the BE names it nowhere", () => {
+    expect(reservedQuoteDesignIds([answered([])]).has(designId)).toBe(false);
+  });
+  it("still holds it when the BE sends no alreadyOn at all", () => {
+    expect(reservedQuoteDesignIds([answered(undefined)]).has(designId)).toBe(true);
+  });
 });
 
 describe("withForeseenReasons: BE's null reason reads as the forecast's (no hint flicker)", () => {

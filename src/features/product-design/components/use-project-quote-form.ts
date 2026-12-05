@@ -27,6 +27,7 @@ import {
   editRowsOf,
   formValuesOf,
   areQuoteLinesApproved,
+  onLiveDeal,
   reservedQuoteDesignIds,
 } from "../quote-request-rules";
 import { projectQuoteFormSchema } from "../quote-request-schemas";
@@ -114,7 +115,7 @@ export function useProjectQuoteForm({
             row.disabled ||
             reserved.has(row.designId) ||
             !!preparation.options.data?.designs.some(
-              (design) => design.designId === row.designId && design.alreadyOn.length > 0,
+              (design) => design.designId === row.designId && onLiveDeal(design.alreadyOn),
             ),
         }))
       : base

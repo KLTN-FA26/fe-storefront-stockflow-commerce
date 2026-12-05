@@ -142,16 +142,32 @@ export const formValuesOf = (
 /** The dates a request holds, as an add that sends none keeps them. */
 export type KeptDates = Pick<ProjectQuoteRequest, "desiredDeliveryDate" | "desiredDeliveryDates">;
 
-/** Designs reserved by an open request or an answered quote cannot be requested again. */
+/**
+ * Where a design is still in play (BE `alreadyOn`): a quote in progress, an order not signed yet, or a
+ * merge ask waiting for Sales. A signed contract is not: asking its design again is a reorder (flow
+ * audit 2026-12-03 §3.2 rule 3), and the BE takes it freely.
+ */
+export const LIVE_DEAL_PLACES: ReadonlySet<string> = new Set(["QUOTE", "SUPPLEMENT", "MERGE_ASK"]);
+
+/** Whether a design `alreadyOn` these places is still in play, so it cannot be asked again. */
+export const onLiveDeal = (alreadyOn: readonly { where: string }[] | null | undefined) =>
+  (alreadyOn ?? []).some((on) => LIVE_DEAL_PLACES.has(on.where));
+
+/**
+ * Designs that cannot be requested again: those on an open request, and those an answered request
+ * named while their quote is still in play. Once that quote became a signed contract, expired or was
+ * declined, the BE no longer names it in `alreadyOn` (or names only SIGNED_CONTRACT) and the design
+ * is free to ask again - a reorder. A line read from a BE that sends no `alreadyOn` stays reserved.
+ */
 export const reservedQuoteDesignIds = (requests: readonly ProjectQuoteRequest[] | undefined) =>
   new Set(
-    (requests ?? []).flatMap((request) =>
-      request.status === "OPEN" ||
-      request.closedOutcome === "QUOTED" ||
-      request.closedOutcome === "MERGED"
-        ? request.lines.map((line) => line.designId)
-        : [],
-    ),
+    (requests ?? []).flatMap((request) => {
+      if (request.status === "OPEN") return request.lines.map((line) => line.designId);
+      if (request.closedOutcome !== "QUOTED" && request.closedOutcome !== "MERGED") return [];
+      return request.lines
+        .filter((line) => line.alreadyOn === undefined || onLiveDeal(line.alreadyOn))
+        .map((line) => line.designId);
+    }),
   );
 
 /**
