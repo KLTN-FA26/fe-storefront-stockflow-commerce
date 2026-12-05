@@ -86,6 +86,13 @@ export function Files({
           <ContractDownloadButton
             orderId={orderId}
             contractNumber={contract.contractNumber}
+            copy="original"
+            variant="link"
+            label={FLOW_TEXT.signedOriginal}
+          />
+          <ContractDownloadButton
+            orderId={orderId}
+            contractNumber={contract.contractNumber}
             copy="sent"
             label={FLOW_TEXT.orderContractFilesText6}
           />

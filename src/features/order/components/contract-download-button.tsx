@@ -11,9 +11,10 @@ import { saveFromLink } from "@/lib/documents";
 import { getMyOrderContractDocument } from "../contract-api";
 
 /**
- * Downloads the contract's file: the signed copy once signed, or `copy="sent"` for the PDF as Sales
- * sent it. The BE answers a short-lived signed link, which the browser saves on the spot; no tab is
- * opened.
+ * Downloads the contract's file: the signed copy once signed (with the "ĐÃ KÝ" boxes), `copy="sent"`
+ * for the PDF as Sales sent it, or `copy="original"` for the digitally signed original. The BE
+ * answers a short-lived signed link, which the browser saves on the spot; no tab is opened.
+ * `variant="link"` is the small secondary form, for the original next to the signed copy.
  */
 export function ContractDownloadButton({
   orderId,
@@ -25,9 +26,9 @@ export function ContractDownloadButton({
 }: {
   orderId: string;
   contractNumber: string;
-  copy?: "sent";
+  copy?: "sent" | "original";
   label: string;
-  variant?: "outline" | "default";
+  variant?: "outline" | "default" | "link";
   className?: string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -40,17 +41,23 @@ export function ContractDownloadButton({
       .catch((failure: unknown) => setError(describeApiError(failure)))
       .finally(() => setBusy(false));
   };
+  const link = variant === "link";
   return (
-    <div className="space-y-1">
+    <div className={link ? "flex flex-col items-start gap-1" : "space-y-1"}>
       <Button
         type="button"
         variant={variant}
-        className={cn("min-h-11 w-full rounded-[var(--r-md)] px-4", className)}
+        className={cn(
+          link
+            ? "text-ink-secondary hover:text-ink-primary h-auto min-h-8 px-1 py-0 text-sm"
+            : "min-h-11 w-full rounded-[var(--r-md)] px-4",
+          className,
+        )}
         disabled={busy}
         onClick={open}
         aria-label={`${label} ${contractNumber}`}
       >
-        <FileDown aria-hidden className="mr-2 size-4" />
+        <FileDown aria-hidden className={link ? "mr-1 size-3.5" : "mr-2 size-4"} />
         {busy ? "Đang tải..." : label}
       </Button>
       {error ? (

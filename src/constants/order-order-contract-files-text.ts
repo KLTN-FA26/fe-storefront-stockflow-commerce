@@ -9,4 +9,6 @@ export const FLOW_TEXT = {
   orderContractFilesText6: "Tải bản gửi ký",
   orderContractFilesText7: "Tải hợp đồng",
   orderContractFilesText8: "Chat với Sale",
+  /** The digitally signed (PAdES) original, next to the copy with the "ĐÃ KÝ" boxes (BE #648). */
+  signedOriginal: "Bản gốc ký số",
 } as const;
