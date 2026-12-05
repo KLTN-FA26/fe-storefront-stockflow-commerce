@@ -15,6 +15,7 @@ import { contextRowsOf } from "../context-status";
 import { shownContexts } from "../thread-facts";
 
 import { CARD_LINK } from "./cards/card-frame";
+import { DealPanel, type DealPanelProps } from "./deal-panel";
 import { GeneralQuoteRequest } from "./general-quote-request";
 import { ProjectDossier } from "./project-dossier";
 import { ThreadDocuments } from "./thread-documents";
@@ -73,14 +74,28 @@ export function ThreadContextActions({
  * status, then the actions. The general conversation gathers every context over time, so this stands beside the
  * messages, never above them.
  */
-export function ThreadSidePanel(props: ThreadContextProps) {
+export function ThreadSidePanel({
+  dealPanel,
+  ...props
+}: ThreadContextProps & {
+  /** Chat by deal: the documents grouped by deal, once the conversation has a deal or a "Thiết kế" message. */
+  dealPanel?: Omit<DealPanelProps, "contexts" | "contractOrders"> | null | undefined;
+}) {
   return (
     <aside
       aria-label={T.title}
       className="bg-bg-surface border-border-default hidden w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l p-4 lg:flex xl:w-80"
     >
       <h2 className="font-display text-ink-primary text-sm font-semibold">{T.title}</h2>
-      <ThreadDocuments rows={contextRowsOf(props.conversation.contexts, props.contractOrders)} />
+      {dealPanel ? (
+        <DealPanel
+          {...dealPanel}
+          contexts={shownContexts(props.conversation.contexts)}
+          contractOrders={props.contractOrders}
+        />
+      ) : (
+        <ThreadDocuments rows={contextRowsOf(props.conversation.contexts, props.contractOrders)} />
+      )}
       <ThreadContextActions {...props} />
     </aside>
   );

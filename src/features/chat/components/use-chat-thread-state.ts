@@ -16,6 +16,7 @@ import { timelineOf } from "../selectors";
 import { contractOrdersOf, signedCopiesOf } from "../thread-facts";
 
 import { useFollowMerge } from "./merged-banner";
+import { useDealThread } from "./use-deal-thread";
 
 const attachParser = parseAsStringLiteral(CHAT_ATTACH_INTENTS);
 const continuedParser = parseAsStringLiteral(["1"] as const);
@@ -26,13 +27,14 @@ export function useChatThreadState(conversationId: string) {
   useConversationLive(conversationId, detail.data?.assignedAgentId);
   const messages = useConversationMessages(conversationId);
   useMessageCatchUp(conversationId, messages.isSuccess, live);
-  const timeline = useMemo(() => timelineOf(messages.data), [messages.data]);
-  const signedCopies = useMemo(() => signedCopiesOf(timeline), [timeline]);
+  const whole = useMemo(() => timelineOf(messages.data), [messages.data]);
+  // Facts about the thread's documents read the whole thread, whatever the deal filter shows.
+  const signedCopies = useMemo(() => signedCopiesOf(whole), [whole]);
   const contexts = detail.data?.contexts;
-  const contractOrders = useMemo(
-    () => contractOrdersOf(timeline, contexts ?? []),
-    [timeline, contexts],
-  );
+  const contractOrders = useMemo(() => contractOrdersOf(whole, contexts ?? []), [whole, contexts]);
+  // Chat by deal: what is shown is the whole thread, or one deal's messages.
+  const deal = useDealThread(conversationId, whole, messages);
+  const timeline = deal.timeline;
   const { mutate: markRead } = useMarkRead(conversationId);
   const takeBack = useTakeBackMessage(conversationId);
   const [endedByServer, setEndedByServer] = useState(false);
@@ -45,7 +47,7 @@ export function useChatThreadState(conversationId: string) {
   const marked = useRef(0);
   const newest = timeline.at(-1)?.seq ?? 0;
 
-  // C8 once the newest message is on screen; the marker never moves back.
+  // C8 once the newest message on screen is read; the marker never moves back.
   useEffect(() => {
     if (!canUpdate || newest <= marked.current) return;
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
@@ -58,6 +60,7 @@ export function useChatThreadState(conversationId: string) {
     detail,
     messages,
     timeline,
+    deal,
     signedCopies,
     contractOrders,
     takeBack,

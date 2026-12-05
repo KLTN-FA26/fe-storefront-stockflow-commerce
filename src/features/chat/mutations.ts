@@ -14,6 +14,7 @@ import {
 } from "./api";
 import { chatKeys } from "./queries";
 import { updateConversationLists } from "./conversation-list-cache";
+import { refreshDeals, replaceInDealPages } from "./deal-api";
 import { upsertMessages, type MessagePages } from "./selectors";
 import type {
   CardActionBody,
@@ -40,6 +41,7 @@ function putMessage(
   client.setQueryData<MessagePages>(chatKeys.messages(conversationId), (data) =>
     upsertMessages(data, [message]),
   );
+  replaceInDealPages(client, conversationId, [message]);
 }
 
 /** A message changed the conversation: its status (ACTIVE, REOPENED), its row and the badge. */
@@ -47,6 +49,7 @@ function refreshAround(client: QueryClient, conversationId: string) {
   void client.invalidateQueries({ queryKey: chatKeys.detail(conversationId) });
   void client.invalidateQueries({ queryKey: chatKeys.lists() });
   void client.invalidateQueries({ queryKey: chatKeys.unread() });
+  refreshDeals(client, conversationId);
 }
 
 /** C1 → the conversation is cached for the page the caller navigates to. */

@@ -50,6 +50,8 @@ function formOf(config: AxiosRequestConfig) {
     ...(file instanceof File ? { fileName: file.name } : {}),
     caption: form?.get("caption") ?? undefined,
     clientMessageId: form?.get("clientMessageId") ?? undefined,
+    replyToId: form?.get("replyToId") ?? undefined,
+    deal: form?.get("deal") ?? undefined,
   };
 }
 
@@ -154,6 +156,7 @@ export function registerChatMockRoutes(
   registerMockRoute("GET", `${base}/:id/messages`, (config) =>
     respond(store.messages(id(config), queryParams(config))),
   );
+  registerMockRoute("GET", `${base}/:id/deals`, (config) => respond(store.deals(id(config))));
   registerMockRoute("POST", `${base}/:id/messages`, (config) =>
     respond(store.send(id(config), bodyOf(config))),
   );

@@ -13,6 +13,7 @@ import { pageResponseSchema } from "@/lib/api/page-response";
 
 import { chatCardViewOf } from "./card-payloads-after-sales";
 import { conversationOverhaulFields } from "./conversation-overhaul-schemas";
+import { chatMessageDealSchema, chatReplyToSchema } from "./deal-schemas";
 
 const id = z.string().min(1);
 const instant = z.string().min(1);
@@ -73,6 +74,9 @@ export const chatMessageDtoSchema = z.object({
   sentAt: instant,
   editedAt: instant.nullish(),
   deleted: z.boolean().nullish(),
+  // Chat by deal: the message it quotes ("Trả lời") and its deal; null for none.
+  replyTo: chatReplyToSchema.nullish(),
+  deal: chatMessageDealSchema.nullish(),
 });
 
 type ParsedMessage = z.infer<typeof chatMessageDtoSchema>;
@@ -181,9 +185,16 @@ export const chatTextSchema = z
   .min(1, "Vui lòng nhập nội dung tin nhắn.")
   .max(CHAT_TEXT_MAX, `Tin nhắn tối đa ${CHAT_TEXT_MAX} ký tự.`);
 
+/** Chat by deal: a deal's key, a quote or order id of it, or `DESIGN` (BE resolves and validates it). */
+export const chatDealRefSchema = z.string().trim().min(1).max(64);
+
 export const sendTextInputSchema = z.object({
   text: chatTextSchema,
   clientMessageId: clientMessageIdSchema,
+  /** The message this one quotes; its deal, when it has one, becomes this one's. */
+  replyToId: z.string().min(1).optional(),
+  /** The composer's "Gắn: <deal>" chip, used when the quoted message has no deal. */
+  deal: chatDealRefSchema.optional(),
 });
 
 // The QUOTE card's acceptance dialog reads `GET /quotes/{id}` through its own schema file.

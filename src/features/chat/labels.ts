@@ -169,4 +169,7 @@ export const CHAT_MESSAGE_BY_CODE: Record<string, string> = {
   // VC-16: as on the quote page.
   QUOTE_ACCEPTANCE_CARTONS_FIXED: QUOTE_CARTONS_FIXED_MESSAGE,
   QUOTE_BEING_REVISED: QUOTE_REQUEST_LABELS.beingRevised,
+  // Chat by deal: the deal is not (or no longer) one the customer sees; the quoted message is gone.
+  CHAT_DEAL_NOT_FOUND: "Giao dịch này không còn hiển thị với bạn. Hãy bỏ gắn rồi gửi lại.",
+  CHAT_MESSAGE_NOT_FOUND: "Không tìm thấy tin nhắn này.",
 };

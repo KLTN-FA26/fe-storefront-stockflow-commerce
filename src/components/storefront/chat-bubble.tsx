@@ -16,6 +16,8 @@ interface ChatBubbleProps {
   muted?: boolean;
   /** Under the time: a note about the message. */
   footer?: ReactNode;
+  /** Beside the time on the run's last bubble: e.g. what the message is about (a tag). */
+  meta?: ReactNode;
   /**
    * Actions on the message (e.g. "Thu hồi"), shown beside the bubble when it is hovered or focused, as in a messaging
    * app; always shown on a touch screen, which has no hover.
@@ -42,6 +44,7 @@ export function ChatBubble({
   side = "customer",
   muted = false,
   footer,
+  meta,
   actions,
   first = true,
   last = true,
@@ -96,7 +99,16 @@ export function ChatBubble({
           ) : null}
         </div>
         {last ? (
-          <p className="text-ink-tertiary mt-1 px-3 text-[0.6875rem] tabular-nums">{timestamp}</p>
+          meta ? (
+            <div className="mt-1 flex max-w-full min-w-0 items-center gap-1.5 px-3">
+              <p className="text-ink-tertiary shrink-0 text-[0.6875rem] tabular-nums">
+                {timestamp}
+              </p>
+              {meta}
+            </div>
+          ) : (
+            <p className="text-ink-tertiary mt-1 px-3 text-[0.6875rem] tabular-nums">{timestamp}</p>
+          )
         ) : null}
         {footer ? <div className="px-3">{footer}</div> : null}
       </div>

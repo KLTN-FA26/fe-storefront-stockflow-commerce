@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { FileText, Paperclip, X } from "lucide-react";
 
+import { CHAT_DEAL_TEXT } from "@/constants/chat-deal-text";
 import { describeBeRefusal, hasErrorCode } from "@/lib/api/describe-error";
 import { formatFileSize } from "@/lib/format/number";
 
@@ -13,6 +14,7 @@ import { CHAT_MESSAGE_BY_CODE } from "../labels";
 import { useSendAttachment, useSendText } from "../mutations";
 import { CHAT_FILE_ACCEPT, CHAT_TEXT_MAX, chatFileProblem, chatTextSchema } from "../schemas";
 import { newClientMessageId } from "../selectors";
+import { ComposerDealChip, type ComposerDealContext } from "./composer-deal-chip";
 import { SignedCopyPrompt } from "./signed-copy-prompt";
 
 interface ThreadComposerProps {
@@ -25,6 +27,8 @@ interface ThreadComposerProps {
    */
   askSignedCopy?: boolean;
   onSignedCopyDone?: () => void;
+  /** Chat by deal: the reply or the deal the next message is sent with, and its chip. */
+  dealContext?: ComposerDealContext | undefined;
 }
 
 /**
@@ -37,6 +41,7 @@ export function ThreadComposer({
   onEnded,
   askSignedCopy = false,
   onSignedCopyDone,
+  dealContext,
 }: ThreadComposerProps) {
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -47,6 +52,10 @@ export function ThreadComposer({
   const sendText = useSendText(conversationId);
   const sendFile = useSendAttachment(conversationId);
   const pending = sendText.isPending || sendFile.isPending;
+  const tag = dealContext?.send ?? {};
+  // A retry is the same message only with the same reply and deal: the BE ignores both on a retried id.
+  const attemptOf = (name: string, trimmed: string) =>
+    `${name}|${trimmed}|${tag.replyToId ?? ""}|${tag.deal ?? ""}`;
 
   const freshId = () => {
     attempted.current = null;
@@ -58,19 +67,37 @@ export function ThreadComposer({
       setFile(null);
       setProblem(null);
       freshId();
+      dealContext?.onSent();
     },
     onError: (failure: unknown) => {
       if (hasErrorCode(failure, "CHAT_CONVERSATION_ENDED")) onEnded();
+      // Refused for its tag: keep the text, drop the tag, and the next click sends it untagged (a new message id,
+      // since what is sent changed).
+      const refusedTag =
+        (hasErrorCode(failure, "CHAT_DEAL_NOT_FOUND") && (!!tag.deal || !!tag.replyToId)) ||
+        (hasErrorCode(failure, "CHAT_MESSAGE_NOT_FOUND") && !!tag.replyToId);
+      if (refusedTag && dealContext) {
+        dealContext.onRefused();
+        setProblem(tag.replyToId ? CHAT_DEAL_TEXT.replyDropped : CHAT_DEAL_TEXT.tagDropped);
+        return;
+      }
       setProblem(describeBeRefusal(failure, CHAT_MESSAGE_BY_CODE));
     },
   };
 
   const send = (trimmed: string) => {
     setProblem(null);
-    attempted.current = `${file?.name ?? ""}|${trimmed}`;
+    const attempt = attemptOf(file?.name ?? "", trimmed);
+    let id = clientMessageId;
+    // Something else changed since the failed try (the reply, the deal): a new message, not its retry.
+    if (attempted.current !== null && attempted.current !== attempt) {
+      id = newClientMessageId();
+      setClientMessageId(id);
+    }
+    attempted.current = attempt;
     if (file) {
       sendFile.mutate(
-        { file, caption: trimmed || undefined, clientMessageId },
+        { file, caption: trimmed || undefined, clientMessageId: id, ...tag },
         {
           ...handlers,
           onSuccess: () => {
@@ -86,12 +113,15 @@ export function ThreadComposer({
       setProblem(parsed.error.issues[0]?.message ?? "Tin nhắn không hợp lệ.");
       return;
     }
-    sendText.mutate({ text: parsed.data, clientMessageId }, handlers);
+    sendText.mutate({ text: parsed.data, clientMessageId: id, ...tag }, handlers);
   };
 
   const changeText = (next: string) => {
     setText(next);
-    if (attempted.current !== null && attempted.current !== `${file?.name ?? ""}|${next.trim()}`) {
+    if (
+      attempted.current !== null &&
+      attempted.current !== attemptOf(file?.name ?? "", next.trim())
+    ) {
       freshId();
     }
   };
@@ -113,6 +143,7 @@ export function ThreadComposer({
           {problem}
         </p>
       ) : null}
+      {dealContext ? <ComposerDealChip context={dealContext} /> : null}
       {askSignedCopy ? (
         <SignedCopyPrompt
           disabled={pending}

@@ -13,6 +13,7 @@ import {
   chatReadMarkerDtoSchema,
   sendTextInputSchema,
   chatTextSchema,
+  chatDealRefSchema,
 } from "./schemas";
 
 import type {
@@ -78,6 +79,8 @@ export interface MessageCursor {
   /** Newer than this seq, oldest first (the catch-up); wins over `before`. */
   since?: number | undefined;
   limit?: number | undefined;
+  /** Chat by deal: only this deal's messages (its key, or `DESIGN`); everything when absent. */
+  deal?: string | undefined;
 }
 
 /** C4: a page of messages by `seq`. Internal notes never come back (16 BR-07). */
@@ -86,10 +89,11 @@ export async function getMessages(
   cursor: MessageCursor,
   signal?: AbortSignal,
 ): Promise<ChatMessagePage> {
-  const params: Record<string, number> = {};
+  const params: Record<string, number | string> = {};
   if (cursor.since !== undefined) params.since = cursor.since;
   else if (cursor.before !== undefined) params.before = cursor.before;
   if (cursor.limit !== undefined) params.limit = cursor.limit;
+  if (cursor.deal) params.deal = cursor.deal;
   const { data } = await api.get<unknown>(conversationPath(id, "/messages"), {
     params,
     ...withSignal(signal),
@@ -111,6 +115,8 @@ export async function sendAttachment(id: string, input: SendAttachmentInput): Pr
   const caption = input.caption?.trim();
   if (caption) form.append("caption", chatTextSchema.parse(caption));
   form.append("clientMessageId", input.clientMessageId);
+  if (input.replyToId) form.append("replyToId", input.replyToId);
+  if (input.deal) form.append("deal", chatDealRefSchema.parse(input.deal));
   const { data } = await api.post<unknown>(conversationPath(id, "/attachments"), form, {
     // Without it the client's JSON default would make axios serialise the FormData to JSON.
     headers: { "Content-Type": "multipart/form-data" },

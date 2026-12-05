@@ -16,7 +16,9 @@ import {
   localQuotePayload,
   localTransferPayload,
 } from "./chat-seed";
+import { createMockDealBook } from "./chat-deals";
 import { answerSampleCard } from "./chat-sample-card";
+import { seedDealConversations } from "./chat-seed-deals";
 import { seedOverhaulConversations } from "./chat-seed-overhaul";
 import { seededMockOrderId, seededMockOrderIndex } from "./orders";
 import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS } from "./wf02";
@@ -68,6 +70,10 @@ export interface StoredMessage {
   sentAt: string;
   editedAt?: string;
   deleted: boolean;
+  /** Chat by deal: the message it quotes. */
+  replyToId?: string;
+  /** Chat by deal: a deal key or `DESIGN`, set when sent (a card's deal is derived from its payload). */
+  deal?: string;
 }
 
 export interface StoredContext {
@@ -253,6 +259,7 @@ export function createMockChatStore(deps: MockChatDeps) {
   const newId = deps.newId ?? (() => uuidOf("c4a7a000", ++counter));
   const conversations: StoredConversation[] = [];
   let seeded = deps.seed === false;
+  const deals = createMockDealBook();
 
   /* ── Views ─────────────────────────────────────────────────────────── */
 
@@ -263,6 +270,14 @@ export function createMockChatStore(deps: MockChatDeps) {
 
   function messageView(m: StoredMessage, conversationId: string) {
     const actions = m.card ? cardActionsOf(m.card) : null;
+    const quoted = m.replyToId
+      ? conversations
+          .find((c) => c.id === conversationId)
+          ?.messages.find((candidate) => candidate.id === m.replyToId)
+      : undefined;
+    // Chat by deal (§2): null fields are left out, as the BE writes them.
+    const replyTo = deals.replyView(quoted);
+    const deal = deals.customerView(m);
     return {
       id: m.id,
       conversationId,
@@ -298,6 +313,8 @@ export function createMockChatStore(deps: MockChatDeps) {
       sentAt: m.sentAt,
       ...(m.editedAt ? { editedAt: m.editedAt } : {}),
       deleted: m.deleted,
+      ...(replyTo ? { replyTo } : {}),
+      ...(deal ? { deal } : {}),
     };
   }
 
@@ -550,7 +567,41 @@ export function createMockChatStore(deps: MockChatDeps) {
     }
   }
 
-  function sendText(c: StoredConversation, rawText: unknown, rawClientId: unknown): MockResult {
+  /**
+   * Chat by deal §3: a reply takes the deal of the message it quotes; else `deal` (a key, a quote or order id of it,
+   * or DESIGN) when given, a deal of the conversation's project the customer sees; else none.
+   */
+  function tagOf(
+    c: StoredConversation,
+    rawReplyTo: unknown,
+    rawDeal: unknown,
+  ): { replyToId?: string; deal?: string } | MockResult {
+    let replyToId: string | undefined;
+    if (isText(rawReplyTo) && rawReplyTo) {
+      const quoted = visible(c).find((m) => m.id === rawReplyTo);
+      if (!quoted)
+        return fail(404, "CHAT_MESSAGE_NOT_FOUND", "Không tìm thấy tin nhắn được trả lời.");
+      replyToId = quoted.id;
+      const inherited = deals.keyOf(quoted);
+      if (inherited) return { replyToId, deal: inherited };
+    }
+    if (isText(rawDeal) && rawDeal.trim()) {
+      const key = deals.resolve(rawDeal.trim(), projectOfConversation(c, deps)?.id ?? null);
+      if (!key) return fail(404, "CHAT_DEAL_NOT_FOUND", "Không tìm thấy giao dịch này.");
+      return { ...(replyToId ? { replyToId } : {}), deal: key };
+    }
+    return replyToId ? { replyToId } : {};
+  }
+
+  const isRefusal = (value: object): value is MockResult => "status" in value && "data" in value;
+
+  function sendText(
+    c: StoredConversation,
+    rawText: unknown,
+    rawClientId: unknown,
+    rawReplyTo?: unknown,
+    rawDeal?: unknown,
+  ): MockResult {
     if (pastWindow(c)) {
       return fail(
         409,
@@ -573,6 +624,8 @@ export function createMockChatStore(deps: MockChatDeps) {
             );
       }
     }
+    const tag = tagOf(c, rawReplyTo, rawDeal);
+    if (isRefusal(tag)) return tag;
     const message = post(c, {
       kind: "TEXT",
       visibility: "CUSTOMER",
@@ -581,6 +634,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       senderName: "Bạn",
       body: text,
       ...(clientMessageId ? { clientMessageId } : {}),
+      ...tag,
     });
     customerWrote(c);
     return ok(messageView(message, c.id), 201);
@@ -834,6 +888,16 @@ export function createMockChatStore(deps: MockChatDeps) {
       order: { id: delivered, number: deps.describe?.("ORDER", delivered)?.label },
     });
 
+    // Chat by deal, option A: a project thread with two deals and "Thiết kế", and one with four deals.
+    seedDealConversations({
+      customerId: deps.customerId,
+      at,
+      add: (c) => conversations.push(c),
+      post,
+      attach: (c, kind, refId, label, status) => void attach(c, kind, refId, label, status),
+      register: deals.register,
+    });
+
     conversations.push({
       id: MOCK_CHAT_IDS.foreignThread,
       customerId: MOCK_OTHER_CUSTOMER_ID,
@@ -949,7 +1013,14 @@ export function createMockChatStore(deps: MockChatDeps) {
   function messages(id: string, query: Payload = {}): MockResult {
     const c = mine(id);
     if (!c) return notFound();
-    const shown = visible(c);
+    // Chat by deal §5: only one deal's messages (its key, or DESIGN); a deal they cannot see is 404.
+    const dealKey = isText(query.deal) && query.deal ? query.deal : null;
+    if (dealKey && !deals.knownKey(dealKey)) {
+      return fail(404, "CHAT_DEAL_NOT_FOUND", "Không tìm thấy giao dịch này.");
+    }
+    const shown = visible(c).filter(
+      (m) => !dealKey || (deals.customerView(m) as { key?: string } | null)?.key === dealKey,
+    );
     const limit = clamp(Math.trunc(num(query.limit) ?? 30), 1, 100);
     const since = num(query.since);
     if (since !== undefined) {
@@ -975,12 +1046,28 @@ export function createMockChatStore(deps: MockChatDeps) {
 
   function send(id: string, body: Payload = {}): MockResult {
     const c = mine(id);
-    return c ? sendText(c, body.text, body.clientMessageId) : notFound();
+    return c ? sendText(c, body.text, body.clientMessageId, body.replyToId, body.deal) : notFound();
+  }
+
+  /** Chat by deal §6: the conversation's deals the customer sees. */
+  function dealsOf(id: string): MockResult {
+    const c = mine(id);
+    if (!c) return notFound();
+    return ok(
+      deals.conversationDeals(c.id, projectOfConversation(c, deps)?.id ?? null, visible(c)),
+    );
   }
 
   function sendFile(
     id: string,
-    form: { file: Blob | null; fileName?: string; caption?: unknown; clientMessageId?: unknown },
+    form: {
+      file: Blob | null;
+      fileName?: string;
+      caption?: unknown;
+      clientMessageId?: unknown;
+      replyToId?: unknown;
+      deal?: unknown;
+    },
   ): MockResult {
     const c = mine(id);
     if (!c) return notFound();
@@ -1010,6 +1097,8 @@ export function createMockChatStore(deps: MockChatDeps) {
       ? c.messages.find((m) => m.clientMessageId === clientMessageId)
       : undefined;
     if (same) return ok(messageView(same, c.id), 201);
+    const tag = tagOf(c, form.replyToId, form.deal);
+    if (isRefusal(tag)) return tag;
     const attachmentId = newId();
     const fileName = form.fileName ?? "tep-dinh-kem";
     const url =
@@ -1027,6 +1116,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       attachments: [
         { id: attachmentId, fileName, contentType: file.type, sizeBytes: file.size, url },
       ],
+      ...tag,
     });
     customerWrote(c);
     return ok(messageView(message, c.id), 201);
@@ -1335,6 +1425,7 @@ export function createMockChatStore(deps: MockChatDeps) {
     },
     get,
     messages,
+    deals: dealsOf,
     send,
     sendFile,
     link,

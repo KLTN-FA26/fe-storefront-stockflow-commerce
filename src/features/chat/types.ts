@@ -1,4 +1,10 @@
 import type { chatMergedSourceDtoSchema } from "./conversation-overhaul-schemas";
+import type {
+  chatDealSchema,
+  chatDealsDtoSchema,
+  chatMessageDealSchema,
+  chatReplyToSchema,
+} from "./deal-schemas";
 import type { openConversationInputSchema } from "./open-conversation-input";
 import type {
   acceptQuoteInputSchema,
@@ -31,6 +37,10 @@ export type ChatUnread = z.infer<typeof chatUnreadDtoSchema>;
 export type ChatDownloadLink = z.infer<typeof chatDownloadLinkDtoSchema>;
 export type ChatMergedSource = z.infer<typeof chatMergedSourceDtoSchema>;
 export type QuotePricing = z.infer<typeof quotePricingDtoSchema>;
+export type ChatMessageDeal = z.infer<typeof chatMessageDealSchema>;
+export type ChatReplyTo = z.infer<typeof chatReplyToSchema>;
+export type ChatDeal = z.infer<typeof chatDealSchema>;
+export type ChatDeals = z.infer<typeof chatDealsDtoSchema>;
 
 export type OpenConversationInput = z.input<typeof openConversationInputSchema>;
 export type SendTextInput = z.input<typeof sendTextInputSchema>;
@@ -43,6 +53,9 @@ export interface SendAttachmentInput {
   file: File;
   caption?: string | undefined;
   clientMessageId: string;
+  /** Chat by deal, as for a text (`SendTextInput`). */
+  replyToId?: string | undefined;
+  deal?: string | undefined;
 }
 
 export interface ChatListParams {

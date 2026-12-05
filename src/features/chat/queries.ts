@@ -18,6 +18,7 @@ import {
 } from "./api";
 import { chatKeys } from "./chat-query-keys";
 import { updateConversationLists } from "./conversation-list-cache";
+import { refreshDeals, replaceInDealPages } from "./deal-api";
 import { newestSeqOf, upsertMessages } from "./selectors";
 
 import type { MessagePages } from "./selectors";
@@ -127,7 +128,9 @@ export function useMessageCatchUp(id: string, enabled: boolean, live = false) {
         updateConversationLists(queryClient, id, message);
       }
       queryClient.setQueryData<MessagePages>(key, (data) => upsertMessages(data, fetched));
+      replaceInDealPages(queryClient, id, fetched);
       if (arrived.length > 0) {
+        refreshDeals(queryClient, id);
         void queryClient.invalidateQueries(
           { queryKey: chatKeys.detail(id) },
           { cancelRefetch: false },

@@ -50,7 +50,16 @@ export const MOCK_DESIGN_IDS = {
 /** The seeded project: the id the seeded quotes (mock-fixtures/quotes.ts) name. */
 export const MOCK_PROJECT_IDS = {
   cups: "5a1e3300-0000-4000-8000-000000000001",
+  /** Chat by deal's demo conversations (`chat-seed-deals.ts`): two deals and "Thiết kế"; four deals. */
+  tet: "5a1e3300-0000-4000-8000-0000000000a1",
+  mooncake: "5a1e3300-0000-4000-8000-0000000000a2",
 } as const;
+
+/** The projects the chat-by-deal demo conversations are about: their quote picker reads them. */
+const DEAL_DEMO_PROJECTS = [
+  { id: MOCK_PROJECT_IDS.tet, name: "Ly giấy Tết 2027", description: "Ly và nắp in Tết." },
+  { id: MOCK_PROJECT_IDS.mooncake, name: "Hộp bánh Trung thu", description: "Hộp và túi giấy." },
+];
 
 /** `public/logo.png`. */
 const LOGO = {
@@ -369,6 +378,14 @@ export async function seedDesignState(
               createdAt: ago(7 * DAY),
               updatedAt: ago(3 * HOUR),
             },
+            ...DEAL_DEMO_PROJECTS.map((project, index) => ({
+              ...project,
+              seq: index + 2,
+              status: "ACTIVE" as const,
+              version: 1,
+              createdAt: ago((60 - index) * DAY),
+              updatedAt: ago(HOUR),
+            })),
           ]
         : [],
       projectEvents: withProjects
@@ -380,6 +397,13 @@ export async function seedDesignState(
               version: 1,
               note: null,
             },
+            ...DEAL_DEMO_PROJECTS.map((project, index) => ({
+              projectId: project.id,
+              type: "PROJECT_CREATED" as const,
+              at: ago((60 - index) * DAY),
+              version: 1,
+              note: null,
+            })),
           ]
         : [],
       library: [],
@@ -387,7 +411,7 @@ export async function seedDesignState(
       submissionUploads: [],
       failNextApproval: [],
       projectQuoteRequests: [],
-      seq: { design: designs.length, project: withProjects ? 1 : 0 },
+      seq: { design: designs.length, project: withProjects ? 1 + DEAL_DEMO_PROJECTS.length : 0 },
     },
     blobs,
   };
