@@ -34,6 +34,9 @@ const RETURN_MESSAGES: Record<string, string> = {
     "Một sản phẩm bạn chọn đang có yêu cầu trả hàng khác chưa xong. Hãy theo dõi yêu cầu đó.",
   RETURN_QUANTITY_EXCEEDED: "Số lượng trả vượt quá số đã giao còn lại của sản phẩm.",
   RETURN_QUANTITIES_INVALID: "Hãy chọn ít nhất một sản phẩm và số lượng hợp lệ.",
+  // Chốt 2026-12-05: cổng nhận trả theo thùng nguyên với dòng đặt theo thùng; phần lẻ qua Sale.
+  RETURN_QUANTITY_NOT_WHOLE_CARTONS:
+    "Hàng được trả theo thùng nguyên. Hãy chọn số thùng, hoặc chat với Sale để trả phần lẻ không đủ thùng.",
   RETURN_CUSTOM_ITEM_NOT_DEFECTIVE:
     "Hàng in theo thiết kế của bạn chỉ được trả khi có lỗi (lỗi in, sai mẫu, hỏng khi vận chuyển, giao sai).",
   RETURN_REASON_NOT_ACCEPTED:

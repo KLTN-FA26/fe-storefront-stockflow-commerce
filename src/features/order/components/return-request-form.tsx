@@ -193,6 +193,11 @@ export function ReturnRequestForm({
             Chỉ trả số hàng đã nhận trong lần giao đã chọn.
           </p>
         ) : null}
+        {!choosing && lines.some((line) => (line.unitsPerCarton ?? 0) > 0) ? (
+          <p className="text-ink-tertiary text-xs">
+            Hàng trả theo thùng nguyên, như khi giao: kho nhận lại từng thùng theo mã trên nhãn.
+          </p>
+        ) : null}
         {typeof nothingChosen === "string" ? (
           <p role="alert" className="text-danger text-sm">
             {nothingChosen}

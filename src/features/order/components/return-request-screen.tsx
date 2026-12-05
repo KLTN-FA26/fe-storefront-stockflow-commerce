@@ -28,7 +28,12 @@ import {
 import { useReturnWindowDays } from "../contract-queries";
 import { isNotFound } from "../errors";
 import { useOrder } from "../queries";
-import { RETURN_CREATE_PERMISSION, returnableLines, type ReturnFormValues } from "../return-form";
+import {
+  RETURN_CREATE_PERMISSION,
+  returnClaims,
+  returnableLines,
+  type ReturnFormValues,
+} from "../return-form";
 import { isValidOrderId } from "../schemas";
 import { deliveredAtOf } from "./order-completion-hint";
 import { OrderDetailSkeleton, OrderLoadError } from "./order-states";
@@ -213,9 +218,8 @@ export function ReturnRequestScreen({ orderId: raw }: { orderId: string }) {
     if (submitting.current || created) return;
     submitting.current = true;
     try {
-      const chosen = Object.entries(values.quantities)
-        .filter(([, quantity]) => quantity > 0)
-        .map(([orderLineId, quantity]) => ({ orderLineId, quantity }));
+      // The form counts cartons on a line ordered in cartons; the BE counts pieces.
+      const chosen = returnClaims(linesOf(values.shipmentId), values.quantities);
       // The same requestId on every attempt: a timeout whose return was in fact opened is answered
       // with that return (BE idempotent), never a second one.
       const opened = await open
@@ -247,9 +251,7 @@ export function ReturnRequestScreen({ orderId: raw }: { orderId: string }) {
       orderId={current.orderId}
       orderNumber={current.orderNumber}
       lastDay={
-        deliveredAt
-          ? formatDate(lastReturnDay(deliveredAt, returnWindow.days).toISOString())
-          : null
+        deliveredAt ? formatDate(lastReturnDay(deliveredAt, returnWindow.days).toISOString()) : null
       }
     />
   );

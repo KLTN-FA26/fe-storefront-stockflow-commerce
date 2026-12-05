@@ -17,7 +17,11 @@ import type { OrderLine } from "./types";
 /** Quyền mở yêu cầu trả hàng (CUSTOMER có `sales-rmas:CREATE` scope OWN). */
 export const RETURN_CREATE_PERMISSION = "sales-rmas:CREATE";
 
-/** Một dòng đơn trên form trả hàng: còn trả được bao nhiêu cái và vì sao không. */
+/**
+ * Một dòng đơn trên form trả hàng: còn trả được bao nhiêu và vì sao không. `delivered`, `claimed`,
+ * `max` là số cái như BE tính; khách chọn theo `unitsPerCarton` — thùng nguyên khi dòng đặt theo thùng
+ * (14 BR-08 4B-2; hàng trả nhận theo thùng, 17 §4.10 bước 39 / BR-18), không thì cái.
+ */
 export interface ReturnableLine {
   lineId: string;
   sku: string;
@@ -31,12 +35,33 @@ export interface ReturnableLine {
   unitsPerCarton: number | null;
   /** Đã bị các yêu cầu khác giữ (BE `ReturnLine.claimedUnits`) — của lần giao khi biết hàng của nó. */
   claimed: number;
+  /** Số cái còn trả được (BE `returnableQuantity`). */
   max: number;
+  /** Số khách chọn được trên form: thùng nguyên (`max` chia `unitsPerCarton`, làm tròn xuống), không thì cái. */
+  choosable: number;
+  /** Số cái lẻ của `max` không đủ một thùng: cổng không nhận, khách chat với Sale (chốt 2026-12-05). */
+  leftover: number;
   /**
    * Dòng đang có yêu cầu trả hàng khác chưa xong (BE `RETURN_LINE_ALREADY_OPEN`) — của cùng lần giao
    * khi đã biết lần giao.
    */
   open: boolean;
+}
+
+/** Số cái của một đơn vị khách chọn: một thùng khi dòng đặt theo thùng, không thì một cái. */
+export function piecesPerChoice(line: Pick<ReturnableLine, "unitsPerCarton">): number {
+  return line.unitsPerCarton && line.unitsPerCarton > 0 ? line.unitsPerCarton : 1;
+}
+
+/** Tên đơn vị khách chọn của dòng. */
+export function choiceUnit(line: Pick<ReturnableLine, "unitsPerCarton">): "thùng" | "cái" {
+  return (line.unitsPerCarton ?? 0) > 0 ? "thùng" : "cái";
+}
+
+/** `max` (cái) đổi ra số chọn được và phần lẻ còn lại. */
+function choiceOf(unitsPerCarton: number | null, max: number) {
+  const per = piecesPerChoice({ unitsPerCarton });
+  return { choosable: Math.floor(max / per), leftover: max % per };
 }
 
 /**
@@ -76,30 +101,34 @@ export function returnableLines(
     };
     if (!carried) {
       const held = claimed.get(line.lineId) ?? 0;
+      const max = Math.max(line.quantity - held, 0);
       return [
         {
           ...base,
           delivered: line.quantity,
           claimed: held,
-          max: Math.max(line.quantity - held, 0),
+          max,
+          ...choiceOf(base.unitsPerCarton, max),
         },
       ];
     }
     if (!onShipment) return [];
+    const max = Math.max(onShipment.returnableQuantity, 0);
     return [
       {
         ...base,
         delivered: onShipment.quantity,
         claimed: heldHere.get(line.lineId) ?? 0,
-        max: Math.max(onShipment.returnableQuantity, 0),
+        max,
+        ...choiceOf(base.unitsPerCarton, max),
       },
     ];
   });
 }
 
 /**
- * Số lượng trên form sau khi đổi lần giao: chỉ các dòng của lần giao mới, mỗi dòng giữ số đã chọn
- * nhưng không quá tối đa của lần giao đó (dòng bị khoá về 0).
+ * Số lượng trên form (thùng, hay cái với dòng không đặt theo thùng) sau khi đổi lần giao: chỉ các dòng
+ * của lần giao mới, mỗi dòng giữ số đã chọn nhưng không quá tối đa của lần giao đó (dòng bị khoá về 0).
  */
 export function quantitiesFor(
   lines: readonly ReturnableLine[],
@@ -108,9 +137,25 @@ export function quantitiesFor(
   return Object.fromEntries(
     lines.map((line) => [
       line.lineId,
-      line.open ? 0 : Math.min(Math.max(previous[line.lineId] ?? 0, 0), line.max),
+      line.open ? 0 : Math.min(Math.max(previous[line.lineId] ?? 0, 0), line.choosable),
     ]),
   );
+}
+
+/**
+ * Các dòng gửi BE (`ReturnRequest.open`): số chọn trên form đổi ra số cái — BE và mọi số sau đó
+ * (duyệt, nhận, hoàn) tính theo cái.
+ */
+export function returnClaims(
+  lines: readonly ReturnableLine[],
+  quantities: Readonly<Record<string, number | undefined>>,
+): { orderLineId: string; quantity: number }[] {
+  return lines.flatMap((line) => {
+    const chosen = quantities[line.lineId] ?? 0;
+    return chosen > 0
+      ? [{ orderLineId: line.lineId, quantity: chosen * piecesPerChoice(line) }]
+      : [];
+  });
 }
 
 /** Có dòng in theo thiết kế của khách đang được chọn trả (số lượng > 0). */
@@ -188,13 +233,13 @@ export function returnFormSchema(
       }
       for (const [lineId, qty] of chosen) {
         const line = byId.get(lineId);
-        if (!line || line.open || qty > line.max) {
+        if (!line || line.open || qty > line.choosable) {
           ctx.addIssue({
             code: "custom",
             path: ["quantities", lineId],
             message: line?.open
               ? "Sản phẩm này đang có yêu cầu trả hàng khác."
-              : `Tối đa ${line?.max ?? 0} cái.`,
+              : `Tối đa ${line?.choosable ?? 0} ${line ? choiceUnit(line) : "cái"}.`,
           });
         }
         // BR-RMA-002 (17 BR-08): hàng in theo thiết kế chỉ trả vì lỗi được gọi tên.
