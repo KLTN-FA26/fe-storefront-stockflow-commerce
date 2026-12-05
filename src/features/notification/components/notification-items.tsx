@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  Banknote,
   FileSignature,
   FileText,
   OctagonAlert,
@@ -49,6 +50,7 @@ function SeverityBadge({ severity }: { severity: NotificationItem["severity"] })
 
 /** What a notice is about, for the categories the customer acts on (constants/notifications.ts). */
 const CATEGORY_ICON: Record<keyof typeof NOTIFICATION_LABELS.category, LucideIcon> = {
+  PAYMENT_REMINDER: Banknote,
   QUOTE: FileText,
   SALES_CONTRACT: FileSignature,
   PRINT_SAMPLE: Printer,

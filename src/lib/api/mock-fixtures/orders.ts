@@ -1,6 +1,11 @@
 import { goodsName } from "@/lib/domain/goods-name";
 
-import { MOCK_COMPANY_BANK, mockInstallmentsOf, mockOrderInstallments } from "./installments";
+import {
+  MOCK_COMPANY_BANK,
+  mockInstallmentsOf,
+  mockOrderInstallments,
+  mockPaymentProgress,
+} from "./installments";
 import { MOCK_AMENDED_ORDER, MOCK_SUPPLEMENT_IDS } from "./quote-supplements";
 
 import type { MockCatalog } from "./catalog";
@@ -355,6 +360,7 @@ function paymentStatus(order: MockOrder): string {
 
 /** CustomerOrderCardResponse. */
 const toCard = (order: MockOrder) => ({
+  ...mockPaymentProgress(order),
   orderId: order.orderId,
   orderNumber: order.orderNumber,
   status: order.status,
@@ -627,7 +633,10 @@ export function createMockOrderBook(
     customerId,
 
     /** GET /orders/me?page=&size=&status= (BE OrderController#myOrders: `status` repeated, any of them). */
-    page(query: { page?: unknown; size?: unknown; status?: unknown } = {}): MockResult {
+    page(
+      query: { page?: unknown; size?: unknown; status?: unknown } = {},
+      contractStatusOf?: (orderId: string) => unknown,
+    ): MockResult {
       const page = toInt(query.page, 0);
       const size = toInt(query.size, DEFAULT_PAGE_SIZE);
       // Same refusals as BE Pages.of: negative page, size < 1, size above the 200 cap.
@@ -649,7 +658,10 @@ export function createMockOrderBook(
         .sort((a, b) => b.lastModifiedAt.localeCompare(a.lastModifiedAt));
       const totalPages = Math.ceil(mine.length / size);
       return ok({
-        items: mine.slice(page * size, (page + 1) * size).map(toCard),
+        items: mine.slice(page * size, (page + 1) * size).map((order) => ({
+          ...toCard(order),
+          contractStatus: contractStatusOf?.(order.orderId) ?? null,
+        })),
         page,
         size,
         totalElements: mine.length,

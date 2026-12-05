@@ -167,6 +167,7 @@ describe("the demo customer's mock bell (UX round 3)", () => {
       (notice) => notificationDto.parse(notice).link,
     );
     expect(targets).toEqual([
+      "/account/payments?installment=1a5e0001-0000-4000-8000-000000000000",
       "/my-designs/print-samples?round=5a3e0002-0000-4000-8000-000000000002",
       "/account/quotes/5a1e0000-0000-4000-8000-000000000009",
       "/account/orders/0c0e0000-0000-4000-8000-000000000001",

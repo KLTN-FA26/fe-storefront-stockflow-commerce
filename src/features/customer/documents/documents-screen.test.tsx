@@ -25,6 +25,37 @@ afterEach(() => {
 });
 
 describe("customer document indexes", () => {
+  it("keeps payment progress and due date in the contracts payment column", async () => {
+    const contract = createDefaultMockContractBook().list()[0]!;
+    const row = {
+      ...contract,
+      totalValue: contract.totals.totalAmount,
+      installmentsPaid: 1,
+      installmentsTotal: 3,
+      nextDueDate: "2026-12-15",
+      nextDueAmount: 21_000_000,
+    };
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: pageOf([
+        row,
+        {
+          ...row,
+          id: "11111111-1111-4111-8111-111111111111",
+          installmentsPaid: null,
+          installmentsTotal: null,
+          nextDueDate: null,
+        },
+      ]),
+    });
+    renderWithProviders(<ContractsScreen />);
+    const list = await screen.findByRole("list", { name: "Hợp đồng của tôi" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(within(rows[0]!).getByText("Đã trả 1/3 đợt")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("Hạn 15/12")).toBeInTheDocument();
+    expect(within(rows[1]!).queryByText(/đợt|Hạn /)).not.toBeInTheDocument();
+    expect(within(rows[1]!).getByText("—")).toBeInTheDocument();
+  });
+
   it("renders contracts from the shared book, filters and searches through the API", async () => {
     const rows = createDefaultMockContractBook()
       .list()

@@ -21,6 +21,7 @@ interface OrderCardProps {
   /** One line telling the customer what happens next. */
   hint?: string | undefined;
   ctaLabel?: string;
+  facts?: ReactNode;
 }
 
 /**
@@ -38,6 +39,7 @@ export function OrderCard({
   currency = "VND",
   preview,
   hint,
+  facts,
   ctaLabel = "Xem đơn",
 }: OrderCardProps) {
   return (
@@ -50,6 +52,7 @@ export function OrderCard({
           <span className="text-ink-tertiary tabular-nums">{createdAt}</span>
         </p>
         <div className="text-ink-secondary text-sm">{preview ?? <p>{itemCount} sản phẩm</p>}</div>
+        {facts}
         {hint && (
           <Badge variant="secondary" className="rounded-full text-xs">
             {hint}

@@ -47,6 +47,29 @@ afterEach(() => {
 });
 
 describe("customer notification bell", () => {
+  it("preserves an installment reminder deep link when selected from the bell", async () => {
+    const installmentId = "1a5e0001-0000-4000-8000-000000000000";
+    const link = `/account/payments?installment=${installmentId}`;
+    seedNotificationMockStore("user-1", [
+      {
+        ...alert,
+        category: "PAYMENT_REMINDER",
+        sourceType: "INSTALLMENT",
+        sourceId: installmentId,
+        title: "Đến hạn thanh toán",
+        link,
+      },
+    ]);
+    signIn();
+    const user = userEvent.setup();
+    renderWithProviders(<NotificationBell />);
+    await user.click(await screen.findByRole("button", { name: "1 thông báo chưa đọc" }));
+    expect(await screen.findByText("Thanh toán")).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: /Đến hạn thanh toán/ }));
+    expect(push).toHaveBeenCalledWith(link);
+    expect(await screen.findByRole("button", { name: "Thông báo" })).toBeInTheDocument();
+  });
+
   it("is absent for anonymous visitors (and makes no inbox request)", async () => {
     signOut();
     const get = vi.spyOn(api, "get");

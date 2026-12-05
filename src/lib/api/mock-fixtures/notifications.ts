@@ -5,6 +5,7 @@
  * (SalesDocumentNotificationListener, the `inbox.customer*.sent.*` texts of messages_vi.properties): a quote links to
  * `/account/quotes/{id}`, a contract to its order's `/account/orders/{id}` with the contract as `sourceId`.
  */
+import { mockInstallmentId, MOCK_REVIEW_ORDER_ID } from "./installments";
 import { MOCK_PENDING_CONTRACT_ORDER_ID } from "./orders";
 import { MOCK_SAMPLE_ROUND_IDS } from "./print-samples-seed";
 import { MOCK_QUOTE_IDS } from "./wf02";
@@ -37,6 +38,17 @@ const HOUR = 3_600_000;
 export function seedMockCustomerNotifications(now: Date = new Date()): MockNotification[] {
   const at = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * HOUR).toISOString();
   return [
+    {
+      id: id(6),
+      category: "PAYMENT_REMINDER",
+      severity: "WARN",
+      title: "Đến hạn thanh toán",
+      link: "/account/payments?installment=" + mockInstallmentId(MOCK_REVIEW_ORDER_ID, 1),
+      sourceType: "INSTALLMENT",
+      sourceId: mockInstallmentId(MOCK_REVIEW_ORDER_ID, 1),
+      createdAt: at(0),
+      read: false,
+    },
     {
       id: id(1),
       category: "PRINT_SAMPLE",
