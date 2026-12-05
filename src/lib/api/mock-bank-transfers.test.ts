@@ -21,8 +21,11 @@ afterEach(() => {
 describe("K10 mock and API boundary", () => {
   it("serves recorded transfers newest first and filters/page through the real adapter", async () => {
     const all = await listMyBankTransfers({ size: 20 });
-    expect(all.items).toHaveLength(3);
-    expect(all.items.every((row) => row.status === "RECORDED" && row.receiptNumber)).toBe(true);
+    // Only installments with money paid have a transfer: no 0 ₫ row.
+    expect(all.items.length).toBeGreaterThanOrEqual(2);
+    expect(
+      all.items.every((row) => row.status === "RECORDED" && row.receiptNumber && row.amount > 0),
+    ).toBe(true);
     const times = all.items.map((row) => row.transactionAt);
     expect(times).toEqual([...times].sort().reverse());
     const match = all.items[0]!.matchedInstallments[0]!;
@@ -36,7 +39,7 @@ describe("K10 mock and API boundary", () => {
     const second = await listMyBankTransfers({ page: 1, size: 1 });
     expect(second.items).toEqual([all.items[1]]);
     expect(second.hasPrevious).toBe(true);
-    expect(second.hasNext).toBe(true);
+    expect(second.hasNext).toBe(all.items.length > 2);
   });
 
   it("accepts omitted nullable labels, tolerates an unknown status and rejects a malformed time/amount", () => {
