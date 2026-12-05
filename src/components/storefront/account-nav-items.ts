@@ -78,3 +78,28 @@ export const accountNavItems: readonly AccountNavItem[] = [
     icon: Lock,
   },
 ];
+
+// TODO: Add contracts and invoices here when their account pages exist.
+export const accountNavGroups = [
+  {
+    title: "Mua hàng",
+    items: accountNavItems.filter(
+      (item) =>
+        item.href === STORE_ROUTES.account.quotes.list ||
+        item.href === STORE_ROUTES.account.orders.list,
+    ),
+  },
+  {
+    title: "Giấy tờ & tiền",
+    items: accountNavItems.filter((item) => item.href === STORE_ROUTES.account.payments),
+  },
+  {
+    title: "Khác",
+    items: accountNavItems.filter(
+      (item) =>
+        item.href !== STORE_ROUTES.account.quotes.list &&
+        item.href !== STORE_ROUTES.account.orders.list &&
+        item.href !== STORE_ROUTES.account.payments,
+    ),
+  },
+] as const;

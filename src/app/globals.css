@@ -51,6 +51,9 @@
   --card-shadow: var(--sh-sm);
   --card-border: 1px solid var(--border-default);
   /* sticky storefront header: 64px tier 1 + 52px mobile search row; 64px + 44px from md */
+  --account-rail-width: 15rem;
+  --account-rail-padding: 1.5rem;
+  --account-page-padding: 2.5rem;
   --header-h: 116px;
   --sticky-top: calc(var(--header-h) + 16px);
   /* radius */

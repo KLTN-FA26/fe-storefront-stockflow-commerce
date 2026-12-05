@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
  */
 export default function AccountGroupLayout({ children }: { children: ReactNode }) {
   return (
-    <StorefrontShell footer={false}>
+    <StorefrontShell footer={false} account>
       <SessionGuard>
         <GoongMapKey>{children}</GoongMapKey>
       </SessionGuard>

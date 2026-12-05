@@ -1,6 +1,10 @@
 "use client";
 
 import { STORE_ROUTES } from "@/constants";
+import { DocumentChain } from "@/components/storefront/document-chain";
+import { ToneBadge } from "@/components/storefront/tone-badge";
+import { CONTRACT_STATUS, statusMetaOf } from "@/lib/domain/status-map";
+import { invoiceNumberText } from "@/lib/einvoices";
 
 import { returnEligibility } from "@/lib/returns";
 
@@ -64,6 +68,7 @@ export function OrderDetailContent({
       ? STORE_ROUTES.account.orders.newReturn(order.orderId)
       : null;
   const payable = nextPayable(installments.data);
+  const firstInvoice = state.canReadInvoices ? state.invoices.data?.[0] : undefined;
   const paymentFirst = !desktop && payable !== null && !isOrderTerminal(order.status);
   const payment = <OrderPaymentCard order={order} opened={opened} onOpenedChange={setOpened} />;
   const pay = (installmentId: string) => {
@@ -77,6 +82,43 @@ export function OrderDetailContent({
 
   return (
     <div className="space-y-5">
+      <DocumentChain
+        steps={[
+          {
+            label: "Báo giá",
+            detail: order.sourceQuoteNumber,
+            href: order.sourceQuoteId
+              ? STORE_ROUTES.account.quotes.detail(order.sourceQuoteId)
+              : undefined,
+          },
+          { label: "Đơn hàng", detail: order.orderNumber, current: true },
+          {
+            label: "Hợp đồng",
+            detail: contract.data ? (
+              <>
+                <span className="font-mono">{contract.data.contractNumber}</span>{" "}
+                <ToneBadge
+                  size="sm"
+                  {...statusMetaOf(CONTRACT_STATUS, contract.data.status, "Đang cập nhật")}
+                />
+              </>
+            ) : undefined,
+            href: contract.data ? "#hop-dong" : undefined,
+          },
+          {
+            label: "Thanh toán",
+            detail: installments.data?.installments.length
+              ? `Đã trả ${installments.data.installments.filter((item) => item.status === "PAID").length}/${installments.data.installments.length} đợt`
+              : undefined,
+            href: installments.data?.installments.length ? "#order-payment-heading" : undefined,
+          },
+          {
+            label: "Hoá đơn",
+            detail: firstInvoice ? invoiceNumberText(firstInvoice) : undefined,
+            href: firstInvoice ? "#order-invoices-heading" : undefined,
+          },
+        ]}
+      />
       <OrderDetailHeader order={order} returnHref={returnHref} />
 
       {error ? (

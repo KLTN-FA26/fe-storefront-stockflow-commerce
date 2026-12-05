@@ -15,10 +15,10 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-import { accountLinks, mainLinks, supportLinks, type NavLink } from "./nav-config";
+import { accountLinks, browseLinks, supportLinks, type NavLink } from "./nav-config";
 
 const groups: { title: string; links: NavLink[] }[] = [
-  { title: "Sản phẩm & thiết kế", links: mainLinks },
+  { title: "Sản phẩm & thiết kế", links: browseLinks },
   { title: "Tài khoản", links: accountLinks },
   { title: "Hỗ trợ", links: supportLinks },
 ];

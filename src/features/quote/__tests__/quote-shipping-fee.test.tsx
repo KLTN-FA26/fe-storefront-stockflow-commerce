@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
@@ -104,8 +105,17 @@ function backend(quote: Record<string, unknown>) {
   });
 }
 
-const detailSection = async () =>
-  within(await screen.findByRole("region", { name: "Chi tiết phí vận chuyển" }));
+const detailSection = async () => {
+  const section = within(await screen.findByRole("region", { name: "Chi tiết phí vận chuyển" }));
+  const trigger = section.queryByRole("button", { name: "Chi tiết" });
+  if (trigger) {
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(section.queryByText("Phí đợt")).not.toBeInTheDocument();
+    await userEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+  }
+  return section;
+};
 
 beforeEach(() => signIn());
 afterEach(() => {

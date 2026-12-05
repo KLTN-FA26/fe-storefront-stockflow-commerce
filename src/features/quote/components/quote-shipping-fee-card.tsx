@@ -22,6 +22,7 @@ export function QuoteShippingFeeCard({
   return (
     <section className={className} aria-label={SHIPPING_FEE_DETAIL_TEXT.title}>
       <ShippingFeeDetail
+        collapsible
         detail={quote.shippingFeeDetail}
         money={(amount) => formatMoney(amount)}
         headingLevel="h2"

@@ -1,3 +1,8 @@
+"use client";
+
+import { Collapsible } from "radix-ui";
+import { ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { SHIPPING_FEE_DETAIL_TEXT as T } from "@/constants/quote-fees";
 
 import { cn } from "@/lib/cn";
@@ -17,6 +22,7 @@ interface ShippingFeeDetailProps {
   /** The heading's level: h2 as a card of the page, h3 inside a dialog or panel. */
   headingLevel?: "h2" | "h3";
   className?: string | undefined;
+  collapsible?: boolean;
 }
 
 /**
@@ -33,6 +39,7 @@ export function ShippingFeeDetail({
   money,
   headingLevel = "h3",
   className,
+  collapsible = false,
 }: ShippingFeeDetailProps) {
   const Heading = headingLevel;
   const heading = (
@@ -65,41 +72,52 @@ export function ShippingFeeDetail({
         </dl>
         <p className="text-ink-tertiary text-xs">{T.totalHint}</p>
       </div>
-      <dl className="space-y-1.5 text-sm">
-        {detail.km != null ? (
-          <div className="flex justify-between gap-4">
-            <dt className="text-ink-secondary">{T.distance}</dt>
-            <dd className="text-ink-primary tabular-nums">{T.km(formatNumber(detail.km))}</dd>
-          </div>
+      <Collapsible.Root defaultOpen={!collapsible}>
+        {collapsible ? (
+          <Collapsible.Trigger asChild>
+            <Button variant="ghost" className="min-h-11 gap-2 px-0">
+              Chi tiết <ChevronDown aria-hidden className="size-4" />
+            </Button>
+          </Collapsible.Trigger>
         ) : null}
-      </dl>
-      {detail.bandChosenByHand ? (
-        <p className="text-ink-secondary text-xs">{T.bandByHand}</p>
-      ) : null}
-      <ShippingFeeBatches batches={detail.batches} money={money} />
-      {figures.roundingUp != null && detail.distanceFee != null ? (
-        <div className="space-y-1 text-xs">
-          <div className="flex justify-between gap-4">
-            <span className="text-ink-secondary">{T.distanceFee}</span>
-            <span className="text-ink-secondary tabular-nums">{money(detail.distanceFee)}</span>
-          </div>
-          <p className="text-ink-secondary">{T.roundingUp(money(figures.roundingUp))}</p>
-        </div>
-      ) : null}
-      {figures.adjusted && detail.distanceFee != null ? (
-        <div className="space-y-1 text-xs">
-          <div className="flex justify-between gap-4">
-            <span className="text-ink-secondary">{T.distanceFee}</span>
-            <span className="text-ink-secondary tabular-nums">{money(detail.distanceFee)}</span>
-          </div>
-          <p className="text-ink-secondary">{T.adjusted}</p>
-        </div>
-      ) : null}
-      {figures.unmeasuredSkus.length > 0 ? (
-        <p className="text-warning-ink text-xs">
-          {T.unmeasured(figures.unmeasuredSkus.join(", "))}
-        </p>
-      ) : null}
+        <Collapsible.Content className="space-y-3">
+          <dl className="space-y-1.5 text-sm">
+            {detail.km != null ? (
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-secondary">{T.distance}</dt>
+                <dd className="text-ink-primary tabular-nums">{T.km(formatNumber(detail.km))}</dd>
+              </div>
+            ) : null}
+          </dl>
+          {detail.bandChosenByHand ? (
+            <p className="text-ink-secondary text-xs">{T.bandByHand}</p>
+          ) : null}
+          <ShippingFeeBatches batches={detail.batches} money={money} />
+          {figures.roundingUp != null && detail.distanceFee != null ? (
+            <div className="space-y-1 text-xs">
+              <div className="flex justify-between gap-4">
+                <span className="text-ink-secondary">{T.distanceFee}</span>
+                <span className="text-ink-secondary tabular-nums">{money(detail.distanceFee)}</span>
+              </div>
+              <p className="text-ink-secondary">{T.roundingUp(money(figures.roundingUp))}</p>
+            </div>
+          ) : null}
+          {figures.adjusted && detail.distanceFee != null ? (
+            <div className="space-y-1 text-xs">
+              <div className="flex justify-between gap-4">
+                <span className="text-ink-secondary">{T.distanceFee}</span>
+                <span className="text-ink-secondary tabular-nums">{money(detail.distanceFee)}</span>
+              </div>
+              <p className="text-ink-secondary">{T.adjusted}</p>
+            </div>
+          ) : null}
+          {figures.unmeasuredSkus.length > 0 ? (
+            <p className="text-warning-ink text-xs">
+              {T.unmeasured(figures.unmeasuredSkus.join(", "))}
+            </p>
+          ) : null}
+        </Collapsible.Content>
+      </Collapsible.Root>
     </div>
   );
 }

@@ -19,7 +19,7 @@ interface OrderCardProps {
   /** What the order contains, e.g. the first line and "and N more". Defaults to the item count. */
   preview?: ReactNode;
   /** One line telling the customer what happens next. */
-  hint?: string;
+  hint?: string | undefined;
   ctaLabel?: string;
 }
 
@@ -50,7 +50,11 @@ export function OrderCard({
           <span className="text-ink-tertiary tabular-nums">{createdAt}</span>
         </p>
         <div className="text-ink-secondary text-sm">{preview ?? <p>{itemCount} sản phẩm</p>}</div>
-        {hint && <p className="text-ink-tertiary text-xs">{hint}</p>}
+        {hint && (
+          <Badge variant="secondary" className="rounded-full text-xs">
+            {hint}
+          </Badge>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">

@@ -28,6 +28,8 @@ type NavLinkProps = Omit<ComponentProps<typeof Link>, "href" | "className"> & {
   className: string;
   currentClassName: string;
   idleClassName: string;
+  /** Other sections this link stands for, so it stays current on their pages too (one header link for two rail pages). */
+  alsoCurrentOn?: readonly string[];
 };
 
 /**
@@ -40,9 +42,13 @@ export function NavLink({
   className,
   currentClassName,
   idleClassName,
+  alsoCurrentOn = [],
   ...rest
 }: NavLinkProps) {
-  const current = currentHref(usePathname(), siblings) === href;
+  const pathname = usePathname();
+  const current =
+    currentHref(pathname, siblings) === href ||
+    alsoCurrentOn.some((other) => isCurrentPath(pathname, other));
   return (
     <Link
       href={href}

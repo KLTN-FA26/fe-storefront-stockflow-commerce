@@ -160,5 +160,25 @@ export function displayGroup(order: Pick<Order, "status" | "statusGroup">): Orde
   return order.statusGroup;
 }
 
+/** Only actions supported by the list status; signing readiness needs the contract detail. */
+export function orderNextActionHint(
+  order: Pick<Order, "status" | "statusGroup">,
+): string | undefined {
+  switch (displayGroup(order)) {
+    case "AWAITING_CONTRACT":
+      return "Xem hợp đồng";
+    case "AWAITING_PAYMENT":
+      return "Xem thanh toán";
+    case "CONTRACT_UPDATING":
+      return "Chờ cập nhật";
+    case "SHIPPING":
+      return "Theo dõi giao";
+    case "RETURN_REQUESTED":
+      return "Xem trả hàng";
+    default:
+      return undefined;
+  }
+}
+
 export { orderProgress } from "./order-progress";
 export type { ProgressStepId, ProgressState, ProgressStep } from "./order-progress";

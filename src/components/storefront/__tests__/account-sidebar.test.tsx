@@ -41,6 +41,11 @@ describe("AccountSidebar", () => {
       </QueryClientProvider>,
     );
     const strips = screen.getAllByRole("navigation", { name: "Tài khoản" });
+    expect(within(strips[1]!).getByText("Mua hàng")).toBeInTheDocument();
+    expect(within(strips[1]!).getByText("Giấy tờ & tiền")).toBeInTheDocument();
+    expect(within(strips[1]!).getByText("Khác")).toBeInTheDocument();
+    expect(within(strips[1]!).queryByRole("link", { name: "Hợp đồng" })).not.toBeInTheDocument();
+    expect(within(strips[1]!).queryByRole("link", { name: "Hoá đơn" })).not.toBeInTheDocument();
     // The phone strip comes first, the desktop rail after it.
     expect(within(strips[0]!).getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
       "href",
