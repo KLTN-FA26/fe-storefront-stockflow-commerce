@@ -10,7 +10,7 @@ import { ListPagination } from "@/components/storefront/list-pagination";
 import { OrderCard } from "@/components/storefront/order-card";
 import { formatDate } from "@/lib/format/date";
 
-import { ORDER_DISPLAY_META, displayGroup } from "../lifecycle";
+import { ORDER_DISPLAY_META, displayGroup, orderNextActionHint } from "../lifecycle";
 import { ORDER_PAGE_SIZE, useMyOrders } from "../queries";
 import { orderItemsSummary } from "../selectors";
 import { OrderStatusBadge } from "./order-status-badge";
@@ -53,11 +53,7 @@ export function OrdersScreen() {
 
   return (
     <>
-      <PageHeader
-        titleHidden
-        title="Đơn hàng của tôi"
-        subtitle="Theo dõi trạng thái và giao hàng."
-      />
+      <PageHeader titleHidden title="Đơn hàng của tôi" />
       <div className="space-y-4">
         <OrderViewTabs
           view={view}
@@ -126,7 +122,7 @@ export function OrdersScreen() {
                     currency={order.currency}
                     createdAt={formatDate(order.placedAt)}
                     preview={<p className="tabular-nums">{orderItemsSummary(order)}</p>}
-                    hint={ORDER_DISPLAY_META[displayGroup(order)].hint}
+                    hint={orderNextActionHint(order)}
                   />
                 </li>
               ))}

@@ -12,7 +12,6 @@ import { daysLeftText, formatDateTime } from "@/lib/format/date";
 
 import { Button } from "@/components/ui/button";
 
-import { quoteStatusHint, supplementStatusHint } from "../lifecycle";
 import { isSupplement } from "../supplement";
 
 import { QuoteDocumentButton } from "./quote-document-button";
@@ -84,11 +83,9 @@ export function QuoteDetailHeader({ quote, status }: { quote: Quote; status: Quo
           ) : quote.noProject ? (
             <p className="text-ink-secondary text-sm">{L.oldQuote}</p>
           ) : null}
-          <p className="text-ink-secondary text-sm">
-            {supplement
-              ? supplementStatusHint(status, orderNumber)
-              : quoteStatusHint(status, quote)}
-          </p>
+          {status === "CONVERTED" && !quote.convertedOrder && !supplement ? (
+            <p className="text-ink-secondary text-sm">Chờ hợp đồng</p>
+          ) : null}
           {quote.revising && quote.revisionCause === "SALES_WITHDRAWN" && quote.revisionNote ? (
             <p className="text-ink-secondary text-sm whitespace-pre-wrap">{quote.revisionNote}</p>
           ) : null}

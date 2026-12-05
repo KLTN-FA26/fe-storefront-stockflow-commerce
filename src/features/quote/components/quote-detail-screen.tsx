@@ -1,6 +1,8 @@
 "use client";
 
 import { notFound } from "next/navigation";
+import { STORE_ROUTES } from "@/constants";
+import { DocumentChain } from "@/components/storefront/document-chain";
 import { useState } from "react";
 
 import { FLOW_TEXT } from "@/constants/quote-quote-detail-screen-text";
@@ -74,6 +76,21 @@ export function QuoteDetailScreen({ quoteId: rawQuoteId }: { quoteId: string }) 
 
   return (
     <div className="space-y-5">
+      <DocumentChain
+        steps={[
+          { label: "Báo giá", detail: quote.quoteNumber, current: true },
+          {
+            label: "Đơn hàng",
+            detail: quote.convertedOrder?.orderNumber,
+            href: quote.convertedOrder
+              ? STORE_ROUTES.account.orders.detail(quote.convertedOrder.orderId)
+              : undefined,
+          },
+          { label: "Hợp đồng" },
+          { label: "Thanh toán" },
+          { label: "Hoá đơn" },
+        ]}
+      />
       <QuoteDetailHeader quote={quote} status={status} />
 
       <QuoteDetailNotices

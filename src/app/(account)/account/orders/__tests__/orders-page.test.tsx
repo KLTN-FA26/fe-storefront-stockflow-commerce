@@ -125,11 +125,7 @@ describe("OrdersScreen", () => {
         others.length > 0 ? `${name} và ${others.length} sản phẩm khác` : name,
       ),
     ).toBeInTheDocument();
-    expect(
-      within(card).getByText(
-        "Hệ thống tự xác nhận khoản chuyển vài giây sau khi tiền về, rồi đơn được xử lý tiếp.",
-      ),
-    ).toBeInTheDocument();
+    expect(within(card).getByText("Xem thanh toán")).toBeInTheDocument();
     expect(
       within(card).getByRole("link", { name: `Xem đơn ${pending.orderNumber}` }),
     ).toHaveAttribute("href", `/account/orders/${pending.orderId}`);
@@ -271,10 +267,18 @@ describe("OrderDetailScreen", () => {
     renderWithProviders(<OrderDetailScreen orderId={confirmed.orderId} />);
 
     expect(await screen.findByRole("heading", { name: "Chi tiết đơn hàng" })).toBeInTheDocument();
-    expect(screen.getByText(confirmed.orderNumber)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("navigation", { name: "Chứng từ liên quan" })).getByText(
+        confirmed.orderNumber,
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Đã xác nhận" })).toBeInTheDocument();
     // Contract → first installment → production → delivery → done (SF-UX-30).
-    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Sản xuất");
+    expect(
+      within(screen.getByRole("region", { name: "Đã xác nhận" })).getByRole("listitem", {
+        current: "step",
+      }),
+    ).toHaveTextContent("Sản xuất");
     const lines = screen.getByRole("region", { name: /Sản phẩm/ });
     expect(within(lines).getByText(confirmed.lines[0]!.sku)).toBeInTheDocument();
     expect(
@@ -287,7 +291,11 @@ describe("OrderDetailScreen", () => {
     async (status) => {
       const order = seeded(status);
       renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
-      expect(await screen.findByText(order.orderNumber)).toBeInTheDocument();
+      expect(
+        await within(
+          await screen.findByRole("navigation", { name: "Chứng từ liên quan" }),
+        ).findByText(order.orderNumber),
+      ).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Huỷ đơn hàng/ })).not.toBeInTheDocument();
       expect(screen.getByRole("link", { name: /Chat với Sale về đơn/ })).toBeInTheDocument();
     },

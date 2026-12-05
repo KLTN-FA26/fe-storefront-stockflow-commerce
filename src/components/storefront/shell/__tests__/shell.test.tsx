@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render as rtlRender, screen } from "@testing-library/react";
+import { render as rtlRender, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -60,6 +60,16 @@ describe("HeaderSearch on /search", () => {
 });
 
 describe("SiteHeader", () => {
+  it("keeps one account entry in the desktop main row", () => {
+    render(<SiteHeader account />);
+    const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Sản phẩm", "Dự án thiết kế", "Báo giá & đơn hàng"]);
+    expect(screen.queryByRole("navigation", { name: "Tiện ích" })).not.toBeInTheDocument();
+  });
   it("renders a link for every main and utility entry", () => {
     render(<SiteHeader />);
     for (const { label } of [...mainLinks, ...utilityLinks]) {

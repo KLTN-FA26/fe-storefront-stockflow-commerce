@@ -1,7 +1,13 @@
 import { APP_ROUTES, CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
 import { PRINT_SAMPLE_LABELS } from "@/constants/print-samples";
 
-export type NavLink = { href: string; label: string; highlight?: boolean };
+export type NavLink = {
+  href: string;
+  label: string;
+  highlight?: boolean;
+  /** Sections the link also stands for, so it reads current on their pages. */
+  alsoCurrentOn?: readonly string[];
+};
 export type FooterColumn = { title: string; links: NavLink[] };
 
 // The business sells cups and packaging printed to its wholesale customers' own designs, B2B only
@@ -26,14 +32,25 @@ const openAccountLink: NavLink = {
 };
 
 /** The header's main row: the products, then the customer's own work, design to quote. */
-export const mainLinks: NavLink[] = [productsLink, projectsLink, quotesLink];
+/** Products and design: the phone menu's first group, which lists quotes and orders under the account group instead. */
+export const browseLinks: NavLink[] = [productsLink, projectsLink];
+
+export const mainLinks: NavLink[] = [
+  ...browseLinks,
+  {
+    href: STORE_ROUTES.account.quotes.list,
+    label: "Báo giá & đơn hàng",
+    alsoCurrentOn: [STORE_ROUTES.account.orders.list],
+  },
+];
 
 /** The header's right-hand links on a wide screen; the chat has its own icon link with the badge. */
-export const utilityLinks: NavLink[] = [ordersLink, paymentsLink];
+export const utilityLinks: NavLink[] = [];
 
 /** The account group of the phone menu. */
 export const accountLinks: NavLink[] = [
   { href: STORE_ROUTES.account.home, label: "Tài khoản" },
+  quotesLink,
   printSamplesLink,
   ordersLink,
   paymentsLink,

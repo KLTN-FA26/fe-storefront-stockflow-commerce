@@ -3,7 +3,8 @@
 import { useState } from "react";
 
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useHasPermission } from "@/lib/auth/my-permissions";
+import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
+import { useMyOrderEInvoices } from "@/lib/einvoices";
 import { useMyOrderInstallments } from "@/lib/installments";
 
 import { useMyOrderContract, useReturnWindowDays } from "../contract-queries";
@@ -26,6 +27,10 @@ export function useOrderDetailScreen(rawOrderId: string) {
   // Shared with the payment and contract cards (same query keys): one request each.
   const installments = useMyOrderInstallments(orderId, isValidOrderId(orderId));
   const contract = useMyOrderContract(orderId);
+  const permissions = useMyPermissions();
+  const canReadInvoices = useHasPermission("einvoices:READ") && !permissions.isPending;
+  // Same key and permission gate as OrderInvoicesCard: shares its existing request.
+  const invoices = useMyOrderEInvoices(orderId, canReadInvoices);
   const cancel = useCancelMyOrder();
   const known = useKnownCancellationRequest(orderId);
   const mayCancel = useHasPermission("sales-orders:UPDATE");
@@ -55,6 +60,8 @@ export function useOrderDetailScreen(rawOrderId: string) {
     refetch,
     installments,
     contract,
+    invoices,
+    canReadInvoices,
     cancel,
     known,
     mayCancel,

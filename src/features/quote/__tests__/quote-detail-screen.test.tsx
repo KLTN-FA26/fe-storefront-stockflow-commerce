@@ -350,9 +350,16 @@ describe("QuoteDetailScreen — read only (TC-F03-03)", () => {
       "href",
       "/account/orders/0c0e0000-0000-4000-8000-000000000001",
     );
-    // One link to the order on the page, and the hint follows the order's own status.
-    expect(screen.getAllByRole("link", { name: /SO-20260910-900001/ })).toHaveLength(1);
-    expect(screen.getByText(/đang ở trạng thái “Chờ ký hợp đồng”/)).toBeInTheDocument();
+    // The primary CTA and the document chain both lead to the converted order.
+    const chain = within(screen.getByRole("navigation", { name: "Chứng từ liên quan" }));
+    expect(chain.getByRole("link", { name: /SO-20260910-900001/ })).toHaveAttribute(
+      "href",
+      "/account/orders/0c0e0000-0000-4000-8000-000000000001",
+    );
+    expect(chain.getAllByRole("listitem")).toHaveLength(5);
+    expect(chain.getByRole("listitem", { current: "step" })).toHaveTextContent(
+      beSentQuote.quoteNumber,
+    );
     expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
       "href",
       `/chat/new?kind=QUOTE&id=${quoteId}`,
@@ -603,9 +610,7 @@ describe("QuoteDetailScreen — a quote Sale is revising (PR #388)", () => {
   it("CONVERTED without an order yet says Sale is drawing up the contract", async () => {
     backend({ ...beSentQuote, status: "CONVERTED" });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    expect(
-      await screen.findByText(/Sale đang lập hợp đồng; bạn sẽ nhận hợp đồng để ký/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Chờ hợp đồng")).toBeInTheDocument();
   });
 });
 

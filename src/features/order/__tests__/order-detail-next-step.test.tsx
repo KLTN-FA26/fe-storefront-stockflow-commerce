@@ -296,6 +296,51 @@ describe("order status hero — the next step (SF-UX-29)", () => {
 });
 
 describe("order page details (SF-UX-31..35)", () => {
+  it("links the document chain from the source quote through existing contract and payments without extra requests", async () => {
+    const sourceQuoteId = "5a1e0000-0000-4000-8000-000000000009";
+    const get = backend({
+      order: { ...beOrder, sourceQuoteId, sourceQuoteNumber: "QT-9" },
+      contract: sentContract,
+      installments: beOrderInstallments(),
+    });
+    renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+    const chain = within(await screen.findByRole("navigation", { name: "Chứng từ liên quan" }));
+    expect(chain.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Báo giáQT-9",
+      expect.stringContaining("Đơn hàng"),
+      expect.stringContaining("Hợp đồng"),
+      expect.stringContaining("Thanh toán"),
+      "Hoá đơn—",
+    ]);
+    expect(chain.getByRole("link", { name: /QT-9/ })).toHaveAttribute(
+      "href",
+      `/account/quotes/${sourceQuoteId}`,
+    );
+    expect(await chain.findByRole("link", { name: /HD-20260907-000431-1/ })).toHaveAttribute(
+      "href",
+      "#hop-dong",
+    );
+    expect(await chain.findByRole("link", { name: /Đã trả/ })).toHaveAttribute(
+      "href",
+      "#order-payment-heading",
+    );
+    expect(get.mock.calls.filter(([url]) => url === `/orders/me/${orderId}/contract`)).toHaveLength(
+      1,
+    );
+    expect(
+      get.mock.calls.filter(([url]) => url === `/installments/me/orders/${orderId}`),
+    ).toHaveLength(1);
+    expect(get.mock.calls.some(([url]) => url.startsWith("/quotes/"))).toBe(false);
+  });
+
+  it("keeps an absent source quote unlinked", async () => {
+    backend({ order: beOrder });
+    renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+    const chain = within(await screen.findByRole("navigation", { name: "Chứng từ liên quan" }));
+    expect(chain.queryByRole("link", { name: /Báo giá/ })).not.toBeInTheDocument();
+    expect(chain.getAllByRole("listitem")[0]).toHaveTextContent("Báo giá—");
+  });
+
   it("shows the lines in cartons and pieces, the design, one total name with its VAT split", async () => {
     backend({
       order: {
@@ -340,7 +385,9 @@ describe("order page details (SF-UX-31..35)", () => {
     expect(dot).toHaveTextContent("·");
     expect(dot?.className.split(" ")).toEqual(expect.arrayContaining(["hidden", "sm:inline"]));
     // The order number keeps its copy button beside it.
-    const number = screen.getByText(beOrder.orderNumber);
+    const number = screen
+      .getAllByText(beOrder.orderNumber)
+      .find((element) => element.closest(".inline-flex"))!;
     expect(number.closest(".inline-flex")).not.toBeNull();
     expect(placed.contains(number)).toBe(false);
   });

@@ -13,7 +13,7 @@ import { useAuthStore } from "@/lib/auth/auth-store";
 import { LogoutButton } from "@/features/auth/components/logout-button";
 import { ChatUnreadBadge } from "@/features/chat/components/chat-entry";
 
-import { accountNavItems, type AccountNavItem } from "./account-nav-items";
+import { accountNavGroups, accountNavItems, type AccountNavItem } from "./account-nav-items";
 import { PrintSampleBadge } from "./print-sample-badge";
 
 function isActive(pathname: string, item: AccountNavItem) {
@@ -97,45 +97,49 @@ export function AccountSidebar() {
 
       {/* Desktop: a rail flush with the window's left edge, as in the back office: full height under the site header,
           sticky while the page scrolls. */}
-      <aside className="bg-bg-surface border-border-default hidden border-r px-3 pt-6 pb-3 lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))] lg:flex-col lg:overflow-y-auto">
-        <p className="text-ink-tertiary px-3 pb-2 text-xs font-medium">Tài khoản của tôi</p>
-        <nav aria-label="Tài khoản">
-          <ul className="space-y-0.5">
-            {accountNavItems.map((item) => {
-              const active = isActive(pathname, item);
-              const Icon = item.icon;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "focus-visible:ring-accent relative flex min-h-11 items-center gap-3 rounded-[var(--r-md)] px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                      active
-                        ? "bg-bg-muted text-ink-primary font-semibold"
-                        : "text-ink-secondary hover:bg-bg-subtle hover:text-ink-primary",
-                    )}
-                  >
-                    {active ? (
-                      <span
-                        className="bg-accent absolute inset-y-2.5 left-0 w-0.5 rounded-full"
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                    <Icon
-                      className={cn(
-                        "size-4 shrink-0",
-                        active ? "text-accent" : "text-ink-tertiary",
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {item.badge ? <PrintSampleBadge placement="inline" /> : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+      <aside className="bg-bg-surface border-border-default hidden border-r px-[calc(var(--account-rail-padding)/2)] pt-6 pb-3 lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))] lg:flex-col lg:overflow-y-auto">
+        <nav aria-label="Tài khoản" className="space-y-4">
+          {accountNavGroups.map((group) => (
+            <div key={group.title}>
+              <p className="text-ink-tertiary px-3 pb-2 text-xs font-medium">{group.title}</p>
+              <ul className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isActive(pathname, item);
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "focus-visible:ring-accent relative flex min-h-11 items-center gap-3 rounded-[var(--r-md)] px-[calc(var(--account-rail-padding)/2)] text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                          active
+                            ? "bg-bg-muted text-ink-primary font-semibold"
+                            : "text-ink-secondary hover:bg-bg-subtle hover:text-ink-primary",
+                        )}
+                      >
+                        {active ? (
+                          <span
+                            className="bg-accent absolute inset-y-2.5 left-0 w-0.5 rounded-full"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        <Icon
+                          className={cn(
+                            "size-4 shrink-0",
+                            active ? "text-accent" : "text-ink-tertiary",
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {item.badge ? <PrintSampleBadge placement="inline" /> : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
         <div className="mt-auto space-y-3 pt-3">
           <Link
