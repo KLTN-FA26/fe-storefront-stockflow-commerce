@@ -45,7 +45,7 @@ describe("OrderPaymentCard", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText("Đợt 1 · Đặt cọc")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText("Đã thanh toán")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("Đã thanh toán", { selector: "span" })).toBeInTheDocument();
     // Overdue is a flag: the DUE installment past its day reads "Quá hạn".
     expect(within(rows[1]!).getByText("Quá hạn")).toBeInTheDocument();
     expect(screen.getByText("Còn phải thanh toán").nextElementSibling).toHaveTextContent(
@@ -76,7 +76,7 @@ describe("OrderPaymentCard", () => {
 
     await user.click(toggles[0]!);
     expect(screen.queryByText("HD-20261108-000007-1 DOT2")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Xem thông tin chuyển khoản" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /^Xem thông tin chuyển khoản/ })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
@@ -92,7 +92,7 @@ describe("OrderPaymentCard", () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: { ...plan, installments: notDue } });
     renderWithProviders(<OrderPaymentCard order={orderWith()} />);
     expect(
-      await screen.findByRole("button", { name: "Xem thông tin chuyển khoản" }),
+      await screen.findByRole("button", { name: /^Xem thông tin chuyển khoản/ }),
     ).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -175,7 +175,7 @@ describe("OrderPaymentCard on a cancelled order (audit item 26)", () => {
     renderWithProviders(<OrderPaymentCard order={orderWith()} />);
 
     expect(await screen.findByText("Tổng có VAT")).toBeInTheDocument();
-    expect(screen.getByText("Đã thanh toán", { selector: "dt" })).toBeInTheDocument();
+    expect(screen.getAllByText("Đã thanh toán", { selector: "dt" })[0]).toBeInTheDocument();
     expect(screen.getByText("Còn phải thanh toán")).toBeInTheDocument();
   });
 });

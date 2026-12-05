@@ -16,7 +16,7 @@ import {
 
 import { nextPayable, paymentSummary } from "../selectors";
 import type { Order } from "../types";
-import { OrderInstallmentRow } from "./order-installment-row";
+import { MyInstallmentRow } from "@/features/customer/installments/components/my-installment-row";
 
 const CARD =
   "rounded-[var(--r-lg)] border border-border-default bg-bg-surface p-[var(--card-pad)] shadow-[var(--card-shadow)]";
@@ -87,6 +87,7 @@ export function OrderPaymentCard({
   order,
   opened,
   onOpenedChange,
+  invoiceHref,
 }: {
   order: Order;
   /**
@@ -95,6 +96,7 @@ export function OrderPaymentCard({
    */
   opened?: ReadonlySet<string> | null;
   onOpenedChange?: (opened: ReadonlySet<string>) => void;
+  invoiceHref?: string | undefined;
 }) {
   const [own, setOwn] = useState<ReadonlySet<string> | null>(null);
   const query = useMyOrderInstallments(order.orderId);
@@ -141,9 +143,11 @@ export function OrderPaymentCard({
           <Summary order={order} plan={query.data} />
           <ul className="space-y-2" aria-label="Các đợt thanh toán">
             {query.data.installments.map((installment) => (
-              <OrderInstallmentRow
+              <MyInstallmentRow
                 key={installment.installmentId}
                 installment={installment}
+                withTransfer
+                invoiceHref={invoiceHref}
                 open={open.has(installment.installmentId)}
                 onOpenChange={(next) => {
                   const updated = new Set(open);

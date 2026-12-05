@@ -53,7 +53,7 @@ export function createDefaultMockContractBook(now = new Date()): MockContractBoo
       ? [
           mockRevisingContract(
             {
-              id: "c0a70000-0000-4000-8000-000000000002",
+              id: "c0a70000-0000-4000-8000-000000000003",
               contractNumber: mockContractNumber(amendedOrder),
               orderId: amendedOrder.orderId,
               orderNumber: amendedOrder.orderNumber,
@@ -122,6 +122,38 @@ export function registerContractMockRoutes(): void {
   const ok = (data: unknown) => ({ status: 200, data: { success: true, data }, headers: {} });
   const paramsOf = (config: AxiosRequestConfig) =>
     (config as AxiosRequestConfig & { _mockParams?: Record<string, string> })._mockParams ?? {};
+  registerMockRoute("GET", "/orders/me/contracts", (config) => {
+    const params = config.params ?? {};
+    const page = Math.max(0, Number(params.page) || 0);
+    const size = Math.min(200, Math.max(1, Number(params.size) || 20));
+    const search = String(params.search ?? "").toLocaleLowerCase("vi");
+    const rows = contracts()
+      .list()
+      .filter(
+        (row) =>
+          (!params.status || row.status === params.status) &&
+          `${row.contractNumber} ${row.orderNumber}`.toLocaleLowerCase("vi").includes(search),
+      )
+      .map((row) => ({
+        id: row.id,
+        contractNumber: row.contractNumber,
+        status: row.status,
+        orderId: row.orderId,
+        orderNumber: row.orderNumber,
+        sentAt: row.sentAt,
+        signedAt: row.signedAt,
+        totalValue: row.totals.totalAmount,
+      }));
+    return ok({
+      items: rows.slice(page * size, (page + 1) * size),
+      page,
+      size,
+      totalElements: rows.length,
+      totalPages: Math.ceil(rows.length / size),
+      hasNext: (page + 1) * size < rows.length,
+      hasPrevious: page > 0,
+    });
+  });
   registerMockRoute("POST", "/orders/me/:orderId/contract/sign/otp", (config) =>
     respond(contracts().otp(orderIdOf(config))),
   );

@@ -165,7 +165,7 @@ describe("order status hero — the next step (SF-UX-29)", () => {
       },
     });
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
-    const hero = await screen.findByRole("region", { name: "Chờ ký hợp đồng" });
+    const hero = await screen.findByRole("region", { name: "Việc tiếp theo" });
     expect(await within(hero).findByRole("link", { name: "Xem báo giá bổ sung" })).toHaveAttribute(
       "href",
       `/account/quotes/${quoteId}`,
@@ -178,12 +178,14 @@ describe("order status hero — the next step (SF-UX-29)", () => {
       order: { ...beOrder, status: "PENDING_CONTRACT", statusGroup: "AWAITING_CONTRACT" },
       contract: sentContract,
     });
-    renderWithProviders(<OrderDetailScreen orderId={orderId} />);
+    const onUrlUpdate = vi.fn();
+    renderWithProviders(<OrderDetailScreen orderId={orderId} />, { onUrlUpdate });
 
-    const hero = await screen.findByRole("region", { name: "Chờ ký hợp đồng" });
-    expect(await within(hero).findByRole("link", { name: "Xem hợp đồng cần ký" })).toHaveAttribute(
-      "href",
-      "#hop-dong",
+    const hero = await screen.findByRole("region", { name: "Việc tiếp theo" });
+    await userEvent.setup().click(await within(hero).findByRole("button", { name: "Ký hợp đồng" }));
+    expect(screen.getByRole("tab", { name: "Hợp đồng" })).toHaveAttribute("aria-selected", "true");
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ queryString: "?tab=contract" }),
     );
     expect(within(hero).queryByRole("button", { name: /^Tải hợp đồng/ })).not.toBeInTheDocument();
     // The contract card's step 1 is the one way to download it.
@@ -191,7 +193,6 @@ describe("order status hero — the next step (SF-UX-29)", () => {
       await screen.findByRole("button", { name: "Tải hợp đồng HD-20260907-000431-1" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Tải hợp đồng/ })).toHaveLength(1);
-    expect(within(hero).getByRole("listitem", { current: "step" })).toHaveTextContent("Hợp đồng");
   });
 
   it("pays the installment due now from the hero: its amount and day, and opens its transfer", async () => {
@@ -215,26 +216,26 @@ describe("order status hero — the next step (SF-UX-29)", () => {
 
     const hero = await screen.findByRole("region", { name: "Chờ thanh toán" });
     expect(hero).toHaveTextContent("Hệ thống tự xác nhận khoản chuyển vài giây sau khi tiền về");
-    const pay = await within(hero).findByRole("button", {
-      name: /^Thanh toán đợt 1: 152\.100\s₫ trước 26\/11$/,
-    });
-    // The first payable installment is open already; on a phone its card follows the hero.
+    const banner = await screen.findByRole("region", { name: "Việc tiếp theo" });
+    expect(banner).toHaveTextContent(/Thanh toán đợt 1: 152\.100\s₫ trước 26\/11/);
+    const pay = within(banner).getByRole("button", { name: "Chuyển khoản" });
+    await user.click(pay);
     expect(await screen.findByText("HD-20261108-000007-1 DOT1")).toBeInTheDocument();
     const payment = screen.getByRole("region", { name: "Thanh toán" });
     expect(hero.compareDocumentPosition(payment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      payment.compareDocumentPosition(screen.getByRole("region", { name: /Sản phẩm/ })) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Thanh toán" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     // Closed by hand, the hero's button opens it again.
-    await user.click(screen.getByRole("button", { name: "Ẩn thông tin chuyển khoản" }));
+    await user.click(screen.getByRole("button", { name: /^Ẩn thông tin chuyển khoản/ }));
     expect(screen.queryByText("HD-20261108-000007-1 DOT1")).not.toBeInTheDocument();
     await user.click(pay);
     expect(await screen.findByText("HD-20261108-000007-1 DOT1")).toBeInTheDocument();
     // Brought to the installment itself, for keyboard and screen-reader users too.
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByText("Đợt 1 · Đặt cọc").closest("li")),
+      expect(document.activeElement?.id).toBe(`installment-${plan.installments[0]!.installmentId}`),
     );
   });
 
@@ -259,14 +260,11 @@ describe("order status hero — the next step (SF-UX-29)", () => {
     });
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
 
-    const hero = await screen.findByRole("region", { name: "Chờ thanh toán" });
-    expect(
-      await within(hero).findByRole("button", {
-        name: /^Thanh toán phí huỷ đơn: 500\.000\s₫ trước 26\/11$/,
-      }),
-    ).toBeInTheDocument();
+    const hero = await screen.findByRole("region", { name: "Việc tiếp theo" });
+    expect(hero).toHaveTextContent(/Thanh toán phí huỷ đơn: 500\.000\s₫ trước 26\/11/);
+    await userEvent.setup().click(within(hero).getByRole("button", { name: "Chuyển khoản" }));
     const payment = screen.getByRole("region", { name: "Thanh toán" });
-    expect(await within(payment).findByText("Phí huỷ đơn")).toBeInTheDocument();
+    expect(await within(payment).findByText(/Phí huỷ đơn/)).toBeInTheDocument();
     expect(within(payment).queryByText(/Đợt 21/)).not.toBeInTheDocument();
   });
 
@@ -310,7 +308,7 @@ describe("order page details (SF-UX-31..35)", () => {
       expect.stringContaining("Đơn hàng"),
       expect.stringContaining("Hợp đồng"),
       expect.stringContaining("Thanh toán"),
-      "Hoá đơn—",
+      "Hoá đơnChưa có",
     ]);
     expect(chain.getByRole("link", { name: /QT-9/ })).toHaveAttribute(
       "href",
@@ -318,11 +316,11 @@ describe("order page details (SF-UX-31..35)", () => {
     );
     expect(await chain.findByRole("link", { name: /HD-20260907-000431-1/ })).toHaveAttribute(
       "href",
-      "#hop-dong",
+      "?tab=contract",
     );
     expect(await chain.findByRole("link", { name: /Đã trả/ })).toHaveAttribute(
       "href",
-      "#order-payment-heading",
+      "?tab=payments",
     );
     expect(get.mock.calls.filter(([url]) => url === `/orders/me/${orderId}/contract`)).toHaveLength(
       1,
@@ -333,12 +331,13 @@ describe("order page details (SF-UX-31..35)", () => {
     expect(get.mock.calls.some(([url]) => url.startsWith("/quotes/"))).toBe(false);
   });
 
-  it("keeps an absent source quote unlinked", async () => {
+  it("starts the chain at the order when it has no source quote", async () => {
     backend({ order: beOrder });
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
     const chain = within(await screen.findByRole("navigation", { name: "Chứng từ liên quan" }));
     expect(chain.queryByRole("link", { name: /Báo giá/ })).not.toBeInTheDocument();
-    expect(chain.getAllByRole("listitem")[0]).toHaveTextContent("Báo giá—");
+    expect(chain.queryByText("Báo giá")).not.toBeInTheDocument();
+    expect(chain.getAllByRole("listitem")[0]).toHaveTextContent(/^Đơn hàng/);
   });
 
   it("shows the lines in cartons and pieces, the design, one total name with its VAT split", async () => {
@@ -448,7 +447,9 @@ describe("final round order next step", () => {
       renderWithProviders(<OrderDetailScreen orderId={orderId} />);
       const text =
         flag === "mergeAskPending" ? "Đang chờ yêu cầu gộp vào QT-1" : "Đơn đang được điều chỉnh";
-      expect(await screen.findAllByText(text)).toHaveLength(2);
+      expect(await screen.findAllByText(text)).toHaveLength(1);
+      await userEvent.setup().click(screen.getByRole("tab", { name: "Hợp đồng" }));
+      expect(await screen.findByText(text)).toBeInTheDocument();
       expect(screen.queryByText("Xem hợp đồng cần ký")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
     },

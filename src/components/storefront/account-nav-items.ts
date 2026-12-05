@@ -54,6 +54,18 @@ export const accountNavItems: readonly AccountNavItem[] = [
     icon: Package,
   },
   {
+    href: STORE_ROUTES.account.contracts,
+    label: "Hợp đồng",
+    description: "Hợp đồng",
+    icon: FileText,
+  },
+  {
+    href: STORE_ROUTES.account.invoices,
+    label: "Hoá đơn",
+    description: "Hoá đơn điện tử",
+    icon: FileText,
+  },
+  {
     href: STORE_ROUTES.account.payments,
     label: "Thanh toán",
     description: "Các đợt thanh toán theo hợp đồng",
@@ -79,7 +91,6 @@ export const accountNavItems: readonly AccountNavItem[] = [
   },
 ];
 
-// TODO: Add contracts and invoices here when their account pages exist.
 export const accountNavGroups = [
   {
     title: "Mua hàng",
@@ -91,7 +102,12 @@ export const accountNavGroups = [
   },
   {
     title: "Giấy tờ & tiền",
-    items: accountNavItems.filter((item) => item.href === STORE_ROUTES.account.payments),
+    items: accountNavItems.filter(
+      (item) =>
+        item.href === STORE_ROUTES.account.payments ||
+        item.href === STORE_ROUTES.account.contracts ||
+        item.href === STORE_ROUTES.account.invoices,
+    ),
   },
   {
     title: "Khác",
@@ -99,7 +115,9 @@ export const accountNavGroups = [
       (item) =>
         item.href !== STORE_ROUTES.account.quotes.list &&
         item.href !== STORE_ROUTES.account.orders.list &&
-        item.href !== STORE_ROUTES.account.payments,
+        item.href !== STORE_ROUTES.account.payments &&
+        item.href !== STORE_ROUTES.account.contracts &&
+        item.href !== STORE_ROUTES.account.invoices,
     ),
   },
 ] as const;

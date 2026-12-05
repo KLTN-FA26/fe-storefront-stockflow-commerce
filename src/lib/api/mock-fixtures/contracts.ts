@@ -634,6 +634,12 @@ export function createMockContractBook(
       contracts[index] = mockRevisingContract(contract, amendment);
     },
 
+    list(): MockContract[] {
+      return contracts
+        .filter((contract) => own(contract.orderId) && contract.status !== "DRAFT")
+        .map(customerCopy);
+    },
+
     get(orderId: string): MockResult {
       const contract = own(orderId) ? sent(orderId) : undefined;
       return contract ? ok(customerCopy(contract)) : refusal(orderId);

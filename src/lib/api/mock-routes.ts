@@ -210,6 +210,7 @@ export function registerAllMockRoutes(): void {
     defaultShippingAddressId: () =>
       shippingAddresses().find((address) => address.defaultAddress)?.addressId,
   };
+  registerContractMockRoutes();
   registerOrderMockRoutes(
     deps,
     createMockOrderBook(MOCK_CUSTOMER_ID, seedMockOrders(MOCK_CUSTOMER_ID), deps),
@@ -221,7 +222,6 @@ export function registerAllMockRoutes(): void {
   // WF-02 (kltn-docs 14, 16): the customer's quotes, the contract of an order, and the chat with
   // its document cards. The chat listens to the other two (mock-fixtures/wf02.ts).
   registerQuoteMockRoutes();
-  registerContractMockRoutes();
   registerChatMockRoutes();
   // The print samples the customer approves per SKU (D137): /my-designs/print-samples.
   registerPrintSampleMockRoutes();

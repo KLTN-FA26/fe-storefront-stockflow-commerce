@@ -110,6 +110,12 @@ export const CONTRACT_STATUS: Readonly<Record<ContractStatusKey, StatusMeta>> = 
   UNKNOWN: { label: "Đang cập nhật", tone: "neutral" },
 };
 
+/** Compact contract index labels; the document itself keeps its existing wording. */
+export const CONTRACT_INDEX_STATUS: Readonly<Record<ContractStatusKey, StatusMeta>> = {
+  ...CONTRACT_STATUS,
+  SENT: { ...CONTRACT_STATUS.SENT, label: "Chờ ký" },
+};
+
 // ── Order, by the status group the BE reports to a customer (CustomerOrders.StatusGroup) plus
 // COMPLETED and CLOSED-after-completion, which the BE folds into DELIVERED. ──
 

@@ -78,7 +78,12 @@ export function QuoteDetailScreen({ quoteId: rawQuoteId }: { quoteId: string }) 
     <div className="space-y-5">
       <DocumentChain
         steps={[
-          { label: "Báo giá", detail: quote.quoteNumber, current: true },
+          {
+            label: "Báo giá",
+            detail: quote.quoteNumber,
+            current: true,
+            state: quote.convertedOrder ? "done" : "active",
+          },
           {
             label: "Đơn hàng",
             detail: quote.convertedOrder?.orderNumber,
@@ -86,9 +91,30 @@ export function QuoteDetailScreen({ quoteId: rawQuoteId }: { quoteId: string }) 
               ? STORE_ROUTES.account.orders.detail(quote.convertedOrder.orderId)
               : undefined,
           },
-          { label: "Hợp đồng" },
-          { label: "Thanh toán" },
-          { label: "Hoá đơn" },
+          {
+            label: "Hợp đồng",
+            detail: quote.convertedOrder ? "Xem ở đơn" : undefined,
+            state: "todo",
+            href: quote.convertedOrder
+              ? `${STORE_ROUTES.account.orders.detail(quote.convertedOrder.orderId)}?tab=contract`
+              : STORE_ROUTES.account.contracts,
+          },
+          {
+            label: "Thanh toán",
+            detail: quote.convertedOrder ? "Xem ở đơn" : undefined,
+            state: "todo",
+            href: quote.convertedOrder
+              ? `${STORE_ROUTES.account.orders.detail(quote.convertedOrder.orderId)}?tab=payments`
+              : undefined,
+          },
+          {
+            label: "Hoá đơn",
+            detail: quote.convertedOrder ? "Xem ở đơn" : undefined,
+            state: "todo",
+            href: quote.convertedOrder
+              ? `${STORE_ROUTES.account.orders.detail(quote.convertedOrder.orderId)}?tab=invoices`
+              : STORE_ROUTES.account.invoices,
+          },
         ]}
       />
       <QuoteDetailHeader quote={quote} status={status} />

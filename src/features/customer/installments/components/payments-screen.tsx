@@ -1,7 +1,7 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
-import { useQueryState } from "nuqs";
+import { parseAsString, useQueryState } from "nuqs";
 
 import { Alert, PageHeader, Skeleton } from "@/components/shared";
 import { FilterPill } from "@/components/storefront/filter-pill";
@@ -11,7 +11,9 @@ import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
-import { useMyInstallments, type Installment } from "@/lib/installments";
+import { useMyInstallment, useMyInstallments, type Installment } from "@/lib/installments";
+import { beId } from "@/lib/validation/primitives";
+import { useMyEInvoices } from "@/lib/einvoices/queries";
 import { MoneyFigures } from "@/components/storefront/money-figures";
 
 import {
@@ -25,17 +27,17 @@ import {
 import { useLivePayments } from "../live";
 import { DebtReconciliationCard } from "./debt-reconciliation-card";
 import { INSTALLMENTS_PERMISSION } from "./my-installments";
-import { MyInstallmentRow } from "./my-installment-row";
+import { InstallmentGroups } from "./installment-groups";
 
 /** The BE pages at most 200: one read covers a customer's installments, sorted and filtered here. */
 const PAGE_SIZE = 200;
 
 const EMPTY: Record<PaymentFilter, string> = {
-  "can-tra": "Không có đợt nào cần thanh toán lúc này.",
-  "qua-han": "Không có đợt nào quá hạn.",
-  "chua-den-han": "Không có đợt nào chưa đến hạn.",
-  "da-tra": "Chưa có đợt nào đã thanh toán.",
-  "tat-ca": "Bạn chưa có đợt thanh toán nào. Lịch thanh toán xuất hiện khi hợp đồng được ký.",
+  "can-tra": "Không có đợt",
+  "qua-han": "Không có đợt",
+  "chua-den-han": "Không có đợt",
+  "da-tra": "Không có đợt",
+  "tat-ca": "Không có đợt",
 };
 
 const dots = (count: number) => (count > 0 ? `${formatNumber(count)} đợt` : "Không có đợt nào");
@@ -51,7 +53,7 @@ function PaymentsSummary({ installments }: { installments: readonly Installment[
         {
           label: "Cần thanh toán ngay",
           value: formatMoney(totals.dueNow.amount, currency),
-          note: `${dots(totals.dueNow.count)}, gồm cả đợt thanh toán khi ký hợp đồng`,
+          note: dots(totals.dueNow.count),
         },
         {
           label: "Quá hạn",
@@ -75,24 +77,39 @@ export function PaymentsScreen() {
   const permissions = useMyPermissions();
   const allowed = useHasPermission(INSTALLMENTS_PERMISSION) && !permissions.isPending;
   const [filter, setFilter] = useQueryState("loc", paymentFilterParser);
+  const [targetId] = useQueryState("installment", parseAsString);
   const query = useMyInstallments({ page: 0, size: PAGE_SIZE }, signedIn === true && allowed);
-  const all = query.data?.items ?? [];
-  const rows = paymentRows(all, filter);
+  const target = useMyInstallment(
+    targetId ?? "",
+    allowed &&
+      !!query.data &&
+      beId().safeParse(targetId).success &&
+      !query.data.items.some((row) => row.installmentId === targetId),
+  );
+  const invoicesAllowed = useHasPermission("einvoices:READ") && !permissions.isPending;
+  const invoices = useMyEInvoices(0, signedIn === true && invoicesAllowed);
+  const loaded = query.data?.items ?? [];
+  const all =
+    target.data && !loaded.some((row) => row.installmentId === target.data.installmentId)
+      ? [...loaded, target.data]
+      : loaded;
+  const filtered = paymentRows(all, filter);
+  const linked = all.find((row) => row.installmentId === targetId);
+  const rows =
+    linked && !filtered.some((row) => row.installmentId === targetId)
+      ? paymentRows([...filtered, linked], "tat-ca")
+      : filtered;
   const count = (option: PaymentFilter) => paymentRows(all, option).length;
   // A transfer is recorded by the bank feed in seconds: while money is due the page asks again.
   useLivePayments(query.data?.items);
 
   return (
     <>
-      <PageHeader
-        titleHidden
-        title="Thanh toán"
-        subtitle="Các đợt thanh toán theo hợp đồng: đợt quá hạn và đến hạn ở trên cùng."
-      />
+      <PageHeader titleHidden title="Thanh toán" subtitle="Theo hợp đồng" />
       <div className="space-y-4">
         {!permissions.isPending && !allowed ? (
           <Alert tone="info" title="Tài khoản chưa xem được lịch thanh toán.">
-            Hãy chat với Sale nếu bạn cần biết các đợt thanh toán của mình.
+            Chat với Sale
           </Alert>
         ) : (
           <>
@@ -135,21 +152,16 @@ export function PaymentsScreen() {
             ) : rows.length === 0 ? (
               <p className="text-ink-secondary text-sm">{EMPTY[filter]}</p>
             ) : (
-              <ul className="space-y-3" aria-label="Các đợt thanh toán">
-                {rows.map((installment) => (
-                  <MyInstallmentRow
-                    key={installment.installmentId}
-                    installment={installment}
-                    withTransfer
-                  />
-                ))}
-              </ul>
+              <InstallmentGroups
+                rows={rows}
+                targetId={targetId}
+                invoiceOrders={new Set(invoices.data?.items.map((invoice) => invoice.orderId))}
+              />
             )}
+            {target.isError ? <p role="alert">Không tìm thấy đợt</p> : null}
             {query.data && query.data.totalElements > all.length ? (
               <p className="text-ink-secondary text-xs">
-                Đang hiển thị {formatNumber(all.length)} trên{" "}
-                {formatNumber(query.data.totalElements)} đợt. Hãy chat với Sale nếu bạn không thấy
-                một đợt cần tìm.
+                {formatNumber(all.length)}/{formatNumber(query.data.totalElements)} đợt
               </p>
             ) : null}
             {allowed ? <DebtReconciliationCard /> : null}

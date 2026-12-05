@@ -18,6 +18,16 @@ export const einvoiceKeys = {
   errorNotices: (invoiceId: string) => [...einvoiceKeys.all, "error-notices", invoiceId] as const,
 };
 
+export function useMyEInvoices(page = 0, enabled = true) {
+  return useQuery({
+    queryKey: [...einvoiceKeys.all, "list", page],
+    queryFn: ({ signal }) => listMyEInvoices({ page, size: MY_EINVOICES_SCAN_SIZE }, signal),
+    enabled,
+    retry: retryTransient,
+    ...QUERY_TIMES.list,
+  });
+}
+
 /**
  * Hoá đơn đã phát hành của một đơn của khách — BE lọc theo `orderId` — cũ nhất trước (lần giao đầu
  * trước; BE trả mới nhất trước).
