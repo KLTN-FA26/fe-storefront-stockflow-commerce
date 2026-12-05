@@ -11,14 +11,14 @@ import type { ThreadContextProps } from "./thread-context-panel";
 const NARROW = "(max-width: 1023px)";
 
 /**
- * The thread's header bar: one compact block (title, status, Sale in charge, response expectation). From `lg` up the
+ * The thread's header bar: one row (title, status, Sale in charge, short hints). From `lg` up the
  * documents and actions are the right column's; below it the actions stay in sight here and the documents fold into
  * one row. Mounted only when narrow, so the actions are never in the page twice.
  */
 export function ThreadTop(props: ThreadContextProps) {
   const narrow = useMediaQuery(NARROW);
   return (
-    <div className="bg-bg-surface border-border-default border-b px-4 py-3 sm:px-6">
+    <div className="bg-bg-surface border-border-default border-b px-4 py-2 sm:px-6">
       <ThreadHeader conversation={props.conversation} />
       {narrow ? (
         <div className="space-y-1 pt-2 lg:hidden">

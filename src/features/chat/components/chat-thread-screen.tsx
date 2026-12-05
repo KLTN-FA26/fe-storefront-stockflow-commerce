@@ -96,7 +96,7 @@ export function ChatThreadScreen({
     tag: filterTagOf(deal),
     onRemoveTag: deal.detach,
     send: sendTagOf(deal),
-    onSent: () => deal.setReplyTo(null),
+    onSent: deal.sent,
     onRefused: deal.dropTag,
   };
   const dealsView = deal.showFilters ? deal.deals.data : undefined;

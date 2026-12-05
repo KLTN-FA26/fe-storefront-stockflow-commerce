@@ -217,6 +217,64 @@ describe("a deal filter", () => {
     await waitFor(() => expect(sentBody()).toMatchObject({ text: "Nắp 90mm", deal: LIDS }));
   });
 
+  it("brings the Gắn chip back after a send: its × was for that message only", async () => {
+    serve();
+    renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />, {
+      searchParams: `?deal=${LIDS}`,
+    });
+    await screen.findByText("Báo giá nắp đang lập");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Bỏ gắn" }));
+    await type("Chung");
+    await waitFor(() => expect(sentBody()).toMatchObject({ text: "Chung" }));
+    expect(await screen.findByText("Gắn:")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bỏ gắn" })).toBeEnabled();
+  });
+
+  it("asks for no deal's messages before the deals are known, and drops an unknown key", async () => {
+    const get = serve();
+    let release: () => void = () => undefined;
+    const ready = new Promise<void>((resolve) => (release = resolve));
+    const base = get.getMockImplementation();
+    get.mockImplementation(async (url: string, config?: AxiosRequestConfig) => {
+      if (url.endsWith("/deals")) await ready;
+      return base!(url, config);
+    });
+    renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />, {
+      searchParams: "?deal=gone",
+    });
+    await screen.findByText("Chào anh chị");
+    const dealCalls = () =>
+      get.mock.calls.filter(
+        ([url, config]) =>
+          String(url).endsWith("/messages") &&
+          (config?.params as { deal?: string } | undefined)?.deal !== undefined,
+      );
+    expect(dealCalls()).toHaveLength(0);
+    release();
+    const row = await filterRow();
+    expect(within(row).getByRole("button", { name: /Tất cả/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(dealCalls()).toHaveLength(0);
+  });
+
+  it("marks read only in Tất cả: a filtered view's newest message is not the thread's", async () => {
+    serve();
+    const readCalls = () => posts().filter(([url]) => String(url).endsWith("/read"));
+    const view = renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />, {
+      searchParams: `?deal=${LIDS}`,
+    });
+    await screen.findByText("Báo giá nắp đang lập");
+    expect(readCalls()).toHaveLength(0);
+    view.unmount();
+    renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
+    await screen.findByText("Chào anh chị");
+    await waitFor(() => expect(readCalls()).toHaveLength(1));
+    expect(readCalls()[0]?.[1]).toEqual({ seq: 4 });
+  });
+
   it("× on the Gắn chip sends the message with no deal", async () => {
     serve();
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />, {
@@ -288,7 +346,7 @@ describe("a send refused for its tag is never lost (CHAT_DEAL_NOT_FOUND)", () =>
 });
 
 describe("Trả lời", () => {
-  it("sends the quoted message's id and no deal: the reply takes the quoted message's deal", async () => {
+  it("under a filter sends the quoted id and the filter's deal, for a quoted message with no deal", async () => {
     serve();
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />, {
       searchParams: `?deal=${LIDS}`,
@@ -300,7 +358,20 @@ describe("Trả lời", () => {
     // The reply chip replaces the Gắn chip.
     expect(screen.queryByText("Gắn:")).not.toBeInTheDocument();
     await type("Đồng ý");
-    await waitFor(() => expect(sentBody()).toMatchObject({ text: "Đồng ý", replyToId: "l-1" }));
+    await waitFor(() =>
+      expect(sentBody()).toMatchObject({ text: "Đồng ý", replyToId: "l-1", deal: LIDS }),
+    );
+  });
+
+  it("in Tất cả sends only the quoted id: the reply takes the quoted message's deal", async () => {
+    serve();
+    renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
+    await screen.findByText("Chào anh chị");
+    const user = userEvent.setup();
+    const quoted = document.getElementById(messageElementId("u-1")) as HTMLElement;
+    await user.click(within(quoted).getByRole("button", { name: "Trả lời" }));
+    await type("Vâng");
+    await waitFor(() => expect(sentBody()).toMatchObject({ text: "Vâng", replyToId: "u-1" }));
     expect(sentBody()).not.toHaveProperty("deal");
   });
 

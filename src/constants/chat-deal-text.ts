@@ -9,6 +9,8 @@ export const CHAT_DEAL_TEXT = {
   deal: "Giao dịch",
   /** The menu that holds the deals from four on: "Giao dịch 5". */
   dealsMenu: (count: number) => `Giao dịch ${count}`,
+  /** The menu that holds the deal chips the row has no room for: "+2". */
+  moreDeals: (count: number) => `+${count}`,
   reply: "Trả lời",
   replyTo: (who: string) => `Trả lời ${who}`,
   tagged: "Gắn:",

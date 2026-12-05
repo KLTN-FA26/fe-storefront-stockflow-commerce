@@ -45,7 +45,8 @@ export function useChatThreadState(conversationId: string) {
   const [continued, setContinued] = useQueryState("continued", continuedParser);
   useFollowMerge(conversationId, detail.data ? (detail.data.mergedIntoId ?? null) : undefined);
   const marked = useRef(0);
-  const newest = timeline.at(-1)?.seq ?? 0;
+  // Under a deal filter the newest message on screen is not the thread's newest: read is marked in "Tất cả" only.
+  const newest = deal.filter ? 0 : (whole.at(-1)?.seq ?? 0);
 
   // C8 once the newest message on screen is read; the marker never moves back.
   useEffect(() => {

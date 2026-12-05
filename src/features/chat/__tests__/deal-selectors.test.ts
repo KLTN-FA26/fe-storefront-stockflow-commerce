@@ -9,6 +9,7 @@ import {
   isKnownFilter,
   messageDealNameOf,
   sendTagOf,
+  dealChipsThatFit,
 } from "../deal-selectors";
 import { chatMessageDtoSchema } from "../schemas";
 
@@ -91,8 +92,13 @@ describe("dealTimelineOf", () => {
 
 describe("sendTagOf", () => {
   const quoted = message({ id: "q-1", deal: tag(B) });
-  it("a reply sends only replyToId: the server gives it the quoted message's deal", () => {
+  it("a reply sends replyToId, and the filter's deal while its chip is on (used when the quoted has none)", () => {
     expect(sendTagOf({ replyTo: quoted, filter: A, detached: false })).toEqual({
+      replyToId: "q-1",
+      deal: A,
+    });
+    expect(sendTagOf({ replyTo: quoted, filter: A, detached: true })).toEqual({ replyToId: "q-1" });
+    expect(sendTagOf({ replyTo: quoted, filter: null, detached: false })).toEqual({
       replyToId: "q-1",
     });
   });
@@ -100,6 +106,19 @@ describe("sendTagOf", () => {
     expect(sendTagOf({ replyTo: null, filter: A, detached: false })).toEqual({ deal: A });
     expect(sendTagOf({ replyTo: null, filter: A, detached: true })).toEqual({});
     expect(sendTagOf({ replyTo: null, filter: null, detached: false })).toEqual({});
+  });
+});
+
+describe("dealChipsThatFit", () => {
+  const row = { gap: 6, all: 80, design: 90, more: 50 };
+  it("shows every chip when they fit, or when nothing was measured", () => {
+    expect(dealChipsThatFit({ ...row, available: 600, deals: [150, 150] })).toBe(2);
+    expect(dealChipsThatFit({ ...row, available: 0, deals: [150, 150, 150] })).toBe(3);
+  });
+  it("folds the chips with no room into +n, keeping as many as fit beside it", () => {
+    // 80 + 90 + 3 x 150 + 4 gaps = 644 > 500; with +n: 80 + 50 + 90 + 2 x 150 + 4 gaps = 544 > 500; one chip: 388.
+    expect(dealChipsThatFit({ ...row, available: 500, deals: [150, 150, 150] })).toBe(1);
+    expect(dealChipsThatFit({ ...row, available: 200, deals: [150, 150] })).toBe(0);
   });
 });
 

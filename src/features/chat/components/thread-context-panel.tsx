@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, Undo2 } from "lucide-react";
+import { ChevronDown, PanelRightClose, PanelRightOpen, Undo2 } from "lucide-react";
 import { useId, useState } from "react";
+import { useLocalStorage } from "usehooks-ts";
+
+import { STORAGE_KEYS } from "@/constants/storage-keys";
 
 import { CHAT_THREAD_PANEL_TEXT as T } from "@/constants/chat-thread-panel-text";
 
 import { cn } from "@/lib/cn";
 
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { afterSalesLinksOf } from "../after-sales-links";
 import { contextRowsOf } from "../context-status";
@@ -69,10 +73,35 @@ export function ThreadContextActions({
   );
 }
 
+/** The panel's fold toggle: an icon button whose 1-2 word name is also its tooltip. */
+function PanelToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? T.expand : T.collapse;
+  const Icon = collapsed ? PanelRightOpen : PanelRightClose;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={label}
+          aria-expanded={!collapsed}
+          onClick={onToggle}
+          className="text-ink-secondary hover:text-ink-primary size-8 shrink-0"
+        >
+          <Icon aria-hidden className="size-4" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="left">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /**
  * The thread's right column from `lg` up: what the conversation is about, one row per document with its current
  * status, then the actions. The general conversation gathers every context over time, so this stands beside the
- * messages, never above them.
+ * messages, never above them. It folds to a thin rail so the messages take the width (owner, 2026-12-05); the choice
+ * is kept in localStorage, open by default. Folded, its content stays mounted but hidden, so nothing in it loses state.
  */
 export function ThreadSidePanel({
   dealPanel,
@@ -81,23 +110,45 @@ export function ThreadSidePanel({
   /** Chat by deal: the documents grouped by deal, once the conversation has a deal or a "Thiết kế" message. */
   dealPanel?: Omit<DealPanelProps, "contexts" | "contractOrders"> | null | undefined;
 }) {
+  // Open on the server and in the first render; the stored choice is read after mount (no hydration mismatch).
+  const [collapsed, setCollapsed] = useLocalStorage<boolean>(
+    STORAGE_KEYS.storefrontChatPanelCollapsed,
+    false,
+    { initializeWithValue: false },
+  );
   return (
-    <aside
-      aria-label={T.title}
-      className="bg-bg-surface border-border-default hidden w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l p-4 lg:flex xl:w-80"
-    >
-      <h2 className="font-display text-ink-primary text-sm font-semibold">{T.title}</h2>
-      {dealPanel ? (
-        <DealPanel
-          {...dealPanel}
-          contexts={shownContexts(props.conversation.contexts)}
-          contractOrders={props.contractOrders}
-        />
-      ) : (
-        <ThreadDocuments rows={contextRowsOf(props.conversation.contexts, props.contractOrders)} />
-      )}
-      <ThreadContextActions {...props} />
-    </aside>
+    <TooltipProvider delayDuration={200}>
+      <aside
+        aria-label={T.title}
+        className={cn(
+          "bg-bg-surface border-border-default hidden shrink-0 flex-col border-l lg:flex",
+          collapsed ? "w-10 items-center py-2" : "w-72 gap-4 overflow-y-auto p-4 xl:w-80",
+        )}
+      >
+        {collapsed ? (
+          <PanelToggle collapsed onToggle={() => setCollapsed(false)} />
+        ) : (
+          <div className="-mt-1 -mr-2 flex items-center justify-between gap-2">
+            <h2 className="font-display text-ink-primary text-sm font-semibold">{T.title}</h2>
+            <PanelToggle collapsed={false} onToggle={() => setCollapsed(true)} />
+          </div>
+        )}
+        <div className={cn("flex flex-col gap-4", collapsed && "hidden")}>
+          {dealPanel ? (
+            <DealPanel
+              {...dealPanel}
+              contexts={shownContexts(props.conversation.contexts)}
+              contractOrders={props.contractOrders}
+            />
+          ) : (
+            <ThreadDocuments
+              rows={contextRowsOf(props.conversation.contexts, props.contractOrders)}
+            />
+          )}
+          <ThreadContextActions {...props} />
+        </div>
+      </aside>
+    </TooltipProvider>
   );
 }
 

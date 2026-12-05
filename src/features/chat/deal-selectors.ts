@@ -17,6 +17,39 @@ export { DEAL_DESIGN_KEY };
 /** From this many deals the row folds them into one "Giao dịch n ▾" menu (owner decision). */
 export const DEAL_CHIPS_MAX = 3;
 
+/** The widths (px) the filter row has to fit: its own, the gap, the fixed chips and each deal chip in order. */
+export interface DealRowWidths {
+  available: number;
+  gap: number;
+  all: number;
+  design: number;
+  /** The "+n" menu trigger that holds the chips with no room. */
+  more: number;
+  deals: readonly number[];
+}
+
+/**
+ * How many deal chips the row shows before the rest fold into "+n": all of them when they fit, else the most that
+ * fit beside "Tất cả", "+n" and "Thiết kế" (owner, 2026-12-05: the row never scrolls). Unmeasured (0 wide) means all.
+ */
+export function dealChipsThatFit({
+  available,
+  gap,
+  all,
+  design,
+  more,
+  deals,
+}: DealRowWidths): number {
+  const sum = (count: number) => deals.slice(0, count).reduce((total, width) => total + width, 0);
+  if (available <= 0 || all + design + sum(deals.length) + gap * (deals.length + 1) <= available) {
+    return deals.length;
+  }
+  for (let count = deals.length - 1; count > 0; count -= 1) {
+    if (all + more + design + sum(count) + gap * (count + 2) <= available) return count;
+  }
+  return 0;
+}
+
 /** A deal's colour: a dot, never a whole surface. "Thiết kế" is grey. */
 export type DealTone = "positive" | "special" | "info" | "warning" | "neutral";
 const DEAL_TONES: readonly DealTone[] = ["positive", "special", "info", "warning"];
@@ -148,17 +181,17 @@ export function quotedLineOfMessage(message: ChatMessage): QuotedLine {
 }
 
 /**
- * What a new message is sent with. A reply takes the deal of what it quotes (the BE does it from `replyToId`);
- * otherwise, while a deal filter is on and its chip was not removed, the message joins that deal.
+ * What a new message is sent with. While a deal filter is on and its "Gắn:" chip was not removed, the message joins
+ * that deal, a reply too: the BE gives a reply the deal of what it quotes and uses `deal` when that message has none,
+ * so a reply to an untagged message stays in the filtered view instead of leaving it.
  */
 export function sendTagOf(input: {
   replyTo: ChatMessage | null;
   filter: string | null;
   detached: boolean;
 }): { replyToId?: string; deal?: string } {
-  if (input.replyTo) return { replyToId: input.replyTo.id };
-  if (input.filter && !input.detached) return { deal: input.filter };
-  return {};
+  const deal = input.filter && !input.detached ? { deal: input.filter } : {};
+  return input.replyTo ? { replyToId: input.replyTo.id, ...deal } : deal;
 }
 
 /** Context kinds whose document belongs to a deal (shown in the deal's block, not again below). */

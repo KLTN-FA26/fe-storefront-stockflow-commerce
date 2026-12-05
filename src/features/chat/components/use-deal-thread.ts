@@ -49,8 +49,13 @@ export function useDealThread(
   const client = useQueryClient();
   const deals = useConversationDeals(conversationId);
   const [asked, setAsked] = useQueryState("deal", parseAsString);
-  const usable = !!asked && !deals.isError && (!deals.data || isKnownFilter(deals.data, asked));
-  const filter = usable ? asked : null;
+  // Nothing is fetched under `?deal=` before the deals are known: a stale key would flash a load error.
+  const filter = asked && deals.data && isKnownFilter(deals.data, asked) ? asked : null;
+  // A key the deals do not know (an old link, a deal no longer theirs) goes back to "Tất cả" in the URL too.
+  const unknown = !!asked && !!deals.data && !isKnownFilter(deals.data, asked);
+  useEffect(() => {
+    if (unknown) void setAsked(null);
+  }, [unknown, setAsked]);
   const dealMessages = useDealMessages(conversationId, filter);
   const timeline = useMemo(
     () => (filter ? dealTimelineOf(dealMessages.data, whole, filter) : [...whole]),
@@ -123,6 +128,11 @@ export function useDealThread(
     setReplyTo,
     detached,
     detach: () => setDetachedFrom(filter),
+    /** The message typed was sent: its reply and the chip's "×" were for it only (as the back office resets them). */
+    sent: () => {
+      setReplyTo(null);
+      setDetachedFrom(null);
+    },
     /** A send refused for its tag: drop the reply and the chip, and read the deals again (the filter may be gone). */
     dropTag: () => {
       setReplyTo(null);

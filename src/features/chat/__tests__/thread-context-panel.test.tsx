@@ -119,7 +119,91 @@ describe("the thread header stays one compact block", () => {
     expect(within(header).queryByRole("list")).not.toBeInTheDocument();
     expect(header).not.toHaveTextContent("QT-1");
     expect(header).not.toHaveTextContent("Yêu cầu huỷ / trả hàng");
-    expect(header).toHaveTextContent("Sale phụ trách: Nguyễn Minh (Sale)");
+    expect(header).toHaveTextContent("Sale: Nguyễn Minh (Sale)");
+  });
+
+  it("is one row: the title is one truncated line carrying its full text as the title attribute", () => {
+    serve();
+    renderWithProviders(<ThreadHeader conversation={conversation} />);
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveClass("truncate");
+    expect(heading).not.toHaveClass("line-clamp-2");
+    expect(heading).toHaveAttribute("title", heading.textContent);
+  });
+
+  it("shows out-of-hours as a short label; the full sentence is sr-only and its tooltip", async () => {
+    serve();
+    const user = userEvent.setup();
+    const offHours = chatConversationDtoSchema.parse(
+      conversationJson({ withinBusinessHours: false, expectedResponseAt: null }),
+    );
+    renderWithProviders(<ThreadHeader conversation={offHours} />);
+    const header = screen.getByRole("banner");
+    const short = within(header).getByText("Ngoài giờ");
+    expect(short).toHaveAttribute("aria-hidden");
+    const sentence = within(header).getByText(/^Ngoài giờ làm việc: tin nhắn của bạn được giữ lại/);
+    expect(sentence).toHaveClass("sr-only");
+    await user.hover(short);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/Sale sẽ phản hồi khi vào ca/);
+  });
+
+  it("keeps title, status and Sale on the left and puts the hints at the right end", () => {
+    serve();
+    const waiting = chatConversationDtoSchema.parse(
+      conversationJson({ status: "ACTIVE", waitingOn: "SALES", withinBusinessHours: false }),
+    );
+    renderWithProviders(<ThreadHeader conversation={waiting} />);
+    const header = screen.getByRole("banner");
+    const hints = header.querySelector('[data-slot="thread-hints"]') as HTMLElement;
+    expect(hints).toHaveClass("ml-auto");
+    expect(within(hints).getByText("Chờ Sale")).toBeInTheDocument();
+    expect(within(hints).getByText("Ngoài giờ")).toBeInTheDocument();
+    expect(within(hints).queryByText("Sale:")).not.toBeInTheDocument();
+    const left = screen.getByRole("heading", { level: 1 }).parentElement as HTMLElement;
+    expect(within(left).getByText("Sale:")).toBeInTheDocument();
+  });
+
+  it("says who is waited on in a few words, the full phrase still there", () => {
+    serve();
+    const waiting = chatConversationDtoSchema.parse(
+      conversationJson({ status: "ACTIVE", waitingOn: "SALES" }),
+    );
+    renderWithProviders(<ThreadHeader conversation={waiting} />);
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("Chờ Sale")).toHaveAttribute("aria-hidden");
+    expect(within(header).getByText("Đang chờ Sale trả lời")).toHaveClass("sr-only");
+  });
+});
+
+describe("the right panel folds to a rail", () => {
+  afterEach(() => window.localStorage.clear());
+
+  it("opens by default, folds on Thu gọn, remembers it, and Mở rộng restores it", async () => {
+    serve();
+    const user = userEvent.setup();
+    const first = renderWithProviders(
+      <ThreadSidePanel conversation={conversation} contractOrders={{}} />,
+    );
+    const panel = screen.getByRole("complementary", { name: "Nội dung đang trao đổi" });
+    expect(
+      within(panel).getByRole("heading", { name: "Nội dung đang trao đổi" }),
+    ).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Thu gọn" }));
+    expect(panel).toHaveClass("w-10");
+    expect(within(panel).queryByRole("heading")).not.toBeInTheDocument();
+    expect(window.localStorage.getItem("stockflow:storefront:chat:panel-collapsed")).toBe("true");
+    first.unmount();
+
+    renderWithProviders(<ThreadSidePanel conversation={conversation} contractOrders={{}} />);
+    const again = screen.getByRole("complementary", { name: "Nội dung đang trao đổi" });
+    const expand = await within(again).findByRole("button", { name: "Mở rộng" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    await user.click(expand);
+    expect(again).not.toHaveClass("w-10");
+    expect(
+      within(again).getByRole("heading", { name: "Nội dung đang trao đổi" }),
+    ).toBeInTheDocument();
+    expect(window.localStorage.getItem("stockflow:storefront:chat:panel-collapsed")).toBe("false");
   });
 });
 

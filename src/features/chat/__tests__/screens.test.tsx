@@ -128,7 +128,7 @@ describe("the thread header's Sale line (audit item 12)", () => {
       };
     });
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    await screen.findByText(/Sale phụ trách: Nguyễn Minh \(Sale\)/);
+    await screen.findByText("Sale:");
   };
 
   it("Sale không trực tuyến: không ghi Ngoại tuyến, vẫn có giờ phản hồi dự kiến", async () => {
