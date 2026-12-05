@@ -1,6 +1,7 @@
 import { api } from "@/lib/api/client";
 
 import {
+  customerTransferPageDtoSchema,
   installmentDtoSchema,
   installmentPageDtoSchema,
   installmentTransferDtoSchema,
@@ -77,4 +78,23 @@ export async function listMyInstallments(
 ): Promise<InstallmentPage> {
   const { data } = await api.get<unknown>(BASE, { params, ...withSignal(signal) });
   return installmentPageDtoSchema.parse(data);
+}
+
+export interface MyBankTransfersParams {
+  page?: number;
+  size?: number;
+  orderId?: string;
+  installmentId?: string;
+}
+
+/** K10: newest bank time first; customer identity comes only from the bearer token. */
+export async function listMyBankTransfers(
+  params: MyBankTransfersParams = {},
+  signal?: AbortSignal,
+) {
+  const { data } = await api.get<unknown>(`${BASE}/bank-transactions`, {
+    params,
+    ...withSignal(signal),
+  });
+  return customerTransferPageDtoSchema.parse(data);
 }

@@ -2,15 +2,17 @@ export {
   getMyInstallment,
   getMyInstallmentTransfer,
   getMyOrderInstallments,
+  listMyBankTransfers,
   listMyInstallments,
 } from "./api";
-export type { MyInstallmentsParams } from "./api";
+export type { MyBankTransfersParams, MyInstallmentsParams } from "./api";
 export {
   INSTALLMENT_NOT_FOUND_CODE,
   INSTALLMENT_NOT_PAYABLE_CODE,
   TRANSFER_UNAVAILABLE_CODE,
   installmentKeys,
   isNoInstallments,
+  useMyBankTransfers,
   useMyInstallment,
   useMyInstallmentTransfer,
   useMyInstallments,
@@ -19,12 +21,15 @@ export {
 export {
   INSTALLMENT_MILESTONES,
   INSTALLMENT_STATUSES,
+  customerTransferDtoSchema,
+  customerTransferPageDtoSchema,
   installmentDtoSchema,
   installmentPageDtoSchema,
   installmentTransferDtoSchema,
   orderInstallmentsDtoSchema,
 } from "./schemas";
 export type {
+  CustomerTransfer,
   Installment,
   InstallmentMilestone,
   InstallmentPage,

@@ -26,6 +26,11 @@ export interface StatusMeta {
   tone: SemanticTone;
 }
 
+/** K10: the customer sees only the bank transfers recorded against their installments. */
+export const CUSTOMER_TRANSFER_STATUS = {
+  RECORDED: { label: "Đã ghi nhận", tone: "positive" },
+} as const satisfies Record<string, StatusMeta>;
+
 /** A label and tone from a table, or a neutral `fallback` for a value the table does not know. */
 export function statusMetaOf(
   table: Readonly<Record<string, StatusMeta>>,

@@ -144,3 +144,32 @@ export type InstallmentStatus = Installment["status"];
 export type OrderInstallments = z.infer<typeof orderInstallmentsDtoSchema>;
 export type InstallmentTransfer = z.infer<typeof installmentTransferDtoSchema>;
 export type InstallmentPage = z.infer<typeof installmentPageDtoSchema>;
+
+// K10: BankEvidence.CustomerTransfer / Match; Jackson omits null fields. The BE returns RECORDED rows only.
+const matchedInstallmentDtoSchema = z.object({
+  installmentId: beId(),
+  installmentSeq: z.number().int(),
+  installmentName: z.string().nullish(),
+  contractNumber: z.string().nullish(),
+  orderId: beId(),
+  orderNumber: z.string().nullish(),
+  customerId: beId(),
+});
+
+export const customerTransferDtoSchema = z.object({
+  id: beId(),
+  transactionAt: z.iso.datetime({ offset: true }),
+  amount: z.number(),
+  content: z.string().nullish(),
+  bankReference: z.string().nullish(),
+  status: tolerantEnum(["RECORDED"]),
+  installmentSeq: z.number().int().nullish(),
+  installmentName: z.string().nullish(),
+  contractNumber: z.string().nullish(),
+  orderNumber: z.string().nullish(),
+  receiptNumber: z.string().nullish(),
+  matchedInstallments: z.array(matchedInstallmentDtoSchema),
+});
+
+export const customerTransferPageDtoSchema = pageResponseSchema(customerTransferDtoSchema);
+export type CustomerTransfer = z.infer<typeof customerTransferDtoSchema>;

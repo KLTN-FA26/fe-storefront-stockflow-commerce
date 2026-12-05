@@ -17,6 +17,7 @@ import {
 import { nextPayable, paymentSummary } from "../selectors";
 import type { Order } from "../types";
 import { MyInstallmentRow } from "@/features/customer/installments/components/my-installment-row";
+import { BankTransferHistory } from "@/features/customer/installments/components/bank-transfer-history";
 
 const CARD =
   "rounded-[var(--r-lg)] border border-border-default bg-bg-surface p-[var(--card-pad)] shadow-[var(--card-shadow)]";
@@ -159,6 +160,7 @@ export function OrderPaymentCard({
               />
             ))}
           </ul>
+          <BankTransferHistory orderId={order.orderId} />
         </>
       ) : null}
     </section>

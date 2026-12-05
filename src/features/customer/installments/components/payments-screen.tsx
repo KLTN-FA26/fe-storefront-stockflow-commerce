@@ -26,6 +26,7 @@ import {
 } from "../filters";
 import { useLivePayments } from "../live";
 import { DebtReconciliationCard } from "./debt-reconciliation-card";
+import { BankTransferHistory } from "./bank-transfer-history";
 import { INSTALLMENTS_PERMISSION } from "./my-installments";
 import { InstallmentGroups } from "./installment-groups";
 
@@ -164,6 +165,7 @@ export function PaymentsScreen() {
                 {formatNumber(all.length)}/{formatNumber(query.data.totalElements)} đợt
               </p>
             ) : null}
+            {allowed ? <BankTransferHistory /> : null}
             {allowed ? <DebtReconciliationCard /> : null}
           </>
         )}

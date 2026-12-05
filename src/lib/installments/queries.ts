@@ -9,7 +9,9 @@ import {
   getMyInstallment,
   getMyInstallmentTransfer,
   getMyOrderInstallments,
+  listMyBankTransfers,
   listMyInstallments,
+  type MyBankTransfersParams,
   type MyInstallmentsParams,
 } from "./api";
 
@@ -82,6 +84,15 @@ export function useMyInstallments(params: MyInstallmentsParams, enabled = true) 
     enabled,
     retry: retryUnlessSettled,
     placeholderData: (previous) => previous,
+    ...QUERY_TIMES.list,
+  });
+}
+
+export function useMyBankTransfers(params: MyBankTransfersParams, enabled: boolean) {
+  return useQuery({
+    queryKey: [...installmentKeys.all, "bank-transactions", params],
+    queryFn: ({ signal }) => listMyBankTransfers(params, signal),
+    enabled,
     ...QUERY_TIMES.list,
   });
 }
