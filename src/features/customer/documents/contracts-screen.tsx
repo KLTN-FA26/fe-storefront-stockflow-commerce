@@ -9,7 +9,7 @@ import { ToneBadge } from "@/components/storefront/tone-badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { STORE_ROUTES } from "@/constants";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, formatDayMonth } from "@/lib/format/date";
 import { CONTRACT_INDEX_STATUS, statusMetaOf } from "@/lib/domain/status-map";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { formatMoney } from "@/lib/format/money";
@@ -84,7 +84,7 @@ export function ContractsScreen() {
             <ul className="space-y-3" aria-label="Hợp đồng của tôi">
               {query.data.items.map((row) => (
                 <li key={row.id}>
-                  <SurfaceCard className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_11rem]">
+                  <SurfaceCard className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_9rem_11rem]">
                     <div className="min-w-0 space-y-2">
                       <Link
                         className="text-accent font-mono font-semibold hover:underline"
@@ -109,6 +109,22 @@ export function ContractsScreen() {
                     <span className="font-semibold tabular-nums sm:text-right">
                       {formatMoney(row.totalValue)}
                     </span>
+                    <div className="text-sm tabular-nums">
+                      {row.installmentsPaid != null && (row.installmentsTotal ?? 0) > 0 ? (
+                        <>
+                          <p className="text-ink-primary">
+                            Đã trả {row.installmentsPaid}/{row.installmentsTotal} đợt
+                          </p>
+                          {row.nextDueDate ? (
+                            <p className="text-ink-tertiary text-xs">
+                              Hạn {formatDayMonth(new Date(row.nextDueDate))}
+                            </p>
+                          ) : null}
+                        </>
+                      ) : (
+                        <p className="text-ink-tertiary">—</p>
+                      )}
+                    </div>
                     <span className="sm:justify-self-end">
                       <ToneBadge
                         {...statusMetaOf(CONTRACT_INDEX_STATUS, row.status, "Đang cập nhật")}

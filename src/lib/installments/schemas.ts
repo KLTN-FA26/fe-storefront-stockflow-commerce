@@ -51,6 +51,14 @@ export const installmentReceiptDtoSchema = z.object({
   recordedAt: instantSchema,
 });
 
+/** Read-only payment progress; older backends omit these fields. */
+export const paymentProgressFields = {
+  installmentsPaid: z.number().int().nonnegative().nullish(),
+  installmentsTotal: z.number().int().nonnegative().nullish(),
+  nextDueDate: isoDate.nullish(),
+  nextDueAmount: amountSchema.nullish(),
+};
+
 /** BE InstallmentResponse. */
 export const installmentDtoSchema = z.object({
   installmentId: beId(),
@@ -71,6 +79,7 @@ export const installmentDtoSchema = z.object({
   deliveryBatchDeliveredAt: instantSchema.nullish(),
   amount: amountSchema,
   paidAmount: amountSchema,
+  receivedUnderReview: amountSchema.nullish(),
   // What closing the order's undelivered rest took off it (15 §4.6 step 19).
   reducedAmount: amountSchema.nullish(),
   outstanding: amountSchema,

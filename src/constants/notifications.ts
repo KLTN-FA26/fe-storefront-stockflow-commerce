@@ -19,6 +19,7 @@ export const NOTIFICATION_CATEGORIES = {
   printSample: "PRINT_SAMPLE",
   quote: "QUOTE",
   salesContract: "SALES_CONTRACT",
+  paymentReminder: "PAYMENT_REMINDER",
 } as const;
 
 export const NOTIFICATION_SEVERITIES = ["INFO", "WARN", "CRITICAL"] as const;
@@ -49,5 +50,10 @@ export const NOTIFICATION_LABELS = {
   page: (page: number, total: number) => `Trang ${page}/${total}`,
   severity: { INFO: "Thông tin", WARN: "Cảnh báo", CRITICAL: "Khẩn cấp" },
   /** The category tag a notice shows above its title; a category not listed shows none. */
-  category: { QUOTE: "Báo giá", SALES_CONTRACT: "Hợp đồng", PRINT_SAMPLE: "Mẫu in" },
+  category: {
+    PAYMENT_REMINDER: "Thanh toán",
+    QUOTE: "Báo giá",
+    SALES_CONTRACT: "Hợp đồng",
+    PRINT_SAMPLE: "Mẫu in",
+  },
 } as const;

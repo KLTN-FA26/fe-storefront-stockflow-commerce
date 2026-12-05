@@ -10,6 +10,7 @@
 
 import type { AxiosRequestConfig } from "axios";
 
+import { mockContractCardPayload } from "./mock-contracts";
 import { registerMockRoute } from "./mock-adapter";
 import { registerDocumentMockRoutes } from "./mock-documents";
 import { downloadableMockLink } from "./mock-file-link";
@@ -84,7 +85,9 @@ export function registerOrderMockRoutes(
   unsubscribe?.();
   unsubscribe = onMockChatEvent(amendOnSupplement(book));
   registerMockRoute("GET", "/orders/credit-position/me", () => respond(book.creditPosition()));
-  registerMockRoute("GET", "/orders/me", (config) => respond(book.page(queryParams(config))));
+  registerMockRoute("GET", "/orders/me", (config) =>
+    respond(book.page(queryParams(config), (orderId) => mockContractCardPayload(orderId)?.status)),
+  );
   registerMockRoute("GET", "/orders/me/:orderId", (config) =>
     respond(book.get(pathParams(config).orderId ?? "")),
   );

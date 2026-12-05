@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
+import { seedMockCustomerNotifications } from "@/lib/api/mock-fixtures/notifications";
+import { notificationDto } from "@/features/notification/schemas";
 import { beInstallment } from "@/lib/installments/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
@@ -65,7 +67,7 @@ function backend(
     if (url.endsWith("/transfer-instructions")) {
       return {
         data: {
-          installmentId: id(4),
+          installmentId: url.split("/").at(-2),
           contractNumber: "HD-20261108-000007-1",
           orderNumber: "SO-20260907-000431",
           seq: 4,
@@ -76,6 +78,7 @@ function backend(
           amountDue: 254_900,
           currency: "VND",
           reference: "HD-20261108-000007-1 DOT4",
+          vietQr: "mock-vietqr-payload",
         },
       };
     }
@@ -90,6 +93,26 @@ afterEach(() => {
 });
 
 describe("PaymentsScreen (SF-UX-39)", () => {
+  it("opens the installment QR from the parsed payment reminder link", async () => {
+    const notice = notificationDto.parse(
+      seedMockCustomerNotifications().find((row) => row.category === "PAYMENT_REMINDER"),
+    );
+    const searchParams = new URL(notice.link!, "https://storefront.test").search;
+    const installmentId = new URLSearchParams(searchParams).get("installment")!;
+    const get = backend(undefined, [beInstallment({ ...due, installmentId })]);
+    renderWithProviders(<PaymentsScreen />, { searchParams });
+    expect(await screen.findByText("HD-20261108-000007-1 DOT4")).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith(
+      `/installments/me/${installmentId}/transfer-instructions`,
+      expect.anything(),
+    );
+    expect(screen.getByRole("button", { name: /^Ẩn thông tin chuyển khoản/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("img", { name: "Mã VietQR chuyển khoản" })).toBeInTheDocument();
+  });
+
   it("groups installments under order and contract links", async () => {
     backend(undefined, [
       due,

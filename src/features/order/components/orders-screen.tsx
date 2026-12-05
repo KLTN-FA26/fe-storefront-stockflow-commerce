@@ -8,7 +8,10 @@ import { PageHeader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { ListPagination } from "@/components/storefront/list-pagination";
 import { OrderCard } from "@/components/storefront/order-card";
-import { formatDate } from "@/lib/format/date";
+import { ToneBadge } from "@/components/storefront/tone-badge";
+import { CONTRACT_STATUS, statusMetaOf } from "@/lib/domain/status-map";
+import { formatMoney } from "@/lib/format/money";
+import { formatDate, formatDayMonth } from "@/lib/format/date";
 
 import { ORDER_DISPLAY_META, displayGroup, orderNextActionHint } from "../lifecycle";
 import { ORDER_PAGE_SIZE, useMyOrders } from "../queries";
@@ -123,6 +126,37 @@ export function OrdersScreen() {
                     createdAt={formatDate(order.placedAt)}
                     preview={<p className="tabular-nums">{orderItemsSummary(order)}</p>}
                     hint={orderNextActionHint(order)}
+                    facts={
+                      order.contractStatus ||
+                      order.nextDueDate ||
+                      (order.installmentsPaid != null && (order.installmentsTotal ?? 0) > 0) ? (
+                        <div className="text-ink-secondary flex items-center gap-2 text-xs tabular-nums">
+                          {order.contractStatus ? (
+                            <ToneBadge
+                              size="sm"
+                              {...statusMetaOf(
+                                CONTRACT_STATUS,
+                                order.contractStatus,
+                                "Đang cập nhật",
+                              )}
+                            />
+                          ) : null}
+                          {order.installmentsPaid != null && (order.installmentsTotal ?? 0) > 0 ? (
+                            <span>
+                              Đã trả {order.installmentsPaid}/{order.installmentsTotal} đợt
+                            </span>
+                          ) : null}
+                          {order.nextDueDate ? (
+                            <span>
+                              Hạn {formatDayMonth(new Date(order.nextDueDate))}
+                              {order.nextDueAmount != null
+                                ? " · " + formatMoney(order.nextDueAmount, order.currency)
+                                : ""}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null
+                    }
                   />
                 </li>
               ))}

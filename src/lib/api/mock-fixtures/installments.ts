@@ -10,6 +10,9 @@ const DAY_MS = 86_400_000;
 /** Days an ON_SIGNING installment is given after signing (15 §4.1: "ngày ký + N ngày"). */
 const ON_SIGNING_DAYS = 7;
 
+/** The first seeded order is awaiting payment. Shared with its bell reminder. */
+export const MOCK_REVIEW_ORDER_ID = "0b7d3c1e-0000-4000-8000-000000000000";
+
 /** No contract was signed: no installments, and the BE answers 404 INSTALLMENT_NOT_FOUND. */
 const UNSIGNED = new Set<MockOrderStatus>(["DRAFT", "PENDING_CONTRACT"]);
 /** The order is ready to leave: BEFORE_DELIVERY falls due (15 §4.1). */
@@ -111,6 +114,13 @@ export function mockInstallmentsOf(order: MockOrder, today = new Date()) {
       amount: part.amount,
       paidAmount,
       reducedAmount: 0,
+      receivedUnderReview:
+        order.orderId === MOCK_REVIEW_ORDER_ID &&
+        seq === 1 &&
+        status !== "PAID" &&
+        status !== "CANCELLED"
+          ? Math.min(outstanding, 210_000)
+          : 0,
       outstanding: status === "CANCELLED" ? 0 : outstanding,
       currency: order.currency,
       ...(dueDays !== undefined ? { dueDays } : {}),
@@ -123,6 +133,20 @@ export function mockInstallmentsOf(order: MockOrder, today = new Date()) {
       transferReference: `${contractNumber} DOT${seq}`,
     };
   });
+}
+
+/** Progress is derived from the same installment book as list and detail responses. */
+export function mockPaymentProgress(order: MockOrder) {
+  const rows = (mockInstallmentsOf(order) ?? []).filter((row) => row.status !== "CANCELLED");
+  const next = rows
+    .filter((row) => row.outstanding > 0 && row.dueDate)
+    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0];
+  return {
+    installmentsPaid: rows.filter((row) => row.status === "PAID").length,
+    installmentsTotal: rows.length,
+    nextDueDate: next?.dueDate ?? null,
+    nextDueAmount: next?.outstanding ?? null,
+  };
 }
 
 /** OrderInstallmentsResponse, or undefined when the order has no installments. */

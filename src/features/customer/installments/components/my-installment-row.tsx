@@ -6,7 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "cn";
 
 import { InstallmentReceipts } from "@/components/storefront/installment-receipts";
-import { TONE_BADGE_CLASSES } from "@/components/storefront/tone-badge";
+import { ToneBadge, TONE_BADGE_CLASSES } from "@/components/storefront/tone-badge";
 import { InstallmentTransferSection } from "@/components/storefront/transfer-instructions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,6 +119,7 @@ export function MyInstallmentRow({
   }, [deepLinked, controlledOpen, installment.installmentId]);
   const money = (amount: number) => formatMoney(amount, installment.currency);
   const meta = installmentStatusMeta(installment);
+  const underReview = isPayable(installment) && (installment.receivedUnderReview ?? 0) > 0;
   const overdue = installment.overdue;
   return (
     <li
@@ -166,9 +167,20 @@ export function MyInstallmentRow({
             </Link>
           ) : null}
         </div>
-        <Badge className={cn("h-7 rounded-full px-3 font-semibold", TONE_BADGE_CLASSES[meta.tone])}>
-          {meta.label}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {underReview ? (
+            <ToneBadge
+              tone="info"
+              size="sm"
+              label={`Đã nhận ${money(installment.receivedUnderReview ?? 0)}, đang kiểm`}
+            />
+          ) : null}
+          <Badge
+            className={cn("h-7 rounded-full px-3 font-semibold", TONE_BADGE_CLASSES[meta.tone])}
+          >
+            {meta.label}
+          </Badge>
+        </div>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
         <Cell label="Số tiền" value={money(installment.amount)} />

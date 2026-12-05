@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paymentProgressFields } from "@/lib/installments/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { pageResponseSchema } from "@/lib/api/page-response";
@@ -9,6 +10,7 @@ import { contractStatusSchema } from "@/features/order/contract-document-schemas
 
 // BE #636: customer contract index; future statuses remain readable.
 export const customerContractSchema = z.object({
+  ...paymentProgressFields,
   id: beId(),
   contractNumber: z.string(),
   status: contractStatusSchema,

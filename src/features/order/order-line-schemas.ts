@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { paymentProgressFields } from "@/lib/installments/schemas";
+import { contractStatusSchema } from "./contract-document-schemas";
 
 import { beId } from "@/lib/validation/primitives";
 import { tolerantEnum } from "@/lib/validation/tolerant-enum";
@@ -73,6 +75,8 @@ export const orderAddressDtoSchema = z.object({
 
 /** One row of GET /orders/me (CustomerOrderCardResponse): no lines, only their count. */
 export const orderCardDtoSchema = z.object({
+  ...paymentProgressFields,
+  contractStatus: contractStatusSchema.nullish(),
   orderId: beId(),
   orderNumber: z.string().min(1),
   status: orderStatusSchema,

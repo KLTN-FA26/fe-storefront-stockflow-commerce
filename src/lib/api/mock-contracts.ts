@@ -17,7 +17,7 @@ import {
   mockSignedContract,
   type MockContractBook,
 } from "./mock-fixtures/contracts";
-import { mockContractNumber } from "./mock-fixtures/installments";
+import { mockPaymentProgress, mockContractNumber } from "./mock-fixtures/installments";
 import { seedMockOrders, type MockResult } from "./mock-fixtures/orders";
 import { MOCK_AMENDED_ORDER } from "./mock-fixtures/quote-supplements";
 import { MOCK_CONTRACT_ORDER_IDS, onMockChatEvent } from "./mock-fixtures/wf02";
@@ -127,6 +127,7 @@ export function registerContractMockRoutes(): void {
     const page = Math.max(0, Number(params.page) || 0);
     const size = Math.min(200, Math.max(1, Number(params.size) || 20));
     const search = String(params.search ?? "").toLocaleLowerCase("vi");
+    const orders = seedMockOrders(MOCK_CUSTOMER_ID);
     const rows = contracts()
       .list()
       .filter(
@@ -134,16 +135,20 @@ export function registerContractMockRoutes(): void {
           (!params.status || row.status === params.status) &&
           `${row.contractNumber} ${row.orderNumber}`.toLocaleLowerCase("vi").includes(search),
       )
-      .map((row) => ({
-        id: row.id,
-        contractNumber: row.contractNumber,
-        status: row.status,
-        orderId: row.orderId,
-        orderNumber: row.orderNumber,
-        sentAt: row.sentAt,
-        signedAt: row.signedAt,
-        totalValue: row.totals.totalAmount,
-      }));
+      .map((row) => {
+        const order = orders.find((order) => order.orderId === row.orderId);
+        return {
+          id: row.id,
+          contractNumber: row.contractNumber,
+          status: row.status,
+          orderId: row.orderId,
+          orderNumber: row.orderNumber,
+          sentAt: row.sentAt,
+          signedAt: row.signedAt,
+          totalValue: row.totals.totalAmount,
+          ...(order ? mockPaymentProgress(order) : {}),
+        };
+      });
     return ok({
       items: rows.slice(page * size, (page + 1) * size),
       page,

@@ -54,6 +54,43 @@ afterEach(() => {
 });
 
 describe("orders list — Cần xử lý (SF-UX-28)", () => {
+  it("shows contract status, installment progress and next due facts once alongside the next action", async () => {
+    backend([
+      {
+        ...awaitingContract,
+        contractStatus: "CHANGES_REQUESTED",
+        installmentsPaid: 1,
+        installmentsTotal: 3,
+        nextDueDate: "2026-12-15",
+        nextDueAmount: 21_000_000,
+      },
+    ]);
+    renderWithProviders(<OrdersScreen />);
+    await screen.findByText(awaitingContract.orderNumber);
+    expect(screen.getAllByText("Đã yêu cầu chỉnh sửa")).toHaveLength(1);
+    expect(screen.getAllByText("Đã trả 1/3 đợt")).toHaveLength(1);
+    expect(screen.getByText(/Hạn 15\/12 · 21\.000\.000/)).toBeInTheDocument();
+    expect(screen.getAllByText("Xem hợp đồng")).toHaveLength(1);
+  });
+
+  it("omits missing and null payment facts", async () => {
+    backend([
+      beCard,
+      {
+        ...awaitingContract,
+        contractStatus: null,
+        installmentsPaid: null,
+        installmentsTotal: null,
+        nextDueDate: null,
+        nextDueAmount: null,
+      },
+    ]);
+    renderWithProviders(<OrdersScreen />);
+    await screen.findByText(beCard.orderNumber);
+    expect(screen.queryByText(/Đã trả .* đợt/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Hạn /)).not.toBeInTheDocument();
+  });
+
   it("asks for the orders waiting on the customer and lists those with an overdue installment", async () => {
     const get = backend([awaitingContract]);
     const user = userEvent.setup();
