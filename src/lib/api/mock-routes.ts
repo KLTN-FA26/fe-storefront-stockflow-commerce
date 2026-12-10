@@ -229,7 +229,7 @@ export function registerAllMockRoutes(): void {
   registerSalesOwnerMockRoutes();
 
   /* ====================================================================
-   * Module 01 — Products / SKUs / Categories / Suppliers
+   * Module 01 — Products / SKUs / Suppliers
    * ==================================================================*/
 
   // GET /products
@@ -287,12 +287,6 @@ export function registerAllMockRoutes(): void {
     const sku = skus.find((s) => s.skuId === id);
     if (!sku) return { status: 404, data: { message: "SKU not found" }, headers: {} };
     return { status: 200, data: sku, headers: {} };
-  });
-
-  // GET /categories
-  registerMockRoute("GET", "/categories", async () => {
-    const { categories } = MOCK_DATA;
-    return { status: 200, data: { items: categories, total: categories.length }, headers: {} };
   });
 
   // GET /suppliers

@@ -46,9 +46,8 @@ export interface MockProduct {
   kind: MockProductKind;
   description?: string;
   seoTitle?: string;
-  /** BE #493 (ADR-0013): brand, primary category and descriptive attributes of the product page. */
+  /** BE #493 (ADR-0013): brand and descriptive attributes of the product page (no category — docs A12). */
   brand?: { id: string; name: string; slug: string };
-  category?: { id: string; name: string; slug: string };
   attributes?: Array<{
     code: string;
     name: string;
@@ -253,7 +252,6 @@ export function createMockCatalog(seed: readonly MockProduct[]) {
         ...(product.seoTitle ? { seoTitle: product.seoTitle } : {}),
         options: variant.options ?? [],
         ...(product.brand ? { brand: product.brand } : {}),
-        ...(product.category ? { category: product.category } : {}),
         attributes: product.attributes ?? [],
         siblings: pages()
           .filter((p) => p.product === product)
@@ -581,7 +579,7 @@ const CUP_COLOR = (valueCode: string, label: string) => [
 ];
 
 /**
- * The 8oz paper cup carries what the product page shows since BE #493: an HTML description, brand, category,
+ * The 8oz paper cup carries what the product page shows since BE #493: an HTML description, brand,
  * descriptive attributes, and two variants on a colour axis - the kraft one with its own description.
  */
 function enrichPaperCup(products: MockProduct[]): MockProduct[] {
@@ -594,7 +592,6 @@ function enrichPaperCup(products: MockProduct[]): MockProduct[] {
             "<p>Ly giấy <strong>hai lớp</strong> cách nhiệt, miệng 80 mm, đóng thùng 1.000 cái.</p>" +
             "<ul><li><p>Cà phê mang đi</p></li><li><p>Đồ uống nóng</p></li></ul>",
           brand: { id: id(901), name: "StockFlow Pack", slug: "stockflow-pack" },
-          category: { id: id(902), name: "Ly giấy", slug: "ly-giay" },
           attributes: [
             { code: "MATERIAL", name: "Chất liệu", dataType: "SELECT", values: ["Giấy"] },
             { code: "WALL", name: "Số lớp", dataType: "TEXT", text: "2 lớp" },

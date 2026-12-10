@@ -48,12 +48,6 @@ export const catalogBrandDtoSchema = z.object({
   logoUrl: z.string().nullish(),
 });
 
-export const catalogCategoryDtoSchema = z.object({
-  id: beId(),
-  name: z.string().min(1),
-  slug: z.string().nullish(),
-});
-
 /**
  * A descriptive attribute of the product (BE CatalogProductResponse.Attribute): its value as its data type holds it -
  * `values` (labels) for a choice, else `text`, `number` (in `unit`) or `bool`.
@@ -113,7 +107,6 @@ export const catalogVariantDetailDtoSchema = z.object({
   seoDescription: z.string().nullish(),
   options: z.array(catalogVariantOptionDtoSchema).nullish(),
   brand: catalogBrandDtoSchema.nullish(),
-  category: catalogCategoryDtoSchema.nullish(),
   attributes: z.array(catalogAttributeDtoSchema).nullish(),
   siblings: z.array(catalogSiblingDtoSchema),
   galleryUrl: z.string().nullish(),

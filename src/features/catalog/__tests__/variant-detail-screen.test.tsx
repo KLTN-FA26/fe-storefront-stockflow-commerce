@@ -92,13 +92,14 @@ describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-doc
     expect(screen.queryByRole("group", { name: "Màu" })).not.toBeInTheDocument();
   });
 
-  it("shows brand, category, attributes and the variant's own description, else its product's", async () => {
+  it("shows brand, attributes and the variant's own description, else its product's; no category", async () => {
     const { unmount } = renderWithProviders(<VariantDetailScreen slug={WHITE} />);
     await ready(WHITE_TITLE);
     expect(screen.getAllByText("StockFlow Pack").length).toBeGreaterThan(0);
     const facts = screen.getByRole("region", { name: "Thông số sản phẩm" });
     expect(facts).toHaveTextContent("Chất liệu");
     expect(facts).toHaveTextContent("2 lớp");
+    expect(facts).not.toHaveTextContent("Danh mục");
     // The white cup has no description of its own: the product's shows.
     expect(screen.getByText("hai lớp").tagName).toBe("STRONG");
     unmount();

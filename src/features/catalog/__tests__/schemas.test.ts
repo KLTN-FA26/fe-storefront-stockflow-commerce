@@ -47,11 +47,11 @@ describe("catalogue schemas follow the BE DTOs (by variant, kltn-docs 13 chốt 
     const { descriptionHtml: _d, galleryUrl: _g, ...minimal } = beVariant;
     const parsed = catalogVariantDetailDtoSchema.parse(minimal);
     expect(parsed.descriptionHtml).toBeUndefined();
-    expect(parsed.brand ?? parsed.category ?? parsed.attributes).toBeFalsy();
+    expect(parsed.brand ?? parsed.attributes).toBeFalsy();
     expect(parsed.siblings).toHaveLength(2);
   });
 
-  it("reads brand, category, attributes and the siblings' options", () => {
+  it("reads brand, attributes and the siblings' options; an older BE's category is dropped", () => {
     const parsed = catalogVariantDetailDtoSchema.parse({
       ...beVariant,
       brand: { id: "7c1f0a00-0000-4000-8000-000000000901", name: "StockFlow Pack", slug: "sfp" },
@@ -69,7 +69,7 @@ describe("catalogue schemas follow the BE DTOs (by variant, kltn-docs 13 chốt 
       ],
     });
     expect(parsed.brand?.name).toBe("StockFlow Pack");
-    expect(parsed.category?.slug).toBeUndefined();
+    expect(parsed).not.toHaveProperty("category");
     expect(parsed.attributes?.[1]).toMatchObject({ number: 240, unit: "ml" });
     expect(parsed.siblings[0]?.options?.[0]?.label).toBe("Trắng");
   });
