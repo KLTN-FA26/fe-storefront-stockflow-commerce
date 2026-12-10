@@ -12,19 +12,18 @@ import type { CatalogVariantDetail } from "../types";
 const FACTS_FOLDED = 6;
 
 /**
- * Brand and category of the product, and the descriptive attributes of this variant (BE #493, ADR-0013). The values
+ * Brand of the product, and the descriptive attributes of this variant (BE #493, ADR-0013). The values
  * are the variant's own, not its product's (kltn-docs 13 chốt lại 2026-12-04): two variants of one cup may show
  * different specs, and an attribute the variant has no value for is not sent. Each part shows only when the BE sends
- * it; nothing at all for an older BE. The category is text: the storefront has no category page to link to yet.
+ * it; nothing at all for an older BE. Products have no category any more (kltn-docs open-questions A12).
  */
 export function ProductFacts({
   product,
 }: {
-  product: Pick<CatalogVariantDetail, "brand" | "category" | "attributes">;
+  product: Pick<CatalogVariantDetail, "brand" | "attributes">;
 }) {
   const facts = [
     ...(product.brand ? [{ label: "Thương hiệu", value: product.brand.name }] : []),
-    ...(product.category ? [{ label: "Danh mục", value: product.category.name }] : []),
     ...(product.attributes ?? [])
       .map((attribute) => ({ label: attribute.name, value: attributeText(attribute) }))
       .filter((fact) => fact.value !== ""),
