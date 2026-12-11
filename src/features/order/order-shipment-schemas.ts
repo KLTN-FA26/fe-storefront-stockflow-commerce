@@ -76,6 +76,8 @@ export const VEHICLE_SHIPMENT_STATUSES = [
   "READY_TO_DISPATCH",
   "HANDED_OVER",
   "DELIVERED",
+  // Part 5 (kltn-docs 09 §5.1): delivered, but some cartons were refused (by the contract's criteria) or missing
+  "DELIVERED_WITH_EXCEPTIONS",
   "DELIVERY_FAILED",
   "RETURNED",
   "CANCELLED",
@@ -92,6 +94,10 @@ export const vehicleShipmentDtoSchema = z.object({
   shipmentCode: z.string().min(1),
   status: tolerantEnum(VEHICLE_SHIPMENT_STATUSES),
   outcomeAt: instantSchema.nullish(),
+  // Part 5: cartons the customer took / did not take (refused + missing) once the shipment has a result. Never the proof of
+  // delivery, photos or transport incidents (kltn-docs 09 §2).
+  receivedCartons: z.number().int().nonnegative().nullish(),
+  notReceivedCartons: z.number().int().nonnegative().nullish(),
 });
 
 export const orderVehicleDtoSchema = z.object({

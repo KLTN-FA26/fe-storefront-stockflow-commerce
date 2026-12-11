@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
+import { deliveryFailureLabel } from "@/lib/domain/delivery-labels";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { getOrderVehicles } from "../api";
 import { OrderVehiclesCard } from "../components/order-vehicles-card";
+import { deliveryFailureReasonSchema } from "../order-line-schemas";
 import { orderVehiclesDtoSchema } from "../schemas";
 import { customerMilestones, orderHasSeveralShipments } from "../selectors";
 import { orderId } from "./fixtures";
@@ -75,6 +77,34 @@ describe("order vehicles API + schema", () => {
     expect(orderHasSeveralShipments(parsed)).toBe(true);
   });
 
+  it("Part 5: reads DELIVERED_WITH_EXCEPTIONS with the cartons taken / not taken; an older BE omits the counts", () => {
+    const [v] = orderVehiclesDtoSchema.parse([
+      {
+        ...trip,
+        shipments: [
+          {
+            shipmentCode: "SH-0002",
+            status: "DELIVERED_WITH_EXCEPTIONS",
+            receivedCartons: 8,
+            notReceivedCartons: 2,
+          },
+          { shipmentCode: "SH-0003", status: "DELIVERED_WITH_EXCEPTIONS" },
+        ],
+      },
+    ]);
+    expect(v?.shipments?.[0]).toMatchObject({
+      status: "DELIVERED_WITH_EXCEPTIONS",
+      receivedCartons: 8,
+      notReceivedCartons: 2,
+    });
+    expect(v?.shipments?.[1]?.receivedCartons).toBeUndefined();
+  });
+
+  it("VEHICLE_ISSUE is a known failure reason with a customer label", () => {
+    expect(deliveryFailureReasonSchema.parse("VEHICLE_ISSUE")).toBe("VEHICLE_ISSUE");
+    expect(deliveryFailureLabel("VEHICLE_ISSUE")).toBe("Xe giao hàng gặp sự cố trên đường");
+  });
+
   it("rejects a malformed payload (contract break)", () => {
     expect(() => orderVehiclesDtoSchema.parse({ not: "a list" })).toThrow();
   });
@@ -130,6 +160,33 @@ describe("OrderVehiclesCard", () => {
     renderWithProviders(<OrderVehiclesCard orderId={orderId} />);
     expect(await screen.findByText("Đã tới nơi · SH-0002")).toBeInTheDocument();
     expect(screen.getByText("Đã tới nơi · SH-0003")).toBeInTheDocument();
+  });
+
+  it("Part 5: 'Đã giao, có ngoại lệ' with 'nhận X / không nhận Y thùng'; nothing about photos, proof of delivery or incidents", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: [
+        {
+          ...trip,
+          shipments: [
+            {
+              shipmentCode: "SH-0002",
+              status: "DELIVERED_WITH_EXCEPTIONS",
+              outcomeAt: "2026-12-11T03:30:00Z",
+              receivedCartons: 8,
+              notReceivedCartons: 2,
+              // Fields the BE never sends the customer; even if present they are not shown
+              podFiles: [{ fileId: "f", fileName: "pod.jpg" }],
+              incidents: [{ type: "DAMAGED" }],
+            },
+          ],
+        },
+      ],
+    });
+    renderWithProviders(<OrderVehiclesCard orderId={orderId} />);
+    const shipments = within(await screen.findByRole("list", { name: "Các lô hàng trên xe" }));
+    expect(shipments.getByText("Đã giao, có ngoại lệ")).toBeInTheDocument();
+    expect(shipments.getByText("(nhận 8 / không nhận 2 thùng)")).toBeInTheDocument();
+    expect(screen.queryByText(/pod\.jpg|ảnh|sự cố|biên bản/i)).not.toBeInTheDocument();
   });
 
   it("says 'Đang cập nhật' for a missing plate; an absent waybill / carrier is not a row", async () => {
