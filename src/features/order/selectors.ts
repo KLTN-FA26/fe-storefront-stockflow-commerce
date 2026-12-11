@@ -3,7 +3,7 @@ import { goodsName } from "@/lib/domain/goods-name";
 import { formatNumber } from "@/lib/format";
 import { isPayable, type Installment, type OrderInstallments } from "@/lib/installments";
 
-import type { Order, OrderCard, OrderTimelineEntry } from "./types";
+import type { Order, OrderCard, OrderTimelineEntry, OrderVehicle, VehicleMilestone } from "./types";
 
 /**
  * What a list row says the order holds: "<first item>" or "<first item> và N sản phẩm khác"
@@ -121,4 +121,31 @@ export function firstInstallmentPaid(
     .filter((installment) => installment.status !== "CANCELLED")
     .sort((a, b) => a.seq - b.seq)[0];
   return first ? first.status === "PAID" : null;
+}
+
+/** A journey milestone the customer may see: everything but the trip's own RETURNED (kltn-docs 17 BR-27). */
+export type CustomerVehicleMilestone = VehicleMilestone & {
+  milestone: Exclude<VehicleMilestone["milestone"], "RETURNED">;
+};
+
+/** The vehicle's milestones in the BE's order (oldest first), without RETURNED ("Về kho" is not the customer's business). */
+export function customerMilestones(
+  vehicle: Pick<OrderVehicle, "milestones">,
+): CustomerVehicleMilestone[] {
+  return (vehicle.milestones ?? []).filter(
+    (m): m is CustomerVehicleMilestone => m.milestone !== "RETURNED",
+  );
+}
+
+/**
+ * Whether "Đã tới nơi" must name its shipment: only when the order travels as several shipments (on one vehicle or across
+ * several) — with a single shipment the code would only add noise.
+ */
+export function orderHasSeveralShipments(vehicles: readonly OrderVehicle[]): boolean {
+  const codes = new Set<string>();
+  for (const vehicle of vehicles) {
+    for (const shipment of vehicle.shipments ?? []) codes.add(shipment.shipmentCode);
+    for (const m of vehicle.milestones ?? []) if (m.shipmentCode) codes.add(m.shipmentCode);
+  }
+  return codes.size > 1;
 }
