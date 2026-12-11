@@ -177,8 +177,13 @@ export const VEHICLE_SHIPMENT_STATUS_LABEL: Record<VehicleShipment["status"], st
   READY_TO_DISPATCH: "Chưa giao",
   HANDED_OVER: "Đang giao",
   DELIVERED: "Đã giao",
+  DELIVERED_WITH_EXCEPTIONS: "Đã giao, có ngoại lệ",
   DELIVERY_FAILED: "Giao thất bại",
   RETURNED: "Đã trả",
   CANCELLED: "Đã huỷ",
   UNKNOWN: "Đang cập nhật",
 };
+
+/** "nhận 8 / không nhận 2 thùng" under a shipment delivered with exceptions (kltn-docs 09 §5.1). */
+export const vehicleCartonsLabel = (received: number, notReceived: number) =>
+  `nhận ${received} / không nhận ${notReceived} thùng`;

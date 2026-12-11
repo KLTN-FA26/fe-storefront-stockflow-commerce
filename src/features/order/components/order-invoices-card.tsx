@@ -14,7 +14,13 @@ export const EINVOICES_PERMISSION = "einvoices:READ";
 /** Goods that never left (or a state the FE does not know): nothing to invoice yet. */
 const NOT_GONE_OUT = new Set(["NOT_SHIPPED", "UNKNOWN", ""]);
 /** A shipment that left the warehouse, delivered or not. */
-const GONE_OUT_SHIPMENTS = new Set(["HANDED_OVER", "DELIVERED", "DELIVERY_FAILED", "RETURNED"]);
+const GONE_OUT_SHIPMENTS = new Set([
+  "HANDED_OVER",
+  "DELIVERED",
+  "DELIVERED_WITH_EXCEPTIONS",
+  "DELIVERY_FAILED",
+  "RETURNED",
+]);
 
 /**
  * The goods went out at least once: from then on the card shows. Before it (an

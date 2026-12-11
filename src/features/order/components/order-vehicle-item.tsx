@@ -2,7 +2,11 @@ import { Truck } from "lucide-react";
 
 import { formatDateTime } from "@/lib/format/date";
 
-import { VEHICLE_MILESTONE_LABEL, VEHICLE_SHIPMENT_STATUS_LABEL } from "../labels";
+import {
+  VEHICLE_MILESTONE_LABEL,
+  VEHICLE_SHIPMENT_STATUS_LABEL,
+  vehicleCartonsLabel,
+} from "../labels";
 import { customerMilestones } from "../selectors";
 import type { CustomerVehicleMilestone } from "../selectors";
 import type { OrderVehicle } from "../types";
@@ -24,7 +28,8 @@ function milestoneLabel(m: CustomerVehicleMilestone, withShipment: boolean): str
 
 /**
  * One vehicle: trip code, plate (an old trip also its carrier and waybill), then its journey — "Xe đã rời kho", "Đã tới nơi"
- * — and the shipments on it (kltn-docs 17 §5.2, BR-27). The trip's "back at the warehouse" is never shown.
+ * — and the shipments on it (kltn-docs 17 §5.2, BR-27); a shipment delivered with exceptions says how many cartons were taken and
+ * not taken (Part 5). The trip's "back at the warehouse", proof of delivery, photos and transport incidents are never shown (09 §2).
  */
 export function VehicleItem({
   vehicle,
@@ -75,6 +80,13 @@ export function VehicleItem({
             <li key={s.shipmentCode} className="flex flex-wrap gap-x-2 text-sm">
               <span className="text-ink-secondary font-mono">{s.shipmentCode}</span>
               <span className="text-ink-primary">{VEHICLE_SHIPMENT_STATUS_LABEL[s.status]}</span>
+              {s.status === "DELIVERED_WITH_EXCEPTIONS" &&
+              s.receivedCartons != null &&
+              s.notReceivedCartons != null ? (
+                <span className="text-ink-secondary">
+                  ({vehicleCartonsLabel(s.receivedCartons, s.notReceivedCartons)})
+                </span>
+              ) : null}
               {s.outcomeAt ? (
                 <time className="text-ink-tertiary text-xs" dateTime={s.outcomeAt}>
                   {formatDateTime(s.outcomeAt)}
