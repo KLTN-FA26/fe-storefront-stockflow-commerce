@@ -157,8 +157,16 @@ export const CANCELLATION_REQUEST_META: Record<
   },
 };
 
-/** Journey milestones the carrier reports for a vehicle (kltn-docs 17 §5.2). */
-export const VEHICLE_MILESTONE_LABEL: Record<VehicleMilestone["milestone"], string> = {
+/**
+ * Journey milestones of a vehicle as the customer reads them (kltn-docs 09 §4.5, 17 BR-27): the driver's "left the warehouse"
+ * and "arrived" (per shipment); old trips keep the carrier's PICKED_UP / IN_TRANSIT. RETURNED is never shown to the customer.
+ */
+export const VEHICLE_MILESTONE_LABEL: Record<
+  Exclude<VehicleMilestone["milestone"], "RETURNED">,
+  string
+> = {
+  DEPARTED: "Xe đã rời kho",
+  ARRIVED: "Đã tới nơi",
   PICKED_UP: "Đã lấy hàng",
   IN_TRANSIT: "Đang giao",
   UNKNOWN: "Đang cập nhật",

@@ -60,8 +60,17 @@ export const orderShipmentDtoSchema = z.object({
  * files or the proof of delivery. Milestone and shipment status are strings the carrier / warehouse
  * set; a value newer than this FE falls back to "UNKNOWN" instead of failing the page.
  */
-// BE #569 (manual shipping): the Warehouse Manager records only PICKED_UP / IN_TRANSIT; other values read as "UNKNOWN".
-export const VEHICLE_MILESTONES = ["PICKED_UP", "IN_TRANSIT"] as const;
+// Part 4 contract (kltn-docs 09 §4.5, 17 BR-27): the driver taps DEPARTED ("Xe đã rời kho") and ARRIVED per shipment
+// ("Đã tới nơi", with the shipment's code) on the app. RETURNED is the trip's own "back at the warehouse": the BE never sends it
+// to the customer and `customerMilestones` drops it if it ever does. Old trips (BE #569) keep PICKED_UP / IN_TRANSIT, typed by
+// the Warehouse Manager. Other values read as "UNKNOWN".
+export const VEHICLE_MILESTONES = [
+  "DEPARTED",
+  "ARRIVED",
+  "RETURNED",
+  "PICKED_UP",
+  "IN_TRANSIT",
+] as const;
 
 export const VEHICLE_SHIPMENT_STATUSES = [
   "READY_TO_DISPATCH",
@@ -75,6 +84,8 @@ export const VEHICLE_SHIPMENT_STATUSES = [
 export const vehicleMilestoneDtoSchema = z.object({
   milestone: tolerantEnum(VEHICLE_MILESTONES),
   at: instantSchema,
+  // ARRIVED only: which shipment of this order reached its stop.
+  shipmentCode: z.string().nullish(),
 });
 
 export const vehicleShipmentDtoSchema = z.object({
@@ -84,8 +95,10 @@ export const vehicleShipmentDtoSchema = z.object({
 });
 
 export const orderVehicleDtoSchema = z.object({
+  // The trip code (kltn-docs 09 BR-24) — what the customer quotes when asking about the delivery.
   loadCode: z.string().min(1),
   carrierName: z.string().nullish(),
+  // Old trips only (an outside carrier's waybill); a trip of the company's own vehicles has none.
   waybillNo: z.string().nullish(),
   vehiclePlate: z.string().nullish(),
   handedOverAt: instantSchema.nullish(),
