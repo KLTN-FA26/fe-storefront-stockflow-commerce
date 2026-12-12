@@ -2,11 +2,17 @@
  * Payloads of the four cards the chat overhaul adds (CHAT-HOP-DONG D11, kltn-docs 16 §4.5–§4.6, 17 §4.8, §4.10,
  * §4.15): a cancellation request, a return request, a failed delivery and the printing progress of a delivery
  * batch. One card per document, updated in place as the document moves; none carries a customer action (16 BR-03:
- * the decision belongs to the order module, the customer acts on the order page). Every key the BE may omit is
+ * the decision belongs to the order module, the customer acts on the order page) — except P7's DELIVERY_SHORTFALL,
+ * where the customer chooses on the card itself (16 §4.6 bước 22a, 17 §4.16 bước 72). Every key the BE may omit is
  * `.nullish()`; a payload that does not parse falls back to the card's text, as every other card does.
  */
 
 import { z } from "zod";
+
+import {
+  customerShortfallCardSchema,
+  type CustomerShortfallCard,
+} from "@/lib/domain/shortfall-card";
 
 import { cardViewOf, type ChatCardView as DocumentCardView } from "./card-payloads";
 
@@ -55,7 +61,10 @@ export const returnRequestCardPayloadSchema = z.object({
   updatedAt: text,
 });
 
-/** D11.3 DELIVERY_FAILURE: OPEN → REDELIVERY → REDELIVERED, or CANCELLED (17 §4.15). No internal note, no cartons. */
+/**
+ * D11.3 DELIVERY_FAILURE (P7 — 17 §5.7): OPEN → REDELIVERY / AWAITING_CUSTOMER → REDELIVERED, or CANCELLED. No internal
+ * note, no fault group, no cartons (16 BR-07).
+ */
 export const deliveryFailureCardPayloadSchema = z.object({
   caseId: id,
   awaitingReceipt: z.boolean().nullish(),
@@ -67,6 +76,8 @@ export const deliveryFailureCardPayloadSchema = z.object({
   reasonCode: text,
   /** ALONE: a trip of its own; WITH_BATCH: with delivery batch `travelsWithBatchSeq`. */
   redeliveryMode: text,
+  /** P7: the decision in force (REDELIVER_SEPARATE / _WITH_NEXT_BATCH / _NEW_ADDRESS / HOLD_FOR_CUSTOMER / TERMINATE). */
+  decision: text,
   travelsWithBatchSeq: count,
   /** The failed trip's fee, VAT included (REFUSED / WRONG_ADDRESS only). */
   feeGross: money,
@@ -95,6 +106,7 @@ export type DeliveryFailureCardPayload = z.infer<typeof deliveryFailureCardPaylo
 export type ProductionProgressCardPayload = z.infer<typeof productionProgressCardPayloadSchema>;
 
 export type AfterSalesCardView =
+  | { type: "DELIVERY_SHORTFALL"; payload: CustomerShortfallCard }
   | { type: "CANCELLATION_REQUEST"; payload: CancellationRequestCardPayload }
   | { type: "RETURN_REQUEST"; payload: ReturnRequestCardPayload }
   | { type: "DELIVERY_FAILURE"; payload: DeliveryFailureCardPayload }
@@ -117,6 +129,11 @@ export function afterSalesCardViewOf(kind: string, payload: unknown): AfterSales
     }
     case "PRODUCTION_PROGRESS": {
       const parsed = productionProgressCardPayloadSchema.safeParse(payload);
+      return parsed.success ? { type: kind, payload: parsed.data } : null;
+    }
+    // P7 (16 §4.6 bước 22a): thẻ "Giao thiếu N thùng" — ASSUMPTION: CardKind "DELIVERY_SHORTFALL", payload = thẻ của khách
+    case "DELIVERY_SHORTFALL": {
+      const parsed = customerShortfallCardSchema.safeParse(payload);
       return parsed.success ? { type: kind, payload: parsed.data } : null;
     }
     default:

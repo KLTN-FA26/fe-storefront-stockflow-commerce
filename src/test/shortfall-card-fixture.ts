@@ -1,0 +1,41 @@
+/** Thẻ "Giao thiếu N thùng" như BE trả cho khách (hợp đồng API P7 §C), kèm vài ô nội bộ BE lỡ gửi để kiểm schema bỏ. */
+export const RAW_SHORTFALL = {
+  cardId: "card-1",
+  code: "GT-0001",
+  orderId: "7d51f000-0000-4000-8000-000000000009",
+  orderNumber: "SO-1",
+  shipmentCode: "SH-1",
+  deliveryBatchSeq: 1,
+  tripCode: "TR-7",
+  deliveredOn: "2026-12-12",
+  status: "SENT",
+  missingCartons: 3,
+  thresholdPercent: 2,
+  thresholdCartons: 2,
+  aboveThreshold: true,
+  legacyContract: false,
+  lines: [
+    {
+      orderLineId: "l-1",
+      sku: "SKU-1",
+      productName: "Cốc giấy 12oz",
+      shipmentCartons: 100,
+      receivedCartons: 97,
+      missingCartons: 3,
+      reasons: ["WET", "MISSING"],
+      // dữ liệu nội bộ BE lỡ gửi — schema khách phải bỏ
+      lpns: ["LPN-0001"],
+      incidentId: "inc-1",
+    },
+  ],
+  options: [
+    { choice: "MAKE_UP_WITH_NEXT_BATCH", available: true, targetBatchSeq: 2 },
+    { choice: "MAKE_UP_SEPARATE", available: true },
+    { choice: "REDUCE", available: true },
+    { choice: "TELEPORT", available: true },
+  ],
+  chooseDueOn: "2026-12-19",
+  internalNote: "Tài xế làm rơi",
+  chosenByName: "Nhân viên A",
+  version: 3,
+};

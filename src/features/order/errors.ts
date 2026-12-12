@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ApiError } from "@/lib/api/error";
+import { SHORTFALL_ERROR_MESSAGES } from "@/lib/domain/shortfall-card";
 
 const withLookup = (message: string, error: ApiError) =>
   error.correlationId ? `${message} (Mã tra cứu: ${error.correlationId})` : message;
@@ -25,6 +26,8 @@ const MESSAGE_BY_CODE: Record<string, string> = {
     "Bạn đã gửi yêu cầu huỷ cho đơn này và đang chờ Sale xem xét.",
   UNSUPPORTED_PARAMETER: "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.",
   VALIDATION_FAILED: "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.",
+  // P7: chọn hướng trên thẻ "Giao thiếu N thùng"
+  ...SHORTFALL_ERROR_MESSAGES,
 };
 
 function messageFor(error: ApiError): string {

@@ -16,14 +16,18 @@ import type { DeliveryFailureCardPayload } from "../../card-payloads-after-sales
 import { CARD_LINK, CardFrame, Fact, Facts, cardMoney } from "./card-frame";
 
 /**
- * DELIVERY_FAILURE card (CHAT-HOP-DONG D11.3, 17 §4.15): a shipment the carrier brought back, from the case being
- * opened to its redelivery or cancellation. No button: the customer agrees the way forward with Sales in this
+ * DELIVERY_FAILURE card (CHAT-HOP-DONG D11.3, P7 — 17 §4.15 bước 62): a failed shipment's case, from opening (at once,
+ * goods still on the way) to redelivery, holding for the customer, or termination. Only the shipment code, the case
+ * status, the reason, the way forward and the fee — never the fault group or Sales' basis note (16 BR-07). No button: the customer agrees the way forward with Sales in this
  * conversation, and Sales record it.
  */
 export function DeliveryFailureCard({ payload }: { payload: DeliveryFailureCardPayload }) {
   const status = deliveryFailureMeta(payload.status);
   const help = deliveryFailureHelp(payload);
-  const redelivery = redeliveryText(payload.redeliveryMode, payload.travelsWithBatchSeq);
+  const redelivery = redeliveryText(
+    payload.decision ?? payload.redeliveryMode,
+    payload.travelsWithBatchSeq,
+  );
   const fee = payload.feeGross ?? 0;
   return (
     <CardFrame

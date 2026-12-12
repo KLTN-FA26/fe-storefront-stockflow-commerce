@@ -11,6 +11,8 @@ import {
   QUOTE_STATUS,
 } from "@/lib/domain/status-map";
 
+import { shortfallStatusMeta, SHORTFALL_STATUSES } from "@/lib/domain/shortfall-card";
+
 import type { StatusMeta } from "@/lib/domain/status-map";
 import type { ChatConversation } from "./types";
 
@@ -31,6 +33,10 @@ const TABLES: Readonly<Record<string, Readonly<Record<string, StatusMeta>>>> = {
   PAYMENT_INFO: INSTALLMENT_STATUS,
   PAYMENT_REMINDER: INSTALLMENT_STATUS,
   SAMPLE_APPROVAL: SAMPLE_STATUS,
+  // P7: "Chờ bạn chọn" / "Chờ Sale thực hiện"… (17 §5.8)
+  DELIVERY_SHORTFALL: Object.fromEntries(
+    SHORTFALL_STATUSES.map((status) => [status, shortfallStatusMeta(status)]),
+  ),
 };
 
 export interface LatestStatusView {

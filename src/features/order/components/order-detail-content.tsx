@@ -26,9 +26,12 @@ import { OrderActionBanner } from "./order-action-banner";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ContractDeliverySchedule } from "./order-contract-schedule";
 import { useMyDeliverySchedule } from "../contract-queries";
+import { batchExceptionsOf } from "../batch-exceptions";
+import { useMyShortfallCards } from "../shortfall-queries";
 import { OrderPaymentCard } from "./order-payment-card";
 import { OrderRefundCard } from "./order-refund-card";
 import { OrderReturnsCard } from "./order-returns-card";
+import { OrderShortfallCards, mayHaveShortfallCards } from "./order-shortfall-cards";
 import { OrderStaleNotice } from "./order-states";
 import { OrderStatusHero } from "./order-status-hero";
 import { OrderTimelineCard } from "./order-timeline-card";
@@ -73,6 +76,8 @@ export function OrderDetailContent({
   const payable = nextPayable(installments.data);
   const firstInvoice = state.canReadInvoices ? state.invoices.data?.[0] : undefined;
   const schedule = useMyDeliverySchedule(order.orderId, Boolean(contract.data));
+  const shortfallCards = useMyShortfallCards(order.orderId, mayHaveShortfallCards(order));
+  const exceptions = batchExceptionsOf(order.deliveryFailures ?? [], shortfallCards.data ?? []);
   const payment = (
     <OrderPaymentCard
       order={order}
@@ -195,6 +200,7 @@ export function OrderDetailContent({
             {TRACKED_GROUPS.has(group) || hasGoodsOnTheRoad(order) ? (
               <OrderVehiclesCard orderId={order.orderId} />
             ) : null}
+            <OrderShortfallCards order={order} />
             <OrderCompletionHint order={order} windowDays={returnWindow.days} />
             <OrderLinesCard order={order} />
             <OrderAmendmentCard
@@ -219,11 +225,13 @@ export function OrderDetailContent({
           <TabsContent value="payments">{payment}</TabsContent>
           <TabsContent value="shipping" className="space-y-5">
             <OrderDeliveryCard order={order} contractNumber={contract.data?.contractNumber} />
+            <OrderShortfallCards order={order} />
             {contract.data ? (
               <ContractDeliverySchedule
                 batches={contract.data.deliverySchedule}
                 effective={schedule.data ?? undefined}
                 installments={installments.data?.installments}
+                exceptions={exceptions}
               />
             ) : null}
             {TRACKED_GROUPS.has(group) || hasGoodsOnTheRoad(order) ? (
