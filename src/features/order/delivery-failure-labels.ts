@@ -1,5 +1,6 @@
 /**
- * Câu cho thẻ "Giao hàng chưa thành công" (D58 §2.K). Selector THUẦN: một lô hoàn về → dòng trạng thái + dòng phí. Phí chỉ
+ * Câu cho thẻ "Giao hàng chưa thành công" (P7 — 17 §4.15 bước 62, §5.7; ca cũ D58 §2.K). Không bao giờ có nhóm lỗi hay
+ * ghi chú căn cứ của Sale (16 BR-07). Selector THUẦN: một lô hoàn về → dòng trạng thái + dòng phí. Phí chỉ
  * hiện khi BE trả (đã thu); null thì ẩn dòng, không hiện "0 đ". Ngày cuối khách trả lời = `decisionDueAt` − 1 ngày (BE trả
  * đầu ngày sau ngày cuối, giờ Việt Nam).
  */
@@ -23,6 +24,13 @@ export const DELIVERY_FAILURE_CARD = {
   redelivered: "Đã giao lại.",
   cancelled: "Phần chưa giao của đơn đã được huỷ.",
   returned: "Hàng đã về kho; bạn không cần chọn gì.",
+  // P7 (17 §4.15): Sale liên hệ khách rồi ghi quyết định; khách thấy cách giao lại, không thấy nhóm lỗi
+  open: "Sale sẽ liên hệ bạn để thống nhất cách xử lý: giao lại, giao kèm đợt sau, giao tới địa chỉ mới, giữ hàng chờ bạn nhận, hoặc chấm dứt phần chưa giao.",
+  replyBy: (day: string) => `Vui lòng trả lời Sale trước hết ngày ${day}.`,
+  separate: "Sẽ giao lại bằng một chuyến riêng.",
+  newAddress: "Sẽ giao lại tới địa chỉ mới theo phụ lục đổi địa chỉ.",
+  holding: "Hàng đang được giữ ở kho chờ bạn nhận. Hãy hẹn ngày nhận với Sale.",
+  terminated: "Phần chưa giao của đơn đã được chấm dứt theo thoả thuận với Sale.",
   fee: (total: string, tax: string | null) =>
     tax === null
       ? `Phí giao lại ${total} (đã gồm VAT)`
@@ -38,9 +46,28 @@ export function decisionLastDay(decisionDueAt: string | null | undefined): strin
   return Number.isNaN(due) ? null : formatDate(new Date(due - DAY_MS).toISOString());
 }
 
+/**
+ * Ca P7 chưa đóng (cờ "Giao thất bại — chờ xử lý" của đợt, 17 §5.5) — kể cả "Chờ khách hẹn lại"; ca cũ: chờ quyết / sẽ
+ * giao lại.
+ */
+export const isOpenDeliveryFailure = (failure: Pick<CustomerDeliveryFailure, "state">) =>
+  ["OPEN", "REDELIVERY", "AWAITING_CUSTOMER", "AWAITING_DECISION", "REDELIVERY_SCHEDULED"].includes(
+    failure.state,
+  );
+
 /** Dòng trạng thái của một lô hoàn về; giá trị lạ → null (chỉ còn tiêu đề "Giao hàng chưa thành công"). */
 export function deliveryFailureStateText(failure: CustomerDeliveryFailure): string | null {
   switch (failure.state) {
+    case "OPEN":
+      return failure.replyDueOn ? `${C.open} ${C.replyBy(formatDate(failure.replyDueOn))}` : C.open;
+    case "REDELIVERY":
+      if (failure.decision === "REDELIVER_WITH_NEXT_BATCH" && failure.travelsWithBatchSeq != null) {
+        return C.withBatch(failure.travelsWithBatchSeq);
+      }
+      if (failure.decision === "REDELIVER_NEW_ADDRESS") return C.newAddress;
+      return failure.decision === "REDELIVER_SEPARATE" ? C.separate : C.scheduled;
+    case "AWAITING_CUSTOMER":
+      return C.holding;
     case "AWAITING_DECISION": {
       const lastDay = decisionLastDay(failure.decisionDueAt);
       return lastDay ? C.awaitingReply(lastDay) : C.inTransit;
@@ -54,7 +81,7 @@ export function deliveryFailureStateText(failure: CustomerDeliveryFailure): stri
     case "REDELIVERED":
       return C.redelivered;
     case "CANCELLED":
-      return C.cancelled;
+      return failure.decision === "TERMINATE" ? C.terminated : C.cancelled;
     case "RETURNED":
       return C.returned;
     default:

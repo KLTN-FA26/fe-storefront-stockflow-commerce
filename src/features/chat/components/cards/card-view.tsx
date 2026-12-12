@@ -12,6 +12,7 @@ import { QuoteCard } from "./quote-card";
 import { DesignQuoteRequestCard, ProjectQuoteRequestCard } from "./quote-request-card";
 import { ReturnRequestCard } from "./return-request-card";
 import { SampleApprovalCard } from "./sample-approval-card";
+import { ShortfallChatCard } from "./shortfall-card";
 import { TransferCard } from "./transfer-card";
 
 interface CardViewProps {
@@ -90,6 +91,11 @@ export function CardView({
       return <DeliveryFailureCard payload={view.payload} />;
     case "PRODUCTION_PROGRESS":
       return <ProductionProgressCard payload={view.payload} />;
+    // P7: the one after-sales card the customer acts on (chooses make-up / reduce)
+    case "DELIVERY_SHORTFALL":
+      return (
+        <ShortfallChatCard conversationId={conversationId} payload={view.payload} canAct={canAct} />
+      );
     case "UNKNOWN":
       return (
         <p className="border-border-default bg-bg-surface text-ink-primary max-w-md rounded-[var(--r-lg)] border p-[var(--card-pad)] text-sm">

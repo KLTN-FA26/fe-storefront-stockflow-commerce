@@ -19,6 +19,7 @@ import {
   unbatchedInstallmentText,
 } from "../contract-labels";
 import { orderLineName } from "../selectors";
+import type { BatchExceptions } from "../batch-exceptions";
 import type {
   ContractBatch,
   ContractInstallment,
@@ -93,10 +94,13 @@ export function ContractDeliverySchedule({
   batches,
   effective,
   installments = [],
+  exceptions,
 }: {
   batches: readonly ContractBatch[];
   effective?: DeliverySchedule | undefined;
   installments?: readonly Installment[] | undefined;
+  /** P7 (17 §5.2): "Giao thất bại" / "Giao thiếu" theo số đợt — chỉ trang đơn truyền (`batchExceptionsOf`). */
+  exceptions?: BatchExceptions | undefined;
 }) {
   if (batches.length === 0) return null;
   const unbatched = installmentsOfNoBatch(installments);
@@ -128,6 +132,14 @@ export function ContractDeliverySchedule({
                     {state ? (
                       <ToneBadge size="sm" {...state} className="ml-2 align-middle" />
                     ) : null}
+                    {exceptions?.get(batch.seq)?.map((flag) => (
+                      <ToneBadge
+                        key={flag.label}
+                        size="sm"
+                        {...flag}
+                        className="ml-2 align-middle"
+                      />
+                    ))}
                     {inForce?.moved ? (
                       <ToneBadge
                         size="sm"

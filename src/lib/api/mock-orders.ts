@@ -134,6 +134,27 @@ export function registerOrderMockRoutes(
   registerMockRoute("GET", "/installments/me/:installmentId", (config) =>
     respond(book.installment(pathParams(config).installmentId ?? "")),
   );
+  // P7 (hợp đồng API P7 §C): mock không ghi kết quả giao nên không lập thẻ "Giao thiếu N thùng" — không bịa thẻ.
+  registerMockRoute("GET", "/orders/me/:orderId/shortfall-cards", (config) => {
+    const found = book.get(pathParams(config).orderId ?? "");
+    return found.status === 200
+      ? { status: 200, data: { success: true, data: [] }, headers: {} }
+      : respond(found);
+  });
+  registerMockRoute("POST", "/orders/me/:orderId/shortfall-cards/:cardId/choice", (config) => {
+    const found = book.get(pathParams(config).orderId ?? "");
+    if (found.status !== 200) return respond(found);
+    return {
+      status: 404,
+      data: {
+        success: false,
+        errorCode: "SHORTFALL_CARD_NOT_FOUND",
+        message: "Shortfall card not found",
+        timestamp: new Date().toISOString(),
+      },
+      headers: {},
+    };
+  });
   registerMockRoute("POST", "/orders/:orderId/cancellation", (config) =>
     respond(book.cancel(pathParams(config).orderId ?? "", bodyOf(config))),
   );

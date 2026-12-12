@@ -15,6 +15,8 @@ export const CHAT_LATEST_CARD_KIND: Readonly<Record<string, string>> = {
   CANCELLATION_REQUEST: "Yêu cầu huỷ đơn",
   RETURN_REQUEST: "Yêu cầu trả hàng",
   DELIVERY_FAILURE: "Giao hàng không thành công",
+  // P7 (16 §4.6 bước 22a): thẻ "Giao thiếu N thùng"
+  DELIVERY_SHORTFALL: "Giao thiếu",
 };
 
 export const CHAT_LATEST_STATUS_LABELS = {
