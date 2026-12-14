@@ -134,6 +134,35 @@ export function registerOrderMockRoutes(
   registerMockRoute("GET", "/installments/me/:installmentId", (config) =>
     respond(book.installment(pathParams(config).installmentId ?? "")),
   );
+  // P7 (hợp đồng API P7 §C): mock không ghi kết quả giao nên không lập thẻ "Giao thiếu N thùng" — không bịa thẻ.
+  registerMockRoute("GET", "/orders/me/:orderId/shortfall-cards", (config) => {
+    const found = book.get(pathParams(config).orderId ?? "");
+    return found.status === 200
+      ? { status: 200, data: { success: true, data: [] }, headers: {} }
+      : respond(found);
+  });
+  // P8 (hợp đồng API P8 §D1): mock không sinh số phải trả khách nên không có khoản trừ — không bịa khoản trừ.
+  registerMockRoute("GET", "/customer-credits/me/summary", () => ({
+    status: 200,
+    data: { success: true, data: { currency: "VND", openCount: 0, remaining: 0 } },
+    headers: {},
+  }));
+  registerMockRoute("GET", "/customer-credits/me", () => ({
+    status: 200,
+    data: {
+      success: true,
+      data: {
+        items: [],
+        page: 0,
+        size: 200,
+        totalElements: 0,
+        totalPages: 0,
+        hasNext: false,
+        hasPrevious: false,
+      },
+    },
+    headers: {},
+  }));
   registerMockRoute("POST", "/orders/:orderId/cancellation", (config) =>
     respond(book.cancel(pathParams(config).orderId ?? "", bodyOf(config))),
   );

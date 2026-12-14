@@ -10,7 +10,8 @@ import type { CustomerDeliveryFailure } from "../delivery-failure-schemas";
 import type { Order } from "../types";
 
 /**
- * "Giao hàng chưa thành công" (D58 §2.K): mỗi lô hãng mang về một dòng — đang về kho, chờ khách trả lời (kèm ngày cuối),
+ * "Giao hàng chưa thành công" (P7 — 17 §4.15, §5.7; ca cũ D58 §2.K): mỗi ca một dòng — Sale sẽ liên hệ (kèm hạn trả lời),
+ * sẽ giao lại (riêng / kèm đợt n / tới địa chỉ mới), giữ hàng chờ khách nhận, đã giao lại, đã chấm dứt. Ca cũ: mỗi lô hãng mang về một dòng — đang về kho, chờ khách trả lời (kèm ngày cuối),
  * sẽ giao lại (chuyến riêng / cùng đợt n), đã giao lại, đã huỷ phần chưa giao, hoặc không cần làm gì. Phí giao lại chỉ hiện
  * khi đã thu. Khách không có thao tác nào ở đây — nút "Chat với Sale" ở thẻ hỗ trợ. Không có dữ liệu nội bộ (nguyên nhân,
  * nhân viên, ghi chú, số gợi ý).
@@ -40,6 +41,11 @@ export function OrderDeliveryDecisions({
               <div className="min-w-0 space-y-0.5">
                 <p className="text-ink-primary font-medium">
                   {failures.length > 1 ? C.lot(index + 1) : C.title}
+                  {failure.shipmentCode ? (
+                    <span className="text-ink-secondary ml-1 font-mono text-xs">
+                      {failure.shipmentCode}
+                    </span>
+                  ) : null}
                 </p>
                 {state ? <p className="text-ink-secondary">{state}</p> : null}
                 {fee ? <p className="text-ink-primary tabular-nums">{fee}</p> : null}

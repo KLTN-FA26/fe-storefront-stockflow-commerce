@@ -1,7 +1,12 @@
 import Link from "next/link";
 
 import { STORE_ROUTES } from "@/constants";
-import { type InstallmentTransfer, installmentName, isFeeSeq } from "@/lib/installments";
+import {
+  type InstallmentTransfer,
+  installmentName,
+  installmentNumber,
+  isFeeSeq,
+} from "@/lib/installments";
 
 import { Alert } from "@/components/shared";
 import { TransferInstructionsBlock } from "@/components/storefront/transfer-instructions";
@@ -17,7 +22,9 @@ const SETTLED = new Set(["PAID", "CANCELLED"]);
 function transferTitle(payload: TransferCardPayload): string {
   const name = payload.name ? installmentName(payload.name) : "";
   if (isFeeSeq(payload.seq)) return name || "Khoản phí";
-  return `Đợt ${payload.seq ?? ""} · ${name || "Thanh toán"}`;
+  // P8: a remainder ("… - phần còn lại", seq 41+) reads its original's number.
+  const seq = payload.seq == null ? "" : installmentNumber(payload.seq);
+  return `Đợt ${seq} · ${name || "Thanh toán"}`;
 }
 
 function asTransfer(payload: TransferCardPayload): InstallmentTransfer | null {
