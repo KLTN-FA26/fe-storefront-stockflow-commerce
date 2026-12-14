@@ -25,6 +25,7 @@ import {
   type PaymentFilter,
 } from "../filters";
 import { useLivePayments } from "../live";
+import { CustomerCreditsCard } from "./customer-credits-card";
 import { DebtReconciliationCard } from "./debt-reconciliation-card";
 import { BankTransferHistory } from "./bank-transfer-history";
 import { INSTALLMENTS_PERMISSION } from "./my-installments";
@@ -166,6 +167,7 @@ export function PaymentsScreen() {
               </p>
             ) : null}
             {allowed ? <BankTransferHistory /> : null}
+            <CustomerCreditsCard />
             {allowed ? <DebtReconciliationCard /> : null}
           </>
         )}

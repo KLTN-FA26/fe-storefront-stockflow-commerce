@@ -1,7 +1,7 @@
 /**
  * Nhãn ngoại lệ của từng đợt giao như khách thấy (17 §5.2, §5.5): "Giao thất bại" khi đợt còn ca giao thất bại chưa đóng
  * (cờ "Giao thất bại — chờ xử lý", kể cả "Chờ khách hẹn lại"); "Giao thiếu" khi đợt có thẻ "Giao thiếu N thùng" chưa xong
- * (chờ khách chọn / chờ Sale thực hiện). Selector THUẦN.
+ * (chờ cửa hàng xử lý / chờ Sale thực hiện). Selector THUẦN.
  */
 
 import type { StatusMeta } from "@/lib/domain/status-map";

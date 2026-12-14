@@ -11,7 +11,7 @@ import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { formatDateTime } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
-import { useMyBankTransfers, type CustomerTransfer } from "@/lib/installments";
+import { installmentNumber, useMyBankTransfers, type CustomerTransfer } from "@/lib/installments";
 
 import { INSTALLMENTS_PERMISSION } from "./my-installments";
 
@@ -22,7 +22,7 @@ function MatchLabels({ transfer }: { transfer: CustomerTransfer }) {
       {matches.map((match, index) => (
         <li key={index} title={match.installmentName ?? undefined}>
           {[
-            match.installmentSeq != null ? `Đợt ${match.installmentSeq}` : null,
+            match.installmentSeq != null ? `Đợt ${installmentNumber(match.installmentSeq)}` : null,
             match.contractNumber,
             match.orderNumber,
           ]

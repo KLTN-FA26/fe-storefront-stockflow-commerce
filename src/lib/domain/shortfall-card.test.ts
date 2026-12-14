@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  canChooseShortfall,
   chosenShortfallLabel,
+  chosenShortfallText,
   customerShortfallCardSchema,
-  shortfallChoiceInputSchema,
+  offeredShortfallOptions,
   shortfallReasonText,
   shortfallStatusMeta,
   shortfallThresholdText,
@@ -35,30 +35,44 @@ describe("customerShortfallCardSchema — không lộ dữ liệu nội bộ (16
   });
 });
 
-describe("chọn hướng (17 §4.16 bước 72, §5.8)", () => {
-  it("chỉ thẻ 'Chờ bạn chọn' còn hướng làm được mới chọn được", () => {
-    expect(canChooseShortfall(card)).toBe(true);
-    expect(canChooseShortfall({ ...card, status: "ANSWERED" })).toBe(false);
+describe("hướng xử lý — khách chỉ xem, Sale chốt (GT-43)", () => {
+  it("SENT = 'Đang chờ cửa hàng xử lý'", () => {
+    expect(shortfallStatusMeta("SENT").label).toBe("Đang chờ cửa hàng xử lý");
+  });
+  it("các hướng còn chọn được chỉ hiện khi thẻ chờ Sale xử lý", () => {
+    expect(offeredShortfallOptions(card).map((option) => option.choice)).toEqual([
+      "MAKE_UP_WITH_NEXT_BATCH",
+      "MAKE_UP_SEPARATE",
+      "REDUCE",
+    ]);
+    expect(offeredShortfallOptions({ ...card, status: "ANSWERED" })).toEqual([]);
     expect(
-      canChooseShortfall({
+      offeredShortfallOptions({
         ...card,
-        options: card.options.map((option) => ({ ...option, available: false })),
-      }),
-    ).toBe(false);
+        options: card.options.map((option) => ({
+          ...option,
+          available: option.choice !== "MAKE_UP_WITH_NEXT_BATCH",
+        })),
+      }).map((option) => option.choice),
+    ).toEqual(["MAKE_UP_SEPARATE", "REDUCE"]);
   });
-  it("input chỉ nhận hướng còn làm được", () => {
-    const options = card.options.map((option) =>
-      option.choice === "MAKE_UP_WITH_NEXT_BATCH" ? { ...option, available: false } : option,
-    );
-    const schema = shortfallChoiceInputSchema({ options });
-    expect(schema.safeParse({ choice: "MAKE_UP_WITH_NEXT_BATCH" }).success).toBe(false);
-    expect(schema.safeParse({ choice: "MAKE_UP_SEPARATE" }).success).toBe(true);
-  });
-  it("nhãn hướng đã chọn có số đợt", () => {
+  it("nhãn hướng đã chốt có số đợt", () => {
     expect(chosenShortfallLabel({ ...card, choice: "MAKE_UP_WITH_NEXT_BATCH" })).toBe(
       "Giao bù kèm đợt 2",
     );
     expect(chosenShortfallLabel(card)).toBeNull();
+  });
+  it.each([
+    ["SALES", "Sale đã chọn: Bớt"],
+    ["UNDER_THRESHOLD", "Cách xử lý: Bớt (trong dung sai của hợp đồng)"],
+    ["EXPIRED", "Cách xử lý: Bớt (quá hạn thống nhất với Sale)"],
+    ["CUSTOMER", "Bạn đã chọn: Bớt"],
+    [null, "Cách xử lý: Bớt"],
+  ] as const)("ai chốt: %s → %s", (choiceSource, text) => {
+    expect(chosenShortfallText({ ...card, choice: "REDUCE", choiceSource })).toBe(text);
+  });
+  it("chưa chốt → không câu", () => {
+    expect(chosenShortfallText(card)).toBeNull();
   });
 });
 
@@ -67,7 +81,7 @@ describe("ngưỡng + lý do", () => {
     expect(shortfallThresholdText(card)).toMatch(/vượt dung sai/);
     expect(shortfallThresholdText({ ...card, aboveThreshold: false })).toMatch(/được bớt/);
     expect(shortfallThresholdText({ ...card, legacyContract: true })).toBe(
-      "Bạn chọn cách xử lý phần thiếu.",
+      "Cửa hàng thống nhất với bạn cách xử lý phần thiếu.",
     );
   });
   it("lý do chỉ ở mức nhóm: hư / sai hàng / thất lạc", () => {

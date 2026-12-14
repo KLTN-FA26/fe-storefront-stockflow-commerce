@@ -94,17 +94,90 @@ export function isFeeSeq(seq: number | null | undefined): boolean {
 export function installmentShortName(
   installment: Pick<Installment, "seq" | "name" | "milestone">,
 ): string {
-  if (!isFeeItem(installment)) return `Đợt ${installment.seq}`;
+  if (!isFeeItem(installment)) {
+    const shown = installmentNumber(installment.seq);
+    return shown === installment.seq ? `Đợt ${shown}` : `Đợt ${shown} - ${REMAINDER_TEXT.suffix}`;
+  }
   return installmentName(installment.name) || INSTALLMENT_MILESTONE_LABEL[installment.milestone];
 }
 
-/** The installment's name as the customer reads it: "Đợt 1 · Đặt cọc", a fee item by its name alone. */
+/**
+ * The installment's name as the customer reads it: "Đợt 1 · Đặt cọc", a fee item by its name alone. A remainder
+ * ("phần còn lại", P8) is numbered as its original; the BE names it after it ("… - phần còn lại").
+ */
 export function installmentTitle(
   installment: Pick<Installment, "seq" | "name" | "milestone">,
 ): string {
   if (isFeeItem(installment)) return installmentShortName(installment);
   const name = installmentName(installment.name);
-  return name ? `Đợt ${installment.seq} · ${name}` : `Đợt ${installment.seq}`;
+  const seq = installmentNumber(installment.seq);
+  if (seq !== installment.seq && !name.includes(REMAINDER_TEXT.suffix)) {
+    return name
+      ? `Đợt ${seq} · ${name} - ${REMAINDER_TEXT.suffix}`
+      : installmentShortName(installment);
+  }
+  return name ? `Đợt ${seq} · ${name}` : `Đợt ${seq}`;
+}
+
+/**
+ * P8 (hợp đồng API P8 §A): the BE numbers a remainder 40 + its original's number (`Installment.REMAINDER_SEQ_OFFSET`),
+ * after the fee items (21-40). The customer reads the original's number: "Đợt 42" is no installment of the contract.
+ * Also for payloads that carry only `seq` (chat transfer cards, bank transfers).
+ */
+const REMAINDER_SEQ_OFFSET = 40;
+export function installmentNumber(seq: number): number {
+  return seq > REMAINDER_SEQ_OFFSET ? seq - REMAINDER_SEQ_OFFSET : seq;
+}
+
+export const REMAINDER_TEXT = {
+  suffix: "phần còn lại",
+  noDueDate: "Chưa có hạn",
+  waiting: (batchSeq: number | null | undefined) =>
+    batchSeq
+      ? `Phần tiền của số thùng giao thiếu ở đợt giao ${batchSeq}. Chưa có hạn thanh toán: chỉ đến hạn khi đợt giao ${batchSeq} được giao đủ (giao bù xong).`
+      : "Phần tiền của số thùng giao thiếu. Chưa có hạn thanh toán: chỉ đến hạn khi phần thiếu được giao đủ (giao bù xong).",
+  hold: "Đến hạn từ ngày Sale ghi nhận giữ hàng chờ bạn nhận.",
+} as const;
+
+export const isRemainder = (installment: Pick<Installment, "splitRole">) =>
+  installment.splitRole === "REMAINDER";
+
+/**
+ * Why the installment has (or has not) a due day, or null: a remainder still waiting for the make-up delivery has no
+ * due day yet (15 BR-38 — said plainly, not "Chưa có" alone); one made due by Sales keeping the goods for the customer
+ * after a failed delivery says so (15 BR-34, TT-6).
+ */
+export function installmentDueNote(
+  installment: Pick<
+    Installment,
+    "splitRole" | "dueDate" | "status" | "deliveryBatchSeq" | "dueBasis"
+  >,
+): string | null {
+  if (installment.status === "PAID" || installment.status === "CANCELLED") return null;
+  if (isRemainder(installment) && !installment.dueDate) {
+    return REMAINDER_TEXT.waiting(installment.deliveryBatchSeq);
+  }
+  return installment.dueBasis === "HOLD_FOR_CUSTOMER" ? REMAINDER_TEXT.hold : null;
+}
+
+/**
+ * The order's installments with each remainder right after its original: the BE sorts by number, which puts a
+ * remainder (41+) after the fee items.
+ */
+export function withRemaindersAfterOriginals<
+  T extends Pick<Installment, "installmentId" | "splitRole" | "parentInstallmentId">,
+>(installments: readonly T[]): T[] {
+  const ids = new Set(installments.map((row) => row.installmentId));
+  const placed = (row: T) =>
+    isRemainder(row) && !!row.parentInstallmentId && ids.has(row.parentInstallmentId);
+  return installments
+    .filter((row) => !placed(row))
+    .flatMap((row) => [
+      row,
+      ...installments.filter(
+        (child) => placed(child) && child.parentInstallmentId === row.installmentId,
+      ),
+    ]);
 }
 
 /**

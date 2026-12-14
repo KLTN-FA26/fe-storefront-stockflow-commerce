@@ -91,11 +91,9 @@ export function CardView({
       return <DeliveryFailureCard payload={view.payload} />;
     case "PRODUCTION_PROGRESS":
       return <ProductionProgressCard payload={view.payload} />;
-    // P7: the one after-sales card the customer acts on (chooses make-up / reduce)
+    // P7 / GT-43: information only — Sales agree the direction with the customer and record it
     case "DELIVERY_SHORTFALL":
-      return (
-        <ShortfallChatCard conversationId={conversationId} payload={view.payload} canAct={canAct} />
-      );
+      return <ShortfallChatCard payload={view.payload} />;
     case "UNKNOWN":
       return (
         <p className="border-border-default bg-bg-surface text-ink-primary max-w-md rounded-[var(--r-lg)] border p-[var(--card-pad)] text-sm">

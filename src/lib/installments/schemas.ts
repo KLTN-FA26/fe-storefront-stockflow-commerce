@@ -38,6 +38,11 @@ export const INSTALLMENT_STATUSES = [
 ] as const;
 export const installmentStatusSchema = tolerantEnum(INSTALLMENT_STATUSES);
 
+/** P8 (15 BR-38): đợt gốc / đợt con "phần còn lại" khi một đợt giao có ngoại lệ. */
+export const INSTALLMENT_SPLIT_ROLES = ["ORIGINAL", "REMAINDER"] as const;
+/** P8 (15 BR-34, TT-6): đợt đến hạn từ ngày Sale quyết giữ hàng chờ khách. */
+export const INSTALLMENT_DUE_BASES = ["HOLD_FOR_CUSTOMER"] as const;
+
 const instantSchema = z.iso.datetime({ offset: true });
 const amountSchema = z.number().nonnegative();
 
@@ -95,6 +100,14 @@ export const installmentDtoSchema = z.object({
   // Contract number + installment (15 §4.2 step 5).
   transferReference: z.string().nullish(),
   receipts: z.array(installmentReceiptDtoSchema).nullish(),
+  // P8 (hợp đồng API P8 §A; 15 BR-38): giao có ngoại lệ tách đợt thành đợt gốc (ORIGINAL, đến hạn theo thùng đã nhận)
+  // và đợt con "phần còn lại" (REMAINDER, chưa có hạn tới khi đợt giao được giao đủ). Vắng: đợt chưa tách / BE cũ.
+  splitRole: tolerantEnum(INSTALLMENT_SPLIT_ROLES).nullish(),
+  // REMAINDER: đợt gốc của nó và số thứ tự đợt gốc ("Đợt 2 — phần còn lại").
+  parentInstallmentId: beId().nullish(),
+  parentSeq: z.number().int().positive().nullish(),
+  // HOLD_FOR_CUSTOMER: đến hạn vì Sale quyết "giữ hàng chờ khách" sau giao thất bại (15 BR-34, TT-6).
+  dueBasis: tolerantEnum(INSTALLMENT_DUE_BASES).nullish(),
 });
 
 /** BE OrderInstallmentsResponse (15 §5.2): the payment status is worked out from the installments. */

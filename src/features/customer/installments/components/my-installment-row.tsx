@@ -14,8 +14,11 @@ import { STORE_ROUTES } from "@/constants";
 import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import {
+  REMAINDER_TEXT,
+  installmentDueNote,
   installmentStatusMeta,
   installmentTitle,
+  isRemainder,
   isPayable,
   isDueNow,
   type Installment,
@@ -192,10 +195,19 @@ export function MyInstallmentRow({
         <Cell label="Còn phải trả" value={money(installment.outstanding)} strong={overdue} />
         <Cell
           label="Hạn thanh toán"
-          value={installment.dueDate ? formatDate(installment.dueDate) : "Chưa có"}
+          value={
+            installment.dueDate
+              ? formatDate(installment.dueDate)
+              : isRemainder(installment)
+                ? REMAINDER_TEXT.noDueDate
+                : "Chưa có"
+          }
           strong={overdue}
         />
       </dl>
+      {installmentDueNote(installment) ? (
+        <p className="text-ink-secondary">{installmentDueNote(installment)}</p>
+      ) : null}
       {installment.milestone === "BEFORE_DELIVERY" && isDueNow(installment) ? (
         <Badge variant="outline">Chờ thanh toán để giao</Badge>
       ) : null}

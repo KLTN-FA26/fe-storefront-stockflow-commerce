@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { ApiError } from "@/lib/api/error";
-import { SHORTFALL_ERROR_MESSAGES } from "@/lib/domain/shortfall-card";
+import { payableErrorText } from "@/lib/refunds/payables";
 
 const withLookup = (message: string, error: ApiError) =>
   error.correlationId ? `${message} (Mã tra cứu: ${error.correlationId})` : message;
@@ -26,8 +26,6 @@ const MESSAGE_BY_CODE: Record<string, string> = {
     "Bạn đã gửi yêu cầu huỷ cho đơn này và đang chờ Sale xem xét.",
   UNSUPPORTED_PARAMETER: "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.",
   VALIDATION_FAILED: "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.",
-  // P7: chọn hướng trên thẻ "Giao thiếu N thùng"
-  ...SHORTFALL_ERROR_MESSAGES,
 };
 
 function messageFor(error: ApiError): string {
@@ -76,5 +74,15 @@ export function describeCancelError(error: unknown): string {
   if (isNotFound(error)) {
     return withLookup("Không tìm thấy đơn hàng này trong tài khoản của bạn.", error);
   }
+  return describeError(error);
+}
+
+/**
+ * P8: chọn hoàn / giữ làm khoản trừ một số tiền phải trả khách. BE từ chối (`CUSTOMER_PAYABLE_CHOICE_NOT_ALLOWED` theo
+ * `details.reason`, số không có, bản ghi vừa đổi) có câu riêng; lỗi khác như mọi thao tác trên đơn.
+ */
+export function describePayableError(error: unknown): string {
+  const text = payableErrorText(error);
+  if (text && error instanceof ApiError) return withLookup(text, error);
   return describeError(error);
 }
