@@ -2,9 +2,9 @@
  * Payloads of the four cards the chat overhaul adds (CHAT-HOP-DONG D11, kltn-docs 16 §4.5–§4.6, 17 §4.8, §4.10,
  * §4.15): a cancellation request, a return request, a failed delivery and the printing progress of a delivery
  * batch. One card per document, updated in place as the document moves; none carries a customer action (16 BR-03:
- * the decision belongs to the order module, the customer acts on the order page) — except P7's DELIVERY_SHORTFALL,
- * where the customer chooses on the card itself (16 §4.6 bước 22a, 17 §4.16 bước 72). Every key the BE may omit is
- * `.nullish()`; a payload that does not parse falls back to the card's text, as every other card does.
+ * the decision belongs to the order module, the customer acts on the order page). P7's DELIVERY_SHORTFALL is
+ * information only too since GT-43 (14/12/2026): Sales agree the direction with the customer and record it. Every key
+ * the BE may omit is `.nullish()`; a payload that does not parse falls back to the card's text, as every other card does.
  */
 
 import { z } from "zod";

@@ -8,9 +8,17 @@ import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
 import { getMyRefundConfirmation } from "@/lib/documents";
 import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
-import { carriedToFeeOf, shippingFeeWaivedOf, useMyOrderRefund } from "@/lib/refunds";
+import { customerCreditStatusMeta } from "@/lib/customer-credits";
+import {
+  PAYABLE_TEXT,
+  carriedToFeeOf,
+  shippingFeeWaivedOf,
+  useMyOrderRefund,
+  type OrderRefund,
+} from "@/lib/refunds";
 
 import type { Order } from "../types";
+import { OrderPayables } from "./order-payables";
 
 const CARD =
   "rounded-[var(--r-lg)] border border-border-default bg-bg-surface p-[var(--card-pad)] shadow-[var(--card-shadow)]";
@@ -22,6 +30,39 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-ink-secondary">{label}</dt>
       <dd className="text-ink-primary text-right font-medium tabular-nums">{value}</dd>
     </div>
+  );
+}
+
+/**
+ * P8 (15 §5.2): phải hoàn / đã hoàn / đã chuyển thành khoản trừ / còn phải hoàn, và các khoản trừ sinh từ đơn. BE cũ không
+ * gửi `credited`: coi như 0.
+ */
+function RefundFigures({ refund }: { refund: OrderRefund }) {
+  const money = (amount: number) => formatMoney(amount, refund.currency);
+  const F = PAYABLE_TEXT.figures;
+  return (
+    <>
+      <Row label={F.refundable} value={money(refund.refundable)} />
+      <Row label={F.refunded} value={money(refund.refunded)} />
+      <Row label={F.credited} value={money(refund.credited ?? 0)} />
+      <Row label={F.remaining} value={money(refund.remaining)} />
+    </>
+  );
+}
+
+function OrderCredits({ refund }: { refund: OrderRefund }) {
+  const credits = refund.credits ?? [];
+  if (credits.length === 0) return null;
+  return (
+    <ul className="text-ink-secondary space-y-1 text-xs" aria-label="Khoản trừ từ đơn này">
+      {credits.map((credit) => (
+        <li key={credit.creditId} className="tabular-nums">
+          Khoản trừ <span className="font-mono">{credit.code}</span>: còn{" "}
+          {formatMoney(credit.remaining, refund.currency)} ·{" "}
+          {customerCreditStatusMeta(credit.status).label}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -65,6 +106,7 @@ export function OrderRefundCard({ order }: { order: Order }) {
   const money = (amount: number) => formatMoney(amount, refund.currency);
   const shippingFeeWaived = shippingFeeWaivedOf(refund);
   const carriedToFee = carriedToFeeOf(refund);
+  const owes = refund.refundable > 0 || (refund.credited ?? 0) > 0;
 
   return (
     <section className={`${CARD} space-y-3`} aria-labelledby="order-refund-heading">
@@ -74,19 +116,13 @@ export function OrderRefundCard({ order }: { order: Order }) {
       >
         Hoàn tiền
       </h2>
-      {refund.refundable > 0 ? null : (
+      {owes ? null : (
         <p className="text-ink-secondary text-sm">
           Đơn này không có khoản tiền nào phải hoàn cho bạn.
         </p>
       )}
       <dl className="space-y-2 text-sm">
-        {refund.refundable > 0 ? (
-          <>
-            <Row label="Số tiền phải hoàn" value={money(refund.refundable)} />
-            <Row label="Đã hoàn" value={money(refund.refunded)} />
-            <Row label="Còn chờ hoàn" value={money(refund.remaining)} />
-          </>
-        ) : null}
+        {owes ? <RefundFigures refund={refund} /> : null}
         {shippingFeeWaived > 0 ? (
           <Row label="Phí vận chuyển được miễn" value={money(shippingFeeWaived)} />
         ) : null}
@@ -111,6 +147,12 @@ export function OrderRefundCard({ order }: { order: Order }) {
           Hàng bị đơn vị vận chuyển hoàn về nên phí vận chuyển của phần đó không tính cho bạn.
         </p>
       ) : null}
+      <OrderCredits refund={refund} />
+      <OrderPayables
+        orderId={order.orderId}
+        refund={refund}
+        payables={(refund.payables ?? []).filter((payable) => !payable.cancelled)}
+      />
       {(refund.records ?? []).length > 0 && (
         <ul className="text-ink-secondary space-y-2 text-sm" aria-label="Các lần đã hoàn">
           {(refund.records ?? []).map((record) => (

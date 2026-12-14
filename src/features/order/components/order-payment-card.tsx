@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/format/money";
 import {
   isNoInstallments,
   useMyOrderInstallments,
+  withRemaindersAfterOriginals,
   type OrderInstallments,
 } from "@/lib/installments";
 
@@ -143,7 +144,7 @@ export function OrderPaymentCard({
         <>
           <Summary order={order} plan={query.data} />
           <ul className="space-y-2" aria-label="Các đợt thanh toán">
-            {query.data.installments.map((installment) => (
+            {withRemaindersAfterOriginals(query.data.installments).map((installment) => (
               <MyInstallmentRow
                 key={installment.installmentId}
                 installment={installment}

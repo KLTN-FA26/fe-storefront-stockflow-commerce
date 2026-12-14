@@ -222,7 +222,11 @@ export function OrderDetailContent({
               openSupplement={order.openSupplement ?? null}
             />
           </TabsContent>
-          <TabsContent value="payments">{payment}</TabsContent>
+          <TabsContent value="payments" className="space-y-5">
+            {payment}
+            {/* P8 (15 §5.2): phần thanh toán của đơn gồm cả thông tin hoàn và lựa chọn hoàn / khoản trừ. */}
+            <OrderRefundCard order={order} />
+          </TabsContent>
           <TabsContent value="shipping" className="space-y-5">
             <OrderDeliveryCard order={order} contractNumber={contract.data?.contractNumber} />
             <OrderShortfallCards order={order} />

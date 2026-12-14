@@ -141,20 +141,28 @@ export function registerOrderMockRoutes(
       ? { status: 200, data: { success: true, data: [] }, headers: {} }
       : respond(found);
   });
-  registerMockRoute("POST", "/orders/me/:orderId/shortfall-cards/:cardId/choice", (config) => {
-    const found = book.get(pathParams(config).orderId ?? "");
-    if (found.status !== 200) return respond(found);
-    return {
-      status: 404,
+  // P8 (hợp đồng API P8 §D1): mock không sinh số phải trả khách nên không có khoản trừ — không bịa khoản trừ.
+  registerMockRoute("GET", "/customer-credits/me/summary", () => ({
+    status: 200,
+    data: { success: true, data: { currency: "VND", openCount: 0, remaining: 0 } },
+    headers: {},
+  }));
+  registerMockRoute("GET", "/customer-credits/me", () => ({
+    status: 200,
+    data: {
+      success: true,
       data: {
-        success: false,
-        errorCode: "SHORTFALL_CARD_NOT_FOUND",
-        message: "Shortfall card not found",
-        timestamp: new Date().toISOString(),
+        items: [],
+        page: 0,
+        size: 200,
+        totalElements: 0,
+        totalPages: 0,
+        hasNext: false,
+        hasPrevious: false,
       },
-      headers: {},
-    };
-  });
+    },
+    headers: {},
+  }));
   registerMockRoute("POST", "/orders/:orderId/cancellation", (config) =>
     respond(book.cancel(pathParams(config).orderId ?? "", bodyOf(config))),
   );

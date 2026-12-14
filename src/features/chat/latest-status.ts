@@ -33,7 +33,7 @@ const TABLES: Readonly<Record<string, Readonly<Record<string, StatusMeta>>>> = {
   PAYMENT_INFO: INSTALLMENT_STATUS,
   PAYMENT_REMINDER: INSTALLMENT_STATUS,
   SAMPLE_APPROVAL: SAMPLE_STATUS,
-  // P7: "Chờ bạn chọn" / "Chờ Sale thực hiện"… (17 §5.8)
+  // P7: "Đang chờ cửa hàng xử lý" / "Chờ Sale thực hiện"… (17 §5.8, GT-43)
   DELIVERY_SHORTFALL: Object.fromEntries(
     SHORTFALL_STATUSES.map((status) => [status, shortfallStatusMeta(status)]),
   ),

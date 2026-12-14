@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import {
+  installmentDueNote,
   installmentMilestoneNote,
   installmentStatusMeta,
   installmentTitle,
@@ -23,8 +24,16 @@ export const installmentRowId = (installmentId: string) => `installment-${instal
 
 /** When the installment is wanted, in the customer's words. */
 function dueText(installment: Installment): string | null {
-  if (installment.dueDate) return `Hạn ${formatDate(installment.dueDate)}`;
+  if (installment.dueDate) {
+    const hold = installmentDueNote(installment);
+    return hold
+      ? `Hạn ${formatDate(installment.dueDate)}. ${hold}`
+      : `Hạn ${formatDate(installment.dueDate)}`;
+  }
   if (installment.status === "PAID" || installment.status === "CANCELLED") return null;
+  // P8 (15 BR-38): a remainder has no due day until its batch is delivered in full.
+  const note = installmentDueNote(installment);
+  if (note) return note;
   // 15 §4.1: BEFORE_DELIVERY has no due day; it holds the handover until paid.
   if (installment.milestone === "BEFORE_DELIVERY") return "Cần thanh toán trước khi giao hàng";
   if (installment.milestone === "AFTER_DELIVERY") return "Đến hạn sau khi giao hàng";
