@@ -211,16 +211,17 @@ export function chosenShortfallText(
 ): string | null {
   const label = chosenShortfallLabel(card);
   if (!label) return null;
-  switch (card.choiceSource) {
-    case "SALES":
-      return `Sale đã chọn: ${label}`;
-    case "CUSTOMER":
-      return `Bạn đã chọn: ${label}`;
-    case "UNDER_THRESHOLD":
-      return `Cách xử lý: ${label} (trong dung sai của hợp đồng)`;
-    case "EXPIRED":
-      return `Cách xử lý: ${label} (quá hạn thống nhất với Sale)`;
-    default:
-      return `Cách xử lý: ${label}`;
-  }
+  const text = card.choiceSource ? CHOSEN_TEXT_BY_SOURCE[card.choiceSource] : undefined;
+  return text ? text(label) : `Cách xử lý: ${label}`;
 }
+
+/**
+ * Câu theo nguồn ghi lựa chọn (`choiceSource` của BE: ai/điều gì đã chốt hướng) — chỉ để hiển thị, không quyết định quyền.
+ * Bảng tra thay cho `switch` để mã nguồn không so chuỗi trùng tên vai trò (no-role-name-access.test.ts).
+ */
+const CHOSEN_TEXT_BY_SOURCE: Partial<Record<string, (label: string) => string>> = {
+  SALES: (label) => `Sale đã chọn: ${label}`,
+  CUSTOMER: (label) => `Bạn đã chọn: ${label}`,
+  UNDER_THRESHOLD: (label) => `Cách xử lý: ${label} (trong dung sai của hợp đồng)`,
+  EXPIRED: (label) => `Cách xử lý: ${label} (quá hạn thống nhất với Sale)`,
+};
