@@ -256,8 +256,8 @@ describe("OrderRefundCard (kltn-docs 15 §4.5)", () => {
     renderWithProviders(
       <OrderRefundCard order={order({ status: "CANCELLED", statusGroup: "CANCELLED" })} />,
     );
-    expect(await screen.findByText("Còn chờ hoàn")).toBeInTheDocument();
-    expect(screen.getByText("Còn chờ hoàn").nextElementSibling).toHaveTextContent(/200\.000/);
+    expect(await screen.findByText("Còn phải hoàn")).toBeInTheDocument();
+    expect(screen.getByText("Còn phải hoàn").nextElementSibling).toHaveTextContent(/200\.000/);
     expect(screen.getByText("FT123")).toBeInTheDocument();
   });
 
@@ -281,7 +281,7 @@ describe("OrderRefundCard (kltn-docs 15 §4.5)", () => {
     renderWithProviders(<OrderRefundCard order={order()} />);
     expect(await screen.findByText("Chưa tải được thông tin hoàn tiền")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByText("Còn chờ hoàn")).toBeInTheDocument();
+    expect(await screen.findByText("Còn phải hoàn")).toBeInTheDocument();
   });
 
   it("audit r2 M-4: nothing paid, goods brought back → no refund rows, but the waived shipping fee shows", async () => {
@@ -304,7 +304,7 @@ describe("OrderRefundCard (kltn-docs 15 §4.5)", () => {
       /810\.000/,
     );
     expect(screen.getByText(/không có khoản tiền nào phải hoàn/)).toBeInTheDocument();
-    expect(screen.queryByText("Còn chờ hoàn")).not.toBeInTheDocument();
+    expect(screen.queryByText("Còn phải hoàn")).not.toBeInTheDocument();
   });
 
   it("audit r2 M-4: a closure fee still owed shows with nothing refundable", async () => {
