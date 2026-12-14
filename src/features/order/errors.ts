@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ApiError } from "@/lib/api/error";
+import { payableErrorText } from "@/lib/refunds/payables";
 
 const withLookup = (message: string, error: ApiError) =>
   error.correlationId ? `${message} (Mã tra cứu: ${error.correlationId})` : message;
@@ -73,5 +74,15 @@ export function describeCancelError(error: unknown): string {
   if (isNotFound(error)) {
     return withLookup("Không tìm thấy đơn hàng này trong tài khoản của bạn.", error);
   }
+  return describeError(error);
+}
+
+/**
+ * P8: chọn hoàn / giữ làm khoản trừ một số tiền phải trả khách. BE từ chối (`CUSTOMER_PAYABLE_CHOICE_NOT_ALLOWED` theo
+ * `details.reason`, số không có, bản ghi vừa đổi) có câu riêng; lỗi khác như mọi thao tác trên đơn.
+ */
+export function describePayableError(error: unknown): string {
+  const text = payableErrorText(error);
+  if (text && error instanceof ApiError) return withLookup(text, error);
   return describeError(error);
 }

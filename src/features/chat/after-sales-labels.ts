@@ -50,10 +50,11 @@ export function returnRequestMeta(status: string, refundedAmount: number | null 
     : RETURN_STATUS_META.UNKNOWN;
 }
 
-/** D11.3: the failed delivery's case, as the customer follows it (17 §4.15). */
+/** D11.3: the failed delivery's case, as the customer follows it (P7 — 17 §5.7; no fault group, no basis note). */
 const DELIVERY_FAILURE: Record<string, StatusMeta> = {
   OPEN: { label: "Chờ thống nhất cách xử lý", tone: "warning" },
   REDELIVERY: { label: "Sẽ giao lại", tone: "info" },
+  AWAITING_CUSTOMER: { label: "Đang giữ hàng chờ bạn nhận", tone: "warning" },
   REDELIVERED: { label: "Đã giao lại", tone: "positive" },
   CANCELLED: { label: "Đã huỷ phần chưa giao", tone: "muted" },
 };
@@ -62,8 +63,9 @@ export const deliveryFailureMeta = (status: string) =>
 
 /** What the customer does next, per case status. */
 export const DELIVERY_FAILURE_HELP: Record<string, string> = {
-  OPEN: "Hàng đã về kho. Hãy trao đổi với Sale ngay tại đây để chọn giao lại hoặc huỷ phần chưa giao.",
+  OPEN: "Giao không thành công. Sale sẽ liên hệ bạn ngay tại đây để thống nhất cách xử lý: giao lại, giao kèm đợt sau, giao tới địa chỉ mới, giữ hàng chờ bạn nhận, hoặc chấm dứt phần chưa giao.",
   REDELIVERY: "Sale đã xếp lịch giao lại phần hàng này.",
+  AWAITING_CUSTOMER: "Hàng được giữ ở kho chờ bạn nhận. Hãy hẹn ngày nhận với Sale ngay tại đây.",
   REDELIVERED: "Phần hàng giao không thành công đã được giao lại.",
   CANCELLED: "Phần hàng chưa giao đã được huỷ theo thoả thuận với Sale.",
 };
@@ -77,12 +79,17 @@ export const deliveryFailureHelp = (payload: {
     : DELIVERY_FAILURE_HELP[payload.status];
 export const deliveryFailureDueText = FINAL.replyBefore;
 
+/** How the goods go again: the P7 decision (17 §4.15 bước 64) or the older ALONE / WITH_BATCH mode. */
 export function redeliveryText(
   mode: string | null | undefined,
   batchSeq: number | null | undefined,
 ) {
-  if (mode === "ALONE") return "Giao riêng một chuyến";
-  if (mode === "WITH_BATCH") return batchSeq ? `Giao cùng đợt ${batchSeq}` : "Giao cùng đợt sau";
+  if (mode === "ALONE" || mode === "REDELIVER_SEPARATE") return "Giao riêng một chuyến";
+  if (mode === "WITH_BATCH" || mode === "REDELIVER_WITH_NEXT_BATCH") {
+    return batchSeq ? `Giao cùng đợt ${batchSeq}` : "Giao cùng đợt sau";
+  }
+  if (mode === "REDELIVER_NEW_ADDRESS") return "Giao tới địa chỉ mới theo phụ lục";
+  if (mode === "HOLD_FOR_CUSTOMER") return "Giữ hàng ở kho chờ bạn nhận";
   return null;
 }
 

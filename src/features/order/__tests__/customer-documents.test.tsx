@@ -200,7 +200,7 @@ describe("refund confirmation and the waived shipping fee (documents 4c, Q-19)",
       [`/refunds/me/orders/${orderId}`]: json({ ...refund, settlements: [] }),
     });
     renderWithProviders(<OrderRefundCard order={order} />);
-    expect(await screen.findByText("Số tiền phải hoàn")).toBeInTheDocument();
+    expect(await screen.findByText("Phải hoàn")).toBeInTheDocument();
     expect(screen.queryByText(/phí vận chuyển/i)).toBeNull();
   });
 });

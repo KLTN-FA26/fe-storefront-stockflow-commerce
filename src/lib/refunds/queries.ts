@@ -16,7 +16,13 @@ import type { OrderRefund } from "./schemas";
  * — thẻ phải hiện (audit r2 money M-4, tu-quyet "Thẻ Hoàn tiền hiện Phí vận chuyển được miễn").
  */
 export function hasRefundCard(refund: OrderRefund): boolean {
-  return refund.refundable > 0 || (refund.feeOwed ?? 0) > 0 || shippingFeeWaivedOf(refund) > 0;
+  return (
+    refund.refundable > 0 ||
+    (refund.credited ?? 0) > 0 ||
+    (refund.payables ?? []).length > 0 ||
+    (refund.feeOwed ?? 0) > 0 ||
+    shippingFeeWaivedOf(refund) > 0
+  );
 }
 
 export const refundKeys = {

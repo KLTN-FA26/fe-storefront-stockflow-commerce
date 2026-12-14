@@ -120,6 +120,8 @@ export const DELIVERY_FAILURE_REASONS = [
   "CUSTOMER_ABSENT",
   "REFUSED",
   "WRONG_ADDRESS",
+  // Part 5 (kltn-docs 09 §4.3 step 3): the vehicle broke down on the way — the seller's fault. LOST / DAMAGED stay for old data.
+  "VEHICLE_ISSUE",
   "LOST",
   "DAMAGED",
   "OTHER",

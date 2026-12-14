@@ -19,7 +19,9 @@ export {
   useMyOrderInstallments,
 } from "./queries";
 export {
+  INSTALLMENT_DUE_BASES,
   INSTALLMENT_MILESTONES,
+  INSTALLMENT_SPLIT_ROLES,
   INSTALLMENT_STATUSES,
   customerTransferDtoSchema,
   customerTransferPageDtoSchema,
@@ -40,9 +42,12 @@ export type {
 export {
   INSTALLMENT_MILESTONE_LABEL,
   INSTALLMENT_STATUS_LABEL,
+  REMAINDER_TEXT,
+  installmentDueNote,
   installmentMilestoneLabel,
   installmentMilestoneNote,
   installmentName,
+  installmentNumber,
   installmentShortName,
   installmentStatusMeta,
   installmentTitle,
@@ -50,4 +55,6 @@ export {
   isFeeItem,
   isFeeSeq,
   isPayable,
+  isRemainder,
+  withRemaindersAfterOriginals,
 } from "./selectors";
