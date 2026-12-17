@@ -15,9 +15,9 @@ function SurchargeNote({ text }: { text: string | null }) {
 }
 
 /**
- * Fee lines: plate fee of a SKU produced for the first time, shipping (14 BR-17, BR-20), a carton
- * surcharge with its price per carton, cartons and reason (pricing plan 2026-12-03 §4). A fee of one SKU is named by
- * that line's design or product (K8), its code below.
+ * Fee lines: plate fee when plates must be made for a SKU (new, or made again), shipping (14 BR-17,
+ * BR-20), a carton surcharge with its price per carton, cartons and reason (pricing plan 2026-12-03
+ * §4). A fee of one SKU is named by that line's design or product (K8), its code below.
  */
 export function QuoteFees({
   fees,

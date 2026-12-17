@@ -17,7 +17,7 @@ const GOODS_ARRIVED: ReadonlySet<OrderDisplayGroup> = new Set<OrderDisplayGroup>
 /**
  * "Đặt lại" (kltn-docs 14 §4.1 step 6, WF-02 D4): the customer does not order on the portal, so
  * ordering again opens a conversation with Sales with this order as its context (BE chat C1); Sales
- * draw up a new quote at today's prices. No POST /orders/{id}/reorder — the BE dropped it. Offered
+ * draw up a new quote from there. No POST /orders/{id}/reorder — the BE dropped it. Offered
  * only once the goods arrived (SF-UX-35): before that it is noise beside the order's own next step.
  */
 export function OrderReorder({
