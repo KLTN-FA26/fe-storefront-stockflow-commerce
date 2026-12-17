@@ -59,6 +59,36 @@ describe("plate keep: API", () => {
     expect(all.every((answer) => answer === null)).toBe(true);
     expect(most).toBe(PLATE_KEEP_CONCURRENCY);
   });
+
+  it("never lets a call made while a slot changes hands make it one too many", async () => {
+    let inFlight = 0;
+    let most = 0;
+    const finish: (() => void)[] = [];
+    vi.spyOn(api, "get").mockImplementation(async () => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await new Promise<void>((resolve) => finish.push(resolve));
+      inFlight -= 1;
+      return { status: 204, data: "" };
+    });
+    const calls = Array.from({ length: PLATE_KEEP_CONCURRENCY + 1 }, (_, i) =>
+      getPlateKeep(`A-${i}`),
+    );
+    await vi.waitFor(() => expect(finish).toHaveLength(PLATE_KEEP_CONCURRENCY));
+    // One read ends while one waits; a new call arrives at every microtask of the hand-over.
+    finish.shift()!();
+    for (let tick = 0; tick < 12; tick += 1) {
+      calls.push(getPlateKeep(`B-${tick}`));
+      await Promise.resolve();
+    }
+    expect(most).toBe(PLATE_KEEP_CONCURRENCY);
+    // Let everything finish.
+    while (inFlight > 0 || finish.length > 0) {
+      finish.splice(0).forEach((done) => done());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    await Promise.all(calls);
+  });
 });
 
 describe("plate keep: note", () => {

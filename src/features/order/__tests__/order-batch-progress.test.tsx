@@ -27,7 +27,14 @@ const twoBatches = {
       stages: [
         { key: "CONTRACT", state: "DONE", at: "2026-12-01T03:00:00Z", yourTurn: false },
         { key: "PAYMENT", state: "SKIPPED", yourTurn: false },
-        { key: "PREPARING", state: "CURRENT", expectedAt: "2026-12-18", yourTurn: false },
+        {
+          key: "PREPARING",
+          state: "CURRENT",
+          // As the BE: a current stage carries the day it began beside its expected day.
+          at: "2026-12-05T03:00:00Z",
+          expectedAt: "2026-12-18",
+          yourTurn: false,
+        },
         { key: "SHIPPING", state: "TODO", expectedAt: "2026-12-20", yourTurn: false },
         { key: "DELIVERED", state: "TODO", expectedAt: "2026-12-24", yourTurn: false },
       ],
@@ -40,7 +47,13 @@ const twoBatches = {
       late: false,
       stages: [
         { key: "CONTRACT", state: "DONE", at: "2026-12-01T03:00:00Z", yourTurn: false },
-        { key: "PAYMENT", state: "CURRENT", expectedAt: "2026-12-28", yourTurn: true },
+        {
+          key: "PAYMENT",
+          state: "CURRENT",
+          at: "2026-12-01T03:00:00Z",
+          expectedAt: "2026-12-28",
+          yourTurn: true,
+        },
         { key: "PREPARING", state: "TODO", yourTurn: false },
         { key: "SHIPPING", state: "TODO", yourTurn: false },
         { key: "DELIVERED", state: "TODO", yourTurn: false },
@@ -106,6 +119,9 @@ describe("order progress by batch: API and schema", () => {
       "TODO",
     ]);
     expect(mock.batches[0]?.stages[1]?.yourTurn).toBe(true);
+    // The mock gives the current stage its start day as the BE does; the expected day is shown.
+    expect(mock.batches[0]?.stages[1]?.at).toBeTruthy();
+    expect(stageDetail(mock.batches[0]!.stages[1]!)).toMatch(/^Dự kiến /);
   });
 });
 
@@ -114,7 +130,9 @@ describe("order progress by batch: stages", () => {
 
   it("shows the day reached, else the day expected; nothing expected on a done or skipped stage", () => {
     expect(stageDetail(first!.stages[0]!)).toBe("01/12/2026");
+    // A current stage's `at` is the day it began: never shown as if it were done.
     expect(stageDetail(first!.stages[2]!)).toBe("Dự kiến 18/12/2026");
+    expect(stageDetail({ ...first!.stages[2]!, expectedAt: undefined })).toBeNull();
     expect(stageDetail({ ...first!.stages[1]!, expectedAt: "2026-12-02" })).toBeNull();
   });
 
@@ -142,6 +160,15 @@ describe("order progress overview", () => {
     expect(within(card).getByText("Lượt của bạn")).toBeInTheDocument();
     // The batches replace the derived stepper.
     expect(screen.queryByRole("list", { name: "Tiến trình đơn hàng" })).not.toBeInTheDocument();
+  });
+
+  it("holds the card's place while the batches are read, with no stepper to vanish", async () => {
+    answer(() => twoBatches);
+    renderWithProviders(<OrderProgressOverview {...hero} />);
+    expect(screen.getByRole("status", { name: "Đang tải tiến độ" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Tiến trình đơn hàng" })).not.toBeInTheDocument();
+    await screen.findByRole("region", { name: "Tiến độ theo đợt" });
+    expect(screen.queryByRole("status", { name: "Đang tải tiến độ" })).not.toBeInTheDocument();
   });
 
   it("keeps the derived stepper when the BE has no progress (404)", async () => {

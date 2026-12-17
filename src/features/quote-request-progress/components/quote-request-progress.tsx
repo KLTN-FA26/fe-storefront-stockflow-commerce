@@ -2,11 +2,12 @@
 
 import { ArrowRight, RotateCw } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 import { STORE_ROUTES } from "@/constants";
 import {
-  QUOTE_PROGRESS_ANCHOR,
   QUOTE_REQUEST_PROGRESS_TEXT as T,
+  quoteProgressAnchor,
 } from "@/constants/quote-request-progress-text";
 import { Skeleton } from "@/components/shared";
 import { ProgressSteps } from "@/components/storefront/progress-steps";
@@ -31,6 +32,9 @@ export function QuoteRequestProgress({ requestId }: { requestId: string }) {
     requestId,
     allowed,
   );
+  const anchor = quoteProgressAnchor(requestId);
+  const shown = Boolean(data && data.steps.length > 0);
+  useScrollToAnchorOnce(anchor, shown);
 
   // A disabled query stays pending: no skeleton for a read that will never run.
   if (!allowed || !isValidQuoteRequestId(requestId)) return null;
@@ -65,7 +69,7 @@ export function QuoteRequestProgress({ requestId }: { requestId: string }) {
   const quote = openQuoteOf(data);
 
   return (
-    <div id={QUOTE_PROGRESS_ANCHOR} className="grid scroll-mt-24 gap-3">
+    <div id={anchor} className="grid scroll-mt-24 gap-3">
       <ProgressSteps steps={progressItems(data)} ariaLabel={T.ariaLabel} alertLabel={T.overdue} />
       {quote ? (
         <p className="text-ink-secondary flex flex-wrap items-center gap-x-2 text-sm">
@@ -81,4 +85,19 @@ export function QuoteRequestProgress({ requestId }: { requestId: string }) {
       ) : null}
     </div>
   );
+}
+
+/**
+ * A link to `#anchor` (the chat card's "Xem tiến độ") lands before the progress has loaded, so the
+ * browser finds no element and stays at the top. Once the progress is on screen, scroll to it -
+ * once per mount, and only when the page was opened for this anchor.
+ */
+function useScrollToAnchorOnce(anchor: string, ready: boolean) {
+  const done = useRef(false);
+  useEffect(() => {
+    if (!ready || done.current) return;
+    if (window.location.hash !== `#${anchor}`) return;
+    done.current = true;
+    document.getElementById(anchor)?.scrollIntoView({ block: "start" });
+  }, [anchor, ready]);
 }

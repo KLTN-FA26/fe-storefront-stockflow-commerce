@@ -1,5 +1,8 @@
-/** The anchor of the progress on the project page; the chat's quote-request card links to it. */
-export const QUOTE_PROGRESS_ANCHOR = "quote-progress";
+/**
+ * The anchor of one request's progress on the project page, which the chat's quote-request card
+ * links to. Per request: a page may show more than one request's section, and ids must be unique.
+ */
+export const quoteProgressAnchor = (requestId: string) => `quote-progress-${requestId}`;
 
 /** The customer's five steps of a quote request (BE QuoteRequestProgress.forCustomer), by state. */
 export const QUOTE_REQUEST_PROGRESS_TEXT = {
@@ -16,6 +19,8 @@ export const QUOTE_REQUEST_PROGRESS_TEXT = {
     SALES_REVIEW: { todo: "Sale xem", current: "Sale đang xem", done: "Sale đã xem" },
     /** SALES_REVIEW held by the customer: a design is back with them (returned or not sent). */
     salesReviewCustomer: "Chờ bạn sửa",
+    /** SENT current on a quote past its validity (BE: SENT overdue = quote EXPIRED); as the quote pages say. */
+    expired: "Hết hiệu lực",
     TECHNICAL_REVIEW: {
       todo: "Duyệt kỹ thuật",
       current: "Đang duyệt kỹ thuật",

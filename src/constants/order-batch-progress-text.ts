@@ -1,6 +1,7 @@
 /** The order's progress by delivery batch (BE OrderProgressService.CustomerStageView). */
 export const ORDER_BATCH_PROGRESS_TEXT = {
   heading: "Tiến độ theo đợt",
+  loading: "Đang tải tiến độ",
   stepsLabel: (batch: string) => `Tiến độ ${batch}`,
   wholeOrder: "đơn hàng",
   batch: (seq: number) => `Đợt ${seq}`,

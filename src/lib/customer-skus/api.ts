@@ -12,16 +12,23 @@ export const PLATE_KEEP_CONCURRENCY = 4;
 let running = 0;
 const waiting: (() => void)[] = [];
 
+/**
+ * A finished read hands its slot straight to the next waiter (`running` unchanged) rather than freeing
+ * it and waking the waiter: the waiter resumes a microtask later, and a call made in between would see
+ * a free slot too and make it five in flight.
+ */
 async function inTurn<T>(run: () => Promise<T>): Promise<T> {
   if (running >= PLATE_KEEP_CONCURRENCY) {
     await new Promise<void>((resolve) => waiting.push(resolve));
+  } else {
+    running += 1;
   }
-  running += 1;
   try {
     return await run();
   } finally {
-    running -= 1;
-    waiting.shift()?.();
+    const next = waiting.shift();
+    if (next) next();
+    else running -= 1;
   }
 }
 

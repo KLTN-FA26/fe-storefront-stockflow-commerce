@@ -122,14 +122,43 @@ describe("quote request progress: labels", () => {
     expect(stepDetail(steps[0]!)).toBeNull();
   });
 
+  it("counts the priced designs while pricing only, not while the quote is written", () => {
+    const drafting = { ...steps[2]!, phase: "DRAFTING" as const, done: 3, total: 3 };
+    expect(stepDetail(drafting)).toBe("từ 15/12/2026 10:00");
+    const review = { ...steps[1]!, state: "CURRENT" as const, done: 1, total: 3 };
+    expect(stepDetail(review)).toBe("1/3");
+  });
+
   it("flags an overdue step and the customer's turn", () => {
     const items = progressItems(
       parse({
         ...pricing,
-        steps: [{ key: "SENT", state: "CURRENT", holder: { role: "CUSTOMER" }, overdue: true }],
+        steps: [
+          { key: "TECHNICAL_REVIEW", state: "CURRENT", holder: { role: "SALES" }, overdue: true },
+          { key: "SENT", state: "CURRENT", holder: { role: "CUSTOMER" }, overdue: false },
+        ],
       }),
     );
-    expect(items[0]).toMatchObject({ alert: true, emphasis: true, state: "current" });
+    expect(items[0]).toMatchObject({ alert: true, emphasis: false, state: "current" });
+    expect(items[1]).toMatchObject({ label: "Chờ bạn phản hồi", alert: false, emphasis: true });
+  });
+
+  it("says an expired quote has expired: no 'waiting for you', no emphasis, no overdue dot", () => {
+    // BE QuoteRequestProgress.of: SENT current with overdue = the quote EXPIRED.
+    const expired = parse({
+      ...pricing,
+      quoteId,
+      quoteNumber: "QT-1",
+      quoteStatus: "EXPIRED",
+      steps: [{ key: "SENT", state: "CURRENT", holder: { role: "CUSTOMER" }, overdue: true }],
+    });
+    expect(progressItems(expired)[0]).toMatchObject({
+      label: "Hết hiệu lực",
+      emphasis: false,
+      alert: false,
+      state: "current",
+    });
+    expect(stepLabel(expired.steps[0]!)).toBe("Hết hiệu lực");
   });
 
   it("links the quote only while the request is open: a closed one links it beside its status", () => {
@@ -150,6 +179,28 @@ describe("quote request progress: component", () => {
     expect(list.querySelectorAll("li")).toHaveLength(5);
     expect(screen.getByText("Đang tính giá").closest("li")).toHaveAttribute("aria-current", "step");
     expect(screen.getByText("2/3 · từ 15/12/2026 10:00")).toBeInTheDocument();
+  });
+
+  it("gives the progress an anchor of its own request and scrolls to it once it has loaded", async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    window.history.replaceState(null, "", `#quote-progress-${requestId}`);
+    try {
+      answer(() => pricing);
+      renderWithProviders(<QuoteRequestProgress requestId={requestId} />);
+      const list = await screen.findByRole("list", { name: "Tiến độ yêu cầu báo giá" });
+      expect(list.closest(`#quote-progress-${requestId}`)).not.toBeNull();
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    } finally {
+      window.history.replaceState(null, "", "#");
+    }
+  });
+
+  it("does not scroll when the page was opened for another anchor", async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    answer(() => pricing);
+    renderWithProviders(<QuoteRequestProgress requestId={requestId} />);
+    await screen.findByRole("list", { name: "Tiến độ yêu cầu báo giá" });
+    expect(scroll).not.toHaveBeenCalled();
   });
 
   it("shows nothing for a request the BE does not answer for (404)", async () => {

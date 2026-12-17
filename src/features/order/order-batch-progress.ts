@@ -18,13 +18,16 @@ const STATE: Record<OrderProgressStage["state"], ProgressStepsState> = {
   UNKNOWN: "todo",
 };
 
-/** The day it happened; before that the day it is expected ("Dự kiến 20/12/2026"); else nothing. */
+/**
+ * A done stage: the day it finished (BE OrderProgressSteps.stage: `at` = the last of its steps done).
+ * A current or coming stage: the day it is expected ("Dự kiến 20/12/2026") - on a current stage the
+ * BE's `at` is the day it began, which must not read as a day it was done. A late stage keeps its
+ * expected day (now past); the batch's late dot says it is late. Skipped: nothing.
+ */
 export function stageDetail(stage: OrderProgressStage): string | null {
-  if (stage.at) return formatDate(stage.at);
-  if (stage.expectedAt && stage.state !== "DONE" && stage.state !== "SKIPPED") {
-    return T.expected(formatDate(stage.expectedAt));
-  }
-  return null;
+  if (stage.state === "DONE") return stage.at ? formatDate(stage.at) : null;
+  if (stage.state === "SKIPPED") return null;
+  return stage.expectedAt ? T.expected(formatDate(stage.expectedAt)) : null;
 }
 
 export function stageItems(batch: OrderProgressBatch): ProgressStepsItem[] {

@@ -57,6 +57,8 @@ export function mockOrderProgress(order: {
     return {
       key,
       state,
+      // As the BE: a current stage carries the day it began (`at`), beside its expected day.
+      ...(state === "CURRENT" ? { at: new Date(placed + index * 2 * DAY).toISOString() } : {}),
       expectedAt: day(placed, index * 3 + 2),
       // Signing and paying wait for the customer.
       yourTurn: state === "CURRENT" && (key === "CONTRACT" || key === "PAYMENT"),

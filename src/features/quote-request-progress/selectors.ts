@@ -21,8 +21,19 @@ function waitsOnCustomer(step: QuoteRequestProgressStep): boolean {
   return holder === HOLDER_CUSTOMER;
 }
 
+/**
+ * The quote sent to the customer is past its validity: SENT is current and the BE flags it overdue,
+ * which on SENT means exactly a quote EXPIRED (QuoteRequestProgress.of); the top-level quoteStatus
+ * says the same when the quote is named. Nothing waits on the customer any more.
+ */
+function expiredQuote(step: QuoteRequestProgressStep, quoteStatus?: string | null): boolean {
+  return (
+    step.key === "SENT" && step.state === "CURRENT" && (step.overdue || quoteStatus === "EXPIRED")
+  );
+}
+
 /** The step's label as the customer reads it: who acts now, never a staff name or an internal role. */
-export function stepLabel(step: QuoteRequestProgressStep): string {
+export function stepLabel(step: QuoteRequestProgressStep, quoteStatus?: string | null): string {
   const state = STATE[step.state];
   const byState = (labels: { todo: string; current: string; done: string }) =>
     state === "current" ? labels.current : state === "todo" ? labels.todo : labels.done;
@@ -38,7 +49,7 @@ export function stepLabel(step: QuoteRequestProgressStep): string {
       if (state === "current" && step.phase === "DRAFTING") return T.steps.drafting;
       return byState(T.steps.PREPARING_QUOTE);
     case "SENT":
-      return byState(T.steps.SENT);
+      return expiredQuote(step, quoteStatus) ? T.steps.expired : byState(T.steps.SENT);
     case "CUSTOMER_ANSWER":
       if (step.outcome === "ACCEPTED") return T.steps.accepted;
       if (step.outcome === "CHANGES_REQUESTED") return T.steps.changesRequested;
@@ -55,7 +66,9 @@ export function stepLabel(step: QuoteRequestProgressStep): string {
 export function stepDetail(step: QuoteRequestProgressStep): string | null {
   if (step.state !== "CURRENT") return null;
   const parts: string[] = [];
-  if (step.done != null && step.total != null && step.total > 1) {
+  // PREPARING_QUOTE counts the designs priced: shown while pricing, not once the quote is being written.
+  const counted = step.key !== "PREPARING_QUOTE" || step.phase === "PRICING";
+  if (counted && step.done != null && step.total != null && step.total > 1) {
     parts.push(`${formatNumber(step.done)}/${formatNumber(step.total)}`);
   }
   if (step.since) parts.push(T.since(formatDateTime(step.since)));
@@ -64,16 +77,21 @@ export function stepDetail(step: QuoteRequestProgressStep): string | null {
 
 /** The BE's steps as the shared stepper draws them; the customer's turn is the quote sent to them. */
 export function progressItems(progress: QuoteRequestProgress): ProgressStepsItem[] {
-  return progress.steps.map((step, index) => ({
-    key: `${step.key}-${index}`,
-    label: stepLabel(step),
-    state: STATE[step.state],
-    detail: stepDetail(step),
-    alert: step.overdue,
-    emphasis:
-      step.state === "CURRENT" &&
-      (step.key === "SENT" || (step.key === "SALES_REVIEW" && waitsOnCustomer(step))),
-  }));
+  return progress.steps.map((step, index) => {
+    // An expired quote says so in its label; no "your turn" and no overdue dot on top of it.
+    const expired = expiredQuote(step, progress.quoteStatus);
+    return {
+      key: `${step.key}-${index}`,
+      label: stepLabel(step, progress.quoteStatus),
+      state: STATE[step.state],
+      detail: stepDetail(step),
+      alert: step.overdue && !expired,
+      emphasis:
+        !expired &&
+        step.state === "CURRENT" &&
+        (step.key === "SENT" || (step.key === "SALES_REVIEW" && waitsOnCustomer(step))),
+    };
+  });
 }
 
 /**

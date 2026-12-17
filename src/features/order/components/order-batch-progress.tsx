@@ -1,4 +1,5 @@
 import { ORDER_BATCH_PROGRESS_TEXT as T } from "@/constants/order-batch-progress-text";
+import { Skeleton } from "@/components/shared";
 import { ProgressSteps } from "@/components/storefront/progress-steps";
 
 import { batchTitle, batchWindowText, stageItems } from "../order-batch-progress";
@@ -61,5 +62,19 @@ export function OrderBatchProgressCard({ batches }: { batches: readonly OrderPro
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * Holds the batch card's place while the batches are read, so the page does not jump when they
+ * replace the hero's derived stepper: one batch's heading and five-stage row.
+ */
+export function OrderBatchProgressSkeleton() {
+  return (
+    <div role="status" aria-label={T.loading} className={`${CARD} space-y-3`}>
+      <Skeleton className="h-5 w-32 rounded-[var(--r-md)]" />
+      <Skeleton className="h-4 w-48 rounded-[var(--r-md)]" />
+      <Skeleton className="h-14 w-full rounded-[var(--r-md)]" />
+    </div>
   );
 }
