@@ -14,4 +14,6 @@ export const FLOW_TEXT = {
   quoteRequestCardText13: "Xem dự án",
   quoteRequestCardText14: "Ngày giao mong muốn",
   quoteRequestCardText15: "Chưa có SKU riêng",
+  /** The project page's progress of the request (quote rework B4.1). */
+  viewProgress: "Xem tiến độ",
 } as const;

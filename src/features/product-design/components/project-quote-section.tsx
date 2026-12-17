@@ -11,6 +11,7 @@ import { useHasPermission } from "@/lib/auth/my-permissions";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import { isPendingMergeAsk } from "@/lib/domain/quote-merge-ask";
+import { QuoteRequestProgress } from "@/features/quote-request-progress";
 
 import {
   currentQuoteRequest,
@@ -267,6 +268,7 @@ function ProjectQuoteRequestSection({
       ) : (
         <p className="text-ink-tertiary text-sm">Dự án chưa có yêu cầu báo giá nào.</p>
       )}
+      {current && !history ? <QuoteRequestProgress requestId={current.id} /> : null}
       {dialogs}
     </section>
   );

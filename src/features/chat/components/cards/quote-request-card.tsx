@@ -4,6 +4,7 @@ import { STORE_ROUTES } from "@/constants";
 import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
 import { FLOW_TEXT } from "@/constants/chat-quote-request-card-text";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
+import { QUOTE_PROGRESS_ANCHOR } from "@/constants/quote-request-progress-text";
 
 import { desiredDeliveryText } from "@/lib/domain/desired-delivery-dates";
 import { formatNumber } from "@/lib/format/number";
@@ -92,6 +93,8 @@ export function DesignQuoteRequestCard({ payload }: { payload: DesignQuoteReques
 export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequestPayload }) {
   const merge = payload.merge;
   const merged = payload.outcome === "MERGED" || merge?.state === "ABSORBED";
+  // A request still on its way to a quote: the project page shows where it stands.
+  const tracked = !merged && payload.outcome !== "CLOSED" && payload.outcome !== "CLOSED_BY_STAFF";
   return (
     <CardFrame
       eyebrow={FLOW_TEXT.quoteRequestCardText12}
@@ -101,8 +104,15 @@ export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequ
         mergeRequestStatusMeta(merge?.state) ?? requestStatusMeta(payload.status, payload.quoteId)
       }
       footer={
-        <Link href={STORE_ROUTES.design.project(payload.projectId)} className={CARD_LINK}>
-          {FLOW_TEXT.quoteRequestCardText13}
+        <Link
+          href={
+            tracked
+              ? `${STORE_ROUTES.design.project(payload.projectId)}#${QUOTE_PROGRESS_ANCHOR}`
+              : STORE_ROUTES.design.project(payload.projectId)
+          }
+          className={CARD_LINK}
+        >
+          {tracked ? FLOW_TEXT.viewProgress : FLOW_TEXT.quoteRequestCardText13}
         </Link>
       }
     >

@@ -1,0 +1,84 @@
+import { HOLDER_CUSTOMER } from "@/features/quote-request-progress/schemas";
+
+import { fail, ok } from "./design-rows";
+
+import type { MockResult, ProjectQuoteRequestRow } from "./design-rows";
+import type { StoreContext } from "./design-store-context";
+
+type Step = {
+  key: "SALES_REVIEW" | "TECHNICAL_REVIEW" | "PREPARING_QUOTE" | "SENT" | "CUSTOMER_ANSWER";
+  state: "DONE" | "CURRENT" | "TODO";
+  /** SALES, PRODUCTION_COORDINATOR or the customer (`HOLDER_CUSTOMER`). */
+  holder: { role: string };
+  phase?: "PRICING" | "DRAFTING";
+  since?: string;
+  overdue: boolean;
+  done?: number;
+  total?: number;
+};
+
+const step = (
+  key: Step["key"],
+  state: Step["state"],
+  role: Step["holder"]["role"],
+  extra: Partial<Step> = {},
+): Step => ({ key, state, holder: { role }, overdue: false, ...extra });
+
+/**
+ * The customer's five steps of a request (BE QuoteRequestProgress.forCustomer), over the mock's rows:
+ * the design steps count the request's designs, a request whose designs are all approved is being
+ * priced, and one closed as QUOTED is being drafted (the mock never sends the quote, so no quoteId:
+ * as the BE, a quote the customer was not shown is not named). Jackson's non_null: no null fields.
+ */
+function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
+  const statuses = row.lines
+    .map((line) => ctx.state().designs.find((d) => d.id === line.designId)?.status ?? "ARCHIVED")
+    .filter((status) => status !== "ARCHIVED");
+  const total = statuses.length;
+  const passedSales = statuses.filter((s) => s === "PENDING_REVIEW" || s === "APPROVED").length;
+  const approved = statuses.filter((s) => s === "APPROVED").length;
+  const since = row.requestedAt;
+  const quoted = row.status === "CLOSED" && row.closedOutcome === "QUOTED";
+  const salesDone = quoted || (total > 0 && passedSales === total);
+  const technicalDone = quoted || (total > 0 && approved === total);
+  const counts = { done: 0, total };
+  const steps: Step[] = [
+    salesDone
+      ? step("SALES_REVIEW", "DONE", "SALES", { done: total, total })
+      : statuses.includes("DRAFT")
+        ? step("SALES_REVIEW", "CURRENT", HOLDER_CUSTOMER, { since, done: passedSales, total })
+        : step("SALES_REVIEW", "TODO", "SALES", { done: passedSales, total }),
+    technicalDone
+      ? step("TECHNICAL_REVIEW", "DONE", "PRODUCTION_COORDINATOR", { done: total, total })
+      : statuses.includes("PENDING_REVIEW")
+        ? step("TECHNICAL_REVIEW", "CURRENT", "PRODUCTION_COORDINATOR", {
+            since,
+            done: approved,
+            total,
+          })
+        : step("TECHNICAL_REVIEW", "TODO", "PRODUCTION_COORDINATOR", { done: approved, total }),
+  ];
+  if (quoted) {
+    steps.push(
+      step("PREPARING_QUOTE", "CURRENT", "SALES", {
+        phase: "DRAFTING",
+        since: row.closedAt ?? since,
+        done: total,
+        total,
+      }),
+    );
+  } else if (technicalDone && row.status === "OPEN") {
+    steps.push(step("PREPARING_QUOTE", "CURRENT", "SALES", { phase: "PRICING", since, ...counts }));
+  } else {
+    steps.push(step("PREPARING_QUOTE", "TODO", "SALES", counts));
+  }
+  steps.push(step("SENT", "TODO", HOLDER_CUSTOMER), step("CUSTOMER_ANSWER", "TODO", "SALES"));
+  return steps;
+}
+
+/** GET /design-project-quote-requests/mine/{requestId}/progress: 404 for a request the mock does not hold. */
+export function quoteRequestProgressOf(ctx: StoreContext, requestId: string): MockResult {
+  const row = ctx.state().projectQuoteRequests.find((r) => r.id === requestId);
+  if (!row) return fail(404, "NOT_FOUND", "Quote request not found");
+  return ok({ requestId: row.id, requestStatus: row.status, steps: stepsOf(ctx, row) });
+}
