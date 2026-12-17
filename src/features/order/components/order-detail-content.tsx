@@ -33,7 +33,7 @@ import { OrderRefundCard } from "./order-refund-card";
 import { OrderReturnsCard } from "./order-returns-card";
 import { OrderShortfallCards, mayHaveShortfallCards } from "./order-shortfall-cards";
 import { OrderStaleNotice } from "./order-states";
-import { OrderStatusHero } from "./order-status-hero";
+import { OrderProgressOverview } from "./order-progress-overview";
 import { OrderTimelineCard } from "./order-timeline-card";
 import { OrderVehiclesCard } from "./order-vehicles-card";
 import { useOrderDetailScreen } from "./use-order-detail-screen";
@@ -191,7 +191,8 @@ export function OrderDetailContent({
             </TabsList>
           </div>
           <TabsContent value="overview" className="space-y-5">
-            <OrderStatusHero
+            <OrderProgressOverview
+              orderId={order.orderId}
               waitingHint={contractWaitingText(contract.data, order.sourceQuoteNumber)}
               group={group}
               holdReason={order.holdReasonPublic}
