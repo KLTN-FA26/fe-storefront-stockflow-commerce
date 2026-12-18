@@ -10,11 +10,11 @@ import { createDesignMockStore } from "./design-store";
 const NOW = new Date("2026-12-18T03:00:00Z");
 const { returned, approved } = MOCK_DESIGN_IDS;
 
-async function store() {
+async function store(storage = createMemoryStorage()) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   let ids = 0;
   const created = await createDesignMockStore({
-    storage: createMemoryStorage(),
+    storage,
     now: () => NOW,
     newId: () => `5e5e0000-0000-4000-8000-${(0x3000 + ids++).toString(16).padStart(12, "0")}`,
     readImageSize: async () => ({ widthPx: 10, heightPx: 10 }),
@@ -58,6 +58,25 @@ describe("design mock quote request progress", () => {
     expect(progress.steps[0]).toMatchObject({
       state: "CURRENT",
       holder: { role: "CUSTOMER" },
+      done: 1,
+      total: 2,
+    });
+  });
+
+  it("is with Sales while a design waits for them, before one back with the customer", async () => {
+    const storage = createMemoryStorage();
+    const s = await store(storage);
+    const requestId = await asking(s, [approved, returned]);
+    // the returned draft sent again: SALES_REVIEW, as the BE's project submission leaves it
+    const snapshot = await storage.load();
+    const designs = (snapshot?.rows as { designs: { id: string; status: string }[] }).designs;
+    designs.find((d) => d.id === returned)!.status = "SALES_REVIEW";
+    await storage.save(snapshot!);
+    const progress = await progressOf(s, requestId);
+    expect(progress.steps[0]).toMatchObject({
+      key: "SALES_REVIEW",
+      state: "CURRENT",
+      holder: { role: "SALES" },
       done: 1,
       total: 2,
     });

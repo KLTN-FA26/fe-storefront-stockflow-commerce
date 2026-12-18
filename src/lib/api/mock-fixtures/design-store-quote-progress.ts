@@ -45,9 +45,12 @@ function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
   const steps: Step[] = [
     salesDone
       ? step("SALES_REVIEW", "DONE", "SALES", { done: total, total })
-      : statuses.includes("DRAFT")
-        ? step("SALES_REVIEW", "CURRENT", HOLDER_CUSTOMER, { since, done: passedSales, total })
-        : step("SALES_REVIEW", "TODO", "SALES", { done: passedSales, total }),
+      : // as the BE: a design Sales still look at comes before one back with the customer
+        statuses.includes("SALES_REVIEW")
+        ? step("SALES_REVIEW", "CURRENT", "SALES", { since, done: passedSales, total })
+        : statuses.includes("DRAFT")
+          ? step("SALES_REVIEW", "CURRENT", HOLDER_CUSTOMER, { since, done: passedSales, total })
+          : step("SALES_REVIEW", "TODO", "SALES", { done: passedSales, total }),
     technicalDone
       ? step("TECHNICAL_REVIEW", "DONE", "PRODUCTION_COORDINATOR", { done: total, total })
       : statuses.includes("PENDING_REVIEW")
