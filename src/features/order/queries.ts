@@ -6,6 +6,7 @@ import { ORDERS_QUERY_ROOT } from "@/lib/api/query-keys";
 
 import { getMyOrders, getOrder, getOrderVehicles } from "./api";
 import { isApiError } from "./errors";
+import { getMyOrderProgress } from "./order-progress-api";
 import { isValidOrderId } from "./schemas";
 import type { MyOrdersParams } from "./types";
 
@@ -16,6 +17,8 @@ export const orderKeys = {
   details: () => [...orderKeys.all, "detail"] as const,
   detail: (orderId: string) => [...orderKeys.details(), orderId] as const,
   vehicles: (orderId: string) => [...orderKeys.all, "vehicles", orderId.toLowerCase()] as const,
+  /** The order's progress by delivery batch (order-progress-api.ts). */
+  progress: (orderId: string) => [...orderKeys.all, "progress", orderId.toLowerCase()] as const,
   /** The order's delivery schedule in force (contract-queries.ts). */
   deliverySchedule: (orderId: string) =>
     [...orderKeys.all, "delivery-schedule", orderId.toLowerCase()] as const,
@@ -60,6 +63,20 @@ export function useOrderVehicles(orderId: string, enabled = true) {
   return useQuery({
     queryKey: orderKeys.vehicles(orderId),
     queryFn: ({ signal }) => getOrderVehicles(orderId, signal),
+    enabled: enabled && isValidOrderId(orderId),
+    retry: retryTransient,
+    ...QUERY_TIMES.tracking,
+  });
+}
+
+/**
+ * The order's progress by delivery batch; null when the BE has none for it (404). Read like tracking:
+ * the warehouse and the vehicles move it while the page is open.
+ */
+export function useMyOrderProgress(orderId: string, enabled = true) {
+  return useQuery({
+    queryKey: orderKeys.progress(orderId),
+    queryFn: ({ signal }) => getMyOrderProgress(orderId, signal),
     enabled: enabled && isValidOrderId(orderId),
     retry: retryTransient,
     ...QUERY_TIMES.tracking,

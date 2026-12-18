@@ -1,5 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "@/lib/api/client";
+import { renderWithProviders } from "@/test/render";
 
 import { createMockOrderBook, seedMockOrders } from "@/lib/api/mock-fixtures/orders";
 import { MOCK_PENDING_CONTRACT_ORDER_ID } from "@/lib/api/mock-fixtures/orders";
@@ -15,6 +19,13 @@ const surcharge = {
   taxRate: 8,
   taxAmount: 14_400,
 };
+
+// The lines read each SKU's plate keep day (no day here: 204), under the app's query client.
+const render = (ui: ReactElement) => renderWithProviders(ui);
+beforeEach(() => {
+  vi.spyOn(api, "get").mockResolvedValue({ status: 204, data: "" });
+});
+afterEach(() => vi.restoreAllMocks());
 
 const parse = (fees?: unknown[]) => orderDtoSchema.parse({ ...beOrder, ...(fees ? { fees } : {}) });
 

@@ -1,4 +1,5 @@
 import { LineGoods } from "@/components/storefront/line-goods";
+import { PlateKeepLine } from "@/lib/customer-skus";
 import { goodsName } from "@/lib/domain/goods-name";
 import { cartonSurchargeLineText } from "@/lib/domain/quote-fees";
 import { isUnsellable, UNSELLABLE_LINE_TAG } from "@/lib/domain/quote-purchasability";
@@ -54,6 +55,7 @@ function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: b
         previewUrl={line.previewUrl}
         unitsPerCarton={line.unitsPerCarton}
       />
+      <PlateKeepLine sku={line.sku} />
       {markUnsellable && isUnsellable(line.purchasability) ? <UnsellableTag /> : null}
       <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Fact label="Số lượng">{cartonsText(shown.cartons, shown.units)}</Fact>

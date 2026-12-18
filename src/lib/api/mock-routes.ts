@@ -21,6 +21,7 @@ import {
 import { createMockOrderBook, seedMockOrders, type MockOrderDeps } from "./mock-fixtures/orders";
 import { registerMyPermissionsMockRoute } from "./mock-my-permissions";
 import { registerCreditRequestMockRoutes } from "./mock-credit-requests";
+import { registerCustomerSkuMockRoutes } from "./mock-customer-skus";
 import { registerNotificationMockRoutes } from "./mock-notifications";
 import { registerOrderMockRoutes } from "./mock-orders";
 import { registerPrintSampleMockRoutes } from "./mock-print-samples";
@@ -216,6 +217,8 @@ export function registerAllMockRoutes(): void {
     createMockOrderBook(MOCK_CUSTOMER_ID, seedMockOrders(MOCK_CUSTOMER_ID), deps),
   );
   registerMyPermissionsMockRoute();
+  // "Khuôn lưu đến" on order and quote lines (BE CustomerPlateKeepController, quote rework B3.4).
+  registerCustomerSkuMockRoutes();
   // The customer's credit requests (BE PR #490): the account page's credit card and /credit-requests/{id}.
   registerCreditRequestMockRoutes(MOCK_CUSTOMER_ID);
 

@@ -30,6 +30,7 @@ import {
   seedMockReturns,
   type MockReturnBook,
 } from "./mock-fixtures/returns";
+import { mockOrderProgress } from "./mock-fixtures/order-progress";
 import { onMockChatEvent, type MockChatEvent } from "./mock-fixtures/wf02";
 
 const respond = (result: MockResult) => ({ status: result.status, data: result.data, headers: {} });
@@ -99,6 +100,17 @@ export function registerOrderMockRoutes(
     return found.status === 200
       ? { status: 200, data: { success: true, data: [] }, headers: {} }
       : respond(found);
+  });
+  // BE OrderProgressController#mine: the order by delivery batch (mock-fixtures/order-progress.ts).
+  registerMockRoute("GET", "/fulfillment/orders/me/:orderId/progress", (config) => {
+    const found = book.get(pathParams(config).orderId ?? "");
+    if (found.status !== 200) return respond(found);
+    const order = (found.data as { data: Parameters<typeof mockOrderProgress>[0] }).data;
+    return {
+      status: 200,
+      data: { success: true, data: mockOrderProgress(order) },
+      headers: {},
+    };
   });
   registerMockRoute("GET", "/einvoices/me", (config) =>
     respond(book.myEInvoices(queryParams(config))),
