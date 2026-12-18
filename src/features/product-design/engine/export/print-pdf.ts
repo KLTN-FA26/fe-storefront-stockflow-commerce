@@ -48,6 +48,13 @@ export type PrintPage = {
   vector?: VectorPage;
   /** The product's and the print area's outlines (`PrintSurface.guides()`), in the page's flat mm. */
   guides: PrintGuide[];
+  /**
+   * FE-02 §A6: how far the BleedBox reaches past the TrimBox on every side, in mm (the print option's `bleedMm`);
+   * 0 or absent = the BleedBox is the TrimBox.
+   */
+  bleedMm?: number;
+  /** The surface's solid background, painted out to the BleedBox under the artwork; absent = nothing there. */
+  bleedFill?: readonly [r: number, g: number, b: number];
 };
 
 /** The whole design file: its pages, the profiles it embeds and what identifies it. */
@@ -114,9 +121,25 @@ export function pageBoxPt(widthMm: number, heightMm: number, guides: readonly Pr
   ] as const;
 }
 
+/** The MediaBox: the page round the guides, grown to hold the BleedBox when the bleed reaches past it. */
+export function mediaBoxPt(
+  box: readonly [number, number, number, number],
+  bleed: number,
+  width: number,
+  height: number,
+) {
+  const [x, y, w, h] = box;
+  const x0 = Math.min(x, -bleed);
+  const y0 = Math.min(y, -bleed);
+  const x1 = Math.max(x + w, width + bleed);
+  const y1 = Math.max(y + h, height + bleed);
+  return [x0, y0, x1 - x0, y1 - y0] as const;
+}
+
 /**
- * A page whose TrimBox and BleedBox are the print area's box `widthMm × heightMm` (in pt) at the
- * origin, and whose MediaBox (`pageBoxPt`) holds the guides with a margin. The artwork is the page's
+ * A page whose TrimBox is the print area's box `widthMm × heightMm` (in pt) at the origin, whose BleedBox is that box
+ * grown by `bleedMm` on every side (FE-02 §A6; the trim itself without one), and whose MediaBox (`pageBoxPt`) holds
+ * the guides with a margin and the BleedBox. The artwork is the page's
  * vectors, else its bands stacked from the top, each as wide as the area and as tall as its share of
  * the rows; bands meet edge to edge and never cover each other, so every row is painted once
  * (`BandRows`). Returns the page and the optional-content groups of its layers.
@@ -125,13 +148,25 @@ async function addPrintPage(
   pdf: PdfDocument,
   lib: PdfLib,
   srgb: PDFRef,
-  { bands, vector, widthMm, heightMm, guides }: PrintPage,
+  { bands, vector, widthMm, heightMm, guides, bleedMm = 0, bleedFill }: PrintPage,
 ): Promise<{ page: PDFPage; layers: PDFRef[] }> {
   const [width, height] = [mmToPt(widthMm), mmToPt(heightMm)];
+  const bleed = mmToPt(bleedMm);
   const page = pdf.addPage([width, height]);
-  page.setMediaBox(...pageBoxPt(widthMm, heightMm, guides));
-  page.setBleedBox(0, 0, width, height);
+  page.setMediaBox(...mediaBoxPt(pageBoxPt(widthMm, heightMm, guides), bleed, width, height));
+  page.setBleedBox(-bleed, -bleed, width + 2 * bleed, height + 2 * bleed);
   page.setTrimBox(0, 0, width, height);
+  // The background reaches the BleedBox (FE-02 §A6), under the artwork that stops at the trim.
+  if (bleed > 0 && bleedFill) {
+    const [r, g, b] = bleedFill;
+    page.drawRectangle({
+      x: -bleed,
+      y: -bleed,
+      width: width + 2 * bleed,
+      height: height + 2 * bleed,
+      color: lib.rgb(r, g, b),
+    });
+  }
 
   if (vector) return { page, layers: await addVectorArt(pdf, lib, page, srgb, vector) };
   const rows = bands.reduce((sum, band) => sum + band.heightPx, 0);

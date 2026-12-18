@@ -13,6 +13,7 @@ import {
   createRevision,
   deleteDesign,
   getAssetDownloadUrl,
+  getImageAnalysis,
   getDesign,
   getDesignDocument,
   getDesignHistory,
@@ -236,6 +237,28 @@ describe("document and images", () => {
     expect((await listDesignAssets(draft)).map((a) => a.assetId)).toContain(asset.assetId);
     expect(await getAssetDownloadUrl(draft, asset.assetId)).toMatchObject({
       url: `blob:mock/asset/${asset.assetId}`,
+    });
+  });
+
+  it("reads the server's colour reading of a placed image (GET …/assets/{assetId}/analysis)", async () => {
+    const file = new Blob([pngBytes(1200, 800)], { type: "image/png" });
+    const asset = await uploadDesignAsset(draft, file, "logo.png", "key-a");
+
+    // The mock does not measure pixels: it answers as the BE does for an image it could not tell.
+    expect(await getImageAnalysis(draft, asset.assetId)).toEqual({
+      outcome: "UNSURE",
+      tone: "UNSURE",
+      colourCount: 0,
+      dominantColours: [],
+    });
+    expect(backend.get).toHaveBeenCalledWith(
+      `/designs/${draft}/assets/${asset.assetId}/analysis`,
+      expect.anything(),
+    );
+    await expect(
+      getImageAnalysis(draft, "01a00000-0000-7000-8000-00000000dead"),
+    ).rejects.toMatchObject({
+      status: 404,
     });
   });
 

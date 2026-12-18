@@ -5,6 +5,7 @@ import type {
   PreflightIssueDto,
   ProjectRefDto,
 } from "./design-dtos";
+import { toDesignPrint, toLastReturn } from "./design-print-mappers";
 import { engineRuleOf, describePreflightRule } from "./preflight-messages";
 import { designArtifactRoleSchema, designEventTypeSchema } from "./schemas";
 import { printAreaCodeSchema } from "./engine/template/schema";
@@ -22,13 +23,10 @@ export const DRAFT_LIMIT = 50;
  *  - `product.title` ← `productName`, else the slug; `variant.label` ← `variantName`, else the SKU (F-7);
  *  - `sourceSnapshotId` ← `parentSnapshotId`, `submittedAt` ← `reviewRequestedAt` (F-4);
  *  - `approvedAt` ← `reviewedAt` once APPROVED (F-4); `customerSku` is sent on an approved design only (BE-2);
- *  - `lastReturn` ← `reviewNotes` + `reviewedAt` on a DRAFT: the BE sets the notes only when the reviewer
- *    (Production Coordinator) returns a design and clears them on approval (F-5); `updatedAt` stands in for a missing
- *    `reviewedAt`.
+ *  - `lastReturn`, `print`: `design-print-mappers.ts` (FE-02 §A9; an older BE's `reviewNotes` still marks a return).
  */
 export function toDesign(dto: DesignDraftDto, project: ProjectRefDto | null): Design {
   const updatedAt = dto.updatedAt ?? "";
-  const reason = dto.reviewNotes?.trim();
   return {
     id: dto.id,
     name: dto.name,
@@ -45,8 +43,8 @@ export function toDesign(dto: DesignDraftDto, project: ProjectRefDto | null): De
     ...(dto.unitsPerCarton ? { unitsPerCarton: dto.unitsPerCarton } : {}),
     project: project ? { id: project.id, name: project.name, status: project.status } : null,
     sourceSnapshotId: dto.parentSnapshotId ?? null,
-    lastReturn:
-      dto.status === "DRAFT" && reason ? { reason, returnedAt: dto.reviewedAt ?? updatedAt } : null,
+    lastReturn: toLastReturn(dto),
+    print: toDesignPrint(dto.print),
     previewUrl: dto.previewUrl ?? null,
     updatedAt,
     submittedAt: dto.reviewRequestedAt ?? null,
@@ -103,10 +101,13 @@ export function toDesignFiles(artifacts: readonly DesignArtifactDto[]): DesignFi
 export function toPreflightIssues(issues: readonly PreflightIssueDto[]): ReportedPreflightIssue[] {
   return issues.map((issue) => {
     const surface = printAreaCodeSchema.safeParse(issue.surfaceCode);
+    // FE-02 §A8: only a BLOCK stops the round; a REVIEW goes to the coordinator, a NOTE is for the customer.
+    const blocks = !issue.level || issue.level === "BLOCK";
+    const sentence = describePreflightRule(issue);
     return {
       ruleId: engineRuleOf(issue.rule),
-      level: "fail" as const,
-      message: describePreflightRule(issue),
+      level: blocks ? ("fail" as const) : ("note" as const),
+      message: issue.level === "REVIEW" ? `Cần soát: ${sentence}` : sentence,
       ...(surface.success ? { surfaceCode: surface.data } : {}),
       ...(issue.elementId ? { elementId: issue.elementId } : {}),
     };

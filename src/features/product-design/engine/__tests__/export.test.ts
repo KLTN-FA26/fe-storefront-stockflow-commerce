@@ -434,6 +434,35 @@ describe("design file PDF (one page per print area, the page the area's size)", 
     expect(raw).not.toContain("/White");
   });
 
+  it("FE-02 §A6: with the option's bleed, the BleedBox reaches past the TrimBox by it on every side, inside the MediaBox", async () => {
+    const pdf = await PDFDocument.load(await buildPrintPdf(job([frontPage({ bleedMm: 3 })])));
+    const page = pdf.getPage(0);
+    const b = mmToPt(3);
+    expectArgs(Object.values(page.getTrimBox()), [0, 0, mmToPt(260), mmToPt(280)]);
+    expectArgs(Object.values(page.getBleedBox()), [
+      -b,
+      -b,
+      mmToPt(260) + 2 * b,
+      mmToPt(280) + 2 * b,
+    ]);
+    const media = page.getMediaBox();
+    expect(media.x).toBeLessThanOrEqual(-b);
+    expect(media.x + media.width).toBeGreaterThanOrEqual(mmToPt(260) + b);
+  });
+
+  it("grows the MediaBox when the bleed is wider than the white margin", async () => {
+    const pdf = await PDFDocument.load(
+      await buildPrintPdf(job([frontPage({ bleedMm: PAGE_MARGIN_MM + 4 })])),
+    );
+    const b = mmToPt(PAGE_MARGIN_MM + 4);
+    expectArgs(Object.values(pdf.getPage(0).getMediaBox()), [
+      -b,
+      -b,
+      mmToPt(260) + 2 * b,
+      mmToPt(280) + 2 * b,
+    ]);
+  });
+
   it("writes one page per area, each with its own size and only its artwork", async () => {
     const pages: PageInput[] = [frontPage(), frontPage({ code: "LEFT", widthMm: 120 })];
     const pdf = await PDFDocument.load(await buildPrintPdf(job(pages)));

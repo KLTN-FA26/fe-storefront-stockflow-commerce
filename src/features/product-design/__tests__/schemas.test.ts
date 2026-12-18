@@ -36,8 +36,14 @@ const refuses = (schema: z.ZodType, value: unknown) =>
   expect(() => schema.parse(value)).toThrow(z.ZodError);
 
 describe("a design as the screens read it", () => {
-  it("knows the four statuses of the docs' lifecycle", () => {
-    expect(designStatusSchema.options).toEqual(["DRAFT", "PENDING_REVIEW", "APPROVED", "ARCHIVED"]);
+  it("knows the five statuses of the lifecycle (docs 12 §4 + FE-02 §2)", () => {
+    expect(designStatusSchema.options).toEqual([
+      "DRAFT",
+      "SALES_REVIEW",
+      "PENDING_REVIEW",
+      "APPROVED",
+      "ARCHIVED",
+    ]);
   });
 
   it("parses a draft, a returned draft and an approved design", () => {

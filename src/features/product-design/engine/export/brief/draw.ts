@@ -157,7 +157,6 @@ function overview(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefC
       ["SKU gốc", brief.sku],
       ["SKU riêng của khách", "Sinh khi duyệt"],
       ["Vật liệu", brief.material],
-      ["Màu in", brief.printColor],
       ["Kích thước", brief.dimensions],
       ["Vùng in (thành phẩm)", areas],
     ],

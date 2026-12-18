@@ -2,13 +2,15 @@ import type { DesignElement } from "../../document/schema";
 import { containmentPoints, elementOutline } from "../../geometry/element";
 import { alongEdges, pointInPolygon } from "../../geometry/polygon";
 import type { PointMm } from "../../geometry/types";
+import type { PrintFrames } from "../../surfaces/print-frames";
 import type { PrintSurface } from "../../surfaces/types";
 import type { PreflightIssue, SurfaceScope } from "../types";
+import { frameIssues } from "./print";
 
-// BR-05 (docs 12 §6, chốt lại 2026-12-01): content stays on the print area — the one line to keep
-// inside; there is no safe line, no bleed and no glue flap (the producer adds them). An image or a
-// drawing that covers the whole area is a background, cut to the area (PO 2026-11-22, Q5 / SD-2,
-// SD-3: as the BE `LayoutPreflight.areaIssue`); the surface background, not an element, always may.
+// BR-05 (docs 12 §6, chốt lại 2026-12-01): content stays on the print area. An image or a drawing that covers the whole
+// area is a background, cut to the area (PO 2026-11-22, Q5 / SD-2, SD-3); the surface background, not an element,
+// always may. Under a print method (FE-02 §A1, SF-7) the frames replace the area's edge, as the BE
+// `LayoutPreflight.areaIssues` / `anchorIssues` do: past them by more than the bleed is cut off, then the seam.
 
 /**
  * Outline points are tested this far (mm) inside the outline, so float noise on an element laid
@@ -46,12 +48,18 @@ const coversArea = (surface: PrintSurface, outline: PointMm[]) =>
   surface.areaSamples().every((p) => pointInPolygon(p, outline));
 
 /**
- * Where an element sits on its surface (BE `LayoutPreflight.areaIssue` / `anchorIssue`):
- * `OUTSIDE_PRINT_AREA` when it covers none of the area, when a text is anchored off it, or when any
- * of it reaches past the area — unless an image or a drawing covers all of it (a background, cut to
- * the area). "Any of it" is read off `containmentPoints`: on the cup the middle of an edge counts too.
+ * Where an element sits on its surface (BE `LayoutPreflight.areaIssues` / `anchorIssues`), in the BE's order:
+ * `OUTSIDE_PRINT_AREA` when it covers none of the area; an image or a drawing covering all of it is a background and
+ * passes; then, with no print method (`frames` null), when a text is anchored off the area or any of it reaches past
+ * the area. Under a print method the frames decide instead (`frameIssues`): reaching past the area within the bleed is
+ * fine, past it is cut off, and a face the layout leaves out is not checked. "Any of it" is read off
+ * `containmentPoints`: on the cup the middle of an edge counts too.
  */
-export function areaIssues(scope: SurfaceScope, el: DesignElement): PreflightIssue[] {
+export function areaIssues(
+  scope: SurfaceScope,
+  el: DesignElement,
+  frames: PrintFrames | null,
+): PreflightIssue[] {
   const { input, surface, code } = scope;
   const outline = pulledIn(elementOutline(el, surface, input.sizer(el)));
   const at = { surfaceCode: code, elementId: el.id };
@@ -63,12 +71,19 @@ export function areaIssues(scope: SurfaceScope, el: DesignElement): PreflightIss
   };
 
   if (!overlapsArea(surface, outline)) return [outside];
+  // The studio measures text, the server cannot: a text is never a background, its lines stay on the area.
+  if (el.type !== "text" && coversArea(surface, outline)) return [];
+  const points = containmentPoints(el, surface, outline);
+  if (frames) {
+    if (!frames.printed) return [];
+    // BE `anchorIssues` under a print method: the text's anchor in a frame and off the seam; the studio also checks
+    // how far its lines reach (it has the fonts, V13), so the anchor joins the outline's points.
+    const anchor = el.type === "text" ? [surface.toFlat(el.placement.u, el.placement.v)] : [];
+    return frameIssues(frames, surface, [...anchor, ...points], at);
+  }
   // BE `anchorIssue`: a text anchored off the area is outside it, wherever its lines reach (C11).
   if (el.type === "text" && !surface.contains(surface.toFlat(el.placement.u, el.placement.v))) {
     return [outside];
   }
-  // The studio measures text, the server cannot: a text is never a background, its lines stay on the area.
-  if (el.type !== "text" && coversArea(surface, outline)) return [];
-  const points = containmentPoints(el, surface, outline);
   return points.some((p) => !surface.contains(p)) ? [outside] : [];
 }

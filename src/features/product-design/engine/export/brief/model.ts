@@ -4,12 +4,7 @@ import type { PointMm } from "../../geometry/types";
 import type { PreflightLevel, PreflightReport } from "../../preflight/types";
 import type { FontRegistry } from "../../render/fonts";
 import type { PrintSurface, SurfaceSet } from "../../surfaces/types";
-import type {
-  CustomizationTemplate,
-  MaterialKind,
-  PrintArea,
-  PrintColor,
-} from "../../template/schema";
+import type { CustomizationTemplate, MaterialKind, PrintArea } from "../../template/schema";
 import { pathBounds } from "../pdf-path";
 
 /** One printed element as the producer reads it: what it is, where, how big and in which colours. */
@@ -57,7 +52,6 @@ export type DesignBrief = {
   templateCode: string;
   sku: string;
   material: string;
-  printColor: string;
   dimensions: string;
   version: number;
   exportedAt: string;
@@ -78,12 +72,6 @@ const MATERIALS: Record<MaterialKind, string> = {
   "kraft-white": "Giấy kraft trắng",
   "pet-clear": "Nhựa PET",
   pp: "Nhựa PP",
-};
-
-/** What a design on the template may print in (kltn-docs 01 §4.10, 2026-12-02). */
-const PRINT_COLOR_LABELS: Record<PrintColor, string> = {
-  FULL_COLOR: "In màu",
-  BLACK_ONLY: "Chỉ in đen",
 };
 
 const mm = (value: number) => (Math.round(value * 10) / 10).toLocaleString("vi-VN");
@@ -111,8 +99,21 @@ function centreU(surface: PrintSurface): number {
 
 function describe(el: DesignElement, fonts: FontRegistry) {
   switch (el.type) {
-    case "image":
-      return { kind: "Ảnh / logo", content: "Ảnh khách tải lên (tệp gốc trong gói)", colors: [] };
+    case "image": {
+      // The inks of a flat image are its printed colours (filled in from the server's reading, or ticked by the
+      // customer); a photo prints in process colours, none of its own. Unsure says nothing more.
+      const tone =
+        el.tone === "flat"
+          ? " · màu đặc"
+          : el.tone === "continuous"
+            ? " · ảnh chụp / chuyển màu"
+            : "";
+      return {
+        kind: "Ảnh / logo",
+        content: `Ảnh khách tải lên (tệp gốc trong gói)${tone}`,
+        colors: el.tone === "continuous" ? [] : [...(el.inks ?? [])],
+      };
+    }
     case "drawing":
       return {
         kind: "Nét vẽ tay",
@@ -224,7 +225,6 @@ export function buildDesignBrief(input: {
     templateCode: template.code,
     sku: template.sku,
     material: material ?? "Theo mẫu",
-    printColor: PRINT_COLOR_LABELS[template.printColor],
     dimensions: dimensionsOf(template),
     version: input.version,
     exportedAt: input.exportedAt,

@@ -34,6 +34,7 @@ import type { Design, DesignListParams, DownloadLink, PrintConfig } from "./type
 import { DRAFT_LIMIT } from "./design-mappers";
 import { DESIGN_POLL_MS, projectQuery } from "./project-queries";
 import { isUntouchedDocument } from "./selectors";
+import { isUnderReview } from "./lifecycle";
 
 export * from "./project-queries"; // the projects' keys and queries live in their own file
 
@@ -69,6 +70,9 @@ export const designKeys = {
   variantId: (variantSlug: string) => [...designKeys.all, "variant-id", variantSlug] as const,
   downloadLink: (designId: string, assetId: string) =>
     [...designKeys.all, "download-link", designId, assetId] as const,
+  /** The BE's colour reading of a placed image: an image never changes, so it is read once. */
+  imageAnalysis: (designId: string, assetId: string) =>
+    [...designKeys.detail(designId), "image-analysis", assetId] as const,
 };
 
 export const printConfigKeys = {
@@ -185,10 +189,11 @@ export function designQuery(id: string) {
 }
 
 /** The one status that changes without the customer: the reviewer (Production Coordinator) approves or returns it. */
-const awaitsReview = (design: Design | undefined) => design?.status === "PENDING_REVIEW";
+const awaitsReview = (design: Design | undefined) =>
+  design !== undefined && isUnderReview(design.status);
 
 /**
- * One design. While it is PENDING_REVIEW it is re-read every 5 s and whenever the window regains
+ * One design. While it is SALES_REVIEW or PENDING_REVIEW it is re-read every 5 s and whenever the window regains
  * focus, so the review's answer shows up without a reload; otherwise it is read like any detail.
  */
 export function useDesign(id: string) {

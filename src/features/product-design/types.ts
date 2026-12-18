@@ -35,6 +35,7 @@ import type {
   createDesignInputSchema,
   notInProjectReasonSchema,
   designAssetDtoSchema,
+  imageAnalysisDtoSchema,
   designDocumentRecordDtoSchema,
   designSchema,
   designEventSchema,
@@ -60,6 +61,8 @@ export type DesignEventType = z.infer<typeof designEventTypeSchema>;
 export type DesignEvent = z.infer<typeof designEventSchema>;
 export type DesignDocumentRecord = z.infer<typeof designDocumentRecordDtoSchema>;
 export type DesignAsset = z.infer<typeof designAssetDtoSchema>;
+/** The BE's colour reading of one placed image (studio prefill of inks). */
+export type ImageColourAnalysis = z.infer<typeof imageAnalysisDtoSchema>;
 export type DownloadLink = z.infer<typeof downloadLinkDtoSchema>;
 export type DesignFileRole = z.infer<typeof designFileRoleSchema>;
 export type DesignFile = z.infer<typeof designFileSchema>;

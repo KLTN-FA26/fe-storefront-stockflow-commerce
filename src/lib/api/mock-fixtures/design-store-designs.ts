@@ -34,6 +34,8 @@ import { joinProject, joinRefusal } from "./design-store-projects";
 import { dropFromOpenQuote } from "./design-store-quotes";
 import type { StoreContext } from "./design-store-context";
 import type { DesignFiles } from "./design-store-files";
+import { offersChoice, printOptionsOf } from "./design-print-options";
+import type { DesignDocument } from "@/features/product-design/engine/document/schema";
 
 /** A new DRAFT row (version 0, no project) in the state; the caller records its first event. */
 export function newDraft(
@@ -100,7 +102,37 @@ export function createDesignOps(ctx: StoreContext, files: DesignFiles) {
         if (refused) return refused;
       }
       if (ctx.drafts() >= DRAFT_LIMIT) return draftLimit();
-      const document = emptyDocument(config.template);
+      // FE-02 §A2: with a print choice the draft starts as document v2 (no underbase, no inks).
+      // ASSUMPTION (mock only): a caller of the store that skips the launcher (a test, the simulation) names no
+      // choice; the draft then starts with the template's first option, as the launcher would pick a single one.
+      const first = printOptionsOf(config)[0];
+      const choice =
+        input.printChoice === undefined && first
+          ? { methodCode: first.methodCode, layout: first.printLayout }
+          : asRecord(input.printChoice);
+      if (
+        input.printChoice !== undefined &&
+        !offersChoice(config, choice.methodCode, choice.layout)
+      ) {
+        return invalid(
+          "printMethodCode",
+          "The template does not offer this print method and layout",
+        );
+      }
+      const empty = emptyDocument(config.template);
+      const document: DesignDocument =
+        choice.methodCode === undefined
+          ? empty
+          : {
+              ...empty,
+              schemaVersion: 2,
+              print: {
+                methodCode: String(choice.methodCode),
+                layout: String(choice.layout),
+                underbase: false,
+                inks: [],
+              },
+            };
       const checksum = await documentChecksum(document);
 
       const at = ctx.stamp();
@@ -137,6 +169,26 @@ export function createDesignOps(ctx: StoreContext, files: DesignFiles) {
       if (row.status !== "DRAFT") return invalidState();
       row.name = name.text;
       ctx.touch(row);
+      await ctx.persist();
+      return ok(await files.toDto(row));
+    },
+
+    /**
+     * POST /designs/{id}/withdrawal `{ version }` (FE-02 §A10): a design still with Sale goes back to DRAFT. Not with
+     * Sale: 409 DESIGN_NOT_IN_SALES_REVIEW; an older version: 409 CONFLICT.
+     */
+    async withdraw(id: string, body: unknown): Promise<MockResult> {
+      const row = ctx.find(id);
+      if (!row) return notFound();
+      const { version } = asRecord(body);
+      if (!isVersion(version)) return invalid("version", "version must be a whole number ≥ 0");
+      if (row.status !== "SALES_REVIEW") {
+        return fail(409, "DESIGN_NOT_IN_SALES_REVIEW", "The design is not waiting for Sales");
+      }
+      if (row.version !== version) return versionConflict();
+      row.status = "DRAFT";
+      ctx.touch(row);
+      ctx.record(row, "WITHDRAWN", null, row.version, row.updatedAt);
       await ctx.persist();
       return ok(await files.toDto(row));
     },

@@ -20,6 +20,7 @@ import { invalidateDesign } from "../../mutations";
 import { designDocumentQuery } from "../../queries";
 import { downloadDocumentJson } from "./download-json";
 import { useStudio } from "./studio-context";
+import { normalizeInks } from "../../engine/document/inks";
 
 /**
  * Spec §7.4: a save lost to a newer version (409) stops autosave and asks the customer what to do.
@@ -39,7 +40,7 @@ export function ConflictDialog({ open }: { open: boolean }) {
     try {
       const record = await client.fetchQuery({ ...designDocumentQuery(design.id), staleTime: 0 });
       // While the conflict stands autosave ignores this change; `resume` then starts from it.
-      editor.replaceDocument(record.document);
+      editor.replaceDocument(normalizeInks(record.document));
       autosave.resume(record.version, record.checksum);
       void invalidateDesign(client, design.id);
     } catch (failure) {

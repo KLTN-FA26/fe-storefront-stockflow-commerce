@@ -95,7 +95,8 @@ export const contextKindLabel = (kind: string) => CONTEXT_KIND[kind] ?? "Chứng
 
 /** Design status on a quote request card (16 §4.2): chờ duyệt / đã duyệt / bị trả lại. */
 const DESIGN_STATUS: Record<string, StatusMeta> = {
-  PENDING_REVIEW: { label: "Chờ duyệt thiết kế", tone: "warning" },
+  SALES_REVIEW: { label: "Chờ Sale xem", tone: "warning" },
+  PENDING_REVIEW: { label: "Chờ duyệt kỹ thuật", tone: "warning" },
   APPROVED: { label: "Đã duyệt", tone: "positive" },
   DRAFT: { label: "Bị trả lại", tone: "danger" },
   ARCHIVED: { label: "Đã xoá", tone: "muted" },

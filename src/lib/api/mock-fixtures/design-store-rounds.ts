@@ -308,12 +308,16 @@ export function createRoundOps(ctx: StoreContext) {
      * request for review is; one failing sends none: 422 `DESIGN_BATCH_PREFLIGHT_FAILED` with
      * `details.designs[{designId, issues? | roles?}]`, on the project's history
      * (`BATCH_PREFLIGHT_FAILED`) and, for findings, on each design's. Success moves every design to
-     * PENDING_REVIEW at one instant and answers the round (a customer cannot read it again).
+     * SALES_REVIEW at one instant and answers the round (a customer cannot read it again).
      */
     async submitBatch(projectId: string, body: unknown): Promise<MockResult> {
       const project = ctx.findProject(projectId);
       if (!project) return projectNotFound();
-      const { designs } = asRecord(body);
+      const { designs, imageRightsConfirmed } = asRecord(body);
+      // FE-02 §A8: the image-rights terms first (400, field `imageRightsConfirmed`, code AssertTrue).
+      if (imageRightsConfirmed !== true) {
+        return invalid("imageRightsConfirmed", "The image rights must be confirmed");
+      }
       const items = Array.isArray(designs) ? designs.map(asRecord) : [];
       const ids = items.map((item) => item.id);
       if (
@@ -426,7 +430,8 @@ export function createRoundOps(ctx: StoreContext) {
         if (asRecord(asked.data).success !== true) return prefixQuoteRefusal(asked);
       }
 
-      // Every design at the same instant: PENDING_REVIEW, SUBMITTED_FOR_REVIEW noting the round.
+      // Every design at the same instant: SALES_REVIEW (FE-02 §A8: Sale looks first), SUBMITTED_FOR_REVIEW noting the
+      // round.
       const at = ctx.stamp();
       const round: ReviewRoundRow = {
         id: ctx.newId(),
@@ -436,7 +441,7 @@ export function createRoundOps(ctx: StoreContext) {
         closedAt: null,
       };
       for (const row of members) {
-        row.status = "PENDING_REVIEW";
+        row.status = "SALES_REVIEW";
         row.version += 1;
         row.updatedAt = at;
         row.submittedAt = at;

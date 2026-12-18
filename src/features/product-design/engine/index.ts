@@ -8,7 +8,6 @@
 export {
   BLACK_INK,
   customizationTemplateSchema,
-  PRINT_COLORS,
   printAreaCodeSchema,
   type BagModel,
   type CupModel,
@@ -16,7 +15,6 @@ export {
   type MaterialKind,
   type PrintArea,
   type PrintAreaCode,
-  type PrintColor,
   type ProductModel,
 } from "./template/schema";
 export { inkTonesOf, inkTonesOfPixels, type InkTones } from "./render/ink-tones";
@@ -38,7 +36,9 @@ export {
 export {
   designDocumentSchema,
   hexSchema,
+  IMAGE_TONES,
   MAX_DOCUMENT_BYTES,
+  MAX_INKS,
   MAX_ELEMENTS_PER_SURFACE,
   PATTERN_IDS,
   type Background,
@@ -47,7 +47,10 @@ export {
   type DrawingElement,
   type Hex,
   type ImageElement,
+  type ImageTone,
+  type Ink,
   type PatternId,
+  type PrintBlock,
   type Placement,
   type Stroke,
   type SurfaceContent,
@@ -66,6 +69,21 @@ export {
   updateElement,
 } from "./document/commands";
 export { DocumentHistory } from "./document/history";
+export {
+  countColours,
+  hasContinuousImage,
+  isWhiteInk,
+  MOST_COLOURS,
+  normalizeInks,
+  usedColours,
+  type ColourCount,
+  type ColourRules,
+} from "./document/inks";
+export {
+  applyImageMeasurement,
+  INK_MERGE_DISTANCE,
+  type MeasuredImage,
+} from "./document/image-inks";
 export { retargetDocument } from "./document/retarget";
 export { PRINT_SWATCHES } from "./document/palette";
 

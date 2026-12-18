@@ -10,6 +10,7 @@ import { createKeyFor, forgetCreateKey, hasCreateKey, isRetryableWithSameKey } f
 import { describeLauncherError, isFutileToRetry, isProjectRefusal } from "../errors";
 import { useCreateDesign } from "../mutations";
 import { useDraftCount, usePrintConfig, useResumableDraft } from "../queries";
+import { optionOf, type PrintOption } from "../print-option-schema";
 import { defaultDesignName, isPrintConfigUsable } from "../selectors";
 import type { Design } from "../types";
 import {
@@ -21,6 +22,23 @@ import {
   LauncherResume,
   LauncherSignIn,
 } from "./launcher-states";
+import { LauncherPrintChoice } from "./launcher-print-choice";
+
+/**
+ * The print choice of the launch: the one the link names when the template offers it, the only one when there is
+ * one, `null` when there is none (a v1 draft), `undefined` while the customer has to pick.
+ */
+function launcherChoice(
+  options: readonly PrintOption[],
+  params: URLSearchParams | null,
+): PrintOption | null | undefined {
+  if (options.length === 0) return null;
+  const methodCode = params?.get("method")?.trim();
+  const layout = params?.get("layout")?.trim();
+  const named = methodCode && layout ? optionOf(options, { methodCode, layout }) : undefined;
+  if (named) return named;
+  return options.length === 1 ? options[0] : undefined;
+}
 
 /**
  * `/design/new?variant=` (spec 2026-11-09 §6.2; by variant since kltn-docs 13 chốt lại 2026-12-02), checked in order:
@@ -31,15 +49,25 @@ export function NewDesignScreen({ variant }: { variant: string }) {
   const { replace } = useRouter();
   // `?project=` makes the new design join that project (a project page's "Tạo bản mới"); the route
   // reads only `variant`, so the screen reads this one itself.
-  const projectId = useSearchParams()?.get("project")?.trim() || undefined;
+  const searchParams = useSearchParams();
+  const projectId = searchParams?.get("project")?.trim() || undefined;
   const signedIn = useSignedIn();
-  const key = `${variant}+${projectId ?? ""}`;
+  // One Idempotency-Key per link, the print choice it names included: the same key with a different body is a 422
+  // (FE-02 §1.4). A single option is not on the link, but it is the same every time.
+  const linked = [searchParams?.get("method"), searchParams?.get("layout")].map(
+    (part) => part?.trim() ?? "",
+  );
+  const key = `${variant}+${projectId ?? ""}+${linked.join("/")}`;
   // "Tạo bản mới" was chosen on the prompt for an untouched draft of this variant (S08-11). A create of this link already
   // under way in this tab (a reload before the redirect) is never second-guessed: the draft it makes is untouched too.
   const [fresh, setFresh] = useState(false);
   const [creating] = useState(() => hasCreateKey(key));
   const config = usePrintConfig(variant, signedIn === true);
   const printable = config.data && isPrintConfigUsable(config.data) ? config.data : null;
+  // FE-02 §A2 (SF-2): the print choice, on the link (`&method=&layout=`) so a reload replays the same create. One
+  // option needs no asking; none starts a v1 draft the studio says cannot be sent ("Chưa có cách in").
+  const choice = launcherChoice(printable?.printOptions ?? [], searchParams);
+  const choiceDecided = printable !== null && choice !== undefined;
   const sku = printable?.sku ?? "";
   const count = useDraftCount(printable !== null);
   const create = useCreateDesign();
@@ -66,7 +94,7 @@ export function NewDesignScreen({ variant }: { variant: string }) {
   // The variant page's title already names the variant ("Product · variant"): it is the default name as it is.
   const name = printable ? defaultDesignName(printable.product.title, "") : null;
   // Decided before the create starts: the create itself fills the 50th slot and refreshes the count.
-  const ready = name !== null && count.data !== undefined && !full && !undecided;
+  const ready = name !== null && choiceDecided && count.data !== undefined && !full && !undecided;
 
   const start = useCallback(
     (force: boolean) => {
@@ -74,7 +102,16 @@ export function NewDesignScreen({ variant }: { variant: string }) {
       if (!force && attempt.current?.key === key) return;
       // The key outlives a reload (sessionStorage): a reload before the redirect replays this create.
       const idempotencyKey = createKeyFor(key);
-      const promise = mutateAsync({ variantSlug: variant, name, projectId, idempotencyKey });
+      const printChoice = choice
+        ? { methodCode: choice.methodCode, layout: choice.printLayout }
+        : undefined;
+      const promise = mutateAsync({
+        variantSlug: variant,
+        name,
+        projectId,
+        idempotencyKey,
+        printChoice,
+      });
       attempt.current = { key, promise };
       promise.then(
         (design) => {
@@ -89,7 +126,7 @@ export function NewDesignScreen({ variant }: { variant: string }) {
         },
       );
     },
-    [key, name, mutateAsync, variant, projectId, replace],
+    [key, name, mutateAsync, variant, projectId, replace, choice],
   );
 
   useEffect(() => {
@@ -100,6 +137,8 @@ export function NewDesignScreen({ variant }: { variant: string }) {
   // Only a read with no answer yet stops the launcher: a failed re-read keeps what it answered.
   const configFailed = config.isError && config.data === undefined;
   const countFailed = count.isError && count.data === undefined;
+  // The print choice is the one wide step (several cards side by side); every other state is a centred box.
+  let choosing = false;
   const body = (() => {
     if (signedIn === undefined) return <LauncherLoading label="Đang chuẩn bị thiết kế…" />;
     if (!signedIn) return <LauncherSignIn from={STORE_ROUTES.design.newFor(variant, projectId)} />;
@@ -148,9 +187,29 @@ export function NewDesignScreen({ variant }: { variant: string }) {
       return <LauncherLoading label="Đang kiểm tra bản nháp…" />;
     }
     if (create.isIdle && full && limit !== undefined) return <LauncherDraftLimit limit={limit} />;
+    if (create.isIdle && choice === undefined) {
+      choosing = true;
+      return (
+        <LauncherPrintChoice
+          options={printable.printOptions}
+          template={printable.template}
+          productTitle={printable.product.title}
+          sku={printable.sku}
+          backHref={productHref}
+          onPick={(option) =>
+            replace(
+              STORE_ROUTES.design.newFor(variant, projectId, {
+                methodCode: option.methodCode,
+                layout: option.printLayout,
+              }),
+            )
+          }
+        />
+      );
+    }
     if (create.isSuccess) return <LauncherLoading label="Đang mở trình thiết kế…" />;
     return <LauncherLoading label="Đang tạo thiết kế…" />;
   })();
 
-  return <LauncherFrame>{body}</LauncherFrame>;
+  return <LauncherFrame wide={choosing}>{body}</LauncherFrame>;
 }

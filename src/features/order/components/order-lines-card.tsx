@@ -4,6 +4,7 @@ import { formatNumber } from "@/lib/format/number";
 
 import { orderLineName } from "../selectors";
 import type { Order, OrderLine } from "../types";
+import { LinePrintText } from "./line-print";
 import { LineProduction } from "./line-production";
 import { OrderFeeList } from "./order-fee-list";
 
@@ -55,6 +56,7 @@ export function OrderLinesCard({ order }: { order: Order }) {
               <p className="text-ink-secondary text-sm tabular-nums">
                 {lineQuantityText(line)} × {money(line.unitPrice)}/cái
               </p>
+              <LinePrintText print={line.print} />
               {line.designSnapshotId && !line.designName ? (
                 <p className="text-ink-secondary text-xs font-medium">Có thiết kế riêng</p>
               ) : null}

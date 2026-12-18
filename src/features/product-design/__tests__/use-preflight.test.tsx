@@ -23,7 +23,13 @@ const printConfigOf = (overrides: Record<string, unknown> = {}) =>
 
 /** The hook over a real editor, with the studio services it reads (the others are not needed). */
 function setup() {
-  const editor = createEditor({ template: cup12oz, document: emptyDocument(cup12oz) });
+  // Printed with the fixture's one option (FE-02 §A4: document v2), so only what each test sets is reported.
+  const document = {
+    ...emptyDocument(cup12oz),
+    schemaVersion: 2 as const,
+    print: { methodCode: "SCREEN", layout: "ONE_SIDE", underbase: false, inks: [] },
+  };
+  const editor = createEditor({ template: cup12oz, document });
   let services = {
     editor,
     template: cup12oz,

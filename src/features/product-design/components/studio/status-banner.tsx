@@ -7,19 +7,26 @@ import { ChatAboutButton } from "../chat-about-button";
 import { DesignQuoteEntryButton } from "../design-quote-entry-button";
 import { AddToProjectQuoteButton } from "../add-to-project-quote-button";
 import type { Design } from "../../types";
+import { confirmedPrintText } from "../../print-labels";
 import { ReadOnlyBanner } from "./read-only-banner";
-import { StatusStrip } from "./status-strip";
+import { ReturnedBlock } from "./returned-block";
+import { WithdrawButton } from "./withdraw-button";
 
 /** An instant as the customer reads it (Asia/Ho_Chi_Minh); "—" when it cannot be read. */
 const timeOf = (iso: string | null | undefined) =>
   iso && !Number.isNaN(Date.parse(iso)) ? formatDateTime(iso) : "—";
 
-/** "Đã duyệt lúc …", with the design's own SKU the design itself carries (BE-2). */
+/**
+ * "Đã duyệt lúc …", what the Production Coordinator confirmed it is printed with (SF-9, FE-02 §A9 `print.confirmed`:
+ * "In lụa · Một mặt · 2 màu (2 bản)"), and the design's own SKU (BE-2).
+ */
 function ApprovedLine({ design }: { design: Design }) {
   const sku = design.customerSku;
+  const confirmed = design.print?.confirmed;
   return (
     <>
       {`Đã duyệt lúc ${timeOf(design.approvedAt)}`}
+      {confirmed ? ` · ${confirmedPrintText(confirmed)}` : null}
       {sku ? (
         <>
           {" · SKU riêng "}
@@ -37,13 +44,18 @@ function ApprovedLine({ design }: { design: Design }) {
  * for a plain draft.
  */
 export function StatusBanner({ design }: { design: Design }) {
-  if (isReturned(design) && design.lastReturn) {
-    const { reason, returnedAt } = design.lastReturn;
-    return <StatusStrip>{`Bị trả lại lúc ${timeOf(returnedAt)}: ${reason}`}</StatusStrip>;
+  if (isReturned(design) && design.lastReturn)
+    return <ReturnedBlock lastReturn={design.lastReturn} />;
+  if (design.status === "SALES_REVIEW") {
+    return (
+      <ReadOnlyBanner action={<WithdrawButton design={design} />}>
+        {`Chờ Sale xem — gửi lúc ${timeOf(design.submittedAt)}`}
+      </ReadOnlyBanner>
+    );
   }
   if (design.status === "PENDING_REVIEW") {
     return (
-      <ReadOnlyBanner>{`Đang chờ duyệt — gửi lúc ${timeOf(design.submittedAt)}`}</ReadOnlyBanner>
+      <ReadOnlyBanner>{`Chờ duyệt kỹ thuật — gửi lúc ${timeOf(design.submittedAt)}`}</ReadOnlyBanner>
     );
   }
   if (design.status === "APPROVED") {

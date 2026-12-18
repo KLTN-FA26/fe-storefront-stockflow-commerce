@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pageResponseSchema } from "@/lib/api/page-response";
 import { beId } from "@/lib/validation/primitives";
 
+import { designLastReturnDtoSchema, designPrintDtoSchema } from "./design-print-dtos";
 import { designStatusSchema, projectStatusSchema } from "./schemas";
 
 // What the BE's design API sends (`origin/develop` 85e6036a, `design/internal/controller/dto/`),
@@ -49,6 +50,10 @@ export const designDraftDtoSchema = z.object({
   reviewedAt: instant.nullish(),
   reviewNotes: z.string().nullish(),
   updatedAt: instant.nullish(),
+  /** FE-02 §A9: the print choice (method, layout, counted colours, confirmed at approval); left out before one. */
+  print: designPrintDtoSchema.nullish(),
+  /** FE-02 §A9: who returned the draft (Sale or the Production Coordinator), why, on what; a returned DRAFT only. */
+  lastReturn: designLastReturnDtoSchema.nullish(),
 });
 export type DesignDraftDto = z.infer<typeof designDraftDtoSchema>;
 
@@ -121,6 +126,8 @@ export const preflightIssueDtoSchema = z.object({
   elementId: z.string().nullish(),
   message: z.string().nullish(),
   values: z.record(z.string(), z.unknown()).nullish(),
+  /** FE-02 §A5, §A8: `BLOCK` (Chặn), `REVIEW` (Cần soát) or `NOTE` (Ghi chú); left out by an older BE (every one blocked). */
+  level: z.string().nullish(),
 });
 export type PreflightIssueDto = z.infer<typeof preflightIssueDtoSchema>;
 export const preflightFailedDetailsSchema = z.object({ issues: z.array(preflightIssueDtoSchema) });

@@ -7,10 +7,7 @@ import { cupSector, isCylindricalCup } from "../surfaces/cup";
  * All lengths are millimetres.
  */
 
-/** BE `PrintColor`: what a design on a template may print in (kltn-docs 01 §4.10, 2026-12-02). */
-export const PRINT_COLORS = ["FULL_COLOR", "BLACK_ONLY"] as const;
-export type PrintColor = (typeof PRINT_COLORS)[number];
-/** The one colour a black-only design may set (BE `PrintColor.BLACK`): no white, the unprinted part is the product's. */
+/** Black ink, the first swatch of the colour fields. */
 export const BLACK_INK = "#000000";
 
 export const printAreaCodeSchema = z.enum(["BODY", "FRONT", "BACK", "LEFT", "RIGHT"]);
@@ -107,11 +104,6 @@ export const customizationTemplateSchema = z
     /** The template hangs off the variant (BE decision D5). */
     sku: z.string().min(1),
     minDpi: z.number().positive(),
-    /**
-     * kltn-docs 01 §4.10 (2026-12-02): In màu / Chỉ in đen, in place of the colour mode and count. Black only binds the
-     * colours a design sets (text, outline, strokes, background); an uploaded image is never recoloured.
-     */
-    printColor: z.enum(PRINT_COLORS),
     allowedFileFormats: z.array(z.string().min(1)),
     maxFileSizeMb: z.number().positive(),
     /** `null` = every font in the FE registry. */

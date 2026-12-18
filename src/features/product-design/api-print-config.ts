@@ -143,7 +143,14 @@ export async function getDesignPrintConfig(
         }),
   ]);
   const listed = customization?.templates.find((candidate) => candidate.sku === design.variant.sku);
-  const dto = templateDtoSchema.parse(template.data);
+  // FE-02 §A1: the template read has no print choices; the customization read, already made, lists them.
+  const options = listed
+    ? templateDtoSchema.shape.printOptions.safeParse(listed.printOptions)
+    : null;
+  const dto = {
+    ...templateDtoSchema.parse(template.data),
+    printOptions: options?.success ? options.data : [],
+  };
   const designable = dto.designable ?? listed !== undefined;
   return toPrintConfig({
     template: dto,

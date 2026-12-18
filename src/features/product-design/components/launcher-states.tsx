@@ -19,7 +19,14 @@ import { RetryButton } from "./design-list-states";
  * brand, the products, the design projects and the orders), so a customer whose design could not start still has a
  * way to the rest of the site instead of a bare page.
  */
-export function LauncherFrame({ children }: { children: ReactNode }) {
+export function LauncherFrame({
+  children,
+  wide = false,
+}: {
+  children: ReactNode;
+  /** A step with several cards side by side (the print choice): a wide column from the top, not a centred box. */
+  wide?: boolean;
+}) {
   const link =
     "text-ink-secondary hover:text-ink-primary focus-visible:ring-accent inline-flex min-h-11 items-center rounded-[var(--r-md)] px-3 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none";
   return (
@@ -48,7 +55,12 @@ export function LauncherFrame({ children }: { children: ReactNode }) {
           </Link>
         </nav>
       </header>
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-4 p-4 sm:p-6">
+      <main
+        className={cn(
+          "mx-auto flex w-full flex-1 flex-col gap-4 p-4 sm:p-6",
+          wide ? "max-w-4xl sm:py-8" : "max-w-lg justify-center",
+        )}
+      >
         {children}
       </main>
     </>

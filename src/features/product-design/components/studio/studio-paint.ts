@@ -10,6 +10,9 @@ import {
   type SurfaceContent,
 } from "../../engine";
 import type { StudioServices } from "./studio-context";
+import { frameGuides, printFrames, type FrameGuides } from "../../engine/surfaces/print-frames";
+import type { PrintSurface } from "../../engine/surfaces/types";
+import { optionOf } from "../../print-option-schema";
 
 type PaintServices = Pick<
   StudioServices,
@@ -22,7 +25,10 @@ type PaintServices = Pick<
   | "images"
   | "layerCache"
   | "livePreview"
->;
+> & {
+  /** SF-7: the print options, for the frames of the document's print choice (absent: no frames drawn). */
+  printConfig?: Pick<StudioServices["printConfig"], "printOptions">;
+};
 
 const NO_CONTENT: SurfaceContent = { background: { kind: "none" }, elements: [] };
 
@@ -153,6 +159,21 @@ export type PaintOptions = {
 };
 
 /**
+ * SF-7: the frames of the document's print choice on `surface` (BE `PrintFrames`), while the template still offers
+ * that choice; none on a v1 document.
+ */
+function editorFrames(services: PaintServices, surface: PrintSurface): FrameGuides | null {
+  const print = services.editor.store.getState().document.print;
+  const option = optionOf(
+    services.printConfig?.printOptions ?? [],
+    print ? { methodCode: print.methodCode, layout: print.layout } : null,
+  );
+  if (!option) return null;
+  const cup = services.template.model.kind === "parametric-cup";
+  return frameGuides(surface, printFrames(option, surface, cup));
+}
+
+/**
  * Composes one surface of the editor's current document (or the live preview's, while a stroke is
  * being drawn) for `target` and paints it onto `canvas` at `pxPerMm` (proxy images; not decoded
  * yet = placeholder), as `options` say. No-op without a 2D context.
@@ -168,6 +189,7 @@ export function paintSurface(
   const surface = services.surfaces.byCode[code];
   if (surface === undefined || !(pxPerMm > 0)) return;
   const ops = compose({
+    frames: target === "editor" ? editorFrames(services, surface) : null,
     surface,
     content:
       (services.livePreview.document ?? services.editor.store.getState().document).surfaces[code] ??

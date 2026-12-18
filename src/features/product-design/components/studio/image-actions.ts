@@ -39,7 +39,7 @@ function newImageSize(asset: DesignAsset, safe: SafeBox) {
   return { widthMm, heightMm: widthMm * ratio };
 }
 
-type Services = Pick<StudioServices, "editor" | "surfaces" | "announce">;
+type Services = Pick<StudioServices, "editor" | "surfaces" | "announce" | "prefillImageInks">;
 
 /**
  * Adds the stored image to the active surface, centred on its print area and selected, as one undo
@@ -49,7 +49,7 @@ type Services = Pick<StudioServices, "editor" | "surfaces" | "announce">;
  * whole outline needs to stay inside the print area.
  */
 export function placeImage(
-  { editor, surfaces, announce }: Services,
+  { editor, surfaces, announce, prefillImageInks }: Services,
   asset: DesignAsset,
   at?: { u: number; v: number },
 ): boolean {
@@ -97,12 +97,14 @@ export function placeImage(
   editor.select(element.id);
   editor.setTool("select");
   announce(STUDIO_ANNOUNCEMENTS.imageAdded);
+  prefillImageInks(code, element.id, asset.assetId);
   return true;
 }
 
 /**
  * What changes when `asset` replaces the element's image: the file and its pixel size, and a size
- * with the new ratio that fills as much of the old frame as it can, so the image stays where it is.
+ * with the new ratio that fills as much of the old frame as it can, so the image stays where it is. The old image's
+ * tone and inks go with it: the new one is read afresh (`prefillImageInks`).
  */
 export function replacementPatch(element: ImageElement, asset: DesignAsset): Partial<ImageElement> {
   const ratio = asset.heightPx / asset.widthPx;
@@ -114,5 +116,7 @@ export function replacementPatch(element: ImageElement, asset: DesignAsset): Par
     naturalHeightPx: asset.heightPx,
     widthMm,
     heightMm: widthMm * ratio,
+    tone: undefined,
+    inks: undefined,
   };
 }

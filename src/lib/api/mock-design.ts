@@ -136,9 +136,20 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
     if (asRecord(found.template).code !== body.templateCode) {
       return fail(404, "PRINT_CONFIG_NOT_FOUND", "Customization template not found");
     }
-    const { projectId } = body;
+    const { projectId, printMethodCode, printLayout } = body;
+    // FE-02 §A2: both or neither.
+    if ((printMethodCode === undefined) !== (printLayout === undefined)) {
+      return viaBe(
+        invalid("printMethodCode", "printMethodCode and printLayout go together"),
+        nothing,
+      );
+    }
+    const printChoice =
+      printMethodCode === undefined
+        ? undefined
+        : { methodCode: printMethodCode, layout: printLayout };
     return viaBe(
-      await s.create({ productSlug: product.slug, sku, name: body.name, projectId }),
+      await s.create({ productSlug: product.slug, sku, name: body.name, projectId, printChoice }),
       draft,
       {
         status: 201,
@@ -161,6 +172,9 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
     ),
   );
   route("GET", "/designs/:id", async (s, config) => viaBe(await s.get(id(config)), draft));
+  route("POST", "/designs/:id/withdrawal", async (s, config) =>
+    viaBe(await s.withdraw(id(config), bodyOf(config)), draft),
+  );
   route("PUT", "/designs/:id/name", async (s, config) =>
     viaBe(await s.rename(id(config), bodyOf(config)), draft),
   );
@@ -183,6 +197,16 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
   const record = (data: unknown) => data;
   route("GET", "/designs/:id/document", async (s, config) =>
     viaBe(await s.getDocument(id(config)), record, { shallow: true }),
+  );
+  // FE-02 §A5. ASSUMPTION (mock only): the mock has no server-side checks of its own; the browser's preflight is the
+  // one that runs, so the stored document of a draft passes, with no colour count.
+  route("POST", "/designs/:id/preflight", async (s, config) => {
+    const found = await s.get(id(config));
+    if (asRecord(found.data).success !== true) return found;
+    return ok({ passed: true, reviewFlags: 0, issues: [] });
+  });
+  route("POST", "/designs/:id/print-choice", async (s, config) =>
+    viaBe(await s.setPrintChoice(id(config), bodyOf(config)), record, { shallow: true }),
   );
   route("PUT", "/designs/:id/document", async (s, config) =>
     viaBe(await s.putDocument(id(config), bodyOf(config)), record, {
@@ -215,6 +239,50 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
     const key = headerOf(config, "Idempotency-Key");
     return viaBe(await s.uploadAsset(id(config), file, undefined, key), asset, { status: 201 });
   });
+  // FE-02 §A7 (SF-9). ASSUMPTION (mock only): source files live in this tab's memory, not in the store; the format is
+  // read off the extension alone (the BE reads the first bytes too).
+  const sourceFiles = new Map<string, Array<Record<string, unknown>>>();
+  route("GET", "/designs/:id/source-files", async (s, config) => {
+    const found = await s.get(id(config));
+    if (asRecord(found.data).success !== true) return found;
+    return ok(sourceFiles.get(id(config)) ?? []);
+  });
+  route("POST", "/designs/:id/source-files", async (s, config) => {
+    const designId = id(config);
+    const found = await s.get(designId);
+    if (asRecord(found.data).success !== true) return found;
+    const file = blobPart(formOf(config), "file");
+    if (!file) return viaBe(fileRejected("The file part is required"), asset);
+    const name = file instanceof File ? file.name : "source";
+    const format = name.split(".").pop()?.toLowerCase() ?? "";
+    if (!["ai", "pdf", "eps", "svg", "cdr"].includes(format)) {
+      return fail(415, "UNSUPPORTED_MEDIA_TYPE", "Not a supported source file");
+    }
+    const list = sourceFiles.get(designId) ?? [];
+    if (list.length >= 20)
+      return fail(409, "DESIGN_SOURCE_FILE_LIMIT_REACHED", "20 source files already");
+    const row = {
+      sourceFileId: crypto.randomUUID(),
+      designId,
+      format: format.toUpperCase(),
+      originalName: name,
+      contentType: file.type || "application/octet-stream",
+      sizeBytes: file.size,
+      checksum: "0".repeat(64),
+      storedAt: new Date().toISOString(),
+    };
+    sourceFiles.set(designId, [row, ...list]);
+    return ok(row, 201);
+  });
+  route("GET", "/designs/:id/source-files/:sourceFileId/download-url", async (s, config) => {
+    const found = await s.get(id(config));
+    if (asRecord(found.data).success !== true) return found;
+    const fileId = param(config, "sourceFileId");
+    return ok({
+      url: `blob:mock/source/${fileId}`,
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+  });
   route("POST", "/designs/:id/assets/library", async (s, config) => {
     const { assetId } = asRecord(bodyOf(config));
     if (typeof assetId !== "string" || !assetId.trim()) {
@@ -226,6 +294,18 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
   });
   route("GET", "/designs/:id/assets/:assetId/download-url", async (s, config) =>
     viaBe(await s.assetLink(id(config), param(config, "assetId")), asset),
+  );
+  // The mock does not measure pixels: it answers as the BE does for an image it could not tell (404 for none).
+  route("GET", "/designs/:id/assets/:assetId/analysis", async (s, config) =>
+    viaBe(await s.assetLink(id(config), param(config, "assetId")), () => ({
+      format: "OTHER",
+      outcome: "UNSURE",
+      reason: "UNREADABLE",
+      colourCount: 0,
+      dominantColours: [],
+      tone: "UNSURE",
+      nearWhite: false,
+    })),
   );
 
   /* ── Submitting and after ── */
