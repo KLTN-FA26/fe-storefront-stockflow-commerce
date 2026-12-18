@@ -4,7 +4,7 @@ import { FLOW_TEXT } from "@/constants/quote-quote-detail-schema-text";
 
 import { pageResponseSchema } from "@/lib/api/page-response";
 import { quoteDeliveryAddressDtoSchema } from "@/lib/domain/quote-delivery-address";
-import { quoteShippingFeeDetailDtoSchema } from "@/lib/domain/quote-shipping-fee";
+import { quoteBatchAmountsDtoSchema } from "@/lib/domain/quote-batch-amounts";
 import {
   supplementRemovalDtoSchema,
   quoteSupplementDtoSchema,
@@ -76,9 +76,11 @@ export const quoteDtoSchema = z.object({
   // Flow audit 2026-12-03 §6: on a supplementary quote (QT-…-BSn) what it does to its order; on a
   // base quote whose order was amended, the supplements applied. Absent otherwise.
   supplement: quoteSupplementDtoSchema.nullish(),
-  // Pricing plan 2026-12-03 §2: how the shipping fee was computed, as kept when the offer was sent.
-  // Absent when none was priced, on a legacy quote and on an older BE.
-  shippingFeeDetail: quoteShippingFeeDetailDtoSchema.nullish(),
+  // HOP-DONG-API 18/12 §6.7: what each delivery batch comes to, indicative (the payment plan is the
+  // contract's); empty while a line is unpriced, absent on an older BE.
+  batchAmounts: quoteBatchAmountsDtoSchema,
+  // True for a quote drawn from a pricing request: lines, cartons and batches are fixed.
+  batchesFixed: z.boolean().catch(false),
 });
 
 /**

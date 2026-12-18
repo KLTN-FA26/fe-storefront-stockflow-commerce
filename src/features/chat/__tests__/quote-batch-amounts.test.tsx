@@ -11,8 +11,8 @@ import { CONVERSATION_ID, LINE_ID, QUOTE_ID, cardMessageJson, quotePayload } fro
 
 afterEach(() => vi.restoreAllMocks());
 
-/** GET /quotes/{id} for the card's acceptance dialog: a carton surcharge and the shipping fee's detail. */
-const pricingJson = (shippingFeeDetail?: Record<string, unknown>) => ({
+/** GET /quotes/{id} for the card's acceptance dialog: a carton surcharge and the amounts per batch (18/12). */
+const pricingJson = (extra: Record<string, unknown> = {}) => ({
   id: QUOTE_ID,
   lines: [
     {
@@ -25,7 +25,6 @@ const pricingJson = (shippingFeeDetail?: Record<string, unknown>) => ({
     },
   ],
   fees: [
-    { id: "fee-1", kind: "SHIPPING_FEE", amount: 1_070_000 },
     {
       id: "fee-2",
       kind: "CARTON_SURCHARGE",
@@ -35,33 +34,32 @@ const pricingJson = (shippingFeeDetail?: Record<string, unknown>) => ({
       cartons: 60,
     },
   ],
-  proposed: { subtotal: 69_000_000, fees: 1_250_000, tax: 5_620_000, total: 75_870_000 },
-  ...(shippingFeeDetail ? { shippingFeeDetail } : {}),
-});
-
-const roadDetail = {
-  revision: 1,
-  sent: true,
-  policyVersionNo: 3,
-  status: "ROAD",
-  km: 32.5,
-  bandCode: "B2",
-  bandChosenByHand: false,
-  batches: [
+  proposed: { subtotal: 69_000_000, fees: 180_000, tax: 5_534_400, total: 74_714_400 },
+  batchAmounts: [
     {
       batchNo: 1,
-      volumeM3: 2.4,
-      dropFee: 300_000,
-      volumeFee: 360_000,
-      extraKmFee: 410_000,
-      subtotal: 1_070_000,
-      minimumApplied: false,
-      fee: 1_070_000,
+      deliveryDate: "2099-12-09",
+      cartons: 40,
+      units: 40_000,
+      goods: 46_000_000,
+      surcharge: 120_000,
+      plateFees: 0,
+      tax: 3_689_600,
+      total: 49_809_600,
+    },
+    {
+      batchNo: 2,
+      cartons: 20,
+      units: 20_000,
+      goods: 23_000_000,
+      surcharge: 60_000,
+      plateFees: 0,
+      tax: 1_844_800,
+      total: 24_904_800,
     },
   ],
-  distanceFee: 1_070_000,
-  shippingFee: 1_070_000,
-};
+  ...extra,
+});
 
 async function openAcceptDialog(pricing: Record<string, unknown>) {
   vi.spyOn(api, "get").mockResolvedValue({ data: pricing });
@@ -80,30 +78,30 @@ async function openAcceptDialog(pricing: Record<string, unknown>) {
   return dialog;
 }
 
-describe("phí vận chuyển và phụ phí theo thùng trong hộp chấp nhận báo giá trên chat", () => {
-  it("hiện chi tiết phí vận chuyển: tổng chưa VAT, quãng đường, từng đợt; không lộ mã bậc giá", async () => {
-    const dialog = within(await openAcceptDialog(pricingJson(roadDetail)));
-    expect(dialog.getByText("Chi tiết phí vận chuyển")).toBeInTheDocument();
-    expect(dialog.getByText("32,5 km")).toBeInTheDocument();
-    expect(dialog.queryByText("B2")).not.toBeInTheDocument();
-    expect(dialog.getByText("Đợt 1 · 2,4 m³")).toBeInTheDocument();
-    expect(dialog.getByText("Phí km vượt").nextElementSibling).toHaveTextContent(/410\.000/);
-    expect(dialog.getByText(/Chưa gồm VAT/)).toBeInTheDocument();
-  });
-
-  it("phí chưa tính được: một câu giải thích, không con số", async () => {
-    const dialog = within(
-      await openAcceptDialog(
-        pricingJson({ status: "NO_DESTINATION", bandChosenByHand: false, policyVersionNo: 3 }),
-      ),
-    );
-    expect(dialog.getByText(/Chưa định vị địa chỉ giao/)).toBeInTheDocument();
-    expect(dialog.queryByText("Đợt 1", { exact: false })).not.toBeInTheDocument();
-  });
-
-  it("gọi tên phụ phí theo thùng, ghi đơn giá/thùng × số thùng và lý do, cả trên dòng hàng", async () => {
+describe("hộp chấp nhận báo giá trên chat: phụ phí, giá trị theo đợt, không phí vận chuyển (18/12)", () => {
+  it("hiện giá trị dự kiến từng đợt: số thùng và tổng", async () => {
     const dialog = within(await openAcceptDialog(pricingJson()));
-    expect(dialog.getByText("Phụ phí theo thùng").nextElementSibling).toHaveTextContent(/180\.000/);
+    const table = within(dialog.getByRole("region", { name: "Giá trị theo đợt" }));
+    expect(table.getByText("Dự kiến")).toBeInTheDocument();
+    const rows = table.getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent(/Đợt 1/);
+    expect(rows[1]).toHaveTextContent("09/12/2099");
+    expect(rows[1]).toHaveTextContent(/49\.809\.600/);
+    expect(rows[2]).toHaveTextContent(/24\.904\.800/);
+    expect(dialog.queryByText(/vận chuyển/i)).not.toBeInTheDocument();
+  });
+
+  it("không có bảng khi BE chưa gửi đợt nào", async () => {
+    const dialog = within(await openAcceptDialog(pricingJson({ batchAmounts: [] })));
+    expect(dialog.queryByRole("region", { name: "Giá trị theo đợt" })).not.toBeInTheDocument();
+  });
+
+  it("gọi tên phụ phí, ghi đơn giá/thùng × số thùng và lý do, cả trên dòng hàng", async () => {
+    const dialog = within(await openAcceptDialog(pricingJson()));
+    expect(dialog.getByText("Phụ phí", { selector: "dt" }).nextElementSibling).toHaveTextContent(
+      /180\.000/,
+    );
     expect(
       dialog.getByText(/3\.000\s₫\/thùng × 60 thùng · Đóng thùng riêng theo yêu cầu/),
     ).toBeInTheDocument();
@@ -111,6 +109,17 @@ describe("phí vận chuyển và phụ phí theo thùng trong hộp chấp nh�
       dialog.getByText(/^Phụ phí 3\.000\s₫\/thùng · Đóng thùng riêng theo yêu cầu$/),
     ).toBeInTheDocument();
     expect(dialog.queryByText("Phí khác")).not.toBeInTheDocument();
-    expect(dialog.queryByText("Chi tiết phí vận chuyển")).not.toBeInTheDocument();
+  });
+
+  it("vẫn gọi tên dòng phí vận chuyển của báo giá cũ", async () => {
+    const dialog = within(
+      await openAcceptDialog(
+        pricingJson({
+          batchAmounts: [],
+          fees: [{ id: "fee-1", kind: "SHIPPING_FEE", amount: 1_070_000 }],
+        }),
+      ),
+    );
+    expect(dialog.getByText("Phí vận chuyển", { selector: "dt" })).toBeInTheDocument();
   });
 });

@@ -1,4 +1,5 @@
 import { LineGoods } from "@/components/storefront/line-goods";
+import { QuoteBatchAmounts } from "@/components/storefront/quote-batch-amounts";
 import { PlateKeepLine } from "@/lib/customer-skus";
 import { goodsName } from "@/lib/domain/goods-name";
 import { cartonSurchargeLineText } from "@/lib/domain/quote-fees";
@@ -9,8 +10,7 @@ import { formatNumber } from "@/lib/format/number";
 import { shownLine } from "../selectors";
 import type { Quote, QuoteLine } from "../types";
 import { QuoteFees } from "./quote-fee-list";
-import { QuoteShippingFeeCard } from "./quote-shipping-fee-card";
-import { QuoteTierList, ratePercent } from "./quote-tiers";
+import { ratePercent } from "./quote-rate";
 
 export const QUOTE_CARD =
   "rounded-[var(--r-lg)] border border-border-default bg-bg-surface p-[var(--card-pad)] shadow-[var(--card-shadow)]";
@@ -77,14 +77,13 @@ function LineItem({ line, markUnsellable }: { line: QuoteLine; markUnsellable: b
         </Fact>
       </dl>
       {surcharge ? <p className="text-ink-secondary text-sm tabular-nums">{surcharge}</p> : null}
-      {line.tiers.length > 1 ? <QuoteTierList tiers={line.tiers} applied={shown.tier} /> : null}
     </li>
   );
 }
 
 /**
- * The quote's lines and fees, read only, then how its shipping fee was computed (pricing plan 2026-12-03
- * §2) as a card of its own: accepted figures once accepted, proposed before.
+ * The quote's lines and fees, read only (accepted figures once accepted, proposed before), then what each
+ * delivery batch comes to, indicative (HOP-DONG-API 18/12 §6.7). One price per line: the price tiers are gone.
  * `markUnsellable` tags a line that can no longer be bought — only while the quote is still
  * open, since an accepted or converted quote's lines are past that question.
  */
@@ -92,29 +91,31 @@ export function QuoteLinesCard({
   quote,
   markUnsellable = false,
 }: {
-  quote: Pick<Quote, "lines" | "fees" | "shippingFeeDetail">;
+  quote: Pick<Quote, "lines" | "fees" | "batchAmounts">;
   markUnsellable?: boolean;
 }) {
   return (
-    <>
-      <section className={QUOTE_CARD} aria-labelledby="quote-lines-heading">
-        <h2
-          id="quote-lines-heading"
-          className="font-display text-ink-primary text-base font-semibold"
-        >
-          Sản phẩm{" "}
-          <span className="text-ink-secondary text-sm font-normal tabular-nums">
-            ({quote.lines.length} dòng)
-          </span>
-        </h2>
-        <ul className="divide-border-default divide-y">
-          {quote.lines.map((line) => (
-            <LineItem key={line.id} line={line} markUnsellable={markUnsellable} />
-          ))}
-        </ul>
-        <QuoteFees fees={quote.fees} lines={quote.lines} />
-      </section>
-      <QuoteShippingFeeCard quote={quote} className={QUOTE_CARD} />
-    </>
+    <section className={QUOTE_CARD} aria-labelledby="quote-lines-heading">
+      <h2
+        id="quote-lines-heading"
+        className="font-display text-ink-primary text-base font-semibold"
+      >
+        Sản phẩm{" "}
+        <span className="text-ink-secondary text-sm font-normal tabular-nums">
+          ({quote.lines.length} dòng)
+        </span>
+      </h2>
+      <ul className="divide-border-default divide-y">
+        {quote.lines.map((line) => (
+          <LineItem key={line.id} line={line} markUnsellable={markUnsellable} />
+        ))}
+      </ul>
+      <QuoteFees fees={quote.fees} lines={quote.lines} />
+      <QuoteBatchAmounts
+        rows={quote.batchAmounts}
+        money={formatMoney}
+        className="border-border-default mt-3 border-t pt-3"
+      />
+    </section>
   );
 }

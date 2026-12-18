@@ -1,19 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { quoteDtoSchema } from "../schemas";
-import { customerHistory, shownLine, tierFor } from "../selectors";
+import { customerHistory, shownLine } from "../selectors";
 import { beSentQuote } from "./fixtures";
 
-const quote = quoteDtoSchema.parse(beSentQuote);
-
-describe("price helpers", () => {
-  it("tierFor takes the break with the highest start not above the cartons", () => {
-    const tiers = quote.lines[0]!.tiers;
-    expect(tierFor(tiers, 19)).toBeNull();
-    expect(tierFor(tiers, 20)?.unitPrice).toBe(1250);
-    expect(tierFor(tiers, 99)?.unitPrice).toBe(1150);
-  });
-
+describe("shownLine", () => {
   it("shows the accepted figures once accepted", () => {
     const accepted = quoteDtoSchema.parse({
       ...beSentQuote,

@@ -41,8 +41,8 @@ function BeforeAfter({ before, after }: { before: string | null; after: string |
 
 /**
  * A supplementary quote read as a change of the order (flow audit §6.7): every line with its change —
- * giữ nguyên, đổi (trước → sau), thêm mới, bỏ — and the order's total with VAT and its shipping fee
- * before → after.
+ * giữ nguyên, đổi (trước → sau), thêm mới, bỏ — and the order's total with VAT before → after. The shipping
+ * fee row shows only on an old supplement that still carries a SHIPPING_FEE line (none since 18/12).
  */
 export function QuoteSupplementCard({
   quote,
@@ -87,15 +87,17 @@ export function QuoteSupplementCard({
         ))}
       </ul>
       <dl className="border-border-default grid gap-1.5 border-t pt-3 text-sm">
-        <div className="flex flex-wrap justify-between gap-2">
-          <dt className="text-ink-secondary">{S.shippingFee}</dt>
-          <dd>
-            <BeforeAfter
-              before={totals.shippingBefore == null ? null : money(totals.shippingBefore)}
-              after={money(totals.shippingAfter)}
-            />
-          </dd>
-        </div>
+        {totals.shippingAfter == null ? null : (
+          <div className="flex flex-wrap justify-between gap-2">
+            <dt className="text-ink-secondary">{S.shippingFee}</dt>
+            <dd>
+              <BeforeAfter
+                before={totals.shippingBefore == null ? null : money(totals.shippingBefore)}
+                after={money(totals.shippingAfter)}
+              />
+            </dd>
+          </div>
+        )}
         <div className="flex flex-wrap justify-between gap-2">
           <dt className="text-ink-primary font-semibold">{S.orderTotal}</dt>
           <dd className="font-semibold">

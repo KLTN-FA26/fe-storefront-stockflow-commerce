@@ -1,5 +1,4 @@
 import { screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
@@ -15,64 +14,65 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
 }));
 
-// Pricing plan 2026-12-03 §2 (Q3) and §4: the shipping fee's detail and a carton surcharge, as the BE's
-// customer copy of QuoteResponse carries them.
-const roadDetail = {
-  revision: 1,
-  sent: true,
-  policyId: "5a1e5f00-0000-4000-8000-000000000001",
-  policyVersionNo: 3,
-  status: "ROAD",
-  km: 32.5,
-  bandCode: "B2",
-  bandChosenByHand: false,
-  batches: [
-    {
-      batchNo: 1,
-      volumeM3: 1.8,
-      dropFee: 300000,
-      volumeFee: 270000,
-      extraKmFee: 0,
-      subtotal: 570000,
-      minimumApplied: false,
-      fee: 570000,
-    },
-    {
-      batchNo: 2,
-      volumeM3: 0.6,
-      dropFee: 300000,
-      volumeFee: 90000,
-      extraKmFee: 0,
-      subtotal: 390000,
-      minimumApplied: true,
-      fee: 500000,
-    },
-  ],
-  distanceFee: 1070000,
-  shippingFee: 1070000,
-  computedAt: "2026-12-03T02:00:00Z",
-};
+// HOP-DONG-API 18/12 §6.7: a quote drawn from a pricing request - one price per line, its cartons per batch, the
+// amounts per batch (indicative), a "Phụ phí" per carton, and no shipping fee (owner 18/12).
+const batchAmounts = [
+  {
+    batchNo: 1,
+    deliveryDate: "2099-12-09",
+    cartons: 30,
+    units: 30000,
+    goods: 34500000,
+    surcharge: 90000,
+    plateFees: 1500000,
+    tax: 2887200,
+    total: 38977200,
+    lines: [
+      {
+        lineNo: 1,
+        sku: "LY-GIAY-DEMO-12OZ-XANH",
+        cartons: 30,
+        cartonPrice: 1150000,
+        amount: 34500000,
+      },
+    ],
+  },
+  {
+    batchNo: 2,
+    cartons: 30,
+    units: 30000,
+    goods: 34500000,
+    surcharge: 90000,
+    plateFees: 0,
+    tax: 2767200,
+    total: 37357200,
+    lines: [
+      {
+        lineNo: 1,
+        sku: "LY-GIAY-DEMO-12OZ-XANH",
+        cartons: 30,
+        cartonPrice: 1150000,
+        amount: 34500000,
+      },
+    ],
+  },
+];
 
-const surchargedQuote = (detail: Record<string, unknown> | null) => {
+const dealQuote = (extra: Record<string, unknown> = {}) => {
   const [line] = beSentQuote.lines;
   return {
     ...beSentQuote,
     lines: [
       {
         ...line,
+        tiers: [{ minQuantity: 20, unitPrice: 1150 }],
+        batchCartons: [30, 30],
         cartonSurchargePerCarton: 3000,
         cartonSurchargeReason: "Đóng thùng riêng theo yêu cầu",
       },
     ],
     fees: [
       ...beSentQuote.fees,
-      {
-        id: "5a1e2200-0000-4000-8000-000000000003",
-        kind: "SHIPPING_FEE",
-        amount: 1070000,
-        taxRate: 8,
-        tax: 85600,
-      },
       {
         id: "5a1e2200-0000-4000-8000-000000000004",
         kind: "CARTON_SURCHARGE",
@@ -85,7 +85,9 @@ const surchargedQuote = (detail: Record<string, unknown> | null) => {
         cartons: 60,
       },
     ],
-    ...(detail ? { shippingFeeDetail: detail } : {}),
+    batchAmounts,
+    batchesFixed: true,
+    ...extra,
   };
 };
 
@@ -105,151 +107,80 @@ function backend(quote: Record<string, unknown>) {
   });
 }
 
-const detailSection = async () => {
-  const section = within(await screen.findByRole("region", { name: "Chi tiết phí vận chuyển" }));
-  const trigger = section.queryByRole("button", { name: "Chi tiết" });
-  if (trigger) {
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-    expect(section.queryByText("Phí đợt")).not.toBeInTheDocument();
-    await userEvent.click(trigger);
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-  }
-  return section;
-};
-
 beforeEach(() => signIn());
 afterEach(() => {
   vi.restoreAllMocks();
   signOut();
 });
 
-describe("QuoteDetailScreen — Chi tiết phí vận chuyển (pricing plan §2)", () => {
-  it("shows the shipping fee as the binding figure, then distance, band and each batch", async () => {
-    backend(surchargedQuote(roadDetail));
+describe("QuoteDetailScreen — amounts per delivery batch (HOP-DONG-API 18/12 §6.7)", () => {
+  it("shows each batch, its date, surcharge, plate fee and total, marked indicative", async () => {
+    backend(dealQuote());
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const section = await detailSection();
-    expect(section.getByText("Phí vận chuyển").nextElementSibling).toHaveTextContent(/1\.070\.000/);
-    expect(section.getByText("32,5 km")).toBeInTheDocument();
-    // UX round 3, K10: the band's internal code is not the customer's to read.
-    expect(section.queryByText("B2")).not.toBeInTheDocument();
-    expect(section.getByText("Đợt 1 · 1,8 m³")).toBeInTheDocument();
-    expect(section.getByText("Đợt 2 · 0,6 m³")).toBeInTheDocument();
-    expect(section.getAllByText("Phí điểm giao")).toHaveLength(2);
-    expect(section.getByText("Áp mức phí tối thiểu")).toBeInTheDocument();
-    expect(section.queryByText(/Phí đã chốt riêng/)).not.toBeInTheDocument();
+    const table = within(await screen.findByRole("region", { name: "Giá trị theo đợt" }));
+    expect(table.getByText("Dự kiến")).toBeInTheDocument();
+    const rows = table.getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent(/Đợt 1/);
+    expect(rows[1]).toHaveTextContent("09/12/2099");
+    expect(rows[1]).toHaveTextContent(/1\.500\.000/);
+    expect(rows[1]).toHaveTextContent(/38\.977\.200/);
+    expect(rows[2]).toHaveTextContent(/Đợt 2/);
+    expect(rows[2]).toHaveTextContent(/37\.357\.200/);
+    expect(table.getByRole("columnheader", { name: "Phụ phí" })).toBeInTheDocument();
+    expect(table.getByRole("columnheader", { name: "Phí khuôn" })).toBeInTheDocument();
   });
 
-  it("says when Sales chose the band by hand, and when their fee differs from the policy's sum", async () => {
+  it("shows no table while the BE sends no batch, and no shipping fee anywhere", async () => {
+    backend(dealQuote({ batchAmounts: [] }));
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    await screen.findByRole("region", { name: /Sản phẩm/ });
+    expect(screen.queryByRole("region", { name: "Giá trị theo đợt" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/vận chuyển/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Bậc giá" })).not.toBeInTheDocument();
+  });
+
+  it("still names an old quote's SHIPPING_FEE line, read only", async () => {
     backend(
-      surchargedQuote({
-        ...roadDetail,
-        status: "BAND_BY_HAND",
-        km: undefined,
-        bandChosenByHand: true,
-        shippingFee: 1100000,
+      dealQuote({
+        batchAmounts: [],
+        fees: [
+          ...beSentQuote.fees,
+          {
+            id: "5a1e2200-0000-4000-8000-000000000003",
+            kind: "SHIPPING_FEE",
+            amount: 1070000,
+            taxRate: 8,
+            tax: 85600,
+          },
+        ],
       }),
     );
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const section = await detailSection();
-    expect(section.getByText(/Giá theo khoảng cách/)).toBeInTheDocument();
-    expect(section.queryByText(/km$/)).not.toBeInTheDocument();
-    expect(section.getByText("Phí vận chuyển").nextElementSibling).toHaveTextContent(/1\.100\.000/);
-    expect(section.getByText("Cộng theo bảng giá").nextElementSibling).toHaveTextContent(
-      /1\.070\.000/,
-    );
-    expect(section.getByText(/Phí đã chốt riêng/)).toBeInTheDocument();
-  });
-
-  it.each([
-    ["NO_ORIGIN", /Chưa chọn kho xuất/],
-    ["NO_DESTINATION", /Chưa định vị địa chỉ giao/],
-    ["UNAVAILABLE", /Chưa đo được quãng đường/],
-    ["NOTHING_ESTIMABLE", /Chưa đo được thể tích/],
-    ["SOMETHING_NEW", /Chưa có chi tiết cách tính/],
-  ])("explains %s in one sentence, without figures", async (status, sentence) => {
-    backend(
-      surchargedQuote({
-        revision: 1,
-        sent: true,
-        policyVersionNo: 3,
-        status,
-        bandChosenByHand: false,
-      }),
-    );
-    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const section = await detailSection();
-    expect(section.getByText(sentence)).toBeInTheDocument();
-    expect(section.queryByText(/₫/)).not.toBeInTheDocument();
-  });
-
-  it("says Sales are completing a carton's size (INCOMPLETE), names the SKUs and shows no figure", async () => {
-    backend(
-      surchargedQuote({
-        revision: 1,
-        sent: true,
-        policyVersionNo: 3,
-        status: "INCOMPLETE",
-        bandChosenByHand: false,
-        unmeasuredSkus: ["LY-GIAY-DEMO-12OZ-XANH"],
-      }),
-    );
-    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const section = await detailSection();
-    expect(section.getByText(/Đang bổ sung kích thước thùng/)).toBeInTheDocument();
-    expect(section.getByText(/LY-GIAY-DEMO-12OZ-XANH/)).toBeInTheDocument();
-    expect(section.queryByText(/₫/)).not.toBeInTheDocument();
-  });
-
-  it("shows what each batch charges and explains the rounding up per carton (item 11)", async () => {
-    backend(
-      surchargedQuote({
-        ...roadDetail,
-        batches: roadDetail.batches.map((batch, index) => ({
-          ...batch,
-          chargedFee: index === 0 ? 570300 : 500100,
-        })),
-        shippingFee: 1070400,
-        roundingDifference: 400,
-      }),
-    );
-    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const section = await detailSection();
-    expect(section.getByText("Phí vận chuyển").nextElementSibling).toHaveTextContent(/1\.070\.400/);
-    const charged = section.getAllByText("Bạn trả cho đợt này");
-    expect(charged).toHaveLength(2);
-    expect(charged[0]?.nextElementSibling).toHaveTextContent(/570\.300/);
-    expect(section.getByText(/Làm tròn lên/)).toHaveTextContent(/400/);
-    expect(section.queryByText(/Phí đã chốt riêng/)).not.toBeInTheDocument();
-    expect(section.queryByText("B2")).not.toBeInTheDocument();
-  });
-
-  it("shows no section when the quote carries no detail", async () => {
-    backend(surchargedQuote(null));
-    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    expect((await screen.findAllByText("Phụ phí theo thùng")).length).toBeGreaterThan(0);
-    expect(
-      screen.queryByRole("region", { name: "Chi tiết phí vận chuyển" }),
-    ).not.toBeInTheDocument();
+    const lines = within(await screen.findByRole("region", { name: /Sản phẩm/ }));
+    expect(lines.getByText("Phí vận chuyển")).toBeInTheDocument();
+    expect(lines.queryByText("Phí khác")).not.toBeInTheDocument();
   });
 });
 
-describe("QuoteDetailScreen — carton surcharge (pricing plan §4)", () => {
+describe('QuoteDetailScreen — carton surcharge, "Phụ phí" (pricing plan §4, label 18/12)', () => {
   it("names the fee on its own and says per carton × cartons with its reason, on the line too", async () => {
-    backend(surchargedQuote(roadDetail));
+    backend(dealQuote());
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     const lines = within(await screen.findByRole("region", { name: /Sản phẩm/ }));
     expect(
       lines.getByText(/^Phụ phí 3\.000\s₫\/thùng · Đóng thùng riêng theo yêu cầu$/),
     ).toBeInTheDocument();
-    expect(lines.getByText("Phụ phí theo thùng")).toBeInTheDocument();
+    expect(lines.getByText("Phụ phí", { selector: "p" })).toBeInTheDocument();
     expect(
       lines.getByText(/3\.000\s₫\/thùng × 60 thùng · Đóng thùng riêng theo yêu cầu/),
     ).toBeInTheDocument();
+    expect(lines.queryByText("Phụ phí theo thùng")).not.toBeInTheDocument();
     expect(lines.queryByText("Phí khác")).not.toBeInTheDocument();
 
     // The acceptance's money breakdown: the surcharge by name, with how it was made.
     const accept = within(screen.getByRole("region", { name: "Chấp nhận báo giá" }));
-    expect(accept.getByText("Phụ phí theo thùng")).toBeInTheDocument();
+    expect(accept.getByText(/^Phụ phí/, { selector: "dt" })).toBeInTheDocument();
     expect(accept.getByText(/3\.000\s₫\/thùng × 60 thùng/)).toBeInTheDocument();
   });
 });

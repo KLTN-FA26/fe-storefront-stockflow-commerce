@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   cartonSurchargeFeeText,
-  chargesShipping,
   cartonSurchargeLineText,
   quoteBreakdownFees,
   quoteFeeLabel,
@@ -12,8 +11,8 @@ const money = (amount: number) => `${amount} đ`;
 const count = (value: number) => String(value);
 
 describe("quote fee names (pricing plan 2026-12-03 §4)", () => {
-  it("names the carton surcharge on its own, not 'Phí khác'", () => {
-    expect(quoteFeeLabel("CARTON_SURCHARGE")).toBe("Phụ phí theo thùng");
+  it("names the carton surcharge on its own, not 'Phí khác'; an old quote's shipping fee still reads", () => {
+    expect(quoteFeeLabel("CARTON_SURCHARGE")).toBe("Phụ phí");
     expect(quoteFeeLabel("SHIPPING_FEE")).toBe("Phí vận chuyển");
     expect(quoteFeeLabel("SOMETHING_NEW")).toBe("Phí khác");
   });
@@ -61,18 +60,10 @@ describe("quote fee names (pricing plan 2026-12-03 §4)", () => {
       { id: "a", label: "Phí vận chuyển", amount: 1000, detail: null },
       {
         id: "CARTON_SURCHARGE-1",
-        label: "Phụ phí theo thùng",
+        label: "Phụ phí",
         amount: 150000,
         detail: "3000 đ/thùng × 50 thùng",
       },
     ]);
-  });
-});
-
-describe("chargesShipping (BE FeeKind)", () => {
-  it("counts only a SHIPPING_FEE above zero, never a carton surcharge", () => {
-    expect(chargesShipping([{ kind: "CARTON_SURCHARGE", amount: 150000 }])).toBe(false);
-    expect(chargesShipping([{ kind: "SHIPPING_FEE", amount: 0 }])).toBe(false);
-    expect(chargesShipping([{ kind: "SHIPPING_FEE", amount: 2000000 }])).toBe(true);
   });
 });

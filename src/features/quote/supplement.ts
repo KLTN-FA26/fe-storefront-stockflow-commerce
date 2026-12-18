@@ -64,7 +64,8 @@ export function supplementRows(
 }
 
 /**
- * The order's total with VAT and its shipping fee, before → after. Once applied, the BE's
+ * The order's total with VAT and its shipping fee (only an old supplement's SHIPPING_FEE line; none since
+ * 18/12), before → after. Once applied, the BE's
  * `orderTotalBefore` is the amended order's, so the amendment recorded on the base quote (`applied`)
  * gives both totals instead.
  */

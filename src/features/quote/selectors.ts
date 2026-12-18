@@ -1,13 +1,9 @@
 import { deliveryAddressLine, hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
 import { quoteBreakdownFees } from "@/lib/domain/quote-fees";
-import { tierFor } from "@/lib/domain/quote-pricing";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 
 import type { Quote, QuoteFee, QuoteLine, QuoteTransition } from "./types";
-
-// The MOQ and tier helpers live in `lib/domain/quote-pricing`; the quote screens import them from here.
-export { moqOf, tierFor } from "@/lib/domain/quote-pricing";
 
 /** What a line shows read only: the accepted figures once accepted, the proposed ones before. */
 export function shownLine(line: QuoteLine) {
@@ -19,7 +15,6 @@ export function shownLine(line: QuoteLine) {
     unitPrice: accepted ? line.acceptedUnitPrice : line.proposedUnitPrice,
     lineTotal: accepted ? line.acceptedLineTotal : line.proposedLineTotal,
     tax: accepted ? line.acceptedTax : line.proposedTax,
-    tier: cartons == null ? null : tierFor(line.tiers, cartons),
   };
 }
 
@@ -83,8 +78,8 @@ export function deliveryAddressText(quote: Pick<Quote, "deliveryAddress">): stri
 }
 
 /**
- * The fee lines as the money breakdown names them: the shipping fee is one of them (VC-1), and a carton
- * surcharge says "đơn giá/thùng × số thùng · lý do" (pricing plan 2026-12-03 §4).
+ * The fee lines as the money breakdown names them (VC-1): a carton surcharge says "đơn giá/thùng × số thùng ·
+ * lý do" (pricing plan 2026-12-03 §4).
  */
 export const breakdownFees = (fees: readonly QuoteFee[]) =>
   quoteBreakdownFees(fees, (amount) => formatMoney(amount), formatNumber);

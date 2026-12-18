@@ -98,9 +98,15 @@ export const quoteLineDtoSchema = z.object({
   // both absent for none. Its money is the SKU's CARTON_SURCHARGE fee line.
   cartonSurchargePerCarton: amountSchema.nullish(),
   cartonSurchargeReason: z.string().nullish(),
+  // HOP-DONG-API 18/12 §6.7: the line's cartons per delivery batch, in batch order.
+  batchCartons: z.array(z.number().int().nonnegative()).nullish(),
 });
 
-/** A fee line (QuoteResponse.Fee, 14 BR-17/BR-20): no cartons, never counted towards MOQ or tiers. */
+/**
+ * A fee line (QuoteResponse.Fee, 14 BR-17/BR-20): no cartons, never counted towards MOQ or tiers. A new quote
+ * has PLATE_FEE and CARTON_SURCHARGE only (owner 18/12: the price is delivered); SHIPPING_FEE is kept so an
+ * old quote's fee line still reads.
+ */
 export const QUOTE_FEE_KINDS = ["PLATE_FEE", "SHIPPING_FEE", "CARTON_SURCHARGE"] as const;
 
 export const quoteFeeDtoSchema = z.object({
