@@ -17,11 +17,10 @@ export const refundRecordDtoSchema = z.object({
 
 /**
  * Một lần tất toán của đơn (BE `OrderRefundResponse.Settlement`), chỉ phần khách cần đọc. Từ 18/12 không còn
- * phí vận chuyển riêng nên `shippingFeeWaived` (WF-05 Q-19) bị BE bỏ: vẫn nhận nếu BE cũ gửi, không hiện nữa.
+ * phí vận chuyển riêng: BE bỏ `shippingFeeWaived` (HOP-DONG-API-L6 A + C), FE không đọc — BE cũ còn gửi thì bị bỏ qua.
  */
 export const refundSettlementDtoSchema = z.object({
   kind: z.string().nullish(),
-  shippingFeeWaived: z.number().nullish(),
   /**
    * Audit r3 LM-3 (BE r3a): đóng phần còn lại cả lô — phần đợt trả trước khi giao của lô đó còn phải trả (phí khuôn, phí
    * vận chuyển của lô) chuyển sang khoản phải trả khi đóng phần còn lại, đến hạn từ ngày đóng. 0 / vắng với lần khác.
