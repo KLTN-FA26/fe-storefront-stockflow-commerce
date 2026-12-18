@@ -158,9 +158,16 @@ describe("LM-3: a closure's fee item", () => {
     const carried = installmentDtoSchema.parse(
       beInstallment({ milestone: "CANCELLATION_FEE", name: "Fee lines of the batches closed" }),
     );
-    expect(installmentTitle(carried)).toMatch(
-      /Phí khuôn, phí vận chuyển của các đợt giao đã đóng$/,
+    // One fixed BE name for old orders (with a SHIPPING_FEE line) and new ones (plate fees only): no kinds listed.
+    expect(installmentTitle(carried)).toBe("Phí của các đợt giao đã đóng");
+    expect(installmentTitle(carried)).not.toMatch(/vận chuyển/);
+    const both = installmentDtoSchema.parse(
+      beInstallment({
+        milestone: "CANCELLATION_FEE",
+        name: "Fee for the rest closed, with the fee lines of the batches closed",
+      }),
     );
+    expect(installmentTitle(both)).toBe("Phí đóng phần còn lại, kèm phí của các đợt giao đã đóng");
     expect(installmentMilestoneLabel(carried)).toBe("Khoản phải trả khi đóng phần còn lại");
     const cancellation = installmentDtoSchema.parse(
       beInstallment({ milestone: "CANCELLATION_FEE", name: "Cancellation fee" }),
