@@ -8,10 +8,17 @@ import { documentByteSize } from "./engine/document/factory";
 import { MAX_DOCUMENT_BYTES } from "./engine/document/schema";
 import {
   designAssetDtoSchema,
+  imageAnalysisDtoSchema,
   designDocumentRecordDtoSchema,
   downloadLinkDtoSchema,
 } from "./schemas";
-import type { DesignAsset, DesignDocumentRecord, DownloadLink, SaveDocumentInput } from "./types";
+import type {
+  DesignAsset,
+  DesignDocumentRecord,
+  DownloadLink,
+  ImageColourAnalysis,
+  SaveDocumentInput,
+} from "./types";
 
 // A design's document and the images it places, against the BE's design API; re-exported by
 // `api.ts`. The shapes are the BE's own (rows 10-14 of the comparison: `DesignDocumentResponse`,
@@ -47,6 +54,24 @@ export async function saveDesignDocument(
   return designDocumentRecordDtoSchema.parse(data);
 }
 
+/**
+ * POST /designs/{id}/print-choice (FE-02 §A3): print the draft with another method / layout. The BE rewrites the
+ * document's print block (keeping the underbase and the inks; a v1 document becomes v2 with none) and answers the new
+ * document: the files drawn from the old one no longer match it. 400 VALIDATION_FAILED (`printMethodCode`): the
+ * template does not offer the pair; 409 CONFLICT: an older version; 409 DESIGN_NOT_DRAFT.
+ */
+export async function changePrintChoice(
+  id: string,
+  input: { version: number; methodCode: string; layout: string },
+): Promise<DesignDocumentRecord> {
+  const { data } = await api.post<unknown>(designPath(id, "/print-choice"), {
+    version: input.version,
+    printMethodCode: input.methodCode,
+    printLayout: input.layout,
+  });
+  return designDocumentRecordDtoSchema.parse(data);
+}
+
 /** GET /designs/{id}/assets */
 export async function listDesignAssets(id: string, signal?: AbortSignal): Promise<DesignAsset[]> {
   const { data } = await api.get<unknown>(designPath(id, "/assets"), withSignal(signal));
@@ -76,4 +101,15 @@ export async function getAssetDownloadUrl(
   const path = designPath(id, `/assets/${encodeURIComponent(assetId)}/download-url`);
   const { data } = await api.get<unknown>(path, withSignal(signal));
   return downloadLinkDtoSchema.parse(data);
+}
+
+/** GET /designs/{id}/assets/{assetId}/analysis — the BE's colour reading of a placed image (studio prefill of inks). */
+export async function getImageAnalysis(
+  id: string,
+  assetId: string,
+  signal?: AbortSignal,
+): Promise<ImageColourAnalysis> {
+  const path = designPath(id, `/assets/${encodeURIComponent(assetId)}/analysis`);
+  const { data } = await api.get<unknown>(path, withSignal(signal));
+  return imageAnalysisDtoSchema.parse(data);
 }

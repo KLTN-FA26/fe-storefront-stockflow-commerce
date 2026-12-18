@@ -26,6 +26,7 @@ import {
   type MockResult,
 } from "./design-rows";
 import type { StoreContext } from "./design-store-context";
+import { offersChoice } from "./design-print-options";
 
 /** 413 when the document, as sent, is over the size the API takes; else null. */
 export function documentTooLarge(document: unknown): MockResult | null {
@@ -92,6 +93,46 @@ export function createDocumentOps(ctx: StoreContext) {
         designId: id,
         document: saved,
         checksum,
+        updatedAt: row.updatedAt,
+      };
+      await ctx.persist();
+      return ok(documentRecord(row));
+    },
+    /**
+     * POST /designs/{id}/print-choice `{version, printMethodCode, printLayout}` (FE-02 §A3, BE `withPrintChoice`): the
+     * document's print block names the new pair, keeping its underbase and inks (a v1 gets none); version first.
+     */
+    async setPrintChoice(id: string, body: unknown): Promise<MockResult> {
+      const row = ctx.find(id);
+      if (!row) return notFound();
+      const { version, printMethodCode, printLayout } = asRecord(body);
+      if (!isVersion(version)) return invalid("version", "version must be a whole number ≥ 0");
+      if (row.version !== version) return versionConflict();
+      if (row.status !== "DRAFT") return invalidState();
+      const config = ctx.configOf(row);
+      if (!config || !offersChoice(config, printMethodCode, printLayout)) {
+        return invalid(
+          "printMethodCode",
+          "The template does not offer this print method and layout",
+        );
+      }
+      const stored = ctx.state().documents[id]!;
+      const old = stored.document;
+      const document: DesignDocument = {
+        ...old,
+        schemaVersion: 2,
+        print: {
+          underbase: old.print?.underbase ?? false,
+          inks: old.print?.inks ?? [],
+          methodCode: String(printMethodCode),
+          layout: String(printLayout),
+        },
+      };
+      ctx.touch(row);
+      ctx.state().documents[id] = {
+        designId: id,
+        document,
+        checksum: await documentChecksum(document),
         updatedAt: row.updatedAt,
       };
       await ctx.persist();

@@ -15,6 +15,8 @@ import { StudioProjectCrumb } from "./studio-project-crumb";
 import { useEditorState, useStudio } from "./studio-context";
 import { StudioIconButton } from "./studio-icon-button";
 import { isUnsaved, type AutosaveStatus } from "./use-autosave";
+import { InkCountChip } from "./ink-count-chip";
+import { PrintChoiceControl } from "./print-choice-control";
 
 /** Ctrl+S (⌘S): the browser's "save page" is kept out of the way, and `save` runs while it may. */
 function useSaveShortcut(save: () => void, enabled: boolean) {
@@ -103,6 +105,8 @@ export function StudioHeader({
         >
           <Redo2 aria-hidden />
         </StudioIconButton>
+        <PrintChoiceControl />
+        <InkCountChip />
         <DesignStatusBadge
           status={status}
           returned={isReturned(design)}

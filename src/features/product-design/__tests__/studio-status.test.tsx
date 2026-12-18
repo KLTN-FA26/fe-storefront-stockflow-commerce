@@ -155,9 +155,9 @@ describe("the studio per status", () => {
     const seen = await openStudio(MOCK_DESIGN_IDS.pending);
 
     expect(
-      screen.getByText(`Đang chờ duyệt — gửi lúc ${formatDateTime(pending.submittedAt!)}`),
+      screen.getByText(`Chờ duyệt kỹ thuật — gửi lúc ${formatDateTime(pending.submittedAt!)}`),
     ).toBeInTheDocument();
-    expect(screen.getByText("Chờ duyệt")).toBeInTheDocument();
+    expect(screen.getByText("Chờ duyệt kỹ thuật")).toBeInTheDocument();
     expect(tools()).not.toBeInTheDocument();
     expect(toolOptions()).not.toBeInTheDocument();
     expect(contextBar()).not.toBeInTheDocument();
@@ -182,7 +182,7 @@ describe("the studio per status", () => {
     await designBackend();
     await openStudio(MOCK_DESIGN_IDS.pending);
 
-    expect(await screen.findByText(/^Đang chờ duyệt/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Chờ duyệt kỹ thuật — gửi lúc/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "File đã gửi" })).not.toBeInTheDocument();
   });
 
@@ -400,7 +400,7 @@ describe("a design that moves on elsewhere", () => {
     paintBody(seen.current!, "#FF0000");
 
     expect(
-      await screen.findByText(/^Đang chờ duyệt — gửi lúc /, undefined, {
+      await screen.findByText(/^Chờ duyệt kỹ thuật — gửi lúc /, undefined, {
         timeout: 5000,
       }),
     ).toBeInTheDocument();
@@ -473,7 +473,7 @@ describe("a design that moves on elsewhere", () => {
     await user.click(retry);
 
     expect(
-      await screen.findByText(/^Đang chờ duyệt — gửi lúc /, undefined, {
+      await screen.findByText(/^Chờ duyệt kỹ thuật — gửi lúc /, undefined, {
         timeout: 4000,
       }),
     ).toBeInTheDocument();
@@ -544,7 +544,7 @@ describe("a design that moves on elsewhere", () => {
     // Tab A submits while this tab (B) edits: B's edit is refused and kept in the browser.
     await submitElsewhere(store, id);
     paintBody(seen.current!, "#FF0000");
-    await screen.findByText(/^Đang chờ duyệt — gửi lúc /, undefined, {
+    await screen.findByText(/^Chờ duyệt kỹ thuật — gửi lúc /, undefined, {
       timeout: 5000,
     });
     await waitFor(() => expect(storedDraft(id)).toMatchObject({ document: RED }));

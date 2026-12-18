@@ -223,7 +223,9 @@ export function createProjectOps(ctx: StoreContext, files: DesignFiles) {
       if (!isVersion(version)) return invalid("version", "version must be a whole number ≥ 0");
       if (project.status !== "ACTIVE") return projectArchived();
       if (project.version !== version) return versionConflict();
-      const pending = ctx.designsOf(project).filter((d) => d.status === "PENDING_REVIEW");
+      const pending = ctx
+        .designsOf(project)
+        .filter((d) => d.status === "PENDING_REVIEW" || d.status === "SALES_REVIEW");
       if (pending.length) {
         return fail(
           409,
@@ -269,7 +271,7 @@ export function createProjectOps(ctx: StoreContext, files: DesignFiles) {
       // the design not under review. shortcut: the BE's DESIGN_IN_OPEN_QUOTE_REQUEST is not mocked.
       const source = row.projectId === null ? null : ctx.findProject(row.projectId);
       if (source && source.status !== "ACTIVE") return projectArchived();
-      if (source && row.status === "PENDING_REVIEW") {
+      if (source && (row.status === "PENDING_REVIEW" || row.status === "SALES_REVIEW")) {
         return fail(409, "DESIGN_PENDING", "A design waiting for review stays in its project");
       }
       const refused = joinRefusal(ctx, project);
@@ -297,7 +299,7 @@ export function createProjectOps(ctx: StoreContext, files: DesignFiles) {
       if (project.status !== "ACTIVE") {
         return projectArchived();
       }
-      if (row.status === "PENDING_REVIEW") {
+      if (row.status === "PENDING_REVIEW" || row.status === "SALES_REVIEW") {
         return fail(409, "DESIGN_PENDING", "A design waiting for review cannot leave its project");
       }
       row.projectId = null;

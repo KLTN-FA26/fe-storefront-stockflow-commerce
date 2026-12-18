@@ -5,6 +5,7 @@ import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
 import { hasErrorCode } from "@/lib/api/describe-error";
+import { ApiError } from "@/lib/api/error";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
 
@@ -13,9 +14,19 @@ import { describeDesignError } from "../../errors";
 
 /** The oversize refusal is about the design, not a file: say what the customer can do about it. */
 function saveErrorReason(error: unknown) {
-  return hasErrorCode(error, "REQUEST_BODY_TOO_LARGE")
-    ? "Thiết kế quá phức tạp để lưu. Hãy bớt chi tiết rồi thử lại."
-    : describeDesignError(error);
+  if (hasErrorCode(error, "REQUEST_BODY_TOO_LARGE")) {
+    return "Thiết kế quá phức tạp để lưu. Hãy bớt chi tiết rồi thử lại.";
+  }
+  // FE-02 §A4: the document itself was refused (a colour outside the ink list, an image without its tone or inks, a
+  // print method that is gone). The drawing stays on screen; reloading would lose it.
+  if (
+    error instanceof ApiError &&
+    error.code === "VALIDATION_FAILED" &&
+    error.fieldErrors?.document
+  ) {
+    return "Chưa lưu được: màu hoặc ảnh chưa khớp danh sách mực in. Bản vẽ vẫn còn trên màn hình — mở “Mực in” để kiểm tra rồi thử lại.";
+  }
+  return describeDesignError(error);
 }
 
 /**

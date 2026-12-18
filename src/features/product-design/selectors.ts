@@ -103,6 +103,9 @@ const EVENT_LABELS: Record<DesignEventType, string> = {
   ADDED_TO_PROJECT: "Thêm vào dự án",
   REMOVED_FROM_PROJECT: "Gỡ khỏi dự án",
   QUOTE_REQUESTED: "Yêu cầu báo giá",
+  SALES_FORWARDED: "Sale chuyển duyệt kỹ thuật",
+  SALES_RETURNED: "Sale trả lại",
+  WITHDRAWN: "Rút lại",
   OTHER: "Cập nhật khác",
 };
 
@@ -110,7 +113,11 @@ const EVENT_LABELS: Record<DesignEventType, string> = {
  * Events whose note is written for the customer: the return reason and the checks that failed. The
  * others carry ids and checksums (a snapshot, the approval), not something to read.
  */
-const CUSTOMER_NOTES: ReadonlySet<DesignEventType> = new Set(["RETURNED", "PREFLIGHT_FAILED"]);
+const CUSTOMER_NOTES: ReadonlySet<DesignEventType> = new Set([
+  "RETURNED",
+  "SALES_RETURNED",
+  "PREFLIGHT_FAILED",
+]);
 
 export type EventView = { label: string; note: string | null; atLabel: string | null };
 

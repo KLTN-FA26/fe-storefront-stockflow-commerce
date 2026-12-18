@@ -58,7 +58,10 @@ export function renderBar(
     surfaces: createSurfaces(template),
     fonts: FONTS,
     announce,
+    prefillImageInks: vi.fn(),
     design: { id: "design-1" },
+    // A v1 document (no print method): the ink controls stay hidden; their own tests set one.
+    printConfig: { printOptions: [] },
   } as unknown as StudioServices;
   renderWithProviders(
     <StudioProvider value={services}>

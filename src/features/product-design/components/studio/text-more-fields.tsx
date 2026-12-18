@@ -5,11 +5,11 @@ import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
-import { BLACK_INK, type Hex, type TextElement } from "../../engine";
+import { type Hex, type TextElement } from "../../engine";
 import { ColorField } from "./color-field";
 import { patchElement, type Selection } from "./element-actions";
 import { NumberField } from "./number-field";
-import { useBlackOnly, useStudio } from "./studio-context";
+import { useStudio } from "./studio-context";
 import { DEFAULT_OUTLINE, TEXT_LIMITS } from "./text-actions";
 
 /**
@@ -24,7 +24,6 @@ export function TextMoreFields({
   warnOnKraft: boolean;
 }) {
   const { editor } = useStudio();
-  const blackOnly = useBlackOnly();
   const outlineId = useId();
   const { element } = target;
   const { outline } = element;
@@ -44,9 +43,7 @@ export function TextMoreFields({
           checked={outline !== undefined}
           onCheckedChange={(on) =>
             patch({
-              outline: on
-                ? { ...DEFAULT_OUTLINE, ...(blackOnly ? { color: BLACK_INK } : {}) }
-                : undefined,
+              outline: on ? DEFAULT_OUTLINE : undefined,
             })
           }
         />

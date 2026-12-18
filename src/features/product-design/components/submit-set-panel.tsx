@@ -2,12 +2,13 @@
 
 import { Loader2, Lock } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
+import { ImageRightsConsent } from "./image-rights-consent";
 import { describeStop, type SetState } from "./submit-set-state";
 
 const BUTTON = "min-h-11 rounded-[var(--r-md)] px-4";
@@ -130,11 +131,15 @@ type PanelProps = Handlers & {
 export function SetPanel({ state, count, back, onBack, onCancel, ...on }: PanelProps) {
   const messageRef = useRef<HTMLDivElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
+  const consentId = useId();
+  // FE-02 §A8: the image rights are confirmed on every round; "Gửi duyệt" waits for the tick.
+  const [rights, setRights] = useState(false);
   const { phase } = state;
   useEffect(() => {
     if (phase === "failed" || phase === "stalled") messageRef.current?.focus();
-    else if (phase === "confirm") primaryRef.current?.focus();
-  }, [phase]);
+    else if (phase === "confirm") document.getElementById(consentId)?.focus();
+  }, [phase, consentId]);
+  const waitsForRights = phase === "confirm" && !rights;
 
   const { message, secondary, primary } = viewOf(
     state,
@@ -155,6 +160,9 @@ export function SetPanel({ state, count, back, onBack, onCancel, ...on }: PanelP
             {message.body}
           </Alert>
         </div>
+      ) : null}
+      {phase === "confirm" ? (
+        <ImageRightsConsent id={consentId} checked={rights} onChange={setRights} />
       ) : null}
       {/* The main button on top, full width as the studio's side panel; "Huỷ" / "Về dự án" under it. */}
       <div className="flex flex-col-reverse gap-2 [&>*]:w-full">
@@ -179,6 +187,7 @@ export function SetPanel({ state, count, back, onBack, onCancel, ...on }: PanelP
             ref={primaryRef}
             type="button"
             aria-disabled={primary.busy}
+            disabled={waitsForRights}
             onClick={primary.busy ? undefined : primary.onClick}
             className={cn(BUTTON, primary.busy && "cursor-progress opacity-70")}
           >

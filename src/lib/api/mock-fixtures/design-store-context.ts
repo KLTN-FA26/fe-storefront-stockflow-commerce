@@ -132,9 +132,10 @@ export function createStoreContext(deps: DesignMockDeps) {
       return event;
     },
 
-    /** The design waits in `round`: PENDING_REVIEW, and its latest submission is that round's. */
+    /** The design waits in `round`: SALES_REVIEW or PENDING_REVIEW, and its latest submission is that round's. */
     waitsIn(round: ReviewRoundRow, design: DesignRow | undefined): boolean {
-      if (!design || design.status !== "PENDING_REVIEW") return false;
+      if (!design || (design.status !== "PENDING_REVIEW" && design.status !== "SALES_REVIEW"))
+        return false;
       const submitted = state.history.filter(
         (event) => event.designId === design.id && event.type === "SUBMITTED_FOR_REVIEW",
       );

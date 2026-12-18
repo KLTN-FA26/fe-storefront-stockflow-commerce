@@ -14,9 +14,11 @@ export interface MockResult {
   data: unknown;
 }
 
-export type DesignStatus = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "ARCHIVED";
+/** FE-02 §2: a sent design waits for Sale (`SALES_REVIEW`) before the coordinator (`PENDING_REVIEW`). */
+export type DesignStatus = "DRAFT" | "SALES_REVIEW" | "PENDING_REVIEW" | "APPROVED" | "ARCHIVED";
 export const DESIGN_STATUSES: readonly DesignStatus[] = [
   "DRAFT",
+  "SALES_REVIEW",
   "PENDING_REVIEW",
   "APPROVED",
   "ARCHIVED",
@@ -34,7 +36,11 @@ export type DesignEventType =
   | "ADDED_TO_PROJECT"
   | "REMOVED_FROM_PROJECT"
   /** The design asked in its project's quote request (BE `QUOTE_REQUESTED`). */
-  | "QUOTE_REQUESTED";
+  | "QUOTE_REQUESTED"
+  /** FE-02 §2: Sale forwarded it, Sale returned it, the customer withdrew it. */
+  | "SALES_FORWARDED"
+  | "SALES_RETURNED"
+  | "WITHDRAWN";
 
 /** docs 12 §5.4 (part E spec §2). */
 export type ProjectStatus = "ACTIVE" | "ARCHIVED";

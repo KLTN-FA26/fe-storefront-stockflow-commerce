@@ -4,6 +4,7 @@ import { areaIssues } from "./rules/area";
 import { elementColorIssues, surfaceColorIssues } from "./rules/color";
 import { elementContentIssues, emptyDesignIssues } from "./rules/content";
 import { resolutionIssues } from "./rules/resolution";
+import { documentFrames, printIssues } from "./rules/print";
 import { variantIssues } from "./rules/variant";
 import type {
   PreflightInput,
@@ -30,13 +31,17 @@ function surfaceIssues(input: PreflightInput, code: PrintAreaCode): PreflightIss
     content,
     elements: content.elements.filter((el) => !el.hidden),
   };
+  const frames = documentFrames(scope);
   return [
-    ...scope.elements.flatMap((el) => [
-      ...areaIssues(scope, el),
-      ...resolutionIssues(scope, el),
-      ...elementContentIssues(scope, el),
-      ...elementColorIssues(scope, el),
-    ]),
+    ...scope.elements.flatMap((el) => {
+      return [
+        // Under a print method the frames and the bleed decide instead of the area's edge (BE `LayoutPreflight`).
+        ...areaIssues(scope, el, frames),
+        ...resolutionIssues(scope, el),
+        ...elementContentIssues(scope, el),
+        ...elementColorIssues(scope, el),
+      ];
+    }),
     ...surfaceColorIssues(scope),
   ];
 }
@@ -51,6 +56,7 @@ export function runPreflight(input: PreflightInput): PreflightReport {
   const issues = [
     ...emptyDesignIssues(input),
     ...variantIssues(input.variant),
+    ...printIssues(input),
     ...input.surfaces.order.flatMap((code) => surfaceIssues(input, code)),
   ].toSorted((a, b) => SEVERITY[a.level] - SEVERITY[b.level]);
 

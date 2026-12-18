@@ -2,14 +2,18 @@ import type { SemanticTone } from "@/lib/domain/types";
 
 import type { Design, DesignStatus } from "./types";
 
-// The lifecycle of docs 12 §4 (spec 2026-11-09 §3): DRAFT → PENDING_REVIEW → APPROVED, a return
-// sends a review back to DRAFT, a deleted DRAFT is ARCHIVED. Client-side gating only: the server
-// decides and re-checks every move.
+// The lifecycle of docs 12 §4 (spec 2026-11-09 §3) + FE-02 §2 (BE feat/design-print-methods): DRAFT → SALES_REVIEW
+// (Sale looks first) → PENDING_REVIEW (the Production Coordinator) → APPROVED. Sale or the coordinator returning it,
+// or the customer withdrawing it while Sale has not decided, sends it back to DRAFT; a deleted DRAFT is ARCHIVED.
+// Client-side gating only: the server decides and re-checks every move.
 
 /** Where a design may go from each status (spec §3.2). */
 export const DESIGN_TRANSITIONS: Record<DesignStatus, readonly DesignStatus[]> = {
-  // save (version + 1, docs 12 BR-11), submit on a preflight Pass (BR-05, BR-07), delete (BR-16)
-  DRAFT: ["DRAFT", "PENDING_REVIEW", "ARCHIVED"],
+  // save (version + 1, docs 12 BR-11), submit on a preflight Pass (BR-05, BR-07) - to Sale first (FE-02 §A8),
+  // delete (BR-16)
+  DRAFT: ["DRAFT", "SALES_REVIEW", "ARCHIVED"],
+  // Sale forwards it to the coordinator or returns it; the customer withdraws it (FE-02 §A10)
+  SALES_REVIEW: ["PENDING_REVIEW", "DRAFT"],
   // the reviewer (Production Coordinator) approves (BR-08) or returns it with a reason (BR-06)
   PENDING_REVIEW: ["APPROVED", "DRAFT"],
   // final and read-only (BR-09); a change is a new DRAFT made by a revision (BR-12)
@@ -18,10 +22,15 @@ export const DESIGN_TRANSITIONS: Record<DesignStatus, readonly DesignStatus[]> =
   ARCHIVED: [],
 };
 
+/** Waiting for a decision - Sale's (`SALES_REVIEW`) or the Production Coordinator's (`PENDING_REVIEW`), FE-02 §2. */
+export const isUnderReview = (status: DesignStatus): boolean =>
+  status === "SALES_REVIEW" || status === "PENDING_REVIEW";
+
 /** No way out of these (spec §3.2). */
 export const TERMINAL_STATUSES: ReadonlySet<DesignStatus> = new Set(["APPROVED", "ARCHIVED"]);
 
-export type DesignAction = "edit" | "rename" | "save" | "submit" | "delete" | "createRevision";
+export type DesignAction =
+  "edit" | "rename" | "save" | "submit" | "delete" | "createRevision" | "withdraw";
 
 /**
  * What the customer may do in each status (spec §3.1). A DRAFT is theirs to change; PENDING_REVIEW
@@ -31,6 +40,8 @@ export type DesignAction = "edit" | "rename" | "save" | "submit" | "delete" | "c
  */
 const ACTIONS: Record<DesignStatus, readonly DesignAction[]> = {
   DRAFT: ["edit", "rename", "save", "submit", "delete"],
+  // locked while Sale looks at it; the customer may take it back until Sale decides (FE-02 §A10)
+  SALES_REVIEW: ["withdraw"],
   PENDING_REVIEW: [],
   APPROVED: ["createRevision"],
   ARCHIVED: [],
@@ -53,11 +64,17 @@ export const DESIGN_STATUS_META: Record<
     editable: true,
     hint: "Thiết kế được lưu tự động. Khi xong, bấm Gửi duyệt.",
   },
-  PENDING_REVIEW: {
-    label: "Chờ duyệt",
+  SALES_REVIEW: {
+    label: "Chờ Sale xem",
     tone: "info",
     editable: false,
-    hint: "Thiết kế đang chờ duyệt. Bạn nhận thông báo khi có kết quả.",
+    hint: "Sale đang xem thiết kế trước khi chuyển sang duyệt kỹ thuật. Bạn nhận thông báo khi có kết quả.",
+  },
+  PENDING_REVIEW: {
+    label: "Chờ duyệt kỹ thuật",
+    tone: "info",
+    editable: false,
+    hint: "Điều phối sản xuất đang duyệt kỹ thuật. Bạn nhận thông báo khi có kết quả.",
   },
   APPROVED: {
     label: "Đã duyệt",
@@ -79,6 +96,6 @@ export const RETURNED_META: { label: string; tone: SemanticTone } = {
   tone: "warning",
 };
 
-/** A DRAFT the reviewer (Production Coordinator) sent back: it carries the latest return's reason (docs 12 BR-06). */
+/** A DRAFT Sale or the reviewer (Production Coordinator) sent back: it carries the latest return (docs 12 BR-06). */
 export const isReturned = (design: Pick<Design, "status" | "lastReturn">): boolean =>
   design.status === "DRAFT" && design.lastReturn !== null;

@@ -257,7 +257,7 @@ describe("the approved design's SKU (item 18, BE-2)", () => {
     const pending = await getDesign(MOCK_DESIGN_IDS.pending);
     expect(pending.customerSku).toBeNull();
     renderWithProviders(<StatusBanner design={pending} />);
-    expect(await screen.findByText(/Đang chờ duyệt — gửi lúc/)).toBeInTheDocument();
+    expect(await screen.findByText(/Chờ duyệt kỹ thuật — gửi lúc/)).toBeInTheDocument();
     expect(screen.queryByText(/SKU riêng/)).toBeNull();
   });
 });

@@ -94,20 +94,28 @@ const seedText = (id: string, content: string, at: { u: number; v: number }): Te
 
 const blank = (): SurfaceContent => ({ background: { kind: "none" }, elements: [] });
 
+/**
+ * The seed's designs are printed with the mock's one print option (FE-02 §A4: document v2); their colours join the
+ * ink list when the studio saves (`normalizeInks`).
+ */
+const SEED_PRINT = { methodCode: "SCREEN", layout: "ONE_SIDE", underbase: false, inks: [] };
+
 function cupDocument(sku: string, body: SurfaceContent): DesignDocument {
   const { template } = MOCK_PRINT_CONFIGS[sku]!;
   // Texts and images on the cup bend along its body, as the studio places them.
   const elements = body.elements.map((el) => (el.type === "drawing" ? el : { ...el, wrap: true }));
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     templateCode: template.code,
     sku,
+    print: SEED_PRINT,
     surfaces: { BODY: { ...body, elements } },
   };
 }
 
 const bagDocument = (): DesignDocument => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
+  print: SEED_PRINT,
   templateCode: MOCK_PRINT_CONFIGS["BAG-KRAFT-M"]!.template.code,
   sku: "BAG-KRAFT-M",
   surfaces: {

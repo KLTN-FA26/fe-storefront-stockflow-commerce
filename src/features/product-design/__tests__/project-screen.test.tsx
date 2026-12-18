@@ -99,7 +99,7 @@ describe("ProjectScreen", () => {
     const list = await screen.findByRole("list", { name: "Các bản trong dự án" }, WAIT);
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(within(await cardOf(n.draft)).getByText("Bản nháp")).toBeInTheDocument();
-    expect(within(await cardOf(n.pending)).getByText("Chờ duyệt")).toBeInTheDocument();
+    expect(within(await cardOf(n.pending)).getByText("Chờ duyệt kỹ thuật")).toBeInTheDocument();
   });
 
   it("locks 'Chuyển dự án' for a design under review, with the reason, and moves a draft to another project", async () => {

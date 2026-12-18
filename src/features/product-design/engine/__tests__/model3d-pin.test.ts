@@ -102,7 +102,6 @@ function templateOf(model: PrintModel, printAreas: Area[]): Template {
     name: "Pin",
     sku: "PIN",
     minDpi: 300,
-    printColor: "FULL_COLOR",
     allowedFileFormats: ["image/png"],
     maxFileSizeMb: 20,
     allowedFontCodes: null,

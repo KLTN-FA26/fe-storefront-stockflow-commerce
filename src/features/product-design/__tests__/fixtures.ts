@@ -3,6 +3,7 @@ import type { DesignDocument } from "../engine/document/schema";
 import { bagM, cup12oz } from "../engine/__tests__/fixtures";
 import { designSchema } from "../schemas";
 import type { Design } from "../types";
+import { MOCK_PRINT_OPTIONS } from "@/lib/api/mock-fixtures/design-print-options";
 
 /** A font registry with plain family names, as a screen test hands the studio. */
 export { FONTS as TEST_FONTS } from "../engine/__tests__/fixtures";
@@ -184,6 +185,8 @@ export const printConfigDto = (overrides: Record<string, unknown> = {}) => ({
   hasCartonSpec: true,
   template: cup12oz,
   fileRules: { minDpi: 300, formats: ["image/png", "image/jpeg"], maxFileSizeMb: 50 },
+  // FE-02 §A1: the mock's one print option (screen, one side).
+  printOptions: MOCK_PRINT_OPTIONS,
   ...overrides,
 });
 

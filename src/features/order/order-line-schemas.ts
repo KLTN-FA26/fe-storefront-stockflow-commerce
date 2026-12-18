@@ -92,6 +92,20 @@ export const orderCardDtoSchema = z.object({
   firstItemName: z.string().nullish(),
 });
 
+/**
+ * FE-02 §A12, §B9 (`LinePrint`, SF-9): what the line's approved design is printed with; read-only - it never prices the
+ * line nor blocks it. `belowMinimum`: the line's pieces are fewer than the method's minimum (a note, never a refusal).
+ */
+export const linePrintDtoSchema = z.object({
+  methodCode: z.string().min(1),
+  methodName: z.string().min(1),
+  layout: z.string().min(1),
+  colourCount: z.number().int(),
+  plateCount: z.number().int(),
+  minOrderQuantity: z.number().int().nullish(),
+  belowMinimum: z.boolean().nullish(),
+});
+
 export const orderLineDtoSchema = z.object({
   lineId: beId(),
   sku: z.string().min(1),
@@ -113,6 +127,8 @@ export const orderLineDtoSchema = z.object({
   production: z
     .object({ state: productionStateSchema, goodQuantity: z.number().int().nonnegative() })
     .nullish(),
+  /** FE-02 §A12: null / left out when the SKU has no design or the design no print facts. */
+  print: linePrintDtoSchema.nullish(),
 });
 
 /** BE order.api.DeliveryFailureReason: why staff recorded a delivery as failed. */

@@ -27,7 +27,7 @@ export type DesignUploadInput = {
 };
 
 /**
- * The designs of an opened round are PENDING_REVIEW: each is re-read as after a submit (itself,
+ * The designs of an opened round are under review (SALES_REVIEW first, FE-02 §A8): each is re-read as after a submit (itself,
  * its history, its files), and what they share once — the lists, the draft count, the projects —
  * so a round of 20 does not refetch the page's project 20 times.
  */
@@ -47,7 +47,7 @@ export function reReadRound(client: QueryClient, designIds: readonly string[]) {
 /**
  * Whether the round of exactly these designs opened, read afresh: the answer to opening it may be
  * lost on the way while the round opened all the same. A customer cannot read a round (F-27), so
- * the project says: every one of these designs is `PENDING_REVIEW`. When it is, they are re-read as
+ * the project says: every one of these designs is in its open round. When it is, they are re-read as
  * after a successful call.
  */
 export async function roundIsOpen(

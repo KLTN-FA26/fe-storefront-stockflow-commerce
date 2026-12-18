@@ -7,13 +7,12 @@ import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { BLACK_INK, hexSchema, isNearWhite, PRINT_SWATCHES, type Hex } from "../../engine";
-import { useBlackOnly } from "./studio-context";
+import { hexSchema, isNearWhite, PRINT_SWATCHES, type Hex } from "../../engine";
+import { INK_LABELS } from "../../ink-labels";
+import { useDesignInks } from "./studio-context";
 
 const MAX_RECENT = 6;
 const KRAFT_WARNING = "Giấy kraft không in được màu trắng.";
-/** kltn-docs 01 §4.10 (2026-12-02): a black-only template takes black ink and nothing else, white included. */
-export const BLACK_ONLY_NOTE = "Ly này chỉ in màu đen: phần không in là màu của ly.";
 
 /** What a screen reader says for each print swatch (print data, like the swatches themselves). */
 const SWATCH_NAMES: Readonly<Record<string, string>> = {
@@ -65,8 +64,7 @@ const swatchLabel = (hex: Hex) => {
  * A colour picker for print inks: the `PRINT_SWATCHES`, the six most recent custom colours of
  * the session, and a `#RRGGBB` field (a valid code applies as soon as it is complete; an invalid
  * one is put back when the field is left). With `warnOnKraft` a near-white colour says that kraft
- * paper cannot print it (the preflight rule's threshold). On a black-only template (`useBlackOnly`) the field offers
- * black alone - no other swatch, recent colour or code - and says why.
+ * paper cannot print it (the preflight rule's threshold).
  */
 export function ColorField({
   value,
@@ -84,8 +82,8 @@ export function ColorField({
   const recent = useRecentColors((state) => state.colors);
   const remember = useRecentColors((state) => state.remember);
   const [draft, setDraft] = useState<string | null>(null);
-  const blackOnly = useBlackOnly();
   const invalid = draft !== null && parseHex(draft) === null && !isIncomplete(draft);
+  const inks = useDesignInks();
 
   const edit = (text: string) => {
     setDraft(text);
@@ -98,48 +96,49 @@ export function ColorField({
     setDraft(null);
   };
 
-  if (blackOnly) {
-    return (
-      <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
-        <span id={labelId} className="text-ink-secondary text-xs">
-          {label}
-        </span>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={swatchLabel(BLACK_INK)}
-            aria-pressed={value === BLACK_INK}
-            onClick={() => onChange(BLACK_INK)}
-            style={{ backgroundColor: BLACK_INK }}
-            className="border-border-strong aria-pressed:ring-accent aria-pressed:ring-offset-bg-surface size-11 rounded-full aria-pressed:ring-2 aria-pressed:ring-offset-2"
-          />
-          <p className="text-ink-secondary text-xs">{BLACK_ONLY_NOTE}</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
       <span id={labelId} className="text-ink-secondary text-xs">
         {label}
       </span>
+      {inks.length > 0 ? (
+        <>
+          <span className="text-ink-secondary text-xs">{INK_LABELS.inkSwatches}</span>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
+            {inks.map((ink) => (
+              <Button
+                key={ink.hex}
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={ink.name ? `${ink.name} (${ink.hex})` : swatchLabel(ink.hex)}
+                aria-pressed={ink.hex === value}
+                onClick={() => onChange(ink.hex)}
+                style={{ backgroundColor: ink.hex }}
+                className="border-border-strong aria-pressed:ring-accent aria-pressed:ring-offset-bg-surface size-11 rounded-full aria-pressed:ring-2 aria-pressed:ring-offset-2"
+              />
+            ))}
+          </div>
+          {/* A colour picked below is added to the ink list (FE-02 §A4: every colour is an ink). */}
+          <span className="text-ink-secondary text-xs">{INK_LABELS.addInk}</span>
+        </>
+      ) : null}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
-        {[...PRINT_SWATCHES, ...recent].map((swatch) => (
-          <Button
-            key={swatch}
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={swatchLabel(swatch)}
-            aria-pressed={swatch === value}
-            onClick={() => onChange(swatch)}
-            style={{ backgroundColor: swatch }}
-            className="border-border-strong aria-pressed:ring-accent aria-pressed:ring-offset-bg-surface size-11 rounded-full aria-pressed:ring-2 aria-pressed:ring-offset-2"
-          />
-        ))}
+        {[...PRINT_SWATCHES, ...recent]
+          .filter((swatch) => !inks.some((ink) => ink.hex === swatch))
+          .map((swatch) => (
+            <Button
+              key={swatch}
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={swatchLabel(swatch)}
+              aria-pressed={swatch === value}
+              onClick={() => onChange(swatch)}
+              style={{ backgroundColor: swatch }}
+              className="border-border-strong aria-pressed:ring-accent aria-pressed:ring-offset-bg-surface size-11 rounded-full aria-pressed:ring-2 aria-pressed:ring-offset-2"
+            />
+          ))}
       </div>
       <div className="flex items-center gap-2">
         <span
