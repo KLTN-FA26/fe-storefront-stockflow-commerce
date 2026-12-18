@@ -9,13 +9,7 @@ import { getMyRefundConfirmation } from "@/lib/documents";
 import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { customerCreditStatusMeta } from "@/lib/customer-credits";
-import {
-  PAYABLE_TEXT,
-  carriedToFeeOf,
-  shippingFeeWaivedOf,
-  useMyOrderRefund,
-  type OrderRefund,
-} from "@/lib/refunds";
+import { PAYABLE_TEXT, carriedToFeeOf, useMyOrderRefund, type OrderRefund } from "@/lib/refunds";
 
 import type { Order } from "../types";
 import { OrderPayables } from "./order-payables";
@@ -104,7 +98,6 @@ export function OrderRefundCard({ order }: { order: Order }) {
   }
   if (!allowed || !refund) return null;
   const money = (amount: number) => formatMoney(amount, refund.currency);
-  const shippingFeeWaived = shippingFeeWaivedOf(refund);
   const carriedToFee = carriedToFeeOf(refund);
   const owes = refund.refundable > 0 || (refund.credited ?? 0) > 0;
 
@@ -123,9 +116,6 @@ export function OrderRefundCard({ order }: { order: Order }) {
       )}
       <dl className="space-y-2 text-sm">
         {owes ? <RefundFigures refund={refund} /> : null}
-        {shippingFeeWaived > 0 ? (
-          <Row label="Phí vận chuyển được miễn" value={money(shippingFeeWaived)} />
-        ) : null}
         {(refund.feeOwed ?? 0) > 0 ? (
           <Row label="Phí còn phải thanh toán" value={money(refund.feeOwed ?? 0)} />
         ) : null}
@@ -138,13 +128,8 @@ export function OrderRefundCard({ order }: { order: Order }) {
       </dl>
       {carriedToFee > 0 ? (
         <p className="text-ink-tertiary text-xs">
-          Phí khuôn, phí vận chuyển của các đợt giao đã đóng chưa thanh toán được chuyển sang khoản
-          phải trả khi đóng phần còn lại, đến hạn từ ngày đóng — xem ở các đợt thanh toán của đơn.
-        </p>
-      ) : null}
-      {shippingFeeWaived > 0 ? (
-        <p className="text-ink-tertiary text-xs">
-          Hàng bị đơn vị vận chuyển hoàn về nên phí vận chuyển của phần đó không tính cho bạn.
+          Phí của các đợt giao đã đóng chưa thanh toán được chuyển sang khoản phải trả khi đóng phần
+          còn lại, đến hạn từ ngày đóng — xem ở các đợt thanh toán của đơn.
         </p>
       ) : null}
       <OrderCredits refund={refund} />

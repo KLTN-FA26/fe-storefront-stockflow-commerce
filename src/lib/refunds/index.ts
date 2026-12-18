@@ -17,7 +17,6 @@ export {
   carriedToFeeOf,
   orderPayablesDtoSchema,
   orderRefundDtoSchema,
-  shippingFeeWaivedOf,
 } from "./schemas";
 export type {
   CustomerPayable,
