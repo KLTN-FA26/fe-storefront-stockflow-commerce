@@ -26,14 +26,12 @@ export const QUOTE_REQUEST_PROGRESS_STATES = ["DONE", "CURRENT", "TODO", "SKIPPE
 export const HOLDER_CUSTOMER = "CUSTOMER";
 
 /**
- * The customer's holders: Sales, the coordinator, or the customer. ACCOUNTANT (costing, HOP-DONG-API 18/12 §7) is
- * staff-only - the BE says it never sends it to the customer - and is listed so a change would still parse; no
- * label names a role, so it reads as the step's own words.
+ * The customer's holders: Sales, the coordinator, or the customer. The costing holder (HOP-DONG-API 18/12 §7)
+ * is staff-only and never sent to the customer; anything else parses as UNKNOWN, and no label names a role.
  */
 export const QUOTE_REQUEST_PROGRESS_HOLDERS = [
   "SALES",
   "PRODUCTION_COORDINATOR",
-  "ACCOUNTANT",
   HOLDER_CUSTOMER,
 ] as const;
 

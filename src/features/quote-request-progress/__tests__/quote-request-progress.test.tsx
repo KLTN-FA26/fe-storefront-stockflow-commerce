@@ -100,9 +100,7 @@ describe("quote request progress: labels", () => {
   it("names the confirming, pricing and drafting phases of the quote (HOP-DONG-API 18/12 §7)", () => {
     expect(stepLabel({ ...steps[2]!, phase: "CONFIRMING" })).toBe("Đang chốt yêu cầu");
     expect(stepLabel(steps[2]!)).toBe("Đang tính giá");
-    expect(stepLabel({ ...steps[2]!, holder: { role: "ACCOUNTANT" as const } })).toBe(
-      "Đang tính giá",
-    );
+    expect(stepLabel({ ...steps[2]!, holder: { role: "UNKNOWN" as const } })).toBe("Đang tính giá");
     expect(stepLabel({ ...steps[2]!, phase: "DRAFTING" })).toBe("Đang soạn báo giá");
     expect(stepLabel({ ...steps[2]!, state: "DONE", phase: undefined })).toBe("Đã soạn báo giá");
   });
