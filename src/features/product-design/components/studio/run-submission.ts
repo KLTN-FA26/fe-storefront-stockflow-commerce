@@ -10,6 +10,7 @@ import {
 } from "./submission-bundle";
 import { storedVersionOf } from "./submission-checks";
 import { preflightVariant } from "./use-preflight";
+import { optionOf } from "../../print-option-schema";
 
 // The steps of "Gửi duyệt" before anything is sent (spec §8), for each design of a project's
 // submission, on designs it loads itself (`loadDesignSession`) — the only way a design is submitted
@@ -68,7 +69,14 @@ export function drawBundle(
   signal?: AbortSignal,
   roles?: readonly BundleRole[],
 ): Promise<SubmissionBundle> {
+  // FE-02 §A6: the chosen print option's bleed (its BleedBox on every page).
+  const print = checked.document.print;
+  const option = optionOf(
+    subject.printConfig.printOptions,
+    print ? { methodCode: print.methodCode, layout: print.layout } : null,
+  );
   return buildSubmissionBundle({
+    ...(option?.bleedMm ? { bleedMm: option.bleedMm } : {}),
     name: subject.design.name,
     version: subject.design.version,
     document: checked.document,

@@ -48,8 +48,8 @@ describe("a variant's print configuration, from its customization (F-22)", () =>
       variantStatus: "ACTIVE",
       product: { slug: SLUG, title: "Ly giấy 2 lớp 12oz", status: "PUBLISHED" },
       hasCartonSpec: true,
-      // `allowedFontCodes` left out by the BE is `null`; `printColor` is read as sent (kltn-docs 01 §4.10).
-      template: { allowedFontCodes: null, printColor: "FULL_COLOR", code: "CUP12-BODY" },
+      // `allowedFontCodes` left out by the BE is `null`.
+      template: { allowedFontCodes: null, code: "CUP12-BODY" },
       // F-22: the template's own limits are the file rules.
       fileRules: {
         minDpi: 300,

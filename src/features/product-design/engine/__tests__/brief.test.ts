@@ -96,6 +96,42 @@ describe("buildDesignBrief", () => {
     ]);
   });
 
+  it("an image's inks (filled in from the server's reading, or ticked by the customer) are its printed colours", () => {
+    const doc = cupDocument();
+    doc.surfaces.BODY = {
+      background: { kind: "none" },
+      elements: [
+        imageEl("logo", {
+          tone: "flat",
+          inks: ["#C2ABBD", "#6B4272"],
+          placement: { u: FRONT_U, v: 55, rotationDeg: 0, scale: 0.5 },
+        }),
+      ],
+    };
+    const { colors, areas } = brief(cup12oz, doc);
+    expect(colors).toEqual([
+      { hex: "#C2ABBD", uses: ["1 · Ảnh / logo · Thân ly"] },
+      { hex: "#6B4272", uses: ["1 · Ảnh / logo · Thân ly"] },
+    ]);
+    expect(areas[0]?.elements[0]).toMatchObject({
+      content: "Ảnh khách tải lên (tệp gốc trong gói) · màu đặc",
+      colors: ["#C2ABBD", "#6B4272"],
+    });
+  });
+
+  it("a photo is said to be one, with no spot colours of its own", () => {
+    const doc = cupDocument();
+    doc.surfaces.BODY = {
+      background: { kind: "none" },
+      elements: [imageEl("logo", { tone: "continuous", inks: [] })],
+    };
+    const { colors, areas } = brief(cup12oz, doc);
+    expect(colors).toEqual([]);
+    expect(areas[0]?.elements[0]?.content).toBe(
+      "Ảnh khách tải lên (tệp gốc trong gói) · ảnh chụp / chuyển màu",
+    );
+  });
+
   it("names the element or area each preflight finding is about", () => {
     const doc = cupDocument();
     const report: PreflightReport = {
@@ -135,7 +171,7 @@ describe("buildDesignBrief", () => {
     expect(area.elements[0]?.acrossMm).toBeCloseTo(-20, 6);
     expect(result.material).toBe("Giấy kraft nâu");
     // a description only: no printing advice goes to the producer (kltn-docs 12 §3, 2026-12-02)
-    expect(result.printColor).toBe("In màu");
+    expect(result).not.toHaveProperty("printColor");
     expect(JSON.stringify(result)).not.toMatch(/lót mực trắng|không in mực trắng/);
   });
 });
@@ -168,7 +204,9 @@ describe("briefPages", () => {
 describe("a bag in the brief", () => {
   it("has no flat sheet page: the producer lays out the sheet (owner decision 2026-12-01)", () => {
     const result = brief(bagM, emptyDocument(bagM));
-    expect(result.dimensions).toBe("Rộng 260 · hông 120 · cao 320 mm; gấp miệng 40 mm, cách đáy 0 mm");
+    expect(result.dimensions).toBe(
+      "Rộng 260 · hông 120 · cao 320 mm; gấp miệng 40 mm, cách đáy 0 mm",
+    );
     expect(briefPages(result).map((p) => p.kind)).not.toContain("sheet");
     expect(result.areas.map((a) => a.areaMm)).toEqual([
       { width: 260, height: 280 },

@@ -33,11 +33,14 @@ export {
   getDraftCount,
   listDesigns,
   renameDesign,
+  withdrawDesign,
 } from "./api-designs";
 export {
   getAssetDownloadUrl,
   getDesignDocument,
+  getImageAnalysis,
   listDesignAssets,
+  changePrintChoice,
   saveDesignDocument,
   uploadDesignAsset,
 } from "./api-document";

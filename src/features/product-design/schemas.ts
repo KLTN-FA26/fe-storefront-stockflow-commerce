@@ -12,8 +12,17 @@ import { printAreaCodeSchema } from "./engine/template/schema";
 // turned into these by `design-mappers.ts` (projects: `project-dtos.ts`, `project-mappers.ts`). Engine
 // schemas come from their own modules, never `engine/index.ts` (it pulls three.js).
 
-/** docs 12 §4 (spec §3.1). */
-export const designStatusSchema = z.enum(["DRAFT", "PENDING_REVIEW", "APPROVED", "ARCHIVED"]);
+/**
+ * docs 12 §4 (spec §3.1) + FE-02 §2 (BE feat/design-print-methods): a submitted design waits for Sale first
+ * (`SALES_REVIEW`, "Chờ Sale xem"), then for the Production Coordinator (`PENDING_REVIEW`, "Chờ duyệt kỹ thuật").
+ */
+export const designStatusSchema = z.enum([
+  "DRAFT",
+  "SALES_REVIEW",
+  "PENDING_REVIEW",
+  "APPROVED",
+  "ARCHIVED",
+]);
 
 // An instant as ISO-8601 text, any sub-second precision; display formats it.
 const instant = z.string().min(1);
@@ -63,9 +72,53 @@ export const designSchema = z.object({
     .object({ id: beId(), name: z.string().min(1), status: projectStatusSchema })
     .nullable(),
   sourceSnapshotId: beId().nullable(),
+  /**
+   * The latest return of a DRAFT (docs 12 BR-06, FE-02 §A9): `by` is who sent it back - Sale (`SALES`) or the
+   * Production Coordinator (`REVIEWER`), null when an older BE does not say.
+   */
   lastReturn: z
-    .object({ reason: z.string().min(1).max(REASON_MAX), returnedAt: instant })
+    .object({
+      reason: z.string().min(1).max(REASON_MAX),
+      returnedAt: instant,
+      by: z.enum(["SALES", "REVIEWER"]).nullable().default(null),
+      issues: z
+        .array(
+          z.object({
+            rule: code,
+            surfaceCode: z.string().nullable(),
+            elementId: z.string().nullable(),
+            note: z.string().nullable(),
+          }),
+        )
+        .default([]),
+      /** A suggested print choice, as a pair (method code + layout), or null. */
+      suggestion: z.object({ methodCode: code, layout: code }).nullable().default(null),
+    })
     .nullable(),
+  /**
+   * The print choice (FE-02 §A9): null before the customer picks a print method. `confirmed` is what the Production
+   * Coordinator confirmed at approval.
+   */
+  print: z
+    .object({
+      methodCode: code,
+      methodName: z.string().min(1),
+      layout: code,
+      countedColours: z.number().int().nullable(),
+      maxColours: z.number().int().nullable(),
+      overLimitPolicy: z.string().nullable(),
+      confirmed: z
+        .object({
+          methodName: z.string().min(1),
+          layout: code,
+          colourCount: z.number().int(),
+          plateCount: z.number().int(),
+          overLimitReason: z.string().nullable(),
+        })
+        .nullable(),
+    })
+    .nullable()
+    .default(null),
   /** The latest CUSTOMER_PREVIEW, for cards. */
   previewUrl: z.string().min(1).nullable(),
   updatedAt: instant,
@@ -98,6 +151,10 @@ export const designEventTypeSchema = z.enum([
   "ADDED_TO_PROJECT", // part E: the note is the project's name
   "REMOVED_FROM_PROJECT",
   "QUOTE_REQUESTED",
+  // FE-02 §2: Sale forwarded it to the coordinator, Sale returned it, the customer withdrew it.
+  "SALES_FORWARDED",
+  "SALES_RETURNED",
+  "WITHDRAWN",
   "OTHER",
 ]);
 
@@ -130,6 +187,28 @@ export const designAssetDtoSchema = z.object({
   checksum,
   storedAt: instant,
 });
+
+const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/;
+const MEASURED_TONES = ["FLAT", "CONTINUOUS", "UNSURE"] as const;
+
+/**
+ * GET /designs/{id}/assets/{assetId}/analysis — the BE's colour reading of a placed image (`ImageAnalysis`), what the
+ * submission's preflight measures too. An estimate for a PNG / JPEG, so the studio fills it in as a suggestion. Read
+ * leniently: an unknown tone is `UNSURE`, a colour that is not `#RRGGBB` is dropped, hex upper-cased.
+ */
+export const imageAnalysisDtoSchema = z
+  .object({
+    outcome: z.enum(["ANALYSED", "UNSURE"]).catch("UNSURE"),
+    tone: z.enum(MEASURED_TONES).catch("UNSURE"),
+    colourCount: z.number().int().nonnegative().catch(0),
+    dominantColours: z.array(z.unknown()).catch([]),
+  })
+  .transform((dto) => ({
+    ...dto,
+    dominantColours: dto.dominantColours
+      .filter((hex): hex is string => typeof hex === "string" && HEX_COLOUR.test(hex))
+      .map((hex) => hex.toUpperCase()),
+  }));
 
 /** A short-lived link to a stored image. */
 export const downloadLinkDtoSchema = z.object({ url: z.string().min(1), expiresAt: instant });
@@ -165,10 +244,12 @@ const PREFLIGHT_RULE_IDS = {
   ON_SEAM: "ON_SEAM",
   TOO_THIN: "TOO_THIN",
   WHITE_ON_KRAFT: "WHITE_ON_KRAFT",
-  COLOR_NOT_ALLOWED: "COLOR_NOT_ALLOWED",
-  IMAGE_NOT_BLACK: "IMAGE_NOT_BLACK",
   VARIANT_UNAVAILABLE: "VARIANT_UNAVAILABLE",
   NO_CARTON_SPEC: "NO_CARTON_SPEC",
+  NO_PRINT_OPTION: "NO_PRINT_OPTION",
+  PRINT_CHOICE_MISSING: "PRINT_CHOICE_MISSING",
+  PRINT_CHOICE_UNAVAILABLE: "PRINT_CHOICE_UNAVAILABLE",
+  COLOR_COUNT_EXCEEDED: "COLOR_COUNT_EXCEEDED",
 } as const satisfies { [K in PreflightRuleId]: K };
 
 /** Whether a rule id is one of the engine's own. */
@@ -214,6 +295,11 @@ export const createDesignInputSchema = z.object({
   projectId: beId().optional(),
   /** Sent as `Idempotency-Key`: a reload of the launcher replays this create, not a second draft. */
   idempotencyKey: z.string().trim().min(1).optional(),
+  /**
+   * FE-02 §A2: the print choice picked on the launcher (both or neither); the draft then starts as document v2 with
+   * it. Left out when the template offers none.
+   */
+  printChoice: z.object({ methodCode: code, layout: code }).optional(),
 });
 
 /**

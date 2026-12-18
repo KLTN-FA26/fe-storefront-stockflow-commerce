@@ -1,6 +1,6 @@
 import { drawArcText } from "./arc-text";
 import { drawDrawing } from "./drawing-layer";
-import { drawGuides } from "./guides";
+import { drawFrames, drawGuides } from "./guides";
 import type { DrawOp } from "./ops";
 import { paintImage, paintText, placed, tracePath } from "./paint";
 import { drawPattern } from "./patterns";
@@ -33,6 +33,8 @@ export type Ctx2D = Pick<
   | "putImageData"
   | "createImageData"
 > & {
+  /** SF-7's dashed lines; absent on a context without it (they are then drawn solid). */
+  setLineDash?: (segments: number[]) => void;
   fillStyle: unknown;
   strokeStyle: unknown;
   lineWidth: number;
@@ -160,6 +162,9 @@ function run(op: DrawOp, ctx: Ctx2D, env: RenderEnv): void {
       break;
     case "guides":
       drawGuides(ctx, op, env);
+      break;
+    case "frames":
+      drawFrames(ctx, op, env);
       break;
   }
 }

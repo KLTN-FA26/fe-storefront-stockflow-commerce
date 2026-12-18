@@ -1,0 +1,23 @@
+import { queryOptions, skipToken, useQuery } from "@tanstack/react-query";
+
+import { getImageAnalysis } from "./api";
+import { designKeys } from "./queries";
+
+/**
+ * The BE's colour reading of a placed image (`GET …/assets/{assetId}/analysis`): an image never changes, so it is read
+ * once and kept. No retry: it is a suggestion, and the studio goes on without it.
+ */
+export function imageAnalysisQuery(designId: string, assetId: string) {
+  return queryOptions({
+    queryKey: designKeys.imageAnalysis(designId, assetId),
+    queryFn: ({ signal }) => getImageAnalysis(designId, assetId, signal),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+/** The reading the image's "Cách in ảnh" shows; no request without an asset. */
+export function useImageAnalysis(designId: string, assetId: string | undefined) {
+  const query = imageAnalysisQuery(designId, assetId ?? "");
+  return useQuery({ ...query, queryFn: assetId ? (query.queryFn ?? skipToken) : skipToken });
+}

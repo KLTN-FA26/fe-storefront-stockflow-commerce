@@ -28,6 +28,7 @@ import {
   type MockResult,
 } from "./design-rows";
 import { readPaging } from "./design-store-paging";
+import { printOptionsOf } from "./design-print-options";
 
 /** Every null (and undefined) dropped, at any depth: the BE leaves a null out of its JSON. */
 export function omitNulls(value: unknown): unknown {
@@ -223,6 +224,8 @@ const templateShape = (config: PrintConfigRow) => ({
   allowedFileFormats: config.fileRules.formats,
   maxFileSizeMb: config.fileRules.maxFileSizeMb,
   ...(config.model3d ? { model3d: config.model3d } : {}),
+  // FE-02 §A1: the customization read's print options (the design's template read ignores them, as the BE sends none).
+  printOptions: printOptionsOf(config),
 });
 
 /** A product id for a slug the mock catalogue does not know: stable and GUID-shaped. */

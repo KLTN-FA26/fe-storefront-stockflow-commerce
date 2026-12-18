@@ -3,6 +3,7 @@ import type { ElementSizer } from "../geometry/element";
 import type { InkTones } from "../render/ink-tones";
 import type { PrintSurface, SurfaceSet } from "../surfaces/types";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
+import type { PreflightPrintOption } from "./rules/print";
 
 /** Spec §7 (Module 12 part A). A `fail` blocks submitting for review; a `note` is advice and never blocks. */
 export type PreflightRuleId =
@@ -15,10 +16,12 @@ export type PreflightRuleId =
   | "ON_SEAM"
   | "TOO_THIN"
   | "WHITE_ON_KRAFT"
-  | "COLOR_NOT_ALLOWED"
-  | "IMAGE_NOT_BLACK"
   | "VARIANT_UNAVAILABLE"
-  | "NO_CARTON_SPEC";
+  | "NO_CARTON_SPEC"
+  | "NO_PRINT_OPTION"
+  | "PRINT_CHOICE_MISSING"
+  | "PRINT_CHOICE_UNAVAILABLE"
+  | "COLOR_COUNT_EXCEEDED";
 
 export type PreflightLevel = "fail" | "note";
 
@@ -54,6 +57,11 @@ export type PreflightVariant = {
   /** The variant is `ACTIVE` and its product still takes designs. */
   usable: boolean;
   hasCartonSpec: boolean;
+  /**
+   * FE-02 §A1: the template's print options, for the print-choice and colour-count checks (`rules/print.ts`); absent
+   * when the caller does not know them (nothing is checked then).
+   */
+  printOptions?: readonly PreflightPrintOption[];
 };
 
 export type PreflightInput = {

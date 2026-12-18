@@ -48,7 +48,15 @@ function placed(template: CustomizationTemplate, asset_: DesignAsset) {
   const editor = createEditor({ template, document: emptyDocument(template) });
   const surfaces = createSurfaces(template);
   const announce = vi.fn();
-  expect(placeImage({ editor, surfaces, announce }, asset_)).toBe(true);
+  const prefillImageInks = vi.fn();
+  expect(placeImage({ editor, surfaces, announce, prefillImageInks }, asset_)).toBe(true);
+  const { activeSurface: code, document: placedDoc } = editor.store.getState();
+  // The placed image is handed on to be read and prefilled (studio prefill of inks).
+  expect(prefillImageInks).toHaveBeenCalledWith(
+    code,
+    placedDoc.surfaces[code]!.elements[0]!.id,
+    asset_.assetId,
+  );
   const { activeSurface, document } = editor.store.getState();
   const [element] = document.surfaces[activeSurface]!.elements as ImageElement[];
   const surface = surfaces.byCode[activeSurface]!;

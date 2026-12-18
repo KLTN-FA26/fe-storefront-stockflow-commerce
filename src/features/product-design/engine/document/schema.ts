@@ -16,6 +16,10 @@ export const PATTERN_IDS = ["dots", "stripes", "checker", "waves", "grid", "chev
 export type Hex = `#${string}`;
 export type PatternId = (typeof PATTERN_IDS)[number];
 
+/** Document v2 (FE-02 §A4): how an image prints. */
+export const IMAGE_TONES = ["flat", "continuous", "unsure"] as const;
+export type ImageTone = (typeof IMAGE_TONES)[number];
+
 /** `#RRGGBB` in either case; stored upper-case so equal colours compare equal. */
 export const hexSchema = z
   .string()
@@ -54,6 +58,13 @@ export const imageElementSchema = z.object({
   heightMm: positive,
   flipX: z.boolean(),
   flipY: z.boolean(),
+  /**
+   * Document v2 (FE-02 §A4): how the image prints - `flat` (solid inks), `continuous` (a photo, tones blend) or
+   * `unsure` - and the inks of `print.inks` it uses. The server wants both on every image of a v2 document, hidden
+   * ones included; `normalizeInks` fills them in.
+   */
+  tone: z.enum(IMAGE_TONES).optional(),
+  inks: z.array(hexSchema).optional(),
 });
 
 export const textElementSchema = z.object({
@@ -110,10 +121,41 @@ export const surfaceContentSchema = z.object({
   elements: z.array(elementSchema).max(MAX_ELEMENTS_PER_SURFACE),
 });
 
+/** FE-02 §A4 (BE `DesignDocumentRules`): at most 32 inks, a name ≤ 100, a reference ≤ 50 characters. */
+export const MAX_INKS = 32;
+export const MAX_INK_NAME = 100;
+export const MAX_INK_REF = 50;
+
+/**
+ * One ink of the list (plan §4.2 "Màu in"): its colour, what the customer calls it, the reference to match, and
+ * whether it is white, a spot colour or a special ink (metallic, fluorescent). Every colour a v2 document sets is one.
+ */
+export const inkSchema = z.object({
+  hex: hexSchema,
+  name: z.string().max(MAX_INK_NAME).optional(),
+  ref: z.string().max(MAX_INK_REF).optional(),
+  white: z.boolean().optional(),
+  spot: z.boolean().optional(),
+  special: z.boolean().optional(),
+});
+
+/** Document v2's print block: the chosen print method and layout, the white underbase, the ink list. */
+export const printBlockSchema = z.object({
+  methodCode: z.string().min(1),
+  layout: z.string().min(1),
+  underbase: z.boolean(),
+  inks: z.array(inkSchema).max(MAX_INKS),
+});
+
+/**
+ * v1: no print method chosen, no `print` block, colours free (saved, never submitted). v2 (FE-02 §A4): a `print`
+ * block, every colour one of its inks. The BE refuses a v1 with a block and a v2 without one.
+ */
 export const designDocumentSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   templateCode: z.string().min(1),
   sku: z.string().min(1),
+  print: printBlockSchema.optional(),
   surfaces: z.partialRecord(printAreaCodeSchema, surfaceContentSchema),
 });
 
@@ -126,3 +168,5 @@ export type DesignElement = z.infer<typeof elementSchema>;
 export type Background = z.infer<typeof backgroundSchema>;
 export type SurfaceContent = z.infer<typeof surfaceContentSchema>;
 export type DesignDocument = z.infer<typeof designDocumentSchema>;
+export type Ink = z.infer<typeof inkSchema>;
+export type PrintBlock = z.infer<typeof printBlockSchema>;

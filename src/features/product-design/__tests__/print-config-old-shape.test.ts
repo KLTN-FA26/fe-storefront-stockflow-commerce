@@ -4,17 +4,15 @@ import { templateDtoSchema } from "../print-config-dtos";
 import { toPrintConfig } from "../print-config-mappers";
 import { templateDto } from "./fixtures";
 
-// kltn-docs 01 §4.10 (2026-12-02): `printColor` replaced `colorMode` and `maxColors`. A BE from before the change, and
-// a template frozen in an approved design's snapshot, still send the old shape: it reads as "In màu".
-describe("a template in the shape from before printColor", () => {
-  const old = (() => {
-    const { printColor: _gone, ...rest } = templateDto();
-    return { ...rest, colorMode: "CMYK", maxColors: 4 };
-  })();
+// FE-02 §5 (BE feat/design-print-methods): `printColor` (In màu / Chỉ in đen) is gone - the colour limit comes from the
+// chosen print option. A BE from before the change, and a template frozen in an approved design's snapshot, may still
+// send it (or the older `colorMode` / `maxColors`): the template reads without them.
+describe("a template in an older shape", () => {
+  const old = { ...templateDto(), printColor: "BLACK_ONLY", colorMode: "CMYK", maxColors: 4 };
 
-  it("parses with printColor FULL_COLOR and drops the old fields", () => {
+  it("parses and drops printColor and the older fields", () => {
     const dto = templateDtoSchema.parse(old);
-    expect(dto.printColor).toBe("FULL_COLOR");
+    expect(dto).not.toHaveProperty("printColor");
     expect(dto).not.toHaveProperty("colorMode");
     expect(dto).not.toHaveProperty("maxColors");
   });
@@ -26,6 +24,6 @@ describe("a template in the shape from before printColor", () => {
       variantStatus: "ACTIVE",
       hasCartonSpec: true,
     });
-    expect(config.template.printColor).toBe("FULL_COLOR");
+    expect(config.template).not.toHaveProperty("printColor");
   });
 });

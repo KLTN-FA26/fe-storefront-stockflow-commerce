@@ -14,6 +14,7 @@ import { design, returnedDto } from "./fixtures";
 
 const STATUSES = [
   "DRAFT",
+  "SALES_REVIEW",
   "PENDING_REVIEW",
   "APPROVED",
   "ARCHIVED",
@@ -22,8 +23,10 @@ const STATUSES = [
 /** Spec 2026-11-09 §3.2: every move the docs allow; anything else is refused. */
 const ALLOWED: ReadonlyArray<[DesignStatus, DesignStatus]> = [
   ["DRAFT", "DRAFT"], // save, version + 1
-  ["DRAFT", "PENDING_REVIEW"], // submit, preflight Pass
+  ["DRAFT", "SALES_REVIEW"], // submit, preflight Pass: Sale looks first (FE-02 §A8)
   ["DRAFT", "ARCHIVED"], // delete
+  ["SALES_REVIEW", "PENDING_REVIEW"], // Sale forwards it to the Production Coordinator
+  ["SALES_REVIEW", "DRAFT"], // Sale returns it, or the customer withdraws it (FE-02 §A10)
   ["PENDING_REVIEW", "APPROVED"], // approve
   ["PENDING_REVIEW", "DRAFT"], // return with a reason
 ];
@@ -69,7 +72,8 @@ describe("allowedActions (spec §3.1)", () => {
 describe("DESIGN_STATUS_META (spec §3.1)", () => {
   it.each([
     ["DRAFT", "Bản nháp", "neutral", true],
-    ["PENDING_REVIEW", "Chờ duyệt", "info", false],
+    ["SALES_REVIEW", "Chờ Sale xem", "info", false],
+    ["PENDING_REVIEW", "Chờ duyệt kỹ thuật", "info", false],
     ["APPROVED", "Đã duyệt", "positive", false],
     ["ARCHIVED", "Đã xoá", "muted", false],
   ] as const)("%s reads %s, tone %s, editable %s", (status, label, tone, editable) => {
@@ -81,7 +85,7 @@ describe("DESIGN_STATUS_META (spec §3.1)", () => {
       "Thiết kế được lưu tự động. Khi xong, bấm Gửi duyệt.",
     );
     expect(DESIGN_STATUS_META.PENDING_REVIEW.hint).toBe(
-      "Thiết kế đang chờ duyệt. Bạn nhận thông báo khi có kết quả.",
+      "Điều phối sản xuất đang duyệt kỹ thuật. Bạn nhận thông báo khi có kết quả.",
     );
     expect(DESIGN_STATUS_META.APPROVED.hint).toBe(
       "Thiết kế đã duyệt và không sửa được nữa. Muốn thay đổi, hãy tạo bản sửa.",
@@ -106,7 +110,7 @@ describe("isReturned", () => {
     expect(isReturned(design())).toBe(false);
   });
 
-  it.each(["PENDING_REVIEW", "APPROVED", "ARCHIVED"] as const)(
+  it.each(["SALES_REVIEW", "PENDING_REVIEW", "APPROVED", "ARCHIVED"] as const)(
     "is false for %s even with a return on record",
     (status) => {
       expect(isReturned(design(returnedDto({ status })))).toBe(false);

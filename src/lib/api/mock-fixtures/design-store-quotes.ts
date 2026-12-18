@@ -260,6 +260,7 @@ function readAskedDate(
 const mayBeAsked = (design: DesignRow) =>
   design.status === "APPROVED" ||
   design.status === "PENDING_REVIEW" ||
+  design.status === "SALES_REVIEW" ||
   (design.status === "DRAFT" && design.lastReturn !== null);
 
 /**

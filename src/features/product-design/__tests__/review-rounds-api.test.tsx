@@ -110,16 +110,18 @@ describe("openReviewRound", () => {
     const { projectId, designIds } = await projectWith(backend.store, "Ly A", "Ly B");
     const designs = [await entryOf(designIds[0]!), await entryOf(designIds[1]!)];
 
-    const round = await openReviewRound(projectId, { designs });
+    const round = await openReviewRound(projectId, { designs, imageRightsConfirmed: true });
 
     // The BE answers the round's id and the project; a customer cannot read the round itself (F-27).
     expect(round.roundId).toEqual(expect.any(String));
     expect(round.project.openRound?.designIds.toSorted()).toEqual(designIds.toSorted());
     expect(backend.post).toHaveBeenCalledWith(`/design-projects/${projectId}/review-rounds`, {
       designs,
+      imageRightsConfirmed: true,
     });
+    // FE-02 §A8: Sale looks first.
     for (const id of designIds) {
-      expect(await getDesign(id)).toMatchObject({ status: "PENDING_REVIEW" });
+      expect(await getDesign(id)).toMatchObject({ status: "SALES_REVIEW" });
     }
     const project = await getProject(projectId);
     expect(project.openRound).toEqual(round.project.openRound);
@@ -142,7 +144,9 @@ describe("openReviewRound", () => {
       document: unknown;
     };
     settle(await store.putDocument(b, { version: record.version, document: record.document }));
-    const stale = await openReviewRound(projectId, { designs }).catch((error: unknown) => error);
+    const stale = await openReviewRound(projectId, { designs, imageRightsConfirmed: true }).catch(
+      (error: unknown) => error,
+    );
     expect(stale).toMatchObject({ status: 409, code: "CONFLICT" });
     expect(isDesignConflict(stale)).toBe(true);
     expect(batchRefusalOf(stale)).toBeNull(); // not a preflight refusal
@@ -152,7 +156,9 @@ describe("openReviewRound", () => {
     // DESIGN_NOT_DRAFT whatever version the caller holds, the more severe answer of the two, and
     // `details.designs` still names the stale one with its own code.
     await submitElsewhere(store, a);
-    const behind = await openReviewRound(projectId, { designs }).catch((error: unknown) => error);
+    const behind = await openReviewRound(projectId, { designs, imageRightsConfirmed: true }).catch(
+      (error: unknown) => error,
+    );
     expect(behind).toMatchObject({
       status: 409,
       code: "DESIGN_NOT_DRAFT",
@@ -167,9 +173,10 @@ describe("openReviewRound", () => {
     expect(batchRefusalOf(behind)).toBeNull();
     expect(refusedDesignIdsOf(behind)).toEqual([a, b]); // every refused design is named
     const current = [await entryOf(a), await entryOf(b)];
-    const notDraft = await openReviewRound(projectId, { designs: current }).catch(
-      (error: unknown) => error,
-    );
+    const notDraft = await openReviewRound(projectId, {
+      designs: current,
+      imageRightsConfirmed: true,
+    }).catch((error: unknown) => error);
     expect(notDraft).toMatchObject({ status: 409, code: "DESIGN_NOT_DRAFT" });
     expect(refusedDesignIdsOf(notDraft)).toEqual([a]);
   });
@@ -197,9 +204,10 @@ describe("openReviewRound", () => {
         [b, a],
       ],
     ] as const) {
-      const refusal = await openReviewRound(projectId, { designs: [...order] }).catch(
-        (error: unknown) => error,
-      );
+      const refusal = await openReviewRound(projectId, {
+        designs: [...order],
+        imageRightsConfirmed: true,
+      }).catch((error: unknown) => error);
       expect(refusal).toMatchObject({
         status: 409,
         code: "DESIGN_NOT_DRAFT",
@@ -217,7 +225,9 @@ describe("openReviewRound", () => {
 
     // A design with an empty layout: the BE's preflight refuses it, and records that itself.
     const designs = [await entryOf(a), await entryOf(empty)];
-    const failing = await openReviewRound(projectId, { designs }).catch((error: unknown) => error);
+    const failing = await openReviewRound(projectId, { designs, imageRightsConfirmed: true }).catch(
+      (error: unknown) => error,
+    );
     expect(failing).toMatchObject({ status: 422, code: "DESIGN_BATCH_PREFLIGHT_FAILED" });
     const refusal = batchRefusalOf(failing);
     expect(refusal).toEqual([
@@ -236,7 +246,10 @@ describe("openReviewRound", () => {
     // A design whose file was drawn from another layout: its roles are to be drawn again.
     const ok = [await entryOf(a), await entryOf(b)];
     await store.simulateOutdatedFiles(b, ["PRINT_READY"]);
-    const outdated = await openReviewRound(projectId, { designs: ok }).catch((e: unknown) => e);
+    const outdated = await openReviewRound(projectId, {
+      designs: ok,
+      imageRightsConfirmed: true,
+    }).catch((e: unknown) => e);
     expect(batchRefusalOf(outdated)).toEqual([{ designId: b, issues: [], roles: ["PRINT_READY"] }]);
   });
 
@@ -246,14 +259,26 @@ describe("openReviewRound", () => {
         id: `7d51f000-0000-4000-8000-${String(i).padStart(12, "0")}`,
         version: 1,
       }));
-    expect(openReviewRoundInputSchema.safeParse({ designs: entries(1) }).success).toBe(true);
-    expect(openReviewRoundInputSchema.safeParse({ designs: entries(20) }).success).toBe(true);
-    expect(openReviewRoundInputSchema.safeParse({ designs: entries(0) }).success).toBe(false);
+    const yes = { imageRightsConfirmed: true };
+    expect(openReviewRoundInputSchema.safeParse({ designs: entries(1), ...yes }).success).toBe(
+      true,
+    );
+    expect(openReviewRoundInputSchema.safeParse({ designs: entries(20), ...yes }).success).toBe(
+      true,
+    );
+    // FE-02 §A8: no round without the image-rights tick.
+    expect(openReviewRoundInputSchema.safeParse({ designs: entries(1) }).success).toBe(false);
+    expect(
+      openReviewRoundInputSchema.safeParse({ designs: entries(0), imageRightsConfirmed: true })
+        .success,
+    ).toBe(false);
     expect(openReviewRoundInputSchema.safeParse({ designs: entries(21) }).success).toBe(false);
     const [first] = entries(1);
     expect(openReviewRoundInputSchema.safeParse({ designs: [first, first] }).success).toBe(false);
 
-    await expect(openReviewRound(ids.project, { designs: entries(0) })).rejects.toThrow();
+    await expect(
+      openReviewRound(ids.project, { designs: entries(0), imageRightsConfirmed: true }),
+    ).rejects.toThrow();
     expect(backend.post).not.toHaveBeenCalled();
   });
 
@@ -383,7 +408,7 @@ describe("whether a round opened (an answer lost on the way)", () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
 
     expect(await roundIsOpen(client, projectId, designIds)).toBe(false);
-    await openReviewRound(projectId, { designs });
+    await openReviewRound(projectId, { designs, imageRightsConfirmed: true });
     expect(await roundIsOpen(client, projectId, designIds)).toBe(true);
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: designKeys.detail(designIds[0]!),
@@ -413,7 +438,7 @@ describe("the hooks", () => {
     const { invalidate, wrapper } = setup();
     const { result } = renderHook(() => useOpenReviewRound(projectId), { wrapper });
 
-    await result.current.mutateAsync({ designs });
+    await result.current.mutateAsync({ designs, imageRightsConfirmed: true });
 
     const keys = keysOf(invalidate);
     const times = (key: readonly unknown[]) =>
@@ -438,7 +463,9 @@ describe("the hooks", () => {
     const { invalidate, wrapper } = setup();
     const { result } = renderHook(() => useOpenReviewRound(projectId), { wrapper });
 
-    await expect(result.current.mutateAsync({ designs })).rejects.toBeInstanceOf(ApiError);
+    await expect(
+      result.current.mutateAsync({ designs, imageRightsConfirmed: true }),
+    ).rejects.toBeInstanceOf(ApiError);
 
     await waitFor(() => expect(keysOf(invalidate)).toContainEqual(projectKeys.detail(projectId)));
     expect(keysOf(invalidate)).toContainEqual(projectKeys.lists());
@@ -499,7 +526,7 @@ describe("a round decided by the reviewer simulation", () => {
     const { projectId, designIds } = await projectWith(backend.store, "Ly A", "Ly B", "Ly C");
     const designs = [];
     for (const id of designIds) designs.push(await entryOf(id));
-    const round = await openReviewRound(projectId, { designs });
+    const round = await openReviewRound(projectId, { designs, imageRightsConfirmed: true });
     const [a, b, c] = designIds as [string, string, string];
 
     settle(await backend.store.simulateApprove(a));

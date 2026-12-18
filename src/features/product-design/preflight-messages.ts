@@ -18,15 +18,44 @@ export const BE_PREFLIGHT_RULES = [
   "DPI_BELOW_MIN",
   "ASSET_INVALID",
   "FONT_NOT_ALLOWED",
-  // kltn-docs 12 BR-05 (2026-12-02): a black-only template refuses any colour a design sets but black
-  "COLOR_NOT_ALLOWED",
   "VARIANT_UNAVAILABLE",
   "CARTON_SPEC_MISSING",
   "PRINT_FILE_INVALID",
+  // FE-02 §A5, §A8 (BE feat/design-print-methods: `LayoutPreflight`, `PrintColours`, the print file checks)
+  "ON_SEAM",
+  "TOO_THIN",
+  "TEXT_TOO_SMALL",
+  "TONE_NOT_ALLOWED",
+  "TRANSPARENCY_NOT_ALLOWED",
+  "SURFACE_NOT_IN_LAYOUT",
+  "COLOR_COUNT_EXCEEDED",
+  "COLOR_COUNT_UNCERTAIN",
+  "IMAGES_NOT_ANALYSED",
+  "INK_NOT_ALLOWED",
+  "SPECIAL_INK",
+  "WHITE_NOT_AVAILABLE",
+  "UNDERBASE_NOT_AVAILABLE",
+  "PRINT_METHOD_REQUIRED",
+  "PRINT_METHOD_UNAVAILABLE",
+  "PRINT_FILE_PAGE_SIZE",
+  "PRINT_FILE_BLEED",
+  "PRINT_FILE_FONT_NOT_EMBEDDED",
+  "PRINT_FILE_ENCRYPTED",
 ] as const;
 export type BePreflightRule = (typeof BE_PREFLIGHT_RULES)[number];
 
 type Sentence = string | ((values: Record<string, unknown>) => string);
+
+/** A number of `values` as Vietnamese writes it ("5,5"), or null when it is not one. */
+const num = (values: Record<string, unknown>, key: string) =>
+  typeof values[key] === "number" ? (values[key] as number).toLocaleString("vi-VN") : null;
+const text = (values: Record<string, unknown>, key: string) =>
+  typeof values[key] === "string" ? (values[key] as string) : null;
+/** "Mực #1B3A6B", or "Mực này" when the BE named no colour. */
+const inkOf = (values: Record<string, unknown>) => {
+  const hex = text(values, "hex");
+  return hex ? `Mực ${hex}` : "Mực này";
+};
 
 /** One sentence for each rule of `BE_PREFLIGHT_RULES`, and for no other: the type keeps them equal. */
 const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
@@ -39,12 +68,48 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
       : "Ảnh có độ phân giải thấp hơn mức tối thiểu của quy cách này.",
   ASSET_INVALID: "Ảnh không hợp lệ hoặc không tải được.",
   FONT_NOT_ALLOWED: "Phông chữ này không được phép in.",
-  COLOR_NOT_ALLOWED: "Ly này chỉ in màu đen: chữ, viền chữ, nét vẽ và nền chỉ được dùng màu đen.",
   ELEMENT_INVALID: "Có phần tử trong thiết kế không đọc được. Hãy xoá phần tử đó và thêm lại.",
   VARIANT_UNAVAILABLE: "Quy cách này hiện không còn nhận thiết kế.",
   CARTON_SPEC_MISSING: "Sản phẩm này chưa có quy cách đóng thùng nên chưa gửi duyệt được.",
   PRINT_FILE_INVALID:
     "File in chưa đúng định dạng hoặc khổ giấy của quy cách (cần PDF, đúng kích thước vùng in kể cả phần tràn lề). Hãy thử gửi lại.",
+  ON_SEAM: "Phần tử nằm trên khe nối của ly, phần đó không được in.",
+  TOO_THIN: (v) =>
+    num(v, "sizeMm") && num(v, "minMm")
+      ? `Nét ${num(v, "sizeMm")} mm mảnh hơn mức tối thiểu ${num(v, "minMm")} mm của cách in.`
+      : "Nét quá mảnh so với cách in.",
+  TEXT_TOO_SMALL: (v) =>
+    num(v, "sizePt") && num(v, "minPt")
+      ? `Chữ ${num(v, "sizePt")} pt nhỏ hơn mức tối thiểu ${num(v, "minPt")} pt của cách in.`
+      : "Chữ quá nhỏ so với cách in.",
+  TONE_NOT_ALLOWED: "Cách in này không in ảnh chuyển màu (ảnh chụp).",
+  TRANSPARENCY_NOT_ALLOWED: "Cách in màu đặc không in được phần trong suốt hay mờ dần.",
+  SURFACE_NOT_IN_LAYOUT: "Mặt này không được in với kiểu vùng in đã chọn.",
+  COLOR_COUNT_EXCEEDED: (v) =>
+    num(v, "counted") && num(v, "limit")
+      ? `Thiết kế dùng ${num(v, "counted")} màu, cách in cho tối đa ${num(v, "limit")} màu.`
+      : "Thiết kế dùng nhiều màu hơn cách in cho phép.",
+  COLOR_COUNT_UNCERTAIN: "Chưa đếm chắc số màu của ảnh; Điều phối sản xuất sẽ kiểm tra.",
+  IMAGES_NOT_ANALYSED: "Chưa đọc được ảnh để đếm màu; Điều phối sản xuất sẽ kiểm tra.",
+  INK_NOT_ALLOWED: (v) =>
+    text(v, "reason") === "SPECIAL"
+      ? `${inkOf(v)} là mực đặc biệt, cách in này không in được.`
+      : `${inkOf(v)} là mực pha, cách in này chỉ in 4 màu CMYK.`,
+  SPECIAL_INK: (v) => `${inkOf(v)} là mực đặc biệt: Điều phối sản xuất sẽ kiểm tra.`,
+  WHITE_NOT_AVAILABLE: "Cách in này không in được mực trắng trên chất liệu này.",
+  UNDERBASE_NOT_AVAILABLE: "Cách in này không lót trắng: hãy tắt lót trắng.",
+  PRINT_METHOD_REQUIRED: "Chọn cách in trước khi gửi duyệt.",
+  PRINT_METHOD_UNAVAILABLE:
+    "Cách in đã chọn không còn dùng cho quy cách này. Hãy chọn cách in khác.",
+  PRINT_FILE_PAGE_SIZE:
+    "Trang file in không đúng kích thước vùng in. Hãy xuất lại file rồi gửi lại.",
+  PRINT_FILE_BLEED: (v) =>
+    num(v, "bleedMm")
+      ? `File in thiếu phần tràn lề ${num(v, "bleedMm")} mm. Hãy xuất lại file rồi gửi lại.`
+      : "File in thiếu phần tràn lề. Hãy xuất lại file rồi gửi lại.",
+  PRINT_FILE_FONT_NOT_EMBEDDED:
+    "File in có phông chữ chưa được nhúng. Hãy xuất lại file rồi gửi lại.",
+  PRINT_FILE_ENCRYPTED: "File in bị khoá mật khẩu. Hãy xuất lại file rồi gửi lại.",
 };
 
 const isBeRule = (rule: string): rule is BePreflightRule =>
@@ -86,9 +151,7 @@ const GENERIC_RECORDED = "Bản thiết kế chưa đạt kiểm tra tự độn
  * keeps any rule): worded as the studio's preflight words them (`engine/preflight/rules/area.ts`).
  * The studio's other rules are notes, never reported.
  */
-const STUDIO_RECORDED_RULES: Readonly<Record<string, string>> = {
-  ON_SEAM: "Phần tử nằm trên mép dán của ly và sẽ bị che.",
-};
+const STUDIO_RECORDED_RULES: Readonly<Record<string, string>> = {};
 
 /** A rule code as the BE writes it: capital letters, digits and underscores. */
 const RULE_CODE = /^[A-Z][A-Z0-9_]*$/;

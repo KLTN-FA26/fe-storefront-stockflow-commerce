@@ -2,6 +2,7 @@ import { Alert } from "@/components/shared";
 import { formatDateTime } from "@/lib/format";
 
 import type { Design, DesignProject } from "../types";
+import { isUnderReview } from "../lifecycle";
 
 /**
  * How many designs of the round still wait: the round's ids whose design is still
@@ -13,7 +14,7 @@ function waitingIn(
   designs: readonly Design[] | undefined,
 ) {
   if (designs === undefined) return round.designIds.length;
-  const pending = new Set(designs.filter((d) => d.status === "PENDING_REVIEW").map((d) => d.id));
+  const pending = new Set(designs.filter((d) => isUnderReview(d.status)).map((d) => d.id));
   return round.designIds.filter((id) => pending.has(id)).length;
 }
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { type Model3dRef, model3dRefSchema } from "./engine/model3d/schema";
 import { customizationTemplateSchema } from "./engine/template/schema";
+import { printOptionSchema } from "./print-option-schema";
 
 const code = z.string().min(1);
 
@@ -80,6 +81,8 @@ export const printConfigSchema = z
       formats: z.array(z.string().min(1)).min(1),
       maxFileSizeMb: z.number().positive(),
     }),
+    /** FE-02 §A1: the template's print choices; empty = "Chưa có cách in", nothing can be submitted. */
+    printOptions: z.array(printOptionSchema).default([]),
   })
   // A bad `.glb` link never blocks the config (spec 2026-11-13 §8): it becomes `null` and one
   // warning says why. Everything else in the object stays strict.

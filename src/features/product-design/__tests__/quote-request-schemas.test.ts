@@ -206,7 +206,13 @@ describe("field errors of a refusal", () => {
 });
 
 describe("which designs can join a project's request (BR-25, BE PR #560)", () => {
-  const returned = { reason: "Sửa", returnedAt: "2026-11-17T00:00:00Z" };
+  const returned = {
+    reason: "Sửa",
+    returnedAt: "2026-11-17T00:00:00Z",
+    by: null,
+    issues: [],
+    suggestion: null,
+  };
 
   it("in an open project: pending review and drafts cannot be chosen", () => {
     expect(mayJoinProjectQuote({ status: "APPROVED", lastReturn: null }, "ACTIVE")).toBe(true);

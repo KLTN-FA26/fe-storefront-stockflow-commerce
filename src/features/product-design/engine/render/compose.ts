@@ -13,6 +13,7 @@ import { arcGlyphs } from "./arc-text";
 import type { FontRegistry, TextMeasurer } from "./fonts";
 import type { ComposeTarget, DrawOp, ImageOp, TextOp } from "./ops";
 import { layoutText } from "./text-layout";
+import type { FrameGuides } from "../surfaces/print-frames";
 
 /** Kraft-brown the artwork is multiplied by on the 3D model: ink on kraft paper reads darker, never white. */
 export const KRAFT_INK_TINT: Hex = "#B4875A";
@@ -25,6 +26,8 @@ export type ComposeInput = {
   sizer: ElementSizer;
   fonts: FontRegistry;
   measure: TextMeasurer;
+  /** SF-7: the chosen print option's frames on this surface, drawn on the editor only. */
+  frames?: FrameGuides | null;
 };
 
 const isKraft = (material: MaterialKind) => material === "kraft" || material === "kraft-brown";
@@ -136,6 +139,7 @@ export function compose(input: ComposeInput): DrawOp[] {
   ops.push({ op: "restore" });
   if (target === "editor") {
     ops.push({ op: "guides", guides: surface.guides(), shadeOutside: surface.outline() });
+    if (input.frames) ops.push({ op: "frames", frames: input.frames, outline: surface.outline() });
   }
   return ops;
 }

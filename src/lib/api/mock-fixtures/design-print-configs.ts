@@ -19,6 +19,7 @@ import type {
 } from "@/features/product-design/engine/template/schema";
 
 import { seedMockCatalog } from "./catalog";
+import type { PrintOption } from "@/features/product-design/print-option-schema";
 
 export type VariantStatus = "ACTIVE" | "BLOCKED" | "OBSOLETE";
 
@@ -35,6 +36,8 @@ export type PrintConfigRow = {
   /** The `.glb` beside the template (spec 2026-11-13 §3); only `MOCK_SKU_WITH_MODEL3D` has one. */
   model3d?: Model3dRef | null;
   fileRules: FileRules;
+  /** FE-02 §A1: the template's print options; absent = `MOCK_PRINT_OPTIONS` (`design-print-options.ts`). */
+  printOptions?: readonly PrintOption[];
 };
 
 /** docs open-questions B34 defaults: 300 DPI, PNG/JPG, 50 MB; formats as lowercase MIME types. */
@@ -81,7 +84,6 @@ function cupTemplate(spec: CupSpec): CustomizationTemplate {
     name: spec.name,
     sku: spec.sku,
     ...templateRules(),
-    printColor: "FULL_COLOR",
     allowedFontCodes: null,
     model: {
       kind: "parametric-cup",
@@ -143,7 +145,6 @@ function bagTemplate(spec: BagSpec): CustomizationTemplate {
     name: spec.name,
     sku: spec.sku,
     ...templateRules(),
-    printColor: "FULL_COLOR",
     allowedFontCodes: null,
     model: {
       kind: "parametric-bag",

@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useContext, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useStore } from "zustand";
 
 import type { AutosaveState } from "../../autosave";
@@ -20,6 +28,8 @@ import type {
 } from "../../engine";
 import type { Design, DesignAsset, DesignStatus, PrintConfig } from "../../types";
 import type { ExportRenderer } from "./export-renderer";
+import { normalizeInks } from "../../engine/document/inks";
+import type { Ink } from "../../engine/document/schema";
 
 export type FontLoadState = "loading" | "ready" | "error";
 
@@ -90,6 +100,8 @@ export type AutosaveControls = {
   conflict(): void;
   latestState(): AutosaveState;
   storedChecksum(): string;
+  /** The latest version the BE confirmed: a write outside autosave (the print choice, FE-02 §A3) sends it. */
+  knownVersion(): number;
 };
 
 /** The 3D view while one is shown (`Viewer3D` sets it): the preview export and the preflight panel use it. */
@@ -122,6 +134,11 @@ export type StudioServices = {
   readOnly: boolean;
   /** The variant's print configuration: the template, and what preflight checks of the variant. */
   printConfig: PrintConfig;
+  /**
+   * Studio prefill of inks: reads the BE's colour reading of a just placed (or replaced) image and fills in its tone
+   * and inks, unless the customer set them meanwhile. Fire and forget; a failed read changes nothing.
+   */
+  prefillImageInks(code: PrintAreaCode, elementId: string, assetId: string): void;
   /** Says `message` once in the studio's polite live region; `urgent` (an error) assertively. */
   announce(message: string, options?: { urgent?: boolean }): void;
   /** Load state of the document's images by asset id: preflight's `assets` (ASSET_INVALID). */
@@ -160,11 +177,22 @@ export function StudioProvider({
 }
 
 /**
- * Whether the open template prints black only (kltn-docs 01 §4.10, 2026-12-02); false outside a studio, so a colour
- * field can be shown on its own.
+ * The inks of the open design's list (SF-3, FE-02 §A4) - what was listed plus every colour in use - for the colour
+ * fields to offer first; none outside a studio or on a v1 document.
  */
-export function useBlackOnly(): boolean {
-  return useContext(StudioContext)?.template.printColor === "BLACK_ONLY";
+export function useDesignInks(): readonly Ink[] {
+  const services = useContext(StudioContext);
+  const store = services?.editor.store;
+  const subscribe = useCallback(
+    (listener: () => void) => (store ? store.subscribe(listener) : () => undefined),
+    [store],
+  );
+  const document = useSyncExternalStore(
+    subscribe,
+    () => store?.getState().document ?? null,
+    () => null,
+  );
+  return useMemo(() => (document ? (normalizeInks(document).print?.inks ?? []) : []), [document]);
 }
 
 export function useStudio(): StudioServices {

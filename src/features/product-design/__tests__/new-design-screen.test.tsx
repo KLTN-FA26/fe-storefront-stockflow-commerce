@@ -110,6 +110,9 @@ describe("NewDesignScreen", () => {
         sku: CUP_SKU,
         templateCode: CUP_TEMPLATE,
         name: NAME,
+        // FE-02 §A2: the template's one print option, picked without asking.
+        printMethodCode: "SCREEN",
+        printLayout: "ONE_SIDE",
       },
       KEYED,
     );
@@ -131,6 +134,8 @@ describe("NewDesignScreen", () => {
         templateCode: CUP_TEMPLATE,
         name: NAME,
         projectId: project.id,
+        printMethodCode: "SCREEN",
+        printLayout: "ONE_SIDE",
       },
       KEYED,
     );

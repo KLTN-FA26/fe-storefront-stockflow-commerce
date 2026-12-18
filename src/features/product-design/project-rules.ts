@@ -1,5 +1,6 @@
 import { MIN_SET_SIZE, PROJECT_DESIGN_LIMIT } from "./project-schemas";
 import type { Design, DesignProject } from "./types";
+import { isUnderReview } from "./lifecycle";
 
 export { MIN_SET_SIZE, PROJECT_DESIGN_LIMIT };
 
@@ -47,7 +48,7 @@ export function projectActions(
   return {
     createDesign: room,
     addDesign: room,
-    archive: live.some((design) => design.status === "PENDING_REVIEW")
+    archive: live.some((design) => isUnderReview(design.status))
       ? refuse(REASONS.pending)
       : ALLOWED,
     submitSet: drafts >= MIN_SET_SIZE ? ALLOWED : refuse(REASONS.tooSmall),
@@ -61,7 +62,7 @@ export function projectActions(
  */
 export function canMoveFromProject(design: Pick<Design, "status" | "project">): Gate {
   if (design.project?.status === "ARCHIVED") return refuse(REASONS.closed);
-  return design.status === "PENDING_REVIEW" ? refuse(REASONS.designPending) : ALLOWED;
+  return isUnderReview(design.status) ? refuse(REASONS.designPending) : ALLOWED;
 }
 
 /**
@@ -80,6 +81,6 @@ export const PROJECT_STAGES: readonly { id: ProjectStage; label: string }[] = [
 
 export function projectStage(designs: readonly Pick<Design, "status">[]): ProjectStage {
   if (designs.some((design) => design.status === "APPROVED")) return "quote";
-  if (designs.some((design) => design.status === "PENDING_REVIEW")) return "review";
+  if (designs.some((design) => isUnderReview(design.status))) return "review";
   return "design";
 }

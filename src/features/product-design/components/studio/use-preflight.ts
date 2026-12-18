@@ -16,10 +16,12 @@ export const PREFLIGHT_DEBOUNCE_MS = 300;
  * B25). The server checks both again on submit.
  */
 export const preflightVariant = (
-  config: Pick<PrintConfig, "variantStatus" | "product" | "hasCartonSpec">,
+  config: Pick<PrintConfig, "variantStatus" | "product" | "hasCartonSpec" | "printOptions">,
 ): PreflightVariant => ({
   usable: isPrintConfigUsable(config),
   hasCartonSpec: config.hasCartonSpec,
+  // FE-02 §A1: the print-choice and colour-count checks (`rules/print.ts`).
+  printOptions: config.printOptions,
 });
 
 /**
@@ -33,7 +35,7 @@ export function usePreflight(): PreflightReport {
   const { template, surfaces, sizer, assetStatus, fontStatus, servedFontCodes, printConfig } =
     useStudio();
   const document = useEditorState((state) => state.document);
-  const { usable, hasCartonSpec } = preflightVariant(printConfig);
+  const { usable, hasCartonSpec, printOptions } = preflightVariant(printConfig);
   const input = useMemo(
     () => ({
       document,
@@ -43,7 +45,7 @@ export function usePreflight(): PreflightReport {
       assets: assetStatus,
       fontStatus,
       servedFontCodes,
-      variant: { usable, hasCartonSpec },
+      variant: { usable, hasCartonSpec, ...(printOptions ? { printOptions } : {}) },
     }),
     [
       document,
@@ -55,6 +57,7 @@ export function usePreflight(): PreflightReport {
       servedFontCodes,
       usable,
       hasCartonSpec,
+      printOptions,
     ],
   );
 

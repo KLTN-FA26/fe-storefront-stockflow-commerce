@@ -54,7 +54,7 @@ describe("design document schema", () => {
     expect(
       surfaceContentSchema.safeParse({ background: { kind: "none" }, elements: many }).success,
     ).toBe(false);
-    expect(() => migrateDocument({ schemaVersion: 2 })).toThrow(
+    expect(() => migrateDocument({ schemaVersion: 3 })).toThrow(
       "Unsupported design document version",
     );
   });

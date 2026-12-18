@@ -263,6 +263,8 @@ export function createSetRun(deps: SetRunDeps) {
     try {
       await deps.open({
         designs: designs.map((design) => sent.get(design.id)!),
+        // The run reaches here only from "Gửi duyệt", which waits for the image-rights tick (FE-02 §A8).
+        imageRightsConfirmed: true,
         ...(quoteRequest ? { quoteRequest } : {}),
       });
     } catch (error) {

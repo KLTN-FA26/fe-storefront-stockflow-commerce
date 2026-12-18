@@ -16,6 +16,7 @@ import type {
   ProjectEvent,
   ProjectSummary,
 } from "./types";
+import { isUnderReview } from "./lifecycle";
 
 // DTO → domain, for the projects and their library (see `project-dtos.ts`). What the BE has no
 // source for is derived here from what it has (F-26 … F-36).
@@ -38,7 +39,7 @@ export function toProjectSummary(dto: ProjectSummaryDto): ProjectSummary {
  * A project from its detail. Its designs are the BE's (archived ones are left out), newest updated
  * first (F-30), each carrying this project as its own `project` (F-8). Derived:
  *  - `previewUrls` (F-26): the previews of the first four designs that have one;
- *  - `openRound` (F-27): the designs `PENDING_REVIEW` since the earliest request for review. The
+ *  - `openRound` (F-27): the designs under review (`SALES_REVIEW` / `PENDING_REVIEW`) since the earliest request for review. The
  *    BE does not let a customer read a round, so a single design sent alone looks the same.
  */
 export function toProject(dto: ProjectDto): DesignProject {
@@ -46,7 +47,7 @@ export function toProject(dto: ProjectDto): DesignProject {
   const designs = dto.designs
     .map((design) => toDesign(design, ref))
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const pending = designs.filter((design) => design.status === "PENDING_REVIEW");
+  const pending = designs.filter((design) => isUnderReview(design.status));
   const since = pending
     .map((design) => design.submittedAt ?? design.updatedAt)
     .toSorted()

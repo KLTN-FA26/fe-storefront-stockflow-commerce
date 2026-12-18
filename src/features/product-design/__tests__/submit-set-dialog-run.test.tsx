@@ -105,9 +105,13 @@ function renderers() {
   };
 }
 
-/** A cup document with some text: it passes the preflight. */
+/** A cup document with some text, printed with the mock's one option (FE-02 §A4: v2): it passes the preflight. */
 function textDocument(content = "Cà phê"): DesignDocument {
-  const document = emptyDocument(cup12oz);
+  const document: DesignDocument = {
+    ...emptyDocument(cup12oz),
+    schemaVersion: 2,
+    print: { methodCode: "SCREEN", layout: "ONE_SIDE", underbase: false, inks: [] },
+  };
   document.surfaces.BODY = {
     background: { kind: "none" },
     elements: [textEl("t", { content, placement: { u: 170, v: 55, rotationDeg: 0, scale: 1 } })],
@@ -116,6 +120,14 @@ function textDocument(content = "Cà phê"): DesignDocument {
 }
 
 /** A cup draft of the project: with text (version 1), or `empty` (version 0, fails EMPTY_DESIGN). */
+/** FE-02 §A8: ticks the image-rights terms, then "Gửi duyệt N bản". */
+async function send(user: ReturnType<typeof userEvent.setup>, count = 2) {
+  await user.click(
+    await screen.findByRole("checkbox", { name: /Tôi cam kết có quyền sử dụng/ }, SLOW),
+  );
+  await user.click(await screen.findByRole("button", { name: `Gửi duyệt ${count} bản` }, SLOW));
+}
+
 async function draftOf(store: DesignMockStore, projectId: string, name: string, empty = false) {
   const created = settle(await store.create({ ...STUDIO_PRODUCTS.cup, name, projectId }));
   const { id } = created.data as { id: string };
@@ -211,9 +223,11 @@ describe("Gửi duyệt", () => {
     await open(projectId, [a, b], draw.factory);
 
     await screen.findByText("2 bản đều đạt", {}, SLOW);
-    expect(screen.getByRole("button", { name: "Gửi duyệt 2 bản" })).toHaveFocus();
+    // The keyboard lands on the image-rights tick (FE-02 §A8); "Gửi duyệt" waits for it.
+    expect(screen.getByRole("checkbox", { name: /Tôi cam kết có quyền sử dụng/ })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Gửi duyệt 2 bản" })).toBeDisabled();
     expect(announced()).toHaveTextContent("Ly B: đạt");
-    await user.click(screen.getByRole("button", { name: "Gửi duyệt 2 bản" }));
+    await send(user);
     // The same button says what the run does, and keeps the focus.
     expect(screen.getByRole("button", { name: "Đang dựng và tải lên…" })).toHaveFocus();
     const rowA = await rowOf("Ly A");
@@ -232,7 +246,7 @@ describe("Gửi duyệt", () => {
     releaseFirst();
 
     await waitFor(() => expect(env.closed).toHaveBeenCalled(), SLOW);
-    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("PENDING_REVIEW");
+    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("SALES_REVIEW");
     const project = settle(await store.getProject(projectId)).data as {
       openRound: { designIds: string[] } | null;
     };
@@ -267,7 +281,7 @@ describe("Gửi duyệt", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     const retry = await screen.findByRole("button", { name: "Thử lại" }, SLOW);
     expect(screen.getByRole("alert")).toHaveTextContent("Không kết nối được máy chủ");
@@ -288,7 +302,7 @@ describe("Gửi duyệt", () => {
     expect(again?.[2]?.headers).toMatchObject({
       "Idempotency-Key": (first?.[2]?.headers as Record<string, string>)["Idempotency-Key"],
     });
-    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("PENDING_REVIEW");
+    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("SALES_REVIEW");
   });
 
   it("names the design another tab changed since its upload, and Thử lại draws only that one again", async () => {
@@ -301,7 +315,7 @@ describe("Gửi duyệt", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
     await within(await rowOf("Ly A")).findByText("Đã tải lên", {}, SLOW);
     const { version } = await designOf(store, a);
     settle(await store.putDocument(a, { version, document: textDocument("Trà sữa") }));
@@ -322,7 +336,7 @@ describe("Gửi duyệt", () => {
     expect(uploadsOf(b)).toHaveLength(FILES);
     // 409 CONFLICT on a's moved version; asked again, a's files were outdated (422); then opened.
     expect(rounds()).toHaveLength(3);
-    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("PENDING_REVIEW");
+    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("SALES_REVIEW");
   });
 
   it("when the BE refuses the round with findings for a design, that row lists them and nothing is sent", async () => {
@@ -343,7 +357,7 @@ describe("Gửi duyệt", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], renderers().factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     await screen.findByRole("alert", {}, SLOW);
     const failing = await rowOf("Ly B");
@@ -365,7 +379,7 @@ describe("Gửi duyệt", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
     await within(await rowOf("Ly A")).findByText("Đã tải lên", {}, SLOW);
     // a's print file now reads as drawn from another layout (a template edited since).
     settle(await store.simulateOutdatedFiles(a, ["PRINT_READY"]));
@@ -390,7 +404,7 @@ describe("Gửi duyệt", () => {
       .map(([, , config]) => config?.headers?.["Idempotency-Key"]);
     expect(keys).toHaveLength(2);
     expect(new Set(keys).size).toBe(2);
-    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("PENDING_REVIEW");
+    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("SALES_REVIEW");
   });
 
   it("stops and asks the customer to try again when the files are outdated a second time", async () => {
@@ -406,7 +420,7 @@ describe("Gửi duyệt", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], renderers().factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     const stopped = await rowOf("Ly A");
     expect(
@@ -432,7 +446,7 @@ describe("Gửi duyệt", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
     await within(await rowOf("Ly A")).findByRole("progressbar", {}, SLOW);
     await waitFor(() => expect(draw.previews()).toBe(1), SLOW); // a's preview is being drawn
 
@@ -472,7 +486,7 @@ describe("Gửi duyệt", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
     await waitFor(() => expect(previews).toBe(1), SLOW);
 
     await user.click(screen.getByRole("button", { name: "Huỷ" }));
@@ -505,12 +519,12 @@ describe("Gửi duyệt: what the customer is told", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], renderers().factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     await waitFor(() => expect(env.closed).toHaveBeenCalled(), SLOW);
     expect(rounds()).toHaveLength(1);
     expect(screen.queryByText("Chưa gửi bản nào.")).not.toBeInTheDocument();
-    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("PENDING_REVIEW");
+    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("SALES_REVIEW");
   });
 
   it("says it does not know whether the round opened when the project cannot be read either; Thử lại finds out", async () => {
@@ -534,7 +548,7 @@ describe("Gửi duyệt: what the customer is told", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], renderers().factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     const alert = await screen.findByRole("alert", {}, SLOW);
     expect(alert).toHaveTextContent("Chưa rõ lượt duyệt đã mở chưa.");
@@ -587,7 +601,7 @@ describe("Gửi duyệt: a round the BE refuses for some of its designs (BE-4)",
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     const named = await rowOf("Ly B");
     expect(
@@ -624,7 +638,7 @@ describe("Gửi duyệt: a round the BE refuses for some of its designs (BE-4)",
   it.each([
     [
       "sent for review",
-      "Chờ duyệt",
+      "Chờ duyệt kỹ thuật",
       async (store: DesignMockStore, id: string) => submitElsewhere(store, id),
     ],
     [
@@ -647,7 +661,7 @@ describe("Gửi duyệt: a round the BE refuses for some of its designs (BE-4)",
       const user = userEvent.setup();
 
       await open(projectId, [a, b], draw.factory);
-      await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+      await send(user);
 
       const row = await rowOf("Ly B");
       expect(
@@ -684,7 +698,7 @@ describe("Gửi duyệt: a round the BE refuses for some of its designs (BE-4)",
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     const row = await rowOf("Ly B");
     expect(
@@ -741,7 +755,7 @@ describe("Gửi duyệt: a round the BE refuses for some of its designs (BE-4)",
       const user = userEvent.setup();
 
       await open(projectId, [a, b], draw.factory);
-      await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+      await send(user);
 
       const row = await rowOf("Ly B");
       expect(await within(row).findByText(sentence, {}, SLOW)).toBeInTheDocument();
@@ -773,7 +787,7 @@ describe("Gửi duyệt: a round the BE refuses for some of its designs (BE-4)",
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
     await within(await rowOf("Ly A")).findByText("Đã tải lên", {}, SLOW);
     const { version } = await designOf(store, a);
     settle(await store.putDocument(a, { version, document: textDocument("Trà sữa") }));
@@ -804,6 +818,7 @@ describe("Gửi duyệt: a round the BE refuses for some of its designs (BE-4)",
     const refused = await api
       .post(`/design-projects/${projectId}/review-rounds`, {
         designs: [a, b, c].map((id, i) => ({ id, version: versions[i] })),
+        imageRightsConfirmed: true,
       })
       .catch((error: unknown) => error);
 
@@ -834,7 +849,7 @@ describe("Gửi duyệt: refusals the run cannot act on", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     const alert = await screen.findByRole("alert", {}, SLOW);
     expect(alert).toHaveTextContent(
@@ -852,7 +867,7 @@ describe("Gửi duyệt: refusals the run cannot act on", () => {
     expect(uploadsOf(a)).toHaveLength(2 * FILES);
     expect(uploadsOf(b)).toHaveLength(2 * FILES);
     expect(rounds()).toHaveLength(2);
-    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("PENDING_REVIEW");
+    for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("SALES_REVIEW");
   });
 
   it("names a design that left the project when the round answers 404, and stops for good", async () => {
@@ -865,7 +880,7 @@ describe("Gửi duyệt: refusals the run cannot act on", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], draw.factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
     await within(await rowOf("Ly A")).findByText("Đã tải lên", {}, SLOW);
     settle(await store.removeFromProject(projectId, a)); // taken out in another tab
     releaseSecond();
@@ -895,7 +910,7 @@ describe("Gửi duyệt: refusals the run cannot act on", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], renderers().factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     const alert = await screen.findByRole("alert", {}, SLOW);
     expect(alert).toHaveTextContent(
@@ -925,7 +940,7 @@ describe("Gửi duyệt: refusals the run cannot act on", () => {
     const user = userEvent.setup();
 
     await open(projectId, [a, b], renderers().factory);
-    await user.click(await screen.findByRole("button", { name: "Gửi duyệt 2 bản" }, SLOW));
+    await send(user);
 
     expect(
       await within(await rowOf("Ly A")).findByText("Bản này không còn thuộc dự án.", {}, SLOW),

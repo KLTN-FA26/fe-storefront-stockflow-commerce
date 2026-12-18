@@ -91,14 +91,15 @@ export function createSimulationOps(ctx: StoreContext, files: DesignFiles) {
 
   return {
     /**
-     * Mock-only POST /__mock/designs/{id}/approve — PENDING_REVIEW → APPROVED: the submitted bundle
+     * Mock-only POST /__mock/designs/{id}/approve — SALES_REVIEW / PENDING_REVIEW → APPROVED (the mock plays Sale and
+     * the coordinator at once): the submitted bundle
      * and the document are frozen under a snapshot id and a checksum, and a customer SKU code is
      * made (docs 12 §4.5, BR-08, BR-09). A design switched to fail (Q5) is refused once, 409.
      */
     async simulateApprove(id: string): Promise<MockResult> {
       const row = ctx.find(id);
       if (!row) return notFound();
-      if (row.status !== "PENDING_REVIEW") return invalidState();
+      if (row.status !== "PENDING_REVIEW" && row.status !== "SALES_REVIEW") return invalidState();
       const failure = await approveRow(row);
       if (failure !== null) {
         await ctx.persist(); // a spent switch is saved
@@ -115,7 +116,7 @@ export function createSimulationOps(ctx: StoreContext, files: DesignFiles) {
       if (!row) return notFound();
       const reason = boundedText("reason", asRecord(body).reason, REASON_MAX);
       if ("refused" in reason) return reason.refused;
-      if (row.status !== "PENDING_REVIEW") return invalidState();
+      if (row.status !== "PENDING_REVIEW" && row.status !== "SALES_REVIEW") return invalidState();
       row.status = "DRAFT";
       ctx.advance(row, "RETURNED", reason.text);
       row.lastReturn = { reason: reason.text, returnedAt: row.updatedAt };
@@ -161,7 +162,8 @@ export function createSimulationOps(ctx: StoreContext, files: DesignFiles) {
       if (typeof enabled !== "boolean") return invalid("enabled", "enabled must be true or false");
       // Only a design waiting for review has an approval to fail: anything else would keep the
       // switch for a round it was not asked for (turning it off is always allowed).
-      if (enabled && row.status !== "PENDING_REVIEW") return invalidState();
+      if (enabled && row.status !== "PENDING_REVIEW" && row.status !== "SALES_REVIEW")
+        return invalidState();
       const state = ctx.state();
       state.failNextApproval = state.failNextApproval.filter((designId) => designId !== id);
       if (enabled) state.failNextApproval.push(id);

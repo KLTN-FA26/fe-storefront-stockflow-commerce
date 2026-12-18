@@ -7,15 +7,18 @@ import { Button } from "@/components/ui/button";
 
 import { designKeys, projectKeys, useDesign, useDesignList } from "../queries";
 import { MOCK_ROUNDS_KEY, resetMockData } from "../simulation";
+import { isUnderReview } from "../lifecycle";
 import { ReviewActions } from "./mock-review-actions";
 
+// FE-02 §A8: a sent design waits for Sale (SALES_REVIEW) before the coordinator (PENDING_REVIEW); the mock plays both.
+const SALES_PAGE = { status: "SALES_REVIEW", page: 1, size: 10 } as const;
 const PENDING_PAGE = { status: "PENDING_REVIEW", page: 1, size: 10 } as const;
 
 /** The open design: only a design waiting for review can be approved or returned. */
 export function OpenDesignReview({ id }: { id: string }) {
   const { data: design } = useDesign(id);
   if (!design) return null;
-  if (design.status !== "PENDING_REVIEW") {
+  if (!isUnderReview(design.status)) {
     return <p className="text-ink-secondary text-sm">Thiết kế này không ở trạng thái chờ duyệt.</p>;
   }
   return <ReviewActions designId={id} />;
@@ -23,9 +26,12 @@ export function OpenDesignReview({ id }: { id: string }) {
 
 /** On /design: the caller's designs waiting for review, first page. */
 export function PendingDesigns() {
-  const { data, isPending } = useDesignList(PENDING_PAGE);
-  if (isPending) return <p className="text-ink-secondary text-sm">Đang tải…</p>;
-  if (!data?.items.length) {
+  const sales = useDesignList(SALES_PAGE);
+  const pending = useDesignList(PENDING_PAGE);
+  if (sales.isPending || pending.isPending)
+    return <p className="text-ink-secondary text-sm">Đang tải…</p>;
+  const data = { items: [...(sales.data?.items ?? []), ...(pending.data?.items ?? [])] };
+  if (!data.items.length) {
     return <p className="text-ink-secondary text-sm">Không có thiết kế nào chờ duyệt</p>;
   }
   return (

@@ -14,15 +14,15 @@ export function emptyDocument(template: CustomizationTemplate): DesignDocument {
 }
 
 /**
- * Parse a stored document of any known version into the current shape. v1 is current; a future
- * version adds its upgrade step here. Anything else is rejected rather than guessed at.
+ * Parse a stored document of any known version into the current shape: v1 (no print method) and v2 (FE-02 §A4, a
+ * print block and its ink list). Anything else is rejected rather than guessed at.
  */
 export function migrateDocument(raw: unknown): DesignDocument {
   const version =
     typeof raw === "object" && raw !== null
       ? (raw as { schemaVersion?: unknown }).schemaVersion
       : undefined;
-  if (version !== 1) throw new Error("Unsupported design document version");
+  if (version !== 1 && version !== 2) throw new Error("Unsupported design document version");
   return designDocumentSchema.parse(raw);
 }
 

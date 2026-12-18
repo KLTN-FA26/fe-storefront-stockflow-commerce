@@ -5,6 +5,7 @@ import type { PathCmd, RectMm } from "../geometry/types";
 import type { Guide } from "../surfaces/types";
 import type { ArcGlyph } from "./arc-text";
 import type { TextLayout } from "./text-layout";
+import type { FrameGuides } from "../surfaces/print-frames";
 
 /**
  * What a composition is for: the `editor` view adds the non-printing guides, `texture` and
@@ -65,4 +66,6 @@ export type DrawOp =
       sheetRadiiMm: [inner: number, outer: number];
     }
   | { op: "multiply"; path: PathCmd[]; color: Hex }
-  | { op: "guides"; guides: Guide[]; shadeOutside: PathCmd[] };
+  | { op: "guides"; guides: Guide[]; shadeOutside: PathCmd[] }
+  /** SF-7: the print option's frames, safe lines, bleed and seam on the editor (`frameGuides`). */
+  | { op: "frames"; frames: FrameGuides; outline: PathCmd[] };

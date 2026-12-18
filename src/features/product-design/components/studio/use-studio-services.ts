@@ -17,8 +17,10 @@ import { useAssetImages } from "./use-asset-images";
 import { useDesignFontCodes } from "../../queries";
 import { useAutosave } from "./use-autosave";
 import { useEditor } from "./use-editor";
+import { useImageInkPrefill } from "./use-image-ink-prefill";
 import { useStatusFollow } from "./use-status-follow";
 import { useStudioFonts } from "./use-studio-fonts";
+import { normalizeInks } from "../../engine/document/inks";
 
 export type StudioWorkspaceProps = {
   design: Design;
@@ -44,7 +46,8 @@ export function useStudioServices(props: StudioWorkspaceProps) {
   const template = useMemo(() => templateOf(printConfig), [printConfig]);
   const { status } = design;
   const readOnly = !DESIGN_STATUS_META[status].editable;
-  const editor = useEditor({ template, document: props.record.document, readOnly });
+  // A v2 document upgraded by the BE (a print choice made on a v1) has an empty ink list: filled in here (FE-02 §A4).
+  const editor = useEditor({ template, document: normalizeInks(props.record.document), readOnly });
   const [kit] = useState(() => createStudioKit(template, editor));
   const { surfaces, measure, images, layerCache, repaint, livePreview, viewerRef } = kit;
   const sizer = useMemo(() => createSizer(fonts, measure), [fonts, measure]);
@@ -71,9 +74,11 @@ export function useStudioServices(props: StudioWorkspaceProps) {
     readOnly, // never saved; a design that leaves DRAFT shows what is stored
   });
   const { ownMove: ownStatusMove } = useStatusFollow(design);
-  const { flush, setVersion, resume, conflict, latestState, storedChecksum } = autosave;
+  const { flush, setVersion, resume, conflict, latestState, storedChecksum, knownVersion } =
+    autosave;
   const textEditing = useTextEditingState(editor);
   const client = useQueryClient();
+  const prefillImageInks = useImageInkPrefill({ designId: design.id, editor, readOnly, announce });
   // The review files are drawn on real canvases unless a test hands its own renderer in.
   const exportRenderer = useMemo(
     () =>
@@ -107,13 +112,14 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       readOnly,
       printConfig,
       announce,
+      prefillImageInks,
       assetStatus,
       retryImages,
       fontStatus: fontState.status,
       layerCache,
       repaint,
       livePreview,
-      autosave: { flush, setVersion, resume, conflict, latestState, storedChecksum },
+      autosave: { flush, setVersion, resume, conflict, latestState, storedChecksum, knownVersion },
       ownStatusMove,
       stageRef,
       viewerRef,
@@ -134,6 +140,7 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       readOnly,
       printConfig,
       announce,
+      prefillImageInks,
       assetStatus,
       retryImages,
       fontState.status,
@@ -146,6 +153,7 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       conflict,
       latestState,
       storedChecksum,
+      knownVersion,
       ownStatusMove,
       viewerRef,
       exportRenderer,

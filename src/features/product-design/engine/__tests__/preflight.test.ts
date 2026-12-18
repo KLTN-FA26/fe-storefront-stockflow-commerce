@@ -10,7 +10,6 @@ import type {
   Stroke,
   SurfaceContent,
 } from "../document/schema";
-import { PATTERN_IDS } from "../document/schema";
 import { elementOutline } from "../geometry/element";
 import { polarWarp, warpStretch } from "../geometry/polar-warp";
 import { dpiTier, placedDpi, printDpi } from "../preflight/rules/resolution";
@@ -103,12 +102,11 @@ describe("runPreflight result", () => {
     expect(runPreflight(input(cleanDoc)).result).toBe("Pass");
     expect(runPreflight(input(cleanDoc)).issues).toEqual([]);
 
-    const noted = runPreflight(input(onFront(imageEl("img")), { printColor: "BLACK_ONLY" }));
+    const noted = runPreflight(input(onFront(textEl("t", { color: "#FFFFFF" }))));
     expect(noted.result).toBe("Pass");
     expect(noted.issues.map((i) => i.level)).toEqual(["note"]);
 
     expect(runPreflight(input(withLowDpi(200))).result).toBe("Fail"); // minDpi 300
-    expect(runPreflight(input(withLowDpi(200), { printColor: "BLACK_ONLY" })).result).toBe("Fail");
   });
 
   it("fails a long single-line text that runs past the print area", () => {
@@ -135,14 +133,17 @@ describe("runPreflight result", () => {
   });
 
   it("lists the fails before the notes", () => {
-    const doc = onFront(
-      imageEl("img", {
-        naturalWidthPx: 236,
-        naturalHeightPx: 157,
-        placement: { u: 25, v: 140, rotationDeg: 0, scale: 1 },
-      }),
-    );
-    const report = runPreflight(input(doc, { printColor: "BLACK_ONLY" }));
+    const doc = docOf({
+      FRONT: content([
+        imageEl("img", {
+          naturalWidthPx: 236,
+          naturalHeightPx: 157,
+          placement: { u: 25, v: 140, rotationDeg: 0, scale: 1 },
+        }),
+        textEl("t", { color: "#FFFFFF" }),
+      ]),
+    });
+    const report = runPreflight(input(doc));
     expect(report.issues.map((i) => i.level)).toEqual(["fail", "fail", "note"]);
   });
 
@@ -732,66 +733,17 @@ describe("WHITE_ON_KRAFT", () => {
   });
 });
 
-describe("Chỉ in đen (kltn-docs 01 §4.10, 12 §4.3, BR-05; 2026-12-02)", () => {
-  const black = { printColor: "BLACK_ONLY" } as const;
-  const run = (doc: DesignDocument, extra: Partial<PreflightInput> = {}) =>
-    runPreflight(input(doc, black, extra));
-
-  it("passes black text, a black outline, black strokes and a black background", () => {
+describe("no print colour (FE-02 §5: In màu / Chỉ in đen is gone)", () => {
+  it("any colour passes: the limit comes from the chosen print option, not the template", () => {
     const doc = docOf({
-      FRONT: content(
-        [textEl("t", { color: "#000000", outline: { color: "#000000", widthMm: 0.5 } })],
-        { kind: "color", color: "#000000" },
-      ),
+      FRONT: content([textEl("t", { color: "#B22222" })], { kind: "color", color: "#2563EB" }),
     });
-    expect(run(doc).issues).toEqual([]);
-  });
-
-  it("fails text, an outline or a background that is not black, on the element or the surface", () => {
-    const red = run(onFront(textEl("t", { color: "#B22222" })));
-    expect(red.result).toBe("Fail");
-    expect(only(red.issues, "COLOR_NOT_ALLOWED")).toEqual([
-      expect.objectContaining({ level: "fail", surfaceCode: "FRONT", elementId: "t" }),
-    ]);
-    const outlined = run(onFront(textEl("t", { color: "#000000", outline: { color: "#FFFFFF", widthMm: 0.5 } })));
-    expect(ruleIds(outlined.issues)).toContain("COLOR_NOT_ALLOWED");
-    const background = run(docOf({ FRONT: content([], { kind: "color", color: "#FFFFFF" }) }));
-    expect(only(background.issues, "COLOR_NOT_ALLOWED")).toEqual([
-      expect.objectContaining({ level: "fail", surfaceCode: "FRONT" }),
-    ]);
-  });
-
-  it("fails any pattern background: it has two colours", () => {
-    const pattern = docOf({
-      FRONT: content([], {
-        kind: "pattern",
-        patternId: PATTERN_IDS[0],
-        colors: ["#000000", "#000000"],
-        scale: 1,
-        rotationDeg: 0,
-      }),
-    });
-    expect(ruleIds(run(pattern).issues)).toContain("COLOR_NOT_ALLOWED");
-  });
-
-  it("only notes an image with other tones, or one not yet known; a black-and-white one passes", () => {
-    const doc = onFront(imageEl("img"));
-    expect(run(doc).issues).toEqual([
-      expect.objectContaining({ ruleId: "IMAGE_NOT_BLACK", level: "note", elementId: "img" }),
-    ]);
-    const asset = ASSETS["asset-1"]!;
-    expect(ruleIds(run(doc, { assets: { "asset-1": { ...asset, inkTones: "other" } } }).issues)).toEqual(["IMAGE_NOT_BLACK"]);
-    expect(run(doc, { assets: { "asset-1": { ...asset, inkTones: "black-white" } } }).issues).toEqual([]);
-  });
-
-  it("a full-colour template takes any colour", () => {
-    const doc = docOf({ FRONT: content([textEl("t", { color: "#B22222" })], { kind: "color", color: "#2563EB" }) });
-    expect(ruleIds(runPreflight(input(doc)).issues)).not.toContain("COLOR_NOT_ALLOWED");
+    expect(runPreflight(input(doc)).issues).toEqual([]);
   });
 });
 
 describe("variant rules", () => {
-  it('WHITE_ON_KRAFT, TOO_THIN and IMAGE_NOT_BLACK are level "note"', () => {
+  it('WHITE_ON_KRAFT and TOO_THIN are level "note"', () => {
     const doc = docOf({
       FRONT: content([textEl("t", { color: "#FFFFFF", sizePt: 5 })], {
         kind: "color",
@@ -804,8 +756,6 @@ describe("variant rules", () => {
       expect(only(report.issues, ruleId).length).toBeGreaterThan(0);
       expect(only(report.issues, ruleId).every((i) => i.level === "note")).toBe(true);
     }
-    const image = runPreflight(input(onFront(imageEl("img")), { printColor: "BLACK_ONLY" }));
-    expect(only(image.issues, "IMAGE_NOT_BLACK").map((i) => i.level)).toEqual(["note"]);
     expect(report.result).toBe("Pass");
   });
 

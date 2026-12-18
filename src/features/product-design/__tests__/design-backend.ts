@@ -17,6 +17,7 @@ import { emptyDocument } from "../engine/document/factory";
 import type { DesignDocument } from "../engine/document/schema";
 import { sha256Hex } from "../engine/export/checksum";
 import { cup12oz, PNG_1x1, textEl } from "../engine/__tests__/fixtures";
+import { normalizeInks } from "../engine/document/inks";
 
 /**
  * The size of an uploaded image as its header says: jsdom has no `createImageBitmap`, which the
@@ -107,7 +108,17 @@ export async function draftIn(
 ): Promise<string> {
   const created = settle(await store.create({ ...product, name }));
   const { id } = created.data as { id: string };
-  if (document) settle(await store.putDocument(id, { version: 0, document }));
+  // A document the test built without a print method is printed with the mock's one option (FE-02 §A4: v2), as the
+  // launcher starts every draft of a template that offers one; its colours join the ink list as a save does.
+  const printed: DesignDocument | undefined =
+    document && !document.print
+      ? normalizeInks({
+          ...document,
+          schemaVersion: 2,
+          print: { methodCode: "SCREEN", layout: "ONE_SIDE", underbase: false, inks: [] },
+        })
+      : document;
+  if (printed) settle(await store.putDocument(id, { version: 0, document: printed }));
   return id;
 }
 
@@ -204,7 +215,8 @@ export async function roundIn(
     const { version } = settle(await store.get(id)).data as { version: number };
     designs.push({ id, version });
   }
-  const round = settle(await store.submitBatch(project.id, { designs })).data as {
+  const round = settle(await store.submitBatch(project.id, { designs, imageRightsConfirmed: true }))
+    .data as {
     roundId: string;
   };
   return { projectId: project.id, roundId: round.roundId, designIds: designs.map((d) => d.id) };

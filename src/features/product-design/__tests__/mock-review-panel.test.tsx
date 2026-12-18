@@ -77,7 +77,7 @@ describe("MockReviewPanel in the studio", () => {
     const { store } = await designBackend();
     renderStudio(MOCK_DESIGN_IDS.pending);
     expect(
-      await screen.findByText(/Đang chờ duyệt — gửi lúc/, undefined, { timeout: 4000 }),
+      await screen.findByText(/Chờ duyệt kỹ thuật — gửi lúc/, undefined, { timeout: 4000 }),
     ).toBeInTheDocument();
 
     const panel = await openPanel(user);
@@ -321,7 +321,7 @@ describe("MockReviewPanel: Lượt duyệt dự án", () => {
     expect(within(box).getByText(`Mở lúc ${formatDateTime(opened.openedAt)}`)).toBeInTheDocument();
     for (const name of ["Ly A", "Ly B"]) {
       const row = rowOf(box, name);
-      expect(within(row).getByText("Chờ duyệt")).toBeInTheDocument();
+      expect(within(row).getByText("Chờ Sale xem")).toBeInTheDocument();
       expect(within(row).getByRole("button", { name: `Duyệt: ${name}` })).toBeInTheDocument();
       expect(within(row).getByRole("button", { name: `Trả lại: ${name}` })).toBeInTheDocument();
       expect(within(row).getByRole("switch", FAIL_SWITCH)).toBeInTheDocument();
@@ -389,7 +389,8 @@ describe("MockReviewPanel: Lượt duyệt dự án", () => {
     expect(within(summary).getByText("Đã duyệt: Ly A, Ly C")).toBeInTheDocument();
     expect(within(summary).getByText(/^Ly B: Không xuất được bộ tệp đã duyệt/)).toBeInTheDocument();
     expect(within(summary).getByText("Lượt duyệt vẫn mở.")).toBeInTheDocument();
-    expect((await designIn(store, designIds[1]!)).status).toBe("PENDING_REVIEW");
+    // Still waiting where the round left it: with Sale (FE-02 §A8).
+    expect((await designIn(store, designIds[1]!)).status).toBe("SALES_REVIEW");
     expect((await designIn(store, designIds[0]!)).status).toBe("APPROVED");
     // The failed design is still listed, its switch spent.
     await waitFor(() => expect(within(rowOf(box, "Ly B")).getByRole("switch")).not.toBeChecked());
@@ -412,7 +413,7 @@ describe("MockReviewPanel: Lượt duyệt dự án", () => {
         /^Duyệt chưa thành công, bản vẫn đang chờ duyệt./,
       ),
     ).toBeInTheDocument();
-    expect((await designIn(store, designIds[0]!)).status).toBe("PENDING_REVIEW");
+    expect((await designIn(store, designIds[0]!)).status).toBe("SALES_REVIEW");
   });
 
   it("lists a design sent on its own on a project page too, to decide it", async () => {

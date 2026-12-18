@@ -7,6 +7,7 @@ import type { ImageElement } from "../../engine";
 import { BarDivider, BarIconButton, WrapSwitch } from "./bar-controls";
 import { BarGroup, BarMore } from "./bar-overflow";
 import { DpiBadge } from "./dpi-badge";
+import { ImagePrintFields } from "./image-print-fields";
 import { patchElement } from "./element-actions";
 import { replacementPatch } from "./image-actions";
 import { SaveImageToProject } from "./project-save-items";
@@ -14,6 +15,7 @@ import type { PropertySectionProps } from "./property-sections";
 import { fitPlacement } from "./safe-fit";
 import { useStudio } from "./studio-context";
 import { acceptedFormats, firstFile, UPLOAD_MESSAGES, useAssetPicker } from "./use-asset-upload";
+import { useInkList } from "./use-ink-list";
 
 /**
  * The image's controls in the context bar: the resolution it reaches where it sits (DPI badge),
@@ -25,8 +27,9 @@ import { acceptedFormats, firstFile, UPLOAD_MESSAGES, useAssetPicker } from "./u
  * it is.
  */
 export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) {
-  const { editor, surfaces, template, announce, design } = useStudio();
+  const { editor, surfaces, template, announce, design, prefillImageInks } = useStudio();
   const { pick, busy, error } = useAssetPicker();
+  const inkList = useInkList();
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (error) announce(error, { urgent: true });
@@ -39,13 +42,24 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
   const patch = (changes: Partial<ImageElement>) => patchElement(editor, target, changes);
   const replace = async (file: File) => {
     const asset = await pick(file);
-    if (asset) patch(replacementPatch(element, asset));
+    if (!asset) return;
+    patch(replacementPatch(element, asset));
+    prefillImageInks(code, element.id, asset.assetId);
   };
 
   return (
     <>
       <DpiBadge compact element={element} surface={surface} minDpi={template.minDpi} />
       <BarDivider />
+      {inkList.print ? (
+        <ImagePrintFields
+          designId={design.id}
+          element={element}
+          list={inkList}
+          disabled={locked}
+          onChange={patch}
+        />
+      ) : null}
       <BarGroup id="image-flips" rank={4} disabled={locked}>
         <BarIconButton
           label="Lật ngang"

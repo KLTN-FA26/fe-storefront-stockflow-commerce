@@ -49,8 +49,12 @@ export const STORE_ROUTES = {
   design: {
     new: "/design/new",
     /** The launcher for a variant, by its storefront slug (kltn-docs 13 chốt lại 2026-12-02). */
-    newFor: (variantSlug: string, projectId?: string | null) =>
-      `/design/new?variant=${encodeURIComponent(variantSlug)}${projectId ? `&project=${encodeURIComponent(projectId)}` : ""}`,
+    newFor: (
+      variantSlug: string,
+      projectId?: string | null,
+      choice?: { methodCode: string; layout: string } | null,
+    ) =>
+      `/design/new?variant=${encodeURIComponent(variantSlug)}${projectId ? `&project=${encodeURIComponent(projectId)}` : ""}${choice ? `&method=${encodeURIComponent(choice.methodCode)}&layout=${encodeURIComponent(choice.layout)}` : ""}`,
     detail: (id: string) => `/design/${id}`,
     projects: "/design/projects",
     project: (id: string) => `/design/projects/${id}`,

@@ -176,7 +176,7 @@ describe("design mock store", () => {
     expect(data<{ drafts: number }>(await store.draftCount()).drafts).toBe(2);
   });
 
-  it("create returns DRAFT version 0, projectId null, document = the template's empty document, history [CREATED]", async () => {
+  it("create returns DRAFT version 0, projectId null, document = the template's empty document printed with its option, history [CREATED]", async () => {
     const store = await makeStore();
 
     const created = await createCup(store, "  Ly quán Nhà Mình  ");
@@ -201,7 +201,12 @@ describe("design mock store", () => {
     });
     const record = data<DesignDocumentRecordDto>(await store.getDocument(created.id));
     expect(record).toMatchObject({ designId: created.id, version: 0 });
-    expect(record.document).toEqual(emptyDocument(MOCK_PRINT_CONFIGS[CUP12.sku]!.template));
+    // Printed with the template's one option (FE-02 §A2: a v2 document, no underbase, no inks).
+    expect(record.document).toEqual({
+      ...emptyDocument(MOCK_PRINT_CONFIGS[CUP12.sku]!.template),
+      schemaVersion: 2,
+      print: { methodCode: "SCREEN", layout: "ONE_SIDE", underbase: false, inks: [] },
+    });
     expect(record.checksum).toMatch(/^[0-9a-f]{64}$/);
     expect(data<DesignEventDto[]>(await store.history(created.id))).toEqual([
       { type: "CREATED", at: created.createdAt, version: 0, note: null },

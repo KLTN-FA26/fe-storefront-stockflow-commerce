@@ -98,6 +98,18 @@ export async function designFromAnswer(answer: unknown, signal?: AbortSignal): P
   return design!;
 }
 
+/**
+ * POST /designs/{id}/withdrawal `{ version }` (FE-02 §A10, SF-8): the owner takes back a design still waiting for Sale
+ * (SALES_REVIEW, Sale has not decided); it is a DRAFT again, its row in the round WITHDRAWN. 409
+ * DESIGN_NOT_IN_SALES_REVIEW: Sale already decided; 409 CONFLICT: an older version.
+ */
+export async function withdrawDesign(id: string, version: number): Promise<Design> {
+  const { data } = await api.post<unknown>(`/designs/${encodeURIComponent(id)}/withdrawal`, {
+    version,
+  });
+  return designFromAnswer(data);
+}
+
 /** GET /designs?status=&inProject=&page=&size= — the caller's designs, newest first, never ARCHIVED (BR-16). */
 export async function listDesigns(p: DesignListParams, signal?: AbortSignal): Promise<DesignPage> {
   const { data } = await api.get<unknown>("/designs", {
@@ -131,7 +143,8 @@ export async function getDraftCount(signal?: AbortSignal): Promise<DraftCount> {
  * (F-12); a variant it lists no template for cannot be designed on (404 PRINT_CONFIG_NOT_FOUND).
  */
 export async function createDesign(input: CreateDesignInput): Promise<Design> {
-  const { variantSlug, name, projectId, idempotencyKey } = createDesignInputSchema.parse(input);
+  const { variantSlug, name, projectId, idempotencyKey, printChoice } =
+    createDesignInputSchema.parse(input);
   const customization = await readCustomization(variantSlug);
   const template = templateOfSku(customization);
   const body = {
@@ -140,6 +153,10 @@ export async function createDesign(input: CreateDesignInput): Promise<Design> {
     templateCode: template.code,
     name,
     ...(projectId ? { projectId } : {}),
+    // FE-02 §A2: both or neither.
+    ...(printChoice
+      ? { printMethodCode: printChoice.methodCode, printLayout: printChoice.layout }
+      : {}),
   };
   // Without a key the call is the plain one; with it a repeated create is answered, not repeated.
   const { data } = idempotencyKey

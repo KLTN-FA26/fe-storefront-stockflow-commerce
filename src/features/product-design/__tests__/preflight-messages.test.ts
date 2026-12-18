@@ -16,20 +16,39 @@ import {
  * FONT_NOT_ALLOWED, ELEMENT_INVALID, OUTSIDE_PRINT_AREA, CROSSES_SAFE_AREA) and
  * `DesignSubmissionService` (VARIANT_UNAVAILABLE, CARTON_SPEC_MISSING, PRINT_FILE_INVALID). A rule
  * the BE adds or renames must be added here, and this test then names the one the table lacks.
- * COLOR_NOT_ALLOWED: `LayoutPreflight` on a black-only template (kltn-docs 12 BR-05, 2026-12-02).
+ * COLOR_NOT_ALLOWED is no longer produced (FE-02 §5, BE feat/design-print-methods).
  */
+/** + the rules of BE feat/design-print-methods (`LayoutPreflight`, `PrintColours`, the print file checks, FE-02 §A5). */
 const BE_RULES_D47ED4AE = [
   "ASSET_INVALID",
   "CARTON_SPEC_MISSING",
-  "COLOR_NOT_ALLOWED",
+  "COLOR_COUNT_EXCEEDED",
+  "COLOR_COUNT_UNCERTAIN",
   "CROSSES_SAFE_AREA",
   "DPI_BELOW_MIN",
   "ELEMENT_INVALID",
   "EMPTY_DESIGN",
   "FONT_NOT_ALLOWED",
+  "IMAGES_NOT_ANALYSED",
+  "INK_NOT_ALLOWED",
+  "ON_SEAM",
   "OUTSIDE_PRINT_AREA",
+  "PRINT_FILE_BLEED",
+  "PRINT_FILE_ENCRYPTED",
+  "PRINT_FILE_FONT_NOT_EMBEDDED",
   "PRINT_FILE_INVALID",
+  "PRINT_FILE_PAGE_SIZE",
+  "PRINT_METHOD_REQUIRED",
+  "PRINT_METHOD_UNAVAILABLE",
+  "SPECIAL_INK",
+  "SURFACE_NOT_IN_LAYOUT",
+  "TEXT_TOO_SMALL",
+  "TONE_NOT_ALLOWED",
+  "TOO_THIN",
+  "TRANSPARENCY_NOT_ALLOWED",
+  "UNDERBASE_NOT_AVAILABLE",
   "VARIANT_UNAVAILABLE",
+  "WHITE_NOT_AVAILABLE",
 ];
 
 describe("the BE's rule list", () => {

@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import { beId } from "@/lib/validation/primitives";
 
-import { PRINT_COLORS, printAreaSchema, productModelSchema } from "./engine/template/schema";
+import { printAreaSchema, productModelSchema } from "./engine/template/schema";
+import { printOptionSchema } from "./print-option-schema";
 
 // What the BE sends of a print configuration (`origin/develop` 85e6036a): there is no
 // "print-config" object. A variant's templates come from `GET /catalog/variants/{slug}/customization`
@@ -11,8 +12,8 @@ import { PRINT_COLORS, printAreaSchema, productModelSchema } from "./engine/temp
 // `print-config-mappers.ts` builds the domain `PrintConfig` from them.
 
 /**
- * One template, as both reads send it. `allowedFontCodes` is left out when null; `printColor` is In màu when a BE
- * from before kltn-docs 01 §4.10 (2026-12-02) does not send it;
+ * One template, as both reads send it. `allowedFontCodes` is left out when null; `printColor` is gone (FE-02 §5: the
+ * colour limit comes from the chosen print option);
  * `model3d` is left out when the template has no `.glb` (it is read as `unknown` here: an invalid
  * one must never fail the template, see `print-config-schemas.ts`). `model` and `printAreas` are
  * the engine's own schemas: the BE sends exactly their fields.
@@ -23,7 +24,6 @@ export const templateDtoSchema = z.object({
   name: z.string().min(1),
   sku: z.string().min(1),
   minDpi: z.number().positive(),
-  printColor: z.enum(PRINT_COLORS).default("FULL_COLOR"),
   allowedFileFormats: z.array(z.string().min(1)),
   maxFileSizeMb: z.number().positive(),
   allowedFontCodes: z.array(z.string().min(1)).nullish(),
@@ -39,6 +39,11 @@ export const templateDtoSchema = z.object({
    */
   designable: z.boolean().optional(),
   model3d: z.unknown().optional(),
+  /**
+   * FE-02 §A1: the customization read's print choices (method × layout); none = no print method yet, the design
+   * cannot be submitted. The design's template read sends none: its caller takes them from the customization.
+   */
+  printOptions: z.array(printOptionSchema).default([]),
 });
 export type TemplateDto = z.infer<typeof templateDtoSchema>;
 

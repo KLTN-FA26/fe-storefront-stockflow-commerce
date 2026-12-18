@@ -9,6 +9,45 @@ const SHADE_EXTENT_MM = 10_000;
 
 const guideColor = (chrome: ChromeColors, kind: Guide["kind"]): string => chrome[kind];
 
+const tracePaths = (ctx: Ctx2D, paths: readonly PathCmd[][]) => {
+  for (const path of paths) {
+    tracePath(ctx, path);
+    ctx.stroke();
+  }
+};
+
+/**
+ * SF-7: where the chosen print layout prints on the area - a face it does not print veiled whole, the seam strips
+ * veiled, each frame a solid red line, its bleed a dotted one, its safe line a dashed gray one, all one px wide.
+ */
+export function drawFrames(
+  ctx: Ctx2D,
+  op: Extract<DrawOp, { op: "frames" }>,
+  env: RenderEnv,
+): void {
+  const { frames } = op;
+  const px = 1 / env.pxPerMm;
+  ctx.save();
+  ctx.fillStyle = env.chrome.shade;
+  if (frames.unprinted) {
+    tracePath(ctx, op.outline);
+    ctx.fill();
+  }
+  for (const strip of frames.seam) {
+    tracePath(ctx, strip);
+    ctx.fill();
+  }
+  ctx.lineWidth = px;
+  ctx.strokeStyle = env.chrome.area;
+  tracePaths(ctx, frames.frame);
+  ctx.setLineDash?.([px, 3 * px]);
+  tracePaths(ctx, frames.bleed);
+  ctx.strokeStyle = env.chrome.product;
+  ctx.setLineDash?.([4 * px, 2 * px]);
+  tracePaths(ctx, frames.safe);
+  ctx.restore();
+}
+
 /**
  * The editor's overlay: the veil outside the print area, then the two lines one output px wide —
  * the product's outline (gray) and the print area's (red).

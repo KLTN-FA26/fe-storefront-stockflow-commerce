@@ -21,6 +21,7 @@ import {
 } from "../design-dtos";
 import { toDesign, toDesignEvent, toDesignFiles } from "../design-mappers";
 import { customizationDtoSchema } from "../print-config-dtos";
+import { imageAnalysisDtoSchema } from "../schemas";
 import { describeDesignError } from "../errors";
 import {
   approvedDraftDto,
@@ -59,6 +60,7 @@ describe("a design as the BE sends it", () => {
       project: null,
       sourceSnapshotId: null,
       lastReturn: null,
+      print: null,
       previewUrl: null,
       updatedAt: "2026-11-02T08:00:00Z",
       submittedAt: null,
@@ -112,6 +114,9 @@ describe("a design as the BE sends it", () => {
     expect(returned.lastReturn).toEqual({
       reason: "Logo bị mờ, hãy dùng ảnh rõ hơn",
       returnedAt: "2026-11-03T09:00:00Z",
+      by: null,
+      issues: [],
+      suggestion: null,
     });
     // A draft nobody returned has no notes: no return. Notes of a design not in DRAFT are not a return.
     expect(toDesign(designDraftDtoSchema.parse(designDraftDto()), null).lastReturn).toBeNull();
@@ -465,5 +470,36 @@ describe("the files of a design (F-21)", () => {
 
   it("carries no link: it is asked for when the customer asks", () => {
     expect(Object.keys(parse(artifactDto("PRINT_READY"))[0]!)).not.toContain("url");
+  });
+});
+
+describe("imageAnalysisDtoSchema — the BE's colour reading of a design image", () => {
+  const reading = {
+    format: "PNG",
+    outcome: "ANALYSED",
+    reason: "NONE",
+    colourCount: 2,
+    dominantColours: ["#c2abbd", "#6B4272"],
+    tone: "FLAT",
+    nearWhite: false,
+  };
+
+  it("keeps the outcome, the tone, the count and the colours (hex upper-cased)", () => {
+    expect(imageAnalysisDtoSchema.parse(reading)).toEqual({
+      outcome: "ANALYSED",
+      tone: "FLAT",
+      colourCount: 2,
+      dominantColours: ["#C2ABBD", "#6B4272"],
+    });
+  });
+
+  it("reads an unknown tone as UNSURE and drops a colour that is not #RRGGBB", () => {
+    const parsed = imageAnalysisDtoSchema.parse({
+      ...reading,
+      tone: "WEIRD",
+      dominantColours: ["#ABC", 7, "#112233"],
+    });
+    expect(parsed.tone).toBe("UNSURE");
+    expect(parsed.dominantColours).toEqual(["#112233"]);
   });
 });

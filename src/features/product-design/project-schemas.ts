@@ -112,6 +112,8 @@ export const projectUpdateInputSchema = z.object({
 /** POST /design-projects/{id}/review-rounds: 1 to 20 DRAFT designs, each once, at the version their files were sent at. */
 export const openReviewRoundInputSchema = z.object({
   quoteRequest: projectQuoteRequestInputSchema.optional(),
+  /** FE-02 §A8: the customer ticked the image-rights terms (`IMAGE-RIGHTS/1`); the BE refuses a round without it. */
+  imageRightsConfirmed: z.literal(true),
   designs: z
     .array(z.object({ id: beId(), version: z.number().int().nonnegative() }))
     .min(MIN_SET_SIZE, `Chọn ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt`)
