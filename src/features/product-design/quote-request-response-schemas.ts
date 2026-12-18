@@ -61,6 +61,8 @@ export const projectQuoteRequestDtoSchema = z.object({
   desiredDeliveryDate: localDate.nullish(),
   /** Kế hoạch 2 §C: the dates suggested, ascending; left out when none were. */
   desiredDeliveryDates: z.array(localDate).nullish(),
+  /** HOP-DONG-API 18/12 §10: how many deliveries the customer wants; absent when they did not say. */
+  desiredBatchCount: z.number().int().positive().nullish(),
   deliveryAddressId: beId().nullish(),
   deliveryAddressLabel: z.string().nullish(),
   status: quoteRequestStatusSchema,
@@ -104,6 +106,7 @@ export const quoteRequestInputSchema = z.object({
   cartons: cartonsSchema,
   desiredDeliveryDate: desiredDeliveryDateSchema.optional(),
   desiredDeliveryDates: z.array(desiredDeliveryDateSchema).optional(),
+  desiredBatchCount: z.number().int().min(1).max(20).optional(),
 });
 
 export const PICK_ONE = FLOW_TEXT.quoteRequestResponseSchemasText6;

@@ -37,6 +37,10 @@ const linesBody = (input: ProjectQuoteRequestInput) => ({
   ...(!input.destination && input.desiredDeliveryDates?.length
     ? { desiredDeliveryDates: input.desiredDeliveryDates }
     : {}),
+  // HOP-DONG-API 18/12 §10: optional; never with several dates (the BE fills their count).
+  ...(!input.destination && input.desiredBatchCount != null && !input.desiredDeliveryDates?.length
+    ? { desiredBatchCount: input.desiredBatchCount }
+    : {}),
   ...(input.destination ? { destination: input.destination } : {}),
   ...(input.conversationId ? { conversationId: input.conversationId } : {}),
 });

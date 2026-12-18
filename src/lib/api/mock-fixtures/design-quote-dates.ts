@@ -34,7 +34,31 @@ export function readDesiredDates(
 }
 
 /** The dates a request holds: one, or the list (left out of a response when none was suggested). */
-export type AskedDates = { date: string | null; dates: string[] };
+/** `batchCount`: HOP-DONG-API 18/12 §10 `desiredBatchCount`, null when not said (with 2+ dates: their count). */
+export type AskedDates = { date: string | null; dates: string[]; batchCount: number | null };
+
+/**
+ * BE: `desiredBatchCount` 1..20, optional; with two or more dates it must equal their count or be omitted
+ * (filled). A wrong one answers 400 VALIDATION_FAILED field `desiredBatchCount`.
+ */
+export function readBatchCount(
+  raw: unknown,
+  dates: readonly string[],
+): { count: number | null } | { error: { field: string; message: string; code: string } } {
+  const several = dates.length >= 2;
+  if (raw === undefined || raw === null) return { count: several ? dates.length : null };
+  const valid = typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= 20;
+  if (!valid || (several && raw !== dates.length)) {
+    return {
+      error: {
+        field: "desiredBatchCount",
+        message: several ? "Số đợt phải bằng số ngày giao." : "Số đợt từ 1 đến 20.",
+        code: "Range",
+      },
+    };
+  }
+  return { count: raw };
+}
 
 export const sameDates = (a: readonly string[] | undefined, b: readonly string[]) =>
   (a ?? []).length === b.length && b.every((date, index) => a?.[index] === date);

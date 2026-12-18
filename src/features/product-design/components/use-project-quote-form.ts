@@ -130,7 +130,12 @@ export function useProjectQuoteForm({
         {
           ...values,
           ...(!separate
-            ? { multipleDates: false, desiredDeliveryDate: "", deliveryDates: [] }
+            ? {
+                multipleDates: false,
+                desiredDeliveryDate: "",
+                deliveryDates: [],
+                desiredBatchCount: "",
+              }
             : {}),
           lines: values.lines.map((line, index) => ({
             ...line,

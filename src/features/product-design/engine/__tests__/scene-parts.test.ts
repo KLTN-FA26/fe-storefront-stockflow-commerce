@@ -33,7 +33,9 @@ describe("buildModelScene: cup", () => {
     expect(group.children).toEqual(meshes);
     for (const mesh of meshes) expect(mesh.material).toBe(materials.base);
     expect(materials.base).toHaveProperty("side", FrontSide);
-    expect(printMeshes.map(({ code, mesh }) => [code, mesh.name])).toEqual([["BODY", "body-print"]]);
+    expect(printMeshes.map(({ code, mesh }) => [code, mesh.name])).toEqual([
+      ["BODY", "body-print"],
+    ]);
     const [layer] = printMeshes;
     expect(layer?.mesh.visible).toBe(false);
     expect(layer?.mesh.geometry).toBe(meshOf(group, "body")?.geometry);

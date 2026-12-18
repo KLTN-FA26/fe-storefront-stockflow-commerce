@@ -128,7 +128,12 @@ export function buildBagGeometry(model: BagModel, surfaces: SurfaceSet): BagGeom
   const panelBottom = model.bottomMarginMm;
   const panelTop = model.heightMm - model.topFoldMm;
   const band = (from: number, to: number) =>
-    quadsGeometry(to > from ? FACES.flatMap((code) => segmentsOf(code, model)) : [], from, to, plainUv);
+    quadsGeometry(
+      to > from ? FACES.flatMap((code) => segmentsOf(code, model)) : [],
+      from,
+      to,
+      plainUv,
+    );
 
   const panelFor = (code: FaceCode) => {
     const surface = surfaces.byCode[code];
