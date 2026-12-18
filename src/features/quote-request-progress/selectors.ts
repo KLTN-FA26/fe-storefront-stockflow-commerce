@@ -45,6 +45,7 @@ export function stepLabel(step: QuoteRequestProgressStep, quoteStatus?: string |
     case "TECHNICAL_REVIEW":
       return byState(T.steps.TECHNICAL_REVIEW);
     case "PREPARING_QUOTE":
+      if (state === "current" && step.phase === "CONFIRMING") return T.steps.confirming;
       if (state === "current" && step.phase === "PRICING") return T.steps.pricing;
       if (state === "current" && step.phase === "DRAFTING") return T.steps.drafting;
       return byState(T.steps.PREPARING_QUOTE);

@@ -31,6 +31,8 @@ export const QUOTE_REQUEST_PROGRESS_TEXT = {
       current: "Đang soạn báo giá",
       done: "Đã soạn báo giá",
     },
+    /** PREPARING_QUOTE phases (HOP-DONG-API 18/12 §7): Sales confirm, then the price is worked out, then written. */
+    confirming: "Đang chốt yêu cầu",
     pricing: "Đang tính giá",
     drafting: "Đang soạn báo giá",
     SENT: { todo: "Gửi báo giá", current: "Chờ bạn phản hồi", done: "Đã gửi báo giá" },
