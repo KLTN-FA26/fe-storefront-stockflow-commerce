@@ -152,7 +152,7 @@ describe("contract papers on the order page (documents 1c, 2c)", () => {
   });
 });
 
-describe("refund confirmation and the waived shipping fee (documents 4c, Q-19)", () => {
+describe("refund confirmation (documents 4c); no shipping fee any more (18/12)", () => {
   const refund = {
     orderId,
     orderNumber: beOrder.orderNumber,
@@ -178,7 +178,7 @@ describe("refund confirmation and the waived shipping fee (documents 4c, Q-19)",
   };
   const order = orderDtoSchema.parse({ ...beOrder, status: "PARTIALLY_REFUNDED" });
 
-  it("shows the fee the BE waived and downloads each refund's confirmation", async () => {
+  it("downloads each refund's confirmation and ignores a waived shipping fee an older BE sends", async () => {
     backend(["payment-refunds:READ"], {
       [`/refunds/me/orders/${orderId}`]: json(refund),
       "/refunds/me/records/4e5f0000-0000-4000-8000-000000000001/confirmation": file(
@@ -186,8 +186,8 @@ describe("refund confirmation and the waived shipping fee (documents 4c, Q-19)",
       ),
     });
     renderWithProviders(<OrderRefundCard order={order} />);
-    const waived = await screen.findByText("Phí vận chuyển được miễn");
-    expect(waived.nextElementSibling).toHaveTextContent(/33\.000/);
+    expect(await screen.findByText("Phải hoàn")).toBeInTheDocument();
+    expect(screen.queryByText(/phí vận chuyển/i)).toBeNull();
     expect(screen.queryByText("Phí còn phải thanh toán")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "Tải phiếu hoàn tiền FT26324000001" }),
@@ -195,7 +195,7 @@ describe("refund confirmation and the waived shipping fee (documents 4c, Q-19)",
     await vi.waitFor(() => expect(saved).toEqual(["Phiếu hoàn tiền PHT-261120-4E5F00.pdf"]));
   });
 
-  it("says nothing about a shipping fee the BE did not waive", async () => {
+  it("says nothing about a shipping fee when the BE sends no settlement", async () => {
     backend(["payment-refunds:READ"], {
       [`/refunds/me/orders/${orderId}`]: json({ ...refund, settlements: [] }),
     });

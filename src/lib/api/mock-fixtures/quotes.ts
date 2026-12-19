@@ -3,16 +3,11 @@ import { goodsName } from "@/lib/domain/goods-name";
 import { seedMockAddresses } from "./customer-addresses";
 import { MOCK_PENDING_CONTRACT_ORDER_ID } from "./orders";
 import { mockSupplementQuotes } from "./quote-supplements";
-import {
-  MOCK_CARTON_SURCHARGE,
-  MOCK_ROAD_SHIPPING_FEE,
-  mockRoadShippingDetail,
-} from "./quote-shipping-fee";
+import { mockBatchAmounts } from "./quote-batch-amounts";
 import { emitMockChatEvent, MOCK_QUOTE_IDS } from "./wf02";
 
 import type { MockAddress } from "./customer-addresses";
 import type { MockResult } from "./orders";
-import type { MockShippingFeeDetail } from "./quote-shipping-fee";
 
 /**
  * In-memory quotes of the demo customer that mirror the BE contract, for USE_MOCK=true and tests.
@@ -27,10 +22,17 @@ import type { MockShippingFeeDetail } from "./quote-shipping-fee";
  *    QUOTE_ACCEPTANCE_CARTONS_FIXED (VC-16); each line's tier comes from its SKU's cartons over every
  *    line, and below the MOQ is refused QUOTE_BELOW_MOQ `details { lineNo, sku, cartons, moq }`;
  *  - VAT per line = net × rate % rounded half up (BE Vat), rate a percentage;
- *  - the delivery address (VC-7/VC-8) is the snapshot Sales took from the customer's address book; the
- *    customer's copy carries nothing of the shipping budget (HOP-DONG-API §1.6, §3.3 Q2).
+ *  - the delivery address (VC-7/VC-8) is the snapshot Sales took from the customer's address book;
+ *  - no shipping fee (owner 18/12: the price is delivered); `batchAmounts` per delivery batch from the lines'
+ *    `batchCartons` (HOP-DONG-API 18/12 §6.7), empty on a quote whose lines do not say them.
  * NON_NULL serialisation: absent optional fields are omitted, never sent as null.
  */
+
+/** The demo carton surcharge ("Phụ phí"): per carton, and the reason the customer reads. */
+export const MOCK_CARTON_SURCHARGE = {
+  perCarton: 3_000,
+  reason: "Đóng thùng riêng theo yêu cầu",
+} as const;
 
 export interface MockQuoteTier {
   minQuantity: number;
@@ -61,6 +63,8 @@ export interface MockQuoteLine {
   /** Pricing plan 2026-12-03 §4: the line's surcharge per carton and its reason. */
   cartonSurchargePerCarton?: number;
   cartonSurchargeReason?: string;
+  /** HOP-DONG-API 18/12 §6.7: the line's cartons per delivery batch (a quote drawn from a pricing request). */
+  batchCartons?: number[];
 }
 
 export interface MockQuoteFee {
@@ -144,8 +148,8 @@ export interface MockQuote {
   deliveryAddress?: MockQuoteDeliveryAddress;
   lines: MockQuoteLine[];
   fees: MockQuoteFee[];
-  /** QuoteResponse.shippingFeeDetail: kept when the offer was sent; absent when none was priced. */
-  shippingFeeDetail?: MockShippingFeeDetail;
+  /** The pricing request's delivery date per batch, if any (batchAmounts[].deliveryDate). */
+  deliveryDates?: string[];
   sentAt?: string;
   respondedAt?: string;
   customerFeedback?: string;
@@ -293,8 +297,27 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
             cartonSurchargeReason: line.cartonSurchargeReason,
           }
         : {}),
+      ...(line.batchCartons ? { batchCartons: line.batchCartons } : {}),
     };
   });
+  const plateFees = quote.fees.filter((fee) => fee.kind === "PLATE_FEE");
+  const batchAmounts = mockBatchAmounts(
+    quote.lines.map((line) => ({
+      lineNo: line.lineNo,
+      sku: line.sku,
+      unitsPerCarton: line.unitsPerCarton,
+      ...(line.batchCartons ? { batchCartons: line.batchCartons } : {}),
+      unitPrice: mockPriceFor(line, proposedBySku.get(line.sku) ?? line.cartons),
+      ...(line.cartonSurchargePerCarton !== undefined
+        ? { cartonSurchargePerCarton: line.cartonSurchargePerCarton }
+        : {}),
+      taxRate: line.taxRate,
+    })),
+    plateFees.reduce((sum, fee) => sum + (fee.amount ?? 0), 0),
+    plateFees[0]?.taxRate ?? 8,
+    quote.deliveryDates,
+    mockVat,
+  );
   const fees = quote.fees.map((fee) => ({
     id: fee.id,
     kind: fee.kind,
@@ -369,7 +392,8 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
       ),
     createdAt: quote.createdAt,
     version: quote.version,
-    ...(quote.shippingFeeDetail ? { shippingFeeDetail: quote.shippingFeeDetail } : {}),
+    batchAmounts,
+    batchesFixed: quote.lines.every((line) => line.batchCartons !== undefined),
   };
 }
 
@@ -868,6 +892,7 @@ export function mockQuoteSeed(
       ...sent(-1, 14),
       terms: "Giá đã gồm in 2 màu theo thiết kế đã duyệt. Giao tại kho của khách trong TP.HCM.",
       requestedDeliveryDate: day(21),
+      deliveryDates: [day(21), day(35)],
       ...(hcmc ? { deliveryAddress: mockDeliveryAddressSnapshot(hcmc) } : {}),
       lines: [
         {
@@ -878,7 +903,9 @@ export function mockQuoteSeed(
           productName: "Ly giấy 16oz",
           cartons: 60,
           unitsPerCarton: 1000,
-          tiers: CUP_TIERS,
+          // Drawn from a pricing request (18/12): one price per line, cartons per delivery batch.
+          tiers: [{ minQuantity: 20, unitPrice: 1150 }],
+          batchCartons: [30, 30],
           ...VAT,
         },
         {
@@ -889,10 +916,8 @@ export function mockQuoteSeed(
           productName: "Nắp ly 90mm",
           cartons: 30,
           unitsPerCarton: 2000,
-          tiers: [
-            { minQuantity: 10, unitPrice: 180 },
-            { minQuantity: 50, unitPrice: 160 },
-          ],
+          tiers: [{ minQuantity: 10, unitPrice: 180 }],
+          batchCartons: [15, 15],
           ...VAT,
         },
       ],
@@ -930,9 +955,8 @@ export function mockQuoteSeed(
           cartonSurchargeReason: MOCK_CARTON_SURCHARGE.reason,
         },
       ],
-      // Pricing plan 2026-12-03 §2, §4: the shipping fee by road in two deliveries, and the line's surcharge.
+      // Pricing plan 2026-12-03 §4: the line's surcharge ("Phụ phí").
       fees: [
-        { id: feeId(3), kind: "SHIPPING_FEE", amount: MOCK_ROAD_SHIPPING_FEE, ...VAT },
         {
           id: feeId(4),
           kind: "CARTON_SURCHARGE",
@@ -944,7 +968,6 @@ export function mockQuoteSeed(
           cartons: 50,
         },
       ],
-      shippingFeeDetail: mockRoadShippingDetail(1, at(-6)),
       history: [
         { revision: 1, toStatus: "DRAFT", changedAt: at(-7) },
         { revision: 1, fromStatus: "DRAFT", toStatus: "SENT", changedAt: at(-6) },

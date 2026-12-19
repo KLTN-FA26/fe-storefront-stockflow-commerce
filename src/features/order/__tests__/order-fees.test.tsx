@@ -50,7 +50,7 @@ describe("the order's fee lines (CustomerOrderDetailResponse.fees, pricing plan 
     render(<OrderLinesCard order={order} />);
     const fees = within(screen.getByRole("heading", { name: "Phí" }).parentElement!);
     expect(fees.getByText("Phí vận chuyển")).toBeInTheDocument();
-    expect(fees.getByText("Phụ phí theo thùng")).toBeInTheDocument();
+    expect(fees.getByText("Phụ phí", { selector: "p" })).toBeInTheDocument();
     expect(
       fees.getByText(/3\.000\s₫\/thùng × 60 thùng · Đóng thùng riêng theo yêu cầu/),
     ).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe("the order's fee lines (CustomerOrderDetailResponse.fees, pricing plan 
   it("shows a surcharge the BE sends without its detail by name and amount only", () => {
     render(<OrderLinesCard order={parse([surcharge])} />);
     const fees = within(screen.getByRole("heading", { name: "Phí" }).parentElement!);
-    expect(fees.getByText("Phụ phí theo thùng")).toBeInTheDocument();
+    expect(fees.getByText("Phụ phí", { selector: "p" })).toBeInTheDocument();
     expect(fees.queryByText(/\/thùng/)).not.toBeInTheDocument();
   });
 

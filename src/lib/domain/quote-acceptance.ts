@@ -3,7 +3,7 @@
 
 /**
  * VC-16 (owner 2026-12-01): Sales alone decide the quantities. The customer accepts exactly the cartons
- * proposed, since the vehicles were estimated for them; another quantity is a change request and a new
+ * proposed, since the cost was entered for them; another quantity is a change request and a new
  * revision.
  */
 export const QUOTE_FIXED_QUANTITIES_NOTE =
@@ -18,7 +18,7 @@ export interface ChangeRequestHint {
 
 /**
  * VC-16 and VC-8: another quantity, or another delivery address when the quote has one, is a change
- * request; Sales update the quote and price the shipping again.
+ * request; Sales update the quote.
  */
 export function quoteChangeRequestHint(withAddress: boolean): ChangeRequestHint {
   return {
@@ -26,7 +26,7 @@ export function quoteChangeRequestHint(withAddress: boolean): ChangeRequestHint 
       ? "Muốn đổi số lượng hoặc địa chỉ giao, hãy bấm "
       : "Muốn đổi số lượng, hãy bấm ",
     action: "Yêu cầu sửa",
-    after: " để Sale cập nhật báo giá và tính lại phí vận chuyển.",
+    after: " để Sale cập nhật báo giá.",
   };
 }
 

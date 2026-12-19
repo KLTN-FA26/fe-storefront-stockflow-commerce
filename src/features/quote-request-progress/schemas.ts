@@ -25,15 +25,21 @@ export const QUOTE_REQUEST_PROGRESS_STATES = ["DONE", "CURRENT", "TODO", "SKIPPE
  */
 export const HOLDER_CUSTOMER = "CUSTOMER";
 
-/** The customer's holders: Sales, the coordinator, or the customer. */
+/**
+ * The customer's holders: Sales, the coordinator, or the customer. The costing holder (HOP-DONG-API 18/12 §7)
+ * is staff-only and never sent to the customer; anything else parses as UNKNOWN, and no label names a role.
+ */
 export const QUOTE_REQUEST_PROGRESS_HOLDERS = [
   "SALES",
   "PRODUCTION_COORDINATOR",
   HOLDER_CUSTOMER,
 ] as const;
 
-/** On PREPARING_QUOTE while CURRENT: PRICING ("Đang tính giá") or DRAFTING ("Đang soạn báo giá"). */
-export const QUOTE_REQUEST_PROGRESS_PHASES = ["PRICING", "DRAFTING"] as const;
+/**
+ * On PREPARING_QUOTE while CURRENT (HOP-DONG-API 18/12 §7): CONFIRMING (Sales confirm the request), PRICING
+ * (routing and costing), then DRAFTING (Sales write the quote).
+ */
+export const QUOTE_REQUEST_PROGRESS_PHASES = ["CONFIRMING", "PRICING", "DRAFTING"] as const;
 
 export const QUOTE_REQUEST_PROGRESS_OUTCOMES = ["ACCEPTED", "CHANGES_REQUESTED"] as const;
 

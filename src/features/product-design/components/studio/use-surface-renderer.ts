@@ -2,11 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 
-import {
-  type EditorController,
-  type PrintAreaCode,
-  type SurfaceSet,
-} from "../../engine";
+import { type EditorController, type PrintAreaCode, type SurfaceSet } from "../../engine";
 import { INTERACTIVE_WARP_BUDGET_PX, schedulePaints, type PaintMode } from "./paint-schedule";
 import { subscribeSurfaceChanges, useStudio } from "./studio-context";
 import { paintSurface } from "./studio-paint";

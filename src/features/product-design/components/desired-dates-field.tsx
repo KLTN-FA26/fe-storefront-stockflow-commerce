@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 
 import {
   DESIRED_DATES_LABELS as D,
+  MAX_DESIRED_BATCH_COUNT,
   MAX_DESIRED_DELIVERY_DATES,
   MIN_DESIRED_DELIVERY_DATES,
 } from "@/constants/desired-delivery-dates";
@@ -11,6 +12,7 @@ import {
 import { DatePicker } from "@/components/shared/DatePicker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
@@ -32,7 +34,8 @@ export type DatesErrors =
 /**
  * "Tôi muốn giao nhiều đợt" (kế hoạch 2 §C): off, the form's one date (`children`); on, a list of
  * 2 to 20 dates, kept ascending as they are picked, the first being batch 1's. Each row shows its
- * own error. Only a hint to Sales: the official schedule is the contract's.
+ * own error. Off, "Số đợt giao mong muốn" too (HOP-DONG-API 18/12 §10, optional); on, the count is the
+ * dates'. Only a hint to Sales: the official schedule is the contract's.
  */
 export function DesiredDatesField({
   idPrefix,
@@ -42,6 +45,9 @@ export function DesiredDatesField({
   onDatesChange,
   seed,
   errors,
+  batchCount,
+  onBatchCountChange,
+  batchCountError,
   disabled = false,
   children,
 }: {
@@ -53,6 +59,10 @@ export function DesiredDatesField({
   /** The one date picked so far: batch 1 of the list when the switch is turned on. */
   seed: string;
   errors: DatesErrors;
+  /** "Số đợt giao mong muốn" as typed; blank for none. */
+  batchCount: string;
+  onBatchCountChange: (value: string) => void;
+  batchCountError?: string | undefined;
   disabled?: boolean;
   children: ReactNode;
 }) {
@@ -137,8 +147,56 @@ export function DesiredDatesField({
           </Button>
         </fieldset>
       ) : (
-        children
+        <>
+          {children}
+          <BatchCountInput
+            id={`${idPrefix}-batch-count`}
+            value={batchCount}
+            onChange={onBatchCountChange}
+            error={batchCountError}
+            disabled={disabled}
+          />
+        </>
       )}
+    </div>
+  );
+}
+
+function BatchCountInput({
+  id,
+  value,
+  onChange,
+  error,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  error: string | undefined;
+  disabled: boolean;
+}) {
+  return (
+    <div className="grid gap-1">
+      <Label htmlFor={id}>{D.batchCount}</Label>
+      <Input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={MAX_DESIRED_BATCH_COUNT}
+        step={1}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        className="max-w-40"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error ? (
+        <p id={`${id}-error`} role="alert" className={FIELD_ERROR}>
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

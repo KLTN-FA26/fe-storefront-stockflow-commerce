@@ -128,6 +128,7 @@ describe("the form's dates", () => {
       desiredDeliveryDate: "2026-12-01",
       multipleDates: true,
       deliveryDates: ["2026-12-01", "2026-12-09"],
+      desiredBatchCount: "",
     });
     expect(desiredDatesFormOf("2026-12-01", undefined)).toMatchObject({ multipleDates: false });
     expect(formValuesOf([], null)).toMatchObject({ desiredDeliveryDate: "", multipleDates: false });
@@ -227,5 +228,45 @@ describe("what an add with no date keeps (BE PR #622 addLines / askMerge)", () =
     expect(keptDatesOf(several, { pendingMergeAsk: null }, [waiting])).toBeNull();
     // Not read yet: no date is claimed.
     expect(keptDatesOf(several, { pendingMergeAsk: waiting.id }, undefined)).toBeUndefined();
+  });
+});
+
+describe("the desired batch count (HOP-DONG-API 18/12 §10)", () => {
+  it("sends the count typed with one date, and none when blank", () => {
+    expect(projectQuoteFormSchema.parse({ ...project({}), desiredBatchCount: " 3 " })).toEqual({
+      lines: [{ designId: D1, cartons: 10 }],
+      desiredDeliveryDate: "2026-11-25",
+      desiredBatchCount: 3,
+    });
+    expect(
+      projectQuoteFormSchema.parse({ ...project({}), desiredBatchCount: "" }),
+    ).not.toHaveProperty("desiredBatchCount");
+  });
+
+  it("refuses a count outside 1..20 under its field", () => {
+    for (const typed of ["0", "21", "2.5", "abc"]) {
+      expect(
+        issues(projectQuoteFormSchema.safeParse({ ...project({}), desiredBatchCount: typed })),
+      ).toEqual([["desiredBatchCount", D.batchCountRange]]);
+    }
+  });
+
+  it("leaves the count out with several dates: the BE takes their count", () => {
+    const sent = projectQuoteFormSchema.parse({
+      ...project({ multipleDates: true, deliveryDates: ["2026-12-01", "2026-12-20"] }),
+      desiredBatchCount: "5",
+    });
+    expect(sent).not.toHaveProperty("desiredBatchCount");
+  });
+
+  it("opens an edit on the request's count, blank when it asked several dates", () => {
+    expect(desiredDatesFormOf("2026-12-01", null, 4).desiredBatchCount).toBe("4");
+    expect(desiredDatesFormOf(null, ["2026-12-01", "2026-12-20"], 2).desiredBatchCount).toBe("");
+    expect(projectQuoteRequestDtoSchema.shape.desiredBatchCount.parse(undefined)).toBeUndefined();
+  });
+
+  it("puts a refused count under its field, or under the list when it is on", () => {
+    expect(dateRefusalsOf({ desiredBatchCount: "x" }, false)).toEqual([["desiredBatchCount", "x"]]);
+    expect(dateRefusalsOf({ desiredBatchCount: "x" }, true)).toEqual([["deliveryDates", "x"]]);
   });
 });

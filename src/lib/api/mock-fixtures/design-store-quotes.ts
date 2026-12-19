@@ -3,7 +3,7 @@ import { vnDateOf } from "@/features/product-design/quote-request-rules";
 import { quoteShippingAddresses } from "./customer-addresses";
 import { invalidQuoteAddress, readQuoteAddress, resolveMockAsked } from "./design-quote-options";
 import { asRecord, fail, ok, projectNotFound, stableGuid } from "./design-rows";
-import { readDesiredDates, sameDates } from "./design-quote-dates";
+import { readBatchCount, readDesiredDates, sameDates } from "./design-quote-dates";
 import { createMockDeals, planMockMerge, readMergeDestination } from "./design-store-merge";
 import { emitMockChatEvent } from "./wf02";
 
@@ -116,6 +116,7 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
       : null,
     desiredDeliveryDate: row.desiredDeliveryDate,
     ...(row.desiredDeliveryDates?.length ? { desiredDeliveryDates: row.desiredDeliveryDates } : {}),
+    ...(row.desiredBatchCount != null ? { desiredBatchCount: row.desiredBatchCount } : {}),
     requestedBy: MOCK_CUSTOMER.userId,
     requestedAt: row.requestedAt,
     status: row.status,
@@ -242,7 +243,10 @@ function readAskedDate(
   const list = readDesiredDates(raw.desiredDeliveryDates, today, isLocalDate);
   if (list === "malformed") return { refused: malformed() };
   if ("errors" in list) return { refused: invalidFields(list.errors) };
-  if (list.dates.length > 0) return { date: list.dates[0] ?? null, dates: list.dates };
+  const count = readBatchCount(raw.desiredBatchCount, list.dates);
+  if ("error" in count) return { refused: invalidFields([count.error]) };
+  const batchCount = count.count;
+  if (list.dates.length > 0) return { date: list.dates[0] ?? null, dates: list.dates, batchCount };
   const date = readDate(raw.desiredDeliveryDate);
   if (date === "malformed") return { refused: malformed() };
   if (date !== null && date < today) {
@@ -253,7 +257,7 @@ function readAskedDate(
       ),
     };
   }
-  return { date, dates: [] };
+  return { date, dates: [], batchCount };
 }
 
 /** A design that can be a line (BR-25): waiting for review, returned, or approved. */
@@ -360,6 +364,7 @@ export function createQuoteOps(ctx: StoreContext) {
       deliveryAddressId,
       desiredDeliveryDate: when.date,
       desiredDeliveryDates: when.dates,
+      desiredBatchCount: when.batchCount,
       status: "OPEN",
       version: 0,
       requestedAt: ctx.stamp(),
@@ -433,6 +438,7 @@ export function createQuoteOps(ctx: StoreContext) {
         if (plan.waiting && when.date !== null) {
           request.desiredDeliveryDate = when.date;
           request.desiredDeliveryDates = when.dates;
+          request.desiredBatchCount = when.batchCount;
         }
         request.version += plan.waiting ? 1 : 0;
         return asked(project, request, plan.designs, read.lines, !plan.waiting);
@@ -456,20 +462,25 @@ export function createQuoteOps(ctx: StoreContext) {
         ];
         // A date left out (neither field) keeps the request's dates.
         const kept =
-          raw.desiredDeliveryDate === undefined && raw.desiredDeliveryDates === undefined;
+          raw.desiredDeliveryDate === undefined &&
+          raw.desiredDeliveryDates === undefined &&
+          raw.desiredBatchCount === undefined;
         const date = kept ? open.desiredDeliveryDate : when.date;
         const dates = kept ? (open.desiredDeliveryDates ?? []) : when.dates;
+        const batchCount = kept ? (open.desiredBatchCount ?? null) : when.batchCount;
         // Asked again exactly: the request as it is, written by nobody and told to nobody.
         if (
           sameLines(open.lines, merged) &&
           date === open.desiredDeliveryDate &&
-          sameDates(open.desiredDeliveryDates, dates)
+          sameDates(open.desiredDeliveryDates, dates) &&
+          batchCount === (open.desiredBatchCount ?? null)
         ) {
           return ok(projectView(ctx, open, project), 200);
         }
         open.lines = merged;
         open.desiredDeliveryDate = date;
         open.desiredDeliveryDates = dates;
+        open.desiredBatchCount = batchCount;
         open.version += 1;
         return asked(project, open, checked.designs, read.lines, false);
       }
@@ -547,13 +558,15 @@ export function createQuoteOps(ctx: StoreContext) {
         if (
           sameLines(open.lines, read.lines) &&
           open.desiredDeliveryDate === when.date &&
-          sameDates(open.desiredDeliveryDates, when.dates)
+          sameDates(open.desiredDeliveryDates, when.dates) &&
+          (open.desiredBatchCount ?? null) === when.batchCount
         ) {
           return ok(projectView(ctx, open, project), 200);
         }
         open.lines = read.lines;
         open.desiredDeliveryDate = when.date;
         open.desiredDeliveryDates = when.dates;
+        open.desiredBatchCount = when.batchCount;
         open.version += 1;
         if (read.lines.length === 0) {
           open.status = "CLOSED";

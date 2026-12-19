@@ -3,6 +3,7 @@
 import { RotateCw } from "lucide-react";
 import { useState } from "react";
 
+import { DESIRED_DATES_LABELS } from "@/constants/desired-delivery-dates";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 import { Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,13 @@ function ProjectQuoteFacts({
             <span className="text-ink-primary font-medium">
               {desiredDateLabel(request.desiredDeliveryDate, request.desiredDeliveryDates)}
             </span>
+          </span>
+        ) : null}
+        {!request.merge &&
+        request.desiredBatchCount != null &&
+        (request.desiredDeliveryDates?.length ?? 0) < 2 ? (
+          <span className="text-ink-primary font-medium tabular-nums">
+            {DESIRED_DATES_LABELS.batchCountOnly(request.desiredBatchCount)}
           </span>
         ) : null}
       </div>

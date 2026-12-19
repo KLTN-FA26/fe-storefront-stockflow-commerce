@@ -42,17 +42,21 @@ export function isPayable(installment: Pick<Installment, "status" | "outstanding
 /**
  * Names the BE gives the fee items it opens (English, payment `OrderSettlement`) as the customer reads them. Audit r3 LM-3:
  * when the rest of an order is closed, what the installments before delivery of the batches closed whole still owe above
- * the goods closed - their share of the plate and shipping fees - moves onto the closure's fee item; that is not a
+ * the goods closed - their share of the order's fee lines - moves onto the closure's fee item; that is not a
  * cancellation fee. An unknown name is shown as sent.
+ *
+ * The BE gives that item one fixed name whatever fee lines the order has, and the installment says nothing of them: an
+ * order signed before 18/12/2026 still carries a SHIPPING_FEE line (its share is in the item), a newer one has only plate
+ * fees (owner decision 18/12: no shipping fee line). So the name says "phí" without listing kinds - true for both.
  */
 const FEE_ITEM_NAMES: Readonly<Record<string, string>> = {
   "Cancellation fee": "Phí huỷ đơn",
   // QUYET-DINH C3: the surcharge for moving the delivery address after signing (amount with VAT).
   "Address change fee": "Phụ phí đổi địa điểm giao",
   "Fee for the rest closed": "Phí đóng phần còn lại",
-  "Fee lines of the batches closed": "Phí khuôn, phí vận chuyển của các đợt giao đã đóng",
+  "Fee lines of the batches closed": "Phí của các đợt giao đã đóng",
   "Fee for the rest closed, with the fee lines of the batches closed":
-    "Phí đóng phần còn lại, kèm phí khuôn, phí vận chuyển của các đợt giao đã đóng",
+    "Phí đóng phần còn lại, kèm phí của các đợt giao đã đóng",
 };
 const CANCELLATION_FEE_NAME = "Cancellation fee";
 

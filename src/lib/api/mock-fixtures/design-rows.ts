@@ -270,6 +270,8 @@ export type ProjectQuoteRequestRow = {
   desiredDeliveryDate: string | null;
   /** Kế hoạch 2 §C: several dates suggested, ascending (the first is the date above). */
   desiredDeliveryDates?: string[];
+  /** HOP-DONG-API 18/12 §10: how many deliveries the customer wants; null/absent when not said. */
+  desiredBatchCount?: number | null;
   status: QuoteRequestStatus;
   /** Moves with every change of the request or of its lines; a new request starts at 0. */
   version: number;

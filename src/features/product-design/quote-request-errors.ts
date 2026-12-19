@@ -104,6 +104,8 @@ export type QuoteFieldErrors = {
   /** Kế hoạch 2 §C: the list of dates (`desiredDeliveryDates`), and each date by its index. */
   deliveryDatesList?: string;
   deliveryDates?: ReadonlyMap<number, string>;
+  /** HOP-DONG-API 18/12 §10: `desiredBatchCount`. */
+  desiredBatchCount?: string;
   deliveryAddressId?: string;
   whenAlreadyAsked?: string | undefined;
 };
@@ -123,9 +125,11 @@ export function quoteFieldErrorsOf(error: unknown): QuoteFieldErrors | null {
     ...(fields.desiredDeliveryDate ? { desiredDeliveryDate: fields.desiredDeliveryDate } : {}),
     ...(fields.deliveryDatesList ? { deliveryDatesList: fields.deliveryDatesList } : {}),
     ...(fields.deliveryDates.size ? { deliveryDates: fields.deliveryDates } : {}),
+    ...(fields.desiredBatchCount ? { desiredBatchCount: fields.desiredBatchCount } : {}),
   };
   return found.cartons ||
     found.desiredDeliveryDate ||
+    found.desiredBatchCount ||
     found.deliveryDatesList ||
     found.deliveryDates ||
     found.deliveryAddressId ||
@@ -140,6 +144,7 @@ export type ProjectQuoteFieldErrors = {
   /** `desiredDeliveryDates` itself (too many, a duplicate) and each of its dates by index. */
   deliveryDatesList?: string;
   deliveryDates: ReadonlyMap<number, string>;
+  desiredBatchCount?: string;
   /** By index in the request's `lines`. */
   cartons: ReadonlyMap<number, string>;
   deliveryAddressId?: string;
@@ -152,6 +157,7 @@ export function projectQuoteFieldErrorsOf(error: unknown): ProjectQuoteFieldErro
   if (!(error instanceof ApiError)) return null;
   let desiredDeliveryDate: string | undefined;
   let deliveryDatesList: string | undefined;
+  let desiredBatchCount: string | undefined;
   const deliveryDates = new Map<number, string>();
   const cartons = new Map<number, string>();
   const whenAlreadyAsked = new Map<number, string>();
@@ -160,6 +166,7 @@ export function projectQuoteFieldErrorsOf(error: unknown): ProjectQuoteFieldErro
     const name = field.replace(/^quoteRequest\./, "");
     if (name === "desiredDeliveryDate") desiredDeliveryDate = message;
     if (name === "desiredDeliveryDates") deliveryDatesList = message;
+    if (name === "desiredBatchCount") desiredBatchCount = message;
     const date = /^desiredDeliveryDates\[(\d+)\]$/.exec(name);
     if (date) deliveryDates.set(Number(date[1]), message);
     if (name === "deliveryAddressId") deliveryAddressId = message;
@@ -171,6 +178,7 @@ export function projectQuoteFieldErrorsOf(error: unknown): ProjectQuoteFieldErro
   if (
     !desiredDeliveryDate &&
     !deliveryDatesList &&
+    !desiredBatchCount &&
     deliveryDates.size === 0 &&
     !deliveryAddressId &&
     cartons.size === 0 &&
@@ -180,6 +188,7 @@ export function projectQuoteFieldErrorsOf(error: unknown): ProjectQuoteFieldErro
   return {
     ...(desiredDeliveryDate ? { desiredDeliveryDate } : {}),
     ...(deliveryDatesList ? { deliveryDatesList } : {}),
+    ...(desiredBatchCount ? { desiredBatchCount } : {}),
     deliveryDates,
     ...(deliveryAddressId ? { deliveryAddressId } : {}),
     cartons,
@@ -188,7 +197,8 @@ export function projectQuoteFieldErrorsOf(error: unknown): ProjectQuoteFieldErro
 }
 
 /** The date fields of a form a refusal names: the one date, the list, or a date of the list. */
-export type DateFieldName = "desiredDeliveryDate" | "deliveryDates" | `deliveryDates.${number}`;
+export type DateFieldName =
+  "desiredDeliveryDate" | "deliveryDates" | `deliveryDates.${number}` | "desiredBatchCount";
 
 /**
  * Where a refusal's date errors go (kế hoạch 2 §C). With the list on, the BE's `desiredDeliveryDate`
@@ -196,13 +206,19 @@ export type DateFieldName = "desiredDeliveryDate" | "deliveryDates" | `deliveryD
  * keeps it, so `desiredDeliveryDates[i]` is row i.
  */
 export function dateRefusalsOf(
-  found: Pick<QuoteFieldErrors, "desiredDeliveryDate" | "deliveryDatesList" | "deliveryDates">,
+  found: Pick<
+    QuoteFieldErrors,
+    "desiredDeliveryDate" | "deliveryDatesList" | "deliveryDates" | "desiredBatchCount"
+  >,
   multiple: boolean | undefined,
 ): Array<[DateFieldName, string]> {
   const out: Array<[DateFieldName, string]> = [];
   if (found.desiredDeliveryDate)
     out.push([multiple ? "deliveryDates.0" : "desiredDeliveryDate", found.desiredDeliveryDate]);
   if (found.deliveryDatesList) out.push(["deliveryDates", found.deliveryDatesList]);
+  // With the list on, the count is the dates': a refusal of it reads under the list.
+  if (found.desiredBatchCount)
+    out.push([multiple ? "deliveryDates" : "desiredBatchCount", found.desiredBatchCount]);
   for (const [index, message] of found.deliveryDates ?? []) {
     out.push([`deliveryDates.${index}`, message]);
   }

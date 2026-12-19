@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 
 import type { QuoteFee, QuoteLine } from "../types";
-import { ratePercent } from "./quote-tiers";
+import { ratePercent } from "./quote-rate";
 
 const money = (amount: number | null | undefined) => (amount == null ? "—" : formatMoney(amount));
 

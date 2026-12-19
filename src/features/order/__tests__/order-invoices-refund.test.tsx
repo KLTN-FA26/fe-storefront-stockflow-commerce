@@ -284,7 +284,7 @@ describe("OrderRefundCard (kltn-docs 15 §4.5)", () => {
     expect(await screen.findByText("Còn phải hoàn")).toBeInTheDocument();
   });
 
-  it("audit r2 M-4: nothing paid, goods brought back → no refund rows, but the waived shipping fee shows", async () => {
+  it("18/12: a waived shipping fee an older BE still sends shows nothing (no shipping fee any more)", async () => {
     backend(["payment-refunds:READ"], {
       [`/refunds/me/orders/${orderId}`]: () => ({
         orderId,
@@ -298,13 +298,11 @@ describe("OrderRefundCard (kltn-docs 15 §4.5)", () => {
         settlements: [{ kind: "SHIPMENT_RETURNED", shippingFeeWaived: 810_000 }],
       }),
     });
-    renderWithProviders(<OrderRefundCard order={order()} />);
-    expect(await screen.findByText("Phí vận chuyển được miễn")).toBeInTheDocument();
-    expect(screen.getByText("Phí vận chuyển được miễn").nextElementSibling).toHaveTextContent(
-      /810\.000/,
+    const { container } = renderWithProviders(<OrderRefundCard order={order()} />);
+    await vi.waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(`/refunds/me/orders/${orderId}`, expect.anything()),
     );
-    expect(screen.getByText(/không có khoản tiền nào phải hoàn/)).toBeInTheDocument();
-    expect(screen.queryByText("Còn phải hoàn")).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("audit r2 M-4: a closure fee still owed shows with nothing refundable", async () => {
@@ -328,7 +326,7 @@ describe("OrderRefundCard (kltn-docs 15 §4.5)", () => {
     );
   });
 
-  it("is absent when nothing is refundable, waived or owed (404 or all zero)", async () => {
+  it("is absent when nothing is refundable or owed (404 or all zero)", async () => {
     backend(["payment-refunds:READ"], {
       [`/refunds/me/orders/${orderId}`]: () => ({
         orderId,
@@ -339,7 +337,7 @@ describe("OrderRefundCard (kltn-docs 15 §4.5)", () => {
         remaining: 0,
         feeOwed: 0,
         records: [],
-        settlements: [{ kind: "GOODS_RETURNED", shippingFeeWaived: 0 }],
+        settlements: [{ kind: "GOODS_RETURNED" }],
       }),
     });
     const { container } = renderWithProviders(<OrderRefundCard order={order()} />);

@@ -143,9 +143,7 @@ describe("LM-3: a closure's fee item", () => {
             remaining: 0,
             feeOwed: 2_000_000,
             records: [],
-            settlements: [
-              { kind: "REMAINDER_CLOSED", shippingFeeWaived: 0, carriedToFee: 2_000_000 },
-            ],
+            settlements: [{ kind: "REMAINDER_CLOSED", carriedToFee: 2_000_000 }],
           },
         };
       throw new ApiError(404, "NOT_FOUND", url);
@@ -153,18 +151,23 @@ describe("LM-3: a closure's fee item", () => {
     renderWithProviders(<OrderRefundCard order={order()} />);
     const label = await screen.findByText("Chuyển sang khoản phải trả khi đóng phần còn lại");
     expect(label.nextElementSibling).toHaveTextContent(/2\.000\.000/);
-    expect(
-      screen.getByText(/Phí khuôn, phí vận chuyển của các đợt giao đã đóng/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Phí của các đợt giao đã đóng/)).toBeInTheDocument();
   });
 
   it("names the fee item in Vietnamese and never calls the carried share a cancellation fee", () => {
     const carried = installmentDtoSchema.parse(
       beInstallment({ milestone: "CANCELLATION_FEE", name: "Fee lines of the batches closed" }),
     );
-    expect(installmentTitle(carried)).toMatch(
-      /Phí khuôn, phí vận chuyển của các đợt giao đã đóng$/,
+    // One fixed BE name for old orders (with a SHIPPING_FEE line) and new ones (plate fees only): no kinds listed.
+    expect(installmentTitle(carried)).toBe("Phí của các đợt giao đã đóng");
+    expect(installmentTitle(carried)).not.toMatch(/vận chuyển/);
+    const both = installmentDtoSchema.parse(
+      beInstallment({
+        milestone: "CANCELLATION_FEE",
+        name: "Fee for the rest closed, with the fee lines of the batches closed",
+      }),
     );
+    expect(installmentTitle(both)).toBe("Phí đóng phần còn lại, kèm phí của các đợt giao đã đóng");
     expect(installmentMilestoneLabel(carried)).toBe("Khoản phải trả khi đóng phần còn lại");
     const cancellation = installmentDtoSchema.parse(
       beInstallment({ milestone: "CANCELLATION_FEE", name: "Cancellation fee" }),

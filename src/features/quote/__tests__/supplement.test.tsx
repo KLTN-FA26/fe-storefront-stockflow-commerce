@@ -163,6 +163,8 @@ describe("a supplementary quote's page", () => {
     expect(changes.getByText("40 thùng")).toHaveClass("line-through");
     expect(changes.getByText(S.plateFeeRemoved)).toBeInTheDocument();
     expect(changes.getByText(/55\.000\.000/)).toHaveClass("line-through");
+    // 18/12: no shipping fee on the supplement, so no shipping row.
+    expect(changes.queryByText(S.shippingFee)).not.toBeInTheDocument();
   });
 
   it("says accepting revises the contract and sends it again for signing", async () => {

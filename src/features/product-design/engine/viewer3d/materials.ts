@@ -59,7 +59,11 @@ const PP = {
   clearcoatRoughness: 0.4,
 } as const;
 /** The artwork layer sits on the very surface it covers: pulled toward the camera so it always wins the depth test. */
-const OVERLAY_OFFSET = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } as const;
+const OVERLAY_OFFSET = {
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+} as const;
 
 /** How the stock looks unprinted; the shaded colours are written as HSL, the print itself is data. */
 const STOCK_COLOR = {

@@ -11,6 +11,9 @@ export const MAX_DESIRED_DELIVERY_DATES = 20;
  */
 export const MIN_DESIRED_DELIVERY_DATES = 2;
 
+/** HOP-DONG-API 18/12 §10: the customer may say how many deliveries they want (optional, 1..20). */
+export const MAX_DESIRED_BATCH_COUNT = 20;
+
 export const DESIRED_DATES_LABELS = {
   multiple: "Tôi muốn giao nhiều đợt",
   /** The dates are a hint to Sales only; the binding schedule is the contract's. */
@@ -23,6 +26,11 @@ export const DESIRED_DATES_LABELS = {
   duplicate: "Ngày này trùng với một đợt khác",
   tooFew: `Giao nhiều đợt cần ít nhất ${MIN_DESIRED_DELIVERY_DATES} ngày`,
   tooMany: `Tối đa ${MAX_DESIRED_DELIVERY_DATES} đợt giao`,
+  /** The optional batch count while one date (or none) is asked; with several dates it is their count. */
+  batchCount: "Số đợt giao mong muốn",
+  batchCountRange: `Nhập số đợt từ 1 đến ${MAX_DESIRED_BATCH_COUNT}`,
+  /** Read back: "Giao 3 đợt". */
+  batchCountOnly: (count: number) => `Giao ${count} đợt`,
   /** "Giao 3 đợt: 10/12/2026, 20/12/2026, 05/01/2027". */
   batches: (count: number, dates: string) => `Giao ${count} đợt: ${dates}`,
 } as const;

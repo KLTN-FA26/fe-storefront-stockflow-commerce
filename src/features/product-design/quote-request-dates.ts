@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   DESIRED_DATES_LABELS as D,
+  MAX_DESIRED_BATCH_COUNT,
   MAX_DESIRED_DELIVERY_DATES,
   MIN_DESIRED_DELIVERY_DATES,
 } from "@/constants/desired-delivery-dates";
@@ -25,10 +26,26 @@ export const desiredDatesFormFields = {
   desiredDeliveryDate: z.string(),
   multipleDates: z.boolean().default(false),
   deliveryDates: z.array(z.string()).default([]),
+  desiredBatchCount: z.string().default(""),
 };
+
+/** HOP-DONG-API 18/12 §10: `desiredBatchCount`, 1..20, optional. */
+export const desiredBatchCountSchema = z.number().int().min(1).max(MAX_DESIRED_BATCH_COUNT);
+
+/** "3" → 3; blank → undefined; anything else → null (refused). */
+function batchCountOf(text: string): number | undefined | null {
+  const value = text.trim();
+  if (value === "") return undefined;
+  if (!/^\d+$/.test(value)) return null;
+  const parsed = desiredBatchCountSchema.safeParse(Number(value));
+  return parsed.success ? parsed.data : null;
+}
 
 /** The issues of the date fields, each under its own field (`deliveryDates.<i>` for a row). */
 export function checkDesiredDates(value: DesiredDatesFormValues, ctx: z.RefinementCtx): void {
+  if (!value.multipleDates && batchCountOf(value.desiredBatchCount ?? "") === null) {
+    ctx.addIssue({ code: "custom", path: ["desiredBatchCount"], message: D.batchCountRange });
+  }
   if (!value.multipleDates) {
     const date = value.desiredDeliveryDate.trim();
     if (date && !desiredDeliveryDateSchema.safeParse(date).success) {
@@ -55,10 +72,14 @@ export function checkDesiredDates(value: DesiredDatesFormValues, ctx: z.Refineme
   });
 }
 
-/** What a request sends for the dates checked above: nothing, one date, or the sorted list. */
+/**
+ * What a request sends for the dates checked above: nothing, one date, or the sorted list; with one date or
+ * none, the batch count typed. With several dates the count is left out: the BE takes their count.
+ */
 export function desiredDatesOf(value: DesiredDatesFormValues): {
   desiredDeliveryDate?: string;
   desiredDeliveryDates?: string[];
+  desiredBatchCount?: number;
 } {
   if (value.multipleDates) {
     const dates = sortedDates(value.deliveryDates.map((date) => date.trim()));
@@ -66,5 +87,9 @@ export function desiredDatesOf(value: DesiredDatesFormValues): {
     return first ? { desiredDeliveryDate: first, desiredDeliveryDates: dates } : {};
   }
   const date = value.desiredDeliveryDate.trim();
-  return date ? { desiredDeliveryDate: date } : {};
+  const count = batchCountOf(value.desiredBatchCount ?? "");
+  return {
+    ...(date ? { desiredDeliveryDate: date } : {}),
+    ...(count != null ? { desiredBatchCount: count } : {}),
+  };
 }

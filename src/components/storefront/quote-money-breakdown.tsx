@@ -21,7 +21,7 @@ interface QuoteMoneyBreakdownProps {
 
 /**
  * What the customer pays, transparently (14 BR-09, VC-1; Module 14 "totals must be transparent"): goods,
- * each fee line by name (the shipping fee among them), VAT, and the total with it — the BE's figures, not
+ * each fee line by name, VAT, and the total with it — the BE's figures, not
  * a preview. A figure the BE has not given yet shows "—".
  */
 export function QuoteMoneyBreakdown({
