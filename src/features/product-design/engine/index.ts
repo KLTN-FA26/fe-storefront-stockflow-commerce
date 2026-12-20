@@ -76,7 +76,9 @@ export {
   MOST_COLOURS,
   normalizeInks,
   usedColours,
+  inksOfElement,
   type ColourCount,
+  releaseInks,
   type ColourRules,
 } from "./document/inks";
 export {

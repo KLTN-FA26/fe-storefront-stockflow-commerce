@@ -7,6 +7,7 @@ import type { DesignMockStore } from "@/lib/api/mock-fixtures/design-store";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { DesignStudio } from "../components/studio/design-studio";
+import { removeSelection } from "../components/studio/element-actions";
 import type { StudioServices } from "../components/studio/studio-context";
 import { emptyDocument, type ImageElement } from "../engine";
 import { cup12oz, pngBytes } from "../engine/__tests__/fixtures";
@@ -167,5 +168,78 @@ describe("studio prefill of an image's inks", () => {
     await user.click(screen.getByRole("button", { name: "Cách in ảnh" }));
     expect(await screen.findByText("Hệ thống nhận ra: ảnh chụp / chuyển màu")).toBeInTheDocument();
     expect(screen.getByText(/Cách in này không in ảnh chuyển màu/)).toBeInTheDocument();
+  });
+});
+
+describe("the inks of a removed image, and an image back by redo", () => {
+  it("removing the prefilled logo drops its inks; undo brings logo, ticks and inks back", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend();
+    registerMockRoute("GET", ANALYSIS, () => answer(reading("FLAT", ["#C2ABBD", "#6B4272"])));
+    const services = await openStudio(await cupDraft(store));
+    await uploadLogo(user);
+    await waitFor(() => expect(inkList(services)).toEqual(["#C2ABBD", "#6B4272"]));
+
+    // What Delete on the stage does: remove the selection (the logo is selected once placed).
+    act(() => {
+      removeSelection(services.current!);
+    });
+    expect(imageOf(services)).toBeUndefined();
+    expect(inkList(services)).toEqual([]);
+
+    act(() => services.current!.editor.undo());
+    expect(imageOf(services)).toMatchObject({ tone: "flat", inks: ["#C2ABBD", "#6B4272"] });
+    expect(inkList(services)).toEqual(["#C2ABBD", "#6B4272"]);
+  });
+
+  it("undoing the prefill leaves it undone (not filled again); redo brings it back", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend();
+    registerMockRoute("GET", ANALYSIS, () => answer(reading("FLAT", ["#C2ABBD", "#6B4272"])));
+    const services = await openStudio(await cupDraft(store));
+    await uploadLogo(user);
+    await waitFor(() => expect(imageOf(services)?.tone).toBe("flat"));
+
+    act(() => services.current!.editor.undo());
+    // Give a re-fill every chance to run (it would be queued as a microtask after the store changed).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(imageOf(services)).toBeDefined();
+    expect(imageOf(services)?.tone).toBeUndefined();
+    expect(services.current!.editor.store.getState().canRedo).toBe(true);
+
+    act(() => services.current!.editor.redo());
+    expect(imageOf(services)).toMatchObject({ tone: "flat", inks: ["#C2ABBD", "#6B4272"] });
+  });
+
+  it("an image undone before its reading came back and redone after is still prefilled", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend();
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    registerMockRoute("GET", ANALYSIS, async () => {
+      await held;
+      return answer(reading("FLAT", ["#C2ABBD", "#6B4272"]));
+    });
+    const services = await openStudio(await cupDraft(store));
+    await uploadLogo(user);
+
+    act(() => services.current!.editor.undo());
+    expect(imageOf(services)).toBeUndefined();
+    // The reading comes back (the mock answers after ~220 ms) while the image is undone: nothing to fill in yet.
+    await act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    });
+    expect(imageOf(services)).toBeUndefined();
+    act(() => services.current!.editor.redo());
+
+    await waitFor(
+      () => expect(imageOf(services)).toMatchObject({ tone: "flat", inks: ["#C2ABBD", "#6B4272"] }),
+      { timeout: 4000 },
+    );
   });
 });

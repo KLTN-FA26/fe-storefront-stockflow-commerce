@@ -85,6 +85,44 @@ export function normalizeInks(doc: DesignDocument): DesignDocument {
   return { ...doc, schemaVersion: 2, print: { ...print, inks }, surfaces };
 }
 
+/** The inks `el` sets or names, hidden or not: its colours, or an image's declared inks. */
+export function inksOfElement(el: DesignElement): Hex[] {
+  return el.type === "image" ? [...(el.inks ?? [])] : elementColours({ ...el, hidden: false });
+}
+
+/** Every ink a element or a background still sets or names, hidden elements included (they may be shown again). */
+function inksStillUsed(doc: DesignDocument): Set<string> {
+  const used = new Set<string>();
+  for (const surface of Object.values(doc.surfaces)) {
+    if (!surface) continue;
+    for (const hex of backgroundColours(surface)) used.add(hex.toUpperCase());
+    for (const el of surface.elements)
+      for (const hex of inksOfElement(el)) used.add(hex.toUpperCase());
+  }
+  return used;
+}
+
+/**
+ * The document without the inks of `hexes` that nothing uses any more - what an element that went (removed, or an image
+ * replaced) alone used - so the colour count drops with it. Run in the same command as the removal: an undo brings both
+ * back. An ink the customer named or referenced (a Pantone) stays, as does one `hexes` does not name. The same document
+ * when nothing goes.
+ */
+export function releaseInks(doc: DesignDocument, hexes: readonly string[]): DesignDocument {
+  const { print } = doc;
+  if (!print || hexes.length === 0) return doc;
+  const released = new Set(hexes.map((hex) => hex.toUpperCase()));
+  const used = inksStillUsed(doc);
+  const inks = print.inks.filter(
+    (ink) =>
+      !released.has(ink.hex.toUpperCase()) ||
+      used.has(ink.hex.toUpperCase()) ||
+      Boolean(ink.name) ||
+      Boolean(ink.ref),
+  );
+  return inks.length === print.inks.length ? doc : { ...doc, print: { ...print, inks } };
+}
+
 /** BE `HexColour.nearWhite`: every channel ≥ 235 and within 20 of each other. */
 export function hexReadsWhite(hex: string): boolean {
   const channels = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));

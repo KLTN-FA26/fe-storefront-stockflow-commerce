@@ -2,6 +2,8 @@ import {
   addElement,
   clampPlacement,
   MAX_ELEMENTS_PER_SURFACE,
+  inksOfElement,
+  releaseInks,
   removeElement,
   type CustomizationTemplate,
   type EditorController,
@@ -217,6 +219,8 @@ export function finishTextEdit(
     .getState()
     .document.surfaces[code]?.elements.find((el) => el.id === id);
   if (element?.type !== "text" || element.content.trim() !== "") return;
-  editor.apply((doc) => removeElement(doc, code, id), { gestureId });
+  editor.apply((doc) => releaseInks(removeElement(doc, code, id), inksOfElement(element)), {
+    gestureId,
+  });
   announce(STUDIO_ANNOUNCEMENTS.elementRemoved);
 }

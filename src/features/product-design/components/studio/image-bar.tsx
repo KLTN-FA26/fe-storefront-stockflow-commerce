@@ -3,7 +3,7 @@
 import { FlipHorizontal2, FlipVertical2, Fullscreen, ImageUp } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import type { ImageElement } from "../../engine";
+import { inksOfElement, releaseInks, updateElement, type ImageElement } from "../../engine";
 import { BarDivider, BarIconButton, WrapSwitch } from "./bar-controls";
 import { BarGroup, BarMore } from "./bar-overflow";
 import { DpiBadge } from "./dpi-badge";
@@ -43,7 +43,13 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
   const replace = async (file: File) => {
     const asset = await pick(file);
     if (!asset) return;
-    patch(replacementPatch(element, asset));
+    // The old image's inks go with it, in the same step; the new one is read afresh.
+    editor.apply((doc) =>
+      releaseInks(
+        updateElement(doc, code, element.id, replacementPatch(element, asset)),
+        inksOfElement(element),
+      ),
+    );
     prefillImageInks(code, element.id, asset.assetId);
   };
 
