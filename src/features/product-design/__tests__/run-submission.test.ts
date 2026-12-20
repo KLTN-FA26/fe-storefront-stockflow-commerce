@@ -30,6 +30,9 @@ import { designKeys, printConfigKeys } from "../queries";
 import type { DesignDocumentRecord } from "../types";
 import { cupWithText, designBackend, draftIn, STUDIO_PRODUCTS } from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
+
+/** The design brief as the renderer hands it over: a PDF. */
+const SPEC_PDF = new TextEncoder().encode("%PDF-1.7 brief");
 // The print file needs its colour profiles: jsdom serves no `public/` files.
 vi.mock(
   "../components/studio/print-profiles",
@@ -63,7 +66,7 @@ const fakeRenderer = () => ({
   preview: vi.fn<ExportRenderer["preview"]>(async () => PNG_1x1),
   printSurface: vi.fn<ExportRenderer["printSurface"]>(async () => [{ png: PNG_1x1, heightPx: 1 }]),
   printVector: vi.fn<ExportRenderer["printVector"]>(async () => null),
-  designBrief: vi.fn<ExportRenderer["designBrief"]>(async () => [PNG_1x1]),
+  designBrief: vi.fn<ExportRenderer["designBrief"]>(async () => SPEC_PDF),
   release: vi.fn<ExportRenderer["release"]>(),
 });
 

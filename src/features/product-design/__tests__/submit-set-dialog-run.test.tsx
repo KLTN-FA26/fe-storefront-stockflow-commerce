@@ -22,6 +22,9 @@ import type { Design, DesignEvent } from "../types";
 import type { DesignBackend } from "./design-backend";
 import type { DesignMockStore } from "@/lib/api/mock-fixtures/design-store";
 
+/** The design brief as the renderer hands it over: a PDF. */
+const SPEC_PDF = new TextEncoder().encode("%PDF-1.7 brief");
+
 // The print file needs its colour profiles: jsdom serves no `public/` files.
 vi.mock(
   "../components/studio/print-profiles",
@@ -88,7 +91,7 @@ function renderers() {
       printVector: vi.fn(async () => null),
       printSheetFace: vi.fn(async () => ({ content: "", images: [], alphas: [], layers: [] })),
       printSlug: vi.fn(async () => PNG_1x1),
-      designBrief: vi.fn(async () => [PNG_1x1]),
+      designBrief: vi.fn(async () => SPEC_PDF),
       release: vi.fn(),
     };
     made.push(renderer);

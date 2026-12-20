@@ -71,13 +71,13 @@ export function areaIssues(
   };
 
   if (!overlapsArea(surface, outline)) return [outside];
-  // The studio measures text, the server cannot: a text is never a background, its lines stay on the area.
+  // A text is never a background: its lines stay on the area (the BE measures them with `TextMetrics` too).
   if (el.type !== "text" && coversArea(surface, outline)) return [];
   const points = containmentPoints(el, surface, outline);
   if (frames) {
     if (!frames.printed) return [];
-    // BE `anchorIssues` under a print method: the text's anchor in a frame and off the seam; the studio also checks
-    // how far its lines reach (it has the fonts, V13), so the anchor joins the outline's points.
+    // BE `areaIssues` for a text: its anchor joins the outline's points, in a frame and off the seam (the BE falls
+    // back to the anchor alone for a font or a letter its `TextMetrics` table does not hold).
     const anchor = el.type === "text" ? [surface.toFlat(el.placement.u, el.placement.v)] : [];
     return frameIssues(frames, surface, [...anchor, ...points], at);
   }

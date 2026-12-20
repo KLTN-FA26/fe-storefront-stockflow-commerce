@@ -2,10 +2,8 @@ import { formatDateTime } from "@/lib/format";
 
 import {
   areaFramedSet,
-  BRIEF_PAGE_MM,
   buildDesignBrief,
   buildPrintPdf,
-  buildSheetPdf,
   mmToPx,
   printDpi,
   type Background,
@@ -162,9 +160,8 @@ export async function buildSubmissionBundle(input: {
     checksum,
     ...(input.printChoice ? { printChoice: input.printChoice } : {}),
   });
-  const briefPages = await renderer.designBrief(brief, preview);
+  const spec = await renderer.designBrief(brief, preview, profiles.rgb);
   await breathe();
-  const spec = await buildSheetPdf(briefPages, BRIEF_PAGE_MM.width, BRIEF_PAGE_MM.height);
 
   const bundle: SubmissionBundle = {
     CUSTOMER_PREVIEW: { name: "preview.png", type: "image/png", bytes: preview },

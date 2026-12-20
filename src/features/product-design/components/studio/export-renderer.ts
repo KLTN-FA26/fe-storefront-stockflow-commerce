@@ -60,8 +60,11 @@ export type ExportRenderer = {
     document: DesignDocument,
     pxPerMm: number,
   ): Promise<VectorPage | null>;
-  /** The design brief's pages (the TECHNICAL_SPEC file), A4 landscape, with the 3D `preview` on its overview. */
-  designBrief(brief: DesignBrief, preview: Uint8Array): Promise<Uint8Array[]>;
+  /**
+   * The design brief (the TECHNICAL_SPEC file) as a PDF, A4 landscape, with the 3D `preview` on its overview; `srgb` is
+   * the profile of the print file's colours.
+   */
+  designBrief(brief: DesignBrief, preview: Uint8Array, srgb: Uint8Array): Promise<Uint8Array>;
   /** Lets go of what the print surfaces loaded (the full-resolution images and their layers). */
   release(): void;
 };
@@ -203,7 +206,8 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
       }
     },
 
-    designBrief: (brief, preview) => renderDesignBrief(deps, brief, preview, paperInk()),
+    designBrief: (brief, preview, srgb) =>
+      renderDesignBrief(deps, brief, preview, paperInk(), srgb),
 
     release() {
       full?.clear();

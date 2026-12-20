@@ -214,8 +214,10 @@ export {
   type GlyphCmd,
   type GlyphOutliner,
   type TextOutline,
+  type TextSetter,
   type VectorArt,
 } from "./export/pdf-canvas";
+export { buildBriefPdf, type BriefFonts } from "./export/brief-pdf";
 export type { VectorPage } from "./export/vector-page";
 export { elementLayerName, printLayerNames } from "./export/print-layers";
 export { MAX_BAND_PIXELS, printBands, type BandRows } from "./export/print-bands";
