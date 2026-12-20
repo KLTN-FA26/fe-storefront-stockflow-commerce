@@ -8,6 +8,7 @@ import { COLOR_DISCLAIMER } from "../color-disclaimer";
 import { CanvasStage } from "./canvas-stage";
 import { CARD_BOX } from "./card-box";
 import { ImagePaste } from "./image-paste";
+import { RectSizeNote } from "./rect-size-note";
 import {
   CARD_MINIMISE_SELECTOR,
   CARD_PILL_SELECTOR,
@@ -108,6 +109,7 @@ export function StageArea({
           <PreviewCardHeader kind="2D" {...controls} />
         ) : null}
         <CanvasStage />
+        <RectSizeNote />
         <p className="text-ink-tertiary border-border-default shrink-0 border-t px-3 py-1.5 text-xs">
           {COLOR_DISCLAIMER}
         </p>

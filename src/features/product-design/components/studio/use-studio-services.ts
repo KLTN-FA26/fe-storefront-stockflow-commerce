@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { createSizer, type FontRegistry } from "../../engine";
+import { createSizer, createSurfaces, type FontRegistry } from "../../engine";
 import { DESIGN_STATUS_META } from "../../lifecycle";
 import { templateOf } from "../../selectors";
 import type { Design, DesignAsset, DesignDocumentRecord, PrintConfig } from "../../types";
@@ -16,6 +16,7 @@ import { useTextEditingState } from "./text-editing";
 import { useAssetImages } from "./use-asset-images";
 import { useDesignFontCodes } from "../../queries";
 import { useAutosave } from "./use-autosave";
+import { useArtworkForm } from "./use-artwork-form";
 import { useEditor } from "./use-editor";
 import { useImageInkPrefill } from "./use-image-ink-prefill";
 import { useStatusFollow } from "./use-status-follow";
@@ -49,7 +50,12 @@ export function useStudioServices(props: StudioWorkspaceProps) {
   // A v2 document upgraded by the BE (a print choice made on a v1) has an empty ink list: filled in here (FE-02 §A4).
   const editor = useEditor({ template, document: normalizeInks(props.record.document), readOnly });
   const [kit] = useState(() => createStudioKit(template, editor));
-  const { surfaces, measure, images, layerCache, repaint, livePreview, viewerRef } = kit;
+  const { measure, images, layerCache, repaint, livePreview, viewerRef } = kit;
+  // The cup is laid out as the chosen print method asks (RECT_MEDIAN or the sector): the same u and v either way, so
+  // switching the method redraws the wall without moving an element. Layers rasterised on the old form go with it.
+  const form = useArtworkForm(editor, printConfig.printOptions);
+  const surfaces = useMemo(() => createSurfaces(template, form), [template, form]);
+  useEffect(() => () => layerCache.clear(), [surfaces, layerCache]);
   const sizer = useMemo(() => createSizer(fonts, measure), [fonts, measure]);
   const assets = useMemo(
     () => new Map(props.assets.map((asset) => [asset.assetId, asset])),
@@ -85,6 +91,7 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       props.exportRenderer ??
       createCanvasExportRenderer({
         ...kit,
+        surfaces,
         editor,
         template,
         model3d: printConfig.model3d,
@@ -93,7 +100,18 @@ export function useStudioServices(props: StudioWorkspaceProps) {
         designId: design.id,
         client,
       }),
-    [props.exportRenderer, kit, editor, template, printConfig, sizer, fonts, design.id, client],
+    [
+      props.exportRenderer,
+      kit,
+      surfaces,
+      editor,
+      template,
+      printConfig,
+      sizer,
+      fonts,
+      design.id,
+      client,
+    ],
   );
 
   const services = useMemo<StudioServices>(

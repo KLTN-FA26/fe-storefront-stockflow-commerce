@@ -72,7 +72,9 @@ afterEach(() => {
 
 /** The review files' renderers, one per design loaded; `hold(n)` holds the n-th preview drawn. */
 function renderers() {
-  const made: Array<Record<"preview" | "printSurface" | "release", ReturnType<typeof vi.fn>>> = [];
+  const made: Array<
+    Record<"preview" | "printSurface" | "designBrief" | "release", ReturnType<typeof vi.fn>>
+  > = [];
   let previews = 0;
   const holds = new Map<number, Promise<void>>();
   const factory = (): ExportRenderer => {
@@ -253,6 +255,12 @@ describe("Gửi duyệt", () => {
     expect(project.openRound?.designIds).toEqual([a, b]);
     expect(uploadsOf(a)).toHaveLength(FILES);
     expect(uploadsOf(b)).toHaveLength(FILES);
+    // The design brief names the print choice on its overview, as the customer read it.
+    const briefs = draw.made.flatMap((renderer) =>
+      renderer.designBrief.mock.calls.map((call) => call[0]),
+    );
+    expect(briefs).toHaveLength(2);
+    for (const brief of briefs) expect(brief).toMatchObject({ printChoice: "In lụa · Một mặt" });
     // Drawn and uploaded first: the one request opens the round, and the BE has no refusal to
     // write into the project's history.
     expect(rounds()).toHaveLength(1);

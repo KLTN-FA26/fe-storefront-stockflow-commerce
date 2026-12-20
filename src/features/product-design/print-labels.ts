@@ -4,6 +4,13 @@ import type { PrintOption } from "./print-option-schema";
 
 // Words of the print choice (FE-02 §A1, §2): what the customer reads of a print method and its layout.
 
+/**
+ * Beside a RECT_MEDIAN wall (screen / dry offset on the formed cup): its sizes read along the wall's middle, and the
+ * producer bends the flat art round the cone - larger near the rim, smaller near the base (`medianStretch`).
+ */
+export const STUDIO_RECT_NOTE = (topPct: number, bottomPct: number) =>
+  `Kích thước tính theo đường giữa thân ly. In lên ly, phần gần miệng to hơn khoảng ${topPct}%, gần đáy nhỏ hơn khoảng ${bottomPct}% — xem 3D để kiểm tra.`;
+
 export const PRINT_LAYOUT_LABELS: Readonly<Record<string, string>> = {
   ONE_SIDE: "Một mặt",
   TWO_SIDES: "Hai mặt",
@@ -38,10 +45,11 @@ export function orderTermsText(
 
 /**
  * Where the choice prints, in words beside the coverage figure: "Một ô rộng 60 mm ở mặt trước", "Quanh thân, chừa
- * 13 mm ở mối dán". A bag prints whole faces.
+ * 13 mm ở mối dán". A bag prints whole faces. The gap round the cup is the glue seam of a sheet formed into the cup
+ * (`seamMode` GLUE), or an unprinted gap where the art meets itself on a formed cup (GAP: a plastic cup has no glue).
  */
 export function coverageText(
-  option: Pick<PrintOption, "printLayout" | "frameWidthMm" | "seamGapMm">,
+  option: Pick<PrintOption, "printLayout" | "frameWidthMm" | "seamGapMm" | "seamMode">,
   cup: boolean,
 ): string {
   const width = option.frameWidthMm != null ? formatNumber(option.frameWidthMm) : null;
@@ -55,7 +63,7 @@ export function coverageText(
     case "FULL_WRAP":
       if (!cup) return "Mọi mặt";
       return option.seamGapMm
-        ? `Quanh thân, chừa ${formatNumber(option.seamGapMm)} mm ở mối dán`
+        ? `Quanh thân, chừa ${formatNumber(option.seamGapMm)} mm ở ${option.seamMode === "GAP" ? "khe nối" : "mối dán"}`
         : "Quanh thân";
     default:
       return layoutLabel(option.printLayout);

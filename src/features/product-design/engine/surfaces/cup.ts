@@ -3,7 +3,7 @@ import type { PathCmd, PointMm, RectMm } from "../geometry/types";
 import type { CupModel, PrintArea } from "../template/schema";
 import { createRectSurface } from "./rect";
 import { AREA_SAMPLE_INSET_MM } from "./types";
-import type { PrintSurface } from "./types";
+import type { ArtworkForm, PrintSurface } from "./types";
 
 /** Below this top/bottom radius difference the body is unrolled as a cylinder (spec §4.3). */
 const CYLINDER_TAPER_MM = 0.5;
@@ -146,10 +146,28 @@ function createSectorSurface(area: PrintArea, s: CupSector): PrintSurface {
 /**
  * The cup body's print surface. `u` is arc length at the mid radius (front of the cup at the
  * centre), `v` the distance from the rim along the slant; a near-straight wall unrolls to a rect
- * of the top circumference.
+ * of the top circumference. A tapered wall is its sector, or under `RECT_MEDIAN` a rect over the
+ * same `u` and `v`.
  */
-export function createCupSurface(model: CupModel, area: PrintArea): PrintSurface {
-  if (!isCylindricalCup(model)) return createSectorSurface(area, cupSector(model));
+export function createCupSurface(
+  model: CupModel,
+  area: PrintArea,
+  form: ArtworkForm = "FLAT_DEVELOPED",
+): PrintSurface {
+  if (!isCylindricalCup(model)) {
+    const s = cupSector(model);
+    if (form === "FLAT_DEVELOPED") return createSectorSurface(area, s);
+    // The same (u, v) as the sector - u the arc at the mid radius, v down the slant from the rim - drawn straight: the
+    // page is the wall's median circumference by the band (BE `PrintArtwork` RECT_MEDIAN, `around()` × `band()`).
+    return createRectSurface({
+      code: area.code,
+      widthMm: s.sweepRad * s.midRadiusMm,
+      heightMm: s.trimOuterMm - s.trimInnerMm,
+      productHeightMm: s.slantMm,
+      topMm: model.bandTopOffsetMm,
+      vOffsetMm: model.bandTopOffsetMm,
+    });
+  }
 
   const slantMm = Math.hypot(model.heightMm, (model.topDiameterMm - model.bottomDiameterMm) / 2);
   return createRectSurface({
@@ -160,4 +178,17 @@ export function createCupSurface(model: CupModel, area: PrintArea): PrintSurface
     topMm: model.bandTopOffsetMm,
     vOffsetMm: model.bandTopOffsetMm,
   });
+}
+
+/**
+ * How much a RECT_MEDIAN artwork grows near the rim and shrinks near the base once bent round the cup, in whole per cent:
+ * `u` runs along the wall's mid radius, so at the band's top edge the art is `trimOuter / mid` as wide, at its bottom
+ * edge `trimInner / mid`. The studio says it beside the rect wall (the 3D view shows it).
+ */
+export function medianStretch(model: CupModel): { topPct: number; bottomPct: number } {
+  const s = cupSector(model);
+  return {
+    topPct: Math.round((s.trimOuterMm / s.midRadiusMm - 1) * 100),
+    bottomPct: Math.round((1 - s.trimInnerMm / s.midRadiusMm) * 100),
+  };
 }

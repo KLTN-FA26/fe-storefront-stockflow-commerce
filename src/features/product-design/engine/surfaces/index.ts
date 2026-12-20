@@ -6,17 +6,30 @@ import type {
 } from "../template/schema";
 import { createBagSurface } from "./bag";
 import { createCupSurface } from "./cup";
-import type { PrintSurface, SurfaceSet } from "./types";
+import type { ArtworkForm, PrintSurface, SurfaceSet } from "./types";
 
 export { areaFramed, areaFramedSet } from "./area-frame";
 export { createBagSurface } from "./bag";
-export { createCupSurface, cupSector, isCylindricalCup, type CupSector } from "./cup";
-export type { FlatPoint, Guide, PrintSurface, SurfacePoint, SurfaceSet } from "./types";
+export {
+  createCupSurface,
+  cupSector,
+  isCylindricalCup,
+  medianStretch,
+  type CupSector,
+} from "./cup";
+export type {
+  ArtworkForm,
+  FlatPoint,
+  Guide,
+  PrintSurface,
+  SurfacePoint,
+  SurfaceSet,
+} from "./types";
 
-function createSurface(model: ProductModel, area: PrintArea): PrintSurface {
+function createSurface(model: ProductModel, area: PrintArea, form: ArtworkForm): PrintSurface {
   switch (model.kind) {
     case "parametric-cup":
-      return createCupSurface(model, area);
+      return createCupSurface(model, area, form);
     case "parametric-bag":
       return createBagSurface(model, area);
     case "gltf":
@@ -25,10 +38,13 @@ function createSurface(model: ProductModel, area: PrintArea): PrintSurface {
 }
 
 /** One print surface per print area, in `printAreas` order. */
-export function createSurfaces(template: CustomizationTemplate): SurfaceSet {
+export function createSurfaces(
+  template: CustomizationTemplate,
+  form: ArtworkForm = "FLAT_DEVELOPED",
+): SurfaceSet {
   const byCode: Partial<Record<PrintAreaCode, PrintSurface>> = {};
   for (const area of template.printAreas) {
-    byCode[area.code] = createSurface(template.model, area);
+    byCode[area.code] = createSurface(template.model, area, form);
   }
   return { order: template.printAreas.map((area) => area.code), byCode };
 }

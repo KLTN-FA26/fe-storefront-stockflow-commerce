@@ -10,6 +10,7 @@ import {
 } from "./submission-bundle";
 import { storedVersionOf } from "./submission-checks";
 import { preflightVariant } from "./use-preflight";
+import { printChoiceText } from "../../print-labels";
 import { optionOf } from "../../print-option-schema";
 
 // The steps of "Gửi duyệt" before anything is sent (spec §8), for each design of a project's
@@ -77,6 +78,7 @@ export function drawBundle(
   );
   return buildSubmissionBundle({
     ...(option?.bleedMm ? { bleedMm: option.bleedMm } : {}),
+    ...(option ? { printChoice: printChoiceText(option.methodName, option.printLayout) } : {}),
     name: subject.design.name,
     version: subject.design.version,
     document: checked.document,

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ArtworkForm, DesignDocument } from "./engine";
+
 /**
  * One print choice of a template (FE-02 §A1, BE `PrintOption`): a print method on a layout, with the rules the studio
  * needs - the colour limit, the white rules, the tone rule - and what the customer reads on its card. Only the fields
@@ -56,3 +58,25 @@ export const optionOf = (
         (option) => option.methodCode === choice.methodCode && option.printLayout === choice.layout,
       )
     : undefined;
+
+/**
+ * The artwork form of a tapered cup under `option` (BE `PrintArtwork`, owner decision N1): `RECT_MEDIAN` only when the
+ * method says so; anything else - no option yet, a v1 document, an unknown value - lays the wall out as its sector, as
+ * the BE measures a file with no rule.
+ */
+export const artworkFormOf = (option: PrintOption | undefined): ArtworkForm =>
+  option?.taperedCupArtwork === "RECT_MEDIAN" ? "RECT_MEDIAN" : "FLAT_DEVELOPED";
+
+/** The artwork form of `document`'s print choice among `options`. */
+export const artworkFormOfDocument = (
+  document: Pick<DesignDocument, "print">,
+  options: readonly PrintOption[],
+): ArtworkForm =>
+  artworkFormOf(
+    optionOf(
+      options,
+      document.print
+        ? { methodCode: document.print.methodCode, layout: document.print.layout }
+        : null,
+    ),
+  );
