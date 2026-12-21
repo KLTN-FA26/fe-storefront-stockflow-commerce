@@ -862,6 +862,19 @@ describe("design mock store", () => {
     ]);
   });
 
+  it("list: returned=true gives the DRAFTs sent back, oldest return first; with another status a 400", async () => {
+    const store = await makeStore();
+    const returned = data<{ items: DesignDto[]; totalElements: number }>(
+      await store.list({ returned: "true" }),
+    );
+    expect(returned.totalElements).toBeGreaterThan(0);
+    expect(returned.items.every((d) => d.status === "DRAFT" && d.lastReturn !== null)).toBe(true);
+    expect(refusal(await store.list({ returned: "true", status: "APPROVED" }))).toEqual([
+      400,
+      "UNSUPPORTED_PARAMETER",
+    ]);
+  });
+
   it("list: newest updated first, 0-based pages, a status filter, ARCHIVED never listed; reset reseeds", async () => {
     const store = await makeStore();
     const seeded = data<{ items: DesignDto[]; totalElements: number }>(await store.list());
