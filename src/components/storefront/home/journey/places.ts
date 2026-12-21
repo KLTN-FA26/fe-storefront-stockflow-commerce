@@ -1,5 +1,17 @@
-import { MATERIALS } from "./palette";
-import { seeded } from "./surfaces";
+/** The stage's fixed colours the painted places are built from. */
+const MATERIALS = { stage: "#1a1b18" };
+
+/** A repeatable random source (mulberry32), so a place is painted the same on every visit. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /**
  * The place behind each beat, painted on a canvas until its photograph is supplied (`LANDING_ASSETS` B1 to B5): a

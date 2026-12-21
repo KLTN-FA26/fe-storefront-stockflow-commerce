@@ -1,14 +1,12 @@
 import { Closing } from "@/components/storefront/home/closing";
-import { suppliedTruckModel } from "@/components/storefront/home/data/landing-models";
 import { loadPrintFacts } from "@/components/storefront/home/data/print-facts";
+import { ImageJourney } from "@/components/storefront/home/journey/image-journey";
 import { DocumentDesk } from "@/components/storefront/home/document-desk";
 import { MethodTable } from "@/components/storefront/home/method-table";
 import { PriceReference } from "@/components/storefront/home/price-reference";
-import { ProductShelf } from "@/components/storefront/home/product-shelf";
+import { ProductShowcase } from "@/components/storefront/home/product-showcase";
 import { QuickFaq } from "@/components/storefront/home/quick-faq";
 import { ShopNameProvider } from "@/components/storefront/home/shop-name";
-import { StoryCopy } from "@/components/storefront/home/story-copy";
-import { StoryStage } from "@/components/storefront/home/story-stage";
 import { TermsLedger } from "@/components/storefront/home/terms-ledger";
 import { WhoWeAre } from "@/components/storefront/home/who-we-are";
 
@@ -29,12 +27,10 @@ export default async function HomePage() {
   const printFacts = await loadPrintFacts();
   return (
     <ShopNameProvider>
-      <StoryStage truckModel={suppliedTruckModel()}>
-        <StoryCopy />
-      </StoryStage>
+      <ImageJourney />
       {/* The legal entity comes from the seller-profile module (content branch); until it is wired, the brand alone. */}
       <WhoWeAre seller={null} />
-      <ProductShelf />
+      <ProductShowcase facts={printFacts} />
       <MethodTable facts={printFacts} />
       <DocumentDesk />
       <TermsLedger />

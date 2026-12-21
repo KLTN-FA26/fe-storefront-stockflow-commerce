@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Link from "next/link";
 
 import { cn } from "@/lib/cn";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 
-import { ARTWORK_ASPECT, BADGE_TEXT_MAX, DEMO_SWATCHES, drawCupArtwork } from "./cup-demo-artwork";
+import { BADGE_TEXT_MAX, DEMO_SWATCHES } from "./cup-demo-artwork";
 import { useShopName } from "./shop-name";
 import { quoteTarget } from "./stage/quote-target";
 import css from "./story.module.css";
@@ -72,38 +71,5 @@ export function QuoteLink({ className, children }: { className?: string; childre
     <Link href={quoteTarget(signedIn)} className={className}>
       {children}
     </Link>
-  );
-}
-
-/**
- * The flat print band, shown when the cup on screen is a still (no 3D, or reduced motion): it still changes with the
- * typed name, so the visitor's try is not lost.
- */
-export function FlatBand() {
-  const { name, ink, mode } = useShopName();
-  const sheet = useRef<HTMLCanvasElement>(null);
-  const shown = mode !== "scene" && ink !== "";
-
-  useEffect(() => {
-    if (shown && sheet.current) drawCupArtwork(sheet.current, ink, name);
-  }, [shown, ink, name]);
-
-  if (!shown) return null;
-  return (
-    <figure className={cn(css.flat, "space-y-2")}>
-      <canvas
-        ref={sheet}
-        width={900}
-        height={Math.round(900 / ARTWORK_ASPECT)}
-        role="img"
-        aria-label="Dải in của ly trải phẳng, có tên quán ở hai mặt"
-        className="block h-auto w-full"
-      />
-      <figcaption className={cn(css.soft, "text-sm")}>
-        {mode === "stills"
-          ? "Trình duyệt này chưa xem được 3D. Khuôn 2D bên cạnh vẫn đổi theo."
-          : "Khuôn in 2D, đổi theo tên bạn gõ."}
-      </figcaption>
-    </figure>
   );
 }

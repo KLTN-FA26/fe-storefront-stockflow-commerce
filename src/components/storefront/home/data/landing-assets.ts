@@ -1,9 +1,8 @@
 /**
- * The image slots of the home page, by the ids of the script's asset list (KICH-BAN-LANDING.md section 4). A slot
- * whose file is not supplied yet (`ready: false`) draws a designed stand-in of the same aspect ratio; dropping the
- * file at `src` and setting `ready: true` is all it takes to show it. The A5 stills are captures of the page's own
- * 3D scene and are in the repository. B1 to B5 are the photographs behind the five beats of the 3D stage
- * (2880 x 1620); until one is supplied the scene paints that place itself.
+ * The image slots of the home page (list and prompts: ANH-CAN-TAO.md). A slot whose file is not supplied yet
+ * (`ready: false`) shows a stand-in; dropping the file at `src` and setting `ready: true` is all it takes to show it.
+ * P0 to P5 are the photographs behind the opening screen and the five stages, C / T / F the cut-outs laid over them,
+ * A1 the six products, D1 to D4 captures of the system's own PDFs. The A5 pictures are the stand-ins of the stages.
  */
 
 export interface LandingAsset {
@@ -36,11 +35,20 @@ export const LANDING_ASSETS = {
   "A5-3": slot("/landing/A5-3.webp", 3200, 2000, true),
   "A5-4": slot("/landing/A5-4.webp", 3200, 2000, true),
   "A5-5": slot("/landing/A5-5.webp", 3200, 2000, true),
-  B1: slot("/landing/backdrops/beat-1.webp", 2880, 1620),
-  B2: slot("/landing/backdrops/beat-2.webp", 2880, 1620),
-  B3: slot("/landing/backdrops/beat-3.webp", 2880, 1620),
-  B4: slot("/landing/backdrops/beat-4.webp", 2880, 1620),
-  B5: slot("/landing/backdrops/beat-5.webp", 2880, 1620),
+  P0: slot("/landing/plates/p0-counter.webp", 2880, 1620),
+  P1: slot("/landing/plates/p1-design-desk.webp", 2880, 1620),
+  P2: slot("/landing/plates/p2-paper-desk.webp", 2880, 1620),
+  P3: slot("/landing/plates/p3-print-floor.webp", 2880, 1620),
+  P4: slot("/landing/plates/p4-warehouse.webp", 2880, 1620),
+  P5: slot("/landing/plates/p5-dock-dusk.webp", 2880, 1620),
+  C1: slot("/landing/cut/c1-cup-front.png", 1600, 2000),
+  C3: slot("/landing/cut/c3-carton.png", 2000, 1700),
+  C4: slot("/landing/cut/c4-pallet.png", 2400, 2000),
+  T1: slot("/landing/cut/t1-truck-side.png", 3200, 1600),
+  F1: slot("/landing/cut/f1-swatches.png", 1600, 900),
+  F3: slot("/landing/cut/f3-ink-tins.png", 1600, 1100),
+  F4: slot("/landing/cut/f4-carton-edge.png", 1400, 1800),
+  F5: slot("/landing/cut/f5-bollard.png", 900, 1800),
   D1: slot("/landing/D1.webp", 1240, 1754),
   D2: slot("/landing/D2.webp", 1240, 1754),
   D3: slot("/landing/D3.webp", 1240, 1754),
@@ -49,12 +57,15 @@ export const LANDING_ASSETS = {
 
 export type LandingAssetId = keyof typeof LANDING_ASSETS;
 
-/** The backdrop photographs that are supplied, by the beat they stand behind (0 is beat 1). */
-export const STAGE_BACKDROPS: readonly { index: number; src: string }[] = (
-  ["B1", "B2", "B3", "B4", "B5"] as const
-).flatMap((id, index) =>
-  LANDING_ASSETS[id].ready ? [{ index, src: LANDING_ASSETS[id].src }] : [],
-);
-
-/** Where the supplied truck model is served from, once its file is in `public/` (see `landing-models.ts`). */
-export const TRUCK_MODEL_SRC = "/landing/models/truck.glb";
+/**
+ * Where the print goes on a picture, in shares of that picture's width and height. They describe the photographs as
+ * ANH-CAN-TAO.md orders them; a supplied picture that differs is corrected here, nowhere else.
+ */
+export const PRINT_ZONES = {
+  /** C1: the cup's printable wall - its half-widths at the top and the bottom of the band, and how far the band bows. */
+  cup: { centre: 0.5, top: 0.2, bottom: 0.82, halfTop: 0.372, halfBottom: 0.283, bow: 0.006 },
+  /** C3: the label on the carton's front face. */
+  carton: { left: 0.2, top: 0.4, width: 0.26, height: 0.2, skew: 7 },
+  /** T1: the flat side of the cargo box. */
+  truck: { left: 0.34, top: 0.1, width: 0.6, height: 0.56 },
+} as const;

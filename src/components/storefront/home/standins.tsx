@@ -3,7 +3,7 @@ import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 import { LANDING_ASSETS, type LandingAssetId } from "./data/landing-assets";
-import { MATERIALS } from "./scene/palette";
+import { MATERIALS } from "./data/material-colours";
 
 /**
  * Stand-ins for the photographs and document captures that are still to be supplied (script, section 4): drawings in

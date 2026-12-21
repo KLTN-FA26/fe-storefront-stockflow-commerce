@@ -6,8 +6,6 @@ import { useHydrated } from "@/hooks/use-hydrated";
 
 import { DEFAULT_BADGE_TEXT, DEMO_SWATCHES, readToken } from "./cup-demo-artwork";
 
-import type { StageMode } from "./stage/stage-mode";
-
 interface ShopNameValue {
   /** What the visitor typed, as typed. Kept in memory only: never stored, never sent. */
   name: string;
@@ -18,10 +16,7 @@ interface ShopNameValue {
   ink: string;
   /** The name as printed on the carton label and the cup: the default while nothing is typed. */
   printedName: string;
-  /** How the story is shown right now; `stacked` until the stage has decided. */
-  mode: StageMode;
-  setMode(mode: StageMode): void;
-  /** A picture of the cup with the visitor's name, taken from the stage; absent until one was taken. */
+  /** A picture of the cup with the visitor's name, drawn by the journey; absent until one was taken. */
   cupShot: string | null;
   setCupShot(shot: string | null): void;
 }
@@ -36,7 +31,6 @@ export function ShopNameProvider({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
   const [name, setName] = useState("");
   const [swatch, setSwatch] = useState(0);
-  const [mode, setMode] = useState<StageMode>("stacked");
   const [cupShot, setCupShot] = useState<string | null>(null);
   // Theme tokens resolve in the browser only (light and dark give other blues).
   const ink = hydrated ? readToken(DEMO_SWATCHES[swatch]?.token ?? "--accent") : "";
@@ -48,12 +42,10 @@ export function ShopNameProvider({ children }: { children: ReactNode }) {
       setSwatch,
       ink,
       printedName: name.trim().toUpperCase() || DEFAULT_BADGE_TEXT,
-      mode,
-      setMode,
       cupShot,
       setCupShot,
     }),
-    [name, swatch, ink, mode, cupShot],
+    [name, swatch, ink, cupShot],
   );
   return <ShopNameContext.Provider value={value}>{children}</ShopNameContext.Provider>;
 }
