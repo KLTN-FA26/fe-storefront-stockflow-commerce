@@ -14,7 +14,7 @@ export const SITE_PAGES = {
   payment: { href: "/thanh-toan", label: "Thanh toán" },
   cancellation: { href: "/huy-don", label: "Huỷ đơn" },
   delivery: { href: "/giao-hang", label: "Giao hàng" },
-  returns: { href: "/doi-tra-khieu-nai", label: "Đổi trả và khiếu nại" },
+  returns: { href: "/tra-hang-khieu-nai", label: "Trả hàng và khiếu nại" },
   terms: { href: "/dieu-khoan", label: "Điều khoản giao dịch" },
   privacy: { href: "/bao-mat", label: "Bảo vệ dữ liệu cá nhân" },
   faq: { href: "/cau-hoi-thuong-gap", label: "Câu hỏi thường gặp" },

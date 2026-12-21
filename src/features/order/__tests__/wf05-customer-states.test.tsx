@@ -51,14 +51,14 @@ afterEach(() => {
 });
 
 describe("an order closed after completion (SF-02)", () => {
-  it("reads 'Đã đóng', never 'hoàn tất khi hết hạn đổi trả' again", () => {
+  it("reads 'Đã đóng', never 'hoàn tất khi hết hạn trả hàng' again", () => {
     const closed = order({ status: "CLOSED", statusGroup: "DELIVERED" });
     const group = displayGroup(closed);
     renderWithProviders(
       <OrderStatusHero group={group} progress={orderProgress(group, true)} action={null} />,
     );
     expect(screen.getByText("Đã đóng")).toBeInTheDocument();
-    expect(screen.queryByText(/hoàn tất khi hết hạn đổi trả/)).toBeNull();
+    expect(screen.queryByText(/hoàn tất khi hết hạn trả hàng/)).toBeNull();
   });
 
   it("reads the same on a list row", () => {

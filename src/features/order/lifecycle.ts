@@ -103,7 +103,7 @@ export const ORDER_STATUS_GROUP_META: Record<
   },
   DELIVERED: {
     ...ORDER_STATUS.DELIVERED,
-    hint: "Đơn đã được giao. Đơn hoàn tất khi hết hạn đổi trả và các đợt thanh toán đã đủ.",
+    hint: "Đơn đã được giao. Đơn hoàn tất khi hết hạn trả hàng và các đợt thanh toán đã đủ.",
   },
   // Apart from RETURNED: the goods are still with the customer while the return is decided.
   RETURN_REQUESTED: {
@@ -134,7 +134,7 @@ export const ORDER_STATUS_GROUP_META: Record<
  * What the badge and the status hero show: the status group, except a COMPLETED order and a CLOSED
  * one that was completed first. The BE folds both into the DELIVERED group
  * (CustomerOrders.StatusGroup), so read alone the customer would never see that the order is done —
- * and a closed order would read "hoàn tất khi hết hạn đổi trả" again (SF-02). A CLOSED order of the
+ * and a closed order would read "hoàn tất khi hết hạn trả hàng" again (SF-02). A CLOSED order of the
  * refund branch keeps its group (RETURNED / PARTIALLY_RETURNED): that is what happened to its goods.
  */
 export type OrderDisplayGroup = OrderStatusGroup | "COMPLETED" | "CLOSED";
@@ -146,11 +146,11 @@ export const ORDER_DISPLAY_META: Record<
   ...ORDER_STATUS_GROUP_META,
   COMPLETED: {
     ...ORDER_STATUS.COMPLETED,
-    hint: "Đơn đã hoàn tất: hết hạn đổi trả và các đợt thanh toán đã đủ.",
+    hint: "Đơn đã hoàn tất: hết hạn trả hàng và các đợt thanh toán đã đủ.",
   },
   CLOSED: {
     ...ORDER_STATUS.CLOSED,
-    hint: "Đơn đã hoàn tất và đã đóng: hết hạn đổi trả, không còn khoản nào phải thanh toán.",
+    hint: "Đơn đã hoàn tất và đã đóng: hết hạn trả hàng, không còn khoản nào phải thanh toán.",
   },
 };
 
