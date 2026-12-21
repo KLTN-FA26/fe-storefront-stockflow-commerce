@@ -39,7 +39,7 @@ const progressOf = async (s: Awaited<ReturnType<typeof store>>, requestId: strin
   quoteRequestProgressDtoSchema.parse(settle(await s.quoteRequestProgress(requestId)).data);
 
 describe("design mock quote request progress", () => {
-  it("is being priced once every design is approved, in the BE's customer shape", async () => {
+  it("waits for Sales to confirm once every design is approved, in the BE's customer shape", async () => {
     const s = await store();
     const progress = await progressOf(s, await asking(s, [approved]));
     expect(progress.steps.map((step) => step.state)).toEqual([
@@ -49,7 +49,7 @@ describe("design mock quote request progress", () => {
       "TODO",
       "TODO",
     ]);
-    expect(progress.steps[2]).toMatchObject({ key: "PREPARING_QUOTE", phase: "PRICING" });
+    expect(progress.steps[2]).toMatchObject({ key: "PREPARING_QUOTE", phase: "CONFIRMING" });
   });
 
   it("waits for the customer while a design is back with them", async () => {

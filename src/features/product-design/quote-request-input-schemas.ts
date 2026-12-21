@@ -9,6 +9,7 @@ import {
   checkDesiredDates,
   desiredDatesFormFields,
   desiredDatesOf,
+  desiredBatchCountSchema,
   desiredDeliveryDatesSchema,
 } from "./quote-request-dates";
 import {
@@ -42,6 +43,8 @@ export const projectQuoteRequestInputSchema = z.object({
   desiredDeliveryDate: desiredDeliveryDateSchema.optional(),
   /** Kế hoạch 2 §C: several dates suggested, sorted; the first is `desiredDeliveryDate`. */
   desiredDeliveryDates: desiredDeliveryDatesSchema.optional(),
+  /** HOP-DONG-API 18/12 §10: how many deliveries the customer wants; with 2+ dates the BE takes their count. */
+  desiredBatchCount: desiredBatchCountSchema.optional(),
   /**
    * Flow audit §4.3: `MERGE` asks Sales to add the lines to the live quote `quoteId`, at the
    * `quoteVersion` read from quote-options (a stale one answers 409 QUOTE_MERGE_TARGET_CHANGED).

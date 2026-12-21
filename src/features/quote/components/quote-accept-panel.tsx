@@ -5,7 +5,6 @@ import { ChangeRequestHint } from "@/components/storefront/change-request-hint";
 import { AcceptDeliveryAddress } from "@/components/storefront/delivery-address";
 import { QuoteMoneyBreakdown } from "@/components/storefront/quote-money-breakdown";
 import { QUOTE_FIXED_QUANTITIES_NOTE, quoteChangeRequestHint } from "@/lib/domain/quote-acceptance";
-import { chargesShipping } from "@/lib/domain/quote-fees";
 import { hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
 import { formatMoney } from "@/lib/format/money";
 
@@ -37,8 +36,8 @@ export const ACCEPT_NOTHING_PAID =
 
 /**
  * What accepting a SENT quote commits to (14 §4.1 step 4, plan D2) as Sales proposed it: the lines above are read only,
- * since Sales alone decide the quantities (VC-16), and accepting also confirms the delivery address the
- * fee was priced for (VC-8). Another quantity or address is a change request: the hint's "Yêu cầu sửa"
+ * since Sales alone decide the quantities (VC-16), and accepting also confirms the delivery address, which
+ * the price already includes (VC-8, owner 18/12). Another quantity or address is a change request: the hint's "Yêu cầu sửa"
  * opens it, as the action bar's button does. The money is the BE's, broken down (14 BR-09, VC-1). The two
  * answers themselves are the page's sticky action bar (UX round 3, K7), which opens the confirmation here.
  */
@@ -69,9 +68,7 @@ export function QuoteAcceptPanel({
         <p className="text-ink-secondary mt-1 text-sm">{QUOTE_FIXED_QUANTITIES_NOTE}</p>
       </div>
       {acceptEffect ? <p className="text-ink-primary text-sm font-medium">{acceptEffect}</p> : null}
-      {address ? (
-        <AcceptDeliveryAddress address={address} chargesShipping={chargesShipping(quote.fees)} />
-      ) : null}
+      {address ? <AcceptDeliveryAddress address={address} /> : null}
       <ChangeRequestHint
         hint={quoteChangeRequestHint(address !== null)}
         onRequestChanges={onRequestChanges}

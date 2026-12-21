@@ -13,8 +13,8 @@ import type {
 import type { ReactNode } from "react";
 import type { Control, FieldErrors } from "react-hook-form";
 
-// "Tôi muốn giao nhiều đợt" (kế hoạch 2 §C) bound to each quote request form: the switch and the
-// list are two fields of the form, the one date (`children`) shows while the switch is off. Two
+// "Tôi muốn giao nhiều đợt" (kế hoạch 2 §C) bound to each quote request form: the switch, the list and
+// the batch count (HOP-DONG-API 18/12 §10) are fields of the form, the one date (`children`) shows while the switch is off. Two
 // wrappers because RHF types a control by its form; the field itself is `DesiredDatesField`.
 
 type Props<Values extends object, Input> = {
@@ -43,18 +43,27 @@ export function QuoteDesiredDates({
           control={control}
           name="deliveryDates"
           render={({ field: dates }) => (
-            <DesiredDatesField
-              idPrefix={idPrefix}
-              multiple={multiple.value ?? false}
-              onMultipleChange={multiple.onChange}
-              dates={dates.value ?? []}
-              onDatesChange={dates.onChange}
-              seed={seed}
-              errors={errors.deliveryDates}
-              disabled={disabled}
-            >
-              {children}
-            </DesiredDatesField>
+            <Controller
+              control={control}
+              name="desiredBatchCount"
+              render={({ field: count }) => (
+                <DesiredDatesField
+                  idPrefix={idPrefix}
+                  multiple={multiple.value ?? false}
+                  onMultipleChange={multiple.onChange}
+                  dates={dates.value ?? []}
+                  onDatesChange={dates.onChange}
+                  seed={seed}
+                  errors={errors.deliveryDates}
+                  batchCount={count.value ?? ""}
+                  onBatchCountChange={count.onChange}
+                  batchCountError={errors.desiredBatchCount?.message}
+                  disabled={disabled}
+                >
+                  {children}
+                </DesiredDatesField>
+              )}
+            />
           )}
         />
       )}
@@ -80,18 +89,27 @@ export function ProjectDesiredDates({
           control={control}
           name="deliveryDates"
           render={({ field: dates }) => (
-            <DesiredDatesField
-              idPrefix={idPrefix}
-              multiple={multiple.value ?? false}
-              onMultipleChange={multiple.onChange}
-              dates={dates.value ?? []}
-              onDatesChange={dates.onChange}
-              seed={seed}
-              errors={errors.deliveryDates}
-              disabled={disabled}
-            >
-              {children}
-            </DesiredDatesField>
+            <Controller
+              control={control}
+              name="desiredBatchCount"
+              render={({ field: count }) => (
+                <DesiredDatesField
+                  idPrefix={idPrefix}
+                  multiple={multiple.value ?? false}
+                  onMultipleChange={multiple.onChange}
+                  dates={dates.value ?? []}
+                  onDatesChange={dates.onChange}
+                  seed={seed}
+                  errors={errors.deliveryDates}
+                  batchCount={count.value ?? ""}
+                  onBatchCountChange={count.onChange}
+                  batchCountError={errors.desiredBatchCount?.message}
+                  disabled={disabled}
+                >
+                  {children}
+                </DesiredDatesField>
+              )}
+            />
           )}
         />
       )}

@@ -1,6 +1,7 @@
 // The customer's names for a quote's fee lines (kltn-docs 14 BR-17, BR-20; BE QuoteFee.kind), shared by
 // the quote page, the chat QUOTE card's acceptance dialog and the order page, so a fee reads the same in
-// all three. A CARTON_SURCHARGE line (pricing plan 2026-12-03 §4) also says its price per carton and why.
+// all three. A CARTON_SURCHARGE line (pricing plan 2026-12-03 §4) also says its price per carton and why. A new
+// quote charges no shipping fee (owner 18/12: the price is delivered); an old one's SHIPPING_FEE line still reads.
 
 import { CARTON_SURCHARGE_TEXT, QUOTE_FEE_LABEL } from "@/constants/quote-fees";
 
@@ -53,17 +54,6 @@ export function cartonSurchargeLineText(
     money(line.cartonSurchargePerCarton),
     trimmed(line.cartonSurchargeReason),
   );
-}
-
-/**
- * Whether the quote charges a shipping fee: a SHIPPING_FEE line above zero. Without one, the acceptance
- * says no shipping fee is charged (UX round 3, K9). A CARTON_SURCHARGE is not shipping: BE FeeKind
- * treats it as part of the goods' price (packing, at the goods line's VAT, Luật 48/2024/QH15 Điều 7.2).
- */
-export function chargesShipping(
-  fees: readonly { kind?: string | null | undefined; amount?: number | null | undefined }[],
-): boolean {
-  return fees.some((fee) => fee.kind === "SHIPPING_FEE" && (fee.amount ?? 0) > 0);
 }
 
 /** A fee line as the money breakdown shows it: its name, amount and, for a surcharge, how it was made. */

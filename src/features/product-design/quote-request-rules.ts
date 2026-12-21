@@ -133,10 +133,17 @@ export function editRowsOf(
 /** The dialog's starting values: the rows, and the dates of the request edited (none on an add). */
 export const formValuesOf = (
   rows: readonly QuoteRow[],
-  request?: Pick<ProjectQuoteRequest, "desiredDeliveryDate" | "desiredDeliveryDates"> | null,
+  request?: Pick<
+    ProjectQuoteRequest,
+    "desiredDeliveryDate" | "desiredDeliveryDates" | "desiredBatchCount"
+  > | null,
 ): ProjectQuoteFormValues => ({
   lines: rows.map(({ designId, chosen, cartons }) => ({ designId, chosen, cartons })),
-  ...desiredDatesFormOf(request?.desiredDeliveryDate, request?.desiredDeliveryDates),
+  ...desiredDatesFormOf(
+    request?.desiredDeliveryDate,
+    request?.desiredDeliveryDates,
+    request?.desiredBatchCount,
+  ),
 });
 
 /** The dates a request holds, as an add that sends none keeps them. */

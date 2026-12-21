@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 import {
   deliveryAddressLine,
   QUOTE_ACCEPT_CONFIRMS_ADDRESS,
-  QUOTE_ACCEPT_CONFIRMS_ADDRESS_NO_FEE,
   QUOTE_DELIVERY_ADDRESS_LABEL,
   type QuoteDeliveryAddress,
 } from "@/lib/domain/quote-delivery-address";
@@ -46,16 +45,10 @@ export function DeliveryAddress({
 }
 
 /**
- * The address the quote's shipping fee was priced for, where the customer accepts it (VC-8): accepting
- * confirms delivery there. A quote with no shipping fee says so (`chargesShipping` false, K9).
+ * The quote's delivery address, where the customer accepts it (VC-8): accepting confirms delivery there, and
+ * the price already includes it (owner 18/12).
  */
-export function AcceptDeliveryAddress({
-  address,
-  chargesShipping = true,
-}: {
-  address: ShownAddress;
-  chargesShipping?: boolean;
-}) {
+export function AcceptDeliveryAddress({ address }: { address: ShownAddress }) {
   return (
     <section
       aria-label={QUOTE_DELIVERY_ADDRESS_LABEL}
@@ -63,9 +56,7 @@ export function AcceptDeliveryAddress({
     >
       <h3 className="text-ink-primary text-sm font-semibold">{QUOTE_DELIVERY_ADDRESS_LABEL}</h3>
       <DeliveryAddress address={address} />
-      <p className="text-ink-secondary text-sm">
-        {chargesShipping ? QUOTE_ACCEPT_CONFIRMS_ADDRESS : QUOTE_ACCEPT_CONFIRMS_ADDRESS_NO_FEE}
-      </p>
+      <p className="text-ink-secondary text-sm">{QUOTE_ACCEPT_CONFIRMS_ADDRESS}</p>
     </section>
   );
 }

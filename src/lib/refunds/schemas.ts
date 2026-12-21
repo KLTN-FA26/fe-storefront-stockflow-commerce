@@ -16,13 +16,11 @@ export const refundRecordDtoSchema = z.object({
 });
 
 /**
- * Một lần tất toán của đơn (BE `OrderRefundResponse.Settlement`), chỉ phần khách cần đọc: phí vận
- * chuyển được miễn khi hàng bị đơn vị vận chuyển hoàn về (WF-05 Q-19) — theo tỉ lệ giá trị hàng của
- * chuyến đó, hoặc toàn bộ khi đơn không giao được gì. BE tính, FE chỉ cộng lại để hiện.
+ * Một lần tất toán của đơn (BE `OrderRefundResponse.Settlement`), chỉ phần khách cần đọc. Từ 18/12 không còn
+ * phí vận chuyển riêng: BE bỏ `shippingFeeWaived` (HOP-DONG-API-L6 A + C), FE không đọc — BE cũ còn gửi thì bị bỏ qua.
  */
 export const refundSettlementDtoSchema = z.object({
   kind: z.string().nullish(),
-  shippingFeeWaived: z.number().nullish(),
   /**
    * Audit r3 LM-3 (BE r3a): đóng phần còn lại cả lô — phần đợt trả trước khi giao của lô đó còn phải trả (phí khuôn, phí
    * vận chuyển của lô) chuyển sang khoản phải trả khi đóng phần còn lại, đến hạn từ ngày đóng. 0 / vắng với lần khác.
@@ -113,13 +111,6 @@ export const orderRefundDtoSchema = z.object({
   payables: z.array(customerPayableDtoSchema).nullish(),
   credits: z.array(orderCreditDtoSchema).nullish(),
 });
-
-/** Tổng phí vận chuyển được miễn qua các lần tất toán (Q-19); 0 khi không có. */
-export const shippingFeeWaivedOf = (refund: Pick<OrderRefund, "settlements">): number =>
-  (refund.settlements ?? []).reduce(
-    (sum, settlement) => sum + Math.max(settlement.shippingFeeWaived ?? 0, 0),
-    0,
-  );
 
 /** Phần phí của các đợt giao đã đóng chuyển sang khoản phải trả khi đóng phần còn lại (LM-3); 0 khi không có. */
 export const carriedToFeeOf = (refund: Pick<OrderRefund, "settlements">): number =>

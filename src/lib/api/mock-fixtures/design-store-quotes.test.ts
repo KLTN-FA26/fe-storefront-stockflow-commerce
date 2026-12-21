@@ -158,3 +158,35 @@ describe("design mock quote requests: desiredDeliveryDates", () => {
     expect(await fieldsOf(many)).toEqual(["desiredDeliveryDates"]);
   });
 });
+
+describe("design mock quote requests: desiredBatchCount (HOP-DONG-API 18/12 §10)", () => {
+  it("keeps a count asked with one date, fills it from several dates, and refuses a mismatch", async () => {
+    const { store } = await storeWithStorage();
+    const { id } = settle(await store.createProject({ name: "Bộ ly" })).data as { id: string };
+    settle(await store.addToProject(id, { designId: approved }));
+    const lines = [{ designId: approved, cartons: 10 }];
+    const asked = settle(
+      await store.addProjectQuoteLines(id, {
+        lines,
+        desiredDeliveryDate: "2026-12-20",
+        desiredBatchCount: 3,
+      }),
+    ).data as Record<string, unknown>;
+    expect(asked.desiredBatchCount).toBe(3);
+    const filled = settle(
+      await store.editProjectQuote(id, {
+        lines,
+        desiredDeliveryDates: ["2026-12-01", "2026-12-20"],
+      }),
+    ).data as Record<string, unknown>;
+    expect(filled.desiredBatchCount).toBe(2);
+    const refused = await store.addProjectQuoteLines(id, {
+      lines,
+      desiredDeliveryDates: ["2026-12-01", "2026-12-20"],
+      desiredBatchCount: 3,
+    });
+    expect(refused.status).toBe(400);
+    const body = refused.data as { fieldErrors: Array<{ field: string }> };
+    expect(body.fieldErrors.map((error) => error.field)).toEqual(["desiredBatchCount"]);
+  });
+});

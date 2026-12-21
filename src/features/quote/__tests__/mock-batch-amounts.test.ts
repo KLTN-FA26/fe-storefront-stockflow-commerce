@@ -25,13 +25,11 @@ const view = (id: string) => {
 
 afterEach(() => resetMockQuotes());
 
-describe("mock quotes carry the shipping fee's detail and a carton surcharge (pricing plan §2, §4)", () => {
-  it("answers the CHANGES_REQUESTED quote with a road-priced detail matching its shipping fee", () => {
-    const quote = view(IDS.changesRequested);
-    const shipping = quote.fees.find((fee) => fee.kind === "SHIPPING_FEE");
-    expect(quote.shippingFeeDetail).toMatchObject({ status: "ROAD", km: 32.5, bandCode: "C" });
-    expect(quote.shippingFeeDetail?.batches).toHaveLength(2);
-    expect(quote.shippingFeeDetail?.shippingFee).toBe(shipping?.amount);
+describe("mock quotes: no shipping fee, a carton surcharge, amounts per batch (HOP-DONG-API 18/12 §6.7)", () => {
+  it("answers no SHIPPING_FEE on any seeded quote (owner 18/12: the price is delivered)", () => {
+    for (const id of [IDS.sent, IDS.changesRequested, IDS.converted]) {
+      expect(view(id).fees.some((fee) => fee.kind === "SHIPPING_FEE")).toBe(false);
+    }
   });
 
   it("answers its carton surcharge as a fee of per carton × cartons, with the line's reason", () => {
@@ -45,8 +43,27 @@ describe("mock quotes carry the shipping fee's detail and a carton surcharge (pr
     });
   });
 
-  it("leaves the other quotes without a detail, as the BE does when none was priced", () => {
-    expect(view(IDS.sent).shippingFeeDetail).toBeUndefined();
-    expect(view(IDS.converted).shippingFeeDetail).toBeUndefined();
+  it("answers the SENT quote with one price per line and its batches adding up to the total", () => {
+    const quote = view(IDS.sent);
+    expect(quote.batchesFixed).toBe(true);
+    expect(quote.lines.every((line) => line.tiers.length === 1)).toBe(true);
+    expect(quote.lines.map((line) => line.batchCartons)).toEqual([
+      [30, 30],
+      [15, 15],
+    ]);
+    expect(quote.batchAmounts.map((row) => row.batchNo)).toEqual([1, 2]);
+    expect(quote.batchAmounts[0]?.plateFees).toBe(1_500_000);
+    expect(quote.batchAmounts[1]?.plateFees).toBe(0);
+    expect(quote.batchAmounts[0]?.deliveryDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const sum = (pick: (row: (typeof quote.batchAmounts)[number]) => number) =>
+      quote.batchAmounts.reduce((total, row) => total + pick(row), 0);
+    expect(sum((row) => row.goods)).toBe(quote.proposed?.subtotal);
+    expect(sum((row) => row.total)).toBe(quote.proposed?.total);
+  });
+
+  it("answers no batches on a quote whose lines do not say them (an older quote)", () => {
+    const quote = view(IDS.converted);
+    expect(quote.batchAmounts).toEqual([]);
+    expect(quote.batchesFixed).toBe(false);
   });
 });

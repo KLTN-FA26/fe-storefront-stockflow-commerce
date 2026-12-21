@@ -1,15 +1,15 @@
 import { z } from "zod";
 
+import { quoteBatchAmountsDtoSchema } from "@/lib/domain/quote-batch-amounts";
 import { quoteDeliveryAddressDtoSchema } from "@/lib/domain/quote-delivery-address";
-import { quoteShippingFeeDetailDtoSchema } from "@/lib/domain/quote-shipping-fee";
 
 const id = z.string().min(1);
 
 /**
  * What the QUOTE card's acceptance dialog reads from `GET /quotes/{id}` (BE QuoteResponse): the card payload
  * (B.7.3) has neither whether each line may still be bought, nor the design printed on it, nor the fee lines
- * and the money breakdown (the shipping fee among them, VC-1), nor the delivery address the fee was priced
- * for. Only what the dialog shows; the quote page parses the whole response.
+ * and the money breakdown (VC-1), nor the delivery address, nor what each batch comes to. Only what the
+ * dialog shows; the quote page parses the whole response.
  */
 export const quotePricingDtoSchema = z.object({
   id,
@@ -30,7 +30,8 @@ export const quotePricingDtoSchema = z.object({
       cartonSurchargeReason: z.string().nullish(),
     }),
   ),
-  // BE QuoteResponse.Fee: each fee line by kind (PLATE_FEE, SHIPPING_FEE…), amount before VAT.
+  // BE QuoteResponse.Fee: each fee line by kind (PLATE_FEE, CARTON_SURCHARGE; SHIPPING_FEE on an old quote),
+  // amount before VAT.
   fees: z
     .array(
       z.object({
@@ -54,8 +55,8 @@ export const quotePricingDtoSchema = z.object({
       total: z.number().nullish(),
     })
     .nullish(),
-  // VC-8: the delivery address the offer was priced for; accepting confirms it. Absent on an older quote.
+  // VC-8: the delivery address of the offer; accepting confirms it. Absent on an older quote.
   deliveryAddress: quoteDeliveryAddressDtoSchema.nullish(),
-  // Pricing plan 2026-12-03 §2: how the shipping fee was computed. Absent when none was priced.
-  shippingFeeDetail: quoteShippingFeeDetailDtoSchema.nullish(),
+  // HOP-DONG-API 18/12 §6.7: what each delivery batch comes to, indicative; empty while a line is unpriced.
+  batchAmounts: quoteBatchAmountsDtoSchema,
 });

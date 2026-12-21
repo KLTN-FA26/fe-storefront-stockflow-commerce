@@ -1,4 +1,4 @@
-// The delivery address a quote's shipping fee was priced for (VC-7, VC-8; HOP-DONG-API §1.7, §3.3 Q2).
+// The delivery address of a quote (VC-7, VC-8; HOP-DONG-API §1.7, §3.3 Q2): its price includes delivery there.
 // Shared by the quote page and the chat QUOTE card's acceptance dialog (features must not import each
 // other), so both read the same snapshot and say the same sentences.
 
@@ -61,10 +61,6 @@ export function hasDeliveryAddress(
 /** The heading of the address on the quote and in both acceptance forms. */
 export const QUOTE_DELIVERY_ADDRESS_LABEL = "Địa chỉ giao hàng";
 
-/** VC-8: accepting the quote confirms delivery to that address; the fee was priced for it. */
+/** VC-8: accepting the quote confirms delivery to that address; the price already includes delivery there. */
 export const QUOTE_ACCEPT_CONFIRMS_ADDRESS =
-  "Chấp nhận báo giá là đồng ý giao tới địa chỉ này. Phí vận chuyển trên báo giá được tính cho địa chỉ này.";
-
-/** The same, for a quote that charges no shipping fee (UX round 3, K9): said plainly, not implied. */
-export const QUOTE_ACCEPT_CONFIRMS_ADDRESS_NO_FEE =
-  "Chấp nhận báo giá là đồng ý giao tới địa chỉ này. Báo giá này không thu phí vận chuyển.";
+  "Chấp nhận báo giá là đồng ý giao tới địa chỉ này. Giá đã gồm giao tới địa chỉ này.";

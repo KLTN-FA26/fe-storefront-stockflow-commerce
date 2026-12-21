@@ -10,7 +10,7 @@ type Step = {
   state: "DONE" | "CURRENT" | "TODO";
   /** SALES, PRODUCTION_COORDINATOR or the customer (`HOLDER_CUSTOMER`). */
   holder: { role: string };
-  phase?: "PRICING" | "DRAFTING";
+  phase?: "CONFIRMING" | "PRICING" | "DRAFTING";
   since?: string;
   overdue: boolean;
   done?: number;
@@ -26,8 +26,8 @@ const step = (
 
 /**
  * The customer's five steps of a request (BE QuoteRequestProgress.forCustomer), over the mock's rows:
- * the design steps count the request's designs, a request whose designs are all approved is being
- * priced, and one closed as QUOTED is being drafted (the mock never sends the quote, so no quoteId:
+ * the design steps count the request's designs, a request whose designs are all approved waits for Sales
+ * to confirm it, and one closed as QUOTED is being drafted (the mock never sends the quote, so no quoteId:
  * as the BE, a quote the customer was not shown is not named). Jackson's non_null: no null fields.
  */
 function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
@@ -71,7 +71,10 @@ function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
       }),
     );
   } else if (technicalDone && row.status === "OPEN") {
-    steps.push(step("PREPARING_QUOTE", "CURRENT", "SALES", { phase: "PRICING", since, ...counts }));
+    // HOP-DONG-API 18/12 §7: every design approved, the request still open - Sales confirm it next.
+    steps.push(
+      step("PREPARING_QUOTE", "CURRENT", "SALES", { phase: "CONFIRMING", since, ...counts }),
+    );
   } else {
     steps.push(step("PREPARING_QUOTE", "TODO", "SALES", counts));
   }

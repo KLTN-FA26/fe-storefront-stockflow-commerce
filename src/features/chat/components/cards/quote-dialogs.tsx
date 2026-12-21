@@ -4,14 +4,14 @@ import type { FormEvent } from "react";
 
 import { QUOTE_FIXED_QUANTITIES_NOTE, quoteChangeRequestHint } from "@/lib/domain/quote-acceptance";
 import { hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
-import { chargesShipping, quoteBreakdownFees } from "@/lib/domain/quote-fees";
+import { quoteBreakdownFees } from "@/lib/domain/quote-fees";
 import { UNSELLABLE_QUOTE_NOTICE } from "@/lib/domain/quote-purchasability";
 import { formatNumber } from "@/lib/format/number";
 
 import { ChangeRequestHint } from "@/components/storefront/change-request-hint";
 import { AcceptDeliveryAddress } from "@/components/storefront/delivery-address";
+import { QuoteBatchAmounts } from "@/components/storefront/quote-batch-amounts";
 import { QuoteMoneyBreakdown } from "@/components/storefront/quote-money-breakdown";
-import { ShippingFeeDetail } from "@/components/storefront/shipping-fee-detail";
 
 import type { QuoteCardLine } from "../../card-payloads";
 import type { QuotePricing } from "../../types";
@@ -42,8 +42,8 @@ interface AcceptDialogProps {
 /**
  * ACCEPT (16 §4.3 step 7, plan B.2 C10): the quote as Sales proposed it. The lines are read only, since
  * Sales alone decide the quantities (VC-16). The money breakdown (goods, each fee line, VAT, total; 14
- * BR-09, VC-1) and the delivery address the fee was priced for (VC-8) come with the quote read from the
- * BE. Another quantity or address is a change request, which the hint's "Yêu cầu sửa" opens. Accepting
+ * BR-09, VC-1), what each batch comes to (indicative) and the delivery address (VC-8) come with the quote
+ * read from the BE. Another quantity or address is a change request, which the hint's "Yêu cầu sửa" opens. Accepting
  * waits for that read (SF-UX-21); if it fails, the customer is told and may still accept: the quote page
  * shows the same.
  */
@@ -89,12 +89,7 @@ export function AcceptQuoteDialog({
         </p>
       ) : null}
       <QuoteAcceptLines lines={lines} pricing={pricing} money={money} />
-      {address ? (
-        <AcceptDeliveryAddress
-          address={address}
-          chargesShipping={pricing ? chargesShipping(pricing.fees) : true}
-        />
-      ) : null}
+      {address ? <AcceptDeliveryAddress address={address} /> : null}
       <ChangeRequestHint
         hint={quoteChangeRequestHint(address !== null)}
         onRequestChanges={onRequestChanges}
@@ -110,10 +105,11 @@ export function AcceptQuoteDialog({
           className="border-border-default border-t pt-3"
         />
       ) : null}
-      {pricing?.shippingFeeDetail ? (
-        <ShippingFeeDetail
-          detail={pricing.shippingFeeDetail}
+      {pricing ? (
+        <QuoteBatchAmounts
+          rows={pricing.batchAmounts}
           money={cardAmount}
+          compact
           className="border-border-default border-t pt-3"
         />
       ) : null}

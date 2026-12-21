@@ -99,7 +99,13 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
       zodResolver(quoteRequestFormSchema)(
         preparation.destination === SEPARATE_DESTINATION
           ? values
-          : { ...values, desiredDeliveryDate: "", multipleDates: false, deliveryDates: [] },
+          : {
+              ...values,
+              desiredDeliveryDate: "",
+              multipleDates: false,
+              deliveryDates: [],
+              desiredBatchCount: "",
+            },
         context,
         options,
       ),
@@ -110,6 +116,7 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
       desiredDeliveryDate: "",
       multipleDates: false,
       deliveryDates: [],
+      desiredBatchCount: "",
     },
   });
   const cartons = useWatch({ control, name: "cartons" });

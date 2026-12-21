@@ -134,7 +134,7 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
 });
 
 describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
-  it("shows the lines with pieces, the carton price and the tier the proposal reached", async () => {
+  it("shows the lines with pieces and the carton price, one price per line (no tier list)", async () => {
     backend(beSentQuote);
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
@@ -144,11 +144,7 @@ describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
     expect(within(line).getByText("60 thùng = 60.000 cái")).toBeInTheDocument();
     expect(within(line).getByText("Đơn giá / thùng")).toBeInTheDocument();
     expect(within(line).queryByText("Số thùng tối thiểu")).toBeNull();
-    expect(
-      within(line)
-        .getByText(/Từ 50 thùng/)
-        .closest("li"),
-    ).toHaveAttribute("aria-current", "true");
+    expect(within(line).queryByText(/Từ 50 thùng/)).toBeNull();
     expect(within(line).getByText(/69\.000\.000/)).toBeInTheDocument();
   });
 
@@ -255,35 +251,12 @@ describe("QuoteDetailScreen — the answers always in reach (UX round 3, K7, K9)
     expect(lines.getAllByText(/LY-GIAY-DEMO-12OZ-XANH/).length).toBeGreaterThan(0);
   });
 
-  it("says plainly that a quote without a shipping fee charges none", async () => {
+  it("says the price already includes delivery to the address, with no word of a shipping fee", async () => {
     backend({ ...beAddressedQuote, fees: [] });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     const address = await screen.findByRole("region", { name: "Địa chỉ giao hàng" });
-    expect(address).toHaveTextContent("Báo giá này không thu phí vận chuyển.");
-    expect(address).not.toHaveTextContent(/được tính cho địa chỉ này/);
-  });
-
-  it("does not count a carton surcharge as shipping (BE FeeKind: part of the goods' price)", async () => {
-    backend({
-      ...beAddressedQuote,
-      fees: [
-        {
-          id: "5a1e2200-0000-4000-8000-000000000009",
-          kind: "CARTON_SURCHARGE",
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
-          amount: 150000,
-          taxClass: "STANDARD",
-          taxRate: 8.0,
-          tax: 12000,
-          cartonSurchargePerCarton: 3000,
-          cartons: 50,
-          reason: "Đơn nhỏ",
-        },
-      ],
-    });
-    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const address = await screen.findByRole("region", { name: "Địa chỉ giao hàng" });
-    expect(address).toHaveTextContent("Báo giá này không thu phí vận chuyển.");
+    expect(address).toHaveTextContent("Giá đã gồm giao tới địa chỉ này.");
+    expect(address).not.toHaveTextContent(/vận chuyển/);
   });
 });
 
