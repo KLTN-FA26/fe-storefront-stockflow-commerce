@@ -47,7 +47,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${BRAND.name} — Storefront`,
+    default: BRAND.name,
     template: `%s — ${BRAND.name}`,
   },
   description:

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useController, type Control } from "react-hook-form";
 
+import { BRAND } from "@/constants/brand";
 import { SITE_PAGES } from "@/constants/site-pages";
 import { cn } from "@/lib/cn";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,7 +23,7 @@ type LeadControl = Control<LeadFormInput, unknown, LeadFormValues>;
 const CHOICE =
   "border-border-default has-[[data-state=checked]]:border-accent has-[[data-state=checked]]:bg-bg-subtle flex min-h-11 cursor-pointer items-center gap-3 rounded-[var(--r-md)] border px-3 text-sm font-medium";
 
-/** Ly / hộp / túi / tô: any number of them, none is fine. */
+/** Cups, kraft bags: either, both, or none. */
 export function LeadInterestsField({ control }: { control: LeadControl }) {
   const { field } = useController({ control, name: "interests" });
   const chosen = new Set<LeadInterest>(field.value);
@@ -39,7 +40,7 @@ export function LeadInterestsField({ control }: { control: LeadControl }) {
       <legend className="text-ink-primary mb-1.5 text-sm font-medium">
         Sản phẩm quan tâm <span className="text-ink-tertiary font-normal">(không bắt buộc)</span>
       </legend>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2">
         {LEAD_INTERESTS.map((interest) => (
           <Label key={interest} className={CHOICE}>
             <Checkbox
@@ -69,7 +70,7 @@ function PolicyLink({ href, children }: { href: string; children: string }) {
   );
 }
 
-/** Required: the details are processed only with the person's consent (Nghị định 13/2023/NĐ-CP). */
+/** Required: the details are processed only with the person's consent; the privacy page says what is kept. */
 export function LeadConsentField({ control }: { control: LeadControl }) {
   const {
     field: { value, onChange, onBlur },
@@ -96,8 +97,7 @@ export function LeadConsentField({ control }: { control: LeadControl }) {
           className="mt-1"
         />
         <span id="lead-consent-text">
-          Tôi đồng ý để StockFlow xử lý các thông tin trên nhằm liên hệ tư vấn và mở tài khoản, theo
-          Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
+          Tôi đồng ý để {BRAND.name} xử lý các thông tin trên nhằm liên hệ tư vấn và mở tài khoản.
         </span>
       </Label>
       {/* Outside the label, so following a link does not tick the box. */}

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,7 +49,7 @@ async function fill(over: Partial<Record<string, string>> = {}) {
   }
 }
 
-const consent = () => userEvent.click(screen.getByRole("checkbox", { name: /Nghị định 13\/2023/ }));
+const consent = () => userEvent.click(screen.getByRole("checkbox", { name: /Tôi đồng ý/ }));
 const send = () => userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
 
 describe("normalizeTaxCode (KE-HOACH sales owner §10.7: MST 10 / 13 số)", () => {
@@ -86,7 +86,7 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     await fill({ "Mã số thuế": "0312345678001" });
     await userEvent.type(screen.getByLabelText(/Chức vụ/), "Giám đốc");
     await userEvent.click(screen.getByRole("checkbox", { name: "Ly" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Tô" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Túi kraft" }));
     await userEvent.type(screen.getByLabelText(/Sản lượng dự kiến/), "20.000 ly");
     await consent();
     await send();
@@ -101,7 +101,7 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
       phone: "0908 123 456",
       email: "an@caphesang.vn",
       province: "TP. Hồ Chí Minh",
-      interests: ["CUP", "BOWL"],
+      interests: ["CUP", "BAG"],
       monthlyVolume: "20.000 ly",
       consent: true,
     });
@@ -130,7 +130,22 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("requires the consent to process personal data (Nghị định 13/2023)", async () => {
+  it("offers only cups and kraft bags, and the consent cites no decree but links the privacy page", () => {
+    renderWithProviders(<OpenAccountScreen />);
+    const interests = screen.getByRole("group", { name: /Sản phẩm quan tâm/ });
+    expect(
+      within(interests)
+        .getAllByRole("checkbox")
+        .map((box) => box.getAttribute("aria-label")),
+    ).toEqual(["Ly", "Túi kraft"]);
+    expect(screen.queryByText(/Nghị định/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Bảo vệ dữ liệu cá nhân" })).toHaveAttribute(
+      "href",
+      "/bao-mat",
+    );
+  });
+
+  it("requires the consent to process personal data", async () => {
     const post = vi.spyOn(api, "post");
     renderWithProviders(<OpenAccountScreen />);
     await fill();
