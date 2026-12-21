@@ -154,11 +154,15 @@ function overview(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefC
     [
       ["Tên thiết kế", brief.title],
       ["Sản phẩm", `${brief.product} (mẫu ${brief.templateCode})`],
+      ...(brief.printChoice ? ([["Cách in", brief.printChoice]] satisfies [string, string][]) : []),
       ["SKU gốc", brief.sku],
       ["SKU riêng của khách", "Sinh khi duyệt"],
       ["Vật liệu", brief.material],
       ["Kích thước", brief.dimensions],
       ["Vùng in (thành phẩm)", areas],
+      ...(brief.artworkForm
+        ? ([["Dạng file in", brief.artworkForm]] satisfies [string, string][])
+        : []),
     ],
     42,
     95,

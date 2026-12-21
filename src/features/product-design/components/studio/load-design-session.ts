@@ -16,6 +16,7 @@ import { abortable } from "./deadline";
 import { createCanvasExportRenderer, ExportError, type ExportRenderer } from "./export-renderer";
 import type { PreviewDeps } from "./preview-export";
 import type { FontLoadState } from "./studio-context";
+import { artworkFormOfDocument } from "../../print-option-schema";
 import { createStudioKit, STUDIO_LOAD_MESSAGES } from "./studio-kit";
 import { releaseScratchLayer } from "./studio-paint";
 import { loadDocumentImages } from "./use-asset-images";
@@ -107,7 +108,12 @@ export async function loadDesignSession(
   const template = templateOf(printConfig);
   const { document } = record;
   const editor = createEditor({ template, document });
-  const kit = createStudioKit(template, editor);
+  // The cup is laid out as its print method asks (RECT_MEDIAN or the sector), as in the studio.
+  const kit = createStudioKit(
+    template,
+    editor,
+    artworkFormOfDocument(document, printConfig.printOptions),
+  );
   const sizer = createSizer(fonts, kit.measure);
   const assets = new Map(storedAssets.map((asset) => [asset.assetId, asset]));
   const deadlineMs = SESSION_LOAD_DEADLINE_MS;

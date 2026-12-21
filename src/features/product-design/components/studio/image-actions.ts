@@ -21,7 +21,8 @@ export const SVG_MIN_RASTER_WIDTH_PX = 2000;
 /**
  * A new text or image on the cup bends along its body ("Uốn theo thân ly"): drawn straight on the
  * fan-shaped dieline it would come out curved once the dieline is rolled into a cup. A flat face
- * keeps it rigid. The customer can still switch the bend off to turn the element freely.
+ * keeps it rigid. The customer can still switch the bend off to turn the element freely. Drawn as a
+ * RECT_MEDIAN rect the wall is straight and so is the element: the BE measures it on that rect too.
  */
 export const bendOnSurface = (surface: PrintSurface): { wrap?: true } =>
   surface.kind === "sector" ? { wrap: true } : {};

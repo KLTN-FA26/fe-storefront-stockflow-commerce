@@ -66,9 +66,22 @@ describe("coverageText", () => {
     expect(coverageText(option({ printLayout: "ONE_SIDE", frameWidthMm: 60 }), true)).toBe(
       "Một ô rộng 60 mm ở mặt trước",
     );
-    expect(coverageText(option({ printLayout: "FULL_WRAP", seamGapMm: 13 }), true)).toBe(
-      "Quanh thân, chừa 13 mm ở mối dán",
-    );
+    expect(
+      coverageText(option({ printLayout: "FULL_WRAP", seamGapMm: 13, seamMode: "GLUE" }), true),
+    ).toBe("Quanh thân, chừa 13 mm ở mối dán");
+    // Printed on the formed cup (dry offset on a plastic cup): no glue, a gap where the art meets itself.
+    expect(
+      coverageText(option({ printLayout: "FULL_WRAP", seamGapMm: 5, seamMode: "GAP" }), true),
+    ).toBe("Quanh thân, chừa 5 mm ở khe nối");
     expect(coverageText(option({ printLayout: "TWO_SIDES" }), false)).toBe("Mặt trước và mặt sau");
+  });
+
+  it("a cup on two sides: two frames facing each other on the body, not front and back (owner decision 2026-12-21)", () => {
+    expect(coverageText(option({ printLayout: "TWO_SIDES", frameWidthMm: 60 }), true)).toBe(
+      "Hai ô rộng 60 mm, đối diện nhau trên thân ly",
+    );
+    expect(coverageText(option({ printLayout: "TWO_SIDES" }), true)).toBe(
+      "Hai ô đối diện nhau trên thân ly",
+    );
   });
 });

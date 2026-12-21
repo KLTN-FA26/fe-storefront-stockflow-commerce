@@ -25,7 +25,7 @@ import {
 import { renderDesignBrief } from "./brief-render";
 import { exportPreview, type PreviewDeps } from "./preview-export";
 import { printVectorArt } from "./print-vector";
-import { createLayer, materialOf, readChromeColors } from "./studio-paint";
+import { createLayer, readChromeColors } from "./studio-paint";
 import { downloadAsset } from "./use-asset-images";
 
 export { ExportError } from "./export-canvas";
@@ -60,8 +60,11 @@ export type ExportRenderer = {
     document: DesignDocument,
     pxPerMm: number,
   ): Promise<VectorPage | null>;
-  /** The design brief's pages (the TECHNICAL_SPEC file), A4 landscape, with the 3D `preview` on its overview. */
-  designBrief(brief: DesignBrief, preview: Uint8Array): Promise<Uint8Array[]>;
+  /**
+   * The design brief (the TECHNICAL_SPEC file) as a PDF, A4 landscape, with the 3D `preview` on its overview; `srgb` is
+   * the profile of the print file's colours.
+   */
+  designBrief(brief: DesignBrief, preview: Uint8Array, srgb: Uint8Array): Promise<Uint8Array>;
   /** Lets go of what the print surfaces loaded (the full-resolution images and their layers). */
   release(): void;
 };
@@ -96,7 +99,6 @@ function paperInk(): string {
 
 /** The studio's export renderer over real canvases. */
 export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
-  const { template } = deps;
   // The design file is drawn on each print area's own box, not the product's (BE `PrintFileGeometry`).
   const surfaces = areaFramedSet(deps.surfaces);
   // The print's own images and layers, never the screen proxies: a surface's images are pinned while
@@ -142,7 +144,6 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
       surface,
       content,
       target: "print",
-      material: materialOf(template),
       sizer: deps.sizer,
       fonts: deps.fonts,
       measure: deps.measure,
@@ -203,7 +204,8 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
       }
     },
 
-    designBrief: (brief, preview) => renderDesignBrief(deps, brief, preview, paperInk()),
+    designBrief: (brief, preview, srgb) =>
+      renderDesignBrief(deps, brief, preview, paperInk(), srgb),
 
     release() {
       full?.clear();

@@ -85,6 +85,44 @@ export function normalizeInks(doc: DesignDocument): DesignDocument {
   return { ...doc, schemaVersion: 2, print: { ...print, inks }, surfaces };
 }
 
+/** The inks `el` sets or names, hidden or not: its colours, or an image's declared inks. */
+export function inksOfElement(el: DesignElement): Hex[] {
+  return el.type === "image" ? [...(el.inks ?? [])] : elementColours({ ...el, hidden: false });
+}
+
+/** Every ink a element or a background still sets or names, hidden elements included (they may be shown again). */
+function inksStillUsed(doc: DesignDocument): Set<string> {
+  const used = new Set<string>();
+  for (const surface of Object.values(doc.surfaces)) {
+    if (!surface) continue;
+    for (const hex of backgroundColours(surface)) used.add(hex.toUpperCase());
+    for (const el of surface.elements)
+      for (const hex of inksOfElement(el)) used.add(hex.toUpperCase());
+  }
+  return used;
+}
+
+/**
+ * The document without the inks of `hexes` that nothing uses any more - what an element that went (removed, or an image
+ * replaced) alone used - so the colour count drops with it. Run in the same command as the removal: an undo brings both
+ * back. An ink the customer named or referenced (a Pantone) stays, as does one `hexes` does not name. The same document
+ * when nothing goes.
+ */
+export function releaseInks(doc: DesignDocument, hexes: readonly string[]): DesignDocument {
+  const { print } = doc;
+  if (!print || hexes.length === 0) return doc;
+  const released = new Set(hexes.map((hex) => hex.toUpperCase()));
+  const used = inksStillUsed(doc);
+  const inks = print.inks.filter(
+    (ink) =>
+      !released.has(ink.hex.toUpperCase()) ||
+      used.has(ink.hex.toUpperCase()) ||
+      Boolean(ink.name) ||
+      Boolean(ink.ref),
+  );
+  return inks.length === print.inks.length ? doc : { ...doc, print: { ...print, inks } };
+}
+
 /** BE `HexColour.nearWhite`: every channel ≥ 235 and within 20 of each other. */
 export function hexReadsWhite(hex: string): boolean {
   const channels = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
@@ -107,24 +145,23 @@ export type ColourRules = {
 /** BE `PrintColours`: four process colours; past 12 a REVIEW method refuses too. */
 export const PROCESS_COLOURS = 4;
 export const MOST_COLOURS = 12;
-/** Materials white is left bare on: white there is the material, no ink. */
-const WHITE_MATERIALS: ReadonlySet<string> = new Set(["paper-white", "kraft-white"]);
 
 export type ColourCount = { colours: number; plates: number; limit: number };
 
 /**
  * The colours and plates of `print` under `rules` (BE `PrintColours.count`): the count is the ink list's entries, never
- * a number the browser states. White on a white material is not an ink; elsewhere a white ink counts only when the
+ * a number the browser states. White on a white stock (`whiteStock`: the template's stock tone is WHITE, from the BE's
+ * print materials) is not an ink; elsewhere a white ink counts only when the
  * method counts white, as does the underbase (always one more plate). A method that is not SPOT prints four process
  * colours once an image is continuous or the solid inks are more than four (plus the spot inks on PROCESS_SPOT).
  */
 export function countColours(
   print: PrintBlock,
   rules: ColourRules,
-  material: string | null,
+  whiteStock: boolean,
   continuousImage: boolean,
 ): ColourCount {
-  const whiteMaterial = material !== null && WHITE_MATERIALS.has(material);
+  const whiteMaterial = whiteStock;
   let solid = 0;
   let spot = 0;
   let white = 0;

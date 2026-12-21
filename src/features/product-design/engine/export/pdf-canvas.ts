@@ -1,5 +1,6 @@
 import { applyToPoint, multiply, type Mat2D } from "../geometry/affine";
 import type { Ctx2D } from "../render/execute";
+import { fontSizePx } from "../render/fonts";
 import { parseCssColor, type Rgba } from "./css-color";
 
 /** A glyph outline command in text units: y down, origin at the start of the baseline. */
@@ -7,6 +8,16 @@ export type GlyphCmd =
   | { c: "M" | "L"; x: number; y: number }
   | { c: "C"; x1: number; y1: number; x2: number; y2: number; x: number; y: number }
   | { c: "Z" };
+
+/**
+ * Real text for a recorder that writes it as text (selectable, searchable) rather than as outlines: a run set in a
+ * canvas `font` string as a PDF font resource `name` and the run's glyphs as a hex string, and how far it advances
+ * (in the font string's px). `null` when the font cannot set the run; the recorder then draws its outlines.
+ */
+export type TextSetter = (
+  text: string,
+  font: string,
+) => { name: string; hex: string; advance: number } | null;
 
 /** A line of text as outlines, in the units of the font string's px size, and how far it advances. */
 export type TextOutline = { commands: GlyphCmd[]; advance: number };
@@ -52,6 +63,7 @@ type State = {
   composite: GlobalCompositeOperation;
   font: string;
   letterSpacing: string;
+  dash: number[];
 };
 
 const sizeOf = (source: CanvasImageSource): [number, number] => {
@@ -83,8 +95,15 @@ const NAMES: Record<RecordMode, { space: string; state: string; image: string }>
  * print file: paths, fills, clips and strokes stay vectors, text becomes glyph outlines, images and
  * the executor's raster layers become image XObjects. `base` maps the canvas's units to the page
  * (pt, y up). Anything a PDF cannot say the same way is noted in `unsupported`, never guessed.
+ * With `text` (the design brief), filled text is written as text in the setter's fonts instead of
+ * outlines: a reader can select, copy and search it.
  */
-export function createPdfCanvas(base: Mat2D, outline: GlyphOutliner, mode: RecordMode = "art") {
+export function createPdfCanvas(
+  base: Mat2D,
+  outline: GlyphOutliner,
+  mode: RecordMode = "art",
+  text?: TextSetter,
+) {
   const names = NAMES[mode];
   const out: string[] = [];
   const images: CanvasImageSource[] = [];
@@ -103,6 +122,7 @@ export function createPdfCanvas(base: Mat2D, outline: GlyphOutliner, mode: Recor
     composite: "source-over",
     font: "10px sans-serif",
     letterSpacing: "0px",
+    dash: [],
   };
   const stack: State[] = [];
   let path: string[] = [];
@@ -153,8 +173,10 @@ export function createPdfCanvas(base: Mat2D, outline: GlyphOutliner, mode: Recor
     const set = op === "S" ? "SC" : "sc";
     const space = op === "S" ? `/${names.space} CS` : `/${names.space} cs`;
     const tint = mode === "underlay" ? "1" : `${n(r)} ${n(g)} ${n(b)}`;
+    const dash =
+      s.dash.length > 0 ? [`[${s.dash.map((d) => n(d * scaleOf())).join(" ")}] 0 d`] : [];
     const line =
-      op === "S" ? [`${n(s.lineWidth * scaleOf())} w`, `${JOINS[s.lineJoin] ?? 0} j`] : [];
+      op === "S" ? [`${n(s.lineWidth * scaleOf())} w`, `${JOINS[s.lineJoin] ?? 0} j`, ...dash] : [];
     out.push("q", gs(s.alpha * a), space, `${tint} ${set}`, ...line, ...segments, op, "Q");
   };
 
@@ -230,6 +252,9 @@ export function createPdfCanvas(base: Mat2D, outline: GlyphOutliner, mode: Recor
       s.letterSpacing = v;
     },
     textBaseline: "alphabetic" as CanvasTextBaseline,
+    setLineDash(segments: number[]) {
+      s.dash = [...segments];
+    },
 
     save() {
       stack.push({ ...s });
@@ -353,15 +378,35 @@ export function createPdfCanvas(base: Mat2D, outline: GlyphOutliner, mode: Recor
         "Q",
       );
     },
-    fillText(text: string, x: number, y: number) {
-      paint(textPath(text, x, y), s.fill, "f");
+    fillText(value: string, x: number, y: number) {
+      const run = text && !Number.parseFloat(s.letterSpacing) ? text(value, s.font) : null;
+      if (run === null) return paint(textPath(value, x, y), s.fill, "f");
+      const rgba = colour(s.fill);
+      if (!paintable() || rgba === null) return;
+      const [r, g, b, a] = rgba;
+      // Text space: the glyphs' y is up, the canvas's down; one text unit is one canvas px of the font's size.
+      const tm = multiply(s.m, [1, 0, 0, -1, x, y]);
+      out.push(
+        "q",
+        gs(s.alpha * a),
+        `/${names.space} cs`,
+        `${n(r)} ${n(g)} ${n(b)} sc`,
+        "BT",
+        `/${run.name} ${n(fontSizePx(s.font))} Tf`,
+        `${tm.map(n).join(" ")} Tm`,
+        `${run.hex} Tj`,
+        "ET",
+        "Q",
+      );
     },
     strokeText(text: string, x: number, y: number) {
       paint(textPath(text, x, y), s.stroke, "S");
     },
-    measureText(text: string) {
+    measureText(value: string) {
       const spacing = Number.parseFloat(s.letterSpacing) || 0;
-      return { width: outline(text, s.font, spacing)?.advance ?? 0 } as TextMetrics;
+      const run = text && spacing === 0 ? text(value, s.font) : null;
+      if (run !== null) return { width: run.advance } as TextMetrics;
+      return { width: outline(value, s.font, spacing)?.advance ?? 0 } as TextMetrics;
     },
   };
 

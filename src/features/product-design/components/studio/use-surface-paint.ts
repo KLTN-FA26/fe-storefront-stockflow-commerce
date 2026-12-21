@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 
-import type { ComposeTarget, PrintAreaCode } from "../../engine";
+import type { ComposeTarget, Hex, PrintAreaCode, RectMm } from "../../engine";
 import {
   INTERACTIVE_WARP_BUDGET_PX,
   schedulePaints,
@@ -25,6 +25,10 @@ export function useSurfacePaint(
   code: PrintAreaCode,
   target: ComposeTarget,
   pxPerMm: number,
+  /** SF-05: the stock's colour under the editor's content (`PaintOptions.paper`). */
+  paper: Hex | null = null,
+  /** The part of the surface shown (`frameView`); null: all of it. */
+  view: RectMm | null = null,
 ) {
   const services = useStudio();
   const { editor, repaint } = services;
@@ -37,6 +41,8 @@ export function useSurfacePaint(
     paintSurface(canvas, services, code, target, pxPerMm, {
       warpBudgetPx: mode === "sharp" ? undefined : INTERACTIVE_WARP_BUDGET_PX,
       keepLayers: mode !== "zoom",
+      paper,
+      view,
     });
   });
 
@@ -53,6 +59,12 @@ export function useSurfacePaint(
       schedule.current = null;
     };
   }, [editor, repaint, code, target]);
+
+  // The stock's colour arrives after the file is read, the view changes with the print choice: painted again.
+  const viewKey = view ? `${view.x},${view.y},${view.width},${view.height}` : "";
+  useEffect(() => {
+    schedule.current?.request([code]);
+  }, [code, paper, viewKey]);
 
   useEffect(() => {
     const last = shown.current;

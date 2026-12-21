@@ -11,6 +11,7 @@ import {
 } from "../../engine/document/inks";
 import type { ColourCount } from "../../engine/document/inks";
 import type { Ink, PrintBlock } from "../../engine/document/schema";
+import { isWhiteStock } from "../../engine/template/schema";
 import { optionOf, type PrintOption } from "../../print-option-schema";
 import { useEditorState, useStudio } from "./studio-context";
 
@@ -42,11 +43,12 @@ export function useInkList(): InkList {
       printConfig.printOptions,
       print ? { methodCode: print.methodCode, layout: print.layout } : null,
     );
-    const material = template.model.kind === "gltf" ? null : template.model.material;
     const count =
-      print && option ? countColours(print, option, material, hasContinuousImage(saved)) : null;
+      print && option
+        ? countColours(print, option, isWhiteStock(template), hasContinuousImage(saved))
+        : null;
     const over = count !== null && (count.colours > count.limit || count.colours > MOST_COLOURS);
     const used = new Set<string>(usedColours(saved));
     return { print, option, count, over, used, inks: print?.inks ?? [] };
-  }, [document, printConfig.printOptions, template.model]);
+  }, [document, printConfig.printOptions, template]);
 }

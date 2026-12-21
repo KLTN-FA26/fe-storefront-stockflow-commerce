@@ -6,7 +6,7 @@ import { VARIANT_OK } from "../preflight/rules/variant";
 import { runPreflight } from "../preflight/run";
 import type { PreflightInput } from "../preflight/types";
 import { createSurfaces } from "../surfaces";
-import { bagM, imageEl, sizer, textEl } from "./fixtures";
+import { bagM, cup12oz, imageEl, sizer, textEl } from "./fixtures";
 
 // SF-7, as the BE `LayoutPreflight.areaIssues` / `frameIssues`: under a print method the frames and the bleed replace
 // the print area's edge. Reaching past the edge by no more than the bleed is fine; further is cut off. Without one
@@ -112,5 +112,56 @@ describe("placement under a print method (BE LayoutPreflight)", () => {
       BACK: { background: { kind: "none" as const }, elements: [pastRight(20)] },
     };
     expect(placements(run(doc(back, ONE_SIDE)))).toEqual([]);
+  });
+});
+
+// BE `LayoutPreflight` surface rules: a face the layout leaves out must stay empty (SURFACE_NOT_IN_LAYOUT), and a cup
+// printed in frames takes no background (BACKGROUND_IN_FRAMES, owner decision 2026-12-21) - the print file is the
+// whole band, so a background would run round the cup while one / two sides print only their frames.
+describe("surface rules of the print layout (BE LayoutPreflight)", () => {
+  const TWO_SIDES: PreflightPrintOption = { ...ONE_SIDE, printLayout: "TWO_SIDES" };
+  const fill = { kind: "color" as const, color: "#1A1A1A" as const };
+  const layoutRules = (report: ReturnType<typeof run>) =>
+    report.issues
+      .filter((i) => i.ruleId === "SURFACE_NOT_IN_LAYOUT" || i.ruleId === "BACKGROUND_IN_FRAMES")
+      .map((i) => [i.ruleId, i.level, i.surfaceCode]);
+  const onCup = (background: typeof fill | { kind: "none" }, option: PreflightPrintOption) =>
+    runPreflight({
+      document: {
+        ...doc({}, option),
+        templateCode: cup12oz.code,
+        sku: cup12oz.sku,
+        surfaces: { BODY: { background, elements: [] } },
+      },
+      template: cup12oz,
+      surfaces: createSurfaces(cup12oz),
+      sizer,
+      assets: {},
+      fontStatus: { "be-vietnam-pro": "ready" },
+      variant: { ...VARIANT_OK, printOptions: [WRAP, ONE_SIDE, TWO_SIDES] },
+    });
+
+  it("content on a bag face one side leaves out fails, as the server's SURFACE_NOT_IN_LAYOUT", () => {
+    const back = { BACK: { background: { kind: "none" as const }, elements: [textEl("t")] } };
+    expect(layoutRules(run(doc(back, ONE_SIDE)))).toEqual([
+      ["SURFACE_NOT_IN_LAYOUT", "fail", "BACK"],
+    ]);
+    const painted = { BACK: { background: fill, elements: [] } };
+    expect(layoutRules(run(doc(painted, ONE_SIDE)))).toEqual([
+      ["SURFACE_NOT_IN_LAYOUT", "fail", "BACK"],
+    ]);
+    expect(layoutRules(run(doc(back, TWO_SIDES), [ONE_SIDE, TWO_SIDES]))).toEqual([]);
+  });
+
+  it("a bag face the layout prints may have a background", () => {
+    const painted = { FRONT: { background: fill, elements: [] } };
+    expect(layoutRules(run(doc(painted, ONE_SIDE)))).toEqual([]);
+  });
+
+  it("a cup on one side or two sides takes no background; all round it may", () => {
+    expect(layoutRules(onCup(fill, ONE_SIDE))).toEqual([["BACKGROUND_IN_FRAMES", "fail", "BODY"]]);
+    expect(layoutRules(onCup(fill, TWO_SIDES))).toEqual([["BACKGROUND_IN_FRAMES", "fail", "BODY"]]);
+    expect(layoutRules(onCup(fill, WRAP))).toEqual([]);
+    expect(layoutRules(onCup({ kind: "none" }, ONE_SIDE))).toEqual([]);
   });
 });

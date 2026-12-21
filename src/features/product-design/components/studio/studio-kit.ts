@@ -2,6 +2,7 @@ import {
   createCanvasMeasurer,
   createSurfaces,
   ImageCache,
+  type ArtworkForm,
   type CustomizationTemplate,
   type EditorController,
 } from "../../engine";
@@ -30,11 +31,15 @@ export const STUDIO_LOAD_MESSAGES = {
  * image cache (the images the editor's document places stay pinned), the layer cache, the repaint
  * channel, the live preview and the 3D viewer's slot (empty until one is shown).
  */
-export function createStudioKit(template: CustomizationTemplate, editor: EditorController) {
+export function createStudioKit(
+  template: CustomizationTemplate,
+  editor: EditorController,
+  form: ArtworkForm = "FLAT_DEVELOPED",
+) {
   const repaint = createRepaintChannel();
   const viewerRef: ViewerRef = { current: null };
   return {
-    surfaces: createSurfaces(template),
+    surfaces: createSurfaces(template, form),
     measure: createCanvasMeasurer(),
     images: new ImageCache({ maxBytes: IMAGE_CACHE_BYTES, isPinned: pinDocumentImages(editor) }),
     layerCache: new Map<string, CanvasImageSource>(),

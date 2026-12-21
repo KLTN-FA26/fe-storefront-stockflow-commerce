@@ -140,6 +140,8 @@ export class ProductViewer {
   /** Every mesh of the model, for picking: whatever is nearest under the cursor decides. */
   private modelMeshes: Mesh[] = [];
   private model: Group | null = null;
+  /** The home view's azimuth (0: +Z, the front); a cup printed in two frames faces the first. */
+  private homeAzimuth = 0;
   private materials: ProductMaterials | null = null;
   private readonly useEnvironment: boolean;
   private lighting: Lighting;
@@ -257,11 +259,31 @@ export class ProductViewer {
 
   /** Turns the camera (keeping its height and distance) to face the surface. */
   focusSurface(code: PrintAreaCode): void {
+    this.turnTo(code === "BODY" ? this.homeAzimuth : FACE_AZIMUTH[code]);
+  }
+
+  /**
+   * Makes the home view face `fraction` of the way round a cup's band from its seam (½: the front,
+   * opposite the seam; SF-06: a two-sided print faces its first frame, at ¼). With a model on show
+   * the camera turns there and "Về góc nhìn ban đầu" comes back to it.
+   */
+  setHomeAround(fraction: number): void {
+    // The band's axis angle α = 2π·fraction sits at (−sin α, ·, −cos α) (`cup-mesh.ts`): azimuth α + π.
+    const azimuth = (2 * Math.PI * fraction + Math.PI) % (2 * Math.PI);
+    if (Math.abs(azimuth - this.homeAzimuth) < 1e-9) return;
+    this.homeAzimuth = azimuth;
+    if (!this.model) return;
+    this.turnTo(azimuth);
+    this.controls.saveState();
+  }
+
+  /** Turns the camera round the target to `azimuth`, keeping its height and distance. */
+  private turnTo(azimuth: number): void {
     if (!this.model) return;
     const { target } = this.controls;
     const offset = this.camera.position.clone().sub(target);
     const spherical = new Spherical().setFromVector3(offset);
-    spherical.theta = FACE_AZIMUTH[code];
+    spherical.theta = azimuth;
     this.camera.position.copy(target).add(offset.setFromSpherical(spherical));
     this.controls.update();
   }
@@ -481,7 +503,7 @@ export class ProductViewer {
       this.scene.add(group);
       for (const code of this.textures.keys()) this.applyTexture(code);
 
-      const size = frameModel(this.camera, this.controls, group, heightMm);
+      const size = frameModel(this.camera, this.controls, group, heightMm, this.homeAzimuth);
       this.modelBounds = new Box3().setFromObject(group);
       if (before && previous.bounds) this.restoreView(before, previous.bounds, heightMm);
       // A camera already at the home pose fires no change event, so the yaw is set here as well.

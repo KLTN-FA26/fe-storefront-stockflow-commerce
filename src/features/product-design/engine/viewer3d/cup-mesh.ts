@@ -7,7 +7,7 @@ import {
   Vector2,
 } from "three";
 
-import { cupSector, type PrintSurface } from "../surfaces";
+import type { PrintSurface } from "../surfaces";
 import type { CupModel } from "../template/schema";
 
 /**
@@ -89,10 +89,10 @@ function revolveStrips(
 }
 
 /** Width of the body's print at the surface, i.e. the `u` that α = 2π maps to (the glue flap lies beyond). */
-export function printedWidthMm(model: CupModel, surface: PrintSurface): number {
-  if (surface.kind === "rect") return Math.PI * model.topDiameterMm;
-  const sector = cupSector(model);
-  return sector.sweepRad * sector.midRadiusMm;
+export function printedWidthMm(_model: CupModel, surface: PrintSurface): number {
+  // `u` runs once round the cup in every form - the sector's mid-radius arc, a straight cup's top circumference, the
+  // RECT_MEDIAN rectangle's median circumference - so the art goes round once whichever way it was laid out.
+  return surface.uRange[1] - surface.uRange[0];
 }
 
 /**

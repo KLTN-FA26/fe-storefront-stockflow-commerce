@@ -13,11 +13,14 @@ import { cn } from "@/lib/cn";
 export function RadioCard({
   value,
   chosen,
+  disabled = false,
   className,
   children,
 }: {
   value: string;
   chosen: boolean;
+  /** The option cannot be chosen now (the card is dimmed; the group's own `disabled` still wins). */
+  disabled?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -31,7 +34,7 @@ export function RadioCard({
         className,
       )}
     >
-      <RadioGroupItem id={id} value={value} className="sr-only" />
+      <RadioGroupItem id={id} value={value} disabled={disabled} className="sr-only" />
       {children}
     </Label>
   );

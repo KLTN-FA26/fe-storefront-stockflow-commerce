@@ -10,6 +10,14 @@ export type Guide = { kind: "product" | "area"; path: PathCmd[] };
 /** A dieline point plus the direction that reads as "up" on the product there (radians). */
 export type FlatPoint = PointMm & { uprightRad: number };
 
+/**
+ * How a tapered cup's wall is laid out for drawing and for the print file - the print method's `taperedCupArtwork`
+ * (BE `PrintArtwork`, owner decision N1): its sector (`FLAT_DEVELOPED`, printed flat before the cup is formed), or a
+ * rectangle along the median circumference (`RECT_MEDIAN`, printed on the formed cup, the producer bends it). A straight
+ * cup and a bag face are rectangles either way.
+ */
+export type ArtworkForm = "FLAT_DEVELOPED" | "RECT_MEDIAN";
+
 /** Surface coordinates in mm: `u` across the print area, `v` down from its top (spec §4.3). */
 export type SurfacePoint = { u: number; v: number };
 

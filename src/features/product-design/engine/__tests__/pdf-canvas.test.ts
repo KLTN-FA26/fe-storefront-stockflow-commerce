@@ -192,7 +192,6 @@ describe("print layers", () => {
     surface: cupBody,
     content,
     target: "print",
-    material: "paper-white",
     sizer,
     fonts: FONTS,
     measure: fakeMeasure,

@@ -4,10 +4,12 @@ import { SelectOption, TitledSelectContent } from "@/components/shared/TitledSel
 import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-import type { PrintAreaCode } from "../../engine";
+import { facePrinted, type PrintAreaCode } from "../../engine";
 import { BAR_HIT } from "./bar-controls";
 import { useEditorState, useStudio } from "./studio-context";
 import { faceName } from "./face-name";
+
+const UNPRINTED_SUFFIX = " (không in)";
 
 /**
  * The print areas of the template ("Thân ly"; a bag's four faces), in template order, at the end
@@ -20,7 +22,12 @@ import { faceName } from "./face-name";
 export function SurfaceSwitcher() {
   const { editor, surfaces, template } = useStudio();
   const active = useEditorState((s) => s.activeSurface);
-  const nameOf = (code: PrintAreaCode) => faceName(template.printAreas, surfaces.order, code);
+  const layout = useEditorState((s) => s.document.print?.layout);
+  const cup = template.model.kind === "parametric-cup";
+  const printed = (code: PrintAreaCode) => facePrinted(layout, code, cup);
+  // A face the layout leaves out keeps its tab (content left there from another layout can still be removed), marked.
+  const nameOf = (code: PrintAreaCode) =>
+    `${faceName(template.printAreas, surfaces.order, code)}${printed(code) ? "" : UNPRINTED_SUFFIX}`;
 
   if (surfaces.order.length === 1) {
     return (

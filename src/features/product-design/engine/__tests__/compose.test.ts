@@ -5,12 +5,13 @@ import type { ImageElement, SurfaceContent } from "../document/schema";
 import { elementMatrix } from "../geometry/element";
 import { polarWarp, warpToFlat } from "../geometry/polar-warp";
 import { arcGlyphs } from "../render/arc-text";
-import { compose, KRAFT_INK_TINT } from "../render/compose";
+import { compose } from "../render/compose";
 import type { TextMeasurer } from "../render/fonts";
 import type { ComposeTarget, DrawOp } from "../render/ops";
 import { layoutText } from "../render/text-layout";
 import { cupSector } from "../surfaces";
-import type { CupModel, MaterialKind } from "../template/schema";
+import { printedClip, printFrames } from "../surfaces/print-frames";
+import type { CupModel } from "../template/schema";
 import {
   bagFront,
   cup12oz,
@@ -32,14 +33,12 @@ const input = {
   surface: cupBody,
   content,
   target: "print" as ComposeTarget,
-  material: "paper-white" as MaterialKind,
   sizer,
   fonts: FONTS,
   measure: fakeMeasure,
 };
 
-const base = (target: ComposeTarget, material: MaterialKind = "paper-white") =>
-  compose({ ...input, target, material });
+const base = (target: ComposeTarget) => compose({ ...input, target });
 
 const opOf = <K extends DrawOp["op"]>(ops: DrawOp[], kind: K) =>
   ops.find((o): o is Extract<DrawOp, { op: K }> => o.op === kind);
@@ -123,35 +122,11 @@ describe("compose", () => {
     });
   });
 
-  // kltn-docs 01 §4.10 (2026-12-02): on the 3D model the artwork is a layer over the file's own stock, never tinted
-  it("multiplies kraft only for the flat preview", () => {
-    expect(base("texture", "kraft").some((o) => o.op === "multiply")).toBe(false);
-    expect(base("preview", "kraft").some((o) => o.op === "multiply")).toBe(true);
-    expect(base("print", "kraft").some((o) => o.op === "multiply")).toBe(false);
-    expect(base("editor", "kraft").some((o) => o.op === "multiply")).toBe(false);
-    expect(base("texture", "paper-white").some((o) => o.op === "multiply")).toBe(false);
-  });
-
-  it("tints kraft and kraft-brown with the kraft ink colour, inside the clip", () => {
-    expect(KRAFT_INK_TINT).toBe("#B4875A");
-    for (const material of ["kraft", "kraft-brown"] as const) {
-      const ops = base("preview", material);
-      expect(ops.map((o) => o.op)).toEqual([
-        "save",
-        "clip",
-        "fill",
-        "image",
-        "text",
-        "multiply",
-        "restore",
-      ]);
-      expect(opOf(ops, "multiply")).toEqual({
-        op: "multiply",
-        path: cupBody.outline(),
-        color: KRAFT_INK_TINT,
-      });
+  // Product owner 2026-12-20: no stock is simulated (no kraft tint); the material's note says it in words.
+  it("never tints the artwork, whatever the target", () => {
+    for (const target of ["texture", "preview", "print", "editor"] as const) {
+      expect(base(target).some((o) => o.op === "multiply")).toBe(false);
     }
-    expect(base("preview", "kraft-white").some((o) => o.op === "multiply")).toBe(false);
   });
 
   it("gives images and text their element matrix, opacity and local data", () => {
@@ -368,5 +343,58 @@ describe("compose", () => {
     it("does not warp an element that has no wrap flag, even on the cup", () => {
       expect(base("print").some((o) => o.op === "warpedImage" || o.op === "arcText")).toBe(false);
     });
+  });
+});
+
+// The views of the finished product show only what the print choice prints (the large print shops' proofs): on one or
+// two sides a cup's frames (with the bleed), nothing on a bag face left out. The editor and the print file keep the
+// print area's clip - the editor shows everything under its guides, the print file is checked instead.
+describe("compose: the printed part, for the views of the finished product", () => {
+  const ONE_SIDE = { printLayout: "ONE_SIDE", frameWidthMm: 60, bleedMm: 0 };
+  const frameClip = printedClip(cupBody, printFrames(ONE_SIDE, cupBody, true));
+  const clips = (target: ComposeTarget) =>
+    compose({ ...input, target, printed: frameClip }).filter((o) => o.op === "clip");
+
+  it("one side: the 3D texture and the previews are clipped to the frame too", () => {
+    expect(frameClip).not.toBeNull();
+    expect(clips("texture")).toHaveLength(2);
+    expect(clips("preview")).toHaveLength(2);
+    expect(clips("texture")[1]).toEqual({ op: "clip", path: frameClip });
+  });
+
+  it("the editor and the print file keep only the area's clip", () => {
+    expect(clips("editor")).toHaveLength(1);
+    expect(clips("print")).toHaveLength(1);
+  });
+
+  it("all round prints the whole area: no extra clip; a bag face left out prints nothing", () => {
+    expect(
+      printedClip(cupBody, printFrames({ printLayout: "FULL_WRAP" }, cupBody, true)),
+    ).toBeNull();
+    expect(
+      printedClip(bagFront, printFrames({ printLayout: "ONE_SIDE" }, bagFront, false)),
+    ).toBeNull();
+    const back = { ...bagFront, code: "BACK" as const };
+    expect(printedClip(back, printFrames({ printLayout: "ONE_SIDE" }, back, false))).toEqual([]);
+  });
+});
+
+// SF-05 (owner decision 2026-12-21): the editor lays the stock's colour from the `.glb` under the
+// content, so white artwork on kraft shows; no other target takes it.
+describe("compose: the stock's colour under the editor", () => {
+  const KRAFT = "#b4875a" as const;
+  const fills = (target: ComposeTarget) =>
+    compose({ ...input, target, paper: KRAFT }).filter((o) => o.op === "fill");
+
+  it("the editor fills the product's outline in the stock's colour before the background", () => {
+    const [paper, background] = fills("editor");
+    expect(paper).toEqual({ op: "fill", path: cupBody.productOutline(), color: KRAFT });
+    expect(background).toMatchObject({ op: "fill", color: "#FFFFFF" });
+  });
+
+  it("the print file, the 3D texture and the previews never take it", () => {
+    for (const target of ["print", "texture", "preview"] as const) {
+      expect(fills(target).map((o) => o.op === "fill" && o.color)).toEqual(["#FFFFFF"]);
+    }
   });
 });

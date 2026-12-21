@@ -41,6 +41,7 @@ vi.mock("../engine", async (importOriginal) => {
     readonly setSurfaceTexture = vi.fn();
     readonly setModel = vi.fn();
     readonly focusSurface = vi.fn();
+    readonly setHomeAround = vi.fn();
     readonly dispose = vi.fn();
     readonly setAutoRotate = vi.fn();
     readonly resetView = vi.fn();
@@ -731,9 +732,11 @@ describe("the tool panels", () => {
     const colours = screen.getByRole("group", { name: "Màu bút" });
     await user.click(within(colours).getByRole("button", { name: "Đỏ #DC2626" }));
     expect(stateOf(seen).brush.color).toBe("#DC2626");
-    expect(screen.queryByText("Giấy kraft không in được màu trắng.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Chất liệu này khó lên màu trắng hoặc rất nhạt."),
+    ).not.toBeInTheDocument();
     await user.click(within(colours).getByRole("button", { name: "Trắng #FFFFFF" }));
-    expect(screen.getByText("Giấy kraft không in được màu trắng.")).toBeInTheDocument();
+    expect(screen.getByText("Chất liệu này khó lên màu trắng hoặc rất nhạt.")).toBeInTheDocument();
 
     act(() => slider("Độ mờ đục").focus());
     await user.keyboard("{Home}");
@@ -812,7 +815,7 @@ describe("the background", () => {
       colors: ["#2563EB", expect.any(String)],
     });
 
-    await user.click(screen.getByRole("radio", { name: "Mặt sau" }));
+    await user.click(screen.getByRole("radio", { name: "Mặt sau (không in)" }));
     expect(radio("Không nền")).toBeChecked();
     expect(backgroundOf(seen, "BACK")).toEqual({ kind: "none" });
     await user.click(screen.getByRole("radio", { name: "Mặt trước" }));
@@ -833,7 +836,7 @@ describe("the background", () => {
     const colours = screen.getByRole("group", { name: "Màu nền" });
     await user.click(within(colours).getByRole("button", { name: "Trắng #FFFFFF" }));
 
-    expect(screen.getByText("Giấy kraft không in được màu trắng.")).toBeInTheDocument();
+    expect(screen.getByText("Chất liệu này khó lên màu trắng hoặc rất nhạt.")).toBeInTheDocument();
   });
 
   it("picks a pattern from previews drawn by the engine, with two colours, a scale and a rotation", async () => {
@@ -899,9 +902,10 @@ describe("the background", () => {
     expect(screen.getByText("Đã áp dụng nền cho mọi mặt")).toBeInTheDocument();
     for (const [code, tab] of [
       ["FRONT", "Mặt trước"],
-      ["BACK", "Mặt sau"],
-      ["LEFT", "Hông trái"],
-      ["RIGHT", "Hông phải"],
+      // The draft prints one side: the other faces are marked "(không in)" but still open.
+      ["BACK", "Mặt sau (không in)"],
+      ["LEFT", "Hông trái (không in)"],
+      ["RIGHT", "Hông phải (không in)"],
     ] as const) {
       expect(backgroundOf(seen, code)).toEqual(front);
       await user.click(screen.getByRole("radio", { name: tab }));

@@ -1,5 +1,5 @@
 import type { Background, DesignElement, Hex } from "../../document/schema";
-import type { CustomizationTemplate } from "../../template/schema";
+import { isDarkStock, type CustomizationTemplate } from "../../template/schema";
 import type { PreflightIssue, SurfaceScope } from "../types";
 
 // WHITE_ON_KRAFT: docs 12 §3, no numbered BR. The print colour In màu / Chỉ in đen (COLOR_NOT_ALLOWED,
@@ -9,11 +9,12 @@ import type { PreflightIssue, SurfaceScope } from "../types";
 /** WCAG relative luminance above which a colour counts as white on kraft paper. */
 const NEAR_WHITE_LUMINANCE = 0.92;
 
-/** Kraft stock cannot print white (docs 12 §3), so colour pickers warn about it too. */
-export function isKraft(template: CustomizationTemplate): boolean {
-  const { model } = template;
-  return model.kind !== "gltf" && (model.material === "kraft" || model.material === "kraft-brown");
-}
+/**
+ * The note for white on a dark stock (docs 12 §3), naming the stock when the template says which. Which stocks are dark
+ * is data: the template's `stock.tone` (the BE's print materials, product owner 2026-12-20), never a list of codes.
+ */
+const whiteOnDark = (template: CustomizationTemplate) =>
+  `${template.stock?.name ?? "Chất liệu này"} khó lên màu trắng hoặc rất nhạt.`;
 
 /** The sRGB channel of `#RRGGBB` at `from`, linearised (WCAG 2.x). */
 function linearChannel(hex: Hex, from: number): number {
@@ -52,15 +53,15 @@ function backgroundColors(background: Background): Hex[] {
   }
 }
 
-/** `WHITE_ON_KRAFT` (note) for white text or strokes on kraft. */
+/** `WHITE_ON_KRAFT` (note) for white text or strokes on a dark stock (the rule keeps its name). */
 export function elementColorIssues(scope: SurfaceScope, el: DesignElement): PreflightIssue[] {
   const { template } = scope.input;
   const issues: PreflightIssue[] = [];
-  if (isKraft(template) && elementColors(el).some(isNearWhite)) {
+  if (isDarkStock(template) && elementColors(el).some(isNearWhite)) {
     issues.push({
       ruleId: "WHITE_ON_KRAFT",
       level: "note",
-      message: "Giấy kraft không in được màu trắng.",
+      message: whiteOnDark(template),
       surfaceCode: scope.code,
       elementId: el.id,
     });
@@ -74,11 +75,11 @@ export function surfaceColorIssues(scope: SurfaceScope): PreflightIssue[] {
   const { background } = scope.content;
   const issues: PreflightIssue[] = [];
 
-  if (isKraft(template) && backgroundColors(background).some(isNearWhite)) {
+  if (isDarkStock(template) && backgroundColors(background).some(isNearWhite)) {
     issues.push({
       ruleId: "WHITE_ON_KRAFT",
       level: "note",
-      message: "Giấy kraft không in được màu trắng.",
+      message: whiteOnDark(template),
       surfaceCode: scope.code,
     });
   }

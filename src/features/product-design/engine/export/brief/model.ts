@@ -1,11 +1,13 @@
-import type { DesignDocument, DesignElement, Hex, SurfaceContent } from "../../document/schema";
+import type { DesignDocument, Hex } from "../../document/schema";
 import { elementOutline, type ElementSizer } from "../../geometry/element";
 import type { PointMm } from "../../geometry/types";
 import type { PreflightLevel, PreflightReport } from "../../preflight/types";
 import type { FontRegistry } from "../../render/fonts";
 import type { PrintSurface, SurfaceSet } from "../../surfaces/types";
-import type { CustomizationTemplate, MaterialKind, PrintArea } from "../../template/schema";
+import type { CustomizationTemplate, PrintArea } from "../../template/schema";
 import { pathBounds } from "../pdf-path";
+import { backgroundOf, describe } from "./describe";
+import { artworkFormOf, dimensionsOf } from "./facts";
 
 /** One printed element as the producer reads it: what it is, where, how big and in which colours. */
 export type BriefElement = {
@@ -53,6 +55,10 @@ export type DesignBrief = {
   sku: string;
   material: string;
   dimensions: string;
+  /** The print method and layout the customer chose ("In lụa · Một mặt"); null for a design with no print choice. */
+  printChoice: string | null;
+  /** How a tapered cup's wall is laid out in the print file, for the producer to bend it right; null otherwise. */
+  artworkForm: string | null;
   version: number;
   exportedAt: string;
   checksum: string;
@@ -60,32 +66,6 @@ export type DesignBrief = {
   colors: BriefColor[];
   issues: BriefIssue[];
 };
-
-/**
- * The stock as the brief names it - a description only: the producer chooses inks and builds the print file, so no
- * printing advice (white underlay, no white ink…) goes with it (kltn-docs 12 §3, owner decision 2026-12-02).
- */
-const MATERIALS: Record<MaterialKind, string> = {
-  "paper-white": "Giấy trắng",
-  kraft: "Giấy kraft",
-  "kraft-brown": "Giấy kraft nâu",
-  "kraft-white": "Giấy kraft trắng",
-  "pet-clear": "Nhựa PET",
-  pp: "Nhựa PP",
-};
-
-const mm = (value: number) => (Math.round(value * 10) / 10).toLocaleString("vi-VN");
-
-function dimensionsOf(template: CustomizationTemplate): string {
-  const { model } = template;
-  if (model.kind === "parametric-cup") {
-    return `Miệng Ø${mm(model.topDiameterMm)} · đáy Ø${mm(model.bottomDiameterMm)} · cao ${mm(model.heightMm)} mm; dải in cách miệng ${mm(model.bandTopOffsetMm)} mm, cách đáy ${mm(model.bandBottomOffsetMm)} mm`;
-  }
-  if (model.kind === "parametric-bag") {
-    return `Rộng ${mm(model.widthMm)} · hông ${mm(model.gussetMm)} · cao ${mm(model.heightMm)} mm; gấp miệng ${mm(model.topFoldMm)} mm, cách đáy ${mm(model.bottomMarginMm)} mm`;
-  }
-  return "Theo mô hình của mẫu";
-}
 
 /** The `u` of the centre line: the cup's front (where the sector's upright is 0), a face's middle. */
 function centreU(surface: PrintSurface): number {
@@ -95,49 +75,6 @@ function centreU(surface: PrintSurface): number {
     return -a / (b - a);
   }
   return (surface.uRange[0] + surface.uRange[1]) / 2;
-}
-
-function describe(el: DesignElement, fonts: FontRegistry) {
-  switch (el.type) {
-    case "image": {
-      // The inks of a flat image are its printed colours (filled in from the server's reading, or ticked by the
-      // customer); a photo prints in process colours, none of its own. Unsure says nothing more.
-      const tone =
-        el.tone === "flat"
-          ? " · màu đặc"
-          : el.tone === "continuous"
-            ? " · ảnh chụp / chuyển màu"
-            : "";
-      return {
-        kind: "Ảnh / logo",
-        content: `Ảnh khách tải lên (tệp gốc trong gói)${tone}`,
-        colors: el.tone === "continuous" ? [] : [...(el.inks ?? [])],
-      };
-    }
-    case "drawing":
-      return {
-        kind: "Nét vẽ tay",
-        content: `${el.strokes.length} nét`,
-        colors: el.strokes.flatMap((s) => (s.mode === "draw" ? [s.color] : [])),
-      };
-    case "text": {
-      const style = [el.bold ? "đậm" : "", el.italic ? "nghiêng" : ""].filter(Boolean).join(", ");
-      const label = fonts[el.fontCode]?.label ?? el.fontCode;
-      return {
-        kind: "Chữ",
-        content: `“${el.content.replace(/\s+/g, " ").trim()}”`,
-        colors: el.outline ? [el.color, el.outline.color] : [el.color],
-        font: `${label}${style ? `, ${style}` : ""}, ${mm(el.sizePt)} pt`,
-      };
-    }
-  }
-}
-
-function backgroundOf(content: SurfaceContent | undefined): string {
-  const background = content?.background;
-  if (!background || background.kind === "none") return "Không có nền (để màu vật liệu)";
-  if (background.kind === "color") return `Màu trơn ${background.color} phủ toàn vùng in`;
-  return `Hoạ tiết ${background.patternId}, màu ${background.colors.join(" và ")}`;
 }
 
 /**
@@ -157,10 +94,15 @@ export function buildDesignBrief(input: {
   version: number;
   exportedAt: string;
   checksum: string;
+  /** "In lụa · Một mặt": the chosen print option, as the customer read it; absent with no print choice. */
+  printChoice?: string;
 }): DesignBrief {
   const { template, surfaces, document, report, sizer, fonts } = input;
   const cup = template.model.kind === "parametric-cup" ? template.model : null;
-  const material = template.model.kind === "gltf" ? null : MATERIALS[template.model.material];
+  // The stock as the brief names it - a description only, no printing advice (kltn-docs 12 §3, 2026-12-02): its name
+  // from the BE's print materials, else its code.
+  const material =
+    template.stock?.name ?? (template.model.kind === "gltf" ? null : template.model.material);
   const colors = new Map<Hex, Set<string>>();
   const use = (hex: Hex, where: string) =>
     colors.set(hex, (colors.get(hex) ?? new Set()).add(where));
@@ -226,6 +168,8 @@ export function buildDesignBrief(input: {
     sku: template.sku,
     material: material ?? "Theo mẫu",
     dimensions: dimensionsOf(template),
+    printChoice: input.printChoice ?? null,
+    artworkForm: artworkFormOf(template, areas[0]?.surface),
     version: input.version,
     exportedAt: input.exportedAt,
     checksum: input.checksum,

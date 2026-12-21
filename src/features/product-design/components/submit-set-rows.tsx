@@ -13,6 +13,7 @@ import { designCardView } from "../selectors";
 import type { Design } from "../types";
 import type { BundleStep } from "./studio/submission-bundle";
 import type { RowState } from "./submit-set-run";
+import { ServerNotes } from "./submit-set-server-notes";
 
 const DRAW_STEPS: readonly BundleStep[] = ["preview", "print", "spec"];
 const DRAW_LABELS: Record<BundleStep, string> = {
@@ -115,7 +116,9 @@ function SetRow({ design, row }: { design: Design; row: RowState }) {
   const { label, icon: Icon, tone, spin } = statusOf(row);
   const failed = row.kind === "failed" || row.kind === "stopped";
   const detail =
-    row.kind === "drawing" || failed || (row.kind === "passed" && row.notes.length > 0);
+    row.kind === "drawing" ||
+    failed ||
+    (row.kind === "passed" && (row.notes.length > 0 || row.server !== undefined));
   return (
     // No picture: a design's preview is drawn only when it is sent, and the product's photo is not the design.
     <li
@@ -154,6 +157,7 @@ function SetRow({ design, row }: { design: Design; row: RowState }) {
           ) : null}
           {row.kind === "stopped" ? <StoppedRow designId={design.id} row={row} /> : null}
           {row.kind === "failed" ? <FailedChecks designId={design.id} row={row} /> : null}
+          {row.kind === "passed" && row.server ? <ServerNotes server={row.server} /> : null}
           {row.kind === "passed" && row.notes.length > 0 ? <PrintNotes row={row} /> : null}
         </div>
       ) : null}

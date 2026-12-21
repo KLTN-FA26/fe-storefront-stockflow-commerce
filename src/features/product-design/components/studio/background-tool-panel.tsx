@@ -5,7 +5,7 @@ import { Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RadioGroup } from "@/components/ui/radio-group";
 
-import { isKraft, type Background, type EditorState } from "../../engine";
+import { isDarkStock, takesBackground, type Background, type EditorState } from "../../engine";
 import {
   applyBackground,
   applyBackgroundToAll,
@@ -26,6 +26,9 @@ const KINDS: readonly { kind: BackgroundKind; label: string }[] = [
   { kind: "pattern", label: "Hoạ tiết" },
 ];
 
+const NO_BACKGROUND_HINT =
+  "In một mặt / hai mặt chỉ in trong khung nên không dùng nền. Muốn nền phủ thân ly, đổi sang in quấn quanh thân.";
+
 /** The active surface's background (a stable reference for `useEditorState`). */
 const activeBackground = (s: EditorState): Background =>
   s.document.surfaces[s.activeSurface]?.background ?? NO_BACKGROUND;
@@ -40,7 +43,10 @@ export function BackgroundToolPanel() {
   const code = useEditorState((s) => s.activeSurface);
   const readOnly = useEditorState((s) => s.readOnly);
   const background = useEditorState(activeBackground);
-  const kraft = isKraft(template);
+  const kraft = isDarkStock(template);
+  // Owner decision 2026-12-21: a cup printed in frames (one or two sides) takes no background - only "Không nền".
+  const layout = useEditorState((s) => s.document.print?.layout);
+  const allowed = takesBackground(template, layout);
   const set = (next: Background, session?: string) => applyBackground(editor, code, next, session);
 
   return (
@@ -60,12 +66,14 @@ export function BackgroundToolPanel() {
             key={kind}
             value={kind}
             chosen={kind === background.kind}
+            disabled={!allowed && kind !== "none"}
             className="flex px-3"
           >
             <span className="text-ink-primary text-sm font-medium">{label}</span>
           </RadioCard>
         ))}
       </RadioGroup>
+      {allowed ? null : <p className="text-ink-secondary text-sm">{NO_BACKGROUND_HINT}</p>}
       {background.kind === "color" ? (
         <ColorField
           label="Màu nền"

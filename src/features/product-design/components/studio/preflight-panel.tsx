@@ -10,7 +10,6 @@ import type { PreflightLevel, PreflightReport, PrintAreaCode } from "../../engin
 import type { ReportedPreflightIssue } from "../../types";
 import { AskSales, needsSale } from "./ask-sales";
 import { usePreflightReport } from "./preflight-context";
-import { ServerPreflight } from "./server-preflight";
 import { useStudio } from "./studio-context";
 
 const LEVELS: Record<PreflightLevel, { label: string; icon: typeof Info; tone: string }> = {
@@ -185,7 +184,6 @@ export function PreflightPanel({ heading = true }: { heading?: boolean } = {}) {
           Tải lại ảnh
         </Button>
       ) : null}
-      <ServerPreflight />
     </section>
   );
 }

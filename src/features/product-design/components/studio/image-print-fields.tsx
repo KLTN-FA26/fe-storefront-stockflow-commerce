@@ -32,6 +32,8 @@ export function ImagePrintFields({
   onChange: (changes: Pick<ImageElement, "tone" | "inks">) => void;
 }) {
   const tone = element.tone ?? "unsure";
+  // While the server reads the image the button carries a small dot; nothing waits on it.
+  const reading = useImageAnalysis(designId, element.assetId);
   const chosen = new Set(element.inks ?? []);
   const photoRefused =
     tone === "continuous" && list.option !== undefined && list.option.toneMode !== "PHOTO";
@@ -41,11 +43,20 @@ export function ImagePrintFields({
       icon={Layers}
       text={L.button}
       disabled={disabled}
+      face={
+        reading.isFetching ? (
+          <span
+            title={L.detecting}
+            aria-hidden
+            className="bg-accent size-1.5 animate-pulse rounded-full motion-reduce:animate-none"
+          />
+        ) : null
+      }
       // Khung đã gồm phần đệm: nội dung co theo khung, không đặt rộng cố định (chú thích dài sẽ tràn ra ngoài).
       className="w-80"
     >
       <div className="flex min-w-0 flex-col gap-3">
-        <DetectedLine designId={designId} assetId={element.assetId} />
+        <DetectedLine reading={reading} />
         <fieldset className="flex flex-col gap-2">
           <legend className="text-ink-secondary mb-1 text-xs">{L.tone}</legend>
           <RadioGroup
@@ -100,8 +111,8 @@ export function ImagePrintFields({
 }
 
 /** What the server read of the image (studio prefill of inks), or nothing when it could not tell. */
-function DetectedLine({ designId, assetId }: { designId: string; assetId: string }) {
-  const { data, isPending, isError } = useImageAnalysis(designId, assetId);
+function DetectedLine({ reading }: { reading: ReturnType<typeof useImageAnalysis> }) {
+  const { data, isPending, isError } = reading;
   if (isError) return null;
   if (isPending) return <p className="text-ink-secondary text-xs">{L.detecting}</p>;
   if (data.outcome !== "ANALYSED" || data.tone === "UNSURE") return null;

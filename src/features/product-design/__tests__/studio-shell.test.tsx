@@ -235,7 +235,9 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
 
   it("Esc in a field of the panel is the field's, not the panel's", async () => {
     const user = userEvent.setup();
-    await openCup();
+    // A bag face takes a background (a cup printed in frames does not, next test).
+    await designBackend();
+    await openStudio(MOCK_DESIGN_IDS.draft);
 
     await user.click(railItem("Nền (G)"));
     await user.click(within(toolOptions()!).getByRole("radio", { name: "Màu" }));
@@ -243,6 +245,18 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     await user.click(code);
     await user.keyboard("{Escape}");
     expect(toolOptions()).toBeInTheDocument();
+  });
+
+  it("a cup printed on one side takes no background: only Không nền, with the reason", async () => {
+    const user = userEvent.setup();
+    await openCup();
+
+    await user.click(railItem("Nền (G)"));
+    const options = within(toolOptions()!);
+    expect(options.getByRole("radio", { name: "Màu" })).toBeDisabled();
+    expect(options.getByRole("radio", { name: "Hoạ tiết" })).toBeDisabled();
+    expect(options.getByRole("radio", { name: "Không nền" })).toBeEnabled();
+    expect(options.getByText(/không dùng nền/)).toBeInTheDocument();
   });
 
   it("puts the context bar under the header, with the print area at its end", async () => {
@@ -266,15 +280,19 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
       within(faces)
         .getAllByRole("radio")
         .map((face) => face.textContent),
-    ).toEqual(["Mặt trước", "Mặt sau", "Hông trái", "Hông phải"]);
+    ).toEqual(["Mặt trước", "Mặt sau (không in)", "Hông trái (không in)", "Hông phải (không in)"]);
     expect(within(faces).getByRole("radio", { name: "Mặt trước" })).toBeChecked();
+    expect(screen.queryByText(/Mặt này không in với cách in đã chọn/)).not.toBeInTheDocument();
 
-    await user.click(within(faces).getByRole("radio", { name: "Mặt sau" }));
-    expect(within(faces).getByRole("radio", { name: "Mặt sau" })).toBeChecked();
+    // One side prints the front only: the back stays open (content left there can be removed), with the reason.
+    const back = within(faces).getByRole("radio", { name: "Mặt sau (không in)" });
+    await user.click(back);
+    expect(back).toBeChecked();
     expect(screen.getByRole("img", { name: "Bản thiết kế Mặt sau, 0 phần tử" })).toBeVisible();
+    expect(screen.getByText(/Mặt này không in với cách in đã chọn/)).toBeInTheDocument();
     // Pressing the face that is active keeps it.
-    await user.click(within(faces).getByRole("radio", { name: "Mặt sau" }));
-    expect(within(faces).getByRole("radio", { name: "Mặt sau" })).toBeChecked();
+    await user.click(back);
+    expect(back).toBeChecked();
   });
 
   it("below xl a bag's faces are a compact Mặt in list, so the bar keeps them whole", async () => {
@@ -295,9 +313,9 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     expect(list).toHaveTextContent("Mặt trước");
 
     await user.click(list);
-    await user.click(await screen.findByRole("option", { name: "Hông trái" }));
+    await user.click(await screen.findByRole("option", { name: "Hông trái (không in)" }));
     expect(list).toHaveTextContent("Hông trái");
-    expect(within(group).getByRole("radio", { name: "Hông trái" })).toBeChecked();
+    expect(within(group).getByRole("radio", { name: "Hông trái (không in)" })).toBeChecked();
     expect(screen.getByRole("img", { name: "Bản thiết kế Hông trái, 0 phần tử" })).toBeVisible();
   });
 

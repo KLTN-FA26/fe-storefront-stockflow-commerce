@@ -169,7 +169,7 @@ describe("buildDesignBrief", () => {
     expect(area.topLabel).toBe("mép trên vùng in");
     expect(area.elements[0]?.fromTopMm).toBeCloseTo(30, 6);
     expect(area.elements[0]?.acrossMm).toBeCloseTo(-20, 6);
-    expect(result.material).toBe("Giấy kraft nâu");
+    expect(result.material).toBe("Kraft nâu");
     // a description only: no printing advice goes to the producer (kltn-docs 12 §3, 2026-12-02)
     expect(result).not.toHaveProperty("printColor");
     expect(JSON.stringify(result)).not.toMatch(/lót mực trắng|không in mực trắng/);

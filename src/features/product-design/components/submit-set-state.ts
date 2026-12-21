@@ -6,6 +6,7 @@ import { DESIGN_STATUS_META } from "../lifecycle";
 import type { DesignStatus, ReportedPreflightIssue } from "../types";
 import { ExportError } from "./studio/export-renderer";
 import type { BundleStep } from "./studio/submission-bundle";
+import type { ServerCheck } from "./submit-set-server";
 
 // What the run of "Gửi duyệt" (`submit-set-run.ts`) shows: where each design stands, the
 // phase, what it announces, and how a stop is worded.
@@ -14,7 +15,8 @@ import type { BundleStep } from "./studio/submission-bundle";
 export type RowState =
   | { kind: "waiting" }
   | { kind: "checking" }
-  | { kind: "passed"; notes: PreflightIssue[] }
+  /** `server`: what the server's checks answered (step 1); absent on a row passed before them. */
+  | { kind: "passed"; notes: PreflightIssue[]; server?: ServerCheck }
   | { kind: "failed"; issues: ReportedPreflightIssue[] }
   | { kind: "drawing"; step: BundleStep; fraction: number }
   | { kind: "uploading" }

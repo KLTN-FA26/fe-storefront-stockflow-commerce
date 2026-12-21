@@ -18,7 +18,7 @@ import { runPreflight } from "../preflight/run";
 import type { PreflightInput, PreflightIssue, PreflightRuleId } from "../preflight/types";
 import { effectiveDpi } from "../geometry/units";
 import { createSurfaces, cupSector } from "../surfaces";
-import type { BagModel, CupModel, CustomizationTemplate, PrintAreaCode } from "../template/schema";
+import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
 import { bagM, cup12oz, cupBody, drawingEl, imageEl, sizer, textEl } from "./fixtures";
 
 const cupModel = cup12oz.model;
@@ -665,7 +665,7 @@ describe("WHITE_ON_KRAFT", () => {
   const white = (surfaceCode: PrintAreaCode, elementId?: string): PreflightIssue => ({
     ruleId: "WHITE_ON_KRAFT",
     level: "note",
-    message: "Giấy kraft không in được màu trắng.",
+    message: "Kraft nâu khó lên màu trắng hoặc rất nhạt.",
     surfaceCode,
     ...(elementId === undefined ? {} : { elementId }),
   });
@@ -713,23 +713,29 @@ describe("WHITE_ON_KRAFT", () => {
     expect(only(runPreflight(input(pattern)).issues, "WHITE_ON_KRAFT")).toEqual([white("BACK")]);
   });
 
-  it("applies to kraft bags and cups, not to white kraft, white paper or clear PET", () => {
+  // Product owner 2026-12-20: which stocks are dark is data (the BE's print materials), read as the template's stock
+  // tone, never a list of material codes: a material added later is warned about by its tone alone.
+  it("applies to every DARK stock by its tone, whatever its code, and names it; not to WHITE or OTHER", () => {
     const el = textEl("txt", { color: "#FFFFFF" });
-    const bagIssues = (material: BagModel["material"]) =>
-      whiteIssues(el, { model: { ...bagModel, material } });
-    expect(bagIssues("kraft-brown")).toEqual([white("FRONT", "txt")]);
-    expect(bagIssues("kraft-white")).toEqual([]);
+    const issuesOn = (stock: CustomizationTemplate["stock"]) => whiteIssues(el, { stock });
+    expect(issuesOn({ code: "kraft-black", name: "Kraft đen", tone: "DARK" })).toEqual([
+      { ...white("FRONT", "txt"), message: "Kraft đen khó lên màu trắng hoặc rất nhạt." },
+    ]);
+    expect(issuesOn({ code: "kraft-brown", name: "Kraft nâu", tone: "WHITE" })).toEqual([]);
+    expect(issuesOn({ code: "pet-clear", name: "Nhựa PET trong", tone: "OTHER" })).toEqual([]);
+    // A template frozen before materials were data has no stock: nothing to warn about.
+    expect(issuesOn(undefined)).toEqual([]);
 
-    const cupIssues = (material: CupModel["material"]) => {
-      const doc = docOf({
-        BODY: content([textEl("txt", { color: "#FFFFFF", placement: cupPlacement })]),
-      });
-      const template = { ...cup12oz, model: { ...cupModel, material } };
-      return only(runPreflight(input(doc, template)).issues, "WHITE_ON_KRAFT");
+    const doc = docOf({
+      BODY: content([textEl("txt", { color: "#FFFFFF", placement: cupPlacement })]),
+    });
+    const darkCup = {
+      ...cup12oz,
+      stock: { code: "kraft", name: "Giấy kraft", tone: "DARK" as const },
     };
-    expect(cupIssues("kraft")).toEqual([white("BODY", "txt")]);
-    expect(cupIssues("paper-white")).toEqual([]);
-    expect(cupIssues("pet-clear")).toEqual([]);
+    expect(only(runPreflight(input(doc, darkCup)).issues, "WHITE_ON_KRAFT")).toEqual([
+      { ...white("BODY", "txt"), message: "Giấy kraft khó lên màu trắng hoặc rất nhạt." },
+    ]);
   });
 });
 

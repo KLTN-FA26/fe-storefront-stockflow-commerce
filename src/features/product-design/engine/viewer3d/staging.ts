@@ -94,6 +94,7 @@ export function frameModel(
   controls: OrbitControls,
   group: Group,
   heightMm: number,
+  azimuth = 0,
 ): Vector3 {
   const box = new Box3().setFromObject(group);
   const size = box.getSize(new Vector3());
@@ -115,7 +116,7 @@ export function frameModel(
   camera.far = heightMm * 20;
   camera.updateProjectionMatrix();
   controls.target.copy(centre);
-  camera.position.setFromSpherical(new Spherical(distance, HOME_POLAR_RAD, 0)).add(centre);
+  camera.position.setFromSpherical(new Spherical(distance, HOME_POLAR_RAD, azimuth)).add(centre);
   controls.update();
   controls.saveState();
   return size;

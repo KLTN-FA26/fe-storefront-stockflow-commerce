@@ -2,10 +2,8 @@ import { formatDateTime } from "@/lib/format";
 
 import {
   areaFramedSet,
-  BRIEF_PAGE_MM,
   buildDesignBrief,
   buildPrintPdf,
-  buildSheetPdf,
   mmToPx,
   printDpi,
   type Background,
@@ -97,6 +95,8 @@ export async function buildSubmissionBundle(input: {
   maxFileBytes?: number;
   /** FE-02 §A6: the chosen print option's bleed: every page's BleedBox reaches this far past its TrimBox. */
   bleedMm?: number;
+  /** "In lụa · Một mặt": the chosen print option, named on the design brief's overview. */
+  printChoice?: string;
 }): Promise<SubmissionBundle> {
   const { name, document, template, surfaces, report, checksum, renderer, onStep, signal } = input;
 
@@ -158,10 +158,10 @@ export async function buildSubmissionBundle(input: {
     version: input.version,
     exportedAt: formatDateTime(createdAt.toISOString()),
     checksum,
+    ...(input.printChoice ? { printChoice: input.printChoice } : {}),
   });
-  const briefPages = await renderer.designBrief(brief, preview);
+  const spec = await renderer.designBrief(brief, preview, profiles.rgb);
   await breathe();
-  const spec = await buildSheetPdf(briefPages, BRIEF_PAGE_MM.width, BRIEF_PAGE_MM.height);
 
   const bundle: SubmissionBundle = {
     CUSTOMER_PREVIEW: { name: "preview.png", type: "image/png", bytes: preview },

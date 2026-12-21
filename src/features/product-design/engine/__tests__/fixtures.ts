@@ -28,6 +28,7 @@ export const cup12oz: CustomizationTemplate = {
     bandBottomOffsetMm: 8,
     material: "paper-white",
   },
+  stock: { code: "paper-white", name: "Giấy trắng", tone: "WHITE" },
   printAreas: [
     {
       code: "BODY",
@@ -79,6 +80,7 @@ export const bagM: CustomizationTemplate = {
     bottomMarginMm: 0,
     material: "kraft-brown",
   },
+  stock: { code: "kraft-brown", name: "Kraft nâu", tone: "DARK" },
   printAreas: [
     bagFace("FRONT", "Mặt trước", 260),
     bagFace("BACK", "Mặt sau", 260),

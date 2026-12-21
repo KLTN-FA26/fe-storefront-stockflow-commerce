@@ -3,6 +3,8 @@ import {
   clampPlacement,
   copySurface,
   duplicateElement,
+  inksOfElement,
+  releaseInks,
   removeElement,
   reorderElement,
   surfaceSnapTargets,
@@ -104,7 +106,11 @@ export function nudgeSelection(services: Services, dx: number, dy: number): bool
 export function removeSelection(services: Services): boolean {
   const selection = currentSelection(services);
   if (!selection || !canTransform(services.editor, selection.element)) return false;
-  services.editor.apply((doc) => removeElement(doc, selection.code, selection.element.id));
+  // The inks it alone used go with it, in the same step (an undo brings both back).
+  const { code, element } = selection;
+  services.editor.apply((doc) =>
+    releaseInks(removeElement(doc, code, element.id), inksOfElement(element)),
+  );
   services.announce(STUDIO_ANNOUNCEMENTS.elementRemoved);
   return true;
 }

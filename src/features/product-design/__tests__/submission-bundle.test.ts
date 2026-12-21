@@ -6,6 +6,9 @@ import type { ExportRenderer } from "../components/studio/export-renderer";
 import { buildSubmissionBundle, type BundleStep } from "../components/studio/submission-bundle";
 import { createSizer, createSurfaces, emptyDocument, mmToPt, mmToPx, printDpi } from "../engine";
 import { bagM, cup12oz, fakeMeasure, FONTS, PNG_1x1 } from "../engine/__tests__/fixtures";
+
+/** The design brief as the renderer hands it over: a PDF. */
+const SPEC_PDF = new TextEncoder().encode("%PDF-1.7 brief");
 // The print file needs its colour profiles: jsdom serves no `public/` files.
 vi.mock(
   "../components/studio/print-profiles",
@@ -17,7 +20,7 @@ const fakeRenderer = () => ({
   preview: vi.fn<ExportRenderer["preview"]>(async () => PNG_1x1),
   printSurface: vi.fn<ExportRenderer["printSurface"]>(async () => [{ png: PNG_1x1, heightPx: 1 }]),
   printVector: vi.fn<ExportRenderer["printVector"]>(async () => null),
-  designBrief: vi.fn<ExportRenderer["designBrief"]>(async () => [PNG_1x1]),
+  designBrief: vi.fn<ExportRenderer["designBrief"]>(async () => SPEC_PDF),
   release: vi.fn<ExportRenderer["release"]>(),
 });
 

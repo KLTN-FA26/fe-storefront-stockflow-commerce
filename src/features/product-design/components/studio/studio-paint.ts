@@ -3,14 +3,19 @@ import {
   renderSurface,
   type ChromeColors,
   type ComposeTarget,
-  type CustomizationTemplate,
-  type MaterialKind,
+  type Hex,
+  type RectMm,
   type PrintAreaCode,
   type RenderEnv,
   type SurfaceContent,
 } from "../../engine";
 import type { StudioServices } from "./studio-context";
-import { frameGuides, printFrames, type FrameGuides } from "../../engine/surfaces/print-frames";
+import {
+  frameGuides,
+  printedClip,
+  printFrames,
+  type PrintFrames,
+} from "../../engine/surfaces/print-frames";
 import type { PrintSurface } from "../../engine/surfaces/types";
 import { optionOf } from "../../print-option-schema";
 
@@ -66,10 +71,6 @@ export function readChromeColors(): ChromeColors {
     placeholder: read(CHROME_TOKENS.placeholder),
   };
 }
-
-/** A glTF template never reaches the studio (no surfaces are built for it); paper is a neutral default. */
-export const materialOf = (template: CustomizationTemplate): MaterialKind =>
-  template.model.kind === "gltf" ? "paper-white" : template.model.material;
 
 function newCanvas(widthPx: number, heightPx: number) {
   const canvas = document.createElement("canvas");
@@ -156,13 +157,21 @@ export type PaintOptions = {
    * (`RenderEnv.transientResolution`; a wrapped image's source still is, by its size in px).
    */
   keepLayers?: boolean;
+  /** SF-05: the stock's colour from the `.glb`, under the editor's content (`ComposeInput.paper`). */
+  paper?: Hex | null;
+  /** The part of the surface painted (the editor's view of one frame, `frameView`); absent: the whole surface. */
+  view?: RectMm | null;
 };
 
 /**
  * SF-7: the frames of the document's print choice on `surface` (BE `PrintFrames`), while the template still offers
- * that choice; none on a v1 document.
+ * that choice; none on a v1 document. The editor draws them as guides; the views of the finished product (3D texture,
+ * previews) are clipped to what they print (`printedClip`); the print file is not (it is checked instead).
  */
-function editorFrames(services: PaintServices, surface: PrintSurface): FrameGuides | null {
+export function choiceFrames(
+  services: Pick<PaintServices, "editor" | "printConfig" | "template">,
+  surface: PrintSurface,
+): PrintFrames | null {
   const print = services.editor.store.getState().document.print;
   const option = optionOf(
     services.printConfig?.printOptions ?? [],
@@ -170,7 +179,7 @@ function editorFrames(services: PaintServices, surface: PrintSurface): FrameGuid
   );
   if (!option) return null;
   const cup = services.template.model.kind === "parametric-cup";
-  return frameGuides(surface, printFrames(option, surface, cup));
+  return printFrames(option, surface, cup);
 }
 
 /**
@@ -184,18 +193,26 @@ export function paintSurface(
   code: PrintAreaCode,
   target: ComposeTarget,
   pxPerMm: number,
-  { underlay = null, warpBudgetPx, keepLayers = true }: PaintOptions = {},
+  {
+    underlay = null,
+    warpBudgetPx,
+    keepLayers = true,
+    paper = null,
+    view = null,
+  }: PaintOptions = {},
 ): void {
   const surface = services.surfaces.byCode[code];
   if (surface === undefined || !(pxPerMm > 0)) return;
+  const frames = target === "print" ? null : choiceFrames(services, surface);
   const ops = compose({
-    frames: target === "editor" ? editorFrames(services, surface) : null,
+    frames: target === "editor" && frames ? frameGuides(surface, frames) : null,
+    printed: target !== "editor" && frames ? printedClip(surface, frames) : null,
+    paper,
     surface,
     content:
       (services.livePreview.document ?? services.editor.store.getState().document).surfaces[code] ??
       NO_CONTENT,
     target,
-    material: materialOf(services.template),
     sizer: services.sizer,
     fonts: services.fonts,
     measure: services.measure,
@@ -210,6 +227,6 @@ export function paintSurface(
     ...(keepLayers ? {} : { transientResolution: true }),
     ...(warpBudgetPx === undefined ? {} : { warpBudgetPx }),
   };
-  renderSurface(canvas, ops, env, surface.flatBounds);
+  renderSurface(canvas, ops, env, view ?? surface.flatBounds);
   if (underlay !== null) paintUnderlay(canvas, underlay);
 }

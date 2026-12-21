@@ -10,7 +10,9 @@ import { designKeys } from "./queries";
 export function imageAnalysisQuery(designId: string, assetId: string) {
   return queryOptions({
     queryKey: designKeys.imageAnalysis(designId, assetId),
-    queryFn: ({ signal }) => getImageAnalysis(designId, assetId, signal),
+    // No abort signal on purpose: a query that took the signal is cancelled once nothing observes it, and the image's
+    // options close as soon as it is undone - the reading must still land for a redo to fill the image in.
+    queryFn: () => getImageAnalysis(designId, assetId),
     staleTime: Infinity,
     retry: false,
   });

@@ -1,24 +1,22 @@
 "use client";
 
-import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useId, useRef } from "react";
 
-import { Button } from "@/components/ui/button";
-
-import { MAX_ZOOM, MIN_ZOOM, type RectMm } from "../../engine";
+import type { RectMm } from "../../engine";
 import { InteractionOverlay, type OverlayHandle } from "./interaction-overlay";
 import { hasCoarsePointer, stagePxPerMm } from "./stage-resolution";
-import { StudioIconButton } from "./studio-icon-button";
 import { useEditorState, useStudio } from "./studio-context";
 import { TextEditOverlay } from "./text-edit-overlay";
+import { StageZoomBar } from "./stage-zoom-bar";
 import { useStagePinch } from "./use-stage-pinch";
+import { useStageView } from "./use-stage-view";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
 import { useAssetDrop } from "./use-asset-drop";
+import { usePaperColours } from "./use-paper-colours";
 import { useElementSize, useSurfacePaint } from "./use-surface-paint";
 
 /** Room left around the dieline at "Vừa khung", in CSS px (the stage's `p-6`). */
 const STAGE_GUTTER_PX = 24;
-const ZOOM_STEP = 1.25;
 
 /** CSS px per mm that fits the product body in `box` with the gutter around it. */
 function fitScale(box: { width: number; height: number }, bounds: RectMm) {
@@ -35,7 +33,7 @@ function fitScale(box: { width: number; height: number }, bounds: RectMm) {
  * view takes no touch scrolling of its own.
  */
 export function CanvasStage() {
-  const { editor, surfaces, template, stageRef } = useStudio();
+  const { editor, template, stageRef } = useStudio();
   const active = useEditorState((s) => s.activeSurface);
   const zoom = useEditorState((s) => s.zoom);
   const count = useEditorState((s) => s.document.surfaces[s.activeSurface]?.elements.length ?? 0);
@@ -53,18 +51,27 @@ export function CanvasStage() {
   });
   const focusStage = useCallback(() => viewportRef.current?.focus({ preventScroll: true }), []);
 
-  const bounds = surfaces.byCode[active]?.flatBounds;
+  // A cup on one side shows its frame only; "Xem cả vòng ly" the whole surface (owner decision 2026-12-21).
+  const stage = useStageView();
+  const { bounds } = stage;
   const cssPxPerMm = bounds ? fitScale(viewport, bounds) * zoom : 0;
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   const pxPerMm = bounds
     ? stagePxPerMm({ cssPxPerMm, dpr, bounds, coarsePointer: hasCoarsePointer() })
     : 0;
-  useSurfacePaint(canvasRef, active, "editor", pxPerMm);
+  const paper = usePaperColours();
+  useSurfacePaint(
+    canvasRef,
+    active,
+    "editor",
+    pxPerMm,
+    paper[active] ?? null,
+    stage.framed && !stage.whole ? (bounds ?? null) : null,
+  );
 
   const drop = useAssetDrop({ canvasRef, active, bounds, cssPxPerMm });
 
   const name = template.printAreas.find((area) => area.code === active)?.name ?? active;
-  const percent = Math.round(zoom * 100);
 
   return (
     <div ref={stageRef} className="flex min-h-0 flex-1 flex-col">
@@ -109,38 +116,14 @@ export function CanvasStage() {
         Mũi tên: dịch phần tử 0,5 mm (giữ Shift: 5 mm). Delete: xoá. Ctrl+D: nhân bản. Ctrl+] và
         Ctrl+[: đưa lên, đưa xuống. Ctrl+Z: hoàn tác. Enter: sửa chữ đang chọn. Esc: bỏ chọn.
       </p>
-      <div className="border-border-default flex items-center gap-1 border-t px-2 py-1">
-        <StudioIconButton
-          label="Thu nhỏ"
-          onClick={() => editor.setZoom(zoom / ZOOM_STEP)}
-          disabled={zoom <= MIN_ZOOM}
-        >
-          <ZoomOut aria-hidden />
-        </StudioIconButton>
-        <output
-          aria-label="Mức phóng"
-          className="text-ink-secondary w-14 text-center text-sm tabular-nums"
-        >
-          {percent}%
-        </output>
-        <StudioIconButton
-          label="Phóng to"
-          onClick={() => editor.setZoom(zoom * ZOOM_STEP)}
-          disabled={zoom >= MAX_ZOOM}
-        >
-          <ZoomIn aria-hidden />
-        </StudioIconButton>
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11 rounded-[var(--r-md)] px-3"
-          onClick={() => editor.setZoom(1)}
-          disabled={zoom === 1}
-        >
-          <Maximize aria-hidden className="mr-1.5 size-4" />
-          Vừa khung
-        </Button>
-      </div>
+      <StageZoomBar
+        zoom={zoom}
+        onZoom={(next) => editor.setZoom(next)}
+        framed={stage.framed}
+        whole={stage.whole}
+        onWhole={stage.setWhole}
+        hidden={stage.hidden}
+      />
     </div>
   );
 }

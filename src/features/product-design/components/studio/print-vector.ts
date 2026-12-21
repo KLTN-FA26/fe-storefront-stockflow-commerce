@@ -30,7 +30,7 @@ function textStyles(content: SurfaceContent, fonts: FontRegistry): GlyphStyle[] 
 }
 
 /** An image source as PNG bytes at its own size (a canvas layer as it is, a decoded asset redrawn). */
-async function pngOfSource(source: CanvasImageSource): Promise<Uint8Array> {
+export async function pngOfSource(source: CanvasImageSource): Promise<Uint8Array> {
   if (source instanceof HTMLCanvasElement) return pngOf(source);
   const sized = source as {
     naturalWidth?: number;
