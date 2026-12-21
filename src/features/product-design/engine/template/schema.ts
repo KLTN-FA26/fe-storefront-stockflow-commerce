@@ -23,8 +23,9 @@ export const cupModelSchema = z.object({
   rimMm: offsetMm,
   bandTopOffsetMm: offsetMm,
   bandBottomOffsetMm: offsetMm,
-  // kltn-docs 01 §4.10: paper, kraft, PET and PP (PP added 2026-12-02), read from the `.glb`'s `stock:<code>`
-  material: z.enum(["paper-white", "kraft", "pet-clear", "pp"]),
+  // kltn-docs 01 §4.10: the code the `.glb` names on its print meshes (`stock:<code>`). Which codes exist is data, the
+  // BE's print materials (product owner, 2026-12-20): any code is read, its facts come in the template's `stock`.
+  material: z.string().min(1),
 });
 
 export const bagModelSchema = z.object({
@@ -37,7 +38,7 @@ export const bagModelSchema = z.object({
   // an old template's `handle` is dropped by the parse.
   topFoldMm: offsetMm,
   bottomMarginMm: offsetMm.default(0),
-  material: z.enum(["kraft-brown", "kraft-white"]),
+  material: z.string().min(1),
 });
 
 /** glTF port: accepted by the contract but not enabled in v1. */
@@ -96,6 +97,18 @@ function shapeMatchesCup(shape: PrintArea["shape"], model: CupModel): boolean {
   );
 }
 
+/**
+ * What the model is made of, from the BE's print materials (product owner, 2026-12-20): the two rules that depend on a
+ * material read its `tone`, never its code. WHITE: white is the stock, white artwork is no ink; DARK: a light colour
+ * barely shows, the studio warns; OTHER: neither. A tone this studio does not know reads as OTHER.
+ */
+export const stockSchema = z.object({
+  code: z.string().min(1),
+  name: z.string().min(1),
+  tone: z.enum(["WHITE", "DARK", "OTHER"]).catch("OTHER"),
+  customerNote: z.string().min(1).nullish(),
+});
+
 export const customizationTemplateSchema = z
   .object({
     templateId: z.string().min(1),
@@ -110,6 +123,8 @@ export const customizationTemplateSchema = z
     allowedFontCodes: z.array(z.string().min(1)).nullable(),
     model: productModelSchema,
     printAreas: z.array(printAreaSchema).min(1),
+    /** Absent on a template frozen before print materials were data: no base, no note. */
+    stock: stockSchema.optional(),
   })
   // Spec §4.1: a cup's print shapes must agree with its parametric sector; bag faces are rects.
   .superRefine((template, ctx) => {
@@ -136,3 +151,12 @@ export type ProductModel = z.infer<typeof productModelSchema>;
 export type PrintArea = z.infer<typeof printAreaSchema>;
 export type CustomizationTemplate = z.infer<typeof customizationTemplateSchema>;
 export type MaterialKind = CupModel["material"] | BagModel["material"];
+export type Stock = z.infer<typeof stockSchema>;
+
+/** White is the stock: white artwork is no ink there (BE `PrintColours`). */
+export const isWhiteStock = (template: Pick<CustomizationTemplate, "stock">) =>
+  template.stock?.tone === "WHITE";
+
+/** A light colour barely shows on the stock: the studio warns. */
+export const isDarkStock = (template: Pick<CustomizationTemplate, "stock">) =>
+  template.stock?.tone === "DARK";

@@ -119,7 +119,7 @@ describe("PreflightPanel", () => {
 
     const panel = await checkPanel("Đạt");
     expect(panel.getByRole("heading", { name: "Lưu ý khi in" })).toBeInTheDocument();
-    expect(panel.getByText("Giấy kraft không in được màu trắng.")).toBeInTheDocument();
+    expect(panel.getByText("Kraft nâu khó lên màu trắng hoặc rất nhạt.")).toBeInTheDocument();
     expect(panel.queryByRole("heading", { name: "Toàn thiết kế" })).not.toBeInTheDocument();
   });
 

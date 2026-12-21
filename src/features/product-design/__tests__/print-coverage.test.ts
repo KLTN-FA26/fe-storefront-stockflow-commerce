@@ -75,4 +75,13 @@ describe("coverageText", () => {
     ).toBe("Quanh thân, chừa 5 mm ở khe nối");
     expect(coverageText(option({ printLayout: "TWO_SIDES" }), false)).toBe("Mặt trước và mặt sau");
   });
+
+  it("a cup on two sides: two frames facing each other on the body, not front and back (owner decision 2026-12-21)", () => {
+    expect(coverageText(option({ printLayout: "TWO_SIDES", frameWidthMm: 60 }), true)).toBe(
+      "Hai ô rộng 60 mm, đối diện nhau trên thân ly",
+    );
+    expect(coverageText(option({ printLayout: "TWO_SIDES" }), true)).toBe(
+      "Hai ô đối diện nhau trên thân ly",
+    );
+  });
 });

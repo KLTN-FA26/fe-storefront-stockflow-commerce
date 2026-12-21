@@ -12,7 +12,7 @@ import { INK_LABELS } from "../../ink-labels";
 import { useDesignInks } from "./studio-context";
 
 const MAX_RECENT = 6;
-const KRAFT_WARNING = "Giấy kraft không in được màu trắng.";
+const KRAFT_WARNING = "Chất liệu này khó lên màu trắng hoặc rất nhạt.";
 
 /** What a screen reader says for each print swatch (print data, like the swatches themselves). */
 const SWATCH_NAMES: Readonly<Record<string, string>> = {

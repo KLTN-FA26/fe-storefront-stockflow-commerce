@@ -30,10 +30,18 @@ export function toPrintConfig({
   variantStatus,
   hasCartonSpec,
 }: PrintConfigParts): PrintConfig {
-  const { hasCartonSpec: _carton, active: _active, model3d, printOptions, ...fields } = dto;
+  const {
+    hasCartonSpec: _carton,
+    active: _active,
+    model3d,
+    printOptions,
+    material,
+    ...fields
+  } = dto;
   const template = customizationTemplateSchema.parse({
     ...fields,
     allowedFontCodes: fields.allowedFontCodes ?? null,
+    ...(material ? { stock: material } : {}),
   });
   return printConfigSchema.parse({
     sku: template.sku,

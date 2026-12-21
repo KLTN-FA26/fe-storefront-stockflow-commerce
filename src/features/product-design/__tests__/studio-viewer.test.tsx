@@ -40,6 +40,7 @@ vi.mock("../engine", async (importOriginal) => {
     private onError: ((error?: unknown) => void) | undefined;
     private readonly onModel3d = new Set<(state?: unknown) => void>();
     readonly focusSurface = vi.fn();
+    readonly setHomeAround = vi.fn();
     readonly dispose = vi.fn();
     /** Like the real viewer: a file to load says "loading" at once, inside the call. */
     readonly setModel = vi.fn((_template: unknown, _surfaces: unknown, model3d?: unknown) => {
@@ -126,7 +127,7 @@ describe("ViewerHost with WebGL", () => {
   it("turns the camera to the face chosen in the Mặt in group", async () => {
     await openBag();
 
-    await userEvent.click(screen.getByRole("radio", { name: "Hông trái" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Hông trái (không in)" }));
 
     expect(built.at(-1)?.focusSurface).toHaveBeenCalledWith("LEFT");
   });

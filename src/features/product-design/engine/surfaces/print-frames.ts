@@ -44,6 +44,17 @@ const BAG_FACES: Readonly<Record<string, readonly string[]>> = {
   TWO_SIDES: ["FRONT", "BACK"],
 };
 
+/**
+ * Whether a design printed in `layout` prints on the print area `code`: every area of a cup, and every face of a bag
+ * but those its layout leaves out (one side prints FRONT, two sides FRONT and BACK; BE `PrintFrames.BAG_FACES`).
+ * Without a print choice (`layout` undefined) every area prints.
+ */
+export function facePrinted(layout: string | undefined, code: string, cup: boolean): boolean {
+  if (cup || layout === undefined) return true;
+  const faces = BAG_FACES[layout];
+  return faces === undefined || faces.includes(code);
+}
+
 /** The frames of `rules` on `surface` (`cup`: a cup's band, else a bag face). */
 export function printFrames(rules: FrameRules, surface: PrintSurface, cup: boolean): PrintFrames {
   const [u0, u1] = surface.uRange;
@@ -56,8 +67,7 @@ export function printFrames(rules: FrameRules, surface: PrintSurface, cup: boole
   const bleed = rules.bleedMm ?? 0;
   const whole: FrameWindow = { u0, u1, v0, v1 };
   if (!cup) {
-    const faces = BAG_FACES[rules.printLayout];
-    const printed = faces === undefined || faces.includes(surface.code);
+    const printed = facePrinted(rules.printLayout, surface.code, false);
     return { printed, windows: [whole], framed: false, seam: null, safe, bleed };
   }
   const around = u1 - u0;
@@ -138,6 +148,22 @@ export function windowPath(surface: PrintSurface, w: FrameWindow): PathCmd[] {
     }),
     { c: "Z" as const },
   ];
+}
+
+/**
+ * What the print choice prints on `surface`, as a clip for the views of the finished product (the 3D texture, the flat
+ * and review previews): the frames grown by the bleed (what preflight lets an element reach), nothing on a face the
+ * layout leaves out (`[]`), or null when the whole print area prints (all round, a bag face it prints) and the area's
+ * own clip is enough. Like the large print shops' proofs, the preview shows only what is printed; the editor still
+ * shows everything, under its guides.
+ */
+export function printedClip(surface: PrintSurface, frames: PrintFrames): PathCmd[] | null {
+  if (!frames.printed) return [];
+  if (!frames.framed) return null;
+  const { bleed } = frames;
+  return frames.windows.flatMap((w) =>
+    windowPath(surface, { u0: w.u0 - bleed, u1: w.u1 + bleed, v0: w.v0 - bleed, v1: w.v1 + bleed }),
+  );
 }
 
 /** The lines the editor draws for the frames (SF-7): each frame, its safe line, its bleed, the seam strips. */

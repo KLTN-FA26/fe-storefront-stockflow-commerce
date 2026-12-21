@@ -16,7 +16,9 @@ import {
   PreviewCardHeader,
   PreviewPill,
 } from "./preview-card";
+import { StockNote } from "./stock-note";
 import { SurfaceSwitcher } from "./surface-switcher";
+import { UnprintedFaceNote } from "./unprinted-face-note";
 import { ViewerHost } from "./viewer-host";
 
 const STAGE_CARD =
@@ -108,10 +110,12 @@ export function StageArea({
         ) : swapped ? (
           <PreviewCardHeader kind="2D" {...controls} />
         ) : null}
+        <UnprintedFaceNote />
         <CanvasStage />
         <RectSizeNote />
         <p className="text-ink-tertiary border-border-default shrink-0 border-t px-3 py-1.5 text-xs">
           {COLOR_DISCLAIMER}
+          <StockNote className="text-ink-secondary block" />
         </p>
       </section>
       <ViewerHost

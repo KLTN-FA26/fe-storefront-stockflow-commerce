@@ -11,7 +11,6 @@ import {
   type Texture,
 } from "three";
 
-import { KRAFT_INK_TINT } from "../render/compose";
 import type { MaterialKind } from "../template/schema";
 
 export type ProductMaterials = {
@@ -59,12 +58,16 @@ const PP = {
   clearcoatRoughness: 0.4,
 } as const;
 /** The artwork layer sits on the very surface it covers: pulled toward the camera so it always wins the depth test. */
-const OVERLAY_OFFSET = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 } as const;
+const OVERLAY_OFFSET = {
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+} as const;
 
 /** How the stock looks unprinted; the shaded colours are written as HSL, the print itself is data. */
 const STOCK_COLOR = {
   paper: "hsl(45, 20%, 96%)",
-  kraftBrown: KRAFT_INK_TINT,
+  kraftBrown: "#B4875A",
   kraftWhite: "hsl(40, 25%, 87%)",
 } as const;
 
@@ -79,7 +82,12 @@ type Stock =
   | { type: "kraft"; color: ColorRepresentation }
   | { type: "plastic"; look: typeof PET | typeof PP };
 
-const STOCKS: Record<MaterialKind, Stock> = {
+/**
+ * How the model built from the template's figures looks, by material code. Only the stand-in drawn until the `.glb` is
+ * in (and the print layer's unused base) reads it: the `.glb` keeps its own material. A material the BE added later
+ * (print materials are data, product owner 2026-12-20) is drawn as paper, so no new material needs code here.
+ */
+const STOCKS: Readonly<Partial<Record<MaterialKind, Stock>>> = {
   "paper-white": { type: "paper", color: STOCK_COLOR.paper },
   kraft: { type: "kraft", color: STOCK_COLOR.kraftBrown },
   "kraft-brown": { type: "kraft", color: STOCK_COLOR.kraftBrown },
@@ -87,6 +95,8 @@ const STOCKS: Record<MaterialKind, Stock> = {
   "pet-clear": { type: "plastic", look: PET },
   pp: { type: "plastic", look: PP },
 };
+
+const DEFAULT_STOCK: Stock = { type: "paper", color: STOCK_COLOR.paper };
 
 /** A 2D canvas, or null where there is no 2D context (no DOM, jsdom): textures are then skipped, never thrown. */
 function canvasContext(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
@@ -191,7 +201,7 @@ export function createMaterials(
   kind: MaterialKind,
   { side = FrontSide }: MaterialOptions = {},
 ): ProductMaterials {
-  const stock = STOCKS[kind];
+  const stock = STOCKS[kind] ?? DEFAULT_STOCK;
   switch (stock.type) {
     case "paper":
       return bundle(

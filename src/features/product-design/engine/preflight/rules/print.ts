@@ -14,7 +14,7 @@ import {
   type PrintFrames,
 } from "../../surfaces/print-frames";
 import type { PrintSurface } from "../../surfaces/types";
-import type { PrintAreaCode } from "../../template/schema";
+import { isWhiteStock, type PrintAreaCode } from "../../template/schema";
 import type { PreflightInput, PreflightIssue, SurfaceScope } from "../types";
 
 // FE-02 §A1, §A4, §A8 (SF-2, SF-3): a design is submitted with a print method the template still offers, and within
@@ -66,8 +66,12 @@ export function printIssues({ document, template, variant }: PreflightInput): Pr
       },
     ];
   }
-  const material = template.model.kind === "gltf" ? null : template.model.material;
-  const { colours, limit } = countColours(print, option, material, hasContinuousImage(saved));
+  const { colours, limit } = countColours(
+    print,
+    option,
+    isWhiteStock(template),
+    hasContinuousImage(saved),
+  );
   if (colours <= limit) return [];
   const review = option.overLimitPolicy === "REVIEW" && colours <= MOST_COLOURS;
   return [
@@ -96,6 +100,55 @@ export function documentFrames(scope: SurfaceScope): PrintFrames | null {
     : undefined;
   if (!option) return null;
   return printFrames(option, surface, input.template.model.kind === "parametric-cup");
+}
+
+/** The cup layouts printed in frames, which take no background (BE `LayoutPreflight.FRAMED_LAYOUTS`). */
+const FRAMED_LAYOUTS: ReadonlySet<string> = new Set(["ONE_SIDE", "TWO_SIDES"]);
+
+/** Whether a design of `template` printed in `layout` may have a background: not a cup printed in frames. */
+export const takesBackground = (
+  template: { model: { kind: string } },
+  layout: string | undefined,
+) =>
+  !(template.model.kind === "parametric-cup" && layout !== undefined && FRAMED_LAYOUTS.has(layout));
+
+export const SURFACE_NOT_IN_LAYOUT_MESSAGE = "Mặt này không được in với kiểu vùng in đã chọn.";
+export const BACKGROUND_IN_FRAMES_MESSAGE =
+  "In một mặt / hai mặt chỉ in trong khung, không dùng nền phủ thân ly. Bỏ nền hoặc đổi sang in quấn quanh thân.";
+
+/**
+ * Surface-level rules of the print layout, as the BE `LayoutPreflight` puts them beside the element rules:
+ * `SURFACE_NOT_IN_LAYOUT` - a face the layout leaves out (a bag's back on one side) carries something; and
+ * `BACKGROUND_IN_FRAMES` (owner decision 2026-12-21) - a cup printed in frames (one or two sides) has a background: the
+ * print file is the whole band, so the background would run round the cup while the method prints only the frames.
+ * Without a print choice (`frames` null) neither applies.
+ */
+export function layoutIssues(scope: SurfaceScope, frames: PrintFrames | null): PreflightIssue[] {
+  if (!frames) return [];
+  const { input, code, content, elements } = scope;
+  const background = content.background.kind !== "none";
+  if (!frames.printed) {
+    return background || elements.length > 0
+      ? [
+          {
+            ruleId: "SURFACE_NOT_IN_LAYOUT",
+            level: "fail",
+            message: SURFACE_NOT_IN_LAYOUT_MESSAGE,
+            surfaceCode: code,
+          },
+        ]
+      : [];
+  }
+  return background && !takesBackground(input.template, input.document.print?.layout)
+    ? [
+        {
+          ruleId: "BACKGROUND_IN_FRAMES",
+          level: "fail",
+          message: BACKGROUND_IN_FRAMES_MESSAGE,
+          surfaceCode: code,
+        },
+      ]
+    : [];
 }
 
 /**

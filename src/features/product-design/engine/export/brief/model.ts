@@ -7,7 +7,7 @@ import type { PrintSurface, SurfaceSet } from "../../surfaces/types";
 import type { CustomizationTemplate, PrintArea } from "../../template/schema";
 import { pathBounds } from "../pdf-path";
 import { backgroundOf, describe } from "./describe";
-import { artworkFormOf, dimensionsOf, MATERIALS } from "./facts";
+import { artworkFormOf, dimensionsOf } from "./facts";
 
 /** One printed element as the producer reads it: what it is, where, how big and in which colours. */
 export type BriefElement = {
@@ -99,7 +99,10 @@ export function buildDesignBrief(input: {
 }): DesignBrief {
   const { template, surfaces, document, report, sizer, fonts } = input;
   const cup = template.model.kind === "parametric-cup" ? template.model : null;
-  const material = template.model.kind === "gltf" ? null : MATERIALS[template.model.material];
+  // The stock as the brief names it - a description only, no printing advice (kltn-docs 12 §3, 2026-12-02): its name
+  // from the BE's print materials, else its code.
+  const material =
+    template.stock?.name ?? (template.model.kind === "gltf" ? null : template.model.material);
   const colors = new Map<Hex, Set<string>>();
   const use = (hex: Hex, where: string) =>
     colors.set(hex, (colors.get(hex) ?? new Set()).add(where));

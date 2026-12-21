@@ -36,6 +36,7 @@ import {
   type StepDeps,
   type UploadFiles,
 } from "./submit-set-steps";
+import { checkOnServer } from "./submit-set-server";
 
 // "Gửi duyệt" (docs 12 §4.10, BR-19), outside React: 1. check each design; 2. the customer
 // confirms; 3. draw each design in turn and upload its files as a single submission does, then read
@@ -173,6 +174,7 @@ export function createSetRun(deps: SetRunDeps) {
   async function checkAll(signal: AbortSignal) {
     set(signal, { phase: "checking", step: 1 });
     const failures: Failures = [];
+    let serverBlocked = false;
     for (const [i, { id, name }] of designs.entries()) {
       if (passed.has(id)) continue;
       setRow(signal, id, { kind: "checking" });
@@ -183,13 +185,24 @@ export function createSetRun(deps: SetRunDeps) {
       if (report.result === "Fail") {
         failures.push({ designId: id, issues: fails });
         setRow(signal, id, { kind: "failed", issues: fails });
+        announce(signal, ANNOUNCE.checked(name, false));
+        continue;
+      }
+      // The server's checks (colours read from the images, plates, Cần soát), on what passed here.
+      const server = await onRow(signal, id, () => checkOnServer(id));
+      if (signal.aborted) return;
+      if (server.blocks.length) {
+        // The BE writes its own refusal when the round is asked for; nothing is recorded here.
+        serverBlocked = true;
+        setRow(signal, id, { kind: "failed", issues: server.blocks });
       } else {
         passed.add(id);
-        setRow(signal, id, { kind: "passed", notes: notesOf(report) });
+        setRow(signal, id, { kind: "passed", notes: notesOf(report), server });
       }
-      announce(signal, ANNOUNCE.checked(name, report.result === "Pass"));
+      announce(signal, ANNOUNCE.checked(name, server.blocks.length === 0));
     }
     if (failures.length) await failSet(signal, failures);
+    else if (serverBlocked) set(signal, { phase: "failed" });
     else set(signal, { phase: "confirm", step: 2 });
   }
 

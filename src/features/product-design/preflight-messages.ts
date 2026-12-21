@@ -1,4 +1,5 @@
 import type { PreflightIssueDto } from "./design-dtos";
+import { BACKGROUND_IN_FRAMES_MESSAGE, SURFACE_NOT_IN_LAYOUT_MESSAGE } from "./engine";
 
 // The BE's preflight rules as the customer reads them: one plain Vietnamese sentence per rule, the
 // studio's own where it has one. The BE's `message` is English and never shown.
@@ -28,6 +29,7 @@ export const BE_PREFLIGHT_RULES = [
   "TONE_NOT_ALLOWED",
   "TRANSPARENCY_NOT_ALLOWED",
   "SURFACE_NOT_IN_LAYOUT",
+  "BACKGROUND_IN_FRAMES",
   "COLOR_COUNT_EXCEEDED",
   "COLOR_COUNT_UNCERTAIN",
   "IMAGES_NOT_ANALYSED",
@@ -84,7 +86,8 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
       : "Chữ quá nhỏ so với cách in.",
   TONE_NOT_ALLOWED: "Cách in này không in ảnh chuyển màu (ảnh chụp).",
   TRANSPARENCY_NOT_ALLOWED: "Cách in màu đặc không in được phần trong suốt hay mờ dần.",
-  SURFACE_NOT_IN_LAYOUT: "Mặt này không được in với kiểu vùng in đã chọn.",
+  SURFACE_NOT_IN_LAYOUT: SURFACE_NOT_IN_LAYOUT_MESSAGE,
+  BACKGROUND_IN_FRAMES: BACKGROUND_IN_FRAMES_MESSAGE,
   COLOR_COUNT_EXCEEDED: (v) =>
     num(v, "counted") && num(v, "limit")
       ? `Thiết kế dùng ${num(v, "counted")} màu, cách in cho tối đa ${num(v, "limit")} màu.`

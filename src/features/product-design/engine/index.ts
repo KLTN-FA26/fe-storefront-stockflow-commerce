@@ -11,8 +11,12 @@ export {
   printAreaCodeSchema,
   type BagModel,
   type CupModel,
+  isDarkStock,
+  isWhiteStock,
+  stockSchema,
   type CustomizationTemplate,
   type MaterialKind,
+  type Stock,
   type PrintArea,
   type PrintAreaCode,
   type ProductModel,
@@ -140,7 +144,7 @@ export {
 } from "./render/fonts";
 export { layoutText, type TextLayout, type TextLine } from "./render/text-layout";
 export type { ComposeTarget, DrawOp } from "./render/ops";
-export { compose, KRAFT_INK_TINT, type ComposeInput } from "./render/compose";
+export { compose, type ComposeInput } from "./render/compose";
 export { arcGlyphs, type ArcGlyph } from "./render/arc-text";
 export {
   execute,
@@ -179,7 +183,14 @@ export {
 
 // Preflight
 export { runPreflight } from "./preflight/run";
-export { isKraft, isNearWhite, relativeLuminance } from "./preflight/rules/color";
+export { facePrinted } from "./surfaces/print-frames";
+export { FRAME_VIEW_MARGIN_MM, frameView } from "./surfaces/frame-view";
+export {
+  BACKGROUND_IN_FRAMES_MESSAGE,
+  SURFACE_NOT_IN_LAYOUT_MESSAGE,
+  takesBackground,
+} from "./preflight/rules/print";
+export { isNearWhite, relativeLuminance } from "./preflight/rules/color";
 export { VARIANT_OK } from "./preflight/rules/variant";
 export { dpiTier, placedDpi, printDpi, PRINT_DPI_FLOOR } from "./preflight/rules/resolution";
 export type {
@@ -256,6 +267,7 @@ export {
   disposeGlbTree,
   loadGlb,
   Model3dError,
+  paperColours,
   type Model3dErrorCode,
   type Model3dLoadReason,
 } from "./model3d";

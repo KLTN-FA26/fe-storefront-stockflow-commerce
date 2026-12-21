@@ -74,6 +74,36 @@ interface CupSpec {
   box: [width: number, height: number];
 }
 
+/**
+ * The BE's six seeded print materials (V20270420000100): the mock template carries its material's facts as the BE's
+ * reads send them (`material`), so the studio's tone-driven rules run on the mock too.
+ */
+const MOCK_STOCKS: Readonly<Record<string, NonNullable<CustomizationTemplate["stock"]>>> = {
+  "paper-white": { code: "paper-white", name: "Giấy trắng", tone: "WHITE" },
+  kraft: {
+    code: "kraft",
+    name: "Giấy kraft",
+    tone: "DARK",
+    customerNote:
+      "Trên giấy kraft, màu in sẽ tối và trầm hơn; màu trắng hoặc rất nhạt có thể không lên rõ.",
+  },
+  "pet-clear": { code: "pet-clear", name: "Nhựa PET trong", tone: "OTHER" },
+  pp: { code: "pp", name: "Nhựa PP", tone: "OTHER" },
+  "kraft-brown": {
+    code: "kraft-brown",
+    name: "Kraft nâu",
+    tone: "DARK",
+    customerNote:
+      "Trên giấy kraft nâu, màu in sẽ tối và trầm hơn; màu trắng hoặc rất nhạt có thể không lên rõ.",
+  },
+  "kraft-white": { code: "kraft-white", name: "Kraft trắng", tone: "WHITE" },
+};
+
+const stockOf = (material: string) => {
+  const stock = MOCK_STOCKS[material];
+  return stock ? { stock } : {};
+};
+
 function cupTemplate(spec: CupSpec): CustomizationTemplate {
   const [topDiameterMm, bottomDiameterMm, heightMm] = spec.size;
   const [bandTopOffsetMm, bandBottomOffsetMm] = spec.band;
@@ -95,6 +125,7 @@ function cupTemplate(spec: CupSpec): CustomizationTemplate {
       bandBottomOffsetMm,
       material: spec.material,
     },
+    ...stockOf(spec.material),
     printAreas: [
       {
         code: "BODY",
@@ -155,6 +186,7 @@ function bagTemplate(spec: BagSpec): CustomizationTemplate {
       bottomMarginMm: spec.bottomMarginMm,
       material: spec.material,
     },
+    ...stockOf(spec.material),
     printAreas: [
       face("FRONT", "Mặt trước", widthMm),
       face("BACK", "Mặt sau", widthMm),

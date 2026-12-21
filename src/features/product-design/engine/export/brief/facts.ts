@@ -1,21 +1,8 @@
 import { isCylindricalCup, medianStretch } from "../../surfaces/cup";
 import type { PrintSurface } from "../../surfaces/types";
-import type { CustomizationTemplate, MaterialKind } from "../../template/schema";
+import type { CustomizationTemplate } from "../../template/schema";
 
 // The product facts the design brief states on its overview: the stock, the size, the cup wall's artwork form.
-
-/**
- * The stock as the brief names it - a description only: the producer chooses inks and builds the print file, so no
- * printing advice (white underlay, no white ink…) goes with it (kltn-docs 12 §3, owner decision 2026-12-02).
- */
-export const MATERIALS: Record<MaterialKind, string> = {
-  "paper-white": "Giấy trắng",
-  kraft: "Giấy kraft",
-  "kraft-brown": "Giấy kraft nâu",
-  "kraft-white": "Giấy kraft trắng",
-  "pet-clear": "Nhựa PET",
-  pp: "Nhựa PP",
-};
 
 export const mm = (value: number) => (Math.round(value * 10) / 10).toLocaleString("vi-VN");
 

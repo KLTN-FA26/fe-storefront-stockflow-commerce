@@ -217,16 +217,21 @@ export const beDecision = (event: DesignEventDto) => ({
 });
 
 /** One template as the BE's reads send it: nulls left out, its `.glb` beside it when it has one. */
-const templateShape = (config: PrintConfigRow) => ({
-  ...config.template,
-  // The BE's template holds its own file rules: the fixture's `fileRules` are the same numbers.
-  minDpi: config.fileRules.minDpi,
-  allowedFileFormats: config.fileRules.formats,
-  maxFileSizeMb: config.fileRules.maxFileSizeMb,
-  ...(config.model3d ? { model3d: config.model3d } : {}),
-  // FE-02 §A1: the customization read's print options (the design's template read ignores them, as the BE sends none).
-  printOptions: printOptionsOf(config),
-});
+const templateShape = (config: PrintConfigRow) => {
+  const { stock, ...template } = config.template;
+  return {
+    ...template,
+    // The template's material as the BE sends it (print materials, product owner 2026-12-20).
+    ...(stock ? { material: stock } : {}),
+    // The BE's template holds its own file rules: the fixture's `fileRules` are the same numbers.
+    minDpi: config.fileRules.minDpi,
+    allowedFileFormats: config.fileRules.formats,
+    maxFileSizeMb: config.fileRules.maxFileSizeMb,
+    ...(config.model3d ? { model3d: config.model3d } : {}),
+    // FE-02 §A1: the customization read's print options (the design's template read ignores them, as the BE sends none).
+    printOptions: printOptionsOf(config),
+  };
+};
 
 /** A product id for a slug the mock catalogue does not know: stable and GUID-shaped. */
 const mockProductId = (slug: string) => stableGuid(`product:${slug}`);

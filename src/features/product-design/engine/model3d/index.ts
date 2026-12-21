@@ -2,3 +2,4 @@ export { loadGlb, Model3dError, type Model3dErrorCode, type Model3dLoadReason } 
 export { disposeTree as disposeGlbTree } from "./dispose";
 export { buildGlbScene, disposeGlbScene } from "./scene";
 export { model3dRefSchema, type Model3dRef } from "./schema";
+export { paperColours } from "./paper";

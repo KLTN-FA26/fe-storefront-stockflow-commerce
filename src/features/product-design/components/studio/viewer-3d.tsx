@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { hitTest, ProductViewer } from "../../engine";
+import { homeAround } from "./home-around";
 import { Model3dStatusLine, useModel3dStatus } from "./model3d-status";
 import { useStudio } from "./studio-context";
 import { useSurfaceRenderer } from "./use-surface-renderer";
@@ -83,8 +84,12 @@ export function Viewer3D({
     for (const [code, texture] of textures) viewer.setSurfaceTexture(code, texture);
     viewerRef.current = viewer;
     studioViewerRef.current = viewer; // the preview export screenshots it, the preflight panel turns it
+    const services = { editor, printConfig, template, surfaces };
+    viewer.setHomeAround(homeAround(services));
     const offSurface = editor.store.subscribe((state, prev) => {
       if (state.activeSurface !== prev.activeSurface) viewer.focusSurface(state.activeSurface);
+      // Another print choice (one side ↔ two sides) moves the frames: the home view follows them.
+      if (state.document.print !== prev.document.print) viewer.setHomeAround(homeAround(services));
     });
     return () => {
       offSurface();
@@ -95,7 +100,7 @@ export function Viewer3D({
       if (studioViewerRef.current === viewer) studioViewerRef.current = null;
       viewer.dispose();
     };
-  }, [editor, template, model3d, reportModel3d, surfaces, textures, studioViewerRef]);
+  }, [editor, template, model3d, reportModel3d, surfaces, textures, studioViewerRef, printConfig]);
 
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === fullscreenTarget.current);

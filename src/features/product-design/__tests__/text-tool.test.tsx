@@ -803,7 +803,7 @@ describe("text properties", () => {
     await addText(user);
     await user.keyboard("{Escape}");
     const colour = await openTextColour(user);
-    const warning = "Giấy kraft không in được màu trắng.";
+    const warning = "Chất liệu này khó lên màu trắng hoặc rất nhạt.";
     expect(screen.queryByText(warning)).not.toBeInTheDocument();
 
     await user.click(colour.getByRole("button", { name: /#FFFFFF/ }));
@@ -824,7 +824,9 @@ describe("text properties", () => {
     const colour = await openTextColour(user);
     await user.click(colour.getByRole("button", { name: /#FFFFFF/ }));
 
-    expect(screen.queryByText("Giấy kraft không in được màu trắng.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Chất liệu này khó lên màu trắng hoặc rất nhạt."),
+    ).not.toBeInTheDocument();
   });
 });
 

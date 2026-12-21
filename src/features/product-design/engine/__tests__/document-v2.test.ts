@@ -153,12 +153,12 @@ describe("countColours (BE PrintColours)", () => {
   });
 
   it("counts the list's entries; white and the underbase count when the method counts white", () => {
-    expect(countColours(print(["#1B3A6B", "#C8102E"]), spot, "pp", false)).toEqual({
+    expect(countColours(print(["#1B3A6B", "#C8102E"]), spot, false, false)).toEqual({
       colours: 2,
       plates: 2,
       limit: 3,
     });
-    expect(countColours(print(["#1B3A6B", "#FFFFFF"], true), spot, "pp", false)).toEqual({
+    expect(countColours(print(["#1B3A6B", "#FFFFFF"], true), spot, false, false)).toEqual({
       colours: 3,
       plates: 3,
       limit: 3,
@@ -167,27 +167,27 @@ describe("countColours (BE PrintColours)", () => {
       countColours(
         print(["#1B3A6B", "#FFFFFF"], true),
         { ...spot, whiteCounts: false },
-        "pp",
+        false,
         false,
       ),
     ).toEqual({ colours: 1, plates: 3, limit: 3 });
   });
 
-  it("white on white paper is the paper: no ink", () => {
-    expect(countColours(print(["#1B3A6B", "#FFFFFF"]), spot, "paper-white", false).colours).toBe(1);
+  it("white on a white stock (tone WHITE) is the stock: no ink", () => {
+    expect(countColours(print(["#1B3A6B", "#FFFFFF"]), spot, true, false).colours).toBe(1);
   });
 
   it("a process method prints four colours once an image is continuous or there are more than four solid inks", () => {
     const process = { ...spot, inkMode: "PROCESS", maxColours: 4 };
-    expect(countColours(print(["#1B3A6B"]), process, "pp", true).colours).toBe(4);
+    expect(countColours(print(["#1B3A6B"]), process, false, true).colours).toBe(4);
     expect(
       countColours(
         print(["#111111", "#222222", "#333333", "#444444", "#555555"]),
         process,
-        "pp",
+        false,
         false,
       ).colours,
     ).toBe(4);
-    expect(countColours(print(["#1B3A6B"]), spot, "pp", true).colours).toBe(1);
+    expect(countColours(print(["#1B3A6B"]), spot, false, true).colours).toBe(1);
   });
 });

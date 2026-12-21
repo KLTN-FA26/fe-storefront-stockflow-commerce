@@ -21,6 +21,7 @@ import {
 /** + the rules of BE feat/design-print-methods (`LayoutPreflight`, `PrintColours`, the print file checks, FE-02 §A5). */
 const BE_RULES_D47ED4AE = [
   "ASSET_INVALID",
+  "BACKGROUND_IN_FRAMES",
   "CARTON_SPEC_MISSING",
   "COLOR_COUNT_EXCEEDED",
   "COLOR_COUNT_UNCERTAIN",

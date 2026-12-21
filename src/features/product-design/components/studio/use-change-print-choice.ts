@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { changePrintChoice } from "../../api";
 import { normalizeInks } from "../../engine/document/inks";
+import { facePrinted } from "../../engine/surfaces/print-frames";
 import { describeDesignError } from "../../errors";
 import { invalidateDesign } from "../../mutations";
 import { PRINT_CHOICE_LABELS as L } from "../../print-labels";
@@ -19,7 +20,7 @@ const NOT_SAVED = "Chưa lưu được thay đổi. Hãy lưu thiết kế rồi
  * answers whether it went through; `error` says why not.
  */
 export function useChangePrintChoice() {
-  const { design, editor, autosave, announce } = useStudio();
+  const { design, editor, autosave, announce, surfaces, template } = useStudio();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +41,11 @@ export function useChangePrintChoice() {
       // Saving goes on from the answer's version; the filled-in ink list is then saved with it.
       autosave.resume(record.version, record.checksum);
       editor.replaceDocument(normalizeInks(record.document));
+      // A layout that leaves the open face out (a bag's back on one side) opens the first face it prints.
+      const cup = template.model.kind === "parametric-cup";
+      const prints = (code: string) => facePrinted(choice.layout, code, cup);
+      const first = surfaces.order.find(prints);
+      if (!prints(editor.store.getState().activeSurface) && first) editor.setActiveSurface(first);
       void invalidateDesign(client, design.id);
       announce(L.changed);
       return true;

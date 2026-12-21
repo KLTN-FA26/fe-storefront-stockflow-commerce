@@ -59,7 +59,11 @@ export function coverageText(
       return width ? `Một ô rộng ${width} mm ở mặt trước` : "Mặt trước";
     case "TWO_SIDES":
       if (!cup) return "Mặt trước và mặt sau";
-      return width ? `Hai ô rộng ${width} mm, trước và sau` : "Mặt trước và mặt sau";
+      // The two frames sit at ¼ and ¾ round the body (`printFrames`): on the sides, facing each other, not front and
+      // back (the back is the seam). Owner decision 2026-12-21.
+      return width
+        ? `Hai ô rộng ${width} mm, đối diện nhau trên thân ly`
+        : "Hai ô đối diện nhau trên thân ly";
     case "FULL_WRAP":
       if (!cup) return "Mọi mặt";
       return option.seamGapMm

@@ -114,14 +114,16 @@ describe("DesignStudio", () => {
     const radios = within(faces).getAllByRole("radio");
     expect(radios.map((face) => face.textContent)).toEqual([
       "Mặt trước",
-      "Mặt sau",
-      "Hông trái",
-      "Hông phải",
+      "Mặt sau (không in)",
+      "Hông trái (không in)",
+      "Hông phải (không in)",
     ]);
     expect(screen.getByRole("img", { name: "Bản thiết kế Mặt trước, 1 phần tử" })).toBeVisible();
+    // The bag's material note (print materials, 2026-12-20), in words beside the colour disclaimer: no tint.
+    expect(screen.getByText(/Trên giấy kraft nâu, màu in sẽ tối và trầm hơn/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("radio", { name: "Mặt sau" }));
-    expect(screen.getByRole("radio", { name: "Mặt sau" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Mặt sau (không in)" }));
+    expect(screen.getByRole("radio", { name: "Mặt sau (không in)" })).toBeChecked();
     expect(screen.getByRole("img", { name: "Bản thiết kế Mặt sau, 0 phần tử" })).toBeVisible();
   });
 

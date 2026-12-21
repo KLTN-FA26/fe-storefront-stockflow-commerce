@@ -12,7 +12,7 @@ export function surfacePx(flatBounds: RectMm, pxPerMm: number): { width: number;
 }
 
 /**
- * Paints composed ops onto a canvas sized to `flatBounds` at `env.pxPerMm`, or to the `rows` of
+ * Paints composed ops onto a canvas sized to `flatBounds` (from its corner) at `env.pxPerMm`, or to the `rows` of
  * that raster only (a print band: the canvas is as tall as the band and the ops are shifted up by
  * its top). The canvas is only resized when its size changes (assigning a size reallocates the
  * bitmap, which would cost a frame while dragging) and is cleared before every paint. The env learns
@@ -36,7 +36,11 @@ export function renderSurface(
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  const y0Px = rows?.y0Px ?? 0;
-  if (rows !== undefined) ctx.setTransform(1, 0, 0, 1, 0, -y0Px);
-  execute(ops, ctx, { ...env, targetPx: { x: 0, y: y0Px, width, height } });
+  // The raster starts at the bounds' corner: (0, 0) for a whole surface, the frame's corner for the editor's view of
+  // one frame (`frameView`). The ops are in flat mm from the surface's own origin.
+  const x0Px = flatBounds.x * env.pxPerMm;
+  const y0Px = (rows?.y0Px ?? 0) + flatBounds.y * env.pxPerMm;
+  // `0 - x`, not `-x`: no `-0` for a surface at the origin.
+  if (x0Px !== 0 || y0Px !== 0) ctx.setTransform(1, 0, 0, 1, 0 - x0Px, 0 - y0Px);
+  execute(ops, ctx, { ...env, targetPx: { x: x0Px, y: y0Px, width, height } });
 }

@@ -620,6 +620,27 @@ describe("ProductViewer", () => {
     expect(Math.abs(position.x - target.x)).toBeLessThan(1e-6);
   });
 
+  it("opens a cup on the part of the band it is told to face, and resets to it (SF-06)", () => {
+    const { viewer } = setup();
+    viewer.setModel(cup12oz, createSurfaces(cup12oz));
+    const { position, target } = {
+      position: viewer["camera"].position,
+      target: viewer["controls"].target,
+    };
+    // ¼ of the way from the seam (−Z) is the axis angle π/2, at −X (`cup-mesh.ts`).
+    viewer.setHomeAround(0.25);
+    expect(position.x - target.x).toBeLessThan(0);
+    expect(Math.abs(position.z - target.z)).toBeLessThan(1e-6);
+
+    viewer.focusSurface("BODY");
+    viewer.resetView();
+    expect(position.x - target.x).toBeLessThan(0);
+
+    viewer.setHomeAround(0.5);
+    expect(position.z - target.z).toBeGreaterThan(0);
+    expect(Math.abs(position.x - target.x)).toBeLessThan(1e-6);
+  });
+
   describe("light that follows the viewer", () => {
     it("turns the environment to the camera's azimuth after each controls change", () => {
       const { viewer } = setup();

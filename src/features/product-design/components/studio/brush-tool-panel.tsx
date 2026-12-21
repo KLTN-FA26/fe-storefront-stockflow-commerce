@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 
-import { isKraft, MAX_ELEMENTS_PER_SURFACE } from "../../engine";
+import { isDarkStock, MAX_ELEMENTS_PER_SURFACE } from "../../engine";
 import { brushTarget, BRUSH_SIZE_MM, eraserTarget } from "./brush-actions";
 import { ColorField } from "./color-field";
 import { patchElement } from "./element-actions";
@@ -84,7 +84,7 @@ export function BrushToolPanel({ mode }: { mode: "brush" | "eraser" }) {
         label="Màu bút"
         value={brush.color}
         onChange={(color) => editor.setBrush({ color })}
-        warnOnKraft={isKraft(template)}
+        warnOnKraft={isDarkStock(template)}
       />
       <SliderField
         label="Độ mờ đục"

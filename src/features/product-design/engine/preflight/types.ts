@@ -21,7 +21,9 @@ export type PreflightRuleId =
   | "NO_PRINT_OPTION"
   | "PRINT_CHOICE_MISSING"
   | "PRINT_CHOICE_UNAVAILABLE"
-  | "COLOR_COUNT_EXCEEDED";
+  | "COLOR_COUNT_EXCEEDED"
+  | "SURFACE_NOT_IN_LAYOUT"
+  | "BACKGROUND_IN_FRAMES";
 
 export type PreflightLevel = "fail" | "note";
 

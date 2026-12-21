@@ -8,7 +8,7 @@ import { PRINT_SWATCHES, type Hex } from "../engine";
 
 beforeEach(() => useRecentColors.setState({ colors: [] }));
 
-const KRAFT_WARNING = "Giấy kraft không in được màu trắng.";
+const KRAFT_WARNING = "Chất liệu này khó lên màu trắng hoặc rất nhạt.";
 
 /** A ColorField over its own state, reporting every value it hands out. */
 function Harness({

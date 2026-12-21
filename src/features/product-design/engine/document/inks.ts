@@ -145,24 +145,23 @@ export type ColourRules = {
 /** BE `PrintColours`: four process colours; past 12 a REVIEW method refuses too. */
 export const PROCESS_COLOURS = 4;
 export const MOST_COLOURS = 12;
-/** Materials white is left bare on: white there is the material, no ink. */
-const WHITE_MATERIALS: ReadonlySet<string> = new Set(["paper-white", "kraft-white"]);
 
 export type ColourCount = { colours: number; plates: number; limit: number };
 
 /**
  * The colours and plates of `print` under `rules` (BE `PrintColours.count`): the count is the ink list's entries, never
- * a number the browser states. White on a white material is not an ink; elsewhere a white ink counts only when the
+ * a number the browser states. White on a white stock (`whiteStock`: the template's stock tone is WHITE, from the BE's
+ * print materials) is not an ink; elsewhere a white ink counts only when the
  * method counts white, as does the underbase (always one more plate). A method that is not SPOT prints four process
  * colours once an image is continuous or the solid inks are more than four (plus the spot inks on PROCESS_SPOT).
  */
 export function countColours(
   print: PrintBlock,
   rules: ColourRules,
-  material: string | null,
+  whiteStock: boolean,
   continuousImage: boolean,
 ): ColourCount {
-  const whiteMaterial = material !== null && WHITE_MATERIALS.has(material);
+  const whiteMaterial = whiteStock;
   let solid = 0;
   let spot = 0;
   let white = 0;

@@ -144,7 +144,6 @@ const opOf = (el: ImageElement): WarpedImageOp =>
     surface: cupBody,
     content: { background: { kind: "none" }, elements: [el] },
     target: "print",
-    material: "paper-white",
     sizer,
     fonts: FONTS,
     measure: fakeMeasure,

@@ -25,7 +25,7 @@ import {
 import { renderDesignBrief } from "./brief-render";
 import { exportPreview, type PreviewDeps } from "./preview-export";
 import { printVectorArt } from "./print-vector";
-import { createLayer, materialOf, readChromeColors } from "./studio-paint";
+import { createLayer, readChromeColors } from "./studio-paint";
 import { downloadAsset } from "./use-asset-images";
 
 export { ExportError } from "./export-canvas";
@@ -99,7 +99,6 @@ function paperInk(): string {
 
 /** The studio's export renderer over real canvases. */
 export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
-  const { template } = deps;
   // The design file is drawn on each print area's own box, not the product's (BE `PrintFileGeometry`).
   const surfaces = areaFramedSet(deps.surfaces);
   // The print's own images and layers, never the screen proxies: a surface's images are pinned while
@@ -145,7 +144,6 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
       surface,
       content,
       target: "print",
-      material: materialOf(template),
       sizer: deps.sizer,
       fonts: deps.fonts,
       measure: deps.measure,

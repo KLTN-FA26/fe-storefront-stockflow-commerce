@@ -959,3 +959,77 @@ describe("Gửi duyệt: refusals the run cannot act on", () => {
     expect(within(await rowOf("Ly B")).queryByText("Bản này không còn thuộc dự án.")).toBeNull();
   });
 });
+
+// Owner decision 2026-12-21: the studio's "Kiểm tra với máy chủ" is gone; step 1 asks the server
+// and shows what it read (colours from the images, plates, Cần soát), and a Chặn stops the set.
+describe("Gửi duyệt — máy chủ kiểm tra ở bước 1", () => {
+  /** The server's preflight answers `data` for design `id` (any other is let through). */
+  function serverSays(id: string, data: unknown) {
+    backend.post.mockImplementation((...args: Parameters<typeof api.post>) =>
+      args[0] === `/designs/${id}/preflight`
+        ? Promise.resolve({ data } as never)
+        : realPost(...args),
+    );
+  }
+
+  it("a passed design shows the server's colours, plates and each Cần soát finding before it is sent", async () => {
+    const { store } = backend;
+    const projectId = await newProject(store);
+    const a = await draftOf(store, projectId, "Ly A");
+    serverSays(a, {
+      passed: true,
+      countedColours: 2,
+      colourLimit: 3,
+      plates: 2,
+      reviewFlags: 1,
+      issues: [{ rule: "EMPTY_DESIGN", level: "REVIEW", message: "x" }],
+    });
+
+    await open(projectId, [a], renderers().factory);
+
+    const row = await rowOf("Ly A");
+    await within(row).findByText("Đạt", {}, SLOW);
+    expect(
+      within(row).getByText("2/3 màu · 2 bản in · 1 mục Điều phối cần soát"),
+    ).toBeInTheDocument();
+    const review = within(row).getByRole("list", { name: "Mục Điều phối cần soát" });
+    expect(within(review).getByText(/^Cần soát:/)).toBeInTheDocument();
+    expect(posted()).toContain(`/designs/${a}/preflight`);
+  });
+
+  it("a Chặn from the server fails the design: its row lists it, nothing is drawn or sent", async () => {
+    const { store } = backend;
+    const projectId = await newProject(store);
+    const a = await draftOf(store, projectId, "Ly A");
+    serverSays(a, {
+      passed: false,
+      reviewFlags: 0,
+      issues: [{ rule: "EMPTY_DESIGN", level: "BLOCK", message: "x" }],
+    });
+
+    await open(projectId, [a], renderers().factory);
+
+    const row = await rowOf("Ly A");
+    await within(row).findByText("Không đạt", {}, SLOW);
+    expect(within(row).getByText("Thiết kế chưa có nội dung.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Chưa gửi bản nào");
+    expect(posted().filter((url) => url.endsWith("/artifacts"))).toEqual([]);
+    expect(rounds()).toEqual([]);
+  });
+
+  it("the server's hourly limit does not stop the set: the row says the round will check again", async () => {
+    const { store } = backend;
+    const projectId = await newProject(store);
+    const a = await draftOf(store, projectId, "Ly A");
+    backend.post.mockImplementation((...args: Parameters<typeof api.post>) =>
+      args[0] === `/designs/${a}/preflight`
+        ? Promise.reject(new ApiError(429, "RATE_LIMITED", "limit"))
+        : realPost(...args),
+    );
+
+    await open(projectId, [a], renderers().factory);
+
+    await screen.findByText("Máy chủ sẽ kiểm tra lại khi mở lượt duyệt.", {}, SLOW);
+    expect(within(await rowOf("Ly A")).getByText("Đạt")).toBeInTheDocument();
+  });
+});

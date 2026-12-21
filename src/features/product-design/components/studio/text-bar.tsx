@@ -6,7 +6,7 @@ import { useId } from "react";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-import { isKraft, type Hex, type TextElement } from "../../engine";
+import { isDarkStock, type Hex, type TextElement } from "../../engine";
 import { BAR_HIT_Y, BarDivider, WrapSwitch } from "./bar-controls";
 import { BarGroup, BarMore } from "./bar-overflow";
 import { ColorPopover } from "./bar-popovers";
@@ -50,7 +50,7 @@ export function TextBar({ element, code, readOnly }: PropertySectionProps<TextEl
   if (!surface) return null;
 
   const hasItalic = fonts[element.fontCode]?.italic ?? false;
-  const kraft = isKraft(template);
+  const kraft = isDarkStock(template);
   const { locked } = element;
   const target = { code, surface, element };
   const patch = (changes: Partial<TextElement>, session?: string) =>
