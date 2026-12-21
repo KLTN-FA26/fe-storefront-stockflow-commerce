@@ -46,6 +46,9 @@ export const api = axios.create({
 const ANONYMOUS_PATHS = [
   "/identity/auth/login",
   "/customers/portal-activation",
+  // Forgotten password (HOP-DONG-API-B §B1): the customer is signed out by definition.
+  "/customers/password-reset-requests",
+  "/customers/password-reset",
   // The lead form (KE-HOACH sales owner §10.3): a visitor, or a signed-in customer asking for another company.
   "/public/leads",
   // The seller profile and print facts the public content pages read (features/site-info).

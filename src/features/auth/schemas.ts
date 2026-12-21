@@ -36,5 +36,29 @@ export const activationRequestSchema = z.object({
 
 export type ActivationRequest = z.infer<typeof activationRequestSchema>;
 
+/** "Quên mật khẩu?": the e-mail the account signs in with. The BE answers the same whether it exists or not. */
+export const forgotPasswordFormSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập email")
+    .max(254, "Tối đa 254 ký tự")
+    .pipe(z.email("Email không hợp lệ")),
+});
+
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordFormSchema>;
+
+/** The new password of a reset: the same policy and confirmation as activation. */
+export const resetPasswordFormSchema = activationFormSchema;
+export type ResetPasswordFormValues = ActivationFormValues;
+
+/** BE password reset body (HOP-DONG-API-B §B1): token ≤ 128 from the link's fragment, password ≤ 72. */
+export const passwordResetRequestSchema = z.object({
+  token: z.string().min(1).max(128),
+  password: newPasswordSchema,
+});
+
+export type PasswordResetRequest = z.infer<typeof passwordResetRequestSchema>;
+
 /** BE `PortalActivationResponse`: the e-mail the account now signs in with (it is also the username). No token. */
 export const activationResponseSchema = z.object({ email: z.string().min(1) });
