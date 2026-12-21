@@ -173,7 +173,7 @@ export function addJourney(timeline: TimelineLike, journey: Journey): void {
   move(
     {
       camDist: 9.8,
-      camElev: 0.2,
+      camElev: 0.13,
       camAzim: 0.5,
       ty: 1.15,
       keyAzim: -0.8,
@@ -193,7 +193,7 @@ export function addJourney(timeline: TimelineLike, journey: Journey): void {
   move({ label: 1 }, 3.65, 0.06, "none");
   // Back out to the pallet: the deck slides under, the cartons land, the film goes round.
   move(
-    { camDist: 27, tx: 2.9, ty: 2.7, tz: -1.9, camElev: 0.17, camAzim: 0.44 },
+    { camDist: 26, tx: 2.9, ty: 2.5, tz: -1.9, camElev: 0.1, camAzim: 0.44 },
     3.74,
     0.24,
     "power2.inOut",
@@ -204,13 +204,13 @@ export function addJourney(timeline: TimelineLike, journey: Journey): void {
   // Beat 5, the dock at dusk: the truck backs up, its door rolls up, the pallet rolls in, lamps on, away.
   move({ scene: 5 }, 3.98, 0.18, "none");
   move(
-    { dusk: 1, key: 3.0, keyAzim: -1.0, keyElev: 0.36, rim: 3.2, haze: 0.3 },
+    { dusk: 1, key: 3.8, keyAzim: -1.0, keyElev: 0.36, rim: 3.2, haze: 0.3 },
     4.0,
     0.3,
     "power1.inOut",
   );
   move(
-    { camDist: 47, tx: -10, ty: 2.4, tz: -2.6, camAzim: 0.52, camElev: 0.15 },
+    { camDist: 44, tx: -16.5, ty: 2.1, tz: -2.6, camAzim: 0.5, camElev: 0.07, blur: 1.6 },
     4.0,
     0.3,
     "power2.inOut",
@@ -224,5 +224,6 @@ export function addJourney(timeline: TimelineLike, journey: Journey): void {
   move({ door: 1 }, 4.62, 0.07, "power1.inOut");
   move({ cabin: 0, head: 1 }, 4.68, 0.04, "none");
   move({ drive: 1 }, 4.78, 0.22, "power2.in");
-  move({ tx: -17, camAzim: 0.62 }, 4.78, 0.12, "power1.inOut");
+  // The camera goes with it a few metres, then swings round to watch it leave: the tail lamps shrink into the dusk.
+  move({ tx: -24, ty: 2.6, camAzim: 1.24, camDist: 50 }, 4.78, 0.22, "power1.inOut");
 }

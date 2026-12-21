@@ -23,9 +23,10 @@ import {
   Vector2,
   Vector3,
   type Material,
-  type Texture,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+
+import { BRAND } from "@/constants/brand";
 
 import { MATERIALS } from "./palette";
 import {
@@ -35,6 +36,7 @@ import {
   shutterSlats,
   tyreTread,
   waybillSticker,
+  type TruckBrand,
 } from "./surfaces";
 
 /**
@@ -42,7 +44,7 @@ import {
  * cargo box runs towards -x, the cab is beyond it, so the truck drives towards -x. `deck` is the height of the box's
  * floor above the wheels' ground - the dock is built to that height, so the pallet rolls straight in.
  */
-export const TRUCK = { deck: 1.7, length: 12.4, width: 6.5, height: 5.9, cab: 3.6 } as const;
+export const TRUCK = { deck: 1.7, length: 12.4, width: 6.5, height: 5.9, cab: 4.3 } as const;
 /** The script's illustrative plate and waybill number (KICH-BAN-LANDING.md, beat 5). */
 export const PLATE = "00X-000.00";
 export const WAYBILL = "SFC-HAN-261204-007-7";
@@ -369,10 +371,10 @@ export function buildTruck(): Truck {
   const cabBack = -length - 0.3;
   const cabFront = cabBack - cab;
   const cabBase = 0.95;
-  const cabTop = cabBase + 4.35;
+  const cabTop = cabBase + 4.85;
   const cabWidth = width * 0.94;
-  const screenFoot = new Vector2(cabFront, cabBase + 2.15);
-  const screenHead = new Vector2(cabFront + 0.8, cabTop - 0.4);
+  const screenFoot = new Vector2(cabFront, cabBase + 2.3);
+  const screenHead = new Vector2(cabFront + 0.75, cabTop - 0.4);
   const profile = new Shape();
   profile.moveTo(cabBack, cabBase);
   profile.lineTo(cabFront + 0.3, cabBase);
@@ -438,8 +440,8 @@ export function buildTruck(): Truck {
   pane(dark, cabWidth * 0.93, screenLength * 0.98, 0.004);
   pane(glass, cabWidth * 0.87, screenLength * 0.84, 0.012);
   const windowShape = new Shape();
-  windowShape.moveTo(cabFront + 0.55, cabBase + 2.3);
-  windowShape.lineTo(cabBack - 1.0, cabBase + 2.3);
+  windowShape.moveTo(cabFront + 0.55, cabBase + 2.45);
+  windowShape.lineTo(cabBack - 1.0, cabBase + 2.45);
   windowShape.lineTo(cabBack - 1.0, cabTop - 0.5);
   windowShape.lineTo(cabFront + 1.3, cabTop - 0.5);
   windowShape.closePath();
@@ -579,20 +581,21 @@ export function buildTruck(): Truck {
     }
   }
 
-  // The stripe on the box, in the print colour, and the waybill pouch by the rear door.
-  const livery = paintedTexture(2048, 1024);
-  const liveryMirrored = livery.texture.clone();
-  liveryMirrored.wrapS = RepeatWrapping;
-  liveryMirrored.repeat.x = -1;
-  liveryMirrored.offset.x = 1;
-  for (const [side, map] of [
-    [1, livery.texture],
-    [-1, liveryMirrored],
-  ] as const) {
+  // Both sides of the box: the storefront's logo and wordmark, and the stripe in the print colour. Each side has
+  // its own drawing, because the far side's stripe is mirrored and its lettering must not be.
+  const brand: TruckBrand = {
+    logo: null,
+    primary: BRAND.wordmark.primary,
+    accent: BRAND.wordmark.accent,
+    accentColour: "#1565c0",
+  };
+  let liveryInk = "";
+  const liveries = [1, -1].map((side) => {
+    const painted = paintedTexture(2048, 1024);
     const decal = new Mesh(
       new PlaneGeometry(length - 0.5, height - 0.5),
       new MeshPhysicalMaterial({
-        map: map as Texture,
+        map: painted.texture,
         transparent: true,
         roughness: 0.4,
         clearcoat: 0.8,
@@ -604,7 +607,21 @@ export function buildTruck(): Truck {
     decal.position.set(-length / 2, deck + height / 2, side * (width / 2 + 0.004));
     if (side < 0) decal.rotation.y = Math.PI;
     group.add(decal);
-  }
+    return { ...painted, rearAtLeft: side < 0 };
+  });
+  const paintLiveries = () => {
+    if (!liveryInk) return;
+    for (const livery of liveries) {
+      drawTruckLivery(livery.canvas, liveryInk, brand, livery.rearAtLeft);
+      livery.texture.needsUpdate = true;
+    }
+  };
+  const logo = new Image();
+  logo.onload = () => {
+    brand.logo = logo;
+    paintLiveries();
+  };
+  logo.src = BRAND.logoSrc;
   const pouch = new Mesh(
     new PlaneGeometry(1.7, 0.96),
     new MeshStandardMaterial({ map: waybillSticker(WAYBILL), roughness: 0.35 }),
@@ -650,9 +667,8 @@ export function buildTruck(): Truck {
       lamps.set(state);
     },
     drawLivery(ink) {
-      drawTruckLivery(livery.canvas, ink);
-      livery.texture.needsUpdate = true;
-      liveryMirrored.needsUpdate = true;
+      liveryInk = ink;
+      paintLiveries();
     },
   };
 }

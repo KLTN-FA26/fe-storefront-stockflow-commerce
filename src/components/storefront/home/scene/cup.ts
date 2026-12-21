@@ -65,7 +65,7 @@ export function createCupPaper(fibre: Texture): CupPaper {
     clearcoat: 0.22,
     clearcoatRoughness: 0.42,
     normalMap: fibre,
-    normalScale: new Vector2(0.16, 0.16),
+    normalScale: new Vector2(0.07, 0.07),
   });
   const inside = new MeshStandardMaterial({
     color: MATERIALS.paperInside,
@@ -93,7 +93,7 @@ export function createPrintMaterial(artwork: Texture, fibre: Texture): PrintMate
     clearcoat: 0.22,
     clearcoatRoughness: 0.42,
     normalMap: fibre,
-    normalScale: new Vector2(0.16, 0.16),
+    normalScale: new Vector2(0.07, 0.07),
   });
   material.customProgramCacheKey = () => "landing-cup-print";
   material.onBeforeCompile = (shader) => {

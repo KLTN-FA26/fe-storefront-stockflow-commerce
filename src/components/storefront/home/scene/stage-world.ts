@@ -210,7 +210,7 @@ export function createStageWorld(
   });
   const vignette = new VignetteEffect({ offset: 0.28, darkness: 0.62 });
   const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false });
-  grain.blendMode.opacity.value = 0.22;
+  grain.blendMode.opacity.value = 0.09;
   let composer = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: 4 });
   const focusPass = new EffectPass(camera, depthOfField);
   const chain = (target: EffectComposer, withFocus: boolean) => {
@@ -302,7 +302,7 @@ export function createStageWorld(
 
     cargo.update(state);
     // The pallet rolls across the dock into the box, then leaves with the truck.
-    const away = -easeIn(state.drive) * 110;
+    const away = -easeIn(state.drive) * 70;
     cargo.group.position.x = easeInOut(state.load) * ROLL_IN + away;
 
     // The truck backs in from the yard, sits on its brakes, and pulls away the way it came.
@@ -323,7 +323,8 @@ export function createStageWorld(
     }
     if (truck.sealed) rearFace.constant = -truckX;
 
-    set.update(state, target);
+    camera.updateMatrixWorld();
+    set.update(state, target, camera);
     scene.environmentIntensity = 0.75 - 0.25 * state.dusk;
 
     // Focus: on the subject, or as far behind it as the beat pulls it; the blur is measured in the shot's own scale.

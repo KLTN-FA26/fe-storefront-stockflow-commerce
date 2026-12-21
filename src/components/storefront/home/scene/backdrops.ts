@@ -99,6 +99,8 @@ const designDesk: Painter = (ctx, ink) => {
     ctx.lineTo(x + 30, 196);
     ctx.fill();
   }
+  ctx.save();
+  ctx.translate(-130, 0);
   // The monitor: its light is the print colour the visitor picked.
   glow(ctx, 860, 300, 520, ink, 0.34);
   glow(ctx, 860, 300, 300, "#dfeaf2", 0.2);
@@ -127,6 +129,7 @@ const designDesk: Painter = (ctx, ink) => {
   ctx.fillStyle = "#0c0e10";
   ctx.fillRect(830, 468, 60, 60);
   rounded(ctx, 760, 524, 200, 14, 6);
+  ctx.restore();
   // A desk lamp's warm pool and the fan of colour swatches under it.
   shaft(ctx, 330, 300, 190, 330, "rgba(255,214,160,0.55)", 0.3, 40);
   const chips = ["#1565c0", "#1b7a3d", "#6b3fa0", "#b45309", "#d9d6cc", "#2c2e2b"];

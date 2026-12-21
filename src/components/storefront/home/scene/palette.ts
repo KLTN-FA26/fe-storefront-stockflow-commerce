@@ -28,7 +28,7 @@ export const MATERIALS = {
   ppTint: "#f1f2ee",
   // The film set: the dock's sealed concrete, the yard's asphalt, painted steel and lamps.
   stage: "#1a1b18",
-  floor: "#3a3b36",
+  floor: "#2b2c29",
   yard: "#222320",
   hazard: "#e2b323",
   hazardDark: "#1b1b19",

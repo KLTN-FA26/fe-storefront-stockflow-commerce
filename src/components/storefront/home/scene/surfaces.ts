@@ -577,24 +577,60 @@ export function tyreTread(): CanvasTexture {
   return dataTexture(canvas);
 }
 
+/** What the truck's box carries besides the stripe: the storefront's own logo and wordmark, as the header shows them. */
+export interface TruckBrand {
+  /** The logo, once loaded; nothing is drawn in its place before. */
+  logo: CanvasImageSource | null;
+  primary: string;
+  accent: string;
+  accentColour: string;
+}
+
 /**
- * The paint on the truck's box: a band and a hairline in the visitor's print colour, ending in a slanted block at the
- * rear. Transparent elsewhere, so the white paint shows.
+ * The paint on one side of the truck's box: the logo and wordmark, and a band and a hairline in the visitor's print
+ * colour that end in a slanted block at the rear. Transparent elsewhere, so the white paint shows. `rearAtLeft` is
+ * the far side, where the truck's rear is on the left of the panel: the stripe is mirrored, the lettering is not.
  */
-export function drawTruckLivery(canvas: HTMLCanvasElement, ink: string): void {
+export function drawTruckLivery(
+  canvas: HTMLCanvasElement,
+  ink: string,
+  brand: TruckBrand,
+  rearAtLeft = false,
+): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width: w, height: h } = canvas;
   ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  if (rearAtLeft) {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
   ctx.fillStyle = ink;
-  ctx.fillRect(0, h * 0.66, w, h * 0.13);
-  ctx.fillRect(0, h * 0.6, w, h * 0.016);
+  ctx.fillRect(0, h * 0.7, w, h * 0.12);
+  ctx.fillRect(0, h * 0.645, w, h * 0.014);
   ctx.beginPath();
-  ctx.moveTo(w * 0.8, h * 0.66);
-  ctx.lineTo(w * 0.9, h * 0.2);
-  ctx.lineTo(w, h * 0.2);
-  ctx.lineTo(w, h * 0.66);
+  ctx.moveTo(w * 0.82, h * 0.7);
+  ctx.lineTo(w * 0.9, h * 0.3);
+  ctx.lineTo(w, h * 0.3);
+  ctx.lineTo(w, h * 0.7);
   ctx.fill();
+  ctx.restore();
+
+  const size = h * 0.2;
+  ctx.font = `800 ${Math.round(size)}px "Inter Tight", Inter, system-ui, "Segoe UI", sans-serif`;
+  ctx.textBaseline = "middle";
+  const mark = brand.logo ? size * 1.5 : 0;
+  const gap = brand.logo ? size * 0.28 : 0;
+  const first = ctx.measureText(brand.primary).width;
+  const whole = mark + gap + first + ctx.measureText(brand.accent).width;
+  const left = (rearAtLeft ? w * 0.56 : w * 0.44) - whole / 2;
+  const middle = h * 0.36;
+  if (brand.logo) ctx.drawImage(brand.logo, left, middle - mark / 2, mark, mark);
+  ctx.fillStyle = MATERIALS.stage;
+  ctx.fillText(brand.primary, left + mark + gap, middle);
+  ctx.fillStyle = brand.accentColour;
+  ctx.fillText(brand.accent, left + mark + gap + first, middle);
 }
 
 /** A number plate with the script's plate, which is not a real one. */
