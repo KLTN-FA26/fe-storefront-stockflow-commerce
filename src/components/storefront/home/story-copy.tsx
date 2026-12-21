@@ -99,7 +99,7 @@ export function StoryCopy() {
     <>
       <div data-block="hero" className={css.block}>
         <div data-copy className={css.copy}>
-          <h1 className="font-display text-[4.5rem] leading-[4.75rem] font-bold tracking-[-0.02em] text-balance">
+          <h1 className="font-display text-[4.5rem] leading-[5.25rem] font-bold tracking-normal text-balance">
             Ly và túi kraft in theo thiết kế của bạn
           </h1>
           <p
@@ -140,7 +140,7 @@ export function StoryCopy() {
         >
           <div data-copy className={css.copy}>
             {index === 0 ? (
-              <h2 className="font-display mb-10 text-[2.75rem] leading-[3.125rem] font-bold tracking-[-0.015em] text-balance">
+              <h2 className="font-display mb-10 text-[2.75rem] leading-[3.375rem] font-bold tracking-normal text-balance">
                 Từ tệp thiết kế đến chuyến xe
               </h2>
             ) : null}

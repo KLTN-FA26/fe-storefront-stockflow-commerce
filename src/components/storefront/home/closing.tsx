@@ -47,7 +47,7 @@ export function Closing() {
         <div className="col-span-6">
           <h2
             id="closing-title"
-            className="font-display text-[2.75rem] leading-[3.125rem] font-bold tracking-[-0.015em] text-balance"
+            className="font-display text-[2.75rem] leading-[3.375rem] font-bold tracking-normal text-balance"
           >
             {content.title}
           </h2>
