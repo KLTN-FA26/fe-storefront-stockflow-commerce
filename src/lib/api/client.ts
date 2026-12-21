@@ -48,6 +48,9 @@ const ANONYMOUS_PATHS = [
   "/customers/portal-activation",
   // The lead form (KE-HOACH sales owner §10.3): a visitor, or a signed-in customer asking for another company.
   "/public/leads",
+  // The seller profile and print facts the public content pages read (features/site-info).
+  "/public/seller-profile",
+  "/public/print-facts",
 ];
 const isAnonymous = (url: string | undefined) =>
   /^\/public\/contract-verifications\/[^/]+(?:\/check)?$/.test((url ?? "").split("?")[0] ?? "") ||
