@@ -88,6 +88,12 @@ const ALLOWED: Array<{ file: string; line?: string; reason: string }> = [
     reason: "mock BE: the roles echo of GET /identity/me/permissions, display only",
   },
   {
+    file: "features/quote-request-progress/schemas.ts",
+    line: 'export const HOLDER_CUSTOMER = "CUSTOMER";',
+    reason:
+      "BE QuoteRequestProgress holder role: who holds a progress step (the customer), shown as a label; decides no access",
+  },
+  {
     file: "lib/mock-data.ts",
     reason:
       "legacy back-office demo dataset (staff users with roles); only mock-adapter.ts imports it, to sign staff e-mails in and be refused",

@@ -61,6 +61,7 @@ import { createDesignFiles } from "./design-store-files";
 import { createLibraryOps } from "./design-store-library";
 import { createListOps } from "./design-store-list";
 import { createProjectOps } from "./design-store-projects";
+import { quoteRequestProgressOf } from "./design-store-quote-progress";
 import { createQuoteOps } from "./design-store-quotes";
 import { createRoundOps } from "./design-store-rounds";
 import { createSimulationOps } from "./design-store-simulation";
@@ -174,6 +175,9 @@ export async function createDesignMockStore(deps: DesignMockDeps) {
     projectQuoteRequests: operation(quotes.listProject),
     projectQuoteOptions: operation(quotes.options),
     withdrawMergeAsk: operation(quotes.withdrawMerge),
+    quoteRequestProgress: operation(async (requestId: string) =>
+      quoteRequestProgressOf(ctx, requestId),
+    ),
     simulateQuoteProjectRequest: operation(quotes.simulateQuoted),
     simulateApprove: operation(simulation.simulateApprove),
     simulateReturn: operation(simulation.simulateReturn),

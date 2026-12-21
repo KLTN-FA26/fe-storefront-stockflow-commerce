@@ -34,6 +34,8 @@ export function useLivePayment(
       if (document.visibilityState !== "visible") return;
       void queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) });
       void queryClient.invalidateQueries({ queryKey: installmentKeys.ofOrder(orderId) });
+      // The batch progress' payment stage moves with the money too (not under the detail key).
+      void queryClient.invalidateQueries({ queryKey: orderKeys.progress(orderId) });
     };
     const timer = window.setInterval(refresh, LIVE_PAYMENT_POLL_MS);
     document.addEventListener("visibilitychange", refresh);

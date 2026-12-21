@@ -69,6 +69,8 @@ describe("useLivePayment re-reads the order while money is due", () => {
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: orderKeys.detail(orderId) });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: installmentKeys.ofOrder(orderId) });
+    // The batch progress' payment stage, which is not under the detail key.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: orderKeys.progress(orderId) });
   });
 
   it("asks nothing while nothing is due", () => {

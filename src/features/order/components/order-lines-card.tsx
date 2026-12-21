@@ -1,4 +1,5 @@
 import { LineGoods } from "@/components/storefront/line-goods";
+import { PlateKeepLine } from "@/lib/customer-skus";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 
@@ -61,6 +62,7 @@ export function OrderLinesCard({ order }: { order: Order }) {
                 <p className="text-ink-secondary text-xs font-medium">Có thiết kế riêng</p>
               ) : null}
               <LineProduction line={line} />
+              <PlateKeepLine sku={line.sku} />
             </div>
             <p className="text-ink-primary shrink-0 font-semibold tabular-nums">
               {money(line.lineTotal)}

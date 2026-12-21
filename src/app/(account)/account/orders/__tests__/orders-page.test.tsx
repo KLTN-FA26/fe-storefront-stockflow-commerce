@@ -273,9 +273,10 @@ describe("OrderDetailScreen", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Đã xác nhận" })).toBeInTheDocument();
-    // Contract → first installment → production → delivery → done (SF-UX-30).
+    // Contract → first installment → production → delivery → done (SF-UX-30): the derived stepper,
+    // shown once the batch progress has no answer (this fake backend has none) - a skeleton before.
     expect(
-      within(screen.getByRole("region", { name: "Đã xác nhận" })).getByRole("listitem", {
+      await within(screen.getByRole("region", { name: "Đã xác nhận" })).findByRole("listitem", {
         current: "step",
       }),
     ).toHaveTextContent("Sản xuất");

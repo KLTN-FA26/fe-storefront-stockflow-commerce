@@ -173,6 +173,10 @@ export function registerProjectRoutes(route: Route): void {
   route("POST", "/design-project-quote-requests/:id/merge-withdrawal", async (s, config) =>
     viaBe(await s.withdrawMergeAsk(id(config), bodyOf(config)), asIs),
   );
+  // The customer's progress of a request (BE QuoteRequestProgressController#mine, quote rework B4.1).
+  route("GET", "/design-project-quote-requests/mine/:requestId/progress", async (s, config) =>
+    viaBe(await s.quoteRequestProgress(param(config, "requestId")), asIs),
+  );
   route("GET", "/design-projects/:id/quote-requests", async (s, config) =>
     viaBe(await s.projectQuoteRequests(id(config)), asIs),
   );
