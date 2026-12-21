@@ -48,6 +48,9 @@ export function ReorderProjectQuote({
         <FileText aria-hidden className="mr-2 size-4" />
         Xem và gửi yêu cầu báo giá
       </Button>
+      {project.data && designs.length === 0 ? (
+        <p className="text-ink-secondary text-sm">Dự án chưa có thiết kế đã duyệt.</p>
+      ) : null}
       {project.error ? (
         <p className="text-danger text-sm">Chưa đọc được dự án. Tải lại trang để thử lại.</p>
       ) : null}

@@ -62,3 +62,19 @@ describe("ReorderProjectQuote (HOP-DONG-API-B §B6)", () => {
     await waitFor(() => expect(onSent).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });
 });
+
+describe("ReorderProjectQuote without an approved design", () => {
+  it("says why the form cannot open", async () => {
+    const project = await createProject({ name: "Bộ ly trống" });
+    renderWithProviders(
+      <ReorderProjectQuote
+        projectId={project.id}
+        current
+        onSent={vi.fn()}
+        prefill={{ lines: [] }}
+      />,
+    );
+    expect(await screen.findByText("Dự án chưa có thiết kế đã duyệt.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem và gửi yêu cầu báo giá" })).toBeDisabled();
+  });
+});
