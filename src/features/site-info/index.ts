@@ -10,5 +10,6 @@ export {
   PrintMinimumsSection,
   PrintOptionsSection,
 } from "./components/print-sections";
+export { ProductPrintTerms } from "./components/product-print-terms";
 export { usePrintFacts, useSellerProfile } from "./queries";
 export type { PrintFacts, SellerProfile } from "./types";

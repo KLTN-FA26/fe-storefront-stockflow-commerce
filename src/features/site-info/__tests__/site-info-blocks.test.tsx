@@ -9,6 +9,7 @@ import {
   PrintMinimumsSection,
   ProductTypesSection,
 } from "../components/print-sections";
+import { ProductPrintTerms } from "../components/product-print-terms";
 import { printFactsDtoSchema, sellerProfileDtoSchema } from "../schemas";
 
 const state = vi.hoisted(() => ({
@@ -71,5 +72,27 @@ describe("print sections", () => {
     state.facts = printFactsDtoSchema.parse(MOCK_PRINT_FACTS);
     render(<ProductTypesSection id="tung-loai" title="Loại hàng" />);
     expect(screen.getAllByRole("cell", { name: "In lụa, In offset khô" })).toHaveLength(2);
+  });
+});
+
+describe("ProductPrintTerms (product page)", () => {
+  it("lists only the product's methods, with their minimum and time, labelled indicative", () => {
+    state.facts = printFactsDtoSchema.parse(MOCK_PRINT_FACTS);
+    render(<ProductPrintTerms methodCodes={["SCREEN", "SCREEN", "OFFSET"]} />);
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map((row) => row.querySelector("th")?.textContent)).toEqual([
+      "In lụa",
+      "In offset",
+    ]);
+    expect(screen.getByText(/Số tham khảo của từng cách in/)).toBeInTheDocument();
+    expect(screen.getAllByText(/^Từ .* cái$/).length).toBeGreaterThan(0);
+  });
+
+  it("draws nothing without methods, without facts, or when the methods have no figure", () => {
+    state.facts = printFactsDtoSchema.parse(MOCK_PRINT_FACTS);
+    expect(render(<ProductPrintTerms methodCodes={undefined} />).container).toBeEmptyDOMElement();
+    expect(render(<ProductPrintTerms methodCodes={["NOPE"]} />).container).toBeEmptyDOMElement();
+    state.facts = undefined;
+    expect(render(<ProductPrintTerms methodCodes={["SCREEN"]} />).container).toBeEmptyDOMElement();
   });
 });

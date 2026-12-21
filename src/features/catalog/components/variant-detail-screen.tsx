@@ -13,6 +13,7 @@ import { useCatalogVariant, useCatalogVariantGallery } from "../queries";
 import { sortedImages } from "../selectors";
 import type { CatalogVariantDetail } from "../types";
 import { CatalogLoadError, SignInRequired } from "./catalog-states";
+import { MarketReferencePrice } from "./market-reference-price";
 import { OrderPromiseBanner } from "./order-promise-banner";
 import { ProductFacts } from "./product-facts";
 import { ProductPurchasePanel } from "./product-purchase-panel";
@@ -40,10 +41,13 @@ function ProductSkeleton() {
 export function VariantDetailScreen({
   slug,
   renderDesignEntry,
+  renderPrintTerms,
 }: {
   slug: string;
   /** The design feature's entry for this variant, composed by the page: catalog never imports design. */
   renderDesignEntry?: (variant: CatalogVariantDetail) => ReactNode;
+  /** Quantity and printing time per print method of this variant, composed by the page from two other features. */
+  renderPrintTerms?: (variant: CatalogVariantDetail) => ReactNode;
 }) {
   const signedIn = useSignedIn();
   const enabled = signedIn === true;
@@ -119,6 +123,10 @@ export function VariantDetailScreen({
           <OrderPromiseBanner />
         </div>
         <ProductFacts product={data} />
+      </section>
+      <section className="grid gap-6 lg:grid-cols-2 lg:gap-10 [&:empty]:hidden">
+        {data.kind === "CUSTOMIZABLE" ? renderPrintTerms?.(data) : null}
+        <MarketReferencePrice variant={data} />
       </section>
       <section
         aria-labelledby="variant-description-title"
