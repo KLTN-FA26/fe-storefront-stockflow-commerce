@@ -1,12 +1,16 @@
 "use client";
 
 import gsap from "gsap";
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { LANDING_ASSETS } from "./data/landing-assets";
 import { LANDING_LINKS } from "./data/landing-facts";
+import { MATERIALS } from "./data/material-colours";
 import { layoutsOf, type PrintFacts, type PrintLayout } from "./data/print-facts";
+import type { PrintShape } from "./data/print-facts";
 import {
   LAYOUT_NAMES,
   PRINT_AREAS,
@@ -16,7 +20,69 @@ import {
 } from "./data/product-looks";
 import css from "./product-showcase.module.css";
 import { LandingSection, SectionLead, SectionLink, SectionTitle } from "./section";
-import { ShelfItem } from "./standins";
+
+const STAND_IN_FILLS: Record<string, { fill: string; clear?: boolean }> = {
+  CUP_PAPER_WHITE: { fill: MATERIALS.paper },
+  CUP_KRAFT: { fill: MATERIALS.kraft },
+  CUP_PET: { fill: MATERIALS.petTint, clear: true },
+  CUP_PP: { fill: MATERIALS.ppTint },
+  BAG_KRAFT_BROWN: { fill: MATERIALS.kraft },
+  BAG_KRAFT_WHITE: { fill: MATERIALS.paper },
+};
+
+/**
+ * The product's photograph, or - until it is supplied - a plain drawing in the photographs' framing, so the print
+ * areas of `PRINT_AREAS` fall on it as they will on the photograph.
+ */
+function ProductPicture({ code, shape, name }: { code: string; shape: PrintShape; name: string }) {
+  const id = PRODUCT_PICTURES[code];
+  const asset = id ? LANDING_ASSETS[id] : undefined;
+  const alt = `${name}, chưa in`;
+  if (asset?.ready) {
+    return <Image src={asset.src} alt={alt} fill sizes="30vw" className="object-contain" />;
+  }
+  const look = STAND_IN_FILLS[code] ?? { fill: MATERIALS.paper };
+  return (
+    <svg viewBox="0 0 100 125" role="img" aria-label={alt} className={css.standIn}>
+      {shape === "CUP" ? (
+        <>
+          <path
+            d="M22 38 H78 L72.6 106 Q50 110 27.4 106 Z"
+            fill={look.fill}
+            fillOpacity={look.clear ? 0.5 : 1}
+          />
+          <path d="M22 38 H78 L72.6 106 Q50 110 27.4 106 Z" fill="url(#showcase-round)" />
+          <rect x="20.5" y="35.5" width="59" height="3.4" rx="1.7" fill={look.fill} />
+          <rect x="20.5" y="35.5" width="59" height="3.4" rx="1.7" fill="url(#showcase-round)" />
+        </>
+      ) : (
+        <>
+          <path
+            d="M40 34 V24 Q40 18 46 18 H54 Q60 18 60 24 V34"
+            fill="none"
+            stroke={look.fill}
+            strokeWidth="1.6"
+          />
+          <rect x="18" y="34" width="64" height="82" fill={look.fill} />
+          <rect x="18" y="34" width="64" height="82" fill="url(#showcase-flat)" />
+          <rect x="18" y="34" width="64" height="5" fill="rgb(0 0 0 / 8%)" />
+        </>
+      )}
+      <defs>
+        <linearGradient id="showcase-round" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#000" stopOpacity="0.22" />
+          <stop offset="0.3" stopColor="#fff" stopOpacity="0.12" />
+          <stop offset="0.62" stopColor="#000" stopOpacity="0.02" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.28" />
+        </linearGradient>
+        <linearGradient id="showcase-flat" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.1" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.16" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
@@ -53,31 +119,34 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
     if (!host || !code || window.matchMedia(REDUCED_MOTION).matches) return;
     const context = gsap.context(() => {
       const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
-      if (lastCode.current !== code) {
+      // Absolute times: a relative position has nothing to stand on when the picture's own move is left out.
+      const start = lastCode.current !== code ? 0.15 : 0;
+      if (start > 0) {
         timeline.fromTo(
           "[data-picture]",
           { opacity: 0, xPercent: 10, scale: 0.94, filter: "blur(10px)" },
           { opacity: 1, xPercent: 0, scale: 1, filter: "blur(0px)", duration: 0.55 },
+          0,
         );
       }
       timeline.fromTo(
         "[data-outline]",
         { strokeDashoffset: 1 },
         { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" },
-        "<0.15",
+        start,
       );
-      timeline.fromTo("[data-area]", { opacity: 0 }, { opacity: 1, duration: 0.3 }, "<0.4");
+      timeline.fromTo("[data-area]", { opacity: 0 }, { opacity: 1, duration: 0.3 }, start + 0.4);
       timeline.fromTo(
         "[data-flat]",
         { scaleX: 0.08, opacity: 0, transformOrigin: "0% 50%" },
         { scaleX: 1, opacity: 1, duration: 0.6 },
-        "<",
+        start + 0.4,
       );
       timeline.fromTo(
         "[data-fact]",
         { opacity: 0, y: 10 },
         { opacity: 1, y: 0, duration: 0.3, stagger: 0.06 },
-        "<0.25",
+        start + 0.65,
       );
     }, host);
     lastCode.current = code;
@@ -86,7 +155,6 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
 
   if (!product || !row) return null;
   const area = PRINT_AREAS[product.shape][row.layout];
-  const picture = PRODUCT_PICTURES[product.code];
 
   return (
     <LandingSection labelledBy="shelf-title">
@@ -129,7 +197,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
 
         <div className={cn(css.plinth, "col-span-5")}>
           <div data-picture className={css.picture}>
-            {picture ? <ShelfItem id={picture} alt={`${product.name}, chưa in`} /> : null}
+            <ProductPicture code={product.code} shape={product.shape} name={product.name} />
             <svg viewBox="0 0 100 125" className={css.overlay} aria-hidden>
               <path data-area d={area.on} className={css.area} />
               <path data-outline d={area.on} pathLength={1} className={css.outline} />

@@ -210,10 +210,31 @@
   max-width: 44rem;
 }
 
+/* Across the top, over the sky: the headline at the left, the figure and the sentence in a column at the right. */
 .journey[data-live="true"] .scene[data-words="top"] .words {
-  top: 4.5rem;
+  top: 3.5rem;
+  right: var(--pad);
   translate: none;
-  max-width: 40rem;
+  max-width: none;
+  display: grid;
+  grid-template-columns: 1fr 24rem;
+  column-gap: 4rem;
+  align-items: start;
+}
+
+.journey[data-live="true"] .scene[data-words="top"] .words > :is(.kicker, .title) {
+  grid-column: 1;
+}
+
+.journey[data-live="true"] .scene[data-words="top"] .words > :is(.figure, .body, .link) {
+  grid-column: 2;
+}
+
+.journey[data-live="true"] .scene[data-words="top"] .figure {
+  grid-row: 1 / span 2;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .kicker {

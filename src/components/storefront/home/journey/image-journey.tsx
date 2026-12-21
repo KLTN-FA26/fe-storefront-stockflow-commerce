@@ -332,7 +332,8 @@ export function ImageJourney() {
         };
       };
       gsap.set(cup.current, { ...mark(0), xPercent: -50, yPercent: -50 });
-      gsap.from(cup.current, { opacity: 0, yPercent: -44, duration: 1, ease: "power3.out" });
+      // The entrance only moves the cup: its opacity belongs to the scrubbed timeline.
+      gsap.from(cup.current, { yPercent: -44, duration: 1, ease: "power3.out" });
 
       scenes.slice(1).forEach((scene, offset) => {
         const index = offset + 1;

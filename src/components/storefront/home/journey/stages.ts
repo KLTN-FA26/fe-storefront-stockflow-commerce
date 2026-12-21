@@ -64,10 +64,10 @@ export const STAGES: readonly Stage[] = [
   {
     id: "sample",
     rail: "Mẫu in",
-    lines: ["In mẫu trước,", "bạn duyệt rồi mới in hàng loạt"],
+    lines: ["In mẫu trước,", "bạn duyệt rồi", "mới in hàng loạt"],
     body: "Bạn duyệt ảnh mẫu trong tài khoản. Trước khi in hàng loạt, bạn huỷ đơn không mất phí và được hoàn đủ tiền đã trả.",
     figure: { value: F.freeSampleRounds, unit: "vòng", label: "mẫu in miễn phí mỗi hợp đồng" },
-    callouts: [{ text: "Mẫu vòng 1: đã duyệt", at: [0.74, 0.44], note: [0.52, 0.16] }],
+    callouts: [{ text: "Mẫu vòng 1: đã duyệt", at: [0.62, 0.42], note: [0.44, 0.13] }],
     plate: "P3",
     standIn: "A5-3",
     foreground: "F3",
@@ -95,11 +95,11 @@ export const STAGES: readonly Stage[] = [
     lines: ["Mỗi đợt giao", "là một chuyến xe riêng"],
     body: "Trả xong đợt thanh toán trước giao thì xe nhận hàng. Bạn thấy biển số và mã vận đơn trong tài khoản; sau mỗi lần giao có hoá đơn VAT điện tử.",
     figure: { value: 1, unit: "chuyến xe", label: "cho mỗi đợt giao, đến địa chỉ trong hợp đồng" },
-    callouts: [{ text: "Biển số và mã vận đơn", at: [0.7, 0.62], note: [0.8, 0.84] }],
+    callouts: [{ text: "Biển số và mã vận đơn", at: [0.72, 0.66], note: [0.82, 0.84] }],
     plate: "P5",
     standIn: "A5-5",
     foreground: "F5",
-    words: "low",
+    words: "top",
   },
 ];
 
