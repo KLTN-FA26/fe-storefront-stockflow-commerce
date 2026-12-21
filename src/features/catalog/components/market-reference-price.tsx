@@ -22,9 +22,9 @@ export function MarketReferencePrice({
         Giá tham khảo thị trường
       </h2>
       <p className="text-ink-secondary text-sm leading-6">
-        Giá các nhà in khác công bố cho {row.label.toLowerCase()} đã in logo, đọc ngày{" "}
-        {MARKET_PRICES_READ_ON}. Không phải giá của chúng tôi: giá của đơn do Sale báo theo thiết kế
-        và số lượng.
+        Giá các nhà in khác công bố cho {row.label.charAt(0).toLowerCase() + row.label.slice(1)} đã
+        in logo, đọc ngày {MARKET_PRICES_READ_ON}. Không phải giá của chúng tôi: giá của đơn do Sale
+        báo theo thiết kế và số lượng.
       </p>
       <table className="border-border-default w-full overflow-hidden rounded-[var(--r-lg)] border text-sm">
         <caption className="sr-only">Giá tham khảo thị trường của {row.label}</caption>

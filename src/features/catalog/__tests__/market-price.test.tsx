@@ -62,6 +62,13 @@ describe("MarketReferencePrice", () => {
     expect(screen.getByRole("cell", { name: "730–1.400 đ" })).toBeInTheDocument();
   });
 
+  it("keeps PET and PP in capitals inside the sentence", () => {
+    render(<MarketReferencePrice variant={variant("Ly nhựa PET 500ml")} />);
+    expect(screen.getByText(/Giá các nhà in khác công bố/)).toHaveTextContent(
+      "cho ly nhựa PET 500ml (16oz) đã in logo",
+    );
+  });
+
   it("draws nothing for a product without a market range", () => {
     const { container } = render(<MarketReferencePrice variant={variant("Ly giấy kraft 16oz")} />);
     expect(container).toBeEmptyDOMElement();
