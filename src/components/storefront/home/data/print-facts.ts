@@ -15,12 +15,29 @@ export interface PrintMethodFact {
   minQuantity?: number | undefined;
   /** Working days of printing alone; missing when the method declares none. */
   leadTimeDays?: number | undefined;
+  offers: readonly PrintOffer[];
+}
+
+export type PrintLayout = "ONE_SIDE" | "TWO_SIDES" | "FULL_WRAP";
+export type PrintShape = "CUP" | "BAG";
+
+/** One cell of the configuration's matrix: this method prints this product type in this layout. */
+export interface PrintOffer {
+  productTypeCode: string;
+  layout: PrintLayout;
+}
+
+export interface PrintProductType {
+  code: string;
+  name: string;
+  shape: PrintShape;
 }
 
 export interface PrintFacts {
   /** ISO time the configuration was read. */
   asOf: string;
   methods: readonly PrintMethodFact[];
+  productTypes: readonly PrintProductType[];
 }
 
 const REVALIDATE_SECONDS = 300;
@@ -28,6 +45,17 @@ const TIMEOUT_MS = 4000;
 
 const positive = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+
+const LAYOUTS: readonly PrintLayout[] = ["ONE_SIDE", "TWO_SIDES", "FULL_WRAP"];
+
+function offerOf(raw: unknown): PrintOffer | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const row = raw as Record<string, unknown>;
+  const layout = LAYOUTS.find((known) => known === row.layout);
+  return typeof row.productTypeCode === "string" && layout
+    ? { productTypeCode: row.productTypeCode, layout }
+    : null;
+}
 
 /** One method of the endpoint's answer; a row without a code, a name or a colour limit is not a method. */
 function methodOf(raw: unknown): PrintMethodFact | null {
@@ -43,7 +71,18 @@ function methodOf(raw: unknown): PrintMethodFact | null {
     whiteInk: row.whiteInk === true,
     minQuantity: positive(row.minOrderQuantity),
     leadTimeDays: positive(row.leadTimeDays),
+    offers: Array.isArray(row.offers)
+      ? row.offers.map(offerOf).filter((offer) => offer !== null)
+      : [],
   };
+}
+
+function productTypeOf(raw: unknown): PrintProductType | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const row = raw as Record<string, unknown>;
+  if (typeof row.code !== "string" || typeof row.name !== "string") return null;
+  if (row.shape !== "CUP" && row.shape !== "BAG") return null;
+  return { code: row.code, name: row.name, shape: row.shape };
 }
 
 /** Reads the endpoint's body, bare or inside the API's `data` envelope. */
@@ -56,7 +95,10 @@ export function parsePrintFacts(body: unknown, asOf: string): PrintFacts | null 
       : outer;
   if (!Array.isArray(inner.methods)) return null;
   const methods = inner.methods.map(methodOf).filter((row) => row !== null);
-  return methods.length > 0 ? { asOf, methods } : null;
+  const productTypes = Array.isArray(inner.productTypes)
+    ? inner.productTypes.map(productTypeOf).filter((row) => row !== null)
+    : [];
+  return methods.length > 0 ? { asOf, methods, productTypes } : null;
 }
 
 /**
@@ -86,4 +128,21 @@ export function hasEvery(
   key: "minQuantity" | "leadTimeDays",
 ): boolean {
   return rows.length > 0 && rows.every((row) => typeof row[key] === "number" && row[key] > 0);
+}
+
+/** The layouts a product type is printed in, each with the methods that print it so, in the configured order. */
+export function layoutsOf(
+  facts: PrintFacts,
+  productTypeCode: string,
+): { layout: PrintLayout; methods: string[] }[] {
+  return LAYOUTS.map((layout) => ({
+    layout,
+    methods: facts.methods
+      .filter((method) =>
+        method.offers.some(
+          (offer) => offer.productTypeCode === productTypeCode && offer.layout === layout,
+        ),
+      )
+      .map((method) => method.name),
+  })).filter((row) => row.methods.length > 0);
 }

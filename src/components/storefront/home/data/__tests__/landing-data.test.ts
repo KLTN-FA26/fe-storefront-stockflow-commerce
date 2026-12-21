@@ -10,7 +10,7 @@ import {
   shownMarketRows,
   shownRange,
 } from "../market-prices";
-import { hasEvery, parsePrintFacts } from "../print-facts";
+import { hasEvery, layoutsOf, parsePrintFacts } from "../print-facts";
 
 describe("landing facts", () => {
   it("carries every figure the page states", () => {
@@ -57,6 +57,7 @@ describe("print facts", () => {
         whiteInk: true,
         minQuantity: 5000,
         leadTimeDays: undefined,
+        offers: [],
       },
     ]);
     expect(parsePrintFacts({ data: body }, "2026-12-22T00:00:00Z")).toEqual(bare);
@@ -66,6 +67,33 @@ describe("print facts", () => {
     expect(parsePrintFacts(null, "x")).toBeNull();
     expect(parsePrintFacts({ methods: [] }, "x")).toBeNull();
     expect(parsePrintFacts({ methods: [{ code: "SCREEN" }] }, "x")).toBeNull();
+  });
+
+  it("says in which layouts a product type is printed, and by which methods", () => {
+    const facts = parsePrintFacts(
+      {
+        productTypes: [
+          { code: "CUP_PET", name: "Ly nhựa PET", shape: "CUP" },
+          { code: "X", name: "?", shape: "BOX" },
+        ],
+        methods: [
+          method("SCREEN", { offers: [{ productTypeCode: "CUP_PET", layout: "ONE_SIDE" }] }),
+          method("DRY_OFFSET", {
+            offers: [
+              { productTypeCode: "CUP_PET", layout: "FULL_WRAP" },
+              { productTypeCode: "CUP_PET", layout: "ONE_SIDE" },
+              { productTypeCode: "CUP_PET", layout: "DIAGONAL" },
+            ],
+          }),
+        ],
+      },
+      "x",
+    );
+    expect(facts?.productTypes).toEqual([{ code: "CUP_PET", name: "Ly nhựa PET", shape: "CUP" }]);
+    expect(facts ? layoutsOf(facts, "CUP_PET") : []).toEqual([
+      { layout: "ONE_SIDE", methods: ["In SCREEN", "In DRY_OFFSET"] },
+      { layout: "FULL_WRAP", methods: ["In DRY_OFFSET"] },
+    ]);
   });
 
   it("shows a column only when every method has its figure", () => {
@@ -130,9 +158,9 @@ describe("market reference prices", () => {
 describe("landing assets", () => {
   it("serves every slot from /landing under the script's asset id", () => {
     for (const [id, asset] of Object.entries(LANDING_ASSETS)) {
-      // The stage's backdrops are not in the script's asset list: they have a folder and names of their own.
-      const backdrop = /^B([1-5])$/.exec(id);
-      const stem = backdrop ? `/landing/backdrops/beat-${backdrop[1]}.` : `/landing/${id}.`;
+      // Plates and cut-outs have folders of their own, named after the id in lower case.
+      const folder = /^P\d$/.test(id) ? "plates/" : /^[CTF]\d$/.test(id) ? "cut/" : "";
+      const stem = folder ? `/landing/${folder}${id.toLowerCase()}-` : `/landing/${id}.`;
       expect(asset.src.startsWith(stem)).toBe(true);
       expect(asset.width).toBeGreaterThan(0);
       expect(asset.height).toBeGreaterThan(0);
