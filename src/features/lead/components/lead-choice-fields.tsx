@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useController, type Control } from "react-hook-form";
 
+import { SITE_PAGES } from "@/constants/site-pages";
 import { cn } from "@/lib/cn";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -53,6 +55,20 @@ export function LeadInterestsField({ control }: { control: LeadControl }) {
   );
 }
 
+/** A policy page in a new tab, so what was typed into the form stays. */
+function PolicyLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className="text-accent focus-visible:ring-accent rounded-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+    >
+      {children}
+    </Link>
+  );
+}
+
 /** Required: the details are processed only with the person's consent (Nghị định 13/2023/NĐ-CP). */
 export function LeadConsentField({ control }: { control: LeadControl }) {
   const {
@@ -84,6 +100,11 @@ export function LeadConsentField({ control }: { control: LeadControl }) {
           Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
         </span>
       </Label>
+      {/* Outside the label, so following a link does not tick the box. */}
+      <p className="text-ink-tertiary pl-7 text-xs">
+        Xem <PolicyLink href={SITE_PAGES.privacy.href}>{SITE_PAGES.privacy.label}</PolicyLink> và{" "}
+        <PolicyLink href={SITE_PAGES.terms.href}>{SITE_PAGES.terms.label}</PolicyLink>.
+      </p>
       <FieldError id="lead-consent" error={error} />
     </div>
   );

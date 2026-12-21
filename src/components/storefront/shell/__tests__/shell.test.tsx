@@ -3,13 +3,13 @@ import { render as rtlRender, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defaultTrustItems } from "@/components/storefront/layout";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
 import { publishCurrentSearch } from "@/features/catalog/current-search-store";
 
 import { HeaderSearch } from "../header-search";
 import {
   footerColumns,
+  legalLinks,
   mainLinks,
   paymentMethods,
   supportLinks,
@@ -19,6 +19,17 @@ import { SiteFooter } from "../site-footer";
 import { SiteHeader } from "../site-header";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
+// The shell draws a visitor's and a customer's version; most cases here are about the customer's.
+const session = vi.hoisted(() => ({ signedIn: true as boolean | undefined }));
+
+vi.mock("@/lib/auth/use-signed-in", () => ({
+  useSignedIn: () => session.signedIn,
+  useHasSession: () => session.signedIn,
+}));
+
+afterEach(() => {
+  session.signedIn = true;
+});
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
@@ -78,6 +89,7 @@ describe("SiteHeader", () => {
   });
 
   it("names the logo and the account links, which show only an icon on small screens", () => {
+    session.signedIn = false;
     render(<SiteHeader />);
     expect(screen.getByRole("link", { name: "StockFlowCommerce – Trang chủ" })).toHaveAttribute(
       "href",
@@ -103,6 +115,7 @@ describe("SiteHeader", () => {
   });
 
   it("offers a visitor the request for a business account (KE-HOACH sales owner §10.7)", async () => {
+    session.signedIn = false;
     render(<SiteHeader />);
     expect(await screen.findByRole("link", { name: "Mở tài khoản" })).toHaveAttribute(
       "href",
@@ -121,16 +134,63 @@ describe("SiteHeader", () => {
   });
 });
 
+describe("SiteHeader for a visitor", () => {
+  it("shows the public pages and the policy menu, no search and no chat", () => {
+    session.signedIn = false;
+    render(<SiteHeader />);
+    const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Sản phẩm", "/san-pham"],
+      ["Cách in", "/phuong-phap-in"],
+      ["Quy trình", "/quy-trinh-dat-hang"],
+      ["Liên hệ", "/lien-he"],
+    ]);
+    expect(within(nav).getByRole("button", { name: "Chính sách" })).toBeInTheDocument();
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Chat với Sale/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps a customer's links and adds the guides menu", () => {
+    render(<SiteHeader />);
+    const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
+    expect(within(nav).getByRole("button", { name: "Hướng dẫn" })).toBeInTheDocument();
+    expect(within(nav).queryByRole("button", { name: "Chính sách" })).not.toBeInTheDocument();
+  });
+});
+
 describe("SiteFooter", () => {
-  it("renders every payment method and the four value props", () => {
+  it("renders every payment method", () => {
     render(<SiteFooter />);
     for (const method of paymentMethods) {
       expect(screen.getByText(method)).toBeInTheDocument();
     }
-    expect(defaultTrustItems).toHaveLength(4);
-    for (const { title } of defaultTrustItems) {
-      expect(screen.getByText(title)).toBeInTheDocument();
+  });
+
+  it("links every public page and the legal pages, for a visitor too", () => {
+    session.signedIn = false;
+    render(<SiteFooter />);
+    for (const { label, href } of [
+      ...footerColumns.flatMap((column) => column.links),
+      ...legalLinks,
+    ]) {
+      expect(screen.getAllByRole("link", { name: label })[0]).toHaveAttribute("href", href);
     }
+    // A visitor's account column offers only what opens without a session.
+    expect(screen.queryByRole("link", { name: "Chat với Sale" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
+  });
+
+  it("calls the products cups and kraft bags, never bowls or boxes", () => {
+    const { container } = render(<SiteFooter />);
+    expect(container).toHaveTextContent("Ly và túi kraft in theo thiết kế");
+    // Word by word: \b does not see Vietnamese letters as part of a word.
+    const words = (container.textContent ?? "").toLowerCase().split(/[\s,.;:()]+/);
+    expect(words).not.toContain("tô");
+    expect(words).not.toContain("hộp");
   });
 
   it("offers bank transfer only, no card brand (installments are paid by transfer)", () => {
@@ -158,16 +218,18 @@ describe("SiteFooter", () => {
   });
 
   it("links to the request for a business account (KE-HOACH sales owner §10.7)", () => {
+    session.signedIn = false;
     render(<SiteFooter />);
-    expect(screen.getByRole("link", { name: "Mở tài khoản doanh nghiệp" })).toHaveAttribute(
-      "href",
-      "/mo-tai-khoan",
-    );
+    for (const link of screen.getAllByRole("link", { name: "Mở tài khoản doanh nghiệp" })) {
+      expect(link).toHaveAttribute("href", "/mo-tai-khoan");
+    }
   });
 
-  it("links only to pages that exist: no privacy page (it was a 404)", () => {
+  it("links only to pages that exist: the public privacy page, not the old account one (a 404)", () => {
     render(<SiteFooter />);
-    expect(screen.queryByRole("link", { name: "Quyền riêng tư" })).not.toBeInTheDocument();
+    for (const link of screen.getAllByRole("link", { name: "Bảo vệ dữ liệu cá nhân" })) {
+      expect(link).toHaveAttribute("href", "/bao-mat");
+    }
     const hrefs = footerColumns.flatMap((column) => column.links.map((link) => link.href));
     expect(hrefs).not.toContain("/account/privacy");
   });

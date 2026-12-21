@@ -3,23 +3,45 @@ import Link from "next/link";
 import { BRAND } from "@/constants";
 import { cn } from "@/lib/cn";
 
-import { TrustBar } from "@/components/storefront/layout";
+import { FooterLegalBlock } from "@/features/site-info";
 
-import { footerColumns, paymentMethods } from "./nav-config";
+import { footerAccountColumn, footerColumns, legalLinks, paymentMethods } from "./nav-config";
+import { CustomerOnly, VisitorOnly } from "./session-view";
+
+import type { NavLink } from "./nav-config";
 
 const container = "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
 const focusRing =
   "focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none";
+
+function FooterColumn({ title, links }: { title: string; links: readonly NavLink[] }) {
+  return (
+    <div className="space-y-1">
+      <h2 className="text-ink-primary text-sm font-semibold">{title}</h2>
+      <ul className="text-ink-secondary text-sm">
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              className={cn(
+                "hover:text-accent inline-flex min-h-11 items-center transition-colors",
+                focusRing,
+              )}
+            >
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
     <footer className="border-border-default bg-bg-surface border-t">
-      <div className={cn(container, "border-border-default border-b py-6")}>
-        <TrustBar />
-      </div>
-
       <div
         className={cn(
           container,
@@ -36,42 +58,52 @@ export function SiteFooter() {
             <span className="text-accent">{BRAND.wordmark.accent}</span>
           </Link>
           <p className="text-ink-secondary max-w-sm text-sm">
-            Ly giấy, hộp và bao bì in theo thiết kế của doanh nghiệp bạn. Thiết kế, nhận báo giá, ký
-            hợp đồng và theo dõi đơn hàng ở cùng một nơi.
+            Ly và túi kraft in theo thiết kế của doanh nghiệp bạn. Thiết kế, nhận báo giá, ký hợp
+            đồng và theo dõi đơn hàng trong một tài khoản.
           </p>
         </div>
         {footerColumns.map((column) => (
-          <div key={column.title} className="space-y-1">
-            <h2 className="text-ink-primary text-sm font-semibold">{column.title}</h2>
-            <ul className="text-ink-secondary text-sm">
-              {column.links.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className={cn(
-                      "hover:text-accent inline-flex min-h-11 items-center transition-colors",
-                      focusRing,
-                    )}
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <FooterColumn key={column.title} title={column.title} links={column.links} />
         ))}
+        {/* The account column follows the session, so a visitor is offered only what opens for them. */}
+        <VisitorOnly>
+          <FooterColumn title={footerAccountColumn.title} links={footerAccountColumn.visitor} />
+        </VisitorOnly>
+        <CustomerOnly>
+          <FooterColumn title={footerAccountColumn.title} links={footerAccountColumn.customer} />
+        </CustomerOnly>
       </div>
 
       <div className="border-border-default border-t">
         <div
           className={cn(
             container,
-            "flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between",
+            "flex flex-col gap-4 py-6 sm:flex-row sm:items-end sm:justify-between",
           )}
         >
-          <p className="text-ink-tertiary text-xs">
-            © {year} {BRAND.name}
-          </p>
+          <div className="space-y-3">
+            <FooterLegalBlock />
+            <div className="text-ink-tertiary flex flex-wrap items-center gap-x-4 text-xs">
+              <p>
+                © {year} {BRAND.name}
+              </p>
+              <ul aria-label="Pháp lý" className="flex gap-4">
+                {legalLinks.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className={cn(
+                        "hover:text-accent inline-flex min-h-11 items-center",
+                        focusRing,
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
           <ul aria-label="Phương thức thanh toán" className="flex flex-wrap gap-2">
             {paymentMethods.map((method) => (
               <li

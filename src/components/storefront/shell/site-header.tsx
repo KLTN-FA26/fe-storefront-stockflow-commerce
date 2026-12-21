@@ -14,10 +14,15 @@ import { ThemeToggle } from "@/components/storefront/theme-toggle";
 
 import { HeaderSearch } from "./header-search";
 import { MobileNav } from "./mobile-nav";
-import { mainLinks } from "./nav-config";
+import { guideMenu, mainLinks, policyMenu, visitorLinks, visitorTrailingLinks } from "./nav-config";
 import { NavLink } from "./nav-link";
+import { NavMenu } from "./nav-menu";
+import { CustomerOnly, VisitorOnly } from "./session-view";
+
+import type { NavLink as NavLinkItem } from "./nav-config";
 
 const mainHrefs = mainLinks.map((link) => link.href);
+const visitorHrefs = [...visitorLinks, ...visitorTrailingLinks].map((link) => link.href);
 
 const container = "mx-auto flex h-full w-full max-w-7xl items-center px-4 sm:px-6 lg:px-8";
 const focusRing = "focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none";
@@ -29,6 +34,34 @@ const tier2Link = cn(
   "inline-flex h-11 items-center text-sm whitespace-nowrap transition-colors",
   focusRing,
 );
+
+const menuStyle = {
+  className: cn(tier2Link, "hover:text-accent"),
+  currentClassName: "text-accent font-semibold",
+  idleClassName: "text-ink-primary font-medium",
+};
+
+function MainLinks({
+  links,
+  siblings,
+}: {
+  links: readonly NavLinkItem[];
+  siblings: readonly string[];
+}) {
+  return links.map((link) => (
+    <NavLink
+      key={link.label}
+      href={link.href}
+      siblings={siblings}
+      alsoCurrentOn={link.alsoCurrentOn ?? []}
+      className={menuStyle.className}
+      currentClassName={menuStyle.currentClassName}
+      idleClassName={menuStyle.idleClassName}
+    >
+      {link.label}
+    </NavLink>
+  ));
+}
 
 // Heights are load-bearing: h-16 + h-13 (mobile) / h-16 + h-11 (md+) must equal --header-h.
 // Borders sit inside those heights (border-box), so never add padding or borders to <header>.
@@ -63,9 +96,14 @@ export function SiteHeader({ account = false }: { account?: boolean }) {
               account && "lg:px-[var(--account-page-padding)]",
             )}
           >
-            <HeaderSearch className="mx-auto hidden max-w-xl md:flex" />
+            {/* The search and the chat need a session: a visitor would land on the login page. */}
+            <CustomerOnly>
+              <HeaderSearch className="mx-auto hidden max-w-xl md:flex" />
+            </CustomerOnly>
             <div className="ml-auto flex items-center gap-1">
-              <ChatHeaderLink className={cn(actionLink, "hidden sm:inline-flex")} />
+              <CustomerOnly>
+                <ChatHeaderLink className={cn(actionLink, "hidden sm:inline-flex")} />
+              </CustomerOnly>
               <HeaderOpenAccountLink className={cn(actionLink, "hidden sm:inline-flex")} />
               <HeaderAccountLink className={cn(actionLink, "hidden sm:inline-flex")} />
               <NotificationBell />
@@ -77,7 +115,9 @@ export function SiteHeader({ account = false }: { account?: boolean }) {
 
       <div className="border-border-default h-13 border-b md:hidden">
         <div className={container}>
-          <HeaderSearch />
+          <CustomerOnly>
+            <HeaderSearch />
+          </CustomerOnly>
         </div>
       </div>
 
@@ -91,19 +131,15 @@ export function SiteHeader({ account = false }: { account?: boolean }) {
           )}
         >
           <nav aria-label="Điều hướng chính" className="flex items-center gap-4 lg:gap-6">
-            {mainLinks.map((link) => (
-              <NavLink
-                key={link.label}
-                href={link.href}
-                siblings={mainHrefs}
-                alsoCurrentOn={link.alsoCurrentOn ?? []}
-                className={cn(tier2Link, "hover:text-accent")}
-                currentClassName="text-accent font-semibold"
-                idleClassName="text-ink-primary font-medium"
-              >
-                {link.label}
-              </NavLink>
-            ))}
+            <VisitorOnly>
+              <MainLinks links={visitorLinks} siblings={visitorHrefs} />
+              <NavMenu label={policyMenu.label} links={policyMenu.links} {...menuStyle} />
+              <MainLinks links={visitorTrailingLinks} siblings={visitorHrefs} />
+            </VisitorOnly>
+            <CustomerOnly>
+              <MainLinks links={mainLinks} siblings={mainHrefs} />
+              <NavMenu label={guideMenu.label} links={guideMenu.links} {...menuStyle} />
+            </CustomerOnly>
           </nav>
         </div>
       </div>

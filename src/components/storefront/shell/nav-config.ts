@@ -1,5 +1,6 @@
 import { APP_ROUTES, CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
 import { PRINT_SAMPLE_LABELS } from "@/constants/print-samples";
+import { GUIDE_PAGES, POLICY_PAGES, SITE_PAGES } from "@/constants/site-pages";
 
 export type NavLink = {
   href: string;
@@ -64,26 +65,69 @@ export const supportLinks: NavLink[] = [chatLink, openAccountLink];
 /** The anchor of the home page's "how ordering works" strip, which the footer links to. */
 export const ORDER_FLOW_ANCHOR = "quy-trinh-dat-in";
 
-export const footerColumns: FooterColumn[] = [
-  { title: "Sản phẩm & thiết kế", links: [productsLink, projectsLink, printSamplesLink] },
-  { title: "Đặt in", links: [quotesLink, ordersLink, paymentsLink] },
-  {
-    title: "Tài khoản",
-    links: [
-      { href: STORE_ROUTES.account.home, label: "Tài khoản của tôi" },
-      { href: STORE_ROUTES.account.addresses, label: "Sổ địa chỉ" },
-      { href: STORE_ROUTES.account.security, label: "Bảo mật" },
-    ],
-  },
-  {
-    title: "Hỗ trợ",
-    links: [
-      chatLink,
-      { href: `/#${ORDER_FLOW_ANCHOR}`, label: "Quy trình đặt in" },
-      openAccountLink,
-    ],
-  },
+/**
+ * A visitor's main row (SO-DO-TRANG.md §4.1): the public pages only, every one open without signing in. The policies
+ * sit in one menu.
+ */
+export const visitorLinks: NavLink[] = [
+  { href: SITE_PAGES.products.href, label: "Sản phẩm" },
+  { href: SITE_PAGES.printMethods.href, label: "Cách in" },
+  { href: SITE_PAGES.orderProcess.href, label: "Quy trình" },
 ];
+export const visitorTrailingLinks: NavLink[] = [{ ...SITE_PAGES.contact }];
+export const policyMenu: { label: string; links: NavLink[] } = {
+  label: "Chính sách",
+  links: POLICY_PAGES.map((page) => ({ ...page })),
+};
+
+/** A customer's extra entry: how ordering works and the policies, beside their own work. */
+export const guideMenu: { label: string; links: NavLink[] } = {
+  label: "Hướng dẫn",
+  links: GUIDE_PAGES.map((page) => ({ ...page })),
+};
+
+/**
+ * The footer's first three columns (SO-DO-TRANG.md §4.2): public pages, open to a visitor. The fourth, the account,
+ * depends on the session and is drawn by the footer.
+ */
+export const footerColumns: FooterColumn[] = [
+  {
+    title: "Sản phẩm và in ấn",
+    links: [
+      SITE_PAGES.products,
+      SITE_PAGES.materials,
+      SITE_PAGES.printMethods,
+      SITE_PAGES.designGuide,
+      SITE_PAGES.printSamples,
+    ].map((page) => ({ ...page })),
+  },
+  {
+    title: "Đặt in",
+    links: [
+      { ...SITE_PAGES.orderProcess },
+      openAccountLink,
+      { ...SITE_PAGES.faq },
+      { ...SITE_PAGES.about },
+      { ...SITE_PAGES.contact },
+    ],
+  },
+  { title: "Chính sách", links: POLICY_PAGES.map((page) => ({ ...page })) },
+];
+
+export const footerAccountColumn = {
+  title: "Tài khoản",
+  visitor: [{ href: APP_ROUTES.login, label: "Đăng nhập" }, openAccountLink] as NavLink[],
+  customer: [
+    { href: STORE_ROUTES.account.home, label: "Tài khoản của tôi" },
+    quotesLink,
+    ordersLink,
+    paymentsLink,
+    chatLink,
+  ] as NavLink[],
+};
+
+/** The legal links of the footer's last line. */
+export const legalLinks: NavLink[] = [{ ...SITE_PAGES.terms }, { ...SITE_PAGES.privacy }];
 
 // No COD and no card: a customer pays the installments of the signed contract by bank transfer,
 // with a VietQR code (WF-02, kltn-docs 15 BR-01).

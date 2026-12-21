@@ -3,11 +3,12 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageCircle } from "lucide-react";
+import { BookOpen, MessageCircle } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { initialsOf } from "@/lib/text/initials";
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { SITE_PAGES } from "@/constants/site-pages";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/auth/auth-store";
 
@@ -149,6 +150,16 @@ export function AccountSidebar() {
           >
             <MessageCircle className="text-ink-tertiary size-4 shrink-0" aria-hidden="true" />
             Chat với Sale
+          </Link>
+          {/* The rules behind every screen here (how payment, delivery and returns work), in a new tab. */}
+          <Link
+            href={SITE_PAGES.faq.href}
+            target="_blank"
+            rel="noopener"
+            className="text-ink-secondary hover:bg-bg-subtle hover:text-ink-primary focus-visible:ring-accent flex min-h-11 items-center gap-3 rounded-[var(--r-md)] px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <BookOpen className="text-ink-tertiary size-4 shrink-0" aria-hidden="true" />
+            Hướng dẫn và chính sách
           </Link>
           <AccountFooter />
         </div>
