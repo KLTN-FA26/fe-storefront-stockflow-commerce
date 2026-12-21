@@ -61,14 +61,48 @@
   clip-path: inset(0% 0% 0% 100%);
 }
 
+/* The frame centres the photograph's box over the screen; the box inside it is what the timeline moves. */
+.plateFrame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 78.3rem, calc(var(--stage-h) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  translate: -50% -50%;
+  z-index: -3;
+}
+
+.journey[data-live="true"] .plateFrame {
+  width: max(100%, calc(var(--stage-h) * 16 / 9));
+}
+
+.plateBox {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
 .plate {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  z-index: -3;
-  will-change: transform;
+}
+
+/* The design on the monitor: behind the lens's focus, lit by the screen itself. */
+.monitor {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  filter: blur(1.6px);
+  mix-blend-mode: multiply;
+  transform: perspective(60rem) rotateY(-3deg);
+}
+
+.monitor canvas {
+  width: 88%;
+  height: auto;
 }
 
 .foreground {
@@ -81,6 +115,31 @@
   filter: blur(6px);
   pointer-events: none;
   will-change: transform;
+}
+
+.fgF5 {
+  left: 1%;
+  bottom: -14%;
+  width: 11%;
+  filter: blur(5px);
+}
+
+.fgF4 {
+  left: -6%;
+  bottom: -30%;
+  width: 30%;
+}
+
+.fgF3 {
+  left: -5%;
+  bottom: -12%;
+  width: 34%;
+}
+
+.fgF1 {
+  left: -5%;
+  bottom: -16%;
+  width: 36%;
 }
 
 /* The wash that keeps the words readable, on the side they stand. */
@@ -185,6 +244,7 @@
 .words {
   position: relative;
   z-index: 3;
+  box-sizing: content-box;
   max-width: 36rem;
   padding: 5rem var(--pad);
 }
@@ -228,6 +288,19 @@
 
 .journey[data-live="true"] .scene[data-words="top"] .words > :is(.figure, .body, .link) {
   grid-column: 2;
+}
+
+.journey[data-live="true"] .scene[data-words="top"] .title {
+  grid-row: 2 / span 3;
+}
+
+.journey[data-live="true"] .scene[data-words="top"] .body {
+  grid-row: 3;
+  margin-top: 1rem;
+}
+
+.journey[data-live="true"] .scene[data-words="top"] .link {
+  grid-row: 4;
 }
 
 .journey[data-live="true"] .scene[data-words="top"] .figure {
@@ -367,6 +440,46 @@
   white-space: nowrap;
 }
 
+/* ---- the print run on the bench (in the plate's box, so it stays on the bench as the lens pushes in) ---- */
+.runCup {
+  position: absolute;
+  top: 46%;
+  height: 34%;
+  width: auto;
+  filter: blur(1.2px) brightness(0.86);
+}
+
+.runCup[data-blank][data-slot="0"] {
+  left: 44%;
+  top: 44.5%;
+  height: 37%;
+}
+
+.runCup[data-blank][data-slot="1"] {
+  left: 36.5%;
+  top: 46.5%;
+  height: 33%;
+  filter: blur(2px) brightness(0.74);
+}
+
+.runCup[data-done][data-slot="0"] {
+  left: 83%;
+  top: 44.5%;
+  height: 37%;
+}
+
+.runCup[data-done][data-slot="1"] {
+  left: 90.5%;
+  top: 46%;
+  height: 34%;
+  filter: blur(2px) brightness(0.8);
+}
+
+.methods {
+  left: 62%;
+  top: 9%;
+}
+
 /* ---- the cup that travels ---- */
 .cup {
   position: absolute;
@@ -377,6 +490,26 @@
   width: auto;
   aspect-ratio: 4 / 5;
   pointer-events: none;
+}
+
+.cup > img,
+.cup > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The print pass: a thin wet line of the visitor's ink at the edge of what has been printed. */
+.pass {
+  position: absolute;
+  top: 18%;
+  bottom: 16%;
+  left: 12%;
+  width: 0.35%;
+  min-width: 2px;
+  opacity: 0;
+  box-shadow: 0 0 14px 2px rgb(255 255 255 / 55%);
 }
 
 .journey[data-live="true"] .cup {
@@ -412,38 +545,37 @@
 
 .journey[data-live="true"] .doc {
   position: absolute;
-  width: min(21vw, 38vh);
+  width: min(17.5vw, 34vh);
   will-change: transform;
 }
 
+/* Laid out on the desk like a product shot: three in a row, the invoice resting on the lower edge of two. */
 .journey[data-live="true"] .doc:nth-child(1) {
-  left: 9%;
-  top: 14%;
-  rotate: -5deg;
+  left: 4%;
+  top: 9%;
+  rotate: -3deg;
 }
 
 .journey[data-live="true"] .doc:nth-child(2) {
-  left: 30%;
-  top: 9%;
-  rotate: 3deg;
+  left: 21.5%;
+  top: 5%;
+  rotate: 1.5deg;
   z-index: 1;
 }
 
 .journey[data-live="true"] .doc:nth-child(3) {
-  left: 16%;
-  top: 46%;
+  left: 39%;
+  top: 10%;
   rotate: 4deg;
-  width: min(16vw, 29vh);
 }
 
 .journey[data-live="true"] .doc:nth-child(4) {
-  left: 40%;
-  top: 50%;
-  rotate: -3deg;
-  width: min(16vw, 29vh);
+  left: 12%;
+  top: 46%;
+  rotate: -6deg;
+  z-index: 2;
 }
 
-/* ---- carton, pallet, truck (shown once their cut-outs are supplied) ---- */
 .fill {
   display: block;
   width: 100%;
@@ -454,43 +586,82 @@
 .pallet,
 .truck {
   position: absolute;
-  z-index: 1;
   will-change: transform;
 }
 
-.carton {
-  left: 50%;
-  bottom: 16%;
-  width: 30%;
-}
-
+/* On the aisle's floor: the pallet behind, one carton in front of it. */
 .pallet {
-  left: 46%;
-  bottom: 10%;
-  width: 40%;
+  left: 54%;
+  top: 42%;
+  width: 31%;
 }
 
+.carton {
+  left: 36%;
+  top: 60%;
+  width: 19%;
+  container-type: inline-size;
+}
+
+/* The 3D truck's layer covers the dock's box; the photograph of the truck gives way once something is in it. */
+.truckSlot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.truckSlot:not(:empty) ~ .truck {
+  display: none;
+}
+
+/* On the yard's wet concrete, wheels below the wall's foot. */
 .truck {
   left: 30%;
-  bottom: 14%;
-  width: 64%;
+  top: 46%;
+  width: 53%;
+  container-type: inline-size;
 }
 
+/* A paper sticker: it keeps its own white, takes the carton's light through a soft shade and a little blur. */
 .label {
   position: absolute;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 6% 7%;
-  background: #f6f4ee;
-  color: #1a1b18;
-  font-size: clamp(0.5rem, 0.8vw, 0.875rem);
-  mix-blend-mode: multiply;
+  gap: 5%;
+  padding: 5% 6%;
+  background: linear-gradient(105deg, #e9e5da 0%, #d8d3c6 100%);
+  color: #1c1c1a;
+  font-size: 5cqw;
+  line-height: 1.1;
+  filter: blur(0.35px) saturate(0.9);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 18%),
+    0 1px 1px rgb(0 0 0 / 22%);
+}
+
+.label[hidden],
+.livery[hidden],
+.headlamp[hidden],
+.tailLamp[hidden] {
+  display: none;
+}
+
+.label small {
+  font-size: 3cqw;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+
+.label strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 700;
 }
 
 .barcode {
   display: block;
-  height: 46%;
+  flex: 1;
   background: repeating-linear-gradient(
     90deg,
     #1a1b18 0 2px,
@@ -502,26 +673,32 @@
   );
 }
 
+/* The decal: flat on the box's side, multiplied into the paint so the photograph's light stays on top of it. */
 .livery {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  overflow: hidden;
   mix-blend-mode: multiply;
+  filter: blur(0.35px);
 }
 
 .wordmark {
+  position: absolute;
+  left: 7%;
+  top: 16%;
   display: flex;
   align-items: center;
-  gap: 0.3em;
-  padding: 6% 0 0 8%;
-  font-size: clamp(1.5rem, 3.4vw, 3.5rem);
+  font-family: var(--font-display, inherit);
+  font-size: 7.2cqw;
+  line-height: 1;
   font-weight: 800;
-  color: #1a1b18;
+  letter-spacing: -0.01em;
+  color: #20211e;
+  opacity: 0.92;
 }
 
 .wordmark img {
-  height: 1.5em;
+  margin-right: 0.28em;
+  height: 1.55em;
   width: auto;
 }
 
@@ -531,11 +708,63 @@
 }
 
 .stripe {
-  display: block;
-  height: 16%;
-  margin-bottom: 10%;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 13%;
+  height: 15%;
   background: #1565c0;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  opacity: 0.86;
+  clip-path: polygon(0 100%, 100% 100%, 100% 0, 38% 0, 30% 55%, 0 55%);
+}
+
+/* Panel seams and rivet rows, drawn back over the decal. */
+.seams {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 24.6%,
+      rgb(0 0 0 / 16%) 24.6% 24.8%,
+      rgb(255 255 255 / 0%) 24.8% 25%
+    ),
+    radial-gradient(circle, rgb(0 0 0 / 28%) 0 0.9px, transparent 1.3px) 0 1.2% / 2.2% 3% repeat-x,
+    radial-gradient(circle, rgb(0 0 0 / 28%) 0 0.9px, transparent 1.3px) 0 98.8% / 2.2% 3% repeat-x;
+}
+
+.headlamp,
+.tailLamp {
+  position: absolute;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.headlamp {
+  left: -3.5%;
+  top: 46%;
+  width: 20%;
+  aspect-ratio: 1.6;
+  background: radial-gradient(
+    ellipse at 52% 50%,
+    rgb(255 236 190 / 95%) 0,
+    rgb(255 214 140 / 40%) 16%,
+    transparent 62%
+  );
+}
+
+.tailLamp {
+  left: 90.5%;
+  top: 56%;
+  width: 7%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    circle,
+    rgb(255 70 50 / 90%) 0,
+    rgb(255 40 30 / 35%) 22%,
+    transparent 64%
+  );
 }
 
 /* ---- light, grain, rail ---- */

@@ -27,7 +27,7 @@ export default async function HomePage() {
   const printFacts = await loadPrintFacts();
   return (
     <ShopNameProvider>
-      <ImageJourney />
+      <ImageJourney methods={printFacts?.methods.map((method) => method.name) ?? []} />
       {/* The legal entity comes from the seller-profile module (content branch); until it is wired, the brand alone. */}
       <WhoWeAre seller={null} />
       <ProductShowcase facts={printFacts} />

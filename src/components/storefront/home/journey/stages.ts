@@ -23,8 +23,6 @@ export interface Stage {
   figure: { value: number; unit: string; label: string };
   callouts: readonly Callout[];
   plate: LandingAssetId;
-  /** The picture standing in for the whole stage until its photographs are supplied. */
-  standIn: LandingAssetId;
   foreground?: LandingAssetId;
   /** Where the words stand and the side they come in from. */
   words: "left" | "right" | "low" | "top";
@@ -39,11 +37,10 @@ export const STAGES: readonly Stage[] = [
     body: "Hệ thống kiểm định dạng, vùng in và quét mã độc. Nhân viên Sale xem, rồi Điều phối sản xuất duyệt kỹ thuật.",
     figure: { value: F.imageMinDpi, unit: "DPI", label: "ảnh PNG, JPEG hoặc WebP từ mức này" },
     callouts: [
-      { text: "Vùng in", at: [0.7, 0.5], note: [0.86, 0.3] },
-      { text: "Khuôn in trải phẳng", at: [0.47, 0.6], note: [0.4, 0.8] },
+      { text: "Vùng in", at: [0.6, 0.6], note: [0.66, 0.8] },
+      { text: "Khuôn in trải phẳng", at: [0.78, 0.34], note: [0.86, 0.5] },
     ],
     plate: "P1",
-    standIn: "A5-1",
     foreground: "F1",
     words: "left",
   },
@@ -54,22 +51,23 @@ export const STAGES: readonly Stage[] = [
     body: `Hợp đồng ghi các đợt giao và các đợt thanh toán, bạn có ${F.contractSigningDays} ngày để ký. Mã gửi về email, dùng trong ${F.otpMinutes} phút.`,
     figure: { value: F.quoteValidDays, unit: "ngày", label: "hiệu lực của một báo giá" },
     callouts: [
-      { text: "Báo giá", at: [0.2, 0.42], note: [0.08, 0.2] },
-      { text: "Hợp đồng đã ký, có mã QR để xác minh", at: [0.46, 0.5], note: [0.36, 0.86] },
+      { text: "Biên bản giao nhận, có mã QR", at: [0.545, 0.19], note: [0.44, 0.66] },
+      { text: "Hoá đơn VAT sau mỗi lần giao", at: [0.2, 0.74], note: [0.31, 0.86] },
     ],
     plate: "P2",
-    standIn: "A5-2",
     words: "right",
   },
   {
     id: "sample",
-    rail: "Mẫu in",
+    rail: "In tại xưởng",
     lines: ["In mẫu trước,", "bạn duyệt rồi", "mới in hàng loạt"],
     body: "Bạn duyệt ảnh mẫu trong tài khoản. Trước khi in hàng loạt, bạn huỷ đơn không mất phí và được hoàn đủ tiền đã trả.",
     figure: { value: F.freeSampleRounds, unit: "vòng", label: "mẫu in miễn phí mỗi hợp đồng" },
-    callouts: [{ text: "Mẫu vòng 1: đã duyệt", at: [0.62, 0.42], note: [0.44, 0.13] }],
+    callouts: [
+      { text: "Ly trắng chờ in", at: [0.47, 0.6], note: [0.44, 0.3] },
+      { text: "Mẫu vòng 1: đã duyệt", at: [0.76, 0.4], note: [0.62, 0.2] },
+    ],
     plate: "P3",
-    standIn: "A5-3",
     foreground: "F3",
     words: "left",
   },
@@ -83,9 +81,8 @@ export const STAGES: readonly Stage[] = [
       unit: "%",
       label: "số lượng giao được lệch tối đa",
     },
-    callouts: [{ text: "Mã thùng và tên quán", at: [0.62, 0.56], note: [0.42, 0.84] }],
+    callouts: [{ text: "Mã thùng và tên quán", at: [0.44, 0.76], note: [0.22, 0.62] }],
     plate: "P4",
-    standIn: "A5-4",
     foreground: "F4",
     words: "top",
   },
@@ -95,9 +92,8 @@ export const STAGES: readonly Stage[] = [
     lines: ["Mỗi đợt giao", "là một chuyến xe riêng"],
     body: "Trả xong đợt thanh toán trước giao thì xe nhận hàng. Bạn thấy biển số và mã vận đơn trong tài khoản; sau mỗi lần giao có hoá đơn VAT điện tử.",
     figure: { value: 1, unit: "chuyến xe", label: "cho mỗi đợt giao, đến địa chỉ trong hợp đồng" },
-    callouts: [{ text: "Biển số và mã vận đơn", at: [0.72, 0.66], note: [0.82, 0.84] }],
+    callouts: [{ text: "Biển số và mã vận đơn", at: [0.36, 0.74], note: [0.16, 0.62] }],
     plate: "P5",
-    standIn: "A5-5",
     foreground: "F5",
     words: "top",
   },
@@ -106,9 +102,9 @@ export const STAGES: readonly Stage[] = [
 /** Where the cup stands on each screen: its middle in shares of the stage, its height in shares of the stage's. */
 export const CUP_MARKS = [
   { x: 0.72, y: 0.52, size: 0.78, opacity: 1, blur: 0 },
-  { x: 0.7, y: 0.52, size: 0.56, opacity: 1, blur: 0 },
+  { x: 0.53, y: 0.54, size: 0.52, opacity: 1, blur: 0 },
   { x: 0.5, y: 1.2, size: 0.4, opacity: 0, blur: 0 },
-  { x: 0.74, y: 0.62, size: 1.2, opacity: 1, blur: 0 },
+  { x: 0.69, y: 0.5, size: 0.8, opacity: 1, blur: 0 },
   { x: 0.64, y: 0.5, size: 0.12, opacity: 0, blur: 0 },
   { x: 0.64, y: 0.5, size: 0.12, opacity: 0, blur: 0 },
 ] as const;

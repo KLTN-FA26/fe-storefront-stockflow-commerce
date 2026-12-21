@@ -33,14 +33,15 @@ export function closingFor(signedIn: boolean | undefined) {
 }
 
 /**
- * Section 10 closes the loop on the dark stage: the cup again, with the name the visitor typed - a picture taken from
- * the stage, not a second WebGL context - and the one action.
+ * Section 10 closes the loop on the dark stage: the cup again, with the name the visitor typed - the picture the
+ * journey composed, on the counter it opened with - and the one action.
  */
 export function Closing() {
   const signedIn = useSignedIn();
   const { cupShot } = useShopName();
   const content = closingFor(signedIn);
-  const still = LANDING_ASSETS["A5-0"];
+  const plate = LANDING_ASSETS.P0;
+  const cup = LANDING_ASSETS.C1;
   return (
     <section aria-labelledby="closing-title" className={css.story}>
       <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 items-center gap-x-6 px-10 py-24">
@@ -73,16 +74,20 @@ export function Closing() {
             Chat với nhân viên Sale từ {LANDING_FACTS.chatHours}.
           </p>
         </div>
-        <div className="col-span-6">
-          <Image
-            src={cupShot ?? still.src}
-            alt="Chiếc ly mang tên quán bạn đã gõ"
-            width={still.width}
-            height={still.height}
-            sizes="50vw"
-            unoptimized={cupShot !== null}
-            className="aspect-[16/10] h-auto w-full object-contain"
-          />
+        <div className={cn(css.finale, "col-span-6")}>
+          {plate.ready ? (
+            <Image src={plate.src} alt="" width={plate.width} height={plate.height} sizes="50vw" />
+          ) : null}
+          {cupShot || cup.ready ? (
+            <Image
+              src={cupShot ?? cup.src}
+              alt="Chiếc ly mang tên quán bạn đã gõ"
+              width={cup.width}
+              height={cup.height}
+              sizes="30vw"
+              unoptimized={cupShot !== null}
+            />
+          ) : null}
         </div>
       </div>
     </section>

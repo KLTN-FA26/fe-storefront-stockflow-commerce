@@ -141,13 +141,14 @@ export function drawCupComposite(
     const sx = (0.25 + angle0 / (2 * Math.PI)) * band.width;
     const sw = Math.max(1, ((angle1 - angle0) / (2 * Math.PI)) * band.width);
     const facing = Math.sqrt(Math.max(0, 1 - ((u0 + u1) / 2) ** 2));
-    const lift = zone.bow * h * facing;
+    // Seen from a little above, the band's middle hangs lower than its ends.
+    const sag = zone.bow * h * facing;
     const x0 = cx + u0 * zone.halfTop * w;
     const dw = (u1 - u0) * zone.halfTop * w + 1;
     // The strip leans in with the cup's taper: a shear carries its foot towards the middle.
     const lean = (u0 * (zone.halfBottom - zone.halfTop) * w) / tall;
-    sheet.setTransform(1, 0, lean, 1, x0 - lean * (top - lift), 0);
-    sheet.drawImage(band, sx, 0, sw, band.height, 0, top - lift, dw, tall + lift * 2);
+    sheet.setTransform(1, 0, lean, 1, x0 - lean * top, 0);
+    sheet.drawImage(band, sx, 0, sw, band.height, 0, top + sag, dw, tall);
   }
   sheet.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "multiply";

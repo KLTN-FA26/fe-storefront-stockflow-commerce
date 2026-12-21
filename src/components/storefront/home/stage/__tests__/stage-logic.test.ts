@@ -7,7 +7,7 @@ import { CUP_MARKS, STAGES } from "../../journey/stages";
 import { quoteTarget } from "../quote-target";
 
 describe("the journey's stages", () => {
-  it("tells five stages, each with a headline in lines, a figure and a stand-in picture in the repository", () => {
+  it("tells five stages, each with a headline in lines, a figure and a photograph behind it", () => {
     expect(STAGES.map((stage) => stage.id)).toEqual([
       "design",
       "papers",
@@ -18,7 +18,7 @@ describe("the journey's stages", () => {
     for (const stage of STAGES) {
       expect(stage.lines.length).toBeGreaterThan(1);
       expect(stage.figure.value).toBeGreaterThan(0);
-      expect(LANDING_ASSETS[stage.standIn].ready).toBe(true);
+      expect(LANDING_ASSETS[stage.plate].src).toMatch(/^\/landing\/plates\//);
       for (const callout of stage.callouts)
         for (const share of [...callout.at, ...callout.note]) {
           expect(share).toBeGreaterThan(0);
