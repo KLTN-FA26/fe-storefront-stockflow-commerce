@@ -3,11 +3,11 @@ import type { ReadingPageContent } from "../types";
 export const CANCELLATION: ReadingPageContent = {
   title: "Huỷ đơn",
   description:
-    "Huỷ đơn trước khi in hàng loạt được hoàn toàn bộ, không phí. Sau đó việc huỷ do nhân viên quyết định, có thể có phí. Không huỷ được khi xe đầu tiên đã nhận hàng.",
+    "Yêu cầu huỷ trước khi in hàng loạt được hoàn toàn bộ, không phí. Sau đó chỉ huỷ khi công ty đồng ý, có thể có phí. Không huỷ được khi xe đầu tiên đã nhận hàng.",
   updated: "2026-12-22",
   summary: [
-    "Trước khi in hàng loạt, bạn huỷ được và được hoàn toàn bộ số đã trả, không phí huỷ.",
-    "Sau khi in hàng loạt bắt đầu, đơn chỉ huỷ khi công ty đồng ý, có thể kèm phí huỷ theo thỏa thuận. Khi xe đầu tiên chở hàng của đơn đã nhận hàng, đơn không huỷ được nữa.",
+    "Bạn gửi yêu cầu huỷ, Sale xử lý. Trước khi in hàng loạt, đơn huỷ được và bạn được hoàn toàn bộ số đã trả, không phí huỷ.",
+    "Sau khi in hàng loạt bắt đầu, đơn chỉ huỷ khi công ty đồng ý, có thể kèm phí huỷ theo thoả thuận. Khi xe đầu tiên chở hàng của đơn đã nhận hàng, đơn không huỷ được nữa.",
   ],
   sections: [
     {
@@ -26,19 +26,19 @@ export const CANCELLATION: ReadingPageContent = {
             ],
             [
               "In hàng loạt đã bắt đầu",
-              "Chỉ khi công ty đồng ý. Nhân viên quyết định.",
-              "Trừ phí huỷ đã thỏa thuận, phần còn lại được hoàn.",
+              "Chỉ khi công ty đồng ý.",
+              "Trừ phí huỷ đã thoả thuận, phần còn lại được hoàn.",
             ],
             [
               "Xe đầu tiên chở hàng của đơn đã nhận hàng",
               "Không.",
-              "Hàng lỗi xử lý theo [Đổi trả và khiếu nại](/doi-tra-khieu-nai).",
+              "Hàng lỗi xử lý theo [Trả hàng và khiếu nại](/tra-hang-khieu-nai).",
             ],
           ],
         },
         {
           kind: "p",
-          text: "In hàng loạt bắt đầu khi lệnh in đầu tiên của đơn chuyển sang in, sau khi [mẫu in](/mau-in-thu) đã được duyệt.",
+          text: "In hàng loạt bắt đầu khi lệnh in đầu tiên của đơn chuyển sang in.",
         },
       ],
     },
@@ -62,7 +62,7 @@ export const CANCELLATION: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Phí huỷ chỉ có khi in hàng loạt đã bắt đầu. Hai bên thỏa thuận theo tỷ lệ phần trăm số tiền công ty đã nhận, hoặc một số tiền cụ thể, không vượt giá trị hợp đồng.",
+          text: "Phí huỷ chỉ có khi in hàng loạt đã bắt đầu. Hai bên thoả thuận theo tỷ lệ phần trăm số tiền công ty đã nhận, hoặc một số tiền cụ thể, không vượt giá trị hợp đồng.",
         },
         {
           kind: "p",
@@ -75,18 +75,14 @@ export const CANCELLATION: ReadingPageContent = {
       title: "Sau khi huỷ",
       blocks: [
         {
-          kind: "list",
-          items: [
-            "Huỷ trước khi hợp đồng được ký: hợp đồng huỷ theo.",
-            "Huỷ sau khi ký: hợp đồng được thanh lý khi tiền đã quyết toán xong.",
-            "Tiền hoàn: bạn chọn nhận chuyển khoản hoặc giữ làm khoản trừ. Xem [Hoàn tiền](/thanh-toan#hoan-tien).",
-          ],
+          kind: "p",
+          text: "Đơn huỷ trước khi ký thì hợp đồng huỷ theo. Đơn huỷ sau khi ký thì hợp đồng được thanh lý khi tiền đã quyết toán xong. Tiền hoàn được chuyển khoản, hoặc giữ làm khoản trừ nếu bạn chọn; xem [Hoàn tiền](/thanh-toan#hoan-tien).",
         },
       ],
     },
   ],
   related: [
     { href: "/thanh-toan", label: "Thanh toán" },
-    { href: "/doi-tra-khieu-nai", label: "Đổi trả và khiếu nại" },
+    { href: "/tra-hang-khieu-nai", label: "Trả hàng và khiếu nại" },
   ],
 };

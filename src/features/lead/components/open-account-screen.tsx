@@ -12,12 +12,12 @@ import { LeadForm } from "./lead-form";
 
 /** What happens after the form, so a visitor knows no account is opened on the spot (KE-HOACH §10.3). */
 const NEXT_STEPS = [
-  { icon: PhoneCall, text: "Sale gọi lại trong 1 ngày làm việc để tư vấn." },
+  { icon: PhoneCall, text: "Sale gọi lại để tư vấn." },
   { icon: Building2, text: "Sale xác minh doanh nghiệp theo mã số thuế." },
   { icon: KeyRound, text: "Bạn nhận email mời kích hoạt tài khoản cổng khách hàng." },
 ] as const;
 
-const SENT_MESSAGE = "Đã nhận yêu cầu, Sale sẽ liên hệ trong 1 ngày làm việc";
+const SENT_MESSAGE = "Đã nhận yêu cầu, Sale sẽ liên hệ lại";
 
 /**
  * `/mo-tai-khoan`: "Mở tài khoản doanh nghiệp / Yêu cầu tư vấn", channel B of KE-HOACH sales owner §10.3. Public: the

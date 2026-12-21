@@ -26,7 +26,7 @@ export const PRODUCTS: ReadingPageContent = {
         },
         {
           kind: "p",
-          text: "Mỗi loại in được bằng cách nào, theo bố cục nào: xem [Cách in](/phuong-phap-in#loai-hang). Chất liệu và lưu ý màu in: xem [Chất liệu](/chat-lieu).",
+          text: "Mỗi loại in được bằng cách nào, theo bố cục nào: xem [Cách in](/phuong-phap-in). Chất liệu và lưu ý màu in: xem [Chất liệu](/chat-lieu).",
         },
       ],
     },
@@ -36,11 +36,11 @@ export const PRODUCTS: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Số lượng trên báo giá, đơn hàng và hợp đồng là số thùng, không đặt lẻ cái. Mỗi dòng ghi số cái mỗi thùng của mẫu đó; đơn giá ghi theo cái.",
+          text: "Số lượng trên báo giá, đơn hàng và hợp đồng là số thùng, không đặt lẻ cái. Mỗi mặt hàng ghi số cái mỗi thùng; đơn giá ghi theo cái.",
         },
         {
           kind: "p",
-          text: "Mỗi dòng báo giá có số thùng tối thiểu theo bậc giá thấp nhất của mẫu.",
+          text: "Mỗi mặt hàng trên báo giá có số thùng tối thiểu theo bậc giá thấp nhất.",
         },
       ],
     },
@@ -51,9 +51,9 @@ export const PRODUCTS: ReadingPageContent = {
         {
           kind: "list",
           items: [
-            "Thuế VAT ghi theo từng dòng hàng.",
+            "Thuế VAT ghi theo từng mặt hàng.",
             "Đơn giá đã gồm chi phí vận chuyển đến địa điểm giao, theo lịch và số đợt giao đã thống nhất. Báo giá không có dòng phí vận chuyển riêng.",
-            "Báo giá có thể có thêm phí khuôn, bản in và phụ phí theo thùng; mỗi khoản là một dòng riêng.",
+            "Báo giá có thể có thêm phí bản in và phụ phí theo thùng; mỗi khoản là một dòng riêng.",
           ],
         },
       ],

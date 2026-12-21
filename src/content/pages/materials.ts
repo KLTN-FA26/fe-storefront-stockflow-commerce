@@ -30,7 +30,7 @@ export const MATERIALS: ReadingPageContent = {
         },
         {
           kind: "p",
-          text: "Cách in nào có mực trắng: xem [Cách in](/phuong-phap-in#so-sanh).",
+          text: "Cách in nào có mực trắng: xem [Cách in](/phuong-phap-in).",
         },
       ],
     },

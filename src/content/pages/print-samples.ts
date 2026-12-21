@@ -5,10 +5,10 @@ import type { ReadingPageContent } from "../types";
 export const PRINT_SAMPLES: ReadingPageContent = {
   title: "Mẫu in thử",
   description:
-    "Trước khi in hàng loạt, xưởng in mẫu và gửi ảnh, video lên tài khoản để bạn duyệt. Số vòng in mẫu miễn phí, cách duyệt, nhắc hạn.",
+    "Trước khi in hàng loạt, xưởng in mẫu và điều phối sản xuất gửi ảnh, video lên tài khoản để bạn duyệt. Số vòng in mẫu miễn phí, cách duyệt, nhắc hạn.",
   updated: "2026-12-22",
   summary: [
-    "Trước khi in hàng loạt, xưởng in mẫu và gửi ảnh, video của từng mặt hàng lên tài khoản của bạn. Xưởng chỉ in hàng loạt khi mọi mặt hàng của lệnh in đã được bạn duyệt.",
+    "Trước khi in hàng loạt, xưởng in mẫu và điều phối sản xuất gửi ảnh, video của từng mặt hàng lên tài khoản của bạn. Thường chỉ in hàng loạt sau khi bạn duyệt mọi mặt hàng của lệnh in; điều phối sản xuất có thể bỏ bước mẫu kèm lý do, ví dụ khi in lại mẫu đã sản xuất.",
     `Hợp đồng ghi số vòng in mẫu miễn phí, mặc định ${FACTS.freeSampleRounds} vòng.`,
   ],
   sections: [
@@ -23,8 +23,8 @@ export const PRINT_SAMPLES: ReadingPageContent = {
           rows: [
             [
               "In mẫu",
-              "Điều phối sản xuất",
-              "Tải ảnh và video mẫu lên theo từng mặt hàng; nếu gửi mẫu thật, ghi ngày gửi.",
+              "Xưởng, điều phối sản xuất",
+              "Xưởng in mẫu; điều phối sản xuất tải ảnh và video lên theo từng mặt hàng; nếu gửi mẫu thật, ghi ngày gửi.",
             ],
             [
               "Trả lời",
@@ -32,7 +32,11 @@ export const PRINT_SAMPLES: ReadingPageContent = {
               "Duyệt, hoặc yêu cầu in lại kèm ghi chú (tối đa 500 ký tự). Trả lời từng mặt hàng, hoặc một lần cho cả vòng.",
             ],
             ["In lại", "Xưởng", "Mặt hàng bạn yêu cầu in lại có vòng mẫu mới."],
-            ["In hàng loạt", "Xưởng", "Bắt đầu khi mọi mặt hàng của lệnh in đã được duyệt."],
+            [
+              "In hàng loạt",
+              "Xưởng",
+              "Bắt đầu khi mọi mặt hàng của lệnh in đã được duyệt, hoặc khi bước mẫu được bỏ kèm lý do.",
+            ],
           ],
         },
         {
@@ -50,7 +54,7 @@ export const PRINT_SAMPLES: ReadingPageContent = {
           items: [
             `Số vòng in mẫu miễn phí ghi trong hợp đồng, mặc định ${FACTS.freeSampleRounds} vòng; Sale có thể ghi số khác khi lập hợp đồng.`,
             "Vòng in lại vì xưởng in sai không tính vào số vòng miễn phí. Vòng in lại vì bạn đổi màu, vị trí hay chi tiết thì có tính.",
-            "Vòng in mẫu tiếp theo do bạn đổi thiết kế sau khi hết số vòng miễn phí: hai bên thỏa thuận chi phí trước khi in.",
+            "Vòng in mẫu tiếp theo do bạn đổi thiết kế sau khi hết số vòng miễn phí: hai bên thoả thuận chi phí trước khi in.",
           ],
         },
       ],
@@ -71,7 +75,7 @@ export const PRINT_SAMPLES: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Mẫu in đã duyệt là căn cứ nghiệm thu chất lượng của hợp đồng. Khi in hàng loạt đã bắt đầu, việc huỷ đơn do nhân viên quyết định và có thể có phí: xem [Huỷ đơn](/huy-don).",
+          text: "Mẫu in đã duyệt là căn cứ nghiệm thu chất lượng của hợp đồng. Khi in hàng loạt đã bắt đầu, đơn chỉ huỷ khi công ty đồng ý và có thể có phí: xem [Huỷ đơn](/huy-don).",
         },
       ],
     },

@@ -11,7 +11,7 @@ import { pageMetadata } from "@/content/metadata";
 const CONTACT = {
   title: "Liên hệ",
   description:
-    "Chat với nhân viên Sale phụ trách nếu bạn đã có tài khoản; gửi yêu cầu mở tài khoản doanh nghiệp nếu chưa có. Giờ làm việc thứ Hai đến thứ Bảy, 08:00–17:30.",
+    "Chat với Sale phụ trách nếu bạn đã có tài khoản; gửi yêu cầu mở tài khoản doanh nghiệp nếu chưa có. Giờ làm việc thứ Hai đến thứ Bảy, 08:00–17:30.",
 };
 
 export const metadata = pageMetadata("/lien-he", CONTACT);
@@ -32,7 +32,7 @@ export default function ContactPage() {
       <PageHeading
         title={CONTACT.title}
         summary={[
-          "Đã có tài khoản: chat với nhân viên Sale phụ trách doanh nghiệp bạn. Chưa có: gửi yêu cầu mở tài khoản doanh nghiệp, Sale sẽ liên hệ lại.",
+          "Đã có tài khoản: chat với Sale phụ trách doanh nghiệp bạn. Chưa có: gửi yêu cầu mở tài khoản doanh nghiệp, Sale sẽ liên hệ lại.",
         ]}
       />
       <div className={cn(contentContainer, "grid grid-cols-12 gap-6 py-16")}>
@@ -56,8 +56,8 @@ export default function ContactPage() {
               Bạn chưa có tài khoản
             </h2>
             <p className="text-read text-ink-primary">
-              Báo giá chỉ lập cho doanh nghiệp đã có tài khoản. Gửi yêu cầu mở tài khoản, nhân viên
-              Sale liên hệ lại và mở tài khoản cho bạn.
+              Báo giá chỉ lập cho doanh nghiệp đã có tài khoản. Gửi yêu cầu mở tài khoản, Sale liên
+              hệ lại và mở tài khoản cho bạn.
             </p>
             <Link href={APP_ROUTES.openAccount} className={primaryLink}>
               {OPEN_ACCOUNT_LABEL}

@@ -5,10 +5,10 @@ import type { ReadingPageContent } from "../types";
 export const DELIVERY: ReadingPageContent = {
   title: "Giao hàng",
   description:
-    "Mọi đơn giao bằng xe của công ty, nguyên chuyến, theo các đợt trong hợp đồng; giá đã gồm vận chuyển. Theo dõi xe, nhận hàng, đổi địa chỉ, giao không thành.",
+    "Mọi đơn giao bằng xe của công ty, nguyên chuyến, theo các đợt giao trong hợp đồng; giá đã gồm vận chuyển. Theo dõi xe, nhận hàng, đổi địa chỉ, giao không thành.",
   updated: "2026-12-22",
   summary: [
-    "Mọi đơn giao bằng xe của công ty, nguyên chuyến, theo địa điểm và các đợt ghi trong hợp đồng. Chúng tôi không gửi qua đơn vị chuyển phát.",
+    "Mọi đơn giao bằng xe của công ty, nguyên chuyến, theo địa điểm và các đợt giao ghi trong hợp đồng. Chúng tôi không gửi qua đơn vị chuyển phát.",
     "Giá đã gồm vận chuyển. Mỗi đợt giao, hai bên ký biên bản giao nhận; rủi ro với hàng chuyển sang bạn từ lúc đó.",
   ],
   sections: [
@@ -19,9 +19,9 @@ export const DELIVERY: ReadingPageContent = {
         {
           kind: "list",
           items: [
-            "Hợp đồng ghi địa điểm giao, người nhận và khoảng thời gian giao của từng đợt.",
+            "Hợp đồng ghi địa điểm giao, người nhận và khoảng thời gian giao của từng đợt giao.",
             "Kho xếp hàng theo kế hoạch xe; mỗi chuyến được giao một xe và một tài xế của công ty.",
-            "Đơn giá đã gồm chi phí vận chuyển đến địa điểm giao theo lịch và số đợt đã thống nhất.",
+            "Đơn giá đã gồm chi phí vận chuyển đến địa điểm giao theo lịch và số đợt giao đã thống nhất.",
           ],
         },
       ],
@@ -32,7 +32,7 @@ export const DELIVERY: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Trang đơn hàng trong tài khoản hiện từng chuyến xe: mã chuyến, biển số xe, giờ bàn giao, lúc xe rời kho, lúc xe tới nơi, và kết quả giao của từng lô hàng. Lô giao thiếu ghi số thùng đã nhận và chưa nhận.",
+          text: "Trang đơn hàng trong tài khoản hiện từng chuyến xe: mã chuyến, biển số xe và kết quả giao của từng chuyến. Giờ xe rời kho và giờ tới nơi hiện khi tài xế bấm bước đó trên ứng dụng. Chuyến giao thiếu ghi số thùng đã nhận và chưa nhận.",
         },
       ],
     },
@@ -42,7 +42,7 @@ export const DELIVERY: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Hàng của một đợt chỉ lên xe khi các đợt thanh toán khi ký, và các đợt trước giao của đợt đó, đã trả đủ. Nhân viên Sale có thể cho một đợt giao trước khi trả, kèm lý do; khoản phải trả vẫn giữ nguyên.",
+          text: "Hàng của một đợt giao chỉ lên xe khi đã trả đủ khoản thanh toán khi ký, các khoản không gắn với đợt giao nào, và các khoản trước giao của chính đợt giao đó. Sale có thể cho đợt giao đi trước khi trả các khoản trước giao của riêng nó, kèm lý do; các khoản khác vẫn phải trả trước, và số tiền phải trả không đổi.",
         },
       ],
     },
@@ -53,10 +53,10 @@ export const DELIVERY: ReadingPageContent = {
         {
           kind: "list",
           items: [
-            "Xe mang theo phiếu xuất kho, biên bản bàn giao vận chuyển và biên bản giao nhận hàng hoá của từng lô.",
+            "Xe mang theo phiếu xuất kho, biên bản bàn giao vận chuyển và biên bản giao nhận hàng hoá của từng chuyến.",
             "Mỗi thùng có nhãn ghi mã hàng, tên hàng, số lượng và mã thùng để hai bên đếm.",
             "Khi nhận, bạn kiểm số lượng và quy cách tại chỗ. Thiếu hoặc sai quy cách thì ghi ngay trên biên bản giao nhận.",
-            "Quyền sở hữu và rủi ro với hàng chuyển sang bạn khi hai bên ký biên bản giao nhận của đợt đó. Biên bản là căn cứ lập hoá đơn và thanh toán.",
+            "Quyền sở hữu và rủi ro với hàng chuyển sang bạn khi hai bên ký biên bản giao nhận của đợt giao đó. Biên bản là căn cứ lập hoá đơn và thanh toán.",
           ],
         },
       ],
@@ -67,7 +67,7 @@ export const DELIVERY: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Chúng tôi giữ hàng miễn phí đến hết khoảng thời gian giao của từng đợt. Bạn chậm nhận quá thời hạn đó thì hai bên thỏa thuận phí lưu kho bằng phụ lục.",
+          text: "Chúng tôi giữ hàng miễn phí đến hết khoảng thời gian giao của từng đợt giao. Bạn chậm nhận quá thời hạn đó thì hai bên thoả thuận phí lưu kho bằng phụ lục.",
         },
       ],
     },
@@ -78,7 +78,7 @@ export const DELIVERY: ReadingPageContent = {
         {
           kind: "list",
           items: [
-            "Sau khi ký, bạn báo nhân viên Sale. Sale đổi kèm ghi chú và chứng từ; thay đổi có hiệu lực ngay và được ghi vào phụ lục hợp đồng.",
+            "Sau khi ký, bạn báo Sale. Sale đổi kèm ghi chú và chứng từ; thay đổi có hiệu lực ngay và được ghi vào phụ lục hợp đồng.",
             `Nếu việc đổi làm tốn thêm chi phí, kế toán ghi phụ phí; khoản này đến hạn sau ${FACTS.feeDueDays} ngày và lên hoá đơn kế tiếp.`,
             "Không đổi được khi hợp đồng đã gửi đang chờ ký, và khi xe đầu tiên chở hàng của đơn đã nhận hàng.",
           ],
@@ -91,7 +91,7 @@ export const DELIVERY: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Nhân viên Sale ghi nhận lỗi thuộc bên nào rồi chọn một hướng: giao lại chuyến riêng, giao lại cùng đợt sau, giao tới địa chỉ mới, giữ hàng chờ bạn, hoặc chấm dứt phần hợp đồng chưa thực hiện. Bạn xem quyết định ở trang đơn hàng và trao đổi với Sale qua chat.",
+          text: "Sale ghi nhận lỗi thuộc bên nào rồi chọn một hướng. Giao lại (chuyến riêng, cùng đợt giao sau, hoặc tới địa chỉ mới) chỉ chọn được khi hàng đã về kho. Giữ hàng chờ bạn và chấm dứt phần hợp đồng chưa thực hiện chỉ dùng khi lỗi do phía bạn. Bạn xem quyết định ở trang đơn hàng và trao đổi với Sale qua chat.",
         },
         {
           kind: "table",
@@ -101,7 +101,7 @@ export const DELIVERY: ReadingPageContent = {
             ["Lý do từ phía bạn", "Vắng mặt, từ chối nhận hàng, hoặc cung cấp sai địa chỉ nhận."],
             [
               "Chi phí",
-              `Bạn chịu chi phí chở hàng về kho và chi phí giao lại, nếu hợp đồng có điều khoản này. Kế toán ghi khoản phí, đến hạn sau ${FACTS.feeDueDays} ngày.`,
+              `Khi giao lại do lỗi của bạn và hợp đồng có điều khoản phí giao lại, kế toán ghi một khoản phí giao lại, đến hạn sau ${FACTS.feeDueDays} ngày. Chấm dứt phần hợp đồng không thu phí chở hàng về.`,
             ],
             [
               "Thời hạn trả lời",
@@ -111,7 +111,7 @@ export const DELIVERY: ReadingPageContent = {
         },
         {
           kind: "p",
-          text: "Chấm dứt phần hợp đồng chưa thực hiện chỉ áp dụng khi lỗi do phía bạn. Phí huỷ khi đó theo [Huỷ đơn](/huy-don).",
+          text: "Khi chấm dứt phần hợp đồng chưa thực hiện, phí huỷ theo [Huỷ đơn](/huy-don).",
         },
       ],
     },
@@ -121,13 +121,13 @@ export const DELIVERY: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Xem [Giao thiếu thùng](/doi-tra-khieu-nai#giao-thieu).",
+          text: "Xem [Giao thiếu thùng](/tra-hang-khieu-nai#giao-thieu).",
         },
       ],
     },
   ],
   related: [
-    { href: "/doi-tra-khieu-nai", label: "Đổi trả và khiếu nại" },
+    { href: "/tra-hang-khieu-nai", label: "Trả hàng và khiếu nại" },
     { href: "/thanh-toan", label: "Thanh toán" },
   ],
 };

@@ -8,7 +8,7 @@ export const TERMS: ReadingPageContent = {
     "Quyền và nghĩa vụ hai bên bằng lời thường: giao dịch hình thành khi nào, ký điện tử, các mốc thời gian, điều khoản in sẵn trong hợp đồng, giải quyết tranh chấp.",
   updated: "2026-12-22",
   summary: [
-    "Trang này tóm tắt quyền và nghĩa vụ của hai bên bằng lời thường. Văn bản ràng buộc là hợp đồng hai bên đã ký.",
+    "Điều khoản áp dụng cho một đơn là điều khoản ghi trong hợp đồng của đơn đó; các con số dưới đây là mặc định.",
     "Chúng tôi chỉ bán cho doanh nghiệp. Không có giỏ hàng: mỗi đơn đi từ báo giá đến hợp đồng.",
   ],
   sections: [
@@ -19,7 +19,7 @@ export const TERMS: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Doanh nghiệp có mã số thuế. Không có tự đăng ký: tài khoản do nhân viên mở sau khi bạn gửi [yêu cầu mở tài khoản](/mo-tai-khoan).",
+          text: "Doanh nghiệp có mã số thuế. Không có tự đăng ký: tài khoản do Sale mở sau khi bạn gửi [yêu cầu mở tài khoản](/mo-tai-khoan).",
         },
       ],
     },
@@ -33,7 +33,7 @@ export const TERMS: ReadingPageContent = {
           items: [
             "Sale gửi báo giá; bạn chấp nhận báo giá.",
             "Sale lập và gửi hợp đồng cho đơn đó.",
-            "Bạn ký, rồi công ty ký. Hợp đồng ràng buộc hai bên khi cả hai đã ký.",
+            "Bạn ký, rồi công ty ký. Bản đã ký của hai bên nằm ở trang đơn hàng; trang chứng thực có mã QR mở [trang xác minh](/quy-trinh-dat-hang#xac-minh) của hợp đồng.",
           ],
         },
       ],
@@ -67,12 +67,12 @@ export const TERMS: ReadingPageContent = {
             ],
             [
               "Ngày cần ký hợp đồng",
-              `${FACTS.signDays} ngày sau khi gửi; quá ngày, hợp đồng không tự huỷ`,
+              `${FACTS.signDays} ngày sau khi gửi. Quá ngày, hợp đồng không tự huỷ, nhưng bạn không ký được nữa cho tới khi Sale dời ngày`,
             ],
-            ["Trả đợt khi ký", `${FACTS.signingInstallmentDays} ngày kể từ ngày ký`],
+            ["Khoản thanh toán khi ký", `${FACTS.signingInstallmentDays} ngày kể từ ngày ký`],
             [
               "Khiếu nại số lượng, chất lượng",
-              `${FACTS.returnWindowDays} ngày kể từ ngày giao đợt đó`,
+              `${FACTS.returnWindowDays} ngày kể từ ngày giao của đợt giao đó`,
             ],
             ["Trả lời khi giao không thành", `${FACTS.failedDeliveryReplyDays} ngày`],
             ["Khoản phí phát sinh", `Đến hạn sau ${FACTS.feeDueDays} ngày`],
@@ -91,7 +91,7 @@ export const TERMS: ReadingPageContent = {
         {
           kind: "list",
           items: [
-            `Dung sai số lượng ±${FACTS.tolerancePercent}%, dùng để bớt phần giao thiếu nhỏ. Xem [Giao thiếu thùng](/doi-tra-khieu-nai#giao-thieu).`,
+            `Dung sai số lượng ±${FACTS.tolerancePercent}%, dùng để bớt phần giao thiếu nhỏ. Xem [Giao thiếu thùng](/tra-hang-khieu-nai#giao-thieu).`,
             `Bảo hành chất lượng in ${FACTS.warrantyMonths} tháng kể từ ngày giao.`,
             `${FACTS.freeSampleRounds} vòng in mẫu miễn phí.`,
             `Phạt vi phạm ${FACTS.penaltyPercent}% giá trị phần nghĩa vụ bị vi phạm; bên vi phạm còn bồi thường thiệt hại thực tế, trực tiếp.`,
@@ -107,22 +107,17 @@ export const TERMS: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Bạn chịu trách nhiệm về nội dung, hình ảnh, nhãn hiệu và quyền sở hữu trí tuệ của thiết kế giao cho chúng tôi in. Chúng tôi chỉ in hàng loạt sau khi bạn duyệt mẫu in.",
+          text: "Bạn chịu trách nhiệm về nội dung, hình ảnh, nhãn hiệu và quyền sở hữu trí tuệ của thiết kế giao cho chúng tôi in. Thường chỉ in hàng loạt sau khi bạn duyệt [mẫu in](/mau-in-thu); điều phối sản xuất có thể bỏ bước mẫu kèm lý do, ví dụ khi in lại mẫu đã sản xuất.",
         },
       ],
     },
     {
       id: "tom-tat",
-      title: "Thanh toán, giao hàng, đổi trả, huỷ đơn",
+      title: "Thanh toán, giao hàng, trả hàng, huỷ đơn",
       blocks: [
         {
-          kind: "list",
-          items: [
-            "[Thanh toán](/thanh-toan): chuyển khoản theo các đợt của hợp đồng.",
-            "[Giao hàng](/giao-hang): xe của công ty, nguyên chuyến, theo đợt; giá đã gồm vận chuyển.",
-            "[Đổi trả và khiếu nại](/doi-tra-khieu-nai): chỉ khi lỗi in hoặc lỗi sản xuất.",
-            "[Huỷ đơn](/huy-don): không phí trước khi in hàng loạt.",
-          ],
+          kind: "p",
+          text: "Bạn chuyển khoản theo các khoản thanh toán của hợp đồng ([Thanh toán](/thanh-toan)). Hàng đi bằng xe của công ty, nguyên chuyến, theo từng đợt giao; giá đã gồm vận chuyển ([Giao hàng](/giao-hang)). Hàng chỉ được trả khi có lỗi ([Trả hàng và khiếu nại](/tra-hang-khieu-nai)). Yêu cầu huỷ trước khi in hàng loạt không mất phí ([Huỷ đơn](/huy-don)).",
         },
       ],
     },

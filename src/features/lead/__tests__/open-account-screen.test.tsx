@@ -26,7 +26,7 @@ vi.mock("@/hooks/use-vietnam-addresses", () => ({
   }),
 }));
 
-const SENT = "Đã nhận yêu cầu, Sale sẽ liên hệ trong 1 ngày làm việc";
+const SENT = "Đã nhận yêu cầu, Sale sẽ liên hệ lại";
 
 beforeEach(() => {
   signOut();

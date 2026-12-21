@@ -7,7 +7,7 @@ export const PRINT_METHODS: ReadingPageContent = {
   updated: "2026-12-22",
   summary: [
     "Mỗi cách in có số màu tối đa và loại hàng in được khác nhau.",
-    "Bạn chọn cách in và bố cục khi thiết kế. Các con số dưới đây lấy từ cấu hình in hiện hành của hệ thống.",
+    "Bạn chọn cách in và bố cục trên từng thiết kế.",
   ],
   sections: [
     { id: "so-sanh", title: "So sánh các cách in", slot: "methods" },
@@ -19,7 +19,7 @@ export const PRINT_METHODS: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Bạn chọn cách in và bố cục (một mặt, hai mặt, quấn quanh thân) trên từng thiết kế. Khi trả thiết kế về, nhân viên có thể gợi ý cách in khác; thiết kế vẫn giữ cách in bạn đã chọn.",
+          text: "Bạn chọn cách in và bố cục (một mặt, hai mặt, quấn quanh thân) trên từng thiết kế. Khi trả thiết kế về, người duyệt có thể gợi ý cách in khác; thiết kế vẫn giữ cách in bạn đã chọn.",
         },
         {
           kind: "p",

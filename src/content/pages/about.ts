@@ -8,8 +8,8 @@ export const ABOUT: ReadingPageContent = {
     "Chúng tôi in ly giấy, ly nhựa và túi kraft theo thiết kế riêng của doanh nghiệp, bán theo thùng, chỉ bán cho doanh nghiệp.",
   updated: "2026-12-22",
   summary: [
-    "Chúng tôi in ly giấy, ly nhựa và túi kraft theo thiết kế riêng của từng doanh nghiệp, bán theo thùng và chỉ bán cho doanh nghiệp.",
-    "Thiết kế, báo giá, hợp đồng, thanh toán và theo dõi giao hàng đều làm trong một tài khoản, với một nhân viên Sale phụ trách.",
+    "Chúng tôi in ly giấy, ly nhựa và túi kraft theo thiết kế riêng của từng doanh nghiệp và bán theo thùng.",
+    "Thiết kế, báo giá, hợp đồng, thanh toán và theo dõi giao hàng đều làm trong một tài khoản, với một Sale phụ trách.",
   ],
   sections: [
     {
@@ -22,7 +22,7 @@ export const ABOUT: ReadingPageContent = {
         },
         {
           kind: "p",
-          text: "Chúng tôi chỉ bán cho doanh nghiệp có mã số thuế, không bán lẻ. Tài khoản do nhân viên mở sau khi bạn gửi [yêu cầu mở tài khoản](/mo-tai-khoan).",
+          text: "Chúng tôi chỉ bán cho doanh nghiệp có mã số thuế, không bán lẻ. Tài khoản do Sale mở sau khi bạn gửi [yêu cầu mở tài khoản](/mo-tai-khoan).",
         },
       ],
     },
@@ -37,7 +37,7 @@ export const ABOUT: ReadingPageContent = {
         },
         {
           kind: "p",
-          text: "Mỗi đơn giao bằng xe của công ty, nguyên chuyến, theo các đợt ghi trong hợp đồng. Xem [Giao hàng](/giao-hang).",
+          text: "Mỗi đơn giao bằng xe của công ty, nguyên chuyến, theo các đợt giao ghi trong hợp đồng. Xem [Giao hàng](/giao-hang).",
         },
       ],
     },
@@ -47,7 +47,7 @@ export const ABOUT: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: `Mỗi doanh nghiệp có một nhân viên Sale phụ trách. Bạn chat với Sale trong tài khoản, ${FACTS.chatDays}, ${FACTS.chatHours}. Thiết kế của bạn do Sale xem trước và Điều phối sản xuất duyệt kỹ thuật.`,
+          text: `Mỗi doanh nghiệp có một Sale phụ trách. Bạn chat với Sale trong tài khoản, ${FACTS.chatDays}, ${FACTS.chatHours}. Thiết kế của bạn do Sale xem trước và điều phối sản xuất duyệt kỹ thuật.`,
         },
       ],
     },

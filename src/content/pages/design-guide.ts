@@ -6,7 +6,7 @@ export const DESIGN_GUIDE: ReadingPageContent = {
     "Tệp thiết kế nhận những định dạng nào, hệ thống kiểm gì trước khi gửi duyệt, ai duyệt và màu in so với màn hình.",
   updated: "2026-12-22",
   summary: [
-    "Bạn thiết kế trong tài khoản, trên khuôn của từng mẫu, rồi gửi duyệt. Nhân viên Sale xem trước, Điều phối sản xuất duyệt kỹ thuật.",
+    "Bạn thiết kế trong tài khoản, trên khuôn của từng mẫu, rồi gửi duyệt. Sale xem trước, điều phối sản xuất duyệt kỹ thuật.",
     "Ảnh cần đạt độ phân giải tối thiểu của khuôn (mặc định 300 DPI ở kích thước in thật) và mọi chi tiết phải nằm trong vùng in.",
   ],
   sections: [
@@ -46,15 +46,18 @@ export const DESIGN_GUIDE: ReadingPageContent = {
           kind: "list",
           items: [
             "Ảnh thấp hơn độ phân giải tối thiểu của khuôn.",
-            "Chi tiết nằm ngoài vùng in, hoặc nằm trên đường nối của ly in quấn quanh thân.",
+            "Chi tiết nằm ngoài vùng in.",
             "Vượt số màu của cách in, hoặc dùng mực trắng khi cách in không có mực trắng.",
-            "Ảnh chuyển sắc hoặc phần trong suốt ở cách in chỉ in mảng màu đặc.",
             "Có nền khi ly in theo khung một mặt hoặc hai mặt.",
           ],
         },
         {
           kind: "p",
-          text: "Chữ quá nhỏ, nét quá mảnh hay chi tiết sát mép vùng an toàn chỉ được nhắc, không chặn. Mức nét và chữ nhỏ nhất của từng cách in: xem [Cách in](/phuong-phap-in#so-sanh).",
+          text: "Ảnh chuyển sắc hoặc phần trong suốt ở cách in chỉ in mảng màu đặc bị chặn hoặc được đánh dấu cần kiểm, tuỳ cách in. Chi tiết nằm trên đường nối của ly in quấn quanh thân bị chặn; chi tiết chỉ chồng qua mép đường nối thì được ghi chú.",
+        },
+        {
+          kind: "p",
+          text: "Chữ quá nhỏ, nét quá mảnh hay chi tiết sát mép vùng an toàn chỉ được nhắc, không chặn.",
         },
       ],
     },
@@ -64,7 +67,7 @@ export const DESIGN_GUIDE: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Nhân viên Sale phụ trách xem thiết kế trước, rồi chuyển cho Điều phối sản xuất duyệt kỹ thuật. Mỗi người đều có thể trả thiết kế về kèm lý do; bạn sửa rồi gửi lại.",
+          text: "Sale phụ trách xem thiết kế trước, rồi chuyển cho điều phối sản xuất duyệt kỹ thuật. Mỗi người đều có thể trả thiết kế về kèm lý do; bạn sửa rồi gửi lại.",
         },
       ],
     },
@@ -74,7 +77,7 @@ export const DESIGN_GUIDE: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Hình xem trước phẳng và 3D để tham khảo; màu in thật có thể khác màn hình. Màu in theo [mẫu in thử](/mau-in-thu) bạn đã duyệt. Chênh lệch nhẹ về màu giữa các lô in, hoặc giữa bản in và màn hình, không bị coi là hàng không đúng hợp đồng.",
+          text: "Hình xem trước phẳng và 3D để tham khảo; màu in thật có thể khác màn hình. Màu in theo [mẫu in thử](/mau-in-thu) bạn đã duyệt. Chênh lệch nhẹ về màu giữa các lần in, hoặc giữa bản in và màn hình, không bị coi là hàng không đúng hợp đồng.",
         },
       ],
     },
