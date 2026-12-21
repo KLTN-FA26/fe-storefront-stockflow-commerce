@@ -8,7 +8,7 @@ export const PRINT_SAMPLES: ReadingPageContent = {
     "Trước khi in hàng loạt, xưởng in mẫu và điều phối sản xuất gửi ảnh, video lên tài khoản để bạn duyệt. Số vòng in mẫu miễn phí, cách duyệt, nhắc hạn.",
   updated: "2026-12-22",
   summary: [
-    "Trước khi in hàng loạt, xưởng in mẫu và điều phối sản xuất gửi ảnh, video của từng mặt hàng lên tài khoản của bạn. Thường chỉ in hàng loạt sau khi bạn duyệt mọi mặt hàng của lệnh in; điều phối sản xuất có thể bỏ bước mẫu kèm lý do, ví dụ khi in lại mẫu đã sản xuất.",
+    "Thường chỉ in hàng loạt sau khi bạn duyệt mẫu của mọi mặt hàng trong lệnh in. Điều phối sản xuất có thể bỏ bước mẫu kèm lý do, ví dụ khi in lại mẫu đã sản xuất.",
     `Hợp đồng ghi số vòng in mẫu miễn phí, mặc định ${FACTS.freeSampleRounds} vòng.`,
   ],
   sections: [

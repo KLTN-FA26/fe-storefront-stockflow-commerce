@@ -5,10 +5,7 @@ export const PRINT_METHODS: ReadingPageContent = {
   description:
     "So sánh các cách in: số màu tối đa, mực trắng, số lượng nên đặt, thời gian in, loại hàng in được.",
   updated: "2026-12-22",
-  summary: [
-    "Mỗi cách in có số màu tối đa và loại hàng in được khác nhau.",
-    "Bạn chọn cách in và bố cục trên từng thiết kế.",
-  ],
+  summary: ["Mỗi cách in có số màu tối đa và loại hàng in được khác nhau."],
   sections: [
     { id: "so-sanh", title: "So sánh các cách in", slot: "methods" },
     { id: "so-luong", title: "Số lượng và thời gian in", slot: "minimums" },
