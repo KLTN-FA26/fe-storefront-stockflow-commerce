@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MOCK_PRINT_FACTS, MOCK_SELLER_PROFILE } from "@/lib/api/mock-site-info";
 
 import { FooterLegalBlock, SellerSection } from "../components/seller-blocks";
-import { PrintMinimumsSection } from "../components/print-sections";
+import {
+  PrintMethodsSection,
+  PrintMinimumsSection,
+  ProductTypesSection,
+} from "../components/print-sections";
 import { printFactsDtoSchema, sellerProfileDtoSchema } from "../schemas";
 
 const state = vi.hoisted(() => ({
@@ -40,7 +44,7 @@ describe("seller blocks", () => {
     state.seller = sellerProfileDtoSchema.parse(MOCK_SELLER_PROFILE);
     render(<SellerSection id="ben-ban" title="Bên bán" />);
     expect(screen.getByRole("heading", { name: "Bên bán" })).toBeInTheDocument();
-    expect(screen.getByText(MOCK_SELLER_PROFILE.name)).toBeInTheDocument();
+    expect(screen.getByText(MOCK_SELLER_PROFILE.legalName)).toBeInTheDocument();
     expect(screen.getByText("Mã số thuế:")).toBeInTheDocument();
     expect(screen.queryByText("Hotline:")).not.toBeInTheDocument();
   });
@@ -54,5 +58,18 @@ describe("print sections", () => {
     rerender(<PrintMinimumsSection id="so-luong" title="Số lượng" />);
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByText("Từ 1.000 cái")).toBeInTheDocument();
+  });
+
+  it("leave out a column no method fills", () => {
+    state.facts = printFactsDtoSchema.parse(MOCK_PRINT_FACTS);
+    render(<PrintMethodsSection id="so-sanh" title="So sánh" />);
+    expect(screen.getByRole("columnheader", { name: "Mực trắng" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Ghi chú" })).not.toBeInTheDocument();
+  });
+
+  it("list the product types with the methods that print them", () => {
+    state.facts = printFactsDtoSchema.parse(MOCK_PRINT_FACTS);
+    render(<ProductTypesSection id="tung-loai" title="Loại hàng" />);
+    expect(screen.getAllByRole("cell", { name: "In lụa, In offset khô" })).toHaveLength(2);
   });
 });

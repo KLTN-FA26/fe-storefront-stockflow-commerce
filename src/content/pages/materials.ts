@@ -10,7 +10,7 @@ export const MATERIALS: ReadingPageContent = {
     "Trên giấy kraft, màu in tối và trầm hơn. Trên nhựa trong, màu trắng phải in bằng mực trắng.",
   ],
   sections: [
-    { id: "tung-loai", title: "Chất liệu của từng loại", slot: "materials" },
+    { id: "tung-loai", title: "Loại hàng nhận in", slot: "materials" },
     {
       id: "mau-tren-nen",
       title: "Màu in trên từng kiểu nền",

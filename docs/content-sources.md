@@ -13,7 +13,7 @@ Mỗi câu nêu quy tắc, con số, thời hạn hay ai chịu phí trên các 
 
 Code và tài liệu khác nhau thì **theo code**. Các chỗ khác nhau nằm ở mục cuối.
 
-Các con số mặc định nằm ở `src/content/facts.ts`, mỗi số kèm nguồn. Hồ sơ bên bán, cách in, số lượng tối thiểu, thời gian in và chất liệu **không viết vào trang**. Các trang đọc chúng từ back end (`features/site-info`): trường nào trống thì ẩn dòng đó, gọi lỗi thì ẩn cả khối.
+Các con số mặc định nằm ở `src/content/facts.ts`, mỗi số kèm nguồn. Hồ sơ bên bán, cách in, số lượng tối thiểu, thời gian in và loại hàng nhận in **không viết vào trang**. Các trang đọc chúng từ back end (`features/site-info`: `GET /public/seller`, `GET /public/print-facts`, HOP-DONG-API-B §B7): trường nào trống thì ẩn dòng đó, gọi lỗi thì ẩn cả khối.
 
 ## Dùng chung
 
@@ -43,15 +43,15 @@ Dựng từ các dòng "Dùng chung". Khối pháp nhân lấy từ back end (`s
 
 ## /chat-lieu
 
-| Câu                                                                                                | Nguồn                                                                                              |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Chất liệu của từng loại và ghi chú về kraft                                                        | đọc từ back end; nội dung gốc ở `M/V20270421000100:54-61`                                          |
-| Nền trắng: phần trắng là màu chất liệu; nhựa trong: trắng là một màu mực, cần cách in có mực trắng | `J/design/.../LayoutPreflight.java:46-66` (white ink); `M/V20270410000200:25-28` (cột `white_ink`) |
-| Nền kraft: màu sáng khó lên, công cụ cảnh báo                                                      | `M/V20270421000100:54-61` (customer_note)                                                          |
+| Câu                                                                                                | Nguồn                                                                                                |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Loại hàng nhận in và cách in được của từng loại                                                    | đọc từ back end (`/public/print-facts`: `productTypes`, `methods[].offers`); B7b không trả chất liệu |
+| Nền trắng: phần trắng là màu chất liệu; nhựa trong: trắng là một màu mực, cần cách in có mực trắng | `J/design/.../LayoutPreflight.java:46-66` (white ink); `M/V20270410000200:25-28` (cột `white_ink`)   |
+| Nền kraft: màu sáng khó lên, công cụ cảnh báo                                                      | `M/V20270421000100:54-61` (customer_note)                                                            |
 
 ## /phuong-phap-in
 
-Bảng so sánh, số lượng nên đặt, thời gian in và ma trận loại hàng × cách in đều **đọc từ back end**. Nguồn: `M/V20270410000200:20-39,64-82` và `M/V20270415000100:1-37`; admin sửa được (`PrintMethodController.java:50,88,104,143,152`).
+Bảng so sánh (số màu, mực trắng, ghi chú của cách in; B7b không trả nét, cỡ chữ hay kiểu tông màu), số lượng nên đặt, thời gian in và ma trận loại hàng × cách in đều **đọc từ back end**. Nguồn: `M/V20270410000200:20-39,64-82` và `M/V20270415000100:1-37`; admin sửa được (`PrintMethodController.java:50,88,104,143,152`).
 
 | Câu                                                                             | Nguồn                                                                        |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |

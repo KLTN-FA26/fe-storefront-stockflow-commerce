@@ -3,10 +3,10 @@ import type { ReadingPageContent } from "../types";
 export const PRINT_METHODS: ReadingPageContent = {
   title: "Cách in",
   description:
-    "So sánh các cách in: số màu tối đa, mực trắng, nét và chữ nhỏ nhất, số lượng nên đặt, thời gian in, loại hàng in được.",
+    "So sánh các cách in: số màu tối đa, mực trắng, số lượng nên đặt, thời gian in, loại hàng in được.",
   updated: "2026-12-22",
   summary: [
-    "Mỗi cách in có số màu tối đa, nét mảnh nhất và loại hàng in được khác nhau.",
+    "Mỗi cách in có số màu tối đa và loại hàng in được khác nhau.",
     "Bạn chọn cách in và bố cục khi thiết kế. Các con số dưới đây lấy từ cấu hình in hiện hành của hệ thống.",
   ],
   sections: [

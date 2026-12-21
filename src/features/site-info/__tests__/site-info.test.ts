@@ -1,26 +1,49 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { api } from "@/lib/api/client";
 import { MOCK_PRINT_FACTS } from "@/lib/api/mock-site-info";
 
+import { SITE_INFO_PATHS, getPrintFacts, getSellerProfile } from "../api";
 import { printFactsDtoSchema, sellerProfileDtoSchema } from "../schemas";
-import { contactRows, legalRows, methodRows, minimumRows, optionRows } from "../selectors";
+import {
+  contactRows,
+  legalRows,
+  methodRows,
+  minimumRows,
+  optionRows,
+  productTypeRows,
+} from "../selectors";
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("the two public reads (HOP-DONG-API-B §B7)", () => {
+  it("call GET /public/seller and GET /public/print-facts", async () => {
+    const get = vi.spyOn(api, "get").mockImplementation(async (url) => ({
+      data: url === SITE_INFO_PATHS.seller ? { legalName: "Công ty A" } : MOCK_PRINT_FACTS,
+    }));
+    await expect(getSellerProfile()).resolves.toMatchObject({ legalName: "Công ty A" });
+    await expect(getPrintFacts()).resolves.toMatchObject({ methods: expect.any(Array) });
+    expect(get).toHaveBeenCalledWith("/public/seller");
+    expect(get).toHaveBeenCalledWith("/public/print-facts");
+  });
+});
 
 describe("seller profile", () => {
   it("reads a blank, null or missing field as not set", () => {
     const profile = sellerProfileDtoSchema.parse({
-      name: "  Công ty A ",
+      legalName: "  Công ty A ",
       taxCode: " ",
       phone: null,
     });
-    expect(profile.name).toBe("Công ty A");
+    expect(profile.legalName).toBe("Công ty A");
     expect(profile.taxCode).toBeNull();
     expect(profile.phone).toBeNull();
-    expect(profile.hotline).toBeNull();
+    expect(profile.supportHotline).toBeNull();
   });
 
-  it("shows only the rows that are set, and no legal row without a name", () => {
+  it("shows only the rows that are set, and no legal row without a legal name", () => {
     const profile = sellerProfileDtoSchema.parse({
-      name: "Công ty A",
+      legalName: "Công ty A",
       taxCode: "0312345678",
       representative: "Nguyễn Văn B",
       representativeTitle: "Giám đốc",
@@ -33,7 +56,26 @@ describe("seller profile", () => {
     expect(contactRows(profile)).toEqual([
       { label: "Điện thoại", value: "(028) 3765 0000", href: "tel:02837650000" },
     ]);
-    expect(legalRows({ ...profile, name: null })).toEqual([]);
+    expect(legalRows({ ...profile, legalName: null })).toEqual([]);
+  });
+
+  it("puts the support channels first and links a website given without its scheme", () => {
+    const profile = sellerProfileDtoSchema.parse({
+      legalName: "Công ty A",
+      phone: "028 1",
+      supportHotline: "1900 1234",
+      supportZalo: "0901 234 567",
+      supportEmail: "hotro@a.vn",
+      website: "a.vn",
+    });
+    expect(contactRows(profile).map((row) => row.label)).toEqual([
+      "Hotline",
+      "Điện thoại",
+      "Zalo",
+      "Email hỗ trợ",
+      "Website",
+    ]);
+    expect(contactRows(profile).at(-1)?.href).toBe("https://a.vn/");
   });
 });
 
@@ -45,7 +87,7 @@ describe("print facts", () => {
       ...MOCK_PRINT_FACTS,
       methods: [
         ...MOCK_PRINT_FACTS.methods,
-        { code: "X", name: "Khác", minOrderQuantity: null, leadTimeDays: null },
+        { code: "X", name: "Khác", minOrderQuantity: null, leadTimeDays: null, offers: [] },
       ],
     });
     expect(minimumRows(declared).map((row) => row.code)).not.toContain("X");
@@ -53,25 +95,51 @@ describe("print facts", () => {
       code: "SCREEN",
       name: "In lụa",
       quantity: "Từ 1.000 cái",
-      days: "5 ngày làm việc",
+      days: "Khoảng 5 ngày",
     });
   });
 
-  it("names each method's tone and minimums, and empty when nothing came", () => {
-    const screen = methodRows(facts).find((row) => row.code === "SCREEN");
-    expect(screen).toMatchObject({
-      tone: "Mảng màu đặc",
-      line: "0,35 mm",
-      text: "8 pt",
-      whiteInk: "Có",
+  it("keeps only the methods asked for, in the configuration's order", () => {
+    expect(minimumRows(facts, new Set(["FLEXO", "SCREEN"])).map((row) => row.code)).toEqual([
+      "SCREEN",
+      "FLEXO",
+    ]);
+  });
+
+  it("names each method's colours, white ink and note, and is empty when nothing came", () => {
+    expect(methodRows(facts).find((row) => row.code === "OFFSET")).toEqual({
+      code: "OFFSET",
+      name: "In offset",
+      colours: "6",
+      whiteInk: "Không",
+      note: null,
     });
     expect(methodRows(undefined)).toEqual([]);
     expect(optionRows(undefined)).toEqual([]);
+    expect(productTypeRows(undefined)).toEqual([]);
   });
 
-  it("gives each product type the layouts it prints in per method", () => {
+  it("gives each product type the layouts it prints in per method, from the offers", () => {
     const kraftCup = optionRows(facts).find((row) => row.code === "CUP_KRAFT");
     expect(kraftCup?.layouts.SCREEN).toBe("Một mặt");
     expect(kraftCup?.layouts.DRY_OFFSET).toBeUndefined();
+    const pet = optionRows(facts).find((row) => row.code === "CUP_PET");
+    expect(pet?.layouts.SCREEN).toBe("Một mặt, Hai mặt, Quấn quanh thân");
+  });
+
+  it("lists the methods that print each type", () => {
+    expect(productTypeRows(facts).find((row) => row.code === "CUP_PET")?.methods).toEqual([
+      "In lụa",
+      "In offset khô",
+    ]);
+  });
+
+  it("reads a body without offers or shape", () => {
+    const bare = printFactsDtoSchema.parse({
+      productTypes: [{ code: "T", name: "Loại" }],
+      methods: [{ code: "M", name: "Cách" }],
+    });
+    expect(bare.methods[0]).toMatchObject({ offers: [], minOrderQuantity: null, whiteInk: null });
+    expect(bare.productTypes[0]?.shape).toBeNull();
   });
 });

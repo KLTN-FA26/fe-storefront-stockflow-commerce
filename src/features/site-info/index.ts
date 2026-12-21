@@ -5,7 +5,7 @@ export {
   SellerSection,
 } from "./components/seller-blocks";
 export {
-  MaterialsSection,
+  ProductTypesSection,
   PrintMethodsSection,
   PrintMinimumsSection,
   PrintOptionsSection,

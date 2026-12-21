@@ -1,4 +1,4 @@
-import { MaterialsSection } from "@/features/site-info";
+import { ProductTypesSection } from "@/features/site-info";
 import { ReadingPage } from "@/components/storefront/content";
 import { MATERIALS } from "@/content/pages/materials";
 import { pageMetadata } from "@/content/metadata";
@@ -10,7 +10,7 @@ export default function MaterialsPage() {
     <ReadingPage
       content={MATERIALS}
       slots={{
-        materials: (section) => <MaterialsSection {...section} />,
+        materials: (section) => <ProductTypesSection {...section} />,
       }}
     />
   );

@@ -41,11 +41,11 @@ function Rows({ rows, className }: { rows: readonly InfoRow[]; className?: strin
  */
 export function FooterLegalBlock() {
   const { data } = useSellerProfile();
-  if (!data?.name) return null;
+  if (!data?.legalName) return null;
   const rows = [...legalRows(data), ...contactRows(data)];
   return (
     <section aria-label="Thông tin doanh nghiệp" className="text-ink-secondary space-y-1 text-xs">
-      <p className="text-ink-primary font-semibold">{data.name}</p>
+      <p className="text-ink-primary font-semibold">{data.legalName}</p>
       <Rows rows={rows} className="grid gap-x-8 gap-y-1 sm:grid-cols-2 sm:space-y-0" />
     </section>
   );
@@ -54,11 +54,11 @@ export function FooterLegalBlock() {
 /** The seller block of a reading page ("Pháp nhân"), with its own heading; nothing while the data is missing. */
 export function SellerSection({ id, title }: { id: string; title: string }) {
   const { data } = useSellerProfile();
-  if (!data?.name) return null;
+  if (!data?.legalName) return null;
   return (
     <ContentSection id={id} title={title}>
       <div className="text-read text-ink-primary space-y-2">
-        <p className="font-semibold">{data.name}</p>
+        <p className="font-semibold">{data.legalName}</p>
         <Rows rows={legalRows(data)} />
       </div>
     </ContentSection>
@@ -91,10 +91,10 @@ export function SellerContactRows({
 /** The legal rows without a heading, for the contact page's side column. */
 export function SellerLegalCard({ className }: { className?: string }) {
   const { data } = useSellerProfile();
-  if (!data?.name) return null;
+  if (!data?.legalName) return null;
   return (
     <div className={className}>
-      <p className="text-ink-primary font-semibold">{data.name}</p>
+      <p className="text-ink-primary font-semibold">{data.legalName}</p>
       <Rows rows={legalRows(data)} className="mt-2" />
     </div>
   );
