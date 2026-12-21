@@ -2,7 +2,7 @@
 .showcase {
   --line: var(--accent, #1565c0);
   align-items: stretch;
-  min-height: 34rem;
+  min-height: 36rem;
 }
 
 .names {
@@ -59,21 +59,14 @@
   background:
     radial-gradient(ellipse 70% 26% at 50% 92%, rgb(0 0 0 / 14%), transparent 70%),
     linear-gradient(180deg, var(--bg-muted, #efefea) 0%, var(--bg-subtle, #f6f6f2) 100%);
-  padding: 2.5rem 2rem 2rem;
+  padding: 1rem 1rem 0.5rem;
 }
 
 .picture {
   position: relative;
-  height: 28rem;
+  height: 34rem;
   aspect-ratio: 4 / 5;
   will-change: transform;
-}
-
-.standIn {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 .overlay {
@@ -136,6 +129,19 @@
   stroke-width: 0.5;
   stroke-dasharray: 1.6 1.2;
   stroke-linejoin: round;
+}
+
+.measure {
+  fill: none;
+  stroke: var(--ink-tertiary, #8a8a84);
+  stroke-width: 0.25;
+}
+
+.measureText {
+  fill: var(--ink-secondary, #55554f);
+  font-size: 3.4px;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
 }
 
 .sheet figcaption {

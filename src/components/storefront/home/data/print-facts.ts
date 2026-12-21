@@ -25,12 +25,32 @@ export type PrintShape = "CUP" | "BAG";
 export interface PrintOffer {
   productTypeCode: string;
   layout: PrintLayout;
+  /** The print frame this cell declares, in millimetres; missing when the layout has no frame. */
+  frameWidthMm?: number | undefined;
+  frameHeightMm?: number | undefined;
+}
+
+/** One print area of a published template: the flat bounding box the system stores for it. */
+export interface PrintAreaFact {
+  code: string;
+  name: string;
+  widthMm: number;
+  heightMm: number;
+  shape: "rect" | "annular-sector";
+}
+
+export interface PrintTemplateFact {
+  name: string;
+  variantName?: string | undefined;
+  printAreas: readonly PrintAreaFact[];
 }
 
 export interface PrintProductType {
   code: string;
   name: string;
   shape: PrintShape;
+  /** Published templates of this type, each with its own print areas; empty when none is published. */
+  templates: readonly PrintTemplateFact[];
 }
 
 export interface PrintFacts {
@@ -53,7 +73,12 @@ function offerOf(raw: unknown): PrintOffer | null {
   const row = raw as Record<string, unknown>;
   const layout = LAYOUTS.find((known) => known === row.layout);
   return typeof row.productTypeCode === "string" && layout
-    ? { productTypeCode: row.productTypeCode, layout }
+    ? {
+        productTypeCode: row.productTypeCode,
+        layout,
+        frameWidthMm: positive(row.frameWidthMm),
+        frameHeightMm: positive(row.frameHeightMm),
+      }
     : null;
 }
 
@@ -82,7 +107,42 @@ function productTypeOf(raw: unknown): PrintProductType | null {
   const row = raw as Record<string, unknown>;
   if (typeof row.code !== "string" || typeof row.name !== "string") return null;
   if (row.shape !== "CUP" && row.shape !== "BAG") return null;
-  return { code: row.code, name: row.name, shape: row.shape };
+  const templates = Array.isArray(row.templates)
+    ? row.templates.map(templateOf).filter((each) => each !== null)
+    : [];
+  return { code: row.code, name: row.name, shape: row.shape, templates };
+}
+
+function templateOf(raw: unknown): PrintTemplateFact | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const row = raw as Record<string, unknown>;
+  if (typeof row.name !== "string") return null;
+  const printAreas = Array.isArray(row.printAreas)
+    ? row.printAreas.map(areaOf).filter((each) => each !== null)
+    : [];
+  return printAreas.length > 0
+    ? {
+        name: row.name,
+        variantName: typeof row.variantName === "string" ? row.variantName : undefined,
+        printAreas,
+      }
+    : null;
+}
+
+function areaOf(raw: unknown): PrintAreaFact | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const row = raw as Record<string, unknown>;
+  const widthMm = positive(row.widthMm);
+  const heightMm = positive(row.heightMm);
+  if (typeof row.code !== "string" || typeof row.name !== "string" || !widthMm || !heightMm)
+    return null;
+  return {
+    code: row.code,
+    name: row.name,
+    widthMm,
+    heightMm,
+    shape: row.shape === "annular-sector" ? "annular-sector" : "rect",
+  };
 }
 
 /** Reads the endpoint's body, bare or inside the API's `data` envelope. */
@@ -130,19 +190,35 @@ export function hasEvery(
   return rows.length > 0 && rows.every((row) => typeof row[key] === "number" && row[key] > 0);
 }
 
-/** The layouts a product type is printed in, each with the methods that print it so, in the configured order. */
+export interface LayoutMethod {
+  name: string;
+  frameWidthMm?: number | undefined;
+  frameHeightMm?: number | undefined;
+}
+
+/**
+ * The layouts a product type is printed in, each with the methods that print it so (in the configured order) and
+ * the frame each method's cell declares, where it declares one.
+ */
 export function layoutsOf(
   facts: PrintFacts,
   productTypeCode: string,
-): { layout: PrintLayout; methods: string[] }[] {
+): { layout: PrintLayout; methods: LayoutMethod[] }[] {
   return LAYOUTS.map((layout) => ({
     layout,
-    methods: facts.methods
-      .filter((method) =>
-        method.offers.some(
-          (offer) => offer.productTypeCode === productTypeCode && offer.layout === layout,
-        ),
-      )
-      .map((method) => method.name),
+    methods: facts.methods.flatMap((method) => {
+      const offer = method.offers.find(
+        (each) => each.productTypeCode === productTypeCode && each.layout === layout,
+      );
+      return offer
+        ? [
+            {
+              name: method.name,
+              frameWidthMm: offer.frameWidthMm,
+              frameHeightMm: offer.frameHeightMm,
+            },
+          ]
+        : [];
+    }),
   })).filter((row) => row.methods.length > 0);
 }

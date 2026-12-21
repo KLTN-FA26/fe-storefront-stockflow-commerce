@@ -11,6 +11,7 @@ import {
   shownRange,
 } from "../market-prices";
 import { hasEvery, layoutsOf, parsePrintFacts } from "../print-facts";
+import { areaOnPicture, flatPieces, PRODUCT_LOOKS } from "../product-looks";
 
 describe("landing facts", () => {
   it("carries every figure the page states", () => {
@@ -69,15 +70,37 @@ describe("print facts", () => {
     expect(parsePrintFacts({ methods: [{ code: "SCREEN" }] }, "x")).toBeNull();
   });
 
-  it("says in which layouts a product type is printed, and by which methods", () => {
+  it("says in which layouts a product type is printed, by which methods, and the sizes the system stores", () => {
     const facts = parsePrintFacts(
       {
         productTypes: [
-          { code: "CUP_PET", name: "Ly nhựa PET", shape: "CUP" },
+          {
+            code: "CUP_PET",
+            name: "Ly nhựa PET",
+            shape: "CUP",
+            templates: [
+              {
+                name: "Mẫu in thân ly",
+                printAreas: [
+                  {
+                    code: "BODY",
+                    name: "Thân ly",
+                    widthMm: 269.39,
+                    heightMm: 117.43,
+                    shape: "annular-sector",
+                  },
+                  { code: "LID", name: "Nắp", widthMm: 0, heightMm: 10 },
+                ],
+              },
+              { name: "Mẫu chưa có vùng in", printAreas: [] },
+            ],
+          },
           { code: "X", name: "?", shape: "BOX" },
         ],
         methods: [
-          method("SCREEN", { offers: [{ productTypeCode: "CUP_PET", layout: "ONE_SIDE" }] }),
+          method("SCREEN", {
+            offers: [{ productTypeCode: "CUP_PET", layout: "ONE_SIDE", frameWidthMm: 60 }],
+          }),
           method("DRY_OFFSET", {
             offers: [
               { productTypeCode: "CUP_PET", layout: "FULL_WRAP" },
@@ -89,11 +112,62 @@ describe("print facts", () => {
       },
       "x",
     );
-    expect(facts?.productTypes).toEqual([{ code: "CUP_PET", name: "Ly nhựa PET", shape: "CUP" }]);
-    expect(facts ? layoutsOf(facts, "CUP_PET") : []).toEqual([
-      { layout: "ONE_SIDE", methods: ["In SCREEN", "In DRY_OFFSET"] },
-      { layout: "FULL_WRAP", methods: ["In DRY_OFFSET"] },
+    expect(facts?.productTypes).toEqual([
+      {
+        code: "CUP_PET",
+        name: "Ly nhựa PET",
+        shape: "CUP",
+        templates: [
+          {
+            name: "Mẫu in thân ly",
+            variantName: undefined,
+            printAreas: [
+              {
+                code: "BODY",
+                name: "Thân ly",
+                widthMm: 269.39,
+                heightMm: 117.43,
+                shape: "annular-sector",
+              },
+            ],
+          },
+        ],
+      },
     ]);
+    expect(facts ? layoutsOf(facts, "CUP_PET") : []).toEqual([
+      {
+        layout: "ONE_SIDE",
+        methods: [
+          { name: "In SCREEN", frameWidthMm: 60, frameHeightMm: undefined },
+          { name: "In DRY_OFFSET", frameWidthMm: undefined, frameHeightMm: undefined },
+        ],
+      },
+      {
+        layout: "FULL_WRAP",
+        methods: [{ name: "In DRY_OFFSET", frameWidthMm: undefined, frameHeightMm: undefined }],
+      },
+    ]);
+  });
+
+  it("gives a flat piece the stored area's shape and size, and no size to a schematic one", () => {
+    const body = {
+      code: "BODY",
+      name: "Thân ly",
+      widthMm: 269.39,
+      heightMm: 117.43,
+      shape: "annular-sector",
+    } as const;
+    const [wrap] = flatPieces("CUP", "FULL_WRAP", [body]);
+    expect(wrap?.area).toBe(body);
+    expect(wrap ? wrap.box.width / wrap.box.height : 0).toBeCloseTo(269.39 / 117.43, 1);
+    expect(flatPieces("CUP", "FULL_WRAP", [])[0]?.area).toBeUndefined();
+    expect(flatPieces("BAG", "TWO_SIDES", []).map((piece) => piece.area)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    for (const [code, look] of Object.entries(PRODUCT_LOOKS))
+      for (const layout of ["ONE_SIDE", "TWO_SIDES", "FULL_WRAP"] as const)
+        expect(areaOnPicture(look, layout), code).toMatch(/^M[\d.]+ [\d.]+/);
   });
 
   it("shows a column only when every method has its figure", () => {
