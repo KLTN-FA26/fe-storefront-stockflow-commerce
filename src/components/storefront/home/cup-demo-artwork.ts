@@ -29,7 +29,14 @@ export function readToken(token: string): string {
 }
 
 /** One round badge with the shop's name, centred at (cx, cy); the text shrinks to stay inside. */
-function drawBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, ink: string, text: string) {
+function drawBadge(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  ink: string,
+  text: string,
+) {
   ctx.fillStyle = PAPER;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);

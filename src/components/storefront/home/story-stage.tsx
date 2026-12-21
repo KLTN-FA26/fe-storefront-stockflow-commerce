@@ -14,6 +14,7 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import { STAGE_BACKDROPS } from "./data/landing-assets";
 import { useShopName } from "./shop-name";
 import {
   addJourney,
@@ -78,11 +79,18 @@ const blockAt = (time: number) =>
  * (CSS sticky, no pin). Without WebGL, after a scene failure or a slow stretch it keeps the layer and cross-fades the
  * stills instead; for reduced motion it leaves the blocks stacked.
  */
-export function StoryStage({ children }: { children: ReactNode }) {
+export function StoryStage({
+  children,
+  truckModel = null,
+}: {
+  children: ReactNode;
+  /** The supplied truck model's address, or null while the stage builds its own truck. */
+  truckModel?: string | null;
+}) {
   const { name, ink, printedName, setMode, setCupShot } = useShopName();
   const wrapper = useRef<HTMLElement>(null);
   const journey = useRef<Journey>({ ...JOURNEY_START });
-  const input = useRef<StageInput>({ turn: 0, dragging: false });
+  const input = useRef<StageInput>({ turn: 0, dragging: false, px: 0, py: 0 });
   const scene = useRef<SceneApi | null>(null);
   const trigger = useRef<ScrollTrigger | null>(null);
   const [conditions, setConditions] = useState<{ reducedMotion: boolean; webgl: boolean } | null>(
@@ -255,6 +263,17 @@ export function StoryStage({ children }: { children: ReactNode }) {
     input.current.dragging = false;
   };
 
+  // The camera leans a little after the pointer, wherever it is over the stage.
+  const onLean = (event: React.PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    input.current.px = ((event.clientX - box.left) / box.width) * 2 - 1;
+    input.current.py = ((event.clientY - box.top) / box.height) * 2 - 1;
+  };
+  const onLeanEnd = () => {
+    input.current.px = 0;
+    input.current.py = 0;
+  };
+
   const onReady = useCallback((api: SceneApi | null) => {
     scene.current = api;
     setReady(api !== null);
@@ -282,7 +301,7 @@ export function StoryStage({ children }: { children: ReactNode }) {
         const timeline = gsap.timeline({ paused: true, defaults: { ease: "none" } });
         addJourney(timeline, state);
         timeline.time(time);
-        const shot = scene.current?.snapshot(state, 1600) ?? "";
+        const shot = scene.current?.snapshot(state, 3200) ?? "";
         timeline.kill();
         return shot;
       });
@@ -299,7 +318,7 @@ export function StoryStage({ children }: { children: ReactNode }) {
       data-ready={ready}
       aria-label="Từ tệp thiết kế đến chuyến xe"
     >
-      <div className={css.layer}>
+      <div className={css.layer} onPointerMove={onLean} onPointerLeave={onLeanEnd}>
         <div className={css.visual} aria-hidden="true">
           {staged === "scene" && near && ink ? (
             <SceneBoundary onFail={onFail}>
@@ -309,6 +328,8 @@ export function StoryStage({ children }: { children: ReactNode }) {
                 ink={ink}
                 shopName={name}
                 labelName={printedName}
+                truckModel={truckModel}
+                backdrops={STAGE_BACKDROPS}
                 active={onScreen}
                 keep={keep}
                 onReady={onReady}
@@ -317,6 +338,7 @@ export function StoryStage({ children }: { children: ReactNode }) {
               />
             </SceneBoundary>
           ) : null}
+          <div className={css.scrim} />
           <div
             data-pad
             className={css.pad}

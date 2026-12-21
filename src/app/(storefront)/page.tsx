@@ -1,4 +1,5 @@
 import { Closing } from "@/components/storefront/home/closing";
+import { suppliedTruckModel } from "@/components/storefront/home/data/landing-models";
 import { loadPrintTerms } from "@/components/storefront/home/data/print-facts";
 import { DocumentDesk } from "@/components/storefront/home/document-desk";
 import { MethodTable } from "@/components/storefront/home/method-table";
@@ -28,7 +29,7 @@ export default async function HomePage() {
   const printTerms = await loadPrintTerms();
   return (
     <ShopNameProvider>
-      <StoryStage>
+      <StoryStage truckModel={suppliedTruckModel()}>
         <StoryCopy />
       </StoryStage>
       {/* The legal entity comes from the seller-profile module (content branch); until it is wired, the brand alone. */}
