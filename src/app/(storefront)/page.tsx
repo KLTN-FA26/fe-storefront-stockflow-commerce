@@ -1,6 +1,6 @@
 import { Closing } from "@/components/storefront/home/closing";
 import { suppliedTruckModel } from "@/components/storefront/home/data/landing-models";
-import { loadPrintTerms } from "@/components/storefront/home/data/print-facts";
+import { loadPrintFacts } from "@/components/storefront/home/data/print-facts";
 import { DocumentDesk } from "@/components/storefront/home/document-desk";
 import { MethodTable } from "@/components/storefront/home/method-table";
 import { PriceReference } from "@/components/storefront/home/price-reference";
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
  * papers, the terms, market prices, questions, and the one action. Static: no request needs a session.
  */
 export default async function HomePage() {
-  const printTerms = await loadPrintTerms();
+  const printFacts = await loadPrintFacts();
   return (
     <ShopNameProvider>
       <StoryStage truckModel={suppliedTruckModel()}>
@@ -35,11 +35,11 @@ export default async function HomePage() {
       {/* The legal entity comes from the seller-profile module (content branch); until it is wired, the brand alone. */}
       <WhoWeAre seller={null} />
       <ProductShelf />
-      <MethodTable terms={printTerms} />
+      <MethodTable facts={printFacts} />
       <DocumentDesk />
       <TermsLedger />
       <PriceReference />
-      <QuickFaq terms={printTerms} />
+      <QuickFaq facts={printFacts} />
       <Closing />
     </ShopNameProvider>
   );

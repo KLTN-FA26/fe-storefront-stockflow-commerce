@@ -10,7 +10,7 @@ import {
   shownMarketRows,
   shownRange,
 } from "../market-prices";
-import { hasEvery, loadPrintTerms, PRINT_METHODS, printMethodRows } from "../print-facts";
+import { hasEvery, parsePrintFacts } from "../print-facts";
 
 describe("landing facts", () => {
   it("carries every figure the page states", () => {
@@ -36,34 +36,58 @@ describe("landing facts", () => {
 });
 
 describe("print facts", () => {
-  it("knows no minimum quantity and no print days until the endpoint exists, and hides both columns", async () => {
-    const terms = await loadPrintTerms();
-    expect(terms).toBeNull();
-    const rows = printMethodRows(terms);
-    expect(rows.map((row) => row.code)).toEqual(PRINT_METHODS.map((method) => method.code));
-    expect(hasEvery(rows, "minQuantity")).toBe(false);
-    expect(hasEvery(rows, "leadTimeDays")).toBe(false);
+  const method = (code: string, extra: Record<string, unknown> = {}) => ({
+    code,
+    name: `In ${code}`,
+    customerNote: null,
+    maxColours: 3,
+    whiteInk: true,
+    offers: [],
+    ...extra,
+  });
+
+  it("reads the endpoint's methods, bare or inside the API envelope", () => {
+    const body = { productTypes: [], methods: [method("SCREEN", { minOrderQuantity: 5000 })] };
+    const bare = parsePrintFacts(body, "2026-12-22T00:00:00Z");
+    expect(bare?.methods).toEqual([
+      {
+        code: "SCREEN",
+        name: "In SCREEN",
+        maxColours: 3,
+        whiteInk: true,
+        minQuantity: 5000,
+        leadTimeDays: undefined,
+      },
+    ]);
+    expect(parsePrintFacts({ data: body }, "2026-12-22T00:00:00Z")).toEqual(bare);
+  });
+
+  it("knows nothing when the answer carries no usable method", () => {
+    expect(parsePrintFacts(null, "x")).toBeNull();
+    expect(parsePrintFacts({ methods: [] }, "x")).toBeNull();
+    expect(parsePrintFacts({ methods: [{ code: "SCREEN" }] }, "x")).toBeNull();
   });
 
   it("shows a column only when every method has its figure", () => {
-    const all = printMethodRows({
-      asOf: "2026-12-22",
-      methods: PRINT_METHODS.map((method) => ({
-        code: method.code,
-        minQuantity: 1000,
-        leadTimeDays: 5,
-      })),
-    });
-    expect(hasEvery(all, "minQuantity")).toBe(true);
-    expect(hasEvery(all, "leadTimeDays")).toBe(true);
+    const all = parsePrintFacts(
+      {
+        methods: [
+          method("SCREEN", { minOrderQuantity: 1000, leadTimeDays: 5 }),
+          method("FLEXO", { minOrderQuantity: 2000, leadTimeDays: 7 }),
+        ],
+      },
+      "x",
+    );
+    expect(hasEvery(all?.methods ?? [], "minQuantity")).toBe(true);
+    expect(hasEvery(all?.methods ?? [], "leadTimeDays")).toBe(true);
 
-    const partial = printMethodRows({
-      asOf: "2026-12-22",
-      methods: [{ code: "SCREEN", minQuantity: 1000 }],
-    });
-    expect(partial[0]?.minQuantity).toBe(1000);
-    expect(hasEvery(partial, "minQuantity")).toBe(false);
-    expect(hasEvery(partial, "leadTimeDays")).toBe(false);
+    const partial = parsePrintFacts(
+      { methods: [method("SCREEN", { minOrderQuantity: 1000 }), method("FLEXO")] },
+      "x",
+    );
+    expect(hasEvery(partial?.methods ?? [], "minQuantity")).toBe(false);
+    expect(hasEvery(partial?.methods ?? [], "leadTimeDays")).toBe(false);
+    expect(hasEvery([], "minQuantity")).toBe(false);
   });
 });
 
@@ -106,7 +130,10 @@ describe("market reference prices", () => {
 describe("landing assets", () => {
   it("serves every slot from /landing under the script's asset id", () => {
     for (const [id, asset] of Object.entries(LANDING_ASSETS)) {
-      expect(asset.src.startsWith(`/landing/${id}.`)).toBe(true);
+      // The stage's backdrops are not in the script's asset list: they have a folder and names of their own.
+      const backdrop = /^B([1-5])$/.exec(id);
+      const stem = backdrop ? `/landing/backdrops/beat-${backdrop[1]}.` : `/landing/${id}.`;
+      expect(asset.src.startsWith(stem)).toBe(true);
       expect(asset.width).toBeGreaterThan(0);
       expect(asset.height).toBeGreaterThan(0);
     }

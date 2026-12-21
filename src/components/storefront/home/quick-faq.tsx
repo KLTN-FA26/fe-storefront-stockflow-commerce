@@ -1,38 +1,33 @@
 import { LANDING_FACTS, LANDING_LINKS } from "./data/landing-facts";
-import {
-  hasEvery,
-  printMethodRows,
-  type PrintMethodRow,
-  type PrintTerms,
-} from "./data/print-facts";
+import { hasEvery, type PrintFacts, type PrintMethodFact } from "./data/print-facts";
 import { LandingSection, SectionLink, SectionTitle } from "./section";
 
 const whole = new Intl.NumberFormat("vi-VN");
 const F = LANDING_FACTS;
 
-const figure = (
-  rows: readonly PrintMethodRow[],
-  code: PrintMethodRow["code"],
-  key: "minQuantity" | "leadTimeDays",
-) => rows.find((row) => row.code === code)?.[key] ?? 0;
+/** "In lụa từ 5.000 cái, in flexo từ 10.000 cái": every method with its own figure, in the configured order. */
+const listed = (rows: readonly PrintMethodFact[], each: (row: PrintMethodFact) => string) =>
+  rows
+    .map((row, index) => `${index === 0 ? row.name : row.name.toLowerCase()} ${each(row)}`)
+    .join(", ");
 
 /**
  * The quick questions. The two about minimum quantity and print days state configured figures, so they are asked only
- * when the print terms are known (see `print-facts.ts`).
+ * when the print configuration is known and every method declares its figure (see `print-facts.ts`).
  */
-export function faqItems(terms: PrintTerms | null): { question: string; answer: string }[] {
-  const rows = printMethodRows(terms);
+export function faqItems(facts: PrintFacts | null): { question: string; answer: string }[] {
+  const rows = facts?.methods ?? [];
   const items: { question: string; answer: string }[] = [];
   if (hasEvery(rows, "minQuantity")) {
     items.push({
       question: "Đặt ít nhất bao nhiêu?",
-      answer: `Tuỳ cách in. In lụa thường từ ${whole.format(figure(rows, "SCREEN", "minQuantity"))} cái, flexo từ ${whole.format(figure(rows, "FLEXO", "minQuantity"))} cái, offset từ ${whole.format(figure(rows, "OFFSET", "minQuantity"))} cái, offset khô từ ${whole.format(figure(rows, "DRY_OFFSET", "minQuantity"))} cái. Hàng bán theo thùng nên số lượng được làm tròn theo thùng.`,
+      answer: `Tuỳ cách in: ${listed(rows, (row) => `thường từ ${whole.format(row.minQuantity ?? 0)} cái`)}. Hàng bán theo thùng nên số lượng được làm tròn theo thùng.`,
     });
   }
   if (hasEvery(rows, "leadTimeDays")) {
     items.push({
       question: "In mất bao lâu?",
-      answer: `Riêng khâu in: in lụa khoảng ${figure(rows, "SCREEN", "leadTimeDays")} ngày làm việc, flexo ${figure(rows, "FLEXO", "leadTimeDays")} ngày, offset ${figure(rows, "OFFSET", "leadTimeDays")} ngày, offset khô ${figure(rows, "DRY_OFFSET", "leadTimeDays")} ngày. Ngày giao của từng đợt được ghi trong hợp đồng.`,
+      answer: `Riêng khâu in: ${listed(rows, (row) => `khoảng ${row.leadTimeDays} ngày làm việc`)}. Ngày giao của từng đợt được ghi trong hợp đồng.`,
     });
   }
   items.push(
@@ -58,8 +53,8 @@ export function faqItems(terms: PrintTerms | null): { question: string; answer: 
 }
 
 /** Section 9: native `details`, the first one open; the browser's own open and close. */
-export function QuickFaq({ terms }: { terms: PrintTerms | null }) {
-  const items = faqItems(terms);
+export function QuickFaq({ facts }: { facts: PrintFacts | null }) {
+  const items = faqItems(facts);
   return (
     <LandingSection labelledBy="faq-title">
       <div className="grid grid-cols-12 gap-x-6">
