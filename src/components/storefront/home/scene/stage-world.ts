@@ -193,6 +193,16 @@ export function createStageWorld(
   const rearFace = new Plane(new Vector3(1, 0, 0), 0);
   const clipped: Material[] = [...cargo.materials];
   scene.add(root);
+  // Build every material's program now, while the stage is still fading in: a prop first shown mid-scroll would
+  // otherwise stall that frame while its shader compiles.
+  const hidden: Object3D[] = [];
+  scene.traverse((object) => {
+    if (object.visible) return;
+    hidden.push(object);
+    object.visible = true;
+  });
+  gl.compile(scene, camera);
+  for (const object of hidden) object.visible = false;
 
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   const depthOfField = new DepthOfFieldEffect(camera, {

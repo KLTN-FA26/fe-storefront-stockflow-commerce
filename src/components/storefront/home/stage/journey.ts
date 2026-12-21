@@ -123,7 +123,7 @@ export function labelTime(beat: Beat): number {
 }
 
 /** The six moments the stills A5-0 to A5-5 are captured at. */
-export const STILL_TIMES = [0, 0.8, 1.72, 2.68, 3.72, 4.6] as const;
+export const STILL_TIMES = [0, 0.8, 1.72, 2.68, 3.96, 4.6] as const;
 
 /** The least of the timeline API this file needs; `gsap.core.Timeline` fits it. */
 interface TimelineLike {

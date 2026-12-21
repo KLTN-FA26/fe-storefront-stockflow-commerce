@@ -40,6 +40,8 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 /** A switch for captures and diagnosis: `sessionStorage["landing:keep3d"] = "1"` leaves the frame-rate watch off. */
 const KEEP_KEY = "landing:keep3d";
+/** Another: `sessionStorage["landing:stage"] = "stills"` or `"stacked"` shows that fallback on a machine that needs neither. */
+const FORCE_KEY = "landing:stage";
 const BEAT_NAMES = [
   "Tệp thiết kế",
   "Báo giá và hợp đồng",
@@ -106,8 +108,18 @@ export function StoryStage({
   // What the browser allows, asked once before the first paint after hydration, and again when the preference changes.
   useIsomorphicLayoutEffect(() => {
     const query = window.matchMedia(REDUCED_MOTION);
-    const read = () =>
-      setConditions({ reducedMotion: query.matches, webgl: supportsWebgl(document) });
+    const read = () => {
+      let forced: string | null = null;
+      try {
+        forced = window.sessionStorage.getItem(FORCE_KEY);
+      } catch {
+        // Storage may be blocked; nothing is forced then.
+      }
+      setConditions({
+        reducedMotion: query.matches || forced === "stacked",
+        webgl: forced !== "stills" && supportsWebgl(document),
+      });
+    };
     read();
     try {
       setKeep(window.sessionStorage.getItem(KEEP_KEY) === "1");
