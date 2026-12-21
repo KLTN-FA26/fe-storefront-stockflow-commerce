@@ -40,6 +40,7 @@ export {
   uploadDesignAsset,
 } from "./api";
 export { DesignEntry } from "./components/design-entry";
+export { ReorderProjectQuote } from "./components/reorder-project-quote";
 export { DesignNowButton } from "./components/choose-project-dialog";
 export type {
   DesignableCatalogue,

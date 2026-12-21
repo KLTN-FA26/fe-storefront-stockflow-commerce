@@ -16,6 +16,7 @@ import { registerDocumentMockRoutes } from "./mock-documents";
 import { registerBankTransferMockRoutes } from "./mock-bank-transfers";
 import { downloadableMockLink } from "./mock-file-link";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
+import { MOCK_DESIGN_IDS, MOCK_PROJECT_IDS } from "./mock-fixtures/design-seed";
 import {
   createMockOrderBook,
   seedMockOrders,
@@ -93,6 +94,70 @@ export function registerOrderMockRoutes(
   registerMockRoute("GET", "/orders/me/:orderId", (config) =>
     respond(book.get(pathParams(config).orderId ?? "")),
   );
+  // "Đặt lại" (HOP-DONG-API-B §B6): an order the customer sees, read as the quote request of the cups project with the
+  // approved cup; one line is blocked for its design and one is plain goods. Another customer's order is a 404, as is a
+  // DRAFT (the order book hides those).
+  registerMockRoute("GET", "/orders/me/:orderId/reorder-draft", (config) => {
+    const orderId = pathParams(config).orderId ?? "";
+    const found = book.get(orderId);
+    if (found.status !== 200) return respond(found);
+    return respond({
+      status: 200,
+      data: {
+        success: true,
+        data: {
+          orderId,
+          deliveryAddressId: null,
+          desiredBatchCount: 2,
+          projects: [
+            {
+              projectId: MOCK_PROJECT_IDS.cups,
+              projectName: "Bộ ly quán Nhà Mình",
+              projectStatus: "ACTIVE",
+              lines: [
+                {
+                  sku: "CUP-PAPER-12OZ-WHT",
+                  designName: "Ly cà phê Nhà Mình 12oz",
+                  designId: MOCK_DESIGN_IDS.approved,
+                  designSnapshotId: MOCK_DESIGN_IDS.approvedSnapshot,
+                  cartons: 14,
+                  unitsPerCarton: 1000,
+                  requestable: true,
+                  blockedReason: null,
+                  purchasability: "PURCHASABLE",
+                },
+                {
+                  sku: "CUP-PAPER-8OZ-WHT",
+                  designName: "Ly cà phê Sáng 8oz",
+                  designId: MOCK_DESIGN_IDS.pending,
+                  designSnapshotId: null,
+                  cartons: 6,
+                  unitsPerCarton: 1000,
+                  requestable: false,
+                  blockedReason: "DESIGN_NOT_APPROVED",
+                  purchasability: "PURCHASABLE",
+                },
+              ],
+            },
+          ],
+          withoutProject: [
+            {
+              sku: "LID-90-PP",
+              designName: null,
+              designId: null,
+              designSnapshotId: null,
+              cartons: 4,
+              unitsPerCarton: 1000,
+              requestable: false,
+              blockedReason: "NO_DESIGN",
+              purchasability: "PURCHASABLE",
+            },
+          ],
+        },
+        timestamp: new Date().toISOString(),
+      },
+    });
+  });
   // BE CustomerShippingController: the mock books no vehicle, so an order of the customer has none
   // (the page then shows no tracking instead of a failed read on every shipped order).
   registerMockRoute("GET", "/fulfillment/orders/me/:orderId/vehicles", (config) => {

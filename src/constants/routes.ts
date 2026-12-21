@@ -108,6 +108,8 @@ export const STORE_ROUTES = {
       detail: (id: string) => `/account/orders/${id}`,
       /** Mở yêu cầu trả hàng cho đơn đã giao (kltn-docs 17 §4.10). */
       newReturn: (id: string) => `/account/orders/${id}/return`,
+      /** "Đặt lại": the order read as new quote requests, one per design project (HOP-DONG-API-B §B6). */
+      reorder: (id: string) => `/account/orders/${id}/reorder`,
     },
     returns: {
       list: "/account/returns",

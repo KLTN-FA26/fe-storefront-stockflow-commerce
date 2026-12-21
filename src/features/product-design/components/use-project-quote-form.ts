@@ -64,6 +64,17 @@ export type ProjectQuoteFormProps = {
    * ask's card there (`conversationId`, flow audit §4.3). Absent elsewhere.
    */
   conversationId?: string | undefined;
+  /**
+   * "Đặt lại" (HOP-DONG-API-B §B6): an add that starts from an old order - these designs chosen with their cartons,
+   * that address and that number of deliveries. Everything stays editable; a design that cannot join is left out.
+   */
+  prefill?: QuotePrefill | undefined;
+};
+
+export type QuotePrefill = {
+  lines: readonly { designId: string; cartons: number }[];
+  deliveryAddressId?: string | null | undefined;
+  desiredBatchCount?: number | null | undefined;
 };
 
 /** Why a row the BE refused (`details.designIds`) cannot be chosen again. */
@@ -86,6 +97,7 @@ export function useProjectQuoteForm({
   redirectToChat = true,
   onSent,
   conversationId,
+  prefill,
 }: ProjectQuoteFormProps) {
   const add = useAddProjectQuoteLines(project.id);
   const edit = useEditProjectQuoteRequest(project.id);
@@ -97,14 +109,23 @@ export function useProjectQuoteForm({
   const [base, setBase] = useState(current);
   const preparation = useQuotePreparation(
     project.id,
-    mode === "edit" ? base?.deliveryAddressId : undefined,
+    mode === "edit" ? base?.deliveryAddressId : (prefill?.deliveryAddressId ?? undefined),
     mode === "edit" ? (base ?? undefined) : undefined,
     { allowMerge: mode === "add" },
   );
   // The designs the BE refused (`details.designIds`), each with why: unchecked and locked.
   const [refusedRows, setRefusedRows] = useState<ReadonlyMap<string, string>>(new Map());
   // An add's rows are fixed once open: a re-read of the page must not shift them under the form.
-  const [addRows] = useState(() => addRowsOf(designs, current, project.status));
+  const [addRows] = useState(() => {
+    const listed = addRowsOf(designs, current, project.status);
+    if (!prefill) return listed;
+    return listed.map((row) => {
+      const line = prefill.lines.find((candidate) => candidate.designId === row.designId);
+      return line && !row.disabled
+        ? { ...row, chosen: true, cartons: String(line.cartons) }
+        : { ...row, chosen: false };
+    });
+  });
   const requests = useProjectQuoteRequests(project.id);
   const reserved = reservedQuoteDesignIds(requests.data);
   const rows =
@@ -147,7 +168,18 @@ export function useProjectQuoteForm({
       ),
     // An add's date starts blank and is sent only when picked: blank keeps the request's own (a
     // past one, or one just changed in another tab), which an add cannot check by a version.
-    defaultValues: formValuesOf(rows, mode === "edit" ? base : null),
+    defaultValues: formValuesOf(
+      rows,
+      mode === "edit"
+        ? base
+        : prefill?.desiredBatchCount
+          ? {
+              desiredDeliveryDate: null,
+              desiredDeliveryDates: null,
+              desiredBatchCount: prefill.desiredBatchCount,
+            }
+          : null,
+    ),
   });
   const { fields } = useFieldArray({ control: form.control, name: "lines" });
   const typed = useWatch({ control: form.control, name: "lines" });
