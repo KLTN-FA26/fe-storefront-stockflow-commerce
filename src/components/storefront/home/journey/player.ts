@@ -82,13 +82,15 @@ export function createPlayer({
       let hold: number | null = null;
       const leapt = !dissolving && !hiding && Math.abs(goal - at) > FAR;
       if (first || leapt || !seen()) {
+        const place = placeFor(goal);
+        // Moved on from the opening screen before the film was here: that screen is up and stays till there is more.
+        const waits = first && place === 1 && !loaded(place);
         cut = first || at !== goal;
         first = false;
-        at = goal;
+        at = waits ? 0 : goal;
         dissolving = false;
         // Opened, or come back to, at a place whose picture is not here yet: dark until it is, then it comes up.
-        const place = placeFor(goal);
-        hiding = place > 0 && !loaded(place);
+        hiding = place > 0 && !waits && !loaded(place);
         veil = hiding ? 1 : 0;
       } else {
         if (dissolving && filmAt(goal) !== now) hiding = true;

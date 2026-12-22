@@ -95,8 +95,11 @@ describe("the journey's film", () => {
 });
 
 /** A hand on the page: the scroll in notches, and what the player shows for it, sixty times a second. */
-function watch({ loaded = () => true }: { loaded?: (place: number) => boolean } = {}) {
-  const hand = { at: 0 };
+function watch({
+  loaded = () => true,
+  at = 0,
+}: { loaded?: (place: number) => boolean; at?: number } = {}) {
+  const hand = { at };
   const seen: Moment[] = [];
   const player = createPlayer({
     scrolled: () => hand.at,
@@ -196,6 +199,16 @@ describe("the film under the hand", () => {
     player.dissolve();
     run(1.3);
     expect(seen.at(-1)!.now).toBe(ARRIVES[3]);
+  });
+
+  it("keeps the opening screen up for a page moved on before the film was here, and never goes dark", () => {
+    let here = false;
+    const { seen, run } = watch({ loaded: () => here, at: 1 });
+    run(1);
+    expect(seen.every(({ now, veil }) => now === 0 && veil === 0)).toBe(true);
+    here = true;
+    run(1);
+    expect(seen.every(({ veil }) => veil === 0)).toBe(true);
   });
 
   it("stands, and keeps the page, at the last picture that is here", () => {
