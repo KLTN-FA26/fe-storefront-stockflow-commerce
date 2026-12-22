@@ -88,11 +88,21 @@ const LIT_AT = 1.18;
 const DOCK_LIGHT = "/landing/3d/dock-light.webp";
 
 /** Lets the page have its frames between two pieces of the work of setting the scene up. */
-const breathe = () => new Promise<void>((resolve) => window.setTimeout(resolve, 16));
+const pause = () => new Promise<void>((resolve) => window.setTimeout(resolve, 16));
 
 /** Mounts the scene in `slot`; rejects when WebGL or the model is not to be had, and then leaves the slot empty. */
 export async function mountTruckScene(options: TruckSceneOptions): Promise<TruckScene> {
   const { slot } = options;
+  // The truck is put together between moves. The waiting is shared out over all its steps, so a visitor who never
+  // stops still finds it at the dock.
+  let patience = 240;
+  const breathe = async () => {
+    await pause();
+    while (patience > 0 && !options.still()) {
+      patience -= 1;
+      await pause();
+    }
+  };
   const canvas = document.createElement("canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   const disposables: { dispose(): void }[] = [renderer];
@@ -880,8 +890,6 @@ void main(){
         await breathe();
         renderer.initTexture(texture);
       }
-    // The first frame costs the graphics card a long moment: it is drawn while the camera stands still.
-    for (let tries = 0; tries < 200 && !options.still(); tries += 1) await breathe();
     built = true;
     draw();
     slot.append(canvas);
