@@ -39,6 +39,11 @@ describe("storefront redirects (next.config.ts)", () => {
     expect(redirectOf("/search?q=hoodie")).toBeUndefined();
   });
 
+  it("keeps the old returns page address working after the rename", () => {
+    expect(redirectOf("/doi-tra-khieu-nai")).toBe("/tra-hang-khieu-nai");
+    expect(redirectOf("/tra-hang-khieu-nai")).toBeUndefined();
+  });
+
   it("sends the BE order link /orders/{uuid} to the customer's order page", () => {
     const id = "0e380000-0000-4000-8000-000000000201";
     expect(redirectOf(`/orders/${id}`)).toBe(`/account/orders/${id}`);

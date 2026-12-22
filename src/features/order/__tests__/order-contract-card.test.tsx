@@ -740,7 +740,7 @@ describe("OrderContractCard — trạng thái đợt giao và thanh toán theo �
 });
 
 describe("OrderReorder (WF-02 D4, SF-UX-35)", () => {
-  it("opens a conversation with Sale about a delivered order instead of POST /reorder", () => {
+  it("opens the reorder page of a delivered order", () => {
     render(
       <OrderReorder
         order={{
@@ -753,7 +753,7 @@ describe("OrderReorder (WF-02 D4, SF-UX-35)", () => {
     );
     expect(screen.getByRole("link", { name: /Đặt lại đơn SO-20260910-900001/ })).toHaveAttribute(
       "href",
-      `/chat/new?kind=ORDER&id=${orderId}`,
+      `/account/orders/${orderId}/reorder`,
     );
   });
 

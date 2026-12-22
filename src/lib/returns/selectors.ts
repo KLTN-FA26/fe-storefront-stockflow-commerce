@@ -76,7 +76,7 @@ export const RETURN_REASON_LABEL: Record<ReturnReason, string> = {
 export const RETURN_REFUSAL_REASON_LABEL: Record<ReturnRefusalReason, string | null> = {
   CUSTOMER_DAMAGE: "Hư hỏng do bảo quản/sử dụng",
   NOT_DEFECTIVE: "Không phát hiện lỗi",
-  OUT_OF_POLICY: "Ngoài chính sách đổi trả",
+  OUT_OF_POLICY: "Ngoài chính sách trả hàng",
   OTHER: "Lý do khác",
   UNKNOWN: null,
 };

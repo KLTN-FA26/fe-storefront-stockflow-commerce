@@ -56,12 +56,48 @@
   --account-page-padding: 2.5rem;
   --header-h: 116px;
   --sticky-top: calc(var(--header-h) + 16px);
+  /*
+   * The column of the header, the footer and every public page: 85rem, wider only as the window gets taller, so on a
+   * wide and low window what belongs together stays together. A length, never a share: pages measure with it.
+   */
+  --page-w: min(100vw, max(85rem, calc((100svh - var(--header-h)) * 1.9)));
+  --page-x: 2.5rem;
+  /* The footer from 1280px up, where its columns stand side by side: at least this tall, whatever has loaded of it. */
+  --footer-h: 446px;
+  /*
+   * The inks and stocks the public pages show. Printed matter does not change with the page's theme, so neither do
+   * these: four inks that print well solid on paper and kraft, and the grounds they are printed on.
+   */
+  --print-brick: #a93a22;
+  --print-indigo: #213f78;
+  --print-moss: #355540;
+  --print-coffee: #523227;
+  /* Moss as a wall behind products, and the shelf before it. */
+  --ground-moss: #274034;
+  --ground-moss-low: #1d3127;
+  /* The set of the products page with the lamp off. */
+  --lamp-off: #07100c;
+  /* The deep red of the sample print, and the ochre of a sunlit road. */
+  --ground-wine: #5c1424;
+  --ground-ochre: #dca545;
+  /* Light enough to be lost on kraft. */
+  --print-pale: #f0d9a0;
+  /* Brick for words and thin lines on the page itself: lifted in the dark theme (6:1). */
+  --ink-mark: var(--print-brick);
+  /* Words on the light stocks: 7:1 on kraft. */
+  --stock-ink: #20140f;
+  --stock-white: #fbfaf7;
+  --stock-paper: #f4efe5;
+  --stock-kraft: #b98958;
+  --stock-clear: #a9b4b8;
   /* radius */
   --r-sm: 4px;
   --r-md: 8px;
   --r-lg: 12px;
   --r-xl: 16px;
   --r-full: 9999px;
+  /* a sheet of paper lying on a coloured ground */
+  --sh-leaf: 0 1rem 1.75rem rgba(32, 12, 6, 0.28);
   /* shadows */
   --sh-sm: 0 1px 2px rgba(26, 27, 24, 0.06), 0 1px 3px rgba(26, 27, 24, 0.08);
   --sh-md: 0 4px 12px rgba(26, 27, 24, 0.08);
@@ -83,6 +119,7 @@
 /* Dark */
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --ink-mark: #e08a70;
   --bg-base: #0e0f11;
   --bg-surface: #17181b;
   --bg-subtle: #1f2124;
@@ -106,12 +143,125 @@
   --special-ink: #b9a3ec;
 }
 
+/*
+ * A public page has a ground of its own, one of the inks: its opening stands on the ink itself, and what is read rests
+ * on warm paper (light) or on a calm dark of the same hue. Set on a wrapper, the tokens inside follow, links included.
+ * Text >= 7:1, notes and links >= 4.9:1 on every surface below.
+ */
+[data-ground] {
+  --bg-surface: #fbf8f1;
+  --bg-subtle: #f4eee1;
+  --bg-muted: #ebe2d1;
+  --border-default: #dfd5c3;
+  --border-strong: #c2b299;
+  --ink-primary: #20140f;
+  --ink-secondary: #574840;
+  --ink-tertiary: #6a5a4f;
+  --brand: var(--ink-primary);
+}
+[data-ground="moss"] {
+  --accent: var(--print-moss);
+}
+[data-ground="indigo"] {
+  --accent: var(--print-indigo);
+}
+[data-ground="brick"] {
+  --accent: var(--print-brick);
+}
+[data-ground="coffee"] {
+  --accent: #7a4a2f;
+}
+[data-ground="wine"] {
+  --accent: #7d1d32;
+}
+[data-ground="ochre"] {
+  --accent: #7c5110;
+}
+[data-ground="slate"] {
+  --accent: #2c5567;
+}
+:root[data-theme="dark"] [data-ground] {
+  --ink-primary: #f6f1e7;
+  --ink-secondary: #c2bbad;
+  --ink-tertiary: #a69f92;
+}
+:root[data-theme="dark"] [data-ground="moss"] {
+  --bg-surface: #121a15;
+  --bg-subtle: #19241d;
+  --bg-muted: #223028;
+  --border-default: #2c3b32;
+  --border-strong: #415448;
+  --accent: #a9d0b4;
+}
+:root[data-theme="dark"] [data-ground="indigo"] {
+  --bg-surface: #10151f;
+  --bg-subtle: #171f2d;
+  --bg-muted: #202a3b;
+  --border-default: #29344a;
+  --border-strong: #3d4b66;
+  --accent: #a9c4f0;
+}
+:root[data-theme="dark"] [data-ground="brick"] {
+  --bg-surface: #1c1310;
+  --bg-subtle: #271a16;
+  --bg-muted: #33231d;
+  --border-default: #402c25;
+  --border-strong: #5a4036;
+  --accent: #f0a78f;
+}
+:root[data-theme="dark"] [data-ground="coffee"] {
+  --bg-surface: #18120e;
+  --bg-subtle: #221a15;
+  --bg-muted: #2e241d;
+  --border-default: #3b2f27;
+  --border-strong: #56463b;
+  --accent: #e6b78c;
+}
+:root[data-theme="dark"] [data-ground="wine"] {
+  --bg-surface: #1a1012;
+  --bg-subtle: #25171a;
+  --bg-muted: #322024;
+  --border-default: #422a2f;
+  --border-strong: #5e3d44;
+  --accent: #f0a6af;
+}
+:root[data-theme="dark"] [data-ground="ochre"] {
+  --bg-surface: #17130b;
+  --bg-subtle: #211b10;
+  --bg-muted: #2d2516;
+  --border-default: #3b3121;
+  --border-strong: #554731;
+  --accent: #ecc374;
+}
+:root[data-theme="dark"] [data-ground="slate"] {
+  --bg-surface: #11171a;
+  --bg-subtle: #182024;
+  --bg-muted: #222c31;
+  --border-default: #2c383e;
+  --border-strong: #43535a;
+  --accent: #a9cedb;
+}
+
 /* ============================================================================
    TAILWIND v4 @theme
    ==========================================================================*/
 @theme inline {
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
+  /*
+   * The public pages' type: Noto Serif Display, narrow and upright, for a page's title and its sections (`heading-serif`);
+   * Inter for everything read or compared, figures included. Titles 64/74, sections 32/42, body 17/28, notes 14/22.
+   */
+  --text-page-title: 4rem;
+  --text-page-title--line-height: 4.625rem;
+  --text-section: 2rem;
+  --text-section--line-height: 2.625rem;
+  --text-lead: 1.25rem;
+  --text-lead--line-height: 2rem;
+  --text-read: 1.0625rem;
+  --text-read--line-height: 1.75rem;
+  --text-note: 0.875rem;
+  --text-note--line-height: 1.375rem;
   --font-mono: var(--font-mono);
   --radius-sm: var(--r-sm);
   --radius-md: var(--r-md);
@@ -129,6 +279,21 @@
   --color-ink-tertiary: var(--ink-tertiary);
   --color-ink-inverse: var(--ink-inverse);
   --color-ink-on-light: var(--ink-on-light);
+  --color-print-brick: var(--print-brick);
+  --color-print-indigo: var(--print-indigo);
+  --color-print-moss: var(--print-moss);
+  --color-print-coffee: var(--print-coffee);
+  --color-print-pale: var(--print-pale);
+  --color-ground-moss: var(--ground-moss);
+  --color-ground-moss-low: var(--ground-moss-low);
+  --color-ground-wine: var(--ground-wine);
+  --color-ground-ochre: var(--ground-ochre);
+  --color-ink-mark: var(--ink-mark);
+  --color-stock-ink: var(--stock-ink);
+  --color-stock-white: var(--stock-white);
+  --color-stock-clear: var(--stock-clear);
+  --color-stock-paper: var(--stock-paper);
+  --color-stock-kraft: var(--stock-kraft);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-accent: var(--accent);
@@ -187,6 +352,37 @@
   --chart-3: var(--warning);
   --chart-4: var(--special);
   --chart-5: var(--danger);
+}
+
+/* A heading of the public pages. The line height leaves room for a stacked mark above and a dot below (Ễ, Ậ, ọ). */
+@utility heading-serif {
+  font-family: var(--font-public-serif), var(--font-display), serif;
+  font-stretch: 75%;
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+/* At 24px the display cut's hairlines fade on a screen, so the small headings are heavier and a little wider. */
+@utility heading-serif-small {
+  font-family: var(--font-public-serif), var(--font-display), serif;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-stretch: 87.5%;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+/* A window with room to spare, a full screen of 1920 by 1080: the one thing of an opening is set larger in it. */
+@custom-variant big (@media (min-width: 112rem) and (min-height: 58rem));
+
+/* A section that fills the window under the sticky header, to scroll by one at a time. */
+@utility page-screen {
+  min-height: max(30rem, calc(100dvh - var(--header-h)));
+}
+
+/* The last links of such a page: with the footer under them they fill the window once more. */
+@utility page-closing {
+  min-height: max(7rem, calc(100dvh - var(--header-h) - var(--footer-h)));
 }
 
 @layer base {

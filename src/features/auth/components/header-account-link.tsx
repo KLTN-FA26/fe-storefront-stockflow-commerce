@@ -1,32 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, LogIn, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 
 import { APP_ROUTES, OPEN_ACCOUNT_LABEL, STORE_ROUTES } from "@/constants";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
+import { cn } from "@/lib/cn";
 import { initialsOf } from "@/lib/text/initials";
+
+/** The place a link takes, while nobody knows yet whether it is the visitor's. */
+function Unknown({ className, children }: { className: string; children: string }) {
+  return (
+    <span aria-hidden="true" className={cn(className, "invisible")}>
+      {children}
+    </span>
+  );
+}
 
 /**
  * The header's account entry. Signed out: "Đăng nhập". Signed in: the person's avatar (initials) and name, so a
  * signed-in customer never reads the header as asking them to sign in (owner, 05/12: a bare "Tài khoản" with a user
- * icon looked like the login link).
+ * icon looked like the login link). Until the browser has read the session it is not said either way: the visitor's
+ * links keep their places, unseen.
  */
 export function HeaderAccountLink({ className }: { className: string }) {
   const signedIn = useSignedIn();
   const hydrated = useHydrated();
   const fullName = useAuthStore((state) => state.user?.fullName ?? "");
   const name = hydrated ? fullName.trim() : "";
-  if (signedIn === false) {
-    // The name is on the link itself (WCAG 2.4.4, 4.1.2): below `lg` only the icon shows.
+  if (signedIn === undefined) return <Unknown className={className}>Đăng nhập</Unknown>;
+  if (!signedIn) {
+    // Words alone: the quote button beside it is the one thing in the header a visitor should see first.
     return (
-      <Link href={APP_ROUTES.login} aria-label="Đăng nhập" className={className}>
-        <LogIn className="size-5" aria-hidden="true" />
-        <span aria-hidden="true" className="hidden lg:inline">
-          Đăng nhập
-        </span>
+      <Link href={APP_ROUTES.login} className={className}>
+        Đăng nhập
       </Link>
     );
   }
@@ -53,13 +62,11 @@ export function HeaderAccountLink({ className }: { className: string }) {
 /** The request for a business account, next to the sign-in link: only a visitor has a use for it. */
 export function HeaderOpenAccountLink({ className }: { className: string }) {
   const signedIn = useSignedIn();
-  if (signedIn !== false) return null;
+  if (signedIn === undefined) return <Unknown className={className}>{OPEN_ACCOUNT_LABEL}</Unknown>;
+  if (signedIn) return null;
   return (
-    <Link href={APP_ROUTES.openAccount} aria-label={OPEN_ACCOUNT_LABEL} className={className}>
-      <Building2 className="size-5" aria-hidden="true" />
-      <span aria-hidden="true" className="hidden lg:inline">
-        {OPEN_ACCOUNT_LABEL}
-      </span>
+    <Link href={APP_ROUTES.openAccount} className={className}>
+      {OPEN_ACCOUNT_LABEL}
     </Link>
   );
 }

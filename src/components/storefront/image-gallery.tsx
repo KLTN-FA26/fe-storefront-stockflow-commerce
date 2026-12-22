@@ -27,7 +27,11 @@ interface ImageGalleryProps {
   loading?: boolean;
 }
 
-export function ImageGallery({ images: given, productName = "", loading = false }: ImageGalleryProps) {
+export function ImageGallery({
+  images: given,
+  productName = "",
+  loading = false,
+}: ImageGalleryProps) {
   const [active, setActive] = useState(0);
   // A placeholder service's grey box with the SKU on it is no image to a customer (sf-01).
   const images = given.filter((image) => !isPlaceholderImage(image.src));

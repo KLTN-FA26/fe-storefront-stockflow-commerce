@@ -1,20 +1,44 @@
-import { FeaturedProducts } from "@/features/catalog";
+import { Closing } from "@/components/storefront/home/closing";
+import { cupWrapArea, loadPrintFacts } from "@/components/storefront/home/data/print-facts";
+import { FooterSign } from "@/components/storefront/home/footer-sign";
+import { ImageJourney } from "@/components/storefront/home/journey/image-journey";
+import { OpeningScript } from "@/components/storefront/home/journey/opening-script";
+import { LandingGlide } from "@/components/storefront/home/landing-glide";
+import { MethodTable } from "@/components/storefront/home/method-table";
+import { PriceReference } from "@/components/storefront/home/price-reference";
+import { ProductShowcase } from "@/components/storefront/home/product-showcase";
+import { QuickFaq } from "@/components/storefront/home/quick-faq";
+import { ShopNameProvider } from "@/components/storefront/home/shop-name";
+import { TermsLedger } from "@/components/storefront/home/terms-ledger";
 
-import { CupDemo } from "@/components/storefront/home/cup-demo";
-import { HomeHero } from "@/components/storefront/home/home-hero";
-import { OrderFlow } from "@/components/storefront/home/order-flow";
-import { PageShell } from "@/components/storefront/layout";
+import type { Metadata } from "next";
 
-/** The hero spans the screen above the page column; products come first, then how ordering works, then a 2D/3D demo to try. */
-export default function HomePage() {
+export const metadata: Metadata = {
+  title: "In ly giấy, ly nhựa và túi kraft theo thiết kế",
+  description:
+    "In ly giấy, ly nhựa PET, PP và túi kraft theo thiết kế của doanh nghiệp. Bán theo thùng, ký hợp đồng, trả tiền theo đợt, giao nguyên xe.",
+};
+
+/**
+ * The home page tells one story: a cup carrying the visitor's shop name goes from the design file to the truck and
+ * ends among the things that can be printed; everything after annotates that journey - how it is printed, the terms,
+ * market prices, questions, and the one action. Static: no request needs a session.
+ */
+export default async function HomePage() {
+  const printFacts = await loadPrintFacts();
   return (
-    <>
-      <HomeHero />
-      <PageShell>
-        <FeaturedProducts />
-        <OrderFlow />
-        <CupDemo />
-      </PageShell>
-    </>
+    <ShopNameProvider>
+      <ImageJourney flatArea={cupWrapArea(printFacts)}>
+        <ProductShowcase facts={printFacts} />
+      </ImageJourney>
+      <OpeningScript />
+      <PriceReference />
+      <MethodTable facts={printFacts} />
+      <TermsLedger />
+      <QuickFaq />
+      <Closing />
+      <FooterSign />
+      <LandingGlide />
+    </ShopNameProvider>
   );
 }

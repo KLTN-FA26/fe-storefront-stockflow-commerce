@@ -1,0 +1,122 @@
+/* The signed page lies on the cranberry ground and runs off its foot; the figures stand beside it. */
+.scene {
+  --stage: calc(100svh - var(--header-h, 0px));
+  --text: clamp(1.0625rem, calc(var(--stage) * 0.0215), 1.3125rem);
+  --col: min(var(--view-w, 100vw), max(85rem, calc(var(--stage) * 1.9)));
+  --sheet: min(calc(var(--stage) * 0.76), calc((var(--col) - 5rem) * 3 / 8));
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 15fr);
+  column-gap: 3rem;
+}
+
+.sheet {
+  position: absolute;
+  left: 1rem;
+  /* However tall the window, it never ends above its foot. */
+  top: max(calc(var(--stage) * 0.1), calc(var(--stage) * 1.08 - var(--sheet) * 1754 / 1240));
+  width: var(--sheet);
+  aspect-ratio: 1240 / 1754;
+  rotate: -3deg;
+  transform-origin: 50% 40%;
+  background: var(--stock-white);
+  /* The lamp is on the figures. */
+  filter: brightness(0.86) sepia(0.22);
+  box-shadow: 0 1.5rem 3rem rgb(20 2 6 / 45%);
+}
+
+.words {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  height: var(--stage);
+  padding-block: clamp(1.5rem, calc(var(--stage) * 0.05), 3.5rem);
+}
+
+.figures {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: space-evenly;
+  column-gap: 2.5rem;
+}
+
+.figures dt {
+  font-stretch: 68%;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums;
+}
+
+.figures dt span {
+  margin-left: 0.22em;
+  font-size: 0.5em;
+}
+
+.figures dd {
+  font-size: var(--text);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.figures a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  white-space: nowrap;
+}
+
+.figures a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* The one that leads. */
+.figures div:first-child {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  gap: 2rem;
+}
+
+.figures div:first-child dt {
+  font-size: clamp(11rem, calc(var(--stage) * 0.36), 22rem);
+  line-height: 0.84;
+}
+
+.figures div:first-child dt span {
+  margin-left: 0.12em;
+  font-size: 0.42em;
+}
+
+.figures div:first-child dd {
+  max-width: 11em;
+  padding-bottom: 0.35rem;
+  font-size: calc(var(--text) * 1.18);
+  line-height: 1.4;
+}
+
+/* The two after it. */
+.figures div:nth-child(2) dt,
+.figures div:nth-child(3) dt {
+  margin-bottom: 0.375rem;
+  font-size: clamp(3.25rem, calc(var(--stage) * 0.1), 6.5rem);
+}
+
+/* And the last two, in a line with their words. */
+.figures div:nth-child(n + 4) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 1rem;
+}
+
+.figures div:nth-child(n + 4) dt {
+  font-size: clamp(2.25rem, calc(var(--stage) * 0.06), 3.75rem);
+}
+
+.default {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  opacity: 0.88;
+}

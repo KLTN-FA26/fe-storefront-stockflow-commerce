@@ -1,0 +1,263 @@
+/*
+  The movement of the public pages, in one place. A thing stands where it stands from the first frame; what moves is
+  light, ink that is being printed, and what the thing itself can do: a leaf on its binding, a slip along its holes, a
+  truck on its wheels. One such movement a page, once, as the page opens. Nothing flies in, fades up or grows, and the
+  words are read at once.
+
+  A visitor who asked for less motion, and paper, get the finished state, because the finished state is the one the
+  elements have without any of this.
+*/
+
+:root {
+  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-pull: cubic-bezier(0.45, 0.05, 0.45, 1);
+  --m-quick: 220ms;
+}
+
+/* --------------------------------------------------------------- pointer */
+
+/* A button: ink runs in from the left, and the piece gives a little under the finger. */
+.m-press {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  transition:
+    background-color var(--m-quick) var(--m-ease),
+    scale var(--m-quick) var(--m-ease);
+}
+.m-press::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: currentColor;
+  opacity: 0.12;
+  scale: 0 1;
+  transform-origin: left;
+  transition: scale 320ms var(--m-ease);
+}
+.m-press:active {
+  scale: 0.975;
+}
+
+/* A link: the line under it drops and thickens. */
+.m-link {
+  transition:
+    text-decoration-thickness var(--m-quick) var(--m-ease),
+    text-underline-offset var(--m-quick) var(--m-ease);
+}
+.m-link:active {
+  opacity: 0.75;
+}
+
+/* A name under a thing: its line is drawn when the thing is pointed at. */
+.m-underline {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  padding-bottom: 0.125rem;
+  transition: background-size 320ms var(--m-ease);
+}
+:is(a, button):is(:hover, :focus-visible) .m-underline {
+  background-size: 100% 1px;
+}
+
+/* Large words that lead somewhere: another ink runs through them from the left. */
+.m-reink {
+  background: linear-gradient(var(--m-ink), var(--m-ink)) 0 0 / 0 100% no-repeat currentColor;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transition: background-size 520ms var(--m-ease);
+}
+.m-reink:is(:hover, :focus-visible) {
+  background-size: 100% 100%;
+}
+
+@media (hover: hover) {
+  .m-press:hover::before {
+    scale: 1 1;
+  }
+  .m-link:hover {
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ------------------------------------------------------------- openings */
+
+  /* A studio lamp is turned up beside a set that stands there already: the dark draws off along it, and the camera
+     comes to rest. The dark is twice as long as the set and clears toward its left end along
+     the curve of a real penumbra. It is drawn, not fetched, so it is whole from the first frame. */
+  .m-lamp-dark::before {
+    content: "";
+    position: absolute;
+    inset: -2% auto -2% 0;
+    width: 200%;
+    opacity: 0;
+    background: linear-gradient(
+      to right,
+      transparent 0,
+      color-mix(in srgb, var(--lamp-off) 0.2%, transparent) 2.81%,
+      color-mix(in srgb, var(--lamp-off) 1.6%, transparent) 5.62%,
+      color-mix(in srgb, var(--lamp-off) 4.9%, transparent) 8.44%,
+      color-mix(in srgb, var(--lamp-off) 10.4%, transparent) 11.25%,
+      color-mix(in srgb, var(--lamp-off) 18%, transparent) 14.06%,
+      color-mix(in srgb, var(--lamp-off) 27.6%, transparent) 16.88%,
+      color-mix(in srgb, var(--lamp-off) 38.5%, transparent) 19.69%,
+      color-mix(in srgb, var(--lamp-off) 50%, transparent) 22.5%,
+      color-mix(in srgb, var(--lamp-off) 61.7%, transparent) 25.31%,
+      color-mix(in srgb, var(--lamp-off) 72.5%, transparent) 28.12%,
+      color-mix(in srgb, var(--lamp-off) 82%, transparent) 30.94%,
+      color-mix(in srgb, var(--lamp-off) 89.7%, transparent) 33.75%,
+      color-mix(in srgb, var(--lamp-off) 95.1%, transparent) 36.56%,
+      color-mix(in srgb, var(--lamp-off) 98.4%, transparent) 39.38%,
+      var(--lamp-off) 45%
+    );
+    animation: m-lamp-dark 1500ms cubic-bezier(0.35, 0, 0.35, 1) backwards;
+  }
+  .m-lamp-dark[data-lamp="none"]::before {
+    animation: none;
+  }
+  .m-lamp-dark[data-lamp="off"]::before {
+    animation-play-state: paused;
+  }
+  @keyframes m-lamp-dark {
+    from {
+      transform: translateX(-45%);
+      opacity: var(--m-dark, 0.7);
+    }
+    to {
+      transform: translateX(50%);
+      opacity: var(--m-dark, 0.7);
+    }
+  }
+  .m-lamp-glow {
+    animation: m-lamp-glow 1500ms ease-out backwards;
+  }
+  @keyframes m-lamp-glow {
+    from {
+      opacity: 0;
+    }
+  }
+  .m-camera {
+    animation: m-camera 2200ms cubic-bezier(0.2, 0, 0.1, 1) backwards;
+  }
+  @keyframes m-camera {
+    from {
+      scale: 1.025;
+    }
+  }
+
+  /* Ink laid on in one pass, downwards or to the right, at the even speed of a press unless told otherwise. */
+  .m-ink-down {
+    animation: m-ink-down var(--m-pass, 900ms) var(--m-pull) var(--m-wait, 0ms) backwards;
+  }
+  @keyframes m-ink-down {
+    from {
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  .m-ink-across {
+    animation: m-ink-across var(--m-pass, 600ms) var(--m-pace, linear) var(--m-wait, 0ms) backwards;
+  }
+  @keyframes m-ink-across {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  /* The squeegee: it goes with the edge of the ink and is lifted off at the foot. */
+  .m-tool {
+    animation:
+      m-tool-way var(--m-pass, 900ms) var(--m-pull) var(--m-wait, 0ms) backwards,
+      m-tool-seen calc(var(--m-pass, 900ms) + 240ms) linear var(--m-wait, 0ms) backwards;
+  }
+  @keyframes m-tool-way {
+    from {
+      translate: 0 0;
+    }
+  }
+  @keyframes m-tool-seen {
+    0%,
+    78% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /* A line drawn by a pen along its path (`pathLength={1}` and a dash of 1), from the share of it not drawn yet. */
+  .m-draw {
+    animation: m-draw var(--m-pass, 1800ms) cubic-bezier(0.45, 0, 0.35, 1) var(--m-wait, 200ms)
+      backwards;
+  }
+  @keyframes m-draw {
+    from {
+      stroke-dashoffset: var(--m-undrawn, 1);
+    }
+  }
+  /* A rule drawn with a ruler. */
+  .m-ruled {
+    transform-origin: left;
+    animation: m-ruled 1100ms cubic-bezier(0.45, 0, 0.25, 1) var(--m-wait, 0ms) backwards;
+  }
+  @keyframes m-ruled {
+    from {
+      scale: 0 1;
+    }
+  }
+
+  /* A leaf that was held up a little on its binding and is let go: it swings down and lies flat. */
+  .m-leaf {
+    animation: m-leaf 1000ms cubic-bezier(0.35, 0, 0.25, 1) var(--m-wait, 0ms) backwards;
+  }
+  @keyframes m-leaf {
+    from {
+      transform: rotateX(var(--m-lift, 24deg));
+    }
+  }
+
+  /* A slip torn along its holes, from the top down, and lying apart. */
+  .m-torn {
+    animation: m-torn 1100ms cubic-bezier(0.6, 0, 0.2, 1) 450ms backwards;
+  }
+  @keyframes m-torn {
+    from {
+      translate: -1rem 0;
+      rotate: 0deg;
+    }
+  }
+
+  /* A letter drawn the last bit out of its envelope. */
+  .m-drawn-out {
+    animation: m-drawn-out 1300ms cubic-bezier(0.4, 0, 0.2, 1) 200ms backwards;
+  }
+  @keyframes m-drawn-out {
+    from {
+      translate: 0 2.75rem;
+    }
+  }
+
+  /* A truck coming to a stand: it brakes evenly, and its wheels turn as far as it rolls. */
+  .m-brake {
+    animation: m-brake 2100ms cubic-bezier(0.4, 0.8, 0.65, 1) backwards;
+  }
+  @keyframes m-brake {
+    from {
+      translate: var(--m-way) 0;
+    }
+  }
+  .m-wheel {
+    animation: m-wheel 2100ms cubic-bezier(0.4, 0.8, 0.65, 1) backwards;
+  }
+  @keyframes m-wheel {
+    from {
+      rotate: var(--m-roll);
+    }
+  }
+}

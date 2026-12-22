@@ -88,7 +88,15 @@ export function LoginScreen() {
           ) : null}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="login-password">Mật khẩu</Label>
+          <div className="flex items-baseline justify-between gap-3">
+            <Label htmlFor="login-password">Mật khẩu</Label>
+            <Link
+              href={APP_ROUTES.forgotPassword}
+              className="text-accent focus-visible:ring-accent rounded-sm text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            >
+              Quên mật khẩu?
+            </Link>
+          </div>
           <PasswordInput
             id="login-password"
             placeholder="Nhập mật khẩu"
@@ -148,8 +156,8 @@ export function LoginScreen() {
         <p className="flex gap-2">
           <ShieldCheck aria-hidden className="text-positive mt-0.5 size-4 shrink-0" />
           <span>
-            Chưa có tài khoản hoặc quên mật khẩu? Tài khoản khách hàng do Sale cấp, vui lòng liên hệ
-            Sale của StockFlow để được hỗ trợ.
+            Tài khoản khách hàng do Sale cấp. Tài khoản bị khoá hoặc đổi người dùng: liên hệ Sale
+            của StockFlow.
           </span>
         </p>
       </div>

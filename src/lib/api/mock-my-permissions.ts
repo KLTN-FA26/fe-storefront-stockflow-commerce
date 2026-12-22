@@ -45,6 +45,10 @@ export const MOCK_CUSTOMER_PERMISSIONS = [
   // Hoá đơn đã phát hành của khách (V20261120000600) và hoàn tiền của đơn mình (baseline)
   "einvoices:READ",
   "payment-refunds:READ",
+  // BE baseline: the CUSTOMER role reads and answers its print sample rounds (CustomerProductionSampleController).
+  "production-samples:VIEW_PAGE",
+  "production-samples:READ",
+  "production-samples:APPROVE",
 ].sort();
 
 /** A sales-staff account: the back-office order and customer screens, no storefront catalog. */

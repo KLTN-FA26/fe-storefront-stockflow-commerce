@@ -1,0 +1,126 @@
+/*
+ * The closing section: the visitor's cup standing on the floor of an indigo room, as tall as the products of the price
+ * section, and their name beside it as large as the cup. Every size follows the window's height, so it is one window.
+ */
+.story {
+  --stage: calc(100svh - var(--header-h));
+  --floor: clamp(6rem, calc(var(--stage) * 0.17), 11rem);
+  --col: min(var(--view-w, 100vw), var(--page-w));
+  /* How tall the cup stands, and its picture: the cup is 0.827 of it, its foot 0.925 of the way down. */
+  --picture: calc(var(--stage) * 0.74 / 0.827);
+  position: relative;
+  min-height: var(--stage);
+  scroll-margin-top: var(--header-h);
+  overflow: clip;
+  background:
+    linear-gradient(#1a3263, #1a3263) bottom / 100% var(--floor) no-repeat,
+    var(--print-indigo);
+  color: var(--stock-paper);
+}
+
+.cup {
+  position: absolute;
+  left: calc(4% - var(--picture) * 0.8 * 0.1);
+  top: calc(var(--stage) - var(--floor) * 0.42 - var(--picture) * 0.925);
+  height: var(--picture);
+  aspect-ratio: 4 / 5;
+  isolation: isolate;
+}
+
+/* Its shadow, on the floor, away from the light at the left. */
+.cup::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 87% -4% 3.5% 17%;
+  background: radial-gradient(50% 50% at 46% 50%, rgb(4 10 28 / 75%) 45%, transparent);
+}
+
+.cup canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.words {
+  --width: calc(var(--col) * 0.555);
+  position: absolute;
+  top: 0;
+  right: var(--page-x);
+  /* On the wall, never over its foot. */
+  height: calc(var(--stage) - var(--floor));
+  width: var(--width);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* The lead upright, the visitor's name in italic on one line, as large as its length lets it be. */
+.close {
+  font-size: clamp(2rem, calc(var(--stage) * 0.066), 4rem);
+  font-stretch: 75%;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.close em {
+  display: block;
+  margin-left: -0.04em;
+  font-size: min(calc(var(--stage) * 0.3), calc(var(--width) / var(--ems)));
+  font-stretch: 62.5%;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+  white-space: nowrap;
+}
+
+.soft {
+  color: color-mix(in srgb, var(--stock-paper) 86%, var(--print-indigo));
+}
+
+.primary {
+  background: var(--stock-paper);
+  color: var(--print-indigo);
+}
+
+.primary:hover {
+  background: var(--stock-white);
+}
+
+.secondary {
+  border: 1px solid color-mix(in srgb, var(--stock-paper) 55%, var(--print-indigo));
+}
+
+.secondary:hover {
+  background: color-mix(in srgb, var(--stock-paper) 10%, var(--print-indigo));
+}
+
+/*
+ * What stands over the footer: with it exactly one window more. The name of the house, and the hills of its print
+ * coming up beside it.
+ */
+.sign {
+  --band: max(7rem, calc(100svh - var(--header-h) - var(--footer-h)));
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--band);
+  overflow: clip;
+  background: var(--ground-ochre);
+  color: var(--stock-ink);
+}
+
+.sign p {
+  font-size: min(calc(var(--band) * 0.78), calc(var(--page-w) * 0.128));
+  font-stretch: 62.5%;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.sign svg {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 54%;
+  height: 100%;
+}

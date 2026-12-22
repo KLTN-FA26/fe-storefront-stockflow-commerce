@@ -174,7 +174,7 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
   });
 
   // SF-02: the BE folds CLOSED-after-completion into DELIVERED too; read alone it would say again
-  // "Đơn hoàn tất khi hết hạn đổi trả".
+  // "Đơn hoàn tất khi hết hạn trả hàng".
   it("shows an order closed after completion as closed, not as waiting to complete", () => {
     expect(displayGroup({ status: "CLOSED", statusGroup: "DELIVERED" })).toBe("CLOSED");
     expect(ORDER_DISPLAY_META.CLOSED).toMatchObject({ label: "Đã đóng", tone: "muted" });

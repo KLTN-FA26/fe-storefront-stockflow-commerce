@@ -187,9 +187,12 @@ describe("LoginScreen", () => {
     expect(within(alert).queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("does not invent account recovery: no reset link, only Sale", () => {
+  it("offers the forgotten-password page next to the password field", () => {
     renderWithProviders(<LoginScreen />);
-    expect(screen.queryByRole("link", { name: /quên mật khẩu/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/do Sale cấp/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Quên mật khẩu?" })).toHaveAttribute(
+      "href",
+      "/portal/forgot-password",
+    );
+    expect(screen.queryByText(/quên mật khẩu\? Tài khoản/i)).not.toBeInTheDocument();
   });
 });

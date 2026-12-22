@@ -1,0 +1,236 @@
+/* The products at the journey's end. They fill the stage; the words keep to the page's column (journey.module.css). */
+.shelf {
+  position: absolute;
+  inset: 0;
+}
+
+.goods {
+  position: absolute;
+  inset: 0;
+}
+
+.item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  cursor: pointer;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.body {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.item[aria-pressed="true"] {
+  cursor: default;
+}
+
+.item canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2rem;
+}
+
+.words {
+  position: absolute;
+  left: var(--pad);
+  top: clamp(1.75rem, 7svh, 5rem);
+  bottom: clamp(1.75rem, 7svh, 5rem);
+  z-index: 200;
+  width: calc(var(--col) * 0.27);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.words :is(button, a) {
+  pointer-events: auto;
+}
+
+.kinds {
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+/* The sheet laid flat, between the name and the controls and past the column, as far as the front product. */
+.flat {
+  position: absolute;
+  inset: 0;
+}
+
+.flat canvas {
+  position: absolute;
+  max-width: none;
+  pointer-events: auto;
+}
+
+.flat span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  display: flex;
+  justify-content: center;
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.flat span[data-seam="true"] {
+  justify-content: flex-start;
+}
+
+/* From the seam's foot down and across to its name. */
+.flat span[data-seam="true"] b::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 5px);
+  bottom: 50%;
+  width: var(--along);
+  height: var(--down);
+  border: solid var(--ink-soft);
+  border-width: 0 0 1px 1px;
+}
+
+.flat b {
+  position: relative;
+  font-weight: 500;
+  animation: arrive 260ms 440ms both;
+}
+
+.words > :not(.flat) {
+  position: relative;
+}
+
+/* The product's name is this scene's headline. */
+.name {
+  margin-top: 0.5rem;
+  font-family: var(--font-public-serif);
+  font-size: clamp(3rem, min(calc(var(--col) * 0.053), 9.7svh), 5.75rem);
+  font-stretch: 68%;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  animation: arrive 500ms 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 0.12em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name,
+  .flat b {
+    animation: none;
+  }
+}
+
+.about {
+  margin-top: auto;
+  display: grid;
+  row-gap: 0.75rem;
+}
+
+/* What is chosen: the layout at the left, the product at the right. */
+.controls {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+}
+
+.turns {
+  margin: 0.25rem -0.625rem -0.25rem 0;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.turns button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  color: var(--ink);
+}
+
+.turns button:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.turns svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.layouts {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.layouts button {
+  margin-top: -1px;
+  padding: 0.75rem 0 0.25rem;
+  border-top: 2px solid transparent;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+
+.layouts button[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.layouts button:hover {
+  color: var(--ink);
+}
+
+.methods {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.methods span {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.link {
+  align-self: flex-start;
+  margin-top: 1.5rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.35em;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.words :is(button, a):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
