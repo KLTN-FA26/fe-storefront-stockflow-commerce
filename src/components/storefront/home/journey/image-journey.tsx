@@ -513,13 +513,14 @@ export function ImageJourney({
         { opacity: 1, y: 0, duration: 0.1 },
         DESIGN + BEATS.design.flat - 0.12,
       );
-      // The next stage's pass crosses the desk from the right; the cup and its print go as it reaches them.
+      // The next stage's pass crosses the desk from the right; the cup and its print go the way it is going, ahead
+      // of it, so they are never seen through the page that comes.
       timeline.to(
         cup.current,
-        { opacity: 0, "--my": CUP_MARKS[1].y - 0.03, duration: 0.16, ease: "power1.in" },
-        PAPERS_AT - PASS * 0.62,
+        { opacity: 0, "--mx": CUP_MARKS[1].x - 0.05, duration: PASS * 0.44, ease: "sine.in" },
+        PAPERS_AT - PASS,
       );
-      timeline.set(cup.current, { visibility: "hidden" }, PAPERS_AT - PASS * 0.2);
+      timeline.set(cup.current, { visibility: "hidden" }, PAPERS_AT - PASS * 0.5);
 
       // ---- every stage: its pass in, its picture's drift, its words
       scenes.slice(1).forEach((scene, offset) => {
@@ -533,11 +534,38 @@ export function ImageJourney({
         timeline.to(scene, { "--w": 1, duration: PASS, ease: "sine.inOut" }, at - PASS);
         // What is fully covered is not painted.
         timeline.set(before, { visibility: "hidden" }, at + 0.01);
+        // One movement across the cut: the picture leaving goes down into the dark and a little to the left, the
+        // one arriving comes up out of the same dark from the right. Two pictures are never both bright at once,
+        // and a bright page does not flash in over a dark desk.
+        timeline.fromTo(
+          before,
+          { "--dim": 0 },
+          { "--dim": 0.62, duration: PASS * 0.62, ease: "sine.in", immediateRender: false },
+          at - PASS,
+        );
+        timeline.fromTo(
+          scene,
+          { "--dim": 0.62 },
+          { "--dim": 0, duration: PASS * 0.7, ease: "sine.out" },
+          at - PASS * 0.62,
+        );
+        timeline.fromTo(
+          within(before, "[data-plate]"),
+          { xPercent: 0 },
+          { xPercent: -1.6, duration: PASS, ease: "sine.in", immediateRender: false },
+          at - PASS,
+        );
+        timeline.fromTo(
+          within(scene, "[data-plate]"),
+          { xPercent: 2.4 },
+          { xPercent: 0, duration: PASS, ease: "sine.out" },
+          at - PASS,
+        );
         // The picture's layers move at their own speeds for as long as the screen is up.
         timeline.fromTo(
           within(scene, "[data-plate]"),
-          { scale: scene.dataset.scene === "truck" ? 1.06 : 1.12 },
-          { scale: 1.01, duration: length + PASS, ease: "none" },
+          { scale: scene.dataset.scene === "truck" ? 1.07 : 1.13 },
+          { scale: 1.04, duration: length + PASS, ease: "none" },
           at - PASS,
         );
         timeline.fromTo(

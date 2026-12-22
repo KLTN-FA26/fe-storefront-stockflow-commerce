@@ -73,6 +73,17 @@
   min-height: 0;
 }
 
+/* The dark a stage goes down into as it leaves and comes up out of as it arrives (`--dim`, 0 to 1). */
+.journey[data-live="true"] .scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #0b0b0a;
+  opacity: var(--dim, 0);
+  pointer-events: none;
+}
+
 /*
  * A stage comes in through one soft-edged pass from the right (`--w` 0 to 1): the same move for every stage, so the
  * journey reads as one take going forward, not as slides wiped from every side.
@@ -234,7 +245,7 @@
  * and the sample cup between them stay as shot. `--then` (0 to 1) is the plant's picture coming in, brighter at the
  * top left, so the band deepens with it.
  */
-.scene[data-words="split"] .shade {
+.journey[data-live="true"] .scene[data-words="split"] .shade {
   --then: 0;
   background:
     /* The headline's corner: the light falls off there, over the far corner of the sheet too. */
@@ -261,7 +272,7 @@
 }
 
 /* The dock keeps its own light: only the sky is taken down a little under the words, and the foot under the rail. */
-.scene[data-words="sky"] .shade {
+.journey[data-live="true"] .scene[data-words="sky"] .shade {
   background:
     linear-gradient(180deg, rgb(10 10 12 / 72%) 0%, rgb(10 10 12 / 44%) 17%, transparent 30%),
     linear-gradient(0deg, rgb(10 10 9 / 66%) 0%, transparent 17%);
@@ -788,6 +799,23 @@
 
 .truckSlot:not(:empty) ~ .truck {
   display: none;
+}
+
+/*
+ * Stacked, with no motion: every stage's words stand at the left, so the print stage shows its proof (the plant is
+ * the second beat of a scroll that is not there) and the dock's truck stands clear of them at the right.
+ */
+.journey:not([data-live="true"]) [data-plate-then] {
+  display: none;
+}
+
+.journey:not([data-live="true"]) .scene[data-scene="truck"] .words {
+  max-width: 25rem;
+}
+
+.journey:not([data-live="true"]) .truck {
+  left: 43%;
+  width: 50%;
 }
 
 /* On the yard's wet concrete, wheels below the wall's foot. */
