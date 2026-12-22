@@ -19,7 +19,7 @@ export function ContentTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left text-[0.9375rem] leading-6">
+      <table className="w-full border-collapse text-left text-base leading-7">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
@@ -38,7 +38,7 @@ export function ContentTable({
           {rows.map((row, rowIndex) => (
             // Rows are static content in a fixed order.
 
-            <tr key={rowIndex} className="border-border-default border-b">
+            <tr key={rowIndex} className="border-border-default border-b last:border-b-0">
               {row.map((cell, cellIndex) => {
                 const Cell = cellIndex === 0 ? "th" : "td";
                 return (
@@ -46,7 +46,7 @@ export function ContentTable({
                     key={cellIndex}
                     scope={cellIndex === 0 ? "row" : undefined}
                     className={cn(
-                      "py-3 pr-6 align-top text-pretty tabular-nums last:pr-0",
+                      "py-4 pr-6 align-top text-pretty tabular-nums last:pr-0",
                       cellIndex === 0
                         ? cn(
                             "text-ink-primary font-semibold",
@@ -67,6 +67,27 @@ export function ContentTable({
   );
 }
 
+/** Steps in their order: a large numeral for each, so the eye counts them before it reads. */
+function Steps({ items }: { items: readonly string[] }) {
+  return (
+    <ol className={cn(readText, "divide-border-default -mt-2 divide-y")}>
+      {items.map((item, index) => (
+        <li key={item} className="grid grid-cols-[3.5rem_1fr] items-baseline py-3">
+          <span
+            aria-hidden="true"
+            className="heading-serif text-accent text-[2.25rem] leading-10 tabular-nums"
+          >
+            {index + 1}
+          </span>
+          <span>
+            <RichText text={item} />
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function ContentBlocks({ blocks }: { blocks: readonly ContentBlock[] }) {
   return (
     <div className="space-y-5">
@@ -80,22 +101,16 @@ export function ContentBlocks({ blocks }: { blocks: readonly ContentBlock[] }) {
           );
         }
         if (block.kind === "list") {
-          const List = block.ordered ? "ol" : "ul";
-          return (
-            <List
-              key={key}
-              className={cn(
-                readText,
-                "marker:text-ink-tertiary space-y-2 pl-6",
-                block.ordered ? "list-decimal" : "list-disc",
-              )}
-            >
+          return block.ordered ? (
+            <Steps key={key} items={block.items} />
+          ) : (
+            <ul key={key} className={cn(readText, "marker:text-accent list-disc space-y-3 pl-5")}>
               {block.items.map((item) => (
-                <li key={item} className="pl-1">
+                <li key={item} className="pl-2">
                   <RichText text={item} />
                 </li>
               ))}
-            </List>
+            </ul>
           );
         }
         return (

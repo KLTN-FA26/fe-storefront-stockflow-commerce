@@ -9,6 +9,7 @@ import { KeyFactRow } from "./key-facts";
 import { contentContainer, UpdatedLine } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { ReturnFaults } from "./return-faults";
+import { ShortfallFigure } from "./shortfall-figure";
 
 /**
  * The returns page: how long, then for what, then how. The deadline is the picture of the page; the other figures and
@@ -47,7 +48,7 @@ export function ReturnsPage() {
       </header>
       <ReturnFaults />
       {RETURNS.key ? <KeyFactRow facts={RETURNS.key} /> : null}
-      <ReadingBody content={RETURNS} />
+      <ReadingBody content={RETURNS} figures={{ "giao-thieu": <ShortfallFigure /> }} />
       <UpdatedLine date={RETURNS.updated} className={cn(contentContainer, "pb-10")} />
     </div>
   );

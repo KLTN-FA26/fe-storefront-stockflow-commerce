@@ -24,8 +24,8 @@ export function KeyFactRow({ facts }: { facts: KeyFacts }) {
       aria-label={title}
       className="bg-bg-subtle border-border-default scroll-mt-[var(--header-h)] border-y"
     >
-      <div className={cn(contentContainer, "py-10")}>
-        <h2 className="text-ink-primary mb-6 text-lg font-semibold">{title}</h2>
+      <div className={cn(contentContainer, "py-14")}>
+        <h2 className="heading-serif text-section text-ink-primary mb-8">{title}</h2>
         <List className={cn("grid gap-y-8", COLUMNS[items.length] ?? "lg:grid-cols-3")}>
           {items.map((item) => (
             <li
@@ -42,7 +42,7 @@ export function KeyFactRow({ facts }: { facts: KeyFacts }) {
                 />
               ) : null}
               <p className="text-ink-secondary text-note">{item.label}</p>
-              <p className="text-ink-primary mt-1 text-2xl leading-9 font-semibold text-balance tabular-nums">
+              <p className="text-ink-primary heading-serif mt-1 text-[2.25rem] leading-[2.75rem] tabular-nums">
                 {item.value}
               </p>
               {item.note ? (
