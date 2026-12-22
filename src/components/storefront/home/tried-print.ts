@@ -1,17 +1,17 @@
 import { useSyncExternalStore } from "react";
 
-import { DEFAULT_NAME, INKS, NAME_MAX } from "./cup-demo-artwork";
+import { DEFAULT_NAME, inkCalled, INKS, NAME_MAX } from "./cup-demo-artwork";
 
 /** What the visitor tries on the opening screen. */
 export interface TriedPrint {
   /** The shop's name as typed. */
   name: string;
-  /** The picked ink, a place in `INKS`. */
-  swatch: number;
+  /** The picked ink, by its name. */
+  ink: string;
 }
 
 const KEY = "stockflow.tried-print";
-const NOTHING: TriedPrint = { name: DEFAULT_NAME, swatch: 0 };
+const NOTHING: TriedPrint = { name: DEFAULT_NAME, ink: INKS[0]!.name };
 
 let tried: TriedPrint | undefined;
 const listeners = new Set<() => void>();
@@ -21,8 +21,8 @@ function read(): TriedPrint {
   tried = NOTHING;
   try {
     const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Partial<TriedPrint> | null;
-    if (typeof kept?.name === "string" && typeof kept.swatch === "number" && INKS[kept.swatch])
-      tried = { name: kept.name.slice(0, NAME_MAX), swatch: kept.swatch };
+    if (typeof kept?.name === "string" && INKS.some((ink) => ink.name === kept.ink))
+      tried = { name: kept.name.slice(0, NAME_MAX), ink: inkCalled(kept.ink ?? "").name };
   } catch {
     // Storage that is closed or holds something else: the page opens with its own name.
   }
@@ -48,5 +48,5 @@ const subscribe = (listener: () => void) => {
 export const useTriedPrint = () => useSyncExternalStore(subscribe, read, () => NOTHING);
 
 /** Whether the visitor changed anything; until then the other pages show inks of their own. */
-export const isOwn = ({ name, swatch }: TriedPrint) =>
-  swatch !== NOTHING.swatch || (name.trim() || DEFAULT_NAME) !== DEFAULT_NAME;
+export const isOwn = ({ name, ink }: TriedPrint) =>
+  ink !== NOTHING.ink || (name.trim() || DEFAULT_NAME) !== DEFAULT_NAME;

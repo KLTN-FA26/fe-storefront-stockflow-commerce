@@ -2,7 +2,7 @@
 
 import { useId, useLayoutEffect, useRef } from "react";
 
-import { DEFAULT_NAME, INKS, NAME_MAX } from "./cup-demo-artwork";
+import { DEFAULT_NAME, INKS, NAME_MAX, SEASONAL } from "./cup-demo-artwork";
 import { useShopName } from "./shop-name";
 import css from "./hero.module.css";
 
@@ -79,7 +79,7 @@ export function NameHeadline() {
 
 /** The inks in one row under the name: the other half of the same control. */
 export function InkCard() {
-  const { swatch, setSwatch } = useShopName();
+  const { picked, setInk } = useShopName();
   return (
     <fieldset data-body className={css.inks}>
       <legend className="sr-only">Mực in</legend>
@@ -87,10 +87,16 @@ export function InkCard() {
         <button
           key={item.name}
           type="button"
-          aria-pressed={index === swatch}
-          onClick={() => setSwatch(index)}
+          aria-pressed={item.name === picked}
+          // The season's own stand a little apart from those of every day.
+          data-last-of-season={index === SEASONAL - 1 || undefined}
+          onClick={() => setInk(item.name)}
         >
-          <span style={{ backgroundColor: item.colour }} />
+          <span
+            style={{
+              background: `linear-gradient(115deg, ${item.colour} 62%, ${item.second} 62%)`,
+            }}
+          />
           {item.name}
         </button>
       ))}

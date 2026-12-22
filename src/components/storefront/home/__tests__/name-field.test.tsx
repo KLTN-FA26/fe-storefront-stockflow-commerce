@@ -5,7 +5,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { INKS } from "../cup-demo-artwork";
+import { CUP_INKS } from "../../cup-print";
+import { INKS, SEASON, SEASONAL } from "../cup-demo-artwork";
 import { NameHeadline } from "../hero-controls";
 import { ShopNameProvider, useShopName } from "../shop-name";
 import { tryPrint } from "../tried-print";
@@ -25,7 +26,7 @@ const show = () => {
 };
 const printed = () => screen.getByRole("status").textContent;
 
-beforeEach(() => tryPrint({ name: "StockFlow", swatch: 0 }));
+beforeEach(() => tryPrint({ name: "StockFlow", ink: "Đỏ mận" }));
 
 beforeAll(() => {
   Object.defineProperty(document, "fonts", {
@@ -67,7 +68,7 @@ describe("the name in the headline", () => {
     show();
     await userEvent.tab();
     await userEvent.keyboard("An");
-    expect(sessionStorage.getItem("stockflow.tried-print")).toBe('{"name":"An","swatch":0}');
+    expect(sessionStorage.getItem("stockflow.tried-print")).toBe('{"name":"An","ink":"Đỏ mận"}');
   });
 
   // The words that are read share the field's box: they once lay over it and took every press.
@@ -81,14 +82,9 @@ describe("the name in the headline", () => {
   });
 });
 
-describe("the inks", () => {
-  // A canvas takes no CSS variable, so the values stand twice.
-  it("are the tokens the other pages use", () => {
-    const tokens = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
-    expect(INKS.map((ink) => ink.colour)).toEqual(
-      ["brick", "indigo", "moss", "coffee"].map(
-        (token) => new RegExp(`--print-${token}: (#\\w{6})`).exec(tokens)?.[1],
-      ),
-    );
+describe("the inks on offer", () => {
+  it("open with the season's and keep the four of every day", () => {
+    expect(INKS.slice(0, SEASONAL)).toEqual(SEASON === "thuong" ? [] : CUP_INKS[SEASON]);
+    expect(INKS.slice(SEASONAL)).toEqual(CUP_INKS.thuong);
   });
 });

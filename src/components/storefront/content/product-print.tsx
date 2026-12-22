@@ -2,15 +2,12 @@
 
 import { useEffect, useRef } from "react";
 
-import { INKS, LETTERING } from "@/components/storefront/home/cup-demo-artwork";
+import { inkCalled, INKS, loadArtwork } from "@/components/storefront/home/cup-demo-artwork";
 import { PRODUCT_LOOKS } from "@/components/storefront/home/data/product-looks";
 import { artworkOf, drawPrinted, PICTURE } from "@/components/storefront/home/showcase-print";
 import { isOwn, useTriedPrint } from "@/components/storefront/home/tried-print";
 
 import type { ProductCode } from "@/content/pages/products";
-
-export type InkName = (typeof INKS)[number]["name"] | "Trắng";
-const inkOf = (name: InkName) => INKS.find((ink) => ink.name === name)?.colour ?? "#f4efe5";
 
 /**
  * The print of a product, laid over its photograph by the home page's own drawing (`cup-demo-artwork.ts`), so a cup
@@ -21,21 +18,19 @@ export function ProductPrint({
   src,
   name,
   ink,
-  wrap = false,
 }: {
   code: ProductCode;
   /** The product's photograph. */
   src: string;
   /** Until the visitor tries a name and an ink of their own on the home page: then theirs are printed. */
   name: string;
-  ink: InkName;
-  /** Printed all round, not only a mark on the front. */
-  wrap?: boolean;
+  /** Which of the inks on offer it shows until then. */
+  ink: 0 | 1;
 }) {
   const tried = useTriedPrint();
   const own = isOwn(tried);
   const text = own ? tried.name.trim() || name : name;
-  const colour = own ? (INKS[tried.swatch] ?? INKS[0]).colour : inkOf(ink);
+  const colour = (own ? inkCalled(tried.ink) : INKS[ink]!).colour;
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const look = PRODUCT_LOOKS[code];
@@ -49,17 +44,17 @@ export function ProductPrint({
     photo.src = src;
     // The name is never drawn in a stand-in face.
     void arrived
-      .then(() => document.fonts.load(LETTERING, text))
+      .then(loadArtwork)
       .then(() => {
         if (gone || !canvas.current) return;
-        const art = artworkOf(wrap ? "FULL_WRAP" : "ONE_SIDE", colour, text);
+        const art = artworkOf(look, "FULL_WRAP", colour, text);
         drawPrinted(canvas.current, photo, look, art, 0, false);
       })
       .catch(() => undefined);
     return () => {
       gone = true;
     };
-  }, [code, src, text, colour, wrap]);
+  }, [code, src, text, colour]);
   return (
     <canvas
       ref={canvas}

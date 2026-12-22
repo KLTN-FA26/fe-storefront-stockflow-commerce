@@ -6,6 +6,3 @@ import { publicFace } from "@/components/storefront/content/public-face";
  * and controls stay in the site's own sans.
  */
 export const serif = publicFace;
-
-/** The face as a canvas takes it. */
-export const SERIF_FAMILY = publicFace.style.fontFamily;

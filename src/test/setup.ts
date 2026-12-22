@@ -4,6 +4,7 @@ import { vi } from "vitest";
 
 // next/font is a compiler step, so outside a build its functions do not exist. The public pages' face is only a name here.
 vi.mock("next/font/google", () => ({
+  Hanken_Grotesk: () => ({ style: { fontFamily: "Hanken Grotesk" } }),
   Noto_Serif_Display: () => ({
     className: "",
     variable: "",

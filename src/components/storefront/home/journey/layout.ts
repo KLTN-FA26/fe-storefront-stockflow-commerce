@@ -26,8 +26,8 @@ export const CUP_PICTURE = {
   top: 0.098,
   foot: 0.927,
 } as const;
-/** Width over height of the piece laid flat (the 12 oz template, 269.39 x 117.43 mm). */
-export const PIECE_ASPECT = 2.294;
+/** Width over height of the wall laid flat (`FLAT` of band-scene.ts): the 12 oz template and the bare strip under it. */
+export const PIECE_ASPECT = 2.089;
 /** The cup's middle on the opening screen, in shares of the column and the stage; its size in its own unit. */
 export const HERO_CUP = { x: 0.7, y: 0.47, size: 0.78, most: 0.845 } as const;
 

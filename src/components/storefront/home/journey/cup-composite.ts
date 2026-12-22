@@ -88,7 +88,15 @@ export function printBand(ink: string, text: string): HTMLCanvasElement {
   band.dataset.key = key;
   band.width = 2940;
   band.height = Math.round(2940 / ARTWORK_ASPECT);
-  drawArtwork(band, "BAND", ink, text);
+  drawArtwork(band, ink, text);
+  // It is multiplied into paper, and the sheet of the film is paper itself.
+  const ctx = band.getContext("2d");
+  if (ctx) {
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, band.width, band.height);
+    ctx.globalCompositeOperation = "source-over";
+  }
   return band;
 }
 

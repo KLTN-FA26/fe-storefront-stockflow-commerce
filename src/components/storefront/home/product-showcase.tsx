@@ -28,6 +28,10 @@ const unique = <T,>(values: readonly T[]) => Array.from(new Set(values));
 /** The width a product's canvas is laid out at; the camera scales it from there. */
 const BASE = 480;
 
+/** The layout a product is met in: the print all round it, where it is printed so. */
+const firstOf = (layouts: readonly { layout: PrintLayout }[]): PrintLayout =>
+  layouts.some(({ layout }) => layout === "FULL_WRAP") ? "FULL_WRAP" : layouts[0]!.layout;
+
 /** The thing itself on its picture: the rest of the picture is clear, and lies over its neighbours. */
 function bodyOf(look: ProductLook) {
   const [left, right] =
@@ -168,11 +172,11 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
   useEffect(() => {
     if (!ink) return;
     products.forEach((each, index) => {
-      const layout = layouts[each.code] ?? each.layouts[0]!.layout;
+      const layout = layouts[each.code] ?? firstOf(each.layouts);
       const key = [layout, ink, name, Boolean(photos[each.code])].join("|");
       if (shown.current[each.code] === key) return;
       shown.current[each.code] = key;
-      arts.current.set(each.code, artworkOf(layout, ink, name));
+      arts.current.set(each.code, artworkOf(each.look, layout, ink, name));
       draw(index, 0);
     });
   }, [products, layouts, ink, name, photos, draw]);
@@ -183,8 +187,8 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
   }, []);
 
   const product = products[chosen];
-  const row =
-    product?.layouts.find((each) => each.layout === layouts[product.code]) ?? product?.layouts[0];
+  const laid = product && (layouts[product.code] ?? firstOf(product.layouts));
+  const row = product?.layouts.find((each) => each.layout === laid);
   if (!product || !row) return null;
 
   const count = products.length;

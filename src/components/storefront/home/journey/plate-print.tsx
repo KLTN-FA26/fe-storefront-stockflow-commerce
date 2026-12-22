@@ -6,7 +6,7 @@ import { printBand } from "./cup-composite";
 import css from "./journey.module.css";
 
 /**
- * The visitor's print on the blanks off the die cutter: carried onto the corners measured on their photograph and
+ * The visitor's print on the blanks off the die cutter: carried onto the edges measured on their photograph and
  * multiplied in, so the picture's own light, grain and focus stay on the ink. The page shows the print over its picture
  * (`PlatePrint`); the film has it baked into the picture (`printPlate`), so it travels with it.
  */
@@ -15,40 +15,11 @@ export const PLATE_WIDTH = 2240;
 export const PLATE_HEIGHT = 1260;
 
 type Point = readonly [number, number];
-type Corners = readonly Point[];
+/** An arc by its left end, its middle and its right end. */
+type Arc = readonly [Point, Point, Point];
 type Ctx = CanvasRenderingContext2D;
 
 let layer: HTMLCanvasElement | null = null;
-
-/** The plane seen in perspective that carries four points to four others (the second in shares of the plate). */
-function carry(from: Corners, to: Corners): (x: number, y: number) => Point {
-  const rows: number[][] = [];
-  from.forEach(([x, y], index) => {
-    const u = to[index]![0] * PLATE_WIDTH;
-    const v = to[index]![1] * PLATE_HEIGHT;
-    rows.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
-  });
-  for (let column = 0; column < 8; column += 1) {
-    let best = column;
-    for (let row = column + 1; row < 8; row += 1)
-      if (Math.abs(rows[row]![column]!) > Math.abs(rows[best]![column]!)) best = row;
-    const pivot = rows[best]!;
-    rows[best] = rows[column]!;
-    rows[column] = pivot;
-    for (let row = 0; row < 8; row += 1) {
-      if (row === column) continue;
-      const share = rows[row]![column]! / pivot[column]!;
-      for (let k = column; k < 9; k += 1) rows[row]![k]! -= share * pivot[k]!;
-    }
-  }
-  const [a, b, c, d, e, f, g, h] = rows.map((row, index) => row[8]! / row[index]!) as [
-    number, number, number, number, number, number, number, number,
-  ]; // prettier-ignore
-  return (x, y) => {
-    const deep = g * x + h * y + 1;
-    return [(a * x + b * y + c) / deep, (d * x + e * y + f) / deep];
-  };
-}
 
 /** A clear sheet of the plate's size to build one print on before it goes on the picture. */
 function sheet(): { on: Ctx; canvas: HTMLCanvasElement } {
@@ -82,7 +53,7 @@ function lay(
         origin[0],
         origin[1],
       );
-      on.drawImage(art, column * sw, row * sh, sw + 1, sh + 1, 0, 0, sw + 1, sh + 1);
+      on.drawImage(art, column * sw, row * sh, sw + 6, sh + 6, 0, 0, sw + 6, sh + 6);
     }
   }
   on.setTransform(1, 0, 0, 1, 0, 0);
@@ -97,29 +68,46 @@ function put(ctx: Ctx, canvas: HTMLCanvasElement, blur: number, strength: number
   ctx.globalAlpha = 1;
 }
 
-const px = (x: number, y: number): Point => [x / 1672, y / 941];
-/** The slice of a ring a cup's wall is cut as, read off the stacks: half the angle it opens, and its inner radius. */
-const FAN = { half: 0.5, inner: 0.8 } as const;
-const ring = (u: number, v: number): Point => {
-  const turn = (u - 0.5) * 2 * FAN.half;
-  const r = 1 - v * (1 - FAN.inner);
-  return [r * Math.sin(turn), -r * Math.cos(turn)];
+/** S3: the top sheet of each stack, its outer and its inner edge, in the plate's own pixels; the back ones first. */
+const BLANKS: readonly { outer: Arc; inner: Arc; blur: number }[] = [
+  {
+    outer: [[583, 301], [960, 251], [1381, 337]],
+    inner: [[673, 406], [925, 379], [1183, 434]],
+    blur: 1.5,
+  },
+  {
+    outer: [[85, 522], [562, 412], [1055, 514]],
+    inner: [[210, 643], [530, 590], [849, 646]],
+    blur: 0.9,
+  },
+  {
+    outer: [[1233, 464], [1700, 402], [2190, 551]],
+    inner: [[1369, 597], [1665, 569], [1990, 669]],
+    blur: 0.9,
+  },
+  {
+    outer: [[636, 768], [1255, 632], [1906, 842]],
+    inner: [[809, 967], [1235, 894], [1684, 1013]],
+    blur: 0.4,
+  },
+]; // prettier-ignore
+
+/** The point a share `u` of the way along an arc. */
+const on = ([from, middle, to]: Arc, u: number): Point => {
+  const [a, b, c] = [(1 - u) * (1 - 2 * u), 4 * u * (1 - u), u * (2 * u - 1)];
+  return [a * from[0] + b * middle[0] + c * to[0], a * from[1] + b * middle[1] + c * to[1]];
 };
-/** S3: the top sheet of each stack - its corners, clockwise from the outer left; the back ones first. */
-const BLANKS: readonly { corners: Corners; blur: number }[] = [
-  { corners: [px(435, 223.3), px(1031.7, 249.2), px(883.3, 324.2), px(502.5, 303.3)], blur: 1.5 },
-  { corners: [px(63.3, 390), px(787.5, 383.3), px(633.3, 482.5), px(156.7, 480)], blur: 0.9 },
-  { corners: [px(920.8, 346.7), px(1635, 411.7), px(1485.8, 500), px(1021.7, 445.8)], blur: 0.9 },
-  { corners: [px(474.7, 573.3), px(1422.7, 628.7), px(1256.7, 756.7), px(604.7, 722)], blur: 0.4 },
-];
 
 /** Lays the print on every blank, light areas clear, on a canvas of the plate's size. */
 function printBlanks(ctx: Ctx, ink: string, name: string) {
-  const corner: Corners = [ring(0, 0), ring(1, 0), ring(1, 1), ring(0, 1)];
-  for (const { corners, blur } of BLANKS) {
-    const map = carry(corner, corners);
+  for (const { outer, inner, blur } of BLANKS) {
     // A little inside the cut, where print ends.
-    const at = (u: number, v: number) => map(...ring(0.015 + u * 0.97, 0.06 + v * 0.88));
+    const at = (u: number, v: number): Point => {
+      const along = 0.015 + u * 0.97;
+      const down = 0.045 + v * 0.93;
+      const [[x0, y0], [x1, y1]] = [on(outer, along), on(inner, along)];
+      return [x0 + (x1 - x0) * down, y0 + (y1 - y0) * down];
+    };
     lay(ctx, printBand(ink, name), at, { columns: 96, rows: 12, blur, strength: 0.92 });
   }
 }

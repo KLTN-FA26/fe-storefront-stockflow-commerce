@@ -79,7 +79,7 @@ export function createBandStage({
       cupX: stands.x + (CUP_AXIS - 0.5) * stands.height * CUP_PICTURE.aspect,
       cupY: stands.y,
       cupHeight: stands.height,
-      turn: show.turn + (clock.spin + hand.x * 0.05) * (1 - gsap.utils.clamp(0, 1, show.open * 5)),
+      turn: show.turn + (clock.spin + hand.x * 0.022) * (1 - gsap.utils.clamp(0, 1, show.open * 5)),
       open: show.open,
       place: show.place,
       x: (at.sheet.left + at.sheet.right) / 2,
@@ -115,22 +115,27 @@ export function createBandStage({
     const y = over.bottom - 5;
     const x = beside.left + 5;
     const wide = (sheet.right - sheet.left) * grown;
-    const tall = (sheet.bottom - sheet.top) * grown;
+    // What is measured is the print area; the piece goes on under it by the strip a press leaves bare.
+    const high = flatArea
+      ? ((sheet.right - sheet.left) * flatArea.heightMm) / flatArea.widthMm
+      : sheet.bottom - sheet.top;
+    const foot = sheet.top + high;
+    const tall = high * grown;
     const from = (sheet.left + sheet.right - wide) / 2;
     let path = `M${from} ${y}h${wide}M${from} ${y - 5}v10M${from + wide} ${y - 5}v10`;
-    let rise = `M${x} ${sheet.bottom}v${-tall}M${x - 5} ${sheet.bottom}h10M${x - 5} ${sheet.bottom - tall}h10`;
+    let rise = `M${x} ${foot}v${-tall}M${x - 5} ${foot}h10M${x - 5} ${foot - tall}h10`;
     if (flatArea) {
       const cm = ((sheet.right - sheet.left) / flatArea.widthMm) * 10;
       for (let d = cm; d < wide; d += cm) path += `M${from + d} ${y}v-3`;
-      const up = ((sheet.bottom - sheet.top) / flatArea.heightMm) * 10;
-      for (let d = up; d < tall; d += up) rise += `M${x} ${sheet.bottom - d}h3`;
+      const up = (high / flatArea.heightMm) * 10;
+      for (let d = up; d < tall; d += up) rise += `M${x} ${foot - d}h3`;
     }
     across.line.setAttribute("d", path);
     upright.line.setAttribute("d", rise);
     across.text?.setAttribute("x", String((sheet.left + sheet.right) / 2));
     across.text?.setAttribute("y", String(y - 11));
     // Read along its line, as a drawing has it.
-    const middle = `${x + 17} ${(sheet.top + sheet.bottom) / 2}`;
+    const middle = `${x + 17} ${(sheet.top + foot) / 2}`;
     upright.text?.setAttribute("transform", `translate(${middle}) rotate(-90)`);
   };
 
