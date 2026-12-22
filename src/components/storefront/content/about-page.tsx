@@ -32,7 +32,7 @@ export function AboutPage({ slots }: { slots: Readonly<Record<string, SlotRender
             fill
             priority
             sizes="100vw"
-            className="object-cover object-[50%_66%]"
+            className="object-cover object-[50%_54%]"
           />
           <LampUp />
         </div>

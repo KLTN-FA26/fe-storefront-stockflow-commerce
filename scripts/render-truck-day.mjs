@@ -5,6 +5,7 @@
  *   public/print/truck-side.webp      from the side, a long lens (the delivery page)
  *   public/print/truck-rim-*.webp     its rims, turned over it as it rolls (`RIMS` in `content/delivery-page.tsx`)
  *   public/print/truck-corner.webp    three quarters from the front (the process page)
+ *   public/print/truck-dock.webp      and as the landing shows it, by its dock at dusk (the about page)
  *
  *   node scripts/render-truck-day.mjs [folder]      (Node 22.13+, Chrome; its path in CHROME)
  *
@@ -22,7 +23,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PAGE = `<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@800">
-<style>body{margin:0} #slot{width:1280px}</style>
+<style>body{margin:0} #slot{width:2880px}</style>
 <div id="slot"></div>
 <script type="importmap">{"imports":{
   "three":"/node_modules/three/build/three.module.js",
@@ -35,13 +36,28 @@ import { mountTruckScene } from "/src/components/storefront/home/journey/truck-s
 await document.fonts.load("800 190px Inter", "StockFlow");
 let held;
 THREE.Scene.prototype.onBeforeRender = function (renderer, scene) { held ??= { renderer, scene }; };
-await mountTruckScene({
+const dock = await mountTruckScene({
   slot: document.querySelector("#slot"), model: "/landing/3d/truck.glb",
   plate: "/landing/plates/p5-dock-dusk.webp", logo: LOGO,
   wordmark: WORDMARK, ink: "#7a1226", fontFamily: "Inter, Arial, sans-serif", still: () => true,
 });
 const { renderer, scene } = held;
-const truck = scene.children.find((each) => each.isGroup && each.getObjectByProperty("isSprite", true) && each.scale.y > 0 && !each.children.some((one) => one.scale.y < 0));
+let truck, home;
+// First the dock itself: the photograph of the yard, and the truck on it a little further back than on the landing, so
+// that a low, wide window still holds all of it.
+window.shootDock = async ({ back }) => {
+  const plate = new Image();
+  plate.src = "/landing/plates/p5-dock-dusk.webp";
+  await plate.decode();
+  const out = new OffscreenCanvas(plate.naturalWidth, plate.naturalHeight);
+  const ctx = out.getContext("2d");
+  ctx.drawImage(plate, 0, 0);
+  dock.set({ eye: { x: 0, y: 1.45, z: 0, pitch: 0 }, away: 0, lights: 1, back });
+  ctx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
+  window.picture = out;
+};
+window.toDay = () => {
+truck = scene.children.find((each) => each.isGroup && each.getObjectByProperty("isSprite", true) && each.scale.y > 0 && !each.children.some((one) => one.scale.y < 0));
 // By day: no lamps, no wet floor, none of the dock's light.
 for (const child of [...scene.children]) if (child !== truck) scene.remove(child);
 const gone = [];
@@ -78,7 +94,8 @@ scene.add(sun, sun.target);
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.02;
 renderer.setPixelRatio(1);
-const home = truck.rotation.y - THREE.MathUtils.degToRad(23);
+home = truck.rotation.y - THREE.MathUtils.degToRad(23);
+};
 
 window.shoot = ({ yaw, fov, eye, at, width, height }) => {
   truck.position.set(0, 0, 0);
@@ -132,7 +149,13 @@ const server = createServer((request, response) => {
   try {
     const file = readFileSync(/^\/(src|node_modules)\//.test(path) ? `.${path}` : `public${path}`);
     if (/\.[jt]s$/.test(path)) response.setHeader("content-type", "text/javascript");
-    response.end(path.endsWith(".ts") ? stripTypeScriptTypes(file.toString()) : file);
+    // A picture may be drawn finer than a frame of the film; the shine on its floor is blurred for the film's own size.
+    const source = () =>
+      file
+        .toString()
+        .replace("MAX_WIDTH = 1920", "MAX_WIDTH = 2880")
+        .replace("divideScalar(3)", "divideScalar(4.5)");
+    response.end(path.endsWith(".ts") ? stripTypeScriptTypes(source()) : file);
   } catch {
     response.writeHead(404).end();
   }
@@ -203,6 +226,9 @@ try {
     for (const [disc, where] of Object.entries(discs)) await cut(disc, box, wide, where);
     console.log(name, wide, Math.round((box.height * wide) / box.width));
   };
+  await run(`shootDock({ back: 1.18 })`);
+  await cut("truck-dock.webp", { left: 0, top: 0, width: 2880, height: 1620 }, 2400);
+  await run("toDay()");
   await picture(
     "truck-side.webp",
     2400,

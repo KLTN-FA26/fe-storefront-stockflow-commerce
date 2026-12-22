@@ -12,11 +12,12 @@ import type { CSSProperties } from "react";
 const SHEETS = [
   {
     src: "/print/proof-1.webp",
-    place: "left-0 top-[calc(3.5*var(--u))] w-[calc(24.5*var(--u))] -rotate-[4deg]",
+    place:
+      "left-[calc(2.75*var(--u))] top-[calc(3.75*var(--u))] w-[calc(23.5*var(--u))] -rotate-[4deg]",
   },
   {
     src: "/print/proof-2.webp",
-    place: "right-0 top-[calc(2*var(--u))] w-[calc(27*var(--u))] rotate-[2deg]",
+    place: "right-0 top-[calc(2*var(--u))] w-[calc(26*var(--u))] rotate-[2deg]",
   },
 ] as const;
 

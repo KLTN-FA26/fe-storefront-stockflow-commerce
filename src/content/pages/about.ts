@@ -2,10 +2,10 @@ import { FACTS } from "../facts";
 
 import type { ReadingPageContent } from "../types";
 
-/** The place itself; the owner puts the real photograph under the same name. */
+/** The place itself with the company's truck, as the landing shows it (`scripts/render-truck-day.mjs`). */
 export const ABOUT_PICTURE = {
-  src: "/landing/real/s8a-aerial-roof.webp",
-  alt: "Nhà xưởng của công ty lúc chiều tối, xe tải đang rời cửa kho",
+  src: "/print/truck-dock.webp",
+  alt: "Xe tải StockFlow đỗ trước cửa kho lúc chiều tối",
 } as const;
 
 export const ABOUT: ReadingPageContent = {
