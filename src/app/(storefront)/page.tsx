@@ -32,8 +32,7 @@ export default async function HomePage() {
         methods={printFacts?.methods.map((method) => method.name) ?? []}
         flatArea={cupWrapArea(printFacts)}
       />
-      {/* The legal entity comes from the seller-profile module (content branch); until it is wired, the brand alone. */}
-      <WhoWeAre seller={null} />
+      <WhoWeAre />
       <ProductShowcase facts={printFacts} />
       <MethodTable facts={printFacts} />
       <DocumentDesk />

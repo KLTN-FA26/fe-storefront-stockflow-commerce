@@ -4,6 +4,8 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useEffect } from "react";
 
+import css from "./story.module.css";
+
 /** What comes in by itself inside a section, one after another, without the section having to say so. */
 const BLOCKS = 'tbody tr, dl > div, ul > li, details, figure, [data-enter="rise"]';
 
@@ -40,7 +42,7 @@ export function SectionEntrances() {
           title,
           { clipPath: "inset(0% 0% 100% 0%)", y: 40 },
           {
-            clipPath: "inset(-12% -2% -12% -2%)",
+            clipPath: "inset(-25% -2% -25% -2%)",
             y: 0,
             duration: 1.25,
             ease: "power3.out",
@@ -53,7 +55,7 @@ export function SectionEntrances() {
         if (!camera) continue;
         gsap.fromTo(
           camera,
-          { scale: 1.2, filter: "blur(14px) brightness(0.5)" },
+          { scale: 1.2, filter: "blur(8px) brightness(0.62)" },
           {
             scale: 1,
             filter: "blur(0px) brightness(1)",
@@ -80,8 +82,7 @@ export function SectionEntrances() {
         const dip = document.createElement("span");
         dip.setAttribute("aria-hidden", "true");
         dip.dataset.dip = "";
-        dip.style.cssText =
-          "position:absolute;inset:0;z-index:6;pointer-events:none;background:#0d0d0c;opacity:0";
+        dip.className = css.dip ?? "";
         if (getComputedStyle(section).position === "static") section.style.position = "relative";
         section.append(dip);
         const to = gsap.quickTo(dip, "opacity", { duration: 0.6, ease: "power2.out" });
@@ -90,7 +91,7 @@ export function SectionEntrances() {
           const screen = window.innerHeight;
           const arriving = Math.min(1, Math.max(0, (box.top - screen * 0.5) / (screen * 0.5)));
           const leaving = Math.min(1, Math.max(0, (screen * 0.42 - box.bottom) / (screen * 0.42)));
-          to(Math.max(arriving * 0.72, leaving * 0.8));
+          to(Math.max(arriving * 0.4, leaving * 0.55));
         };
         ScrollTrigger.create({
           trigger: section,

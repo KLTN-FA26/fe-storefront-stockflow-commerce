@@ -75,24 +75,69 @@ function windowed(
   ctx.fillText(text, cx, cy + r * 0.02);
 }
 
-/** A cup's print band for a layout: once round the wall, the first mark a quarter of the way along. */
-export function drawBand(band: HTMLCanvasElement, layout: PrintLayout, ink: string, name: string) {
+/**
+ * The print band of one cup's wall: its height for `BAND_WIDTH` round the wall (a short wall takes a low band), and
+ * how the wall narrows from the band's top to its foot, each over the middle's width.
+ */
+export function wallBand(wall: Extract<ProductLook, { shape: "CUP" }>["wall"]) {
+  const top = wall.rightTop - wall.leftTop;
+  const foot = wall.rightBottom - wall.leftBottom;
+  const middle = (top + foot) / 2;
+  // The picture is 4:5 and the band takes 0.8 of the wall. The last factor lets a mark that turns away from the lens
+  // at its sides still read as round.
+  const tall = (wall.bottom - wall.top) * 0.8 * 1.25;
+  return {
+    height: Math.round((BAND_WIDTH * tall * 1.128) / (Math.PI * middle)),
+    taper: { top: (top * 0.9 + foot * 0.1) / middle, foot: (top * 0.1 + foot * 0.9) / middle },
+  };
+}
+
+const STRAIGHT = { top: 1, foot: 1 };
+
+/**
+ * A cup's print band for a layout: once round the wall, the first mark a quarter of the way along. `height` sets the
+ * band's shape, so that a round mark is round on what the band is laid on. The band goes round the wall by angle, and
+ * the wall is wider at the rim than at the foot, so each row of a mark is narrowed by the wall's `taper` there:
+ * without that a round mark comes out as an egg.
+ */
+export function drawBand(
+  band: HTMLCanvasElement,
+  layout: PrintLayout,
+  ink: string,
+  name: string,
+  { height = BAND_HEIGHT, taper = STRAIGHT }: { height?: number; taper?: typeof STRAIGHT } = {},
+) {
   band.width = BAND_WIDTH;
-  band.height = BAND_HEIGHT;
+  band.height = height;
   const ctx = band.getContext("2d");
-  if (!ctx) return;
+  const mark = document.createElement("canvas");
+  const side = Math.round(height * 0.7);
+  mark.width = side;
+  mark.height = side;
+  const on = mark.getContext("2d");
+  if (!ctx || !on) return;
   const text = name.trim().toUpperCase() || DEFAULT_BADGE_TEXT;
-  const cy = BAND_HEIGHT / 2;
-  ctx.clearRect(0, 0, BAND_WIDTH, BAND_HEIGHT);
-  if (layout === "FULL_WRAP") {
+  const wrapped = layout === "FULL_WRAP";
+  ctx.clearRect(0, 0, BAND_WIDTH, height);
+  if (wrapped) {
     ctx.fillStyle = ink;
-    ctx.fillRect(0, BAND_HEIGHT * 0.14, BAND_WIDTH, BAND_HEIGHT * 0.72);
-    for (const at of [0.25, 0.75])
-      windowed(ctx, BAND_WIDTH * at, cy, BAND_HEIGHT * 0.27, ink, text);
-    return;
+    ctx.fillRect(0, height * 0.14, BAND_WIDTH, height * 0.72);
+    on.fillStyle = ink;
+    on.fillRect(0, 0, side, side);
+    windowed(on, side / 2, side / 2, height * 0.27, ink, text);
+  } else {
+    disc(on, side / 2, side / 2, height * 0.33, ink, text);
   }
-  for (const at of layout === "TWO_SIDES" ? [0.25, 0.75] : [0.25])
-    disc(ctx, BAND_WIDTH * at, cy, BAND_HEIGHT * 0.33, ink, text);
+  const from = Math.round((height - side) / 2);
+  for (const at of layout === "ONE_SIDE" ? [0.25] : [0.25, 0.75]) {
+    for (let row = 0; row < side; row += 1) {
+      const down = (from + row + 0.5) / height;
+      const wide = side / (taper.top + (taper.foot - taper.top) * down);
+      const x = BAND_WIDTH * at - wide / 2;
+      ctx.clearRect(x, from + row, wide, 1);
+      ctx.drawImage(mark, 0, row, side, 1, x, from + row, wide, 1);
+    }
+  }
 }
 
 /** A bag's face for a layout: the mark in the middle, or the whole face in ink with the mark left clear. */
@@ -278,12 +323,17 @@ export function drawFlat(
   const edge = clear ? "rgba(255,255,255,0.82)" : "rgba(255,255,255,0.5)";
 
   if (look.shape === "CUP") {
-    drawBand(art, layout, ink, name);
     const half = 0.36;
     const outer = (FLAT_WIDTH * 0.46) / Math.sin(half);
     const inner = outer * 0.74;
     const cx = FLAT_WIDTH / 2;
     const apex = 16 + outer;
+    const deep = outer - inner;
+    // The printed band's own proportions once it lies flat: its arc half way down, over its depth.
+    const length = (outer - deep / 2) * half * 2;
+    drawBand(art, layout, ink, name, {
+      height: Math.round((BAND_WIDTH * deep * 0.8) / length),
+    });
     const ring = (r1: number, r2: number, angle: number) => {
       ctx.beginPath();
       ctx.arc(cx, apex, r2, -Math.PI / 2 - angle, -Math.PI / 2 + angle);
@@ -296,16 +346,19 @@ export function drawFlat(
     ctx.save();
     ctx.clip();
     sheen();
-    ctx.globalCompositeOperation = blend;
+    // The band is bent on a sheet of its own and taken into the paper once: strips that overlap in the paper itself
+    // would print their edges twice. It lies between the rim's and the foot's margins, as on the cup.
+    const bent = document.createElement("canvas");
+    bent.width = FLAT_WIDTH;
+    bent.height = FLAT_HEIGHT;
+    const on = bent.getContext("2d");
     const step = (half * 2) / STRIPS;
-    // The band lies between the rim's and the foot's margins, as on the cup.
-    const deep = outer - inner;
-    for (let i = 0; i < STRIPS; i += 1) {
-      ctx.save();
-      ctx.translate(cx, apex);
-      ctx.rotate(-half + (i + 0.5) * step);
+    for (let i = 0; on && i < STRIPS; i += 1) {
+      on.save();
+      on.translate(cx, apex);
+      on.rotate(-half + (i + 0.5) * step);
       const wide = outer * step + 1.5;
-      ctx.drawImage(
+      on.drawImage(
         art,
         (i / STRIPS) * art.width,
         0,
@@ -316,8 +369,10 @@ export function drawFlat(
         wide,
         deep * 0.8,
       );
-      ctx.restore();
+      on.restore();
     }
+    ctx.globalCompositeOperation = blend;
+    ctx.drawImage(bent, 0, 0);
     ctx.restore();
     ctx.strokeStyle = edge;
     ctx.lineWidth = 1.5;

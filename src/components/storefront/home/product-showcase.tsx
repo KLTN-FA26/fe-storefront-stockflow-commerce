@@ -19,7 +19,7 @@ import {
 import css from "./product-showcase.module.css";
 import { SectionLead, SectionTitle } from "./section";
 import { useShopName } from "./shop-name";
-import { drawBand, drawFace, drawFlat, drawPrinted } from "./showcase-print";
+import { drawBand, drawFace, drawFlat, drawPrinted, wallBand } from "./showcase-print";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const mm = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
@@ -38,7 +38,7 @@ const PLACES: Record<number, { x: number; scale: number; lift: number; dim: numb
 /** The artwork of a layout for a product: a band to bend round a cup, or the face of a bag. */
 function artworkOf(look: ProductLook, layout: PrintLayout, ink: string, name: string) {
   const art = document.createElement("canvas");
-  if (look.shape === "CUP") drawBand(art, layout, ink, name);
+  if (look.shape === "CUP") drawBand(art, layout, ink, name, wallBand(look.wall));
   else {
     const { left, right, top, bottom } = look.panel;
     drawFace(art, layout, ink, name, ((right - left) * 4) / ((bottom - top) * 5));

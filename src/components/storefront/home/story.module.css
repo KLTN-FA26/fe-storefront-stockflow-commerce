@@ -93,8 +93,8 @@
   overflow: hidden;
 }
 
-.bookendPicture > div,
-.bookendPicture > div > img {
+.bookendPicture > [data-camera],
+.bookendPicture > [data-camera] > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -105,23 +105,34 @@
 .bookendCup {
   position: absolute;
   left: 73%;
-  bottom: 18%;
-  width: auto;
-  height: 50%;
+  bottom: 14%;
+  height: 56%;
+  aspect-ratio: 4 / 5;
   translate: -50% 0;
 }
 
-/* Where the cup meets the counter. */
+.bookendCup img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  filter: brightness(0.94) sepia(0.12) saturate(1.06);
+}
+
+/* Where the cup meets the counter: the same shadow, in the same place under it, as on the opening screen. */
 .bookendShadow {
   position: absolute;
-  left: 73%;
-  bottom: 16.4%;
-  width: 21vh;
-  height: 2.8vh;
-  translate: -50% 0;
+  left: 9%;
+  right: 3%;
+  top: 83.5%;
+  height: 9%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / 62%), transparent);
-  filter: blur(5px);
+  background: radial-gradient(
+    ellipse at 46% 50%,
+    rgb(0 0 0 / 62%) 0,
+    rgb(0 0 0 / 34%) 38%,
+    transparent 70%
+  );
+  filter: blur(6px);
 }
 
 .bookendShade {
@@ -131,4 +142,18 @@
   background:
     linear-gradient(90deg, rgb(12 12 11 / 90%) 0, rgb(12 12 11 / 66%) 36%, transparent 60%),
     radial-gradient(ellipse 80% 86% at 50% 46%, transparent 56%, rgb(6 6 5 / 50%) 100%);
+}
+
+/* The dark a section goes down into as it leaves. On the light theme it would only dirty the white, so it stays off. */
+.dip {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #0d0d0c;
+  opacity: 0;
+  pointer-events: none;
+}
+
+:global(:root:not([data-theme="dark"])) .dip {
+  display: none;
 }

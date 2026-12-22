@@ -47,8 +47,7 @@ const REST = [
 /**
  * Section 6, the proof: the papers the system draws up for one deal. The sheets are dealt in the deal's own order
  * as the desk is scrolled past - quote, contract, delivery note, invoice - until the visitor picks one; picking a
- * name brings its sheet to the top (320 ms slide; a 150 ms cross-fade for reduced motion, which also deals nothing). The sheets are stand-ins until captures of the real PDFs
- * are supplied.
+ * name brings its sheet to the top (320 ms slide; a 150 ms cross-fade for reduced motion, which also deals nothing).
  */
 export function DocumentDesk() {
   const [top, setTop] = useState(0);
@@ -119,7 +118,7 @@ export function DocumentDesk() {
         <div className="col-span-7">
           <div
             ref={desk}
-            className="bg-bg-muted relative isolate h-[34rem] overflow-hidden"
+            className="relative isolate h-[34rem] overflow-hidden bg-[#1d140d] bg-[url(/landing/real/desk-wood.webp)] bg-cover bg-center"
             aria-hidden="true"
           >
             {PAPERS.map((paper, index) => {
@@ -128,11 +127,13 @@ export function DocumentDesk() {
                 <div
                   key={paper.kind}
                   className={cn(
-                    "absolute top-12 left-14 aspect-[210/297] w-[19rem] origin-bottom-left shadow-[var(--sh-md)] transition-transform duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+                    "absolute top-12 left-14 aspect-[210/297] w-[19rem] origin-bottom-left shadow-[0_2px_4px_rgb(0_0_0/0.35),0_18px_36px_rgb(0_0_0/0.45)] transition-transform duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
                     REST[back],
                   )}
                 >
                   <Sheet kind={paper.kind} />
+                  {/* The desk's own evening light on the paper. */}
+                  <span className="absolute inset-0 bg-[linear-gradient(105deg,#fff3df,#c9beb0)] mix-blend-multiply" />
                 </div>
               );
             })}

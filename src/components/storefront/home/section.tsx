@@ -18,6 +18,7 @@ export function SectionPlate({
   src,
   position = "50% 50%",
   tall = false,
+  words = "foot",
   children,
 }: {
   src: string;
@@ -25,6 +26,8 @@ export function SectionPlate({
   position?: string;
   /** A scene of its own, not a section's head. */
   tall?: boolean;
+  /** Which end of the left side the picture leaves to the words. */
+  words?: "top" | "foot";
   children: ReactNode;
 }) {
   return (
@@ -47,9 +50,19 @@ export function SectionPlate({
       </div>
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(10_10_9/0.9)_0%,rgb(10_10_9/0.8)_46%,rgb(10_10_9/0.36)_72%,rgb(10_10_9/0.1)_100%),linear-gradient(0deg,rgb(10_10_9/0.6)_0%,transparent_46%)]"
+        className={cn(
+          "absolute inset-0 -z-10",
+          words === "top"
+            ? "bg-[radial-gradient(ellipse_62%_120%_at_14%_0%,rgb(10_10_9/0.84)_0%,rgb(10_10_9/0.6)_46%,transparent_100%),linear-gradient(0deg,rgb(10_10_9/0.4)_0%,transparent_30%)]"
+            : "bg-[radial-gradient(ellipse_62%_120%_at_14%_100%,rgb(10_10_9/0.9)_0%,rgb(10_10_9/0.7)_46%,transparent_100%),linear-gradient(0deg,rgb(10_10_9/0.62)_0%,transparent_40%)]",
+        )}
       />
-      <div className="mx-auto flex h-full w-full max-w-[85rem] flex-col justify-end px-10 pb-10">
+      <div
+        className={cn(
+          "mx-auto flex h-full w-full max-w-[85rem] flex-col px-10",
+          words === "top" ? "justify-start pt-14" : "justify-end pb-10",
+        )}
+      >
         {children}
       </div>
     </div>
@@ -88,9 +101,11 @@ export function LandingSection({
           />
         </div>
       )}
-      <div className={cn("mx-auto w-full max-w-[85rem] px-10", plate ? "pt-10 pb-16" : "py-20")}>
-        {children}
-      </div>
+      {children ? (
+        <div className={cn("mx-auto w-full max-w-[85rem] px-10", plate ? "pt-10 pb-16" : "py-20")}>
+          {children}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -109,7 +124,10 @@ export function SectionTitle({ id, children }: { id: string; children: ReactNode
 
 export function SectionLead({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p data-enter="rise" className={cn("text-ink-secondary text-[1.0625rem] leading-7", className)}>
+    <p
+      data-enter="rise"
+      className={cn("text-ink-secondary text-[1.0625rem] leading-7 text-pretty", className)}
+    >
       {children}
     </p>
   );

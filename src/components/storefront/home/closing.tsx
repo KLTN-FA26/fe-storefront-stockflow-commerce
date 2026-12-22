@@ -51,18 +51,18 @@ export function Closing() {
             <Image src={plate.src} alt="" width={plate.width} height={plate.height} sizes="100vw" />
           ) : null}
         </div>
-        <span className={css.bookendShadow} />
         {cupShot || cup.ready ? (
-          <Image
-            data-subject
-            src={cupShot ?? cup.src}
-            alt="Chiếc ly mang tên quán bạn đã gõ"
-            width={cup.width}
-            height={cup.height}
-            sizes="30vw"
-            unoptimized={cupShot !== null}
-            className={css.bookendCup}
-          />
+          <div data-subject className={css.bookendCup}>
+            <span className={css.bookendShadow} />
+            <Image
+              src={cupShot ?? cup.src}
+              alt="Chiếc ly mang tên quán bạn đã gõ"
+              width={cup.width}
+              height={cup.height}
+              sizes="30vw"
+              unoptimized={cupShot !== null}
+            />
+          </div>
         ) : null}
       </div>
       <div className={css.bookendShade} />
@@ -78,7 +78,7 @@ export function Closing() {
           <p
             className={cn(
               css.soft,
-              "mt-6 max-w-[34rem] text-[1.0625rem] leading-[1.875rem] tracking-[0.005em]",
+              "mt-6 max-w-[34rem] text-[1.0625rem] leading-[1.875rem] tracking-[0.005em] text-pretty",
             )}
           >
             {content.body}
