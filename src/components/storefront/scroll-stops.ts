@@ -1,396 +1,493 @@
 /**
- * Full screens to scroll by. A page marks its sections with `data-stop`; each stands right under the sticky header, and
- * one gesture of the wheel takes the page calmly to the next one, however hard it was thrown. A section taller than the
- * window, a running text above all, scrolls freely to its edge, and only from there does a gesture go on.
+ * The one way the public pages and the landing are scrolled (screen-stops.tsx sets it up for either).
  *
- * Only the wheel is ever taken over, and not where something under the pointer scrolls by itself. Keys, the scroll bar,
- * Tab, links, a found word and the way back work as everywhere; when they leave the page between two screens it is
- * brought to one. A visitor who asked for less motion scrolls freely.
+ * The page goes from one whole screen to the next, one a gesture, however hard the wheel is thrown, at the pace of a
+ * camera on a dolly. A hand that keeps turning goes on after a rest at every stop; what a touchpad runs out by itself
+ * is no gesture. The wheel is taken over for it, and only the wheel: not to zoom, not over what scrolls by itself and
+ * not within a section longer than the window. Keys, the scrollbar and anchors keep working and end on a stop too.
+ * It knows nothing of what the stops show.
  */
 
-/** Where the page may rest: a screen has one place, a section taller than the window all of `from` to `to`. */
 export interface Stop {
+  /** Pixels down the page, from the top. Between `from` and `to` the page may rest anywhere: more than a window. */
   from: number;
   to: number;
+  /** Seconds the way here from the stop before takes, and back; a page's own when not said. */
+  takes?: number | undefined;
 }
 
-/** One screen's travel, and a slip of less than `SLIP` of the window put right, in ms. */
-const TRAVEL = 1100;
-const NUDGE = 420;
-/** So much more for every further screen a link leads over. */
-const FURTHER = 150;
-const SLIP = 0.15;
-/** How long the page stands on a screen before a hand that keeps turning takes it on, in ms. */
-const DWELL = 500;
-/** Wheel input after this much quiet, in ms, is a new gesture. */
-const FRESH = 200;
-/** Less than this in all, in px, is a finger laid down, not a gesture. */
-const TREMBLE = 4;
-/** After a key, and after anything else, the page is still for this long before it is brought to a screen, in ms. */
-const KEY_REST = 110;
-const OTHER_REST = 360;
-/** Past a screen by less than this share of the window, a key still meant that screen. */
-const PAST = 0.04;
-const EXACT = 1;
-/** One line of a wheel that counts in lines, in px. */
-const LINE = 33;
+/** Seconds from one section to the next, and what every further window of a longer way adds. */
+const PAGE = 1.1;
+const FURTHER = 0.15;
+/** Seconds each stop is held for a hand that keeps turning. */
+const DWELL = 0.5;
+/** Seconds a page moved by something else stands before it is brought to a stop, and one whose scrollbar is held. */
+const PATIENCE = 0.11;
+const GRIP = 1;
+/** Two stops nearer than this are one, the later: the page cannot be scrolled past its end. */
+const APART = 48;
+/** Pixels off a stop that count as on it. */
+const NEAR = 8;
+/** Seconds of the dark a far jump goes through: down and up again. */
+const DARK = { down: 0.4, up: 0.7 };
 
-/** The places of a page `end` px long, from its sections' tops and heights and the `room` under the header. */
-export function stopsOf(
-  sections: readonly { top: number; height: number }[],
-  room: number,
-  end: number,
-): Stop[] {
-  const stops: Stop[] = [];
-  for (const { top, height } of sections) {
-    // The last links and the footer make one screen; a few pixels between them do not make two.
-    const from = top > end - room * PAST ? end : top;
-    if (stops.at(-1)?.from === from) continue;
-    const to = height <= room + EXACT ? from : Math.min(end, top + height - room);
-    stops.push({ from, to: Math.max(from, to) });
+/** A page's stops in order, none past its `end`, which is always the last of them. */
+export function stopsUpTo(end: number, stops: readonly Stop[]): Stop[] {
+  return [...stops, { from: end, to: end }]
+    .map((stop) => ({ ...stop, from: Math.min(end, stop.from), to: Math.min(end, stop.to) }))
+    .filter((stop, index, those) => {
+      const next = those[index + 1];
+      return !next || next.from - stop.from >= APART;
+    });
+}
+
+/** The stop a page at `y` goes to. `way`: 1 down, -1 up, 0 the nearest. */
+export function stopFor(stops: readonly Stop[], y: number, way: number): number {
+  if (way > 0) {
+    const next = stops.findIndex(({ from }) => from > y);
+    return next < 0 ? stops.length - 1 : next;
   }
-  if (stops.length > 0 && stops.at(-1)!.to < end - EXACT) stops.push({ from: end, to: end });
-  return stops;
+  if (way < 0)
+    return Math.max(
+      0,
+      stops.findLastIndex(({ to }) => to < y),
+    );
+  const off = stops.map(({ from, to }) => Math.max(from - y, y - to, 0));
+  return off.indexOf(Math.min(...off));
 }
 
-/** Where the next screen down (1) or up (-1) from `y` is, or null at either end. */
-export function onward(stops: readonly Stop[], y: number, way: 1 | -1): number | null {
-  if (way > 0) return stops.find(({ from }) => from > y + EXACT)?.from ?? null;
-  return stops.findLast(({ to }) => to < y - EXACT)?.to ?? null;
+/** Seconds from `y` to a stop: the whole way's time, or less for a part of it. */
+export function travelTime(stops: readonly Stop[], y: number, index: number): number {
+  const stop = stops[index]!;
+  const up = y > stop.to;
+  const other = stops[up ? index + 1 : index - 1];
+  const takes = (up ? other?.takes : stop.takes) ?? PAGE;
+  const goal = up ? stop.to : stop.from;
+  const whole = other ? Math.abs((up ? other.from : other.to) - goal) : 1;
+  const share = Math.min(1, Math.abs(goal - y) / Math.max(1, whole));
+  return takes * (0.35 + 0.65 * Math.sqrt(share));
 }
 
-const nearest = (stops: readonly Stop[], y: number) =>
-  stops.reduce((best, { from, to }) => {
-    const place = Math.min(to, Math.max(from, y));
-    return Math.abs(place - y) < Math.abs(best - y) ? place : best;
-  }, stops[0]?.from ?? y);
-
-/** Where a page left at `y` belongs. `way`: a key sent it that way; 0: a dragged bar, a found word, the way back. */
-export function restFor(stops: readonly Stop[], y: number, way: 1 | -1 | 0, room: number): number {
-  const near = nearest(stops, y);
-  if (way === 0 || Math.abs(near - y) <= room * PAST) return near;
-  return onward(stops, y, way) ?? near;
-}
+/** Where the camera has come up to speed and where it begins to slow down, in shares of the time. */
+const UP = 0.16;
+const DOWN = 0.46;
+const ramp = (u: number) => u * u * u - (u * u * u * u) / 2;
 
 /**
- * Tells a push of the hand from the wheel's own running on. A touchpad keeps sending ever smaller steps for a second or
- * two after the fingers have left it; a hand that keeps turning sends steps that do not shrink.
+ * How far a travel is at a share of its time, 0 to 1 of it. It sets off softly from the speed it already has (`start`, in
+ * whole ways a whole time; under 0 when the hand has turned), goes at one speed and takes half its time to come to rest.
  */
-export class Hand {
-  private steps: { at: number; size: number }[] = [];
-  private way = 0;
-  private sum = 0;
-
-  /** `fresh`: a new gesture, or one that has turned round; `pushing`: the hand is at it still. */
-  feel(delta: number, at: number): { fresh: boolean; pushing: boolean } {
-    const size = Math.abs(delta);
-    const before = this.steps.at(-1);
-    const turned = Math.sign(delta) !== this.way;
-    if (!before || turned || at - before.at >= FRESH) {
-      this.steps = [];
-      this.sum = 0;
-      this.way = Math.sign(delta);
-    }
-    const had = this.sum;
-    this.sum += size;
-    this.steps = [...this.steps.filter((step) => at - step.at < 2 * FRESH), { at, size }];
-    const mean = (from: number, to: number) => {
-      const part = this.steps.filter((step) => at - step.at >= from && at - step.at < to);
-      return part.reduce((total, step) => total + step.size, 0) / part.length;
-    };
-    return {
-      fresh: had < TREMBLE && this.sum >= TREMBLE,
-      pushing: mean(0, 0.6 * FRESH) >= Math.max(8, 0.9 * mean(FRESH, 2 * FRESH)),
-    };
-  }
+export function dolly(p: number, start = 0): number {
+  const top = (1 - (UP * start) / 2) / (UP / 2 + (DOWN - UP) + (1 - DOWN) / 2);
+  if (p >= 1) return 1;
+  if (p < UP) return start * p + (top - start) * UP * ramp(p / UP);
+  const past = (UP * (start + top)) / 2;
+  if (p < DOWN) return past + top * (p - UP);
+  const slow = 1 - DOWN;
+  return past + top * (DOWN - UP) + top * (p - DOWN - slow * ramp((p - DOWN) / slow));
 }
 
-/** From 0 to 1: sets off softly and takes long to come to a stand. */
-export const ease = (t: number) => 1 - (1 - t ** 1.9) ** 3.4;
-/** What is left of the speed the page had when it set off: turned back halfway it runs out before it returns. */
-const carry = (t: number) => t * (1 - t) ** 5;
+export type Gesture = "new" | "turning" | "running out";
 
-const KEYS_DOWN = new Set(["ArrowDown", "PageDown", " ", "End"]);
-const KEYS_UP = new Set(["ArrowUp", "PageUp", "Home"]);
+/** Tells a hand on the wheel or the touchpad from the run-out a touchpad adds to a push. */
+export function createGestures() {
+  let events: { at: number; size: number; way: number }[] = [];
+  const mean = (some: readonly { size: number }[]) =>
+    some.reduce((sum, { size }) => sum + size, 0) / Math.max(1, some.length);
+  /** `at` in milliseconds. */
+  return (at: number, delta: number): Gesture => {
+    const event = { at, size: Math.abs(delta), way: Math.sign(delta) };
+    const last = events.at(-1);
+    if (!last || at - last.at > 140 || last.way !== event.way) {
+      events = [event];
+      // The last pixels of a run-out come far apart.
+      return event.size >= 4 ? "new" : "running out";
+    }
+    events = [...events.filter((each) => at - each.at <= 260), event];
+    const recent = events.filter((each) => at - each.at <= 70);
+    const before = events.filter((each) => at - each.at > 70);
+    if (event.size < 8 || before.length === 0) return "running out";
+    // A run-out only ever gets weaker, by a quarter in a tenth of a second.
+    if (mean(recent) > mean(before) * 1.6) return "new";
+    return mean(recent) >= mean(before) * 0.95 ? "turning" : "running out";
+  };
+}
 
-/** Whether something between the pointer and the page takes this wheel for itself. */
-function taken(event: WheelEvent): boolean {
-  if (event.defaultPrevented || document.body.hasAttribute("data-scroll-locked")) return true;
-  for (let element = event.target as Element | null; element; element = element.parentElement) {
-    if (element === document.body || element === document.documentElement) return false;
-    if (element.scrollHeight <= element.clientHeight + EXACT) continue;
-    if (/auto|scroll/.test(getComputedStyle(element).overflowY)) return true;
+/** Keys that move a page, and which way. */
+const KEYS: Record<string, number> = {
+  PageDown: 1,
+  " ": 1,
+  ArrowDown: 1,
+  PageUp: -1,
+  ArrowUp: -1,
+};
+
+/** Whether something under the pointer scrolls by itself, that way. */
+function scrollsItself(target: EventTarget | null, way: number): boolean {
+  // A menu or a dialog lies over the page and holds it.
+  if (document.body.hasAttribute("data-scroll-locked")) return true;
+  for (
+    let element = target instanceof Element ? target : null;
+    element && element !== document.body;
+    element = element.parentElement
+  ) {
+    const room = element.scrollHeight - element.clientHeight;
+    if (room <= 1 || !/auto|scroll/.test(getComputedStyle(element).overflowY)) continue;
+    if (way > 0 ? element.scrollTop < room - 1 : element.scrollTop > 1) return true;
   }
   return false;
 }
 
-/** The page the browser itself opened: it may already be gliding to the section in the address. */
-let firstPage = true;
+export interface ScrollStops {
+  /** Lets a page that something else has just set stand where it is. */
+  still(): void;
+  /** Goes to a place the visitor picked: there at the page's own pace, or through the dark where it is far. */
+  visit(y: number): void;
+  /** Something on the page has another size: the same stop stands where it stood. */
+  refit(): void;
+  dispose(): void;
+}
 
-/** Starts the stops of the page in `root`; the answer ends them. */
-export function startScrollStops(root: HTMLElement): () => void {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => undefined;
-  const wheel = new Hand();
-  let stops: Stop[] = [];
-  let room = 0;
-  let end = 0;
-  /** The travel under way: where to, and which way it goes. */
-  let travel: { frame: number; goal: number; way: number } | null = null;
-  /** Where the page last stood, as a stop and how far into it, so it stands there again in another window. */
-  let stood = { index: -1, into: 0 };
-  let set = scrollY;
+export function createScrollStops({
+  stops,
+  focused = () => null,
+  cover = () => undefined,
+  rested = () => undefined,
+  reach = () => null,
+  page = window,
+}: {
+  /** In order down the page, none on a page scrolled freely; asked for whenever they are needed, as they move with the window and what is open. */
+  stops: () => readonly Stop[];
+  /** Where on the page the element that took the focus stands. */
+  focused?: () => number | null;
+  /** The dark over the page, 0 to 1. */
+  cover?: (dark: number) => void;
+  /** The page has come to rest. */
+  rested?: ((y: number) => void) | undefined;
+  /** How far the page may go that way for now; a travel waits there. */
+  reach?: ((way: number) => number | null) | undefined;
+  page?: Window;
+}): ScrollStops {
+  const gesture = createGestures();
+  let seen = page.scrollY;
+  /** Pixels a second. */
   let speed = 0;
-  /** When the last travel ended. */
-  let since = -DWELL;
-  let queued = 0;
-  /** The gesture that brought the page here is not over yet. */
-  let spent = false;
-  let timer = 0;
-  let by: "key" | "tab" | "other" = "other";
-  let way: 1 | -1 | 0 = 0;
-  let held = false;
-  /** The link within the page that was just followed: the name of its target. */
-  let linked: string | null = null;
+  let glide: {
+    from: number;
+    to: number;
+    way: number;
+    start: number;
+    gone: number;
+    takes: number;
+  } | null = null;
+  /** Seconds since the last travel ended, and since the page last moved. */
+  let here = DWELL;
+  let stood = 0;
+  /** What a hand has asked for while the page rests, and since when. */
+  let next: { way: number; at: number; sure: boolean } | null = null;
+  let leap: { to: number; gone: number; there: boolean } | null = null;
+  let resting = false;
+  let fingers = false;
+  let grip = false;
+  let tabbed = false;
+  let at: { index: number; into: number } | null = null;
+  let clock = 0;
+  let frame = 0;
+  let last = 0;
 
-  const measure = () => {
-    const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
-    room = innerHeight - header;
-    end = document.documentElement.scrollHeight - innerHeight;
-    const sections = Array.from(root.querySelectorAll("[data-stop]"), (section) => {
-      const { top, height } = section.getBoundingClientRect();
-      return { top: Math.max(0, top + scrollY - header), height };
-    });
-    stops = stopsOf(sections, room, end);
+  const to = (y: number) => {
+    seen = y;
+    page.scrollTo({ top: y, behavior: "instant" });
+    seen = page.scrollY;
   };
-  const go = (y: number) => {
-    scrollTo({ top: y, behavior: "instant" });
-    set = scrollY;
+  const wake = () => {
+    resting = false;
+    if (frame) return;
+    last = performance.now();
+    frame = page.requestAnimationFrame(loop);
   };
-  const halt = () => {
-    if (travel) cancelAnimationFrame(travel.frame);
-    travel = null;
-    speed = 0;
-    clearTimeout(queued);
-    queued = 0;
+
+  const travel = (all: readonly Stop[], index: number, goal: number, eager: boolean) => {
+    const y = page.scrollY;
+    at = { index, into: goal - all[index]!.from };
+    if (Math.abs(goal - y) <= 1) return false;
+    const takes = travelTime(all, y, index);
+    // A hand sees its page set off with the very first frame.
+    const start = speed ? (speed * takes) / (goal - y) : eager ? 0.35 : 0;
+    const way = Math.sign(goal - y);
+    glide = { from: y, to: goal, way, start: Math.min(1.6, Math.max(-1.6, start)), gone: 0, takes };
+    wake();
+    return true;
   };
-  const arrived = () => {
-    travel = null;
-    speed = 0;
-    by = "other";
-    way = 0;
-    const index = stops.findIndex(
-      ({ from, to }) => scrollY >= from - EXACT && scrollY <= to + EXACT,
+  /** One stop on, that way. */
+  const go = (way: number) => {
+    const all = stops();
+    const y = page.scrollY;
+    const index = stopFor(all, y + way * (glide ? 0 : NEAR), way);
+    const stop = all[index];
+    next = null;
+    return stop ? travel(all, index, way > 0 ? stop.from : stop.to, true) : false;
+  };
+  /** Whether the page lies in a section longer than the window with more of it to come, that way. */
+  const within = (way: number) => {
+    const y = page.scrollY;
+    if (glide) return undefined;
+    return stops().find(
+      ({ from, to: end }) =>
+        end - from > 1 && (way > 0 ? y >= from - 1 && y < end - 1 : y > from + 1 && y <= end + 1),
     );
-    stood = { index, into: index < 0 ? 0 : scrollY - stops[index]!.from };
+  };
+  /** What a gesture does now. */
+  const ask = (way: number, kind: Gesture) => {
+    if (kind === "running out") return;
+    if (glide) {
+      if (glide.way !== way) go(way);
+      // The page is slowing down already: this one is meant for what comes after.
+      else if (kind === "new" && glide.gone / glide.takes > 0.6)
+        next = { way, at: clock, sure: true };
+    } else if (here < DWELL) next = { way, at: clock, sure: kind === "new" || next?.sure === true };
+    else go(way);
   };
 
-  /** Where the page stands for `target` to be read: its whole screen, or in a text the target itself at the top. */
-  const placeOf = (target: Element) => {
-    measure();
-    const top = target.getBoundingClientRect().top + scrollY;
-    const stop = stops.findLast(({ from }) => from <= top - (innerHeight - room) + EXACT);
-    const { from, to } = stop ?? stops[0]!;
-    return Math.min(to, Math.max(from, top - parseFloat(getComputedStyle(target).scrollMarginTop)));
-  };
-  const setOut = (goal: number) => {
-    const carried = speed;
-    halt();
-    clearTimeout(timer);
-    const start = scrollY;
-    const far = Math.abs(goal - start);
-    const time =
-      far < room * SLIP ? NUDGE : TRAVEL + FURTHER * Math.min(4, Math.max(0, far / room - 1));
-    let gone = 0;
-    let last = performance.now();
-    const step = (now: number) => {
-      if (!travel) return;
-      // The bar, a link, a found word: something else has the page now.
-      if (Math.abs(scrollY - set) > 60) return other();
-      // A frame that came late moves the page no further than one that came in time.
-      const passed = Math.min(50, Math.max(1, now - last));
-      gone += passed;
-      last = now;
-      const t = Math.min(1, gone / time);
-      const before = scrollY;
-      go(t < 1 ? start + (goal - start) * ease(t) + carried * time * carry(t) : goal);
-      speed = (scrollY - before) / passed;
-      if (t < 1) travel.frame = requestAnimationFrame(step);
-      else {
-        since = now;
-        arrived();
-      }
-    };
-    set = start;
-    travel = { goal, way: Math.sign(goal - start), frame: requestAnimationFrame(step) };
-  };
-
+  /** Brings a page that was moved by something else to where it belongs. */
   const settle = () => {
-    if (held || travel || queued || stops.length === 0) return;
-    measure();
-    const y = scrollY;
-    let goal = restFor(stops, y, by === "key" ? way : 0, room);
-    const section = by === "tab" ? document.activeElement?.closest("[data-stop]") : null;
-    if (section) {
-      // The whole screen the focus is in; in a text taller than the window it stays where the browser put it.
-      const top = section.getBoundingClientRect().top + y - (innerHeight - room);
-      const stop = stops.findLast(({ from }) => from <= top + EXACT) ?? stops[0]!;
-      goal = Math.min(stop.to, Math.max(stop.from, y));
-    }
-    if (Math.abs(goal - y) <= EXACT) arrived();
-    else setOut(goal);
-  };
-  const wait = () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(settle, by === "other" ? OTHER_REST : KEY_REST);
-  };
-  const other = () => {
-    halt();
-    by = "other";
-    wait();
+    const all = stops();
+    if (all.length === 0) return;
+    const y = page.scrollY;
+    const focus = tabbed ? focused() : null;
+    tabbed = false;
+    const index =
+      focus === null
+        ? stopFor(all, y, 0)
+        : Math.max(
+            0,
+            all.findLastIndex(({ from }) => from <= focus + 1),
+          );
+    const stop = all[index]!;
+    speed = 0;
+    travel(all, index, Math.min(stop.to, Math.max(stop.from, y)), false);
   };
 
-  const onWheel = (event: WheelEvent) => {
-    if (event.ctrlKey || event.metaKey || stops.length === 0) return;
-    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || taken(event)) return;
-    const unit = event.deltaMode === 0 ? 1 : event.deltaMode === 1 ? LINE : room;
-    const delta = event.deltaY * unit;
-    const down = delta > 0 ? 1 : -1;
-    const now = performance.now();
-    const { fresh, pushing } = wheel.feel(delta, now);
-    if (travel) {
-      event.preventDefault();
-      if (!fresh || down === travel.way) return;
-      // Turned round on the way: back to the screen it is leaving, even when it has hardly left it.
-      const back = onward(stops, scrollY + 2 * travel.way, down);
-      if (back !== null) setOut(back);
+  const darken = (dt: number) => {
+    if (!leap) return;
+    leap.gone += dt;
+    if (!leap.there) {
+      cover(Math.min(1, leap.gone / DARK.down));
+      if (leap.gone < DARK.down) return;
+      to(leap.to);
+      leap.there = true;
+      leap.gone = -0.12;
       return;
     }
-    if (fresh) measure();
-    const y = scrollY;
-    const rested = now - since;
-    const asked = spent ? fresh || (pushing && rested >= DWELL) : fresh || pushing;
-    const inside = stops.find(({ from, to }) => y >= from - EXACT && y <= to + EXACT);
-    const left = inside ? (down > 0 ? inside.to - y : y - inside.from) : 0;
-    if (left > Math.abs(delta)) {
-      // Within a text the page is the visitor's, once the gesture that led here is over.
-      if (asked) spent = false;
-      if (spent) event.preventDefault();
-      by = "other";
-      return;
-    }
-    const goal = left > EXACT ? y + down * left : onward(stops, y, down);
-    if (goal === null) return;
-    event.preventDefault();
-    if (!asked && left <= EXACT) return;
-    const early = spent && left <= EXACT ? DWELL - rested : 0;
-    spent = true;
-    if (early <= 0) return setOut(goal);
-    // Asked for while the page has only just come to a stand: it goes on once it has stood.
-    clearTimeout(queued);
-    queued = window.setTimeout(() => {
-      queued = 0;
-      if (!travel) setOut(goal);
-    }, early);
-  };
-  const onScroll = () => {
-    if (travel || Math.abs(scrollY - set) <= EXACT) return;
-    set = scrollY;
-    const target = linked ? document.getElementById(linked) : null;
-    linked = null;
-    // At the page's own pace, and to the whole screen its target is on.
-    if (target) return setOut(placeOf(target));
-    if (by === "tab") return settle();
-    wait();
-  };
-  const onKey = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.key === "Tab") {
-      halt();
-      by = "tab";
-      return wait();
-    }
-    const typing = (event.target as Element).closest?.("input,textarea,select,[contenteditable]");
-    const pressing = event.key === " " && (event.target as Element).closest?.("button,a,summary");
-    if (typing || pressing) return;
-    const up = KEYS_UP.has(event.key) || (event.key === " " && event.shiftKey);
-    if (!up && !KEYS_DOWN.has(event.key)) return;
-    halt();
-    by = "key";
-    way = up ? -1 : 1;
-    wait();
-  };
-  const onDown = (event: PointerEvent) => {
-    linked = null;
-    // The scroll bar never tells when it is let go; it counts as at rest once it is held still.
-    if (event.clientX >= document.documentElement.clientWidth) other();
-    else held = true;
-  };
-  const onUp = () => {
-    held = false;
-    if (!travel) wait();
-  };
-  const onTouch = (event: TouchEvent) => {
-    held = event.touches.length > 0;
-    if (held) halt();
-    else wait();
-  };
-  const onClick = (event: MouseEvent) => {
-    const link = (event.target as Element).closest?.<HTMLAnchorElement>("a[href*='#']");
-    if (link?.pathname !== location.pathname) return;
-    halt();
-    linked = decodeURIComponent(link.hash.slice(1));
-  };
-  /** Another window, another zoom, a section that grew: the page stands on the same screen as before. */
-  const onSize = () => {
-    const { index, into } = stood;
-    measure();
-    const stop = stops[index];
-    if (!stop || held) return;
-    if (travel) {
-      const goal = nearest(stops, travel.goal);
-      if (Math.abs(goal - travel.goal) > EXACT) setOut(goal);
-      return;
-    }
-    go(Math.min(stop.to, stop.from + into));
+    const up = Math.max(0, leap.gone) / DARK.up;
+    cover(Math.max(0, 1 - up));
+    if (up >= 1) leap = null;
   };
 
-  measure();
-  arrived();
-  // Opened at a section of the page; one the visitor comes back to stands where the browser put it.
-  const named = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
-  const opened = scrollY <= EXACT || (firstPage && entry?.type === "navigate");
-  firstPage = false;
-  if (named && root.contains(named) && stops.length > 0 && opened) {
-    go(placeOf(named));
-    arrived();
+  const step = (dt: number) => {
+    clock += dt;
+    darken(dt);
+    if (glide) {
+      glide.gone = Math.min(glide.takes, glide.gone + dt);
+      const p = glide.gone / glide.takes;
+      const y = seen;
+      const goal = glide.from + (glide.to - glide.from) * dolly(p, glide.start);
+      const bound = reach(glide.way);
+      if (bound !== null && (goal - bound) * glide.way > 0.5) {
+        glide.gone -= dt;
+        speed = 0;
+        if ((bound - seen) * glide.way > 0) to(bound);
+        return;
+      }
+      to(goal);
+      if (dt > 0) speed = (seen - y) / dt;
+      if (p < 1) return;
+      glide = null;
+      speed = 0;
+      here = 0;
+      stood = PATIENCE;
+      rested(seen);
+      return;
+    }
+    here += dt;
+    const y = page.scrollY;
+    stood = Math.abs(y - seen) > 0.5 ? 0 : stood + dt;
+    seen = y;
+    if (here >= DWELL && next) {
+      const { way, sure } = next;
+      // A hand that was turning is still turning, or it has let go.
+      if (sure || clock - next.at < 0.26) {
+        next = null;
+        if (go(way)) return;
+      }
+      next = null;
+    }
+    if (fingers || leap || stood < (grip ? GRIP : PATIENCE)) return;
+    settle();
+    if (!glide && here >= DWELL) {
+      resting = true;
+      rested(seen);
+    }
+  };
+
+  function loop(now: number) {
+    frame = 0;
+    // A frame that came late moves the page no further than one that came in time.
+    step(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    // A travel that has just begun has asked for the next frame itself; a second chain of them could not be stopped.
+    if (!resting && !frame) frame = page.requestAnimationFrame(loop);
   }
-  wait();
-  const size = new ResizeObserver(() => {
-    if (Math.abs(scrollY - set) <= EXACT) onSize();
-  });
-  size.observe(root);
-  // The footer is outside the page's own part and grows when the company's details arrive: the last screen moves with it.
-  size.observe(document.body);
-  const quiet = { passive: true } as const;
-  const ears: readonly (readonly [string, (event: never) => void, AddEventListenerOptions])[] = [
-    ["wheel", onWheel, { passive: false }],
-    ["scroll", onScroll, quiet],
-    ["keydown", onKey, quiet],
-    ["pointerdown", onDown, quiet],
-    ["pointerup", onUp, quiet],
-    ["pointercancel", onUp, quiet],
-    ["touchstart", onTouch, quiet],
-    ["touchend", onTouch, quiet],
-    ["touchcancel", onTouch, quiet],
-    ["click", onClick, quiet],
-    ["resize", onSize, quiet],
-  ];
-  for (const [name, ear, how] of ears) addEventListener(name, ear as EventListener, how);
-  return () => {
-    halt();
-    clearTimeout(timer);
-    size.disconnect();
-    for (const [name, ear] of ears) removeEventListener(name, ear as EventListener);
+
+  const wheel = (event: WheelEvent) => {
+    if (event.ctrlKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    const lines = event.deltaMode === 0 ? 1 : event.deltaMode === 1 ? 33 : page.innerHeight;
+    const delta = event.deltaY * lines;
+    const way = Math.sign(delta);
+    const kind = gesture(event.timeStamp || performance.now(), delta);
+    if (event.defaultPrevented || scrollsItself(event.target, way) || !stops().length) return;
+    const long = within(way);
+    if (long) {
+      // It scrolls by itself as far as the section goes; from its edge on it takes a gesture of its own. What is left
+      // of the push that led here is not meant for it.
+      const edge = way > 0 ? long.to : long.from;
+      const past = (edge - page.scrollY) * way <= Math.abs(delta);
+      if (here >= DWELL && !past) return;
+      event.preventDefault();
+      if (here < DWELL) return;
+      to(edge);
+      here = 0;
+      return wake();
+    }
+    // At the page's own ends the browser does what it does there.
+    if (!glide && (way > 0 ? page.scrollY >= stops().at(-1)!.to - 1 : page.scrollY <= 1)) return;
+    event.preventDefault();
+    if (!leap || leap.there) ask(way, kind);
+  };
+  const key = (event: KeyboardEvent) => {
+    const typing = (event.target as Element | null)?.closest?.(
+      "input, textarea, select, button, summary, [contenteditable]",
+    );
+    if (event.key === "Tab") {
+      tabbed = true;
+      return wake();
+    }
+    if (event.ctrlKey || event.altKey || event.metaKey || typing || !stops().length) return;
+    if (event.key === "Home" || event.key === "End") {
+      const all = stops();
+      const end = event.key === "End" ? all.at(-1)!.to : 0;
+      if (far(end)) jump(end);
+      return;
+    }
+    const way = event.key === " " && event.shiftKey ? -1 : KEYS[event.key];
+    if (way && !within(way)) ask(way, event.repeat ? "turning" : "new");
+  };
+  const press = (event: PointerEvent) => {
+    grip = event.clientX >= page.document.documentElement.clientWidth;
+    if (!grip) return;
+    glide = null;
+    next = null;
+    speed = 0;
+    wake();
+  };
+  const free = (event: PointerEvent) => {
+    if (event.buttons || !grip) return;
+    grip = false;
+    stood = 0;
+    wake();
+  };
+  const touch = (event: TouchEvent) => {
+    fingers = event.touches.length > 0;
+    glide = null;
+    next = null;
+    stood = 0;
+    speed = 0;
+    wake();
+  };
+  const moved = () => {
+    const off = Math.abs(page.scrollY - seen);
+    // A key's own scroll on the way to the stop it has asked for.
+    if (glide && off > 0.5) to(seen);
+    else if (leap && !leap.there && off > 0.5) to(seen);
+    else if (off > 1) {
+      stood = 0;
+      wake();
+    }
+  };
+  /** Another window, another zoom, a part that has grown: the same stop stands where it stood. */
+  const refit = () => {
+    const stop = at && stops()[at.index];
+    if (!stop || grip || fingers || leap) return;
+    const goal = Math.min(stop.to, stop.from + at!.into);
+    // A travel only aims anew.
+    if (glide) glide.to = goal;
+    // A page on its way by itself is left alone, and so is one that stands right: it may be about to set out.
+    else if (resting && Math.abs(goal - page.scrollY) > 1) {
+      speed = 0;
+      to(goal);
+      wake();
+    }
+  };
+  const far = (y: number) => Math.abs(y - page.scrollY) > page.innerHeight * 1.5;
+  const jump = (y: number) => {
+    glide = null;
+    next = null;
+    speed = 0;
+    leap = { to: y, gone: 0, there: false };
+    wake();
+  };
+
+  const visit = (y: number) => {
+    if (far(y)) return jump(y);
+    const all = stops();
+    const index = stopFor(all, y, 0);
+    next = null;
+    speed = 0;
+    if (travel(all, index, y, false))
+      glide!.takes =
+        PAGE + FURTHER * Math.max(0, Math.abs(y - page.scrollY) / page.innerHeight - 1);
+  };
+
+  const passive = { passive: true } as const;
+  page.addEventListener("wheel", wheel, { passive: false });
+  page.addEventListener("keydown", key, passive);
+  page.addEventListener("pointerdown", press, passive);
+  page.addEventListener("pointermove", free, passive);
+  page.addEventListener("pointerup", free, passive);
+  for (const name of ["touchstart", "touchend", "touchcancel"] as const)
+    page.addEventListener(name, touch, passive);
+  page.addEventListener("scroll", moved, passive);
+  page.addEventListener("resize", refit);
+  wake();
+
+  const still = () => {
+    glide = null;
+    next = null;
+    speed = 0;
+    seen = page.scrollY;
+    stood = 0;
+    here = 0;
+    wake();
+  };
+
+  return {
+    still,
+    visit,
+    refit,
+    dispose() {
+      page.cancelAnimationFrame(frame);
+      resting = true;
+      frame = 0;
+      cover(0);
+      page.removeEventListener("wheel", wheel);
+      page.removeEventListener("keydown", key);
+      page.removeEventListener("pointerdown", press);
+      page.removeEventListener("pointermove", free);
+      page.removeEventListener("pointerup", free);
+      for (const name of ["touchstart", "touchend", "touchcancel"] as const)
+        page.removeEventListener(name, touch);
+      page.removeEventListener("scroll", moved);
+      page.removeEventListener("resize", refit);
+    },
   };
 }

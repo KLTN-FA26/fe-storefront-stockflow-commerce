@@ -90,4 +90,6 @@
   letter-spacing: -0.02em;
   line-height: 1.2;
   overflow-wrap: anywhere;
+  /* A long name takes two even lines, never one word alone. */
+  text-wrap: balance;
 }
