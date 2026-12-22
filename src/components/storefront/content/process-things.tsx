@@ -74,7 +74,7 @@ const PICTURES: Readonly<
 > = {
   sheet: { src: "/print/sheet-fan.webp", width: 2600, height: 1330 },
   carton: { src: "/print/carton.webp", width: 1500, height: 1080 },
-  truck: { src: "/landing/cut/t1-truck-side.webp", width: 2800, height: 1400 },
+  truck: { src: "/print/truck-corner.webp", width: 1400, height: 639 },
 };
 
 /** What the order is at a step: a file, a signed page, a printed sheet, a cup, a carton, a truck. */

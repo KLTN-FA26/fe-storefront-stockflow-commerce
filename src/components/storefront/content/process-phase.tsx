@@ -12,7 +12,7 @@ const WIDTHS: Readonly<Record<ProcessThing, string>> = {
   sheet: "w-[clamp(16rem,37svh,26rem)]",
   cup: "w-[clamp(7rem,16.5svh,11.5rem)]",
   carton: "w-[clamp(12rem,28svh,19rem)]",
-  truck: "w-[clamp(26rem,64svh,34rem)]",
+  truck: "w-[25rem]",
 };
 
 /** One step: what is done and by whom, its deadline and what the customer gets; on the line, what the order is now. */

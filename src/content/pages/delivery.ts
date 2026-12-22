@@ -2,7 +2,7 @@ import { FACTS } from "../facts";
 
 import type { ReadingPageContent } from "../types";
 
-/** What the truck of the opening carries on its side. */
+/** What the opening says over the truck. */
 export const DELIVERY_OPENING = {
   sign: { label: "Phí vận chuyển", value: "đã gồm trong đơn giá" },
 } as const;
