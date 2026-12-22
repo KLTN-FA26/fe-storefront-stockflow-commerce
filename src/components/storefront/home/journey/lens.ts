@@ -5,7 +5,7 @@ layout(location=0) in vec2 at;
 out vec2 uv;
 void main() { uv = vec2(at.x, 1.0 - at.y); gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0); }`;
 
-export type Picture = HTMLImageElement | HTMLCanvasElement;
+export type Picture = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
 export interface Lens {
   /** Puts a picture in the shader's sampler of that name. */
@@ -13,14 +13,6 @@ export interface Lens {
   draw(values: Record<string, number>): void;
   dispose(): void;
 }
-
-export const picture = (src: string) =>
-  new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = src;
-  });
 
 /** Null when WebGL 2 is not to be had or the shader does not build: the caller's plain pictures then stand in. */
 export function openLens(canvas: HTMLCanvasElement, fragment: string): Lens | null {

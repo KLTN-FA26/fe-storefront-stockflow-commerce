@@ -1,4 +1,5 @@
-import { openLens, picture } from "./lens";
+import { fetchPicture } from "./film";
+import { openLens } from "./lens";
 
 /**
  * The first leg of the camera's way: along one long table top, out of the cafe, past the wall between the rooms and
@@ -84,11 +85,14 @@ export async function mountTravel(
   /** Asked once the pictures are here: a journey taken down meanwhile must not touch the canvas of the next one. */
   gone: () => boolean,
 ): Promise<Travel | null> {
-  const images = await Promise.all([picture(from), picture(to)]).catch(() => null);
+  const images = await Promise.all([fetchPicture(from), fetchPicture(to)]).catch(() => null);
   if (gone()) return null;
   const lens = images && openLens(canvas, FRAGMENT);
   if (!lens) return null;
+  // One picture at a time: handing either over is a frame's work.
   lens.show("from", images[0]);
+  await new Promise((resolve) => window.setTimeout(resolve, 40));
+  if (gone()) return null;
   lens.show("to", images[1]);
   return {
     draw: ({ way, shutter }) => lens.draw({ way, shutter, lower: EDGE_OFFSET }),

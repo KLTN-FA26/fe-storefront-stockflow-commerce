@@ -81,6 +81,11 @@ function loadImage(src: string) {
   });
 }
 
+const DOCK_LIGHT = "/landing/3d/dock-light.webp";
+
+/** Lets the page have its frames between two pieces of the work of setting the scene up. */
+const breathe = () => new Promise<void>((resolve) => window.setTimeout(resolve, 16));
+
 /** Mounts the scene in `slot`; rejects when WebGL or the model is not to be had, and then leaves the slot empty. */
 export async function mountTruckScene(options: TruckSceneOptions): Promise<TruckScene> {
   const { slot } = options;
@@ -105,7 +110,7 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     renderer.toneMappingExposure = 0.75;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setClearColor(0x000000, 0);
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
 
@@ -121,15 +126,19 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     // The photograph lights the truck.
     const plate = await new THREE.TextureLoader().loadAsync(plateSrc);
     plate.colorSpace = THREE.SRGBColorSpace;
-    plate.mapping = THREE.EquirectangularReflectionMapping;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromEquirectangular(plate);
-    scene.environment = environment.texture;
-    scene.environmentIntensity = 0.45;
     disposables.push(plate);
-    pmrem.dispose();
-    disposables.push(environment);
+    // What it throws on every side of the truck, worked out once from the dock's photograph (three's own light map,
+    // from its PMREMGenerator) and kept as a file: working it out here would hold the page up for most of a second.
+    const light = await new THREE.TextureLoader().loadAsync(DOCK_LIGHT);
+    light.colorSpace = THREE.SRGBColorSpace;
+    light.mapping = THREE.CubeUVReflectionMapping;
+    light.generateMipmaps = false;
+    light.minFilter = THREE.LinearFilter;
+    scene.environment = light;
+    disposables.push(light);
+    scene.environmentIntensity = 0.45;
 
+    await breathe();
     scene.add(new THREE.HemisphereLight(0x8ea4c8, 0x3a3226, 0.1));
     const lamp = (x: number, y: number, z: number) => {
       const spot = new THREE.SpotLight(0xffb866, 220, 40, 0.9, 0.8, 1.4);
@@ -196,6 +205,7 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     scene.add(truckRoot);
     const gltf = await new GLTFLoader().loadAsync(modelSrc);
     const model = gltf.scene;
+    await breathe();
     let found: THREE.Mesh | null = null;
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -232,6 +242,7 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     for (let i = 0; i <= 160; i += 1) {
       const x = -LENGTH / 2 + (LENGTH * i) / 160;
       tops.push([x, topAt(x)]);
+      if (i % 3 === 2) await breathe();
     }
     const boxTop = Math.max(...tops.map(([, y]) => y));
     const inBox = tops.filter(([, y]) => y > boxTop - 0.12).map(([x]) => x);
@@ -249,9 +260,12 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
       const x = boxMinX + (boxMaxX - boxMinX) * share;
       sidePlus = Math.max(sidePlus, sideAt(x, midY, 1));
       sideMinus = Math.min(sideMinus, sideAt(x, midY, -1));
+      await breathe();
     }
     let boxBottom = 0.8;
+    let probes = 0;
     for (let y = midY; y > 0.2; y -= 0.02) {
+      if ((probes += 1) % 3 === 0) await breathe();
       if (sideAt(midX, y, 1) < sidePlus - 0.07) {
         boxBottom = y + 0.02;
         break;
@@ -570,6 +584,7 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
       }
 
     // ---- the storefront's mark on the side that faces the lens
+    await breathe();
     const liveryCanvas = document.createElement("canvas");
     liveryCanvas.width = 2048;
     liveryCanvas.height = 768;
@@ -642,6 +657,7 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
       decalMesh = decal;
     }
 
+    await breathe();
     // ---- the reflection in the wet concrete: the truck mirrored, drawn small on a sheet of its own (layer 1),
     // then streaked, rippled and let through only where the photographed floor is wet
     const REFLECTED = 1;
@@ -778,9 +794,11 @@ void main(){
     let state: TruckState = { push: 0, lights: 0, away: 0, back: 1 };
     let frame = 0;
     let disposed = false;
+    /** Nothing is drawn before the shaders stand: a frame asked for earlier would wait for them. */
+    let built = false;
     const draw = () => {
       frame = 0;
-      if (disposed) return;
+      if (disposed || !built) return;
       aim(-0.9 * state.push);
       for (const { material, full } of lit) material.opacity = full * state.lights;
       for (const beam of beams) beam.intensity = 60 * state.lights;
@@ -821,7 +839,40 @@ void main(){
     canvas.setAttribute("aria-hidden", "true");
     renderer.setPixelRatio(1);
     resize();
-    // The first frame compiles the shaders; the canvas joins the page once it has drawn.
+    // The shaders are built on the side and the textures handed over one at a time; the canvas joins the page once
+    // it has drawn.
+    /** Every program there is, a shadow's and a reflection's too, has been linked. */
+    const linked = async () => {
+      const programs = () => (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+      while (!disposed && !programs().every((program) => program.isReady())) await breathe();
+    };
+    // The shadows are drawn with a program of their own, which no mesh of the scene carries.
+    const caster = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }),
+    );
+    scene.add(caster);
+    // Drawn on the reflection's sheet a material is another program than on the canvas.
+    renderer.setRenderTarget(reflection);
+    renderer.compile(scene, camera);
+    renderer.setRenderTarget(null);
+    await linked();
+    renderer.compile(scene, camera);
+    await linked();
+    scene.remove(caster);
+    for (const texture of [
+      paint.map,
+      paint.normalMap,
+      paint.roughnessMap,
+      paint.metalnessMap,
+      liveryTexture,
+    ])
+      if (texture) {
+        await breathe();
+        renderer.initTexture(texture);
+      }
+    await breathe();
+    built = true;
     draw();
     slot.append(canvas);
 

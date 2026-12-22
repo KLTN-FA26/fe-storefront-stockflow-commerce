@@ -320,6 +320,18 @@ export function ImageJourney({
   const [live, setLive] = useState(false);
   const look = useRef({ photo, ink, name, printedName });
   const paint = useRef<() => void>(() => undefined);
+  /** The copy of the cup the closing section shows. */
+  const shot = useRef({ url: "", gone: false });
+  useEffect(() => {
+    const held = shot.current;
+    held.gone = false;
+    return () => {
+      held.gone = true;
+      URL.revokeObjectURL(held.url);
+      held.url = "";
+      setCupShot(null);
+    };
+  }, [setCupShot]);
 
   useEffect(() => {
     if (!LANDING_ASSETS.C1.ready) return;
@@ -354,7 +366,16 @@ export function ImageJourney({
       whole.width = 800;
       whole.height = 1000;
       drawCupComposite(whole, { photo, ink, text: name });
-      setCupShot(whole.toDataURL("image/webp", 0.9));
+      // Encoded away from the page's own thread.
+      whole.toBlob(
+        (blob) => {
+          if (!blob || shot.current.gone) return;
+          URL.revokeObjectURL(shot.current.url);
+          setCupShot((shot.current.url = URL.createObjectURL(blob)));
+        },
+        "image/webp",
+        0.9,
+      );
     }, 400);
     return () => window.clearTimeout(timer);
   }, [photo, ink, name, printedName, setCupShot]);
