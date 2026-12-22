@@ -131,7 +131,7 @@ export function PrintComparison() {
                       className="text-ink-primary mb-5 w-full max-w-[13rem]"
                     />
                   ) : null}
-                  <span className="heading-serif text-2xl leading-8">{name}</span>
+                  <span className="heading-serif-small">{name}</span>
                 </th>
               );
             })}

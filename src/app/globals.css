@@ -240,6 +240,16 @@
   text-wrap: balance;
 }
 
+/* At 24px the display cut's hairlines fade on a screen, so the small headings are heavier and a little wider. */
+@utility heading-serif-small {
+  font-family: var(--font-public-serif), var(--font-display), serif;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-stretch: 87.5%;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
 @layer base {
   * {
     @apply border-border-default outline-brand/50;
