@@ -908,9 +908,8 @@
     linear-gradient(
       90deg,
       rgb(13 11 8 / 94%) var(--pad),
-      rgb(13 11 8 / 80%) calc(var(--pad) + var(--col) * 0.25),
-      rgb(13 11 8 / 30%) calc(var(--pad) + var(--col) * 0.4),
-      transparent calc(var(--pad) + var(--col) * 0.5)
+      rgb(13 11 8 / 82%) calc(var(--pad) + var(--col) * 0.3),
+      transparent calc(var(--pad) + var(--col) * 0.42)
     ),
     radial-gradient(ellipse 62% 70% at 66% 52%, transparent 52%, rgb(8 7 5 / 62%) 100%);
 }

@@ -39,21 +39,21 @@ export const PAPERS: readonly Paper[] = [
     id: "signed",
     src: "/landing/docs/contract-signed.webp",
     alt: "Trang ký của hợp đồng: hai bên đã ký điện tử, bên mua ký bằng mã OTP",
-    sharp: [545, 682],
+    sharp: [471, 608],
     marked: [],
     pending: [
-      [344, 603, 184, 73],
-      [110, 603, 184, 73],
+      [344, 529, 184, 73],
+      [110, 529, 184, 73],
     ],
   },
   {
     id: "plan",
     src: "/landing/docs/contract-plan.webp",
     alt: "Điều khoản thanh toán của hợp đồng: bảng các đợt thanh toán",
-    sharp: [482, 634],
+    sharp: [459, 620],
     marked: [
-      [509, 544, 44, 15],
-      [501, 577, 52, 15],
+      [498, 520, 53, 15],
+      [492, 553, 59, 15],
     ],
     pending: [],
   },
@@ -100,15 +100,15 @@ export const SHOTS = {
   /** The sheet on the desk, whole, with the pen beside it. */
   desk: shot(298, 440, { s: 1.14, cx: 11.5, cy: 1, tilt: 21, soft: 0.3 }),
   /** The quote's first line: product, cartons, price a carton. */
-  quoteLines: shot(318, 352, { s: 1.86, cx: 15.5, cy: 0, tilt: 10, soft: 1 }),
+  quoteLines: shot(318, 352, { s: 1.58, cx: 22.6, cy: 0, tilt: 10, soft: 1 }),
   /** Down the quote to what is to pay. */
-  quoteTotal: shot(318, 702, { s: 1.98, cx: 15.5, cy: 3, tilt: 9, soft: 1 }),
+  quoteTotal: shot(318, 702, { s: 1.6, cx: 23, cy: 3, tilt: 9, soft: 1 }),
   /** Back, while the contract's signature page is laid over. */
-  turn: shot(298, 560, { s: 1.34, cx: 12, cy: 2, tilt: 17, soft: 0.6 }),
+  turn: shot(298, 560, { s: 1.3, cx: 16.5, cy: 2, tilt: 17, soft: 0.6 }),
   /** The two signature blocks. */
-  signatures: shot(319, 626, { s: 2.02, cx: 15.5, cy: 2, tilt: 9, soft: 1 }),
+  signatures: shot(319, 545, { s: 1.6, cx: 23, cy: 2, tilt: 9, soft: 1 }),
   /** The payment plan's table. */
-  plan: shot(318, 566, { s: 1.9, cx: 15.5, cy: 1, tilt: 9, soft: 1 }),
+  plan: shot(318, 540, { s: 1.58, cx: 22.6, cy: 1, tilt: 9, soft: 1 }),
 } as const;
 
 /** The quote's sharp lines while the lens reads its first row, before it goes down to the total. */

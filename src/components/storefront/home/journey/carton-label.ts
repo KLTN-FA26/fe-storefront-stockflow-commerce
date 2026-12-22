@@ -3,7 +3,7 @@
  * a black badge, the QR code, then the SKU and what is in the box, and the Code 128 barcode at the foot. Both codes
  * are real: they were worked out once for this sample LPN and are kept here as their bars, so a scanner reads it.
  */
-const LPN = "LPN-20261112-000418";
+const LPN = "LPN-20261212-000418";
 /** 21 rows of 21 modules, a row a hexadecimal number. */
 const QR =
   "1fc37f 104141 175d5d 175e5d 17595d 105141 1fd57f 1d00 17c97c 485a1 1fc5a5 1a08fc a75d3 17f3 1fc325 1052e6 1754ad 1759ac 175520 104911 1fd924";
@@ -68,7 +68,7 @@ export function drawCartonLabel(canvas: HTMLCanvasElement, name: string) {
     text(caption, left, y, 32, 700, 150);
     text(value, left + 160, y, 52, weight, right - left - 160);
   };
-  field("SKU", "LY-GIAY-12OZ", 396, 800);
+  field("SKU", "LY12-MLC-01", 396, 800);
   field("HÀNG", `Ly giấy 12 oz, ${name}`, 474, 600);
   const modules = [...BARS].reduce((sum, width) => sum + Number(width), 0);
   // Ten modules of quiet zone stay clear at either end.
