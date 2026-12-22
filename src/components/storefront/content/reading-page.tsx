@@ -30,9 +30,6 @@ export function ReadingPage({
   cover?: Picture;
   slots?: Readonly<Record<string, SlotRenderer>>;
 }) {
-  const sections = content.sections.filter(
-    (section) => !isSlotSection(section) || slots[section.slot],
-  );
   return (
     <>
       <PageHeading
@@ -55,6 +52,24 @@ export function ReadingPage({
         </div>
       ) : null}
       {content.key ? <KeyFactRow facts={content.key} /> : null}
+      <ReadingBody content={content} slots={slots} />
+    </>
+  );
+}
+
+/** The sections with their table of contents, and the pages to read next. */
+export function ReadingBody({
+  content,
+  slots = {},
+}: {
+  content: ReadingPageContent;
+  slots?: Readonly<Record<string, SlotRenderer>>;
+}) {
+  const sections = content.sections.filter(
+    (section) => !isSlotSection(section) || slots[section.slot],
+  );
+  return (
+    <>
       <ReadingGrid toc={<PageToc items={sections.map(({ id, title }) => ({ id, title }))} />}>
         {sections.map((section) => (
           <ContentSection key={section.id} id={section.id} title={section.title}>

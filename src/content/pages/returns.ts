@@ -2,6 +2,35 @@ import { FACTS } from "../facts";
 
 import type { ReadingPageContent } from "../types";
 
+/** The opening: the deadline to report a fault, counted in days, and what it depends on. */
+export const RETURN_OPENING = {
+  lead: "Hàng in theo thiết kế riêng được trả khi có lỗi. Báo lỗi kèm ảnh trong thời hạn này.",
+  label: "ngày kể từ ngày giao",
+  notes: [
+    `Tính trọn ngày thứ ${FACTS.returnWindowDays}, giờ Việt Nam. Hợp đồng có thể ghi thời hạn khác.`,
+    "Quá hạn báo lỗi, hàng của đợt giao đó được coi là đã chấp nhận.",
+  ],
+  action: { href: "/account/returns", label: "Gửi yêu cầu trả hàng" },
+} as const;
+
+export interface ReturnFault {
+  code: "MISPRINT" | "DAMAGED" | "WRONG_ITEM" | "MISSING";
+  name: string;
+  /** Where the page says more about it. */
+  href?: string;
+}
+
+export const RETURN_FAULTS = {
+  title: "Lỗi nào được trả",
+  note: "Không trả vì đổi ý.",
+  items: [
+    { code: "MISPRINT", name: "In sai" },
+    { code: "DAMAGED", name: "Hư hỏng" },
+    { code: "WRONG_ITEM", name: "Giao sai" },
+    { code: "MISSING", name: "Giao thiếu", href: "#giao-thieu" },
+  ] as const satisfies readonly ReturnFault[],
+} as const;
+
 export const RETURNS: ReadingPageContent = {
   title: "Trả hàng và khiếu nại",
   description:
@@ -11,14 +40,8 @@ export const RETURNS: ReadingPageContent = {
     "Hàng in theo thiết kế riêng được trả khi có lỗi: in sai, hư hỏng, giao sai hoặc giao thiếu. Không trả vì đổi ý.",
   ],
   key: {
-    id: "thoi-han",
-    title: "Thời hạn và điều kiện",
+    title: "Khi gửi yêu cầu trả hàng",
     items: [
-      {
-        label: "Báo lỗi",
-        value: `Trong ${FACTS.returnWindowDays} ngày kể từ ngày giao`,
-        note: `Tính trọn ngày thứ ${FACTS.returnWindowDays}, giờ Việt Nam. Hợp đồng có thể ghi thời hạn khác.`,
-      },
       {
         label: "Ảnh kèm theo",
         value: `1 đến ${FACTS.returnPhotosMax} ảnh`,
@@ -35,7 +58,6 @@ export const RETURNS: ReadingPageContent = {
         note: "Không đổi hàng khác.",
       },
     ],
-    foot: "Quá hạn báo lỗi, hàng của đợt giao đó được coi là đã chấp nhận.",
   },
   sections: [
     {

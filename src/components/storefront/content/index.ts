@@ -9,5 +9,6 @@ export { PrintMethodsPage } from "./print-page";
 export { ProcessPage } from "./process-page";
 export { ProductsPage } from "./products-page";
 export { ReadingPage, type SlotRenderer } from "./reading-page";
+export { ReturnsPage } from "./returns-page";
 export { ContentLink, RichText } from "./rich-text";
 export { TemplateFigure } from "./template-figure";
