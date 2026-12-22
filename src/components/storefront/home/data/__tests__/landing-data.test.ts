@@ -239,7 +239,9 @@ describe("landing assets", () => {
           ? "cut/"
           : /^D\d$/.test(id)
             ? "docs/"
-            : "";
+            : /^S\d+[AB]?$/.test(id)
+              ? "real/"
+              : "";
       const stem = folder ? `/landing/${folder}${id.toLowerCase()}-` : `/landing/${id}.`;
       expect(asset.src.startsWith(stem)).toBe(true);
       expect(asset.width).toBeGreaterThan(0);

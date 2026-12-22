@@ -74,11 +74,10 @@
 }
 
 /*
- * The stages follow one another as the camera goes, not as edges crossing the screen. A picture that comes in on the
- * same strip as the one before is lapped over it by a soft edge (`--lap`, from the side `--lap-to` starts at) that is
- * only there while the strip runs.
+ * Two pictures of the page on one strip: the second is lapped over the first by a soft edge (`--lap`, from the side
+ * `--lap-to` starts at) that is only there while the strip runs.
  */
-.journey[data-live="true"] .scene:not(.hero, [data-scene="design"]) {
+.journey[data-live="true"] :is(.scene[data-scene="papers"], .film) {
   --lap: 0;
   --lap-to: 90deg;
   -webkit-mask-image: linear-gradient(
@@ -89,29 +88,169 @@
   mask-image: linear-gradient(var(--lap-to), rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
 }
 
-/* The way down the aisle is only there for the journey; without it the stages follow each other directly. */
-.aisle {
+/* ---- the film: one canvas for every place from the light table to the dock */
+.film {
   display: none;
 }
 
-.journey[data-live="true"] .aisle {
+.journey[data-live="true"] .film {
   display: block;
-  visibility: hidden;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: #0d0c0a;
 }
 
-.aisle .shade {
-  background: linear-gradient(0deg, rgb(10 10 9 / 78%) 0%, rgb(10 10 9 / 30%) 22%, transparent 42%);
+/* As large as covers the window; which part of its height is seen goes with the place (projection.ts). */
+.filmFrame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--frame-w);
+  aspect-ratio: 16 / 9;
+  margin-left: calc(var(--frame-w) / -2);
+  margin-top: calc(var(--frame-w) * 9 / -32);
+  will-change: transform;
 }
 
-.placeName {
+.filmCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.journey[data-live="true"] .scene[data-filmed] {
+  background: none;
+  pointer-events: none;
+}
+
+.journey[data-live="true"] .scene[data-filmed] .plateFrame {
+  display: none;
+}
+
+/* The dark the picture goes down into: at the journey's end, and when the scroll has gone too far to be followed. */
+.veil {
+  display: none;
+}
+
+.journey[data-live="true"] .veil {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  opacity: 0;
+  background: #0d0d0c;
+  pointer-events: none;
+}
+
+/* ---- the places passed on the way: a line and a sentence at the foot of the picture */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.5rem 1.5rem;
+  padding: 4rem var(--pad);
+}
+
+.journey[data-live="true"] .notes {
+  display: contents;
+}
+
+.note {
+  margin: 0;
+}
+
+.journey[data-live="true"] .note {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.notePicture {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.notePicture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.noteShade {
+  display: none;
+}
+
+.journey[data-live="true"] .noteShade {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse calc(var(--pad) + var(--col) * 0.5) 62% at 12% 100%,
+      rgb(10 9 7 / 90%) 0%,
+      rgb(10 9 7 / 66%) 42%,
+      transparent 100%
+    ),
+    linear-gradient(0deg, rgb(10 9 7 / 74%) 0%, rgb(10 9 7 / 34%) 16%, transparent 34%);
+}
+
+.journey[data-live="true"] .note[data-stands="right"] .noteShade {
+  background:
+    radial-gradient(
+      ellipse calc(var(--col) * 0.62) 58% at 68% 100%,
+      rgb(10 9 7 / 88%) 0%,
+      rgb(10 9 7 / 62%) 42%,
+      transparent 100%
+    ),
+    linear-gradient(0deg, rgb(10 9 7 / 74%) 0%, rgb(10 9 7 / 34%) 16%, transparent 34%);
+}
+
+.noteWords {
+  margin-top: 1rem;
+}
+
+.journey[data-live="true"] .noteWords {
   position: absolute;
   left: var(--pad);
-  bottom: calc(var(--rail-h, 5rem) + 1rem);
+  bottom: clamp(5.25rem, 13svh, 7.5rem);
   margin: 0;
-  font-size: calc(var(--text) * 2);
+  max-width: calc(var(--col) * 0.52);
+}
+
+.noteTitle {
+  font-family: var(--font-display, inherit);
+  font-size: 1.25rem;
+  line-height: 1.3;
   font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+}
+
+.journey[data-live="true"] .noteTitle {
+  font-size: clamp(1.625rem, min(calc(var(--col) * 0.0285), 5.1svh), 4rem);
+  line-height: 1.2;
+}
+
+.noteText {
+  margin-top: 0.5rem;
+  max-width: 34em;
+  font-size: var(--text);
+  line-height: 1.6;
+  color: var(--ink-soft);
+  text-wrap: balance;
+}
+
+.journey[data-live="true"] .noteText {
+  color: color-mix(in srgb, var(--ink) 86%, var(--bg));
+}
+
+/* Its first column is the title's; a title of two lines keeps the sentence as narrow as itself. */
+.journey[data-live="true"] .note[data-stands="right"] .noteWords {
+  left: calc(var(--pad) + var(--col) * 0.42);
+}
+
+.journey[data-live="true"] .note[data-lines="2"] .noteText {
+  max-width: 15em;
 }
 
 /* A hand on the camera: the pictures behind the cup are never quite still. The same breath for all, in step. */
@@ -305,15 +444,17 @@
     linear-gradient(0deg, rgb(10 10 9 / 66%) 0%, transparent 17%);
 }
 
+/* The light stays on the label and the scanner between the words at the top and the rail at the foot. */
 .scene[data-words="top"] .shade {
   background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--bg) 94%, transparent) 0%,
-      color-mix(in srgb, var(--bg) 60%, transparent) 36%,
-      transparent 62%
+    radial-gradient(
+      ellipse calc(var(--pad) + var(--col) * 0.4) 52% at 0% 0%,
+      rgb(10 9 7 / 90%) 0%,
+      rgb(10 9 7 / 74%) 50%,
+      transparent 100%
     ),
-    linear-gradient(0deg, color-mix(in srgb, var(--bg) 70%, transparent) 0%, transparent 26%);
+    linear-gradient(180deg, rgb(10 9 7 / 76%) 0%, rgb(10 9 7 / 46%) 17%, transparent 34%),
+    linear-gradient(0deg, rgb(10 9 7 / 68%) 0%, transparent 24%);
 }
 
 /* ---- words ---- */
@@ -322,8 +463,9 @@
   display: block;
   overflow-x: visible;
   overflow-y: clip;
-  padding-block: 0.12em;
-  margin-block: -0.12em;
+  /* Room for a stacked mark above (Ế, Ộ) and one below (ạ, ự): what is cut off is only a line on its way in. */
+  padding-block: 0.24em 0.3em;
+  margin-block: -0.24em -0.3em;
 }
 
 .mask > span {
@@ -380,7 +522,7 @@
 
 @keyframes rise {
   from {
-    translate: 0 112%;
+    translate: 0 150%;
   }
 }
 
@@ -521,7 +663,7 @@
 }
 
 .journey[data-live="true"] .scene[data-words="split"] .figure small {
-  max-width: 9.5rem;
+  max-width: none;
 }
 
 .aside {
@@ -652,7 +794,7 @@
   opacity: 0;
 }
 
-.journey[data-live="true"][data-band="sheet"] .sheet {
+.journey[data-live="true"] .sheet {
   display: block;
   position: absolute;
   inset: 0;
@@ -725,47 +867,6 @@
   top: calc(var(--my) * 100%);
   height: var(--cup-u);
   will-change: transform;
-}
-
-/* The band off the cup, lying flat beside it: drawn in the cup picture's own space, far wider than the cup. */
-.unrolled {
-  display: none;
-}
-
-.journey[data-live="true"] .unrolled {
-  display: block;
-  position: absolute;
-  left: 0;
-  top: 0;
-  filter: drop-shadow(0 22px 28px rgb(0 0 0 / 50%)) brightness(0.96) sepia(0.1);
-}
-
-.flatNote {
-  display: none;
-}
-
-/* The cup's box is scaled down to its place on the desk; the note's type is set large to come out at reading size. */
-.journey[data-live="true"] .flatNote {
-  display: flex;
-  gap: 1.5rem;
-  position: absolute;
-  left: 104%;
-  top: 92%;
-  width: 200%;
-  justify-content: center;
-  font-size: 1.8rem;
-  line-height: 2.6rem;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  color: color-mix(in srgb, var(--ink) 74%, transparent);
-}
-
-.journey[data-live="true"][data-band="sheet"] :is(.unrolled, .flatNote) {
-  display: none;
-}
-
-.flatNote span {
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---- the papers: each page laid on the desk's photographed sheet ---- */
@@ -922,71 +1023,6 @@
   top: 46%;
   width: 53%;
   container-type: inline-size;
-}
-
-/* A paper sticker: it keeps its own white, takes the carton's light through a soft shade and a little blur. */
-/* The carton's label: thermal print on the photographed blank label. */
-.label {
-  position: absolute;
-  container-type: inline-size;
-  overflow: hidden;
-  transform: perspective(40rem) rotateY(-4deg);
-}
-
-.labelPrint {
-  position: absolute;
-  inset: 9% 8%;
-  display: flex;
-  flex-direction: column;
-  gap: 6%;
-  color: #1c1c1a;
-  font-size: 13cqw;
-  line-height: 1.1;
-  mix-blend-mode: multiply;
-  filter: blur(0.3px);
-}
-
-.scan {
-  position: absolute;
-  left: -4%;
-  right: -4%;
-  height: 2px;
-  opacity: 0;
-  background: #ff3b30;
-  box-shadow: 0 0 10px 2px rgb(255 59 48 / 70%);
-}
-
-.livery[hidden],
-.headlamp[hidden],
-.tailLamp[hidden] {
-  display: none;
-}
-
-.label small {
-  font-size: 8cqw;
-  letter-spacing: 0.08em;
-  opacity: 0.7;
-}
-
-.label strong {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 700;
-}
-
-.barcode {
-  display: block;
-  flex: 1;
-  background: repeating-linear-gradient(
-    90deg,
-    #1a1b18 0 2px,
-    transparent 2px 3px,
-    #1a1b18 3px 4px,
-    transparent 4px 7px,
-    #1a1b18 7px 10px,
-    transparent 10px 12px
-  );
 }
 
 /* The decal: flat on the box's side, multiplied into the paint so the photograph's light stays on top of it. */

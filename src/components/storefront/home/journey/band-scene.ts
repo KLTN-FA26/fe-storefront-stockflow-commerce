@@ -275,7 +275,7 @@ function compile(gl: WebGL2RenderingContext): WebGLProgram | null {
   return null;
 }
 
-/** Sets the sheet up on `canvas`; null without WebGL 2, and then the drawn band (flat-template.ts) stands in. */
+/** Sets the sheet up on `canvas`; null without WebGL 2, and then the cup keeps its printed band. */
 export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): BandScene | null {
   const gl = canvas.getContext("webgl2", {
     alpha: true,

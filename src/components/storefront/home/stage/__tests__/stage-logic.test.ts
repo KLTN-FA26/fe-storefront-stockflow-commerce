@@ -4,15 +4,19 @@ import { APP_ROUTES, STORE_ROUTES } from "@/constants";
 
 import { LANDING_ASSETS } from "../../data/landing-assets";
 import {
-  AISLE_REST,
-  CUP_MARKS,
+  ARRIVES,
+  eased,
+  FILM_LENGTH,
   JOURNEY_SPAN,
-  PASSES,
-  RESTS,
-  restFor,
-  STAGES,
-  STARTS,
-} from "../../journey/stages";
+  leanAt,
+  PLACES,
+  placeAt,
+  placeFor,
+  stepAt,
+  ZONES,
+} from "../../journey/reel";
+import { createPlayer, type Moment } from "../../journey/player";
+import { CUP_MARKS, STAGES } from "../../journey/stages";
 import { quoteTarget } from "../quote-target";
 
 describe("the journey's stages", () => {
@@ -27,50 +31,102 @@ describe("the journey's stages", () => {
     for (const stage of STAGES) {
       expect(stage.lines.length).toBeGreaterThan(1);
       expect(stage.figure.value).toBeGreaterThan(0);
-      expect(LANDING_ASSETS[stage.plate].src).toMatch(/^\/landing\/plates\//);
+      expect(LANDING_ASSETS[stage.plate].src).toMatch(/^\/landing\/(plates|real)\//);
     }
   });
 
   it("places the cup on the opening screen and at the design stage only", () => {
     expect(CUP_MARKS).toHaveLength(2);
   });
+});
 
-  it("gives every screen its start, in order, and ends after the last stage", () => {
-    expect(STARTS).toHaveLength(STAGES.length + 2);
-    expect([...STARTS]).toEqual([...STARTS].sort((a, b) => a - b));
-    expect(JOURNEY_SPAN).toBeGreaterThan(STARTS[STARTS.length - 1]!);
+describe("the journey's film", () => {
+  it("goes through the plant and the warehouse in the order the goods do", () => {
+    expect(PLACES.map((place) => place.id)).toEqual([
+      ...["counter", "design", "flat", "quote", "signed", "plan", "proof"],
+      ...["window", "press", "blanks", "former", "packing"],
+      ...["cartons", "aisle", "racks", "staging", "loading", "sky", "dock", "away"],
+    ]);
+    const steps = PLACES.map((place) => place.step);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
   });
 
-  it("lets every stage rest, composed, before the next one starts to come in", () => {
-    expect([...RESTS]).toEqual([...RESTS].sort((a, b) => a - b));
-    STAGES.forEach((_, index) => {
-      const next = STARTS[index + 2]!;
-      // The stop between the racks is on the way to a stage, not one of its own moments.
-      const rests = RESTS.filter(
-        (rest) => rest >= STARTS[index + 1]! && rest < next && rest !== AISLE_REST,
-      );
-      expect(rests.length).toBeGreaterThan(0);
-      if (index < STAGES.length - 1)
-        expect(rests.at(-1)!).toBeLessThanOrEqual(next - PASSES[index + 2]!);
-    });
+  it("has words at every place: a stage's own, or a line of what is seen there", () => {
+    const told = ["counter", "design", "flat", "quote", "signed", "plan", "proof", "cartons"];
+    for (const place of PLACES)
+      if (!["dock", "away", ...told].includes(place.id)) expect(place.note?.title).toBeTruthy();
   });
 
-  it("eases a stopped scroll on to a composed moment, and never far back against the hand", () => {
-    const [, design, papers] = STARTS;
-    const settled = RESTS.find((rest) => rest > papers!)!;
-    // Just short of a moment, going down: on to it. Just past it: back on it.
-    expect(restFor(design! + 0.2, 1)).toBe(RESTS[1]);
-    expect(restFor(RESTS[1]! + 0.1, 1)).toBe(RESTS[1]);
-    // A little way down the opening screen is nobody's moment: the scroll stays where it was left.
-    expect(restFor(0.3, 1)).toBe(0.3);
-    // A stage half way in is brought in; one that has barely started is let go again.
-    expect(restFor(papers! - PASSES[2] * 0.4, 1)).toBe(settled);
-    expect(restFor(papers! - PASSES[2] * 0.9, 1)).toBe(RESTS[2]);
-    // Going back up, the pass is undone from the same distance.
-    expect(restFor(papers! - PASSES[2] * 0.5, -1)).toBe(RESTS[2]);
-    for (let at = 0; at <= JOURNEY_SPAN; at += 0.05) {
-      for (const going of [1, -1]) expect(Math.abs(restFor(at, going) - at)).toBeLessThan(1.5);
+  it("gives every place time to be reached and room on the scroll", () => {
+    expect(ARRIVES).toHaveLength(PLACES.length);
+    for (let index = 1; index < PLACES.length; index += 1) {
+      expect(ARRIVES[index]!).toBeGreaterThan(ARRIVES[index - 1]!);
+      expect(ZONES[index]!).toBeGreaterThan(ZONES[index - 1]!);
     }
+    expect(JOURNEY_SPAN).toBeGreaterThan(ZONES.at(-1)!);
+    expect([eased(0), eased(1)]).toEqual([0, 1]);
+  });
+
+  it("names a stage once its picture is taking over, never while the last one's still stands", () => {
+    for (const id of ["design", "quote", "proof", "cartons", "loading"]) {
+      const { index, from, there } = placeAt(id);
+      expect(stepAt(from)).toBe(PLACES[index - 1]!.step);
+      expect(stepAt(there)).toBe(PLACES[index]!.step);
+    }
+  });
+
+  it("asks for one place a zone and holds on to it against a trembling hand", () => {
+    expect(placeFor(0, 0)).toBe(0);
+    expect(placeFor(ZONES[4]! + 0.01, 3)).toBe(4);
+    expect(placeFor(ZONES[4]! - 0.02, 4)).toBe(4);
+    expect(placeFor(ZONES[4]! - 0.2, 4)).toBe(3);
+    expect(placeFor(JOURNEY_SPAN, 0)).toBe(PLACES.length - 1);
+    expect(leanAt(ZONES[4]!, 4)).toBe(0);
+    expect(leanAt(ZONES[5]!, 4)).toBe(1);
+  });
+
+  it("always comes to rest at a place, wherever the scroll stops and whichever way it came", () => {
+    let scroll = 0;
+    let moment: Moment | null = null;
+    const player = createPlayer({
+      scrolled: () => scroll,
+      seen: () => true,
+      loaded: () => true,
+      show: (next) => {
+        moment = next;
+      },
+    });
+    player.tick(0.016);
+    const stops = Array.from({ length: 60 }, (_, index) => (index * 0.137) % JOURNEY_SPAN);
+    for (const stop of [...stops, ...stops.reverse(), JOURNEY_SPAN, 0]) {
+      scroll = stop;
+      for (let frame = 0; frame < 60 * 12; frame += 1) player.tick(0.016);
+      expect(ARRIVES).toContain(moment!.now);
+      expect(moment!.now).toBeLessThanOrEqual(FILM_LENGTH);
+    }
+  });
+
+  it("does not set off for a picture that is not here yet", () => {
+    let here = false;
+    let scroll = 0;
+    let now = 0;
+    const player = createPlayer({
+      scrolled: () => scroll,
+      seen: () => true,
+      loaded: (place) => here || place < 6,
+      show: (next) => {
+        now = next.now;
+      },
+    });
+    player.tick(0.016);
+    for (let place = 1; place <= 6; place += 1) {
+      scroll = ZONES[place]! + 0.05;
+      for (let frame = 0; frame < 300; frame += 1) player.tick(0.016);
+    }
+    expect(now).toBe(ARRIVES[5]);
+    here = true;
+    for (let frame = 0; frame < 300; frame += 1) player.tick(0.016);
+    expect(now).toBe(ARRIVES[6]);
   });
 });
 

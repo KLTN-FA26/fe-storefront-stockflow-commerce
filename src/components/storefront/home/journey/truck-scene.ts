@@ -52,6 +52,8 @@ export type TruckSceneOptions = {
 export type TruckScene = {
   set(state: TruckState): void;
   setInk(ink: string): void;
+  /** Lays the truck as it stands at the dock, unlit, over a picture of the dock: what the film comes down to. */
+  stand(on: CanvasRenderingContext2D, width: number, height: number): void;
   dispose(): void;
 };
 
@@ -837,6 +839,14 @@ void main(){
       },
       setInk(ink) {
         paintLivery(ink);
+        invalidate();
+      },
+      stand(on, width, height) {
+        const now = state;
+        state = { push: 0, lights: 0, away: 0, back: now.back };
+        draw();
+        on.drawImage(canvas, 0, 0, width, height);
+        state = now;
         invalidate();
       },
       dispose() {

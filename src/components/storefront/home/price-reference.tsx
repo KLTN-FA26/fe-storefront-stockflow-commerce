@@ -37,7 +37,7 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
       className="bg-bg-subtle"
       plate={
         // Sold by the carton: the racks of sealed cartons.
-        <SectionPlate src={LANDING_ASSETS.P4.src} position="50% 55%">
+        <SectionPlate src={LANDING_ASSETS.S6.src} position="50% 55%">
           <SectionTitle id="prices-title">Giá thị trường để bạn so</SectionTitle>
         </SectionPlate>
       }
