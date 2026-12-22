@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 
 /** The column of every public page; its edges are the header's (`--page-w`, `--page-x`, set by the site layout). */
 export const contentContainer =
-  "mx-auto w-full max-w-[var(--page-w,85rem)] px-4 sm:px-6 lg:px-[var(--page-x,2.5rem)]";
+  "mx-auto w-full max-w-[var(--page-w)] px-4 sm:px-6 lg:px-[var(--page-x)]";
 
 /** "22/12/2026" from "2026-12-22": the day the text changed, written the Vietnamese way. */
 export function formatUpdated(isoDate: string): string {

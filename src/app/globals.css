@@ -56,7 +56,13 @@
   --account-page-padding: 2.5rem;
   --header-h: 116px;
   --sticky-top: calc(var(--header-h) + 16px);
-  /* The footer from 1280px up, where its columns stand side by side. */
+  /*
+   * The column of the header, the footer and every public page: 85rem, wider only as the window gets taller, so on a
+   * wide and low window what belongs together stays together. A length, never a share: pages measure with it.
+   */
+  --page-w: min(100vw, max(85rem, calc((100svh - var(--header-h)) * 1.9)));
+  --page-x: 2.5rem;
+  /* The footer from 1280px up, where its columns stand side by side: at least this tall, whatever has loaded of it. */
   --footer-h: 446px;
   /*
    * The inks and stocks the public pages show. Printed matter does not change with the page's theme, so neither do

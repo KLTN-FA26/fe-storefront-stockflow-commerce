@@ -40,7 +40,7 @@ export function LandingSection({
 
 /** The page's column, a whole window tall. */
 export const column =
-  "relative mx-auto min-h-[calc(100svh-var(--header-h,0px))] w-full max-w-[var(--page-w,85rem)] px-10";
+  "relative mx-auto min-h-[calc(100svh-var(--header-h,0px))] w-full max-w-[var(--page-w)] px-10";
 
 /** The ring of whatever takes the keyboard on a coloured ground: the colour of the words there. */
 export const focusRing =

@@ -1,5 +1,6 @@
 import { Closing } from "@/components/storefront/home/closing";
 import { cupWrapArea, loadPrintFacts } from "@/components/storefront/home/data/print-facts";
+import { FooterSign } from "@/components/storefront/home/footer-sign";
 import { ImageJourney } from "@/components/storefront/home/journey/image-journey";
 import { OpeningScript } from "@/components/storefront/home/journey/opening-script";
 import { LandingStops } from "@/components/storefront/home/landing-stops";
@@ -36,6 +37,7 @@ export default async function HomePage() {
       <TermsLedger />
       <QuickFaq />
       <Closing />
+      <FooterSign />
       <LandingStops />
     </ShopNameProvider>
   );

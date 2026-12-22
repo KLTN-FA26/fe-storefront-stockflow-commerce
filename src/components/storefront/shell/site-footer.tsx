@@ -10,9 +10,8 @@ import { CustomerOnly, VisitorOnly } from "./session-view";
 
 import type { NavLink } from "./nav-config";
 
-/** The home page sets its pictures in a wider column (`--page-w`, `--page-x`); there the shell lines up with it. */
-const container =
-  "mx-auto w-full max-w-[var(--page-w,80rem)] px-4 sm:px-6 lg:px-[var(--page-x,2rem)]";
+/** The column every public page lines up on (globals.css). */
+const container = "mx-auto w-full max-w-[var(--page-w)] px-4 sm:px-6 lg:px-[var(--page-x)]";
 const focusRing =
   "focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none";
 
@@ -43,7 +42,7 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-border-default bg-bg-surface border-t">
+    <footer className="border-border-default bg-bg-surface border-t xl:min-h-[var(--footer-h)]">
       <div
         className={cn(
           container,
