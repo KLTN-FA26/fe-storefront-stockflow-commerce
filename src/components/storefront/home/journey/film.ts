@@ -1,15 +1,15 @@
 /**
- * The projector: every leg of the camera between the places of the journey (reel.ts), and the places themselves, drawn
- * on one canvas.
+ * The projector: the camera's way from the printed blanks to the warehouse and out over the roof (reel.ts), on one canvas the
+ * size of the window.
  *
- * A photograph is only true from where it was taken, so the camera never goes into one further than it can show: a
- * picture turns, passes or comes nearer as one rigid piece - no edge in it ever bends or leans - and a thing is not
- * brought nearer than its picture is sharp; before that the next photograph, taken closer or from another side, has
- * taken over. Depth comes from things that really stand apart: the cup, the sill and the window before the plant.
- * Every frame is gathered over the time a shutter is open, as a camera does, and nothing is drawn out at rest.
+ * A photograph is only true from where it was taken, unless one knows how far away each thing in it stands. Here that is
+ * known: the table of blanks has a small depth map, the aisle is a box - floor, two rows of racks, end
+ * wall, roof - and the building outside is a paper model of its walls, roof and yard. Every ray of the lens is followed
+ * to the surface it meets and takes its colour there, so when the camera moves, what is near moves more than what is far,
+ * straight things stay straight, and it can go down the aisle or come down from the sky in one move.
  *
- * Plain WebGL 2. The shaders are built by the browser on the side and the pictures decoded off the page's thread, so
- * getting ready costs the scroll nothing. One frame per `draw`; nothing runs by itself.
+ * Between two rooms the lens passes the wall or the roof that parts them, as a camera on a crane passes a set.
+ * Plain WebGL 2; one frame per `draw`, nothing runs by itself. The shaders are built by the browser on the side.
  */
 
 const VERTEX = `#version 300 es
@@ -17,198 +17,189 @@ layout(location=0) in vec2 at;
 out vec2 uv;
 void main() { uv = vec2(at.x, 1.0 - at.y); gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0); }`;
 
-const TAPS = 20;
+const TAPS = 9;
+
 const HEAD = `#version 300 es
 precision highp float;
-#define TAPS ${TAPS}
 in vec2 uv;
-uniform sampler2D a;     // the place left
-uniform sampler2D b;     // the place gone to
-uniform float p;         // how far along, 0 to 1
-uniform float open;      // how much of that goes by while the shutter is open
-uniform float sa;        // how close the lens is on either picture while it stands there
-uniform float sb;
-uniform float settle;    // how much closer the second is met before it settles
-uniform vec4 way;
-uniform vec4 more;
+uniform vec2 view;     // the window, in widths and heights of a photograph that covers it
+uniform vec4 strip;    // way across or up (0, 1), how far along when the shutter opens and closes, the wall between
+uniform vec4 here[4];  // the room left and the room gone to: two sets of figures each, as the shutter opens
+uniform vec4 then[4];  // and as it closes
+uniform int taps;
 out vec4 colour;
-const vec3 DARK = vec3(0.0062, 0.0056, 0.0048);
-
+const vec3 DARK = vec3(0.0052, 0.0047, 0.004);
 vec3 film(vec3 c) { return pow(c, vec3(2.2)); }
 float noise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
-vec2 spot;               // the point of the frame being looked at, and how far out of focus it is
-float haze = 0.0;
-float lod(float travelled) {
-  return log2(max(1.0, max(travelled * 2240.0 / float(TAPS) * 1.4, haze * 2240.0 * 0.42)));
-}
-/** The lens pulls its focus as one picture takes over from the other: 1 at at, 0 well before and after. */
-float pull(float t, float at) { float d = (t - at) / 0.13; return exp(-d * d); }
-vec3 one(vec2 at, float level) { return film(textureLod(a, 0.5 + (at - 0.5) / sa, level).rgb); }
-vec3 two(vec2 at, float level) { return film(textureLod(b, 0.5 + (at - 0.5) / sb, level).rgb); }
-void show(vec3 c) {
-  float dust = fract(sin(dot(gl_FragCoord.xy, vec2(39.346, 11.135))) * 43758.5453) - 0.5;
-  colour = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)) + dust / 255.0, 1.0);
+vec3 look(sampler2D from, vec2 at) { return film(texture(from, at).rgb); }
+/** Where in a photograph a point is seen once the lens has moved by \`shift\`: each thing by how near it stands. */
+vec2 relief(sampler2D depth, vec2 at, float shift) {
+  vec2 q = at;
+  for (int i = 0; i < 6; i++) q.x = at.x - shift * textureLod(depth, clamp(q, 0.0, 1.0), 0.0).r;
+  return q;
 }
 `;
 
-/** The frame at one moment `t` of the leg, gathered over the open shutter. */
-const GATHER = `
-void main() {
-  int taps = open < 0.0004 ? 1 : TAPS;
-  // Every point starts its row of taps elsewhere, so they never show as copies of an edge.
-  float shake = taps == 1 ? 0.5 : noise();
-  vec3 c = vec3(0.0);
-  for (int i = 0; i < TAPS; i++) {
-    if (i >= taps) break;
-    haze = 0.0075 * blurred(p);
-    float turn = 2.39996 * float(i) + 6.28318 * shake;
-    spot = uv + haze * sqrt((float(i) + 0.5) / float(TAPS)) * vec2(cos(turn), sin(turn) * 1.7778);
-    c += frame(clamp(p + ((float(i) + shake) / float(taps) - 0.5) * open, 0.0, 1.0));
-  }
-  show(c / float(taps));
-}`;
-
-const SHADERS = {
-  /** Standing still. `more`: the label under the scanner - how far down its print has come, and its box. */
-  stand: `
-void main() {
-  vec2 at = 0.5 + (uv - 0.5) / sa;
-  vec3 c = one(uv, 0.0);
-  if (more.x > 0.0) {
-    float line = mix(more.y, more.z, more.x);
-    c = mix(c, film(textureLod(b, at, 0.0).rgb), step(at.y, line));
-    float lit = smoothstep(0.0, 0.02, more.x) * smoothstep(1.0, 0.97, more.x);
-    float across = smoothstep(way.x - 0.01, way.x, at.x) * smoothstep(way.y + 0.01, way.y, at.x);
-    float d = abs(at.y - line);
-    c += lit * across * vec3(1.0, 0.05, 0.03) * (exp(-d * 1500.0) * 1.6 + exp(-d * 90.0) * 0.12);
-  }
-  show(c);
+const ROOMS = {
+  /** a: the photograph's box in the window (left, top, width, height); b.x: the lens to one side, b.y: how close. */
+  blanks: `
+uniform sampler2D blanks, blanksDepth;
+vec3 blanksAt(vec2 at, vec4 a, vec4 b) {
+  vec2 aim = a.xy + vec2(0.58, 0.62) * a.zw;
+  vec2 q = (aim + (at - aim) / b.y - a.xy) / a.zw;
+  // The table goes on into the dark beyond the photograph's own edges.
+  float lit = smoothstep(-0.03, 0.13, q.x) * smoothstep(0.0, 0.1, q.y + step(a.y, 0.001)) * smoothstep(1.0, 0.86, q.y);
+  q = relief(blanksDepth, q + vec2(b.x * 0.75, 0.0), b.x);
+  return mix(DARK, look(blanks, clamp(q, 0.0, 1.0)), lit);
 }`,
-
-  /**
-   * The lens goes over to the next place: turning, rising or passing the end of a wall. way.xy: towards which side;
-   * way.z: the dark thing passed on the way, in frames; way.w: 1 where its near edge catches the light.
-   */
-  pass:
-    `
-float blurred(float t) { return 0.0; }
-vec3 frame(float t) {
-  bool flat_ = way.x != 0.0;
-  float axis = flat_ ? (way.x > 0.0 ? spot.x : 1.0 - spot.x) : (way.y > 0.0 ? spot.y : 1.0 - spot.y);
-  float whole = 1.0 + way.z;
-  float gone = axis + t * whole;
-  float level = lod(open * whole * (flat_ ? 1.0 : 0.5625));
-  vec3 c = DARK + way.w * vec3(0.03, 0.021, 0.012) * exp(-max(0.0, gone - 1.0) * 26.0);
-  float soft = 0.012;
-  // The soft edges lie in the gap, not in the pictures: standing still, a picture fills the frame to its last line.
-  float first = 1.0 - smoothstep(1.0, 1.0 + soft, gone);
-  float second = smoothstep(whole - soft, whole, gone);
-  if (first > 0.0) {
-    float q = flat_ ? (way.x > 0.0 ? gone : 1.0 - gone) : (way.y > 0.0 ? gone : 1.0 - gone);
-    c = mix(c, one(flat_ ? vec2(q, spot.y) : vec2(spot.x, q), level), first);
+  /** a: where the aisle's far end is in the window, how far down it the lens is, how far it has risen. */
+  aisle: `
+uniform sampler2D aisle;
+vec3 aisleAt(vec2 at, vec4 a, vec4 b) {
+  const vec2 END = vec2(0.4943, 0.5127);  // where the photograph has it
+  vec2 r = (at - a.xy) * view * vec2(1.77778, 1.0);
+  float t = 1.0 - a.z;
+  t = min(t, (r.x < 0.0 ? -0.174 : 0.185) / (abs(r.x) < 1e-4 ? 1e-4 * (r.x < 0.0 ? -1.0 : 1.0) : r.x));
+  t = min(t, r.y > 0.0 ? (0.1218 + a.w) / max(r.y, 1e-4) : (0.363 - a.w) / max(-r.y, 1e-4));
+  vec3 p = vec3(r * t, a.z + t);
+  p.y -= a.w;
+  vec2 q = END + p.xy / p.z / vec2(1.77778, 1.0);
+  return look(aisle, q);
+}`,
+  /** a: where the lens is, in metres, and how far it looks down; b.x: how much of the dock's own photograph shows. */
+  outside: `
+uniform sampler2D sky, dock;
+uniform mat3 wall, roof, back, yard;
+uniform float foot;                      // the photograph of the dock hangs this much lower than the window's middle
+const float WALL = -16.8, EAVE = 3.98, PITCH = 0.13, HALF = 9.0, LEFT = -13.7, RIGHT = 13.2;
+vec2 plan(mat3 m, vec2 at) { vec3 q = m * vec3(at, 1.0); return q.xy / q.z; }
+// The gate is wider on the photograph from the air than on the one from the yard: its posts are laid on each other.
+float gate(float x) {
+  if (x < 5.41) return LEFT + (x - LEFT) * (4.74 - LEFT) / (5.41 - LEFT);
+  if (x < 8.47) return 4.74 + (x - 5.41) * (9.27 - 4.74) / (8.47 - 5.41);
+  return 9.27 + (x - 8.47) * (RIGHT - 9.27) / (RIGHT - 8.47);
+}
+vec2 dockUv(vec3 d) {
+  const float c = 0.99983, s = -0.01834;
+  float deep = -d.y * s - d.z * c, up = d.y * c - d.z * s;
+  return vec2(0.5 + d.x / deep / 1.0871, 0.5 - up / deep / 0.6115);
+}
+vec3 outsideAt(vec2 at, vec4 a, vec4 b) {
+  vec2 f = (at - 0.5) * view;
+  f.y -= foot;
+  float c = cos(a.w), s = sin(a.w);
+  vec3 r = vec3(f.x * 1.0871, 0.0, 0.0) + vec3(0.0, -s, -c) - f.y * 0.6115 * vec3(0.0, c, -s);
+  // Only the sky of the dock's photograph, never the wall under it: that wall stands in its own place below.
+  vec2 high = dockUv(vec3(r.x, max(r.y, 0.012), min(r.z, -0.2)));
+  // Seen from the air the horizon is far down the picture: the photograph's own sky is drawn together to reach it, and
+  // softer the further it is drawn, or its last rows would hang down as threads.
+  float low = max(high.y - 0.12, 0.0);
+  float down = smoothstep(2.4, 1.5, a.y);
+  float soft = min(high.y, 0.12) + 0.095 * (1.0 - exp(-low * 6.0));
+  high.y = max(mix(soft, min(high.y, 0.28), down), 0.002);
+  vec3 air = film(textureLod(dock, high, (1.0 - down) * clamp(low * 40.0, 0.0, 6.0)).rgb);
+  vec3 best = air;
+  float near = 1e5;
+  // The ground.
+  if (r.y < -1e-4) {
+    float t = -a.y / r.y;
+    vec3 p = a.xyz + r * t;
+    near = t;
+    vec2 q = plan(yard, vec2(gate(clamp(p.x, LEFT, RIGHT)) + p.x - clamp(p.x, LEFT, RIGHT), p.z));
+    vec3 far = look(sky, q);
+    float mist = smoothstep(26.0, 70.0, WALL - p.z);
+    far = mix(far, air, mist);
+    vec3 close = p.z > WALL ? look(dock, dockUv(vec3(p.x, -1.45, min(p.z, -2.4)))) : far;
+    best = mix(far, close, b.x);
   }
-  if (second > 0.0) {
-    float q = gone - whole;
-    q = (flat_ ? way.x : way.y) > 0.0 ? q : 1.0 - q;
-    vec2 at = flat_ ? vec2(q, spot.y) : vec2(spot.x, q);
-    at = 0.5 + (at - 0.5) / mix(settle, 1.0, t);
-    c = mix(c, two(at, level), second);
+  // The two sides of the roof, then the wall under it.
+  float k = r.y + PITCH * r.z;
+  float t = (EAVE + PITCH * (WALL - a.z) - a.y) / k;
+  vec3 p = a.xyz + r * t;
+  if (t > 0.0 && t < near && p.z < WALL && p.z > WALL - HALF && p.x > LEFT && p.x < RIGHT) {
+    near = t; best = look(sky, plan(roof, p.xz));
   }
-  return c;
-}` + GATHER,
-
-  /** Up to one thing: way.xy in the first picture, way.zw the same thing in the second, more.x times larger. */
-  push:
-    `
-// The second picture takes over when it is about to fill the frame, not before: there is never one inside the other.
-float taken() { return 1.0 - log(1.2) / log(more.x * sb / sa); }
-float blurred(float t) { return pull(t, taken()); }
-vec3 frame(float t) {
-  // One point of the frame stands still while everything runs out from it, evenly: each moment as much again.
-  float whole = more.x * sb / sa;
-  float s = pow(whole, t);
-  vec2 here = 0.5 + (way.xy - 0.5) * sa;
-  vec2 there = 0.5 + (way.zw - 0.5) * sb;
-  vec2 still = (there - here * whole) / (1.0 - whole);
-  vec2 d = (spot - still) / s;
-  float speed = open * log(whole) * length(d);
-  float shown = smoothstep(taken() - 0.07, taken() + 0.07, t);
-  vec3 c = shown < 1.0 ? one(still + d, lod(speed)) : vec3(0.0);
-  if (shown > 0.0) c = mix(c, two(still + d * whole, lod(speed * whole)), shown);
-  return c;
-}` + GATHER,
-
-  /**
-   * Over the cup on the desk and out through the window. The office is laid out in depth - the cup, the desk going
-   * away to the sill, the wall with the window in it, the plant behind - and the camera goes straight at the press.
-   */
-  through:
-    `
-uniform sampler2D behind; // the office without the cup; its alpha is the cup's own shape
-float blurred(float t) { return pull(t, 0.5); }
-vec3 frame(float t) {
-  const vec2 AIM = vec2(0.307, 0.335);  // the press, as it stands in the window
-  const vec2 THERE = vec2(0.5, 0.49);   // and where it stands in its own picture
-  const float WALL = 0.43;
-  const float CUP = 0.2;
-  const float SILL = 0.632;
-  float whole = 2.1 * sb / sa;
-  float s = pow(whole, t);
-  float f = 1.0 - 1.0 / s;              // the way gone, the plant being 1 away
-  vec2 there = 0.5 + (THERE - 0.5) * sb;
-  vec2 here = 0.5 + (AIM - 0.5) * sa;
-  // The lens drifts over to where the press stands in the next picture.
-  vec2 aim = here + (there - here) * smoothstep(0.0, 1.0, t);
-  vec2 d = (spot - aim) / sa;
-  float gone = open * log(whole);
-  if (f < CUP - 0.01) {
-    float near = CUP / (CUP - f);
-    vec2 q = AIM + d / near;
-    float level = lod(gone * length(d) * (1.0 - f) / (CUP - f));
-    float cup = textureLod(behind, q, min(level, 3.0)).a;
-    if (cup > 0.5 && q.x > 0.18 && q.x < 0.37 && q.y > 0.52) return film(textureLod(a, q, level).rgb);
+  k = r.y - PITCH * r.z;
+  t = (EAVE + PITCH * (2.0 * HALF - WALL + a.z) - a.y) / k;
+  p = a.xyz + r * t;
+  if (t > 0.0 && t < near && p.z < WALL - HALF && p.z > WALL - 2.0 * HALF && p.x > LEFT && p.x < RIGHT) {
+    near = t; best = look(sky, plan(back, p.xz));
   }
-  if (f < WALL) {
-    float level = lod(gone * length(d) * (1.0 - f) / (WALL - f));
-    // The desk: a level plane, from under the lens to the sill.
-    if (d.y > 0.0) {
-      float z = WALL * (SILL - AIM.y) / d.y;
-      if (z + f < WALL) return film(textureLod(behind, AIM + d * z / (z + f), level).rgb);
-    }
-    vec2 q = AIM + d * (WALL - f) / WALL;
-    bool glass = q.x > 0.219 && q.y < SILL + max(0.0, q.x - 0.36) * 0.118;
-    if (!glass) return film(textureLod(behind, q, level).rgb);
-  }
-  vec2 far = AIM + d * (1.0 - f);
-  vec3 c = film(textureLod(behind, far, lod(gone * length(d) * (1.0 - f))).rgb);
-  vec2 next = 0.5 + ((THERE - 0.5) * sb + (far - AIM) * whole * sa) / sb;
-  // Beside the press the machines further on are still there, until it fills the frame.
-  float shown = smoothstep(0.4, 0.58, t) * max(smoothstep(0.0, 0.3, 1.0 - next.x), smoothstep(0.55, 0.75, t));
-  if (shown > 0.0) c = mix(c, film(textureLod(b, next, lod(gone * length(far - AIM) * whole)).rgb), shown);
-  return c;
-}` + GATHER,
+  t = (WALL - a.z) / r.z;
+  p = a.xyz + r * t;
+  if (t > 0.0 && t < near && p.y > 0.0 && p.y < EAVE && ((p.x > LEFT && p.x < RIGHT) || b.x > 0.5))
+    best = mix(look(sky, plan(wall, vec2(gate(clamp(p.x, LEFT, RIGHT)), p.y))), look(dock, dockUv(p - vec3(0.0, 1.45, 0.0))), b.x);
+  return best;
+}`,
 } as const;
 
-export type Leg = keyof typeof SHADERS;
+type Room = keyof typeof ROOMS;
+
+/** Which two rooms each move of the camera joins. */
+const LEGS = {
+  warehouse: ["blanks", "aisle"],
+  dock: ["aisle", "outside"],
+} as const satisfies Record<string, readonly [Room, Room]>;
+export type Leg = keyof typeof LEGS;
+
+const join = ([first, second]: readonly [Room, Room]) => `${HEAD}${ROOMS[first]}${ROOMS[second]}
+void main() {
+  vec3 c = vec3(0.0);
+  float shake = taps == 1 ? 0.5 : noise();
+  float whole = 1.0 + strip.w;
+  for (int i = 0; i < ${TAPS}; i++) {
+    if (i >= taps) break;
+    float k = (float(i) + shake) / float(taps);
+    float gone = mix(strip.y, strip.z, k);
+    float axis = strip.x > 0.5 ? 1.0 - uv.y : uv.x;
+    float along = axis + gone;
+    if (along < 1.0) {
+      vec2 at = strip.x > 0.5 ? vec2(uv.x, 1.0 - along) : vec2(along, uv.y);
+      c += ${first}At(at, mix(here[0], then[0], k), mix(here[1], then[1], k));
+    } else if (along >= whole) {
+      float q = along - whole;
+      vec2 at = strip.x > 0.5 ? vec2(uv.x, 1.0 - q) : vec2(q, uv.y);
+      c += ${second}At(at, mix(here[2], then[2], k), mix(here[3], then[3], k));
+    } else {
+      // The wall's cut edges catch a little of either room's light.
+      float d = along - 1.0, e = whole - along;
+      c += DARK + vec3(0.05, 0.036, 0.022) * exp(-d * 60.0) + vec3(0.034, 0.028, 0.022) * exp(-e * 60.0);
+    }
+  }
+  c /= float(taps);
+  float dust = fract(sin(dot(gl_FragCoord.xy, vec2(39.346, 11.135))) * 43758.5453) - 0.5;
+  colour = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)) + dust / 255.0, 1.0);
+}`;
+
+const SAMPLERS: Record<Room, readonly string[]> = {
+  blanks: ["blanks", "blanksDepth"],
+  aisle: ["aisle"],
+  outside: ["sky", "dock"],
+};
+
+/** The figures of one instant: how far along the strip of the two rooms, and either room's own two sets. */
+export interface Instant {
+  along: number;
+  rooms: readonly (readonly number[])[];
+}
 
 export interface Frame {
   leg: Leg;
-  from: string;
-  to?: string;
-  /** 0 to 1, already eased, and how much of it goes by in this frame. */
-  p?: number;
-  open?: number;
-  sa?: number;
-  sb?: number;
-  settle?: number;
-  way?: readonly number[];
-  more?: readonly number[];
+  /** The wall between the rooms, in windows. */
+  gap: number;
+  /** As the shutter opens and as it closes; the same twice for a camera that stands. */
+  opens: Instant;
+  closes: Instant;
+  view: readonly [number, number];
+  foot: number;
 }
 
 export interface Film {
   /** Puts a picture in the projector under that name. */
   put(name: string, picture: TexImageSource): void;
   has(...names: string[]): boolean;
+  /** The pictures a leg is made of. */
+  needs(leg: Leg): readonly string[];
   /** True once every shader stands. */
   ready(): boolean;
   /** False when the frame could not be drawn: a picture or a shader is still on its way. */
@@ -217,6 +208,58 @@ export interface Film {
 }
 
 const WIDEST = 1920;
+
+/** The plane seen in perspective that carries four points to four others; its nine figures, by columns. */
+export function carried(
+  from: readonly (readonly [number, number])[],
+  to: readonly (readonly [number, number])[],
+): number[] {
+  const rows: number[][] = [];
+  from.forEach(([x, y], index) => {
+    const [u, v] = to[index]!;
+    rows.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  });
+  for (let column = 0; column < 8; column += 1) {
+    let best = column;
+    for (let row = column + 1; row < 8; row += 1)
+      if (Math.abs(rows[row]![column]!) > Math.abs(rows[best]![column]!)) best = row;
+    const pivot = rows[best]!;
+    rows[best] = rows[column]!;
+    rows[column] = pivot;
+    for (let row = 0; row < 8; row += 1) {
+      if (row === column) continue;
+      const share = rows[row]![column]! / pivot[column]!;
+      for (let k = column; k < 9; k += 1) rows[row]![k]! -= share * pivot[k]!;
+    }
+  }
+  const [a, b, c, d, e, f, g, h] = rows.map((row, index) => row[8]! / row[index]!) as [
+    number, number, number, number, number, number, number, number,
+  ]; // prettier-ignore
+  return [a, d, g, b, e, h, c, f, 1];
+}
+
+/** The building seen from the air, read off its photograph (in pixels of 1400 x 788), and the same places in metres. */
+const seen = (...points: readonly (readonly [number, number])[]) =>
+  points.map(([x, y]) => [x / 1400, y / 788] as const);
+const [L, R, WALL] = [-13.7, 13.2, -16.8];
+const PLANS = {
+  wall: carried(
+    [[L, 3.98], [R, 3.98], [R, 0], [L, 0]],
+    seen([70, 392], [1305, 392], [1288, 520], [102, 520]),
+  ),
+  roof: carried(
+    [[L, WALL - 9], [R, WALL - 9], [R, WALL], [L, WALL]],
+    seen([145, 180], [1245, 180], [1305, 392], [70, 392]),
+  ),
+  back: carried(
+    [[L, WALL - 18], [R, WALL - 18], [R, WALL - 9], [L, WALL - 9]],
+    seen([172, 124], [1228, 124], [1245, 180], [145, 180]),
+  ),
+  yard: carried(
+    [[L, WALL], [R, WALL], [R, WALL + 5.9], [L, WALL + 5.9]],
+    seen([102, 520], [1288, 520], [1330, 705], [60, 705]),
+  ),
+}; // prettier-ignore
 
 /** Null when WebGL 2 is not to be had. */
 export function openFilm(canvas: HTMLCanvasElement): Film | null {
@@ -227,6 +270,7 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
   });
   if (!gl || gl.isContextLost()) return null;
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  const sharper = gl.getExtension("EXT_texture_filter_anisotropic");
   const build = (kind: number, source: string) => {
     const shader = gl.createShader(kind)!;
     gl.shaderSource(shader, source);
@@ -238,9 +282,9 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
     Leg,
     { program: WebGLProgram; places: Map<string, WebGLUniformLocation | null> }
   >();
-  for (const [name, body] of Object.entries(SHADERS) as [Leg, string][]) {
+  for (const [name, rooms] of Object.entries(LEGS) as [Leg, readonly [Room, Room]][]) {
     const program = gl.createProgram();
-    const fragment = build(gl.FRAGMENT_SHADER, HEAD + body);
+    const fragment = build(gl.FRAGMENT_SHADER, join(rooms));
     gl.attachShader(program, vertex);
     gl.attachShader(program, fragment);
     gl.linkProgram(program);
@@ -264,10 +308,12 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
     }
     return (stands = true);
   };
-  const four = (values: readonly number[] = []) =>
-    [values[0] ?? 0, values[1] ?? 0, values[2] ?? 0, values[3] ?? 0] as const;
+  const needs = (leg: Leg) => LEGS[leg].flatMap((room) => SAMPLERS[room]);
+  const sets = (instant: Instant) =>
+    new Float32Array(Array.from({ length: 16 }, (_, at) => instant.rooms[at >> 2]?.[at & 3] ?? 0));
   return {
     ready,
+    needs,
     has: (...names) => names.every((name) => pictures.has(name)),
     put(name, picture) {
       let texture = pictures.get(name);
@@ -280,15 +326,12 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 4);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
       gl.generateMipmap(gl.TEXTURE_2D);
     },
     draw(frame) {
-      const names = [
-        frame.from,
-        frame.to ?? frame.from,
-        ...(frame.leg === "through" ? [`${frame.from}-behind`] : []),
-      ];
+      const names = needs(frame.leg);
       if (!ready() || gl.isContextLost() || !names.every((name) => pictures.has(name)))
         return false;
       const { program, places } = programs.get(frame.leg)!;
@@ -296,28 +339,40 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
         if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name));
         return places.get(name)!;
       };
-      const ratio = Math.min(1.5, window.devicePixelRatio || 1);
-      const width = Math.min(WIDEST, Math.round(canvas.clientWidth * ratio));
-      if (width && canvas.width !== width) {
-        canvas.width = width;
-        canvas.height = Math.round((width * 9) / 16);
-      }
-      gl.viewport(0, 0, canvas.width, canvas.height);
+      const ratio = Math.min(
+        window.devicePixelRatio || 1,
+        1.5,
+        WIDEST / Math.max(1, canvas.clientWidth),
+      );
+      const width = Math.round(canvas.clientWidth * ratio);
+      const height = Math.round(canvas.clientHeight * ratio);
+      if (!width || !height) return false;
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      gl.viewport(0, 0, width, height);
       gl.useProgram(program);
-      ["a", "b", "behind"].forEach((sampler, unit) => {
-        const texture = names[unit];
-        if (!texture) return;
+      names.forEach((name, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, pictures.get(texture)!);
-        gl.uniform1i(place(sampler), unit);
+        gl.bindTexture(gl.TEXTURE_2D, pictures.get(name)!);
+        gl.uniform1i(place(name), unit);
       });
-      gl.uniform1f(place("p"), frame.p ?? 0);
-      gl.uniform1f(place("open"), frame.open ?? 0);
-      gl.uniform1f(place("sa"), frame.sa ?? 1);
-      gl.uniform1f(place("sb"), frame.sb ?? 1);
-      gl.uniform1f(place("settle"), frame.settle ?? 1);
-      gl.uniform4f(place("way"), ...four(frame.way));
-      gl.uniform4f(place("more"), ...four(frame.more));
+      const { opens, closes } = frame;
+      gl.uniform2f(place("view"), ...frame.view);
+      gl.uniform4f(
+        place("strip"),
+        frame.leg === "dock" ? 1 : 0,
+        opens.along,
+        closes.along,
+        frame.gap,
+      );
+      gl.uniform4fv(place("here"), sets(opens));
+      gl.uniform4fv(place("then"), sets(closes));
+      gl.uniform1i(place("taps"), opens === closes ? 1 : TAPS);
+      if (frame.leg === "dock") {
+        gl.uniform1f(place("foot"), frame.foot);
+        for (const [name, plan] of Object.entries(PLANS))
+          gl.uniformMatrix3fv(place(name), false, plan);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return true;
     },

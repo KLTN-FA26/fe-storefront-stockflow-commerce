@@ -2,18 +2,13 @@
 
 import { useEffect, useRef } from "react";
 
-import { PRINT_ZONES } from "../data/landing-assets";
-import { drawCartonLabel } from "./carton-label";
-import { bendBand, printBand, type CupWall } from "./cup-composite";
-import { drawFlatPiece } from "./flat-template";
+import { printBand } from "./cup-composite";
 import css from "./journey.module.css";
 
 /**
- * The visitor's print on things that are part of a photograph: the proof on the light table, the cup on the sill, the
- * blanks off the die cutter, the cups on the forming machine, the carton's label. Each is carried onto the corners or
- * the wall measured on that photograph and multiplied in, so the picture's own light, grain and focus stay on the
- * ink. The page shows the print over its picture (`PlatePrint`); the film has it baked into the picture
- * (`printPlate`), so it travels with it and is never a thing of its own on the screen.
+ * The visitor's print on the blanks off the die cutter: carried onto the corners measured on their photograph and
+ * multiplied in, so the picture's own light, grain and focus stay on the ink. The page shows the print over its picture
+ * (`PlatePrint`); the film has it baked into the picture (`printPlate`), so it travels with it.
  */
 
 export const PLATE_WIDTH = 2240;
@@ -22,11 +17,8 @@ export const PLATE_HEIGHT = 1260;
 type Point = readonly [number, number];
 type Corners = readonly Point[];
 type Ctx = CanvasRenderingContext2D;
-/** Lays one plate's prints, light areas clear, on a canvas of the plate's size. */
-type Print = (ctx: Ctx, ink: string, name: string) => void;
 
 let layer: HTMLCanvasElement | null = null;
-let piece: HTMLCanvasElement | null = null;
 
 /** The plane seen in perspective that carries four points to four others (the second in shares of the plate). */
 function carry(from: Corners, to: Corners): (x: number, y: number) => Point {
@@ -57,13 +49,6 @@ function carry(from: Corners, to: Corners): (x: number, y: number) => Point {
     return [(a * x + b * y + c) / deep, (d * x + e * y + f) / deep];
   };
 }
-
-const SQUARE: Corners = [
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-];
 
 /** A clear sheet of the plate's size to build one print on before it goes on the picture. */
 function sheet(): { on: Ctx; canvas: HTMLCanvasElement } {
@@ -112,13 +97,6 @@ function put(ctx: Ctx, canvas: HTMLCanvasElement, blur: number, strength: number
   ctx.globalAlpha = 1;
 }
 
-/** A cup in a picture: its wall, how far round its band is turned, how soft the lens has it. */
-function onCup(ctx: Ctx, ink: string, name: string, wall: CupWall, turn: number, blur: number) {
-  const { on, canvas } = sheet();
-  bendBand(on, printBand(ink, name), wall, PLATE_WIDTH, PLATE_HEIGHT, turn);
-  put(ctx, canvas, blur, 0.92);
-}
-
 const px = (x: number, y: number): Point => [x / 1672, y / 941];
 /** The slice of a ring a cup's wall is cut as, read off the stacks: half the angle it opens, and its inner radius. */
 const FAN = { half: 0.5, inner: 0.8 } as const;
@@ -135,57 +113,21 @@ const BLANKS: readonly { corners: Corners; blur: number }[] = [
   { corners: [px(474.7, 573.3), px(1422.7, 628.7), px(1256.7, 756.7), px(604.7, 722)], blur: 0.4 },
 ];
 
-/** S4: the three cups on the forming turret. */
-const FORMED: readonly CupWall[] = [
-  { centre: 788.5 / 1672, top: 381 / 941, bottom: 437 / 941, halfTop: 22 / 1672, halfBottom: 21 / 1672, bow: 0.0016 },
-  { centre: 872.8 / 1672, top: 383 / 941, bottom: 440 / 941, halfTop: 24 / 1672, halfBottom: 21.4 / 1672, bow: 0.0018 },
-  { centre: 929.5 / 1672, top: 372 / 941, bottom: 429 / 941, halfTop: 22.4 / 1672, halfBottom: 20.8 / 1672, bow: 0.0018 },
-]; // prettier-ignore
-
-export const PRINTS = {
-  /** The proof between its colour bars, and the sample cup beside it. */
-  P7: (ctx, ink, name) => {
-    piece ??= document.createElement("canvas");
-    drawFlatPiece(piece, ink, name);
-    lay(ctx, piece, carry(SQUARE, PRINT_ZONES.proof), { blur: 0.5, strength: 0.94 });
-    const wall = {
-      centre: 0.7755, top: 0.262, bottom: 0.556, halfTop: 0.0932, halfBottom: 0.0665, bow: 0.04,
-    }; // prettier-ignore
-    onCup(ctx, ink, name, wall, 0.04, 0.7);
-  },
-  /** The approved sample, on the sill over the plant. */
-  S1: (ctx, ink, name) => {
-    const wall = {
-      centre: 0.2716, top: 0.583, bottom: 0.857, halfTop: 0.0699, halfBottom: 0.0515, bow: 0.018, rise: 0.012,
-    }; // prettier-ignore
-    onCup(ctx, ink, name, wall, 0.02, 0.6);
-  },
-  S3: (ctx, ink, name) => {
-    const corner: Corners = [ring(0, 0), ring(1, 0), ring(1, 1), ring(0, 1)];
-    for (const { corners, blur } of BLANKS) {
-      const map = carry(corner, corners);
-      // A little inside the cut, where print ends.
-      const at = (u: number, v: number) => map(...ring(0.015 + u * 0.97, 0.06 + v * 0.88));
-      lay(ctx, printBand(ink, name), at, { columns: 72, rows: 8, blur, strength: 0.92 });
-    }
-  },
-  S4: (ctx, ink, name) => {
-    FORMED.forEach((wall, index) => onCup(ctx, ink, name, wall, [0.03, -0.02, 0.05][index]!, 0.6));
-  },
-  P9: (ctx, _ink, name) => {
-    piece ??= document.createElement("canvas");
-    drawCartonLabel(piece, name);
-    lay(ctx, piece, carry(SQUARE, PRINT_ZONES.carton), { blur: 0.45, strength: 0.9 });
-  },
-} as const satisfies Record<string, Print>;
-
-export type PrintedPlate = keyof typeof PRINTS;
+/** Lays the print on every blank, light areas clear, on a canvas of the plate's size. */
+function printBlanks(ctx: Ctx, ink: string, name: string) {
+  const corner: Corners = [ring(0, 0), ring(1, 0), ring(1, 1), ring(0, 1)];
+  for (const { corners, blur } of BLANKS) {
+    const map = carry(corner, corners);
+    // A little inside the cut, where print ends.
+    const at = (u: number, v: number) => map(...ring(0.015 + u * 0.97, 0.06 + v * 0.88));
+    lay(ctx, printBand(ink, name), at, { columns: 96, rows: 12, blur, strength: 0.92 });
+  }
+}
 
 /** The photograph with its print in it, as one picture. */
 export function printPlate(
   canvas: HTMLCanvasElement,
   photo: CanvasImageSource,
-  id: PrintedPlate,
   ink: string,
   name: string,
 ) {
@@ -196,19 +138,19 @@ export function printPlate(
   ctx.drawImage(photo, 0, 0, PLATE_WIDTH, PLATE_HEIGHT);
   if (!ink) return;
   ctx.globalCompositeOperation = "multiply";
-  PRINTS[id](ctx, ink, name);
+  printBlanks(ctx, ink, name);
   ctx.globalCompositeOperation = "source-over";
 }
 
 /** The print alone, over its photograph in the page. */
-export function PlatePrint({ id, ink, name }: { id: PrintedPlate; ink: string; name: string }) {
+export function PlatePrint({ ink, name }: { ink: string; name: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx || !ink) return;
     ctx.clearRect(0, 0, PLATE_WIDTH, PLATE_HEIGHT);
-    PRINTS[id](ctx, ink, name);
-  }, [id, ink, name]);
+    printBlanks(ctx, ink, name);
+  }, [ink, name]);
   return (
     <canvas
       ref={canvas}

@@ -1,26 +1,45 @@
 import { PRINT_ZONES } from "../data/landing-assets";
 import css from "./journey.module.css";
+import measured from "./papers.measured.json";
 
 /**
- * The papers of a sale, laid one after another on the sheet of paper photographed on the desk: pages of PDFs the
- * system's own document code drew from its sample sale, with the company as the seller. Nothing on them is typed
- * here - this file only says where the lens goes on each page, which lines it holds sharp, which figures a
- * highlighter is drawn across and which signature blocks are still to come. Everything outside the sharp lines stays
- * out of focus, so a page is never a wall of small print and nothing like an account number can be read.
- * Rectangles are [x, y, width, height] in PDF points of an A4 page (595.28 x 841.89), read off the rendered pages.
+ * The two papers of a sale, laid one after the other on the sheet of paper photographed on the desk: pages of PDFs the
+ * system's own document code drew from its sample sale, with the company as the seller. Nothing on them is typed here,
+ * and nothing about where it stands either: the script that draws the pages (scripts/measure-papers.py) also measures
+ * the lines that are marked, and every place below is worked out from that. Everything outside the sharp lines stays out
+ * of focus, so a page is never a wall of small print and nothing like an account number can be read.
+ * Rectangles are [x, y, width, height] in PDF points of the page.
  */
 
-const PAGE = { width: 595.28, height: 841.89 };
+const PAGE = { width: measured.page[0]!, height: measured.page[1]! };
 
-type Box = readonly [number, number, number, number];
+export type Box = readonly [number, number, number, number];
+
+/** The smallest box round all of these, with some room round it. */
+export function around(boxes: readonly (readonly number[])[], across: number, down: number): Box {
+  const left = Math.min(...boxes.map(([x]) => x!)) - across;
+  const top = Math.min(...boxes.map(([, y]) => y!)) - down;
+  const right = Math.max(...boxes.map(([x, , width]) => x! + width!)) + across;
+  const bottom = Math.max(...boxes.map(([, y, , height]) => y! + height!)) + down;
+  return [left, top, right - left, bottom - top];
+}
+const middle = ([x, y, width, height]: Box) => [x + width / 2, y + height / 2] as const;
+
+const { total, firstItem } = measured.quote;
+/** The line that says what is to pay: its words and its figure, under one stroke of the highlighter. */
+export const TOTAL = around([total.label, total.figure], 5, 2);
+/** The two signatures, the buyer's first: a stamp's own frame and all that is written in it. */
+export const STAMPS = measured.signed.stamps.map(({ box }) => around([box], 3, 3));
+const SIGNED = around([...measured.signed.sides, ...STAMPS], 0, 0);
 
 interface Paper {
-  id: "quote" | "signed" | "plan";
+  id: "quote" | "signed";
   src: string;
+  soft: string;
   alt: string;
   /** The lines held sharp while nothing moves: top and bottom, in points down the page. */
   sharp: readonly [number, number];
-  /** Figures the highlighter is drawn across, in the order it goes. */
+  /** What the highlighter is drawn across. */
   marked: readonly Box[];
   /** Blocks that are not on the page yet when it is laid down: the two signatures. */
   pending: readonly Box[];
@@ -30,32 +49,21 @@ export const PAPERS: readonly Paper[] = [
   {
     id: "quote",
     src: "/landing/docs/quote.webp",
+    soft: "/landing/docs/quote-soft.webp",
     alt: "Bảng báo giá: giá theo thùng cho từng mẫu và tổng cộng thanh toán",
-    sharp: [660, 748],
-    marked: [[334, 724, 176, 18]],
+    // What it is made up of stands over the total.
+    sharp: [TOTAL[1] - 66, TOTAL[1] + TOTAL[3] + 6],
+    marked: [TOTAL],
     pending: [],
   },
   {
     id: "signed",
     src: "/landing/docs/contract-signed.webp",
+    soft: "/landing/docs/contract-signed-soft.webp",
     alt: "Trang ký của hợp đồng: hai bên đã ký điện tử, bên mua ký bằng mã OTP",
-    sharp: [471, 608],
+    sharp: [SIGNED[1] - 4, SIGNED[1] + SIGNED[3] + 6],
     marked: [],
-    pending: [
-      [344, 529, 184, 73],
-      [110, 529, 184, 73],
-    ],
-  },
-  {
-    id: "plan",
-    src: "/landing/docs/contract-plan.webp",
-    alt: "Điều khoản thanh toán của hợp đồng: bảng các đợt thanh toán",
-    sharp: [459, 620],
-    marked: [
-      [498, 520, 53, 15],
-      [492, 553, 59, 15],
-    ],
-    pending: [],
+    pending: STAMPS,
   },
 ];
 
@@ -92,27 +100,38 @@ const shot = (x: number, y: number, rest: Omit<Shot, "fx" | "fy">): Shot => ({
   ...onDesk(x, y),
   ...rest,
 });
+const across = PAGE.width / 2;
 
 /** The lens's positions over the desk, in the order the stage visits them. */
 export const SHOTS = {
   /** Still turning down to the desk: leant further back, not yet as close. */
-  arrive: shot(298, 440, { s: 1.08, cx: 11.5, cy: 4, tilt: 34, soft: 0.5 }),
+  arrive: shot(across, 440, { s: 1.08, cx: 11.5, cy: 4, tilt: 34, soft: 0.5 }),
   /** The sheet on the desk, whole, with the pen beside it. */
-  desk: shot(298, 440, { s: 1.14, cx: 11.5, cy: 1, tilt: 21, soft: 0.3 }),
+  desk: shot(across, 440, { s: 1.14, cx: 11.5, cy: 1, tilt: 21, soft: 0.3 }),
   /** The quote's first line: product, cartons, price a carton. */
-  quoteLines: shot(318, 352, { s: 1.58, cx: 22.6, cy: 0, tilt: 10, soft: 1 }),
+  quoteLines: shot(across + 20, (firstItem[0]! + firstItem[1]!) / 2 - 13, {
+    s: 1.58,
+    cx: 22.6,
+    cy: 0,
+    tilt: 10,
+    soft: 1,
+  }),
   /** Down the quote to what is to pay. */
-  quoteTotal: shot(318, 702, { s: 1.6, cx: 23, cy: 3, tilt: 9, soft: 1 }),
+  quoteTotal: shot(across + 20, middle(TOTAL)[1] - 30, { s: 1.6, cx: 23, cy: 3, tilt: 9, soft: 1 }),
   /** Back, while the contract's signature page is laid over. */
-  turn: shot(298, 560, { s: 1.3, cx: 16.5, cy: 2, tilt: 17, soft: 0.6 }),
+  turn: shot(across, 560, { s: 1.3, cx: 16.5, cy: 2, tilt: 17, soft: 0.6 }),
   /** The two signature blocks. */
-  signatures: shot(319, 545, { s: 1.6, cx: 23, cy: 2, tilt: 9, soft: 1 }),
-  /** The payment plan's table. */
-  plan: shot(318, 540, { s: 1.58, cx: 22.6, cy: 1, tilt: 9, soft: 1 }),
+  signatures: shot(middle(SIGNED)[0], middle(SIGNED)[1] + 10, {
+    s: 1.6,
+    cx: 23,
+    cy: 2,
+    tilt: 9,
+    soft: 1,
+  }),
 } as const;
 
-/** The quote's sharp lines while the lens reads its first row, before it goes down to the total. */
-export const QUOTE_LINES: readonly [number, number] = [300, 424];
+/** The quote's sharp lines while the lens reads its first item, before it goes down to the total. */
+export const QUOTE_LINES: readonly [number, number] = [firstItem[0]! - 7, firstItem[1]! + 1];
 
 const horizontal = (points: number) => `${(points / PAGE.width) * 100}%`;
 const vertical = (points: number) => `${(points / PAGE.height) * 100}%`;
@@ -150,11 +169,18 @@ export function Papers() {
           }
         >
           <div className={css.page}>
-            {/* The page twice: once out of focus, once sharp and cut down to the lines that matter. */}
+            {/* The page, and over it the same page out of focus, open at the lines that matter. */}
             {/* eslint-disable-next-line @next/next/no-img-element -- a page laid under boxes placed in its own points */}
-            <img src={paper.src} alt={paper.alt} loading="lazy" className={css.pageSoft} />
-            {/* eslint-disable-next-line @next/next/no-img-element -- the same file, already fetched */}
-            <img src={paper.src} alt="" aria-hidden loading="lazy" className={css.pageSharp} />
+            <img src={paper.src} alt={paper.alt} decoding="async" fetchPriority="low" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- laid exactly over the one before */}
+            <img
+              src={paper.soft}
+              alt=""
+              aria-hidden
+              decoding="async"
+              fetchPriority="low"
+              className={css.pageSoft}
+            />
             {paper.pending.map((box, index) => (
               <span key={`p${index}`} data-pending className={css.pending} style={placed(box)} />
             ))}

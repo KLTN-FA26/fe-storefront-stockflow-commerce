@@ -25,12 +25,12 @@ const MAX_WIDTH = 1920;
 const deg = THREE.MathUtils.degToRad;
 
 export type TruckState = {
-  /** 0 - 1: the lens moves in on the truck. */
-  push: number;
+  /** Where the lens is over the yard, in metres, and how far it looks down (projection.ts: `overYard`). */
+  eye: { x: number; y: number; z: number; pitch: number };
+  /** 0 - 1: the truck pulls away from the dock and out of the picture. */
+  away: number;
   /** 0 - 1: the headlamps and markers come on. */
   lights: number;
-  /** 0 - 1: the truck pulls away from the dock. */
-  away: number;
   /**
    * How far from the lens the truck stands, 1 being its place in the approved frame. On a wide, low window the
    * photograph keeps less of its height, so the truck stands further back along the yard: smaller, wheels higher,
@@ -54,8 +54,6 @@ export type TruckSceneOptions = {
 export type TruckScene = {
   set(state: TruckState): void;
   setInk(ink: string): void;
-  /** Lays the truck as it stands at the dock, unlit, over a picture of the dock: what the film comes down to. */
-  stand(on: CanvasRenderingContext2D, width: number, height: number): void;
   dispose(): void;
 };
 
@@ -130,12 +128,13 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.1, 200);
-    const pitch = Math.atan((0.5 - HORIZON) * 2 * Math.tan(deg(FOV / 2)));
-    const aim = (z: number) => {
-      camera.position.set(0, EYE, z);
-      camera.lookAt(0, EYE + Math.tan(pitch) * 10, z - 10);
+    const level = Math.atan((0.5 - HORIZON) * 2 * Math.tan(deg(FOV / 2)));
+    const aim = ({ x, y, z, pitch }: TruckState["eye"]) => {
+      camera.position.set(x, y, z);
+      camera.rotation.set(level - pitch, 0, 0);
+      camera.updateMatrixWorld();
     };
-    aim(0);
+    aim({ x: 0, y: EYE, z: 0, pitch: 0 });
 
     // The photograph lights the truck.
     const plate = await new THREE.TextureLoader().loadAsync(plateSrc);
@@ -383,6 +382,8 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
     truckRoot.rotation.y = (cabIsPlusX ? Math.PI : 0) + deg(23);
     truckRoot.position.copy(HOME);
     truckRoot.updateMatrixWorld(true);
+
+    /** The way it faces, over the ground. */
     const forward = new THREE.Vector3(cab, 0, 0).applyQuaternion(truckRoot.quaternion);
 
     // ---- the box's dressing: rails, seams, rivets, door bars
@@ -757,11 +758,12 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
         tPlate: { value: plate },
         px: { value: new THREE.Vector2(1, 1) },
         uRes: { value: new THREE.Vector2(1, 1) },
+        level: { value: 1 },
       },
       vertexShader:
         "void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: `
-uniform vec2 uRes; uniform sampler2D tRefl, tPlate; uniform vec2 px;
+uniform float level; uniform vec2 uRes; uniform sampler2D tRefl, tPlate; uniform vec2 px;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -784,7 +786,7 @@ void main(){
   gl_FragColor = vec4(col * 0.85, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  float a = acc.a * m;
+  float a = acc.a * m * level;
   gl_FragColor = vec4(gl_FragColor.rgb * a, a);
 }`,
     });
@@ -809,7 +811,7 @@ void main(){
     truckRoot.add(pool);
 
     // ---- drawing, only when something changed
-    let state: TruckState = { push: 0, lights: 0, away: 0, back: 1 };
+    let state: TruckState = { eye: { x: 0, y: EYE, z: 0, pitch: 0 }, away: 0, lights: 0, back: 1 };
     let frame = 0;
     let disposed = false;
     /** Nothing is drawn before the shaders stand: a frame asked for earlier would wait for them. */
@@ -817,23 +819,29 @@ void main(){
     const draw = () => {
       frame = 0;
       if (disposed || !built) return;
-      aim(-0.9 * state.push);
+      aim(state.eye);
+      // The wet floor's shine is read off the dock's own photograph: it is only there from where that was taken.
+      const wetness = Math.max(0, 1 - Math.abs(state.eye.y - EYE) / 1.6);
+      if (wet.uniforms.level) wet.uniforms.level.value = wetness;
       for (const { material, full } of lit) material.opacity = full * state.lights;
       for (const beam of beams) beam.intensity = 60 * state.lights;
       poolMaterial.opacity = 0.16 * state.lights;
-      // It pulls out slowly and gathers speed, turning a little toward the gate as it goes.
-      const gone = state.away * state.away;
+      // It pulls out slowly and gathers speed.
       truckRoot.position
         .copy(HOME)
         .multiplyScalar(state.back)
-        .addScaledVector(forward, 16 * gone);
+        .addScaledVector(forward, 22 * state.away * state.away);
+      truckRoot.visible = state.away < 1;
       mirrorWrap.position.copy(truckRoot.position);
       yard.position.copy(HOME).multiplyScalar(state.back - LIT_AT);
-      camera.layers.set(REFLECTED);
-      renderer.setRenderTarget(reflection);
-      renderer.clear();
-      renderer.render(scene, camera);
-      camera.layers.set(0);
+      wetFloor.visible = wetness > 0;
+      if (wetness > 0) {
+        camera.layers.set(REFLECTED);
+        renderer.setRenderTarget(reflection);
+        renderer.clear();
+        renderer.render(scene, camera);
+        camera.layers.set(0);
+      }
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
     };
@@ -896,26 +904,23 @@ void main(){
 
     return {
       set(next) {
+        const { eye } = state;
         if (
-          next.push === state.push &&
-          next.lights === state.lights &&
           next.away === state.away &&
-          next.back === state.back
+          next.lights === state.lights &&
+          next.back === state.back &&
+          next.eye.x === eye.x &&
+          next.eye.y === eye.y &&
+          next.eye.z === eye.z &&
+          next.eye.pitch === eye.pitch
         )
           return;
-        state = { ...next };
-        invalidate();
+        state = { ...next, eye: { ...next.eye } };
+        // With the film's own frame, not one later: the truck stands on the yard as the yard moves.
+        draw();
       },
       setInk(ink) {
         paintLivery(ink);
-        invalidate();
-      },
-      stand(on, width, height) {
-        const now = state;
-        state = { push: 0, lights: 0, away: 0, back: now.back };
-        draw();
-        on.drawImage(canvas, 0, 0, width, height);
-        state = now;
         invalidate();
       },
       dispose() {

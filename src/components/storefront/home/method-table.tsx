@@ -1,6 +1,6 @@
 import { LANDING_LINKS } from "./data/landing-facts";
 import { hasEvery, type PrintFacts } from "./data/print-facts";
-import { LandingSection, SectionLead, SectionLink, SectionPlate, SectionTitle } from "./section";
+import { LandingSection, SectionLead, SectionLink, SectionTitle } from "./section";
 
 const whole = new Intl.NumberFormat("vi-VN");
 const day = new Intl.DateTimeFormat("vi-VN", {
@@ -26,40 +26,18 @@ export function MethodTable({ facts }: { facts: PrintFacts | null }) {
       ? `Số lượng và số ngày là mức đang cấu hình cho từng cách in, cập nhật ngày ${day.format(new Date(facts.asOf))}. Con số của đơn hàng nằm trong báo giá.`
       : "Số lượng tối thiểu và thời gian in của đơn hàng nằm trong báo giá.";
   return (
-    <LandingSection
-      labelledBy="methods-title"
-      className="bg-bg-subtle"
-      plate={
-        // The flexo press: paper printed flat, from roll to roll (shot S2 of QUY-TRINH-THAT.md).
-        <SectionPlate
-          src="/landing/real/s2-flexo-press.webp"
-          position="50% 45%"
-          tall={rows.length === 0}
-        >
-          <div className="max-w-[40rem]">
-            <SectionTitle id="methods-title">Chọn cách in theo số màu và nét của mẫu</SectionTitle>
-            {rows.length === 0 ? (
-              <>
-                <SectionLead className="mt-4 text-white/80">{lead}</SectionLead>
-                <SectionLink href={LANDING_LINKS.printMethods} className="mt-5 text-white">
-                  Xem chi tiết từng cách in
-                </SectionLink>
-              </>
-            ) : null}
-          </div>
-        </SectionPlate>
-      }
-    >
-      {rows.length > 0 ? (
-        <div className="grid grid-cols-12 gap-x-6">
-          <div className="col-span-4">
-            <SectionLead>{lead}</SectionLead>
-            <SectionLink href={LANDING_LINKS.printMethods} className="mt-8">
-              Xem chi tiết từng cách in
-            </SectionLink>
-          </div>
+    <LandingSection labelledBy="methods-title">
+      <div className="grid grid-cols-12 gap-x-6">
+        <div className="col-span-4">
+          <SectionTitle id="methods-title">Chọn cách in theo số màu và nét của mẫu</SectionTitle>
+          <SectionLead className="mt-5">{lead}</SectionLead>
+          <SectionLink href={LANDING_LINKS.printMethods} className="mt-6">
+            Xem chi tiết từng cách in
+          </SectionLink>
+        </div>
+        {rows.length > 0 ? (
           <div className="col-span-8">
-            <table className="bg-bg-surface w-full border-collapse overflow-hidden rounded-[var(--r-md)]">
+            <table className="w-full border-collapse">
               <caption className="sr-only">Các cách in và giới hạn của từng cách</caption>
               <thead>
                 <tr className="border-border-default border-b">
@@ -107,8 +85,8 @@ export function MethodTable({ facts }: { facts: PrintFacts | null }) {
               </tbody>
             </table>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </LandingSection>
   );
 }

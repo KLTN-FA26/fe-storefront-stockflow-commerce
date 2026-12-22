@@ -19,7 +19,11 @@ import { printBand } from "./cup-composite";
 // ---- the band's figures, in the cup picture's own pixels (800 x 1000)
 const PICTURE = { width: 800, height: 1000 } as const;
 const zone = PRINT_ZONES.cup;
-const AXIS = zone.centre * PICTURE.width;
+const AXIS = ((zone.centre + zone.footCentre) / 2) * PICTURE.width;
+/** Where the cup's axis is across its picture. */
+export const CUP_AXIS = AXIS / PICTURE.width;
+/** The cup leans a hair on its photograph: how far its axis is off there at the band's top and foot. */
+const ASIDE = ((zone.centre - zone.footCentre) / 2) * PICTURE.width;
 const R_TOP = zone.halfTop * PICTURE.width;
 const R_FOOT = zone.halfBottom * PICTURE.width;
 const WALL = (zone.bottom - zone.top) * PICTURE.height;
@@ -60,7 +64,7 @@ const TOTAL = COLUMNS + MARGIN_COLUMNS * 2;
 const STRIDE = 10;
 
 export interface BandPose {
-  /** The cup's middle and the height of its picture, in stage pixels. */
+  /** The cup's axis, the middle of its picture's height and that height, in stage pixels. */
   cupX: number;
   cupY: number;
   cupHeight: number;
@@ -79,25 +83,17 @@ export interface BandPose {
   tilt: number;
   /** 0 to 1: how much of the safe area's line has been drawn; the light goes with its end. */
   check: number;
-  /** 0 to 1: the sheet lies on something (its shadow closes up) instead of hanging in the air. */
-  lying: number;
+  /** Down the stage: the table the sheet comes to stand on. */
+  floor: number;
   /** 0 to 1: the new colour's way round the band. */
   wipe: number;
   opacity: number;
-  /** How far in front of the cup the sheet hangs, in rim radii; 0 once it lies on the bench. */
-  near: number;
-  /** 0 to 1: how much of the safe area's line is still to be seen. */
-  marks: number;
 }
-
-type Point = readonly [number, number];
 
 export interface BandScene {
   resize(width: number, height: number, ratio: number): void;
   setArt(ink: string, text: string, keepOld: boolean): void;
   draw(pose: BandPose): void;
-  /** Where a point of the flat piece (from its middle, y up) stands on the stage once it is open and placed. */
-  onStage(pose: BandPose, x: number, y: number): Point;
   dispose(): void;
 }
 
@@ -108,13 +104,18 @@ layout(location=2) in vec4 band; // along (units), down (units), opened, flat sh
 uniform vec2 stage;
 uniform vec2 eye;
 uniform float lens;
-uniform vec2 shift;
+uniform vec4 fall; // the shadow: the table's height on the stage, how far it falls aside and away, 1 when drawn
 out vec3 vNormal;
 out vec4 vBand;
 out vec2 vStage;
 void main() {
   float w = (lens - at.z) / lens;
-  vec2 seen = eye + (at.xy - eye) / w + shift;
+  vec2 seen = eye + (at.xy - eye) / w;
+  if (fall.w > 0.5) {
+    // Laid on the table behind the sheet: each point falls from its height over it.
+    float up = max(0.0, fall.x - seen.y);
+    seen = vec2(seen.x + up * fall.y, fall.x - up * fall.z);
+  }
   vNormal = normal;
   vBand = band;
   vStage = seen;
@@ -137,7 +138,6 @@ uniform float wipe;
 uniform float turn;
 uniform float opacity;
 uniform float soft;
-uniform float marks;
 out vec4 colour;
 
 float hash(vec2 p) {
@@ -217,7 +217,7 @@ void main() {
     float run = ends < min(down, size.y - down) + 0.5 ? down : along;
     line *= smoothstep(0.38, 0.42, abs(fract(run / 26.0) - 0.5) * 2.0);
     vec3 mark = covered > 0.5 ? vec3(0.98) : vec3(0.16);
-    c = mix(c, mark, line * 0.72 * marks * step(uv.x, head));
+    c = mix(c, mark, line * 0.72 * step(uv.x, head));
     float beam = exp(-pow((uv.x - head) / 0.011, 2.0)) + 0.34 * exp(-pow((uv.x - head + 0.035) / 0.045, 2.0));
     c += beam * vec3(0.26, 0.24, 0.2) * step(0.001, 1.0 - check) * smoothstep(0.0, 0.06, check) * smoothstep(1.0, 0.94, check);
   }
@@ -289,8 +289,8 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
   gl.useProgram(program);
 
   const names = [
-    "stage", "eye", "lens", "shift", "mode", "art", "before", "photo", "cupBox", "size", "check", "wipe", "turn",
-    "opacity", "soft", "marks",
+    "stage", "eye", "lens", "fall", "mode", "art", "before", "photo", "cupBox", "size", "check", "wipe", "turn",
+    "opacity", "soft",
   ] as const; // prettier-ignore
   const at = Object.fromEntries(
     names.map((name) => [name, gl.getUniformLocation(program, name)]),
@@ -381,7 +381,7 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
     const curl = (theta: number) => {
       const o = opened(theta);
       const end = Math.abs(theta / ARC - 0.5) * 2;
-      return ROLL * mix(1, 0.05 * end * end * (1 - pose.lying), o);
+      return ROLL * mix(1, 0.035 * end * end, o);
     };
     const edge = MARGIN / MIDDLE;
     const angles: number[] = [];
@@ -452,11 +452,13 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
     ];
     const cupTop = pose.cupY - pose.cupHeight / 2;
     const now = [pose.cupX + heart[0] * k, cupTop - (TIP + heart[1]) * k, heart[2] * k] as const;
-    const lift = Math.sin(Math.PI * Math.min(1, place)) * 0.12 * pose.cupHeight;
+    // Off the cup towards the lens first, open at the back as it is, and only then to its side.
+    const lift = Math.sin(Math.PI * Math.min(1, place)) * 0.34 * pose.cupHeight;
+    const aside = smooth((place - 0.12) / 0.88);
     const goal = [
-      mix(now[0], pose.x, place),
-      mix(now[1], pose.y, place) - lift * 0.5,
-      mix(now[2], R_TOP * k * pose.near, place) + lift,
+      mix(now[0], pose.x, aside),
+      mix(now[1], pose.y, aside) - lift * 0.12,
+      mix(now[2], 0, place) + lift,
     ] as const;
 
     let o = 0;
@@ -470,7 +472,8 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
           j === 0 ? -MARGIN : j === lines - 1 ? SLANT + MARGIN : ((j - 1) / ROWS) * SLANT;
         const reach = OUTER - down;
         const [x, y, z] = all(gx * reach - heart[0], gy * reach - heart[1], gz * reach - heart[2]);
-        vertices[o] = goal[0] + x * grown;
+        vertices[o] =
+          goal[0] + x * grown + ASIDE * (1 - (2 * down) / SLANT) * k * (1 - Math.min(1, place * 4));
         vertices[o + 1] = goal[1] - y * grown;
         vertices[o + 2] = goal[2] + z * grown;
         vertices[o + 3] = mx;
@@ -527,33 +530,38 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
       gl.colorMask(true, true, true, true);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (!drawn || pose.opacity <= 0) return;
-      const k = roll(pose);
-      const eye = eyeOf(pose, k);
-      gl.bindVertexArray(sheet.array);
-      gl.bindBuffer(gl.ARRAY_BUFFER, sheet.buffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
+      const k = pose.cupHeight / PICTURE.height;
+      /** Rolls the grid for a pose and sets the lens for it. */
+      const set = (next: BandPose) => {
+        roll(next);
+        const eye = eyeOf(next, k);
+        gl.bindVertexArray(sheet.array);
+        gl.bindBuffer(gl.ARRAY_BUFFER, sheet.buffer);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
+        gl.uniform2f(at.eye, eye.x, eye.y);
+        gl.uniform1f(at.lens, eye.lens);
+      };
+      const paper = () => {
+        gl.uniform1i(at.mode, 0);
+        gl.uniform1f(at.opacity, pose.opacity);
+        gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+      };
 
       gl.uniform2f(at.stage, size.width, size.height);
-      gl.uniform2f(at.eye, eye.x, eye.y);
-      gl.uniform1f(at.lens, eye.lens);
-      gl.uniform2f(at.shift, 0, 0);
+      gl.uniform4f(at.fall, 0, 0, 0, 0);
       gl.uniform1i(at.art, current);
       gl.uniform1i(at.before, 1 - current);
       gl.uniform1i(at.photo, 2);
-      const wide = PICTURE.width * k;
       gl.uniform4f(
         at.cupBox,
         pose.cupX - AXIS * k,
         pose.cupY - pose.cupHeight / 2,
-        wide,
+        PICTURE.width * k,
         pose.cupHeight,
       );
       gl.uniform4f(at.size, ARC * MIDDLE, SLANT, OUTER / MIDDLE, INNER / MIDDLE);
-      gl.uniform1f(at.check, pose.check);
       gl.uniform1f(at.wipe, pose.wipe);
       gl.uniform1f(at.turn, pose.turn);
-      gl.uniform1f(at.marks, pose.marks);
-
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.enable(gl.BLEND);
@@ -561,6 +569,9 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
 
       // The cup hides what is behind it, until the sheet has left it.
       if (pose.place < 1) {
+        const eye = eyeOf({ ...pose, place: 0 }, k);
+        gl.uniform2f(at.eye, eye.x, eye.y);
+        gl.uniform1f(at.lens, eye.lens);
         const cupTop = pose.cupY - pose.cupHeight / 2;
         let o = 0;
         for (let i = 0; i <= CUP_SIDES; i += 1) {
@@ -583,41 +594,37 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
         gl.colorMask(true, true, true, true);
       }
 
-      gl.bindVertexArray(sheet.array);
-      const shadow = smooth(pose.place * 1.6) * pose.opacity;
-      if (shadow > 0) {
-        // Falls down and to the left of the lamp, over the desk and the cup alike; close and dense once it lies.
+      gl.uniform1f(at.check, 0);
+      if (pose.open <= 0 && pose.place <= 0) {
+        set(pose);
+        paper();
+        return;
+      }
+      // The cup keeps its print: what comes off is the template it was printed from.
+      set({ ...pose, open: 0, place: 0 });
+      paper();
+      // From here on the sheet is in front of the cup or beside it.
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      set(pose);
+      const near = smooth((pose.place - 0.55) / 0.45) * pose.opacity;
+      if (near > 0) {
+        // One shadow on the table behind it, dense where it stands, gone a little way off.
         gl.disable(gl.DEPTH_TEST);
-        gl.depthMask(false);
-        for (const [reach, blur, dark] of [
-          [mix(0.05, 0.012, pose.lying), mix(120, 60, pose.lying), 0.42],
-          [mix(0.018, 0.004, pose.lying), mix(46, 14, pose.lying), 0.3],
+        gl.uniform1i(at.mode, 1);
+        for (const [aside, away, blur, dark] of [
+          [0.1, 0.17, 90, 0.5],
+          [0.02, 0.035, 30, 0.55],
         ] as const) {
-          gl.uniform2f(at.shift, -reach * pose.width * 0.45, reach * pose.width);
+          gl.uniform4f(at.fall, pose.floor, aside, away, 1);
           gl.uniform1f(at.soft, blur);
-          gl.uniform1f(at.opacity, dark * shadow);
+          gl.uniform1f(at.opacity, dark * near);
           gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
         }
-        gl.uniform2f(at.shift, 0, 0);
+        gl.uniform4f(at.fall, 0, 0, 0, 0);
         gl.enable(gl.DEPTH_TEST);
-        gl.depthMask(true);
       }
-      gl.uniform1i(at.mode, 0);
-      gl.uniform1f(at.opacity, pose.opacity);
-      gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
-    },
-    onStage(pose, x, y) {
-      const k = pose.cupHeight / PICTURE.height;
-      const eye = eyeOf(pose, k);
-      const grown = pose.width / FLAT.width;
-      // The piece is level here, so only the pose's own turns are left.
-      const level = turner({ ...pose, turn: 0.5 }).plane(x, y, 0);
-      const z = R_TOP * k * pose.near + level[2] * grown;
-      const w = (eye.lens - z) / eye.lens;
-      return [
-        eye.x + (pose.x + level[0] * grown - eye.x) / w,
-        eye.y + (pose.y - level[1] * grown - eye.y) / w,
-      ];
+      gl.uniform1f(at.check, pose.check);
+      paper();
     },
     dispose() {
       gl.deleteProgram(program);

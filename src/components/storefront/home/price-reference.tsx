@@ -10,9 +10,7 @@ import {
   shownRange,
   type MarketPriceRow,
 } from "./data/market-prices";
-import { QuoteLink } from "./hero-controls";
-import { LANDING_ASSETS } from "./data/landing-assets";
-import { LandingSection, SectionLead, SectionPlate, SectionTitle } from "./section";
+import { LandingSection, SectionLead, SectionTitle } from "./section";
 
 const whole = new Intl.NumberFormat("vi-VN");
 const day = new Intl.DateTimeFormat("vi-VN", {
@@ -32,17 +30,11 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
   if (shown.length === 0) return null;
   const sources = marketSources(rows);
   return (
-    <LandingSection
-      labelledBy="prices-title"
-      className="bg-bg-subtle"
-      plate={
-        // Sold by the carton: the racks of sealed cartons.
-        <SectionPlate src={LANDING_ASSETS.S6.src} position="50% 55%">
-          <SectionTitle id="prices-title">Giá thị trường để bạn so</SectionTitle>
-        </SectionPlate>
-      }
-    >
-      <div className="grid grid-cols-12 gap-x-6">
+    <LandingSection id="gia-thi-truong" labelledBy="prices-title">
+      <SectionTitle id="prices-title" large>
+        Giá thị trường để bạn so
+      </SectionTitle>
+      <div className="mt-10 grid grid-cols-12 gap-x-6">
         <div className="col-span-4">
           <SectionLead>
             Khoảng giá các nhà in khác công bố trên trang của họ, đọc ngày{" "}
@@ -51,12 +43,9 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
           <SectionLead className="mt-4">
             Giá đơn của bạn do nhân viên Sale báo theo thiết kế và số lượng.
           </SectionLead>
-          <QuoteLink className="bg-brand text-ink-inverse hover:bg-brand-hover focus-visible:ring-accent mt-8 inline-flex h-12 items-center rounded-[var(--r-md)] px-6 text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none">
-            Yêu cầu báo giá
-          </QuoteLink>
         </div>
         <div className="col-span-8">
-          <table className="bg-bg-surface w-full border-collapse overflow-hidden rounded-[var(--r-md)]">
+          <table className="w-full border-collapse">
             <caption className="sr-only">
               Khoảng giá hàng đã in do các nhà in khác công bố, đồng mỗi cái
             </caption>

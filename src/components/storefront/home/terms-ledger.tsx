@@ -4,8 +4,8 @@ import { TERMS_LEDGER } from "./data/landing-facts";
 import { LandingSection, SectionLead, SectionTitle } from "./section";
 
 /**
- * Section 7: the contract's default figures as a ledger - the figure, what it is, where it is explained. No cards and
- * no picture: between two photographs the figures are the picture. The heading stays while the rows go by.
+ * The contract's default figures as a ledger - the figure, what it is, where it is explained. Those a stage of the
+ * journey already tells (how long a quote holds, the days to sign, the free samples) are not told again.
  */
 export function TermsLedger() {
   return (
@@ -13,9 +13,9 @@ export function TermsLedger() {
       <div className="grid grid-cols-12 gap-x-6">
         <div className="col-span-4">
           <div className="sticky top-[calc(var(--header-h,0px)+3rem)]">
-            <SectionTitle id="terms-title">Những con số có sẵn trong hợp đồng</SectionTitle>
+            <SectionTitle id="terms-title">Những con số khác trong hợp đồng</SectionTitle>
             <SectionLead className="mt-5 max-w-[24rem]">
-              Đây là mức mặc định. Hợp đồng của bạn ghi con số áp dụng cho đơn của bạn.
+              Đây là mức mặc định. Hợp đồng của bạn ghi mức áp dụng cho đơn của bạn.
             </SectionLead>
           </div>
         </div>

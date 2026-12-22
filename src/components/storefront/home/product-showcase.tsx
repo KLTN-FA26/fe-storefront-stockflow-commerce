@@ -1,9 +1,9 @@
 "use client";
 
+import gsap from "gsap";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-
-import { cn } from "@/lib/cn";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { LANDING_ASSETS } from "./data/landing-assets";
 import { LANDING_LINKS } from "./data/landing-facts";
@@ -14,319 +14,293 @@ import {
   PRODUCT_LOOKS,
   SEEDED_LAYOUTS,
   SEEDED_PRODUCT_TYPES,
-  type ProductLook,
 } from "./data/product-looks";
 import css from "./product-showcase.module.css";
-import { SectionLead, SectionTitle } from "./section";
+import { shelf } from "./shelf";
+import { groundHorizon, shortest, SPOTS, standing } from "./shelf-layout";
 import { useShopName } from "./shop-name";
-import { drawBand, drawFace, drawFlat, drawPrinted, wallBand } from "./showcase-print";
+import { artworkOf, drawPrinted, PICTURE, type Artwork } from "./showcase-print";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const mm = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 const unique = <T,>(values: readonly T[]) => Array.from(new Set(values));
-
-/** Where a product stands in the line-up, by how many places it is from the chosen one (which stands in front). */
-const PLACES: Record<number, { x: number; scale: number; lift: number; dim: number }> = {
-  [-2]: { x: -358, scale: 0.4, lift: 40, dim: 0.62 },
-  [-1]: { x: -232, scale: 0.54, lift: 24, dim: 0.9 },
-  0: { x: 0, scale: 1, lift: 0, dim: 1 },
-  1: { x: 232, scale: 0.54, lift: 24, dim: 0.9 },
-  2: { x: 358, scale: 0.4, lift: 40, dim: 0.62 },
-  3: { x: 440, scale: 0.25, lift: 56, dim: 0.4 },
-};
-
-/** The artwork of a layout for a product: a band to bend round a cup, or the face of a bag. */
-function artworkOf(look: ProductLook, layout: PrintLayout, ink: string, name: string) {
-  const art = document.createElement("canvas");
-  if (look.shape === "CUP") drawBand(art, layout, ink, name, wallBand(look.wall));
-  else {
-    const { left, right, top, bottom } = look.panel;
-    drawFace(art, layout, ink, name, ((right - left) * 4) / ((bottom - top) * 5));
-  }
-  return art;
-}
+/** The width a product's canvas is laid out at; the camera scales it from there. */
+const BASE = 480;
 
 /**
- * Section 4: what is printed on. The six things stand in a line on a lit floor, each carrying the name the visitor
- * typed at the top of the page; the chosen one comes forward. Choosing a print layout changes the print on it - one
- * mark, the mark on both sides, a sleeve all the way round - and on its piece laid flat beside it. Product types,
- * layouts, methods and every size are the print configuration's (`print-facts.ts`), or its seed - without sizes or
- * limits - while the endpoint is silent.
+ * What is printed on, at the journey's end: the things that arrive, standing on the ground the truck has just left,
+ * each carrying the name typed at the top of the page. Choosing another moves the one camera over the one floor
+ * (shelf-layout.ts); choosing a layout turns the cup round once with its new print. Product types, layouts, methods
+ * and every size are the print configuration's (`print-facts.ts`), or its seed - without sizes - while the endpoint
+ * is silent.
  */
 export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
   const products = useMemo(() => {
     const types =
       facts && facts.productTypes.length > 0 ? facts.productTypes : SEEDED_PRODUCT_TYPES;
-    return types.flatMap((type) => {
-      const look = PRODUCT_LOOKS[type.code];
-      const layouts = facts ? layoutsOf(facts, type.code) : (SEEDED_LAYOUTS[type.code] ?? []);
-      return look && look.shape === type.shape && layouts.length > 0
-        ? [{ ...type, look, layouts }]
-        : [];
-    });
+    return types
+      .flatMap((type) => {
+        const look = PRODUCT_LOOKS[type.code];
+        const layouts = facts ? layoutsOf(facts, type.code) : (SEEDED_LAYOUTS[type.code] ?? []);
+        return look && look.shape === type.shape && layouts.length > 0
+          ? [{ ...type, look, layouts }]
+          : [];
+      })
+      .slice(0, SPOTS.length);
   }, [facts]);
-  const { name, ink } = useShopName();
+  const { printedName: name, ink } = useShopName();
   const [chosen, setChosen] = useState(0);
-  const [layout, setLayout] = useState<PrintLayout | null>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
-  const flat = useRef<HTMLCanvasElement>(null);
-  const photos = useRef(new Map<string, HTMLImageElement>());
-  const [loaded, setLoaded] = useState(0);
+  /** The layout each product was left in. */
+  const [layouts, setLayouts] = useState<Record<string, PrintLayout>>({});
   const [near, setNear] = useState(false);
-  const [onScreen, setOnScreen] = useState(false);
-  /** The hero's turning: where it is, and how much of a full spin a change of layout still owes. */
-  const turning = useRef({ turn: 0, owed: 0 });
+  const [photos, setPhotos] = useState<Record<string, HTMLImageElement>>({});
+  const stage = useRef<HTMLElement>(null);
+  const items = useRef<(HTMLButtonElement | null)[]>([]);
+  const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
+  const arts = useRef(new Map<string, Artwork>());
+  /** How far along the line the camera is, and how far round the front cup is turned. */
+  const camera = useRef({ at: 0, turn: 0 });
 
-  // The photographs are fetched when the section comes near; the turning runs only while it is on screen.
+  const place = useCallback(() => {
+    const host = stage.current;
+    if (!host?.clientHeight) return;
+    const { clientWidth: width, clientHeight: height } = host;
+    const heights = products.map((each) => each.look.tall);
+    const view = { width, height, horizon: groundHorizon(width, height) };
+    const over = shelf.over();
+    products.forEach((each, index) => {
+      const item = items.current[index];
+      if (!item) return;
+      const { x, y, scale, far } = standing(index, camera.current.at, heights, view);
+      const { foot, top, base, tall } = each.look;
+      const high = (BASE * PICTURE.height) / PICTURE.width;
+      const size = (scale * tall) / ((foot - top) * high);
+      const middle = (base[0] + base[1]) / 2;
+      // While the camera comes down to the floor what stands close comes up from under the frame soonest.
+      const below = over * height * (0.5 + 0.75 / Math.sqrt(far));
+      item.style.transform =
+        `translate3d(${(x - middle * BASE * size).toFixed(2)}px, ` +
+        `${(y - foot * high * size + below).toFixed(2)}px, 0) scale(${size.toFixed(4)})`;
+      item.style.zIndex = String(Math.round(100 / far));
+      // Further off it is darker and out of focus; it never turns to glass.
+      const off = Math.min(1, (far - 1) / 4);
+      item.style.filter =
+        off > 0.01
+          ? `brightness(${(1 - 0.34 * off ** 0.7).toFixed(3)}) blur(${((0.9 * off) / size).toFixed(2)}px)`
+          : "";
+    });
+  }, [products]);
+
+  // The photographs are fetched when the journey stands still for it, or, where it does not run, when they come near.
   useEffect(() => {
     const host = stage.current;
     if (!host) return;
+    const start = () => setNear(true);
+    const leave = shelf.watch(place, start);
+    const sized = new ResizeObserver(place);
+    sized.observe(host);
     const watcher = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) setNear(true);
-          setOnScreen(entry.isIntersecting && entry.intersectionRatio > 0.2);
-        }
+        const journey = host.closest<HTMLElement>("[data-journey]");
+        if (journey?.dataset.live !== "true" && entries.some((entry) => entry.isIntersecting))
+          start();
       },
-      { rootMargin: "400px 0px", threshold: [0, 0.2, 0.5] },
+      { rootMargin: "600px 0px" },
     );
     watcher.observe(host);
-    return () => watcher.disconnect();
-  }, []);
+    place();
+    return () => {
+      leave();
+      sized.disconnect();
+      watcher.disconnect();
+    };
+  }, [place]);
 
   useEffect(() => {
     if (!near) return;
-    for (const product of products) {
-      if (photos.current.has(product.code)) continue;
-      const asset = LANDING_ASSETS[product.look.picture];
+    let gone = false;
+    for (const { code, look } of products) {
+      const asset = LANDING_ASSETS[look.picture];
       if (!asset.ready) continue;
       const image = new Image();
-      image.onload = () => setLoaded((count) => count + 1);
       image.src = asset.src;
-      photos.current.set(product.code, image);
+      image
+        .decode()
+        .then(() => {
+          if (!gone) setPhotos((held) => ({ ...held, [code]: image }));
+        })
+        .catch(() => undefined);
     }
+    return () => {
+      gone = true;
+    };
   }, [near, products]);
 
-  const product = products[chosen] ?? products[0];
-  const row = product?.layouts.find((each) => each.layout === layout) ?? product?.layouts[0];
-  const shown = row?.layout;
-  const code = product?.code;
+  const draw = useCallback(
+    (index: number, turn: number) => {
+      const each = products[index];
+      const canvas = canvases.current[index];
+      const photo = each && photos[each.code];
+      const art = each && arts.current.get(each.code);
+      if (canvas && photo && art) drawPrinted(canvas, photo, each.look, art, turn);
+    },
+    [products, photos],
+  );
 
-  // Every product carries the print; the chosen one in the chosen layout, the others in their first.
-  const arts = useRef(new Map<string, HTMLCanvasElement>());
+  // Every product carries the print in the layout it was left in; one is redrawn only when its own print changes.
+  const shown = useRef<Record<string, string>>({});
   useEffect(() => {
     if (!ink) return;
     products.forEach((each, index) => {
-      const eachLayout = each.code === code ? shown : each.layouts[0]?.layout;
-      const photo = photos.current.get(each.code);
-      const canvas = canvases.current[index];
-      if (!eachLayout || !photo?.complete || !photo.naturalWidth || !canvas) return;
-      const art = artworkOf(each.look, eachLayout, ink, name);
-      arts.current.set(each.code, art);
-      drawPrinted(canvas, photo, each.look, art, each.code === code ? turning.current.turn : 0);
+      const layout = layouts[each.code] ?? each.layouts[0]!.layout;
+      const key = [layout, ink, name, Boolean(photos[each.code])].join("|");
+      if (shown.current[each.code] === key) return;
+      shown.current[each.code] = key;
+      arts.current.set(each.code, artworkOf(layout, ink, name));
+      draw(index, 0);
     });
-  }, [products, code, shown, ink, name, loaded]);
+  }, [products, layouts, ink, name, photos, draw]);
 
-  // The chosen cup turns: a sway when the mark is on one side, all the way round when the print is.
   useEffect(() => {
-    if (!onScreen || !product || !shown || product.look.shape !== "CUP") return;
-    if (window.matchMedia(REDUCED_MOTION).matches) return;
-    const index = products.indexOf(product);
-    let frame = 0;
-    let last = performance.now();
-    let clock = 0;
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      clock += dt;
-      const state = turning.current;
-      if (state.owed > 0) {
-        const step = Math.min(state.owed, dt * (0.35 + state.owed * 2.4));
-        state.turn += step;
-        state.owed -= step;
-      } else if (shown === "ONE_SIDE") {
-        // Settle towards the front, then sway.
-        const rest = Math.round(state.turn) + 0.055 * Math.sin(clock * 0.9);
-        state.turn += (rest - state.turn) * Math.min(1, dt * 3);
-      } else {
-        state.turn += dt / 14;
-      }
-      const photo = photos.current.get(product.code);
-      const canvas = canvases.current[index];
-      const art = arts.current.get(product.code);
-      if (photo?.complete && photo.naturalWidth && canvas && art)
-        drawPrinted(canvas, photo, product.look, art, state.turn);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [onScreen, product, products, shown, loaded]);
+    const held = camera.current;
+    return () => gsap.killTweensOf(held);
+  }, []);
 
-  const template = product?.templates[0];
-  const framed = row?.methods.find((method) => method.frameWidthMm);
-  const sized = useMemo(
-    () =>
-      product && row
-        ? flatPieces(product.shape, row.layout, template?.printAreas ?? [], {
-            widthMm: framed?.frameWidthMm,
-            heightMm: framed?.frameHeightMm,
-          }).flatMap((piece) => (piece.area ? [piece.area] : []))
-        : [],
-    [product, row, template, framed],
-  );
-
-  // The piece laid flat, with the same print; it unrolls again at every change.
-  useEffect(() => {
-    if (!flat.current || !product || !shown || !ink) return;
-    drawFlat(
-      flat.current,
-      product.look,
-      shown,
-      ink,
-      name,
-      sized.length > 0 ? sized.map((area) => area.widthMm / area.heightMm) : null,
-    );
-  }, [product, shown, ink, name, sized]);
+  const product = products[chosen];
+  const row =
+    product?.layouts.find((each) => each.layout === layouts[product.code]) ?? product?.layouts[0];
   if (!product || !row) return null;
+
   const count = products.length;
-  const frames = unique(
-    row.methods.flatMap((method) =>
+  const still = () => window.matchMedia(REDUCED_MOTION).matches;
+  const choose = (index: number) => {
+    if (index === chosen) return;
+    const held = camera.current;
+    const to = Math.round(held.at) + shortest(Math.round(held.at), index, count);
+    setChosen(index);
+    gsap.killTweensOf(held, "at");
+    if (still()) {
+      held.at = to;
+      place();
+      return;
+    }
+    gsap.to(held, {
+      at: to,
+      duration: 0.95 + 0.25 * (Math.abs(to - held.at) - 1),
+      ease: "power2.inOut",
+      onUpdate: place,
+    });
+  };
+  const lay = (layout: PrintLayout) => {
+    if (layout === row.layout) return;
+    setLayouts((held) => ({ ...held, [product.code]: layout }));
+    if (product.shape !== "CUP" || still()) return;
+    // Once round, so that what is printed on its other side is seen too.
+    const held = camera.current;
+    gsap.fromTo(
+      held,
+      { turn: 0 },
+      {
+        turn: 1,
+        duration: 2.2,
+        ease: "power2.inOut",
+        overwrite: "auto",
+        onUpdate: () => draw(chosen, held.turn),
+      },
+    );
+  };
+
+  const framed = row.methods.find((method) => method.frameWidthMm);
+  const sizes = unique([
+    ...flatPieces(product.shape, row.layout, product.templates[0]?.printAreas ?? [], {
+      widthMm: framed?.frameWidthMm,
+      heightMm: framed?.frameHeightMm,
+    }).flatMap(({ area }) =>
+      area ? [`Vùng in ${mm(area.widthMm)} × ${mm(area.heightMm)} mm`] : [],
+    ),
+    ...row.methods.flatMap((method) =>
       method.frameWidthMm
         ? [
-            `rộng ${mm(method.frameWidthMm)} mm` +
-              (method.frameHeightMm ? `, cao ${mm(method.frameHeightMm)} mm` : ""),
+            `Khung in ${mm(method.frameWidthMm)}` +
+              (method.frameHeightMm ? ` × ${mm(method.frameHeightMm)} mm` : " mm"),
           ]
         : [],
     ),
-  );
-  const limits = new Map(facts?.methods.map((method) => [method.name, method]) ?? []);
-  const choose = (index: number) => {
-    setChosen(index);
-    setLayout(null);
-    turning.current = { turn: 0, owed: 0 };
-  };
+  ]);
 
   return (
-    <section aria-labelledby="shelf-title" className={css.section}>
-      <div className="mx-auto w-full max-w-[min(90rem,var(--page-w,85rem))] px-10 py-20">
-        <div className="flex items-end justify-between gap-x-10">
-          <div>
-            <SectionTitle id="shelf-title">In trên {count} loại ly và túi</SectionTitle>
-            <SectionLead className={cn(css.lead, "mt-3")}>
-              Chọn một loại, đổi bố cục in và xem tên quán của bạn trên đó.
-            </SectionLead>
-          </div>
-          <Link href={LANDING_LINKS.products} className={css.button}>
-            Xem sản phẩm nhận in
-          </Link>
-        </div>
+    <section ref={stage} aria-labelledby="shelf-title" className={css.shelf}>
+      <div className={css.goods}>
+        {products.map((each, index) => (
+          <button
+            key={each.code}
+            ref={(node) => {
+              items.current[index] = node;
+            }}
+            type="button"
+            aria-label={each.name}
+            aria-pressed={index === chosen}
+            className={css.item}
+            style={{ width: BASE }}
+            onClick={() => choose(index)}
+          >
+            <canvas
+              ref={(node) => {
+                canvases.current[index] = node;
+              }}
+              width={PICTURE.width}
+              height={PICTURE.height + PICTURE.floor}
+            />
+          </button>
+        ))}
+      </div>
 
-        <div ref={stage} data-enter="window" className={cn(css.stage, "mt-10")}>
-          <div className={css.floor} aria-hidden />
-          <p className={css.heading} aria-live="polite">
-            <span>
-              {String(chosen + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
-            </span>
-            <strong key={product.code}>{product.name}</strong>
+      <div data-copy className={css.words}>
+        <h2 id="shelf-title" className={css.kinds}>
+          In trên {count} loại ly và túi
+        </h2>
+        <p key={product.code} className={css.name} aria-live="polite">
+          {product.name}
+        </p>
+        <div className={css.about}>
+          <div className={css.turns}>
+            <button
+              type="button"
+              aria-label="Loại trước"
+              onClick={() => choose((chosen + count - 1) % count)}
+            >
+              <ArrowLeft aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="Loại sau"
+              onClick={() => choose((chosen + 1) % count)}
+            >
+              <ArrowRight aria-hidden />
+            </button>
+          </div>
+          <div role="group" aria-label="Bố cục in" className={css.layouts}>
+            {product.layouts.map(({ layout }) => (
+              <button
+                key={layout}
+                type="button"
+                aria-pressed={layout === row.layout}
+                onClick={() => lay(layout)}
+              >
+                {LAYOUT_NAMES[layout]}
+              </button>
+            ))}
+          </div>
+          <p className={css.methods}>
+            {row.methods.map((method) => method.name).join(", ")}
+            {sizes.map((size) => (
+              <span key={size}>{size}</span>
+            ))}
           </p>
-
-          <div role="tablist" aria-label="Loại sản phẩm" className={css.lineup}>
-            {products.map((each, index) => {
-              let away = (((index - chosen) % count) + count) % count;
-              if (away > 3) away -= count;
-              const place = PLACES[away] ?? { x: 0, scale: 0.2, lift: 60, dim: 0 };
-              return (
-                <button
-                  key={each.code}
-                  type="button"
-                  role="tab"
-                  aria-selected={index === chosen}
-                  aria-label={each.name}
-                  tabIndex={place.dim === 0 ? -1 : 0}
-                  className={css.item}
-                  style={{
-                    transform: `translate(${place.x}px, ${-place.lift}px) scale(${place.scale})`,
-                    opacity: place.dim,
-                    zIndex: 10 - Math.abs(away),
-                    filter:
-                      away === 0
-                        ? "none"
-                        : `blur(${Math.abs(away) * 0.6}px) brightness(${0.55 + place.dim * 0.3})`,
-                  }}
-                  onClick={() => choose(index)}
-                >
-                  <span
-                    key={index === chosen ? `${shown}` : "still"}
-                    className={css.turn}
-                    data-shape={each.shape}
-                  >
-                    <canvas
-                      ref={(node) => {
-                        canvases.current[index] = node;
-                      }}
-                      width={720}
-                      height={900}
-                    />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={css.panel}>
-            <p className={css.label}>Bố cục in</p>
-            <div role="group" aria-label="Bố cục in" className={css.layouts}>
-              {product.layouts.map((each) => (
-                <button
-                  key={each.layout}
-                  type="button"
-                  aria-pressed={each.layout === row.layout}
-                  onClick={() => {
-                    if (each.layout === row.layout) return;
-                    setLayout(each.layout);
-                    turning.current.owed = 1;
-                  }}
-                >
-                  {LAYOUT_NAMES[each.layout]}
-                </button>
-              ))}
-            </div>
-
-            <figure key={`flat-${product.code}-${row.layout}`} className={css.flat}>
-              <canvas ref={flat} width={960} height={420} aria-hidden />
-              <figcaption>
-                Khuôn in trải phẳng
-                {sized.map((area) => (
-                  <span key={area.code}>
-                    {sized.length > 1 ? `${area.name}: ` : ""}
-                    {mm(area.widthMm)} × {mm(area.heightMm)} mm
-                  </span>
-                ))}
-                {frames.map((frame) => (
-                  <span key={frame}>Khung in {frame}</span>
-                ))}
-              </figcaption>
-            </figure>
-
-            <p className={css.label}>Cách in</p>
-            <ul key={`methods-${product.code}-${row.layout}`} className={css.methods}>
-              {row.methods.map((method) => {
-                const limit = limits.get(method.name);
-                return (
-                  <li key={method.name}>
-                    <strong>{method.name}</strong>
-                    {limit ? (
-                      <span>
-                        Tối đa {limit.maxColours} màu{limit.whiteInk ? ", in được mực trắng" : ""}
-                      </span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
         </div>
+        <Link href={LANDING_LINKS.products} className={css.link}>
+          Xem sản phẩm nhận in
+        </Link>
       </div>
     </section>
   );

@@ -8,7 +8,7 @@ import { PRINT_ZONES } from "../data/landing-assets";
  * into the paper so the photograph's own light and fibre stay on top of the ink.
  */
 
-const STRIPS = 180;
+const STRIPS = 240;
 const PAPER_LIGHT = "#f7f5ef";
 
 let band: HTMLCanvasElement | null = null;
@@ -90,6 +90,8 @@ function drawPaperCup(ctx: CanvasRenderingContext2D, w: number, h: number): void
 /** A cup's printable wall on a picture, in shares of the picture's width and height (see `PRINT_ZONES.cup`). */
 export interface CupWall {
   centre: number;
+  /** The middle at the band's foot, for a cup that leans on its photograph; `centre` when left out. */
+  footCentre?: number;
   top: number;
   bottom: number;
   halfTop: number;
@@ -106,8 +108,8 @@ export function printBand(ink: string, text: string): HTMLCanvasElement {
   const key = `${ink}|${text}`;
   if (band.dataset.key === key) return band;
   band.dataset.key = key;
-  band.width = 1400;
-  band.height = Math.round(1400 / ARTWORK_ASPECT);
+  band.width = 2940;
+  band.height = Math.round(2940 / ARTWORK_ASPECT);
   drawCupArtwork(band, ink, text);
   const art = band.getContext("2d");
   if (art) {
@@ -153,7 +155,8 @@ export function bendBand(
     const x0 = cx + u0 * zone.halfTop * w;
     const dw = (u1 - u0) * zone.halfTop * w + 1;
     // The strip leans in with the cup's taper: a shear carries its foot towards the middle.
-    const lean = (u0 * (zone.halfBottom - zone.halfTop) * w) / tall;
+    const aside = (zone.footCentre ?? zone.centre) - zone.centre;
+    const lean = ((aside + u0 * (zone.halfBottom - zone.halfTop)) * w) / tall;
     sheet.setTransform(1, 0, lean, 1, x0 - lean * top, 0);
     sheet.drawImage(
       art,
@@ -204,7 +207,14 @@ export function drawCupComposite(
   const sheet = bent.getContext("2d");
   if (!sheet) return;
   sheet.clearRect(0, 0, w, h);
+  sheet.imageSmoothingQuality = "high";
   bendBand(sheet, printBand(ink, text), zone, w, h, fed);
+  if (photo) {
+    // Ink only where the paper is: the print ends with the cup's own outline.
+    sheet.globalCompositeOperation = "destination-in";
+    sheet.drawImage(photo, 0, 0, w, h);
+    sheet.globalCompositeOperation = "source-over";
+  }
   ctx.globalCompositeOperation = "multiply";
   ctx.drawImage(bent, 0, 0);
   ctx.globalCompositeOperation = "source-over";
