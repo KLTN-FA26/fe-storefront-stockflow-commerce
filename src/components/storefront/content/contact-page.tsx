@@ -8,7 +8,7 @@ import { CONTACT } from "@/content/pages/contact";
 import { ContentSection } from "./content-section";
 import { LampUp } from "./lamp-lit";
 import { Opening, openingTitle, paperButton } from "./opening";
-import { contentContainer } from "./page-frame";
+import { ClosingLinks, contentContainer } from "./page-frame";
 import { withUnits } from "./unbroken";
 
 import type { ReactNode } from "react";
@@ -94,6 +94,7 @@ export function ContactPage({ channels, company }: { channels: ReactNode; compan
           </div>
         </div>
       </div>
+      <ClosingLinks links={CONTACT.related} />
     </div>
   );
 }

@@ -122,6 +122,7 @@ export interface FaqPageContent {
   updated: string;
   description: string;
   groups: readonly FaqGroup[];
+  related: readonly PageLink[];
 }
 
 export const isSlotSection = (section: ContentSection): section is SlotSection => "slot" in section;

@@ -7,7 +7,7 @@ import { useShopName } from "../shop-name";
 import { drawCupComposite } from "./cup-composite";
 
 /** The cup of the opening once more, with the name typed there, wherever it stands still. Drawn once it comes near. */
-export function NamedCup() {
+export function NamedCup({ width = 800 }: { width?: number }) {
   const { ink, printedName } = useShopName();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
@@ -34,8 +34,8 @@ export function NamedCup() {
   return (
     <canvas
       ref={canvas}
-      width={800}
-      height={1000}
+      width={width}
+      height={width * 1.25}
       role="img"
       aria-label={`Ly giấy in tên ${printedName}`}
     />

@@ -34,12 +34,6 @@
   color: var(--ink);
 }
 
-/* The shell's header and footer line up with this page's column. */
-:global(body):has(.journey) {
-  --page-w: min(100%, max(85rem, calc((100svh - var(--header-h, 0px)) * 1.9)));
-  --page-x: 2.5rem;
-}
-
 /* `--span` is the film's length on the scroll, in notches of a wheel (reel.ts). */
 .journey[data-live="true"] {
   height: calc(var(--stage-h) + var(--span, 45) * 100px);

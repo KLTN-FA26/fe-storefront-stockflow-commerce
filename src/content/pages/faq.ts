@@ -164,4 +164,8 @@ export const FAQ: FaqPageContent = {
       ],
     },
   ],
+  related: [
+    { href: "/quy-trinh-dat-hang", label: "Quy trình đặt in" },
+    { href: "/lien-he", label: "Liên hệ" },
+  ],
 };

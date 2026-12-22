@@ -8,7 +8,7 @@
   --floor: clamp(6rem, calc(var(--stage) * 0.17), 11rem);
   /* How tall a cup stands. */
   --tall: calc(var(--stage) * 0.7);
-  /* The page's column (journey.module.css: `--page-w`), as a length the figure can be measured in. */
+  /* The page's column (globals.css: `--page-w`), as a length the figure can be measured in. */
   --col: min(var(--view-w, 100vw), max(85rem, calc(var(--stage) * 1.9)));
   /* The large figure. */
   --big: clamp(8rem, min(calc(var(--col) * 0.1235), calc(var(--stage) * 0.3)), 18rem);

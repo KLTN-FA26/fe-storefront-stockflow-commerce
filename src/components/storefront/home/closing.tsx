@@ -7,12 +7,13 @@ import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { cn } from "@/lib/cn";
 
 import { NamedCup } from "./journey/named-cup";
+import { focusRing } from "./section";
 import { useShopName } from "./shop-name";
 import css from "./story.module.css";
 import { serif } from "./type";
 
 const button =
-  "inline-flex h-12 items-center justify-center rounded-[var(--r-md)] px-6 text-base font-semibold transition-colors";
+  "inline-flex h-12 items-center justify-center px-6 text-base font-semibold transition-colors";
 
 /** What the closing section says and offers, by whether the visitor is a signed-in customer. */
 export function closingFor(signedIn: boolean | undefined) {
@@ -31,35 +32,45 @@ export function closingFor(signedIn: boolean | undefined) {
       };
 }
 
-/** The last section: the opening headline again beside its cup, with the name typed there, and the one action. */
+/** About how wide a name is in the headline's italic, in ems of its size: a capital takes more than a small letter. */
+export const emsOf = (name: string) =>
+  Array.from(name).reduce(
+    (sum, letter) => sum + (/[\p{Lu}\d&@]|[mwMW]/u.test(letter) ? 0.62 : 0.44),
+    0,
+  );
+
+/** The last section: the opening headline again, now beside the visitor's own cup, and the one action. */
 export function Closing() {
   const content = closingFor(useSignedIn());
   const { printedName } = useShopName();
   return (
     <section data-stop aria-labelledby="closing-title" className={css.story}>
-      <div className="mx-auto grid w-full max-w-[var(--page-w,85rem)] grid-cols-12 items-center gap-x-6 px-10 py-10">
-        <div className="col-span-8">
+      <div className="relative mx-auto min-h-[inherit] w-full max-w-[var(--page-w)]">
+        <div className={css.cup}>
+          <NamedCup width={1200} />
+        </div>
+        <div className={css.words}>
           <h2 id="closing-title" className={cn(serif.className, css.close)}>
-            Ly in tên <em>{printedName}</em>
+            Ly in tên{" "}
+            <em style={{ ["--ems" as string]: Math.max(4, emsOf(printedName)) }}>{printedName}</em>
           </h2>
-          <p className="mt-7 text-xl leading-8 font-semibold">{content.title}</p>
-          <p className={cn(css.soft, "mt-2 max-w-[36rem] text-[1.0625rem] leading-7 text-pretty")}>
+          <p className="mt-[clamp(0.75rem,2.6svh,2rem)] text-xl leading-8 font-semibold">
+            {content.title}
+          </p>
+          <p
+            className={cn(css.soft, "mt-1.5 max-w-[36rem] text-[1.0625rem] leading-7 text-pretty")}
+          >
             {content.body}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={content.primary.href} className={cn(button, css.primary, css.focus)}>
+          <div className="mt-[clamp(1.25rem,3.4svh,2.25rem)] flex flex-wrap gap-3">
+            <Link href={content.primary.href} className={cn(button, css.primary, focusRing)}>
               {content.primary.label}
             </Link>
             {content.secondary ? (
-              <Link href={content.secondary.href} className={cn(button, css.secondary, css.focus)}>
+              <Link href={content.secondary.href} className={cn(button, css.secondary, focusRing)}>
                 {content.secondary.label}
               </Link>
             ) : null}
-          </div>
-        </div>
-        <div className="col-span-4">
-          <div className={css.cup}>
-            <NamedCup />
           </div>
         </div>
       </div>

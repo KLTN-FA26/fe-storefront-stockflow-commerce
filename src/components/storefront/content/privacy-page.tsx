@@ -1,8 +1,7 @@
-import { cn } from "@/lib/cn";
 import { PRIVACY } from "@/content/pages/privacy";
 
 import { openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 
 /** The privacy page: a letter drawn out of its envelope, and what it says is the page's answer. */
@@ -53,8 +52,8 @@ export function PrivacyPage() {
       </header>
       <ReadingStretch>
         <ReadingBody content={PRIVACY} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={PRIVACY.related} updated={updated} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { PRINT_SAMPLES, SAMPLE_ROUNDS } from "@/content/pages/print-samples";
 
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 
 import type { CSSProperties } from "react";
@@ -75,8 +75,8 @@ export function PrintSamplesPage() {
       </Opening>
       <ReadingStretch>
         <ReadingBody content={PRINT_SAMPLES} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={PRINT_SAMPLES.related} updated={updated} />
     </div>
   );
 }

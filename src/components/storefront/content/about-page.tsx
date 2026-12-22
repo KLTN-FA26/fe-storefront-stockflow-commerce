@@ -5,7 +5,7 @@ import { ABOUT, ABOUT_PICTURE } from "@/content/pages/about";
 
 import { LampUp } from "./lamp-lit";
 import { openingHeight } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody, type SlotRenderer } from "./reading-page";
 import { Unbroken } from "./unbroken";
 
@@ -39,8 +39,8 @@ export function AboutPage({ slots }: { slots: Readonly<Record<string, SlotRender
       </header>
       <ReadingStretch>
         <ReadingBody content={ABOUT} slots={slots} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={ABOUT.related} updated={updated} />
     </div>
   );
 }

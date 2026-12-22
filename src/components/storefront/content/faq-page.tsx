@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { FAQ } from "@/content/pages/faq";
 
 import { Opening } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, ClosingLinks } from "./page-frame";
 import { PageToc } from "./page-toc";
 import { ContentLink, RichText } from "./rich-text";
 
@@ -81,8 +81,8 @@ export function FaqPage() {
             ))}
           </div>
         </div>
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={FAQ.related} updated={updated} />
     </div>
   );
 }

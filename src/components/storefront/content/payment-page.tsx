@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { PAYMENT, PAYMENT_OPENING } from "@/content/pages/payment";
 
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { RichText } from "./rich-text";
 
@@ -82,8 +82,8 @@ export function PaymentPage() {
       </Opening>
       <ReadingStretch>
         <ReadingBody content={PAYMENT} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={PAYMENT.related} updated={updated} />
     </div>
   );
 }

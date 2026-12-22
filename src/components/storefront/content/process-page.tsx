@@ -4,7 +4,7 @@ import { ORDER_PROCESS } from "@/content/pages/order-process";
 import { ContentBlocks } from "./content-blocks";
 import { ContentSection } from "./content-section";
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, RelatedLinks, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, ClosingLinks } from "./page-frame";
 import { ProcessPhase } from "./process-phase";
 import { Thing } from "./process-things";
 
@@ -112,9 +112,8 @@ export function ProcessPage() {
             </ContentSection>
           ))}
         </div>
-        <RelatedLinks links={related} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={related} updated={updated} />
     </div>
   );
 }

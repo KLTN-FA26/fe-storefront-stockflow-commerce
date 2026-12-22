@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { CANCELLATION, CANCELLATION_OPENING } from "@/content/pages/cancellation";
 
 import { openingHeight, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { RichText } from "./rich-text";
 import { Unbroken } from "./unbroken";
@@ -47,8 +47,8 @@ export function CancellationPage() {
       </header>
       <ReadingStretch>
         <ReadingBody content={CANCELLATION} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={CANCELLATION.related} updated={updated} />
     </div>
   );
 }

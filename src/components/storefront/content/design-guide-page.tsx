@@ -1,8 +1,7 @@
-import { cn } from "@/lib/cn";
 import { DESIGN_GUIDE } from "@/content/pages/design-guide";
 
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { TemplateKey, TemplateParts, TemplateSheet } from "./template-figure";
 
@@ -27,8 +26,8 @@ export function DesignGuidePage() {
       </Opening>
       <ReadingStretch>
         <ReadingBody content={DESIGN_GUIDE} slots={{ template: () => <TemplateParts /> }} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={DESIGN_GUIDE.related} updated={updated} />
     </div>
   );
 }

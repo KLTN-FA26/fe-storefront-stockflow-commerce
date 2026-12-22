@@ -16,6 +16,10 @@ export const CONTACT = {
   },
   channels: { id: "kenh-khac", title: "Điện thoại và email" },
   company: { id: "phap-nhan", title: "Thông tin doanh nghiệp" },
+  related: [
+    { href: "/quy-trinh-dat-hang", label: "Quy trình đặt in" },
+    { href: "/cau-hoi-thuong-gap", label: "Câu hỏi thường gặp" },
+  ],
   picture: {
     src: "/landing/real/s1-office-window.webp",
     alt: "Ly giấy trên bàn văn phòng, sau cửa kính là xưởng in",

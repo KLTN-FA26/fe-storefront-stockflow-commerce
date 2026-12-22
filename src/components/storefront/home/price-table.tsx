@@ -23,7 +23,7 @@ export function PriceTable({ rows, readOn }: { rows: readonly MarketPriceRow[]; 
   const sources = marketSources(rows);
   const cell = "py-3.5 pl-6";
   return (
-    <div className="mx-auto w-full max-w-[var(--page-w,85rem)] px-10 py-12">
+    <div className="mx-auto w-full max-w-[var(--page-w)] px-10 py-12">
       <table className="w-full border-collapse text-[1.0625rem]">
         <caption className="pb-4 text-left text-xl font-semibold">
           Giá hàng đã in ở các nhà in khác, đồng/cái, đọc ngày {readOn}

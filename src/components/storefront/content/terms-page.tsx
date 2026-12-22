@@ -1,8 +1,7 @@
-import { cn } from "@/lib/cn";
 import { TERMS } from "@/content/pages/terms";
 
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody, type SlotRenderer } from "./reading-page";
 import { RichText } from "./rich-text";
 
@@ -69,8 +68,8 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
       </Opening>
       <ReadingStretch>
         <ReadingBody content={TERMS} slots={slots} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={TERMS.related} updated={updated} />
     </div>
   );
 }

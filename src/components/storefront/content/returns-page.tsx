@@ -7,7 +7,7 @@ import { RETURN_OPENING, RETURNS } from "@/content/pages/returns";
 import { DayLeaves } from "./day-leaves";
 import { KeyFactRow } from "./key-facts";
 import { openingHeight, paperButton } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { ReturnFaults } from "./return-faults";
 import { ShortfallFigure } from "./shortfall-figure";
@@ -52,8 +52,8 @@ export function ReturnsPage() {
       <ReadingStretch>
         {RETURNS.key ? <KeyFactRow facts={RETURNS.key} /> : null}
         <ReadingBody content={RETURNS} figures={{ "giao-thieu": <ShortfallFigure /> }} />
-        <UpdatedLine date={RETURNS.updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={RETURNS.related} updated={RETURNS.updated} />
     </div>
   );
 }
