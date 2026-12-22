@@ -60,6 +60,12 @@
   height: var(--stage-h);
 }
 
+/* Until the film is set up the opening screen stands alone; the others lie over it, untouched yet. */
+.journey[data-opening] .stage > :not([data-scene="hero"]),
+.journey[data-opening="further"] .stage > [data-scene="hero"] {
+  visibility: hidden;
+}
+
 /* ---- a screen ---- */
 .scene {
   position: relative;
@@ -585,8 +591,15 @@
   right: var(--pad);
 }
 
+/* These three keep their places when the screens are stacked too: their pictures are framed for it. */
+.journey .scene:is([data-words="top"], [data-words="sky"], [data-words="split"]) .words {
+  position: absolute;
+  left: var(--pad);
+  padding: 0;
+}
+
 /* Across the top: the headline at the left, the figure and its sentence in a column at the right. */
-.journey[data-live="true"] .scene:is([data-words="top"], [data-words="sky"]) .words {
+.journey .scene:is([data-words="top"], [data-words="sky"]) .words {
   top: clamp(1.25rem, 5svh, 3rem);
   right: var(--pad);
   translate: none;
@@ -597,14 +610,14 @@
   gap: 3rem;
 }
 
-.journey[data-live="true"] .scene:is([data-words="top"], [data-words="sky"]) .facts {
+.journey .scene:is([data-words="top"], [data-words="sky"]) .facts {
   flex: none;
   width: calc(var(--col) * 0.27);
 }
 
-.journey[data-live="true"] .scene[data-words="top"] .figure,
-.journey[data-live="true"] .scene[data-words="split"] .figure,
-.journey[data-live="true"] .scene[data-words="sky"] .figure {
+.journey .scene[data-words="top"] .figure,
+.journey .scene[data-words="split"] .figure,
+.journey .scene[data-words="sky"] .figure {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
@@ -614,38 +627,38 @@
  * At the dock everything stays in the band of sky above the wall, clear of the truck: a shorter figure and a
  * tighter sentence at the right, the link under the headline at the left.
  */
-.journey[data-live="true"] .scene[data-words="sky"] .words {
+.journey .scene[data-words="sky"] .words {
   top: clamp(0.875rem, 3.6svh, 2.5rem);
 }
 
-.journey[data-live="true"] .scene[data-words="sky"] .facts {
+.journey .scene[data-words="sky"] .facts {
   width: calc(var(--col) * 0.37);
 }
 
-.journey[data-live="true"] .scene[data-words="sky"] .body {
+.journey .scene[data-words="sky"] .body {
   max-width: none;
   text-wrap: balance;
 }
 
 /* The headline's two phrases stand on one line while there is room, so the words keep to the sky. */
-.journey[data-live="true"] .scene[data-words="sky"] .title {
+.journey .scene[data-words="sky"] .title {
   display: flex;
   flex-wrap: wrap;
   column-gap: 0.26em;
 }
 
-.journey[data-live="true"] .scene[data-words="sky"] .figure strong {
+.journey .scene[data-words="sky"] .figure strong {
   font-size: clamp(2.25rem, 6.2svh, 5rem);
 }
 
-.journey[data-live="true"] .scene:is([data-words="sky"], [data-words="split"]) .body {
+.journey .scene:is([data-words="sky"], [data-words="split"]) .body {
   margin-top: 0.75rem;
   font-size: calc(var(--text) * 0.94);
   line-height: 1.6;
   color: color-mix(in srgb, var(--ink) 88%, var(--bg));
 }
 
-.journey[data-live="true"] .scene[data-words="sky"] .link {
+.journey .scene[data-words="sky"] .link {
   margin-top: 0.75rem;
 }
 
@@ -653,7 +666,7 @@
  * Around a picture whose middle is the subject: the headline at the top left, the figure with its sentence at the
  * bottom right, above the rail.
  */
-.journey[data-live="true"] .scene[data-words="split"] .words {
+.journey .scene[data-words="split"] .words {
   inset: clamp(1.25rem, 5svh, 3rem) var(--pad) clamp(4.25rem, 10.5svh, 6rem);
   translate: none;
   max-width: none;
@@ -663,12 +676,12 @@
   pointer-events: none;
 }
 
-.journey[data-live="true"] .scene[data-words="split"] .facts {
+.journey .scene[data-words="split"] .facts {
   align-self: flex-end;
   width: calc(var(--col) * 0.228);
 }
 
-.journey[data-live="true"] .scene[data-words="split"] .figure small {
+.journey .scene[data-words="split"] .figure small {
   max-width: none;
 }
 
@@ -1153,6 +1166,16 @@
   font-size: 0.875rem;
   line-height: 1.375rem;
   color: var(--ink-soft);
+}
+
+/* The names of the stages stay readable over a white sheet or a lit floor. */
+.journey[data-live="true"] .rail::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4.5rem -100vw -4rem;
+  background: linear-gradient(0deg, rgb(13 13 12 / 78%) 25%, transparent);
+  pointer-events: none;
 }
 
 .railLine {

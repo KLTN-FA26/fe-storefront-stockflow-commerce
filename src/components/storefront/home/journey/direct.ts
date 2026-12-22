@@ -94,6 +94,7 @@ export function directJourney(
     headerHeight = parseFloat(getComputedStyle(host).getPropertyValue("--header-h")) || 0;
   };
   host.dataset.live = "true";
+  delete host.dataset.opening;
   host.style.setProperty("--span", String(JOURNEY_SPAN));
   measure();
 
@@ -248,12 +249,14 @@ export function directJourney(
       }
     };
 
-    // ---- the opening screen: its words come in by themselves, in the stylesheet; the film only takes them away
+    // ---- the opening screen: its words come in by themselves, in the stylesheet; the film only takes them away.
+    // Where they stand is written down at once: read back later, on a page opened further down, it would be some
+    // half-way moment of their coming in, and that is how they would stay.
     all(hero, "[data-line]").forEach((line, row) => {
       timeline.fromTo(
         line,
         { yPercent: 0 },
-        { yPercent: -150, duration: 0.4, ease: "power2.in", immediateRender: false },
+        { yPercent: -150, duration: 0.4, ease: "power2.in" },
         row * 0.05,
       );
     });
@@ -261,7 +264,7 @@ export function directJourney(
       timeline.fromTo(
         block,
         { opacity: 1, y: 0 },
-        { opacity: 0, y: -18, duration: 0.32, ease: "power1.in", immediateRender: false },
+        { opacity: 0, y: -18, duration: 0.32, ease: "power1.in" },
         0.04 + row * 0.03,
       );
     });

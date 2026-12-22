@@ -100,8 +100,9 @@ vec3 frame(float t) {
   float level = lod(open * whole * (flat_ ? 1.0 : 0.5625));
   vec3 c = DARK + way.w * vec3(0.03, 0.021, 0.012) * exp(-max(0.0, gone - 1.0) * 26.0);
   float soft = 0.012;
-  float first = 1.0 - smoothstep(1.0 - soft, 1.0, gone);
-  float second = smoothstep(whole, whole + soft, gone);
+  // The soft edges lie in the gap, not in the pictures: standing still, a picture fills the frame to its last line.
+  float first = 1.0 - smoothstep(1.0, 1.0 + soft, gone);
+  float second = smoothstep(whole - soft, whole, gone);
   if (first > 0.0) {
     float q = flat_ ? (way.x > 0.0 ? gone : 1.0 - gone) : (way.y > 0.0 ? gone : 1.0 - gone);
     c = mix(c, one(flat_ ? vec2(q, spot.y) : vec2(spot.x, q), level), first);

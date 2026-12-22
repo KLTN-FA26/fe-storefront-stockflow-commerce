@@ -1,6 +1,7 @@
 import { Closing } from "@/components/storefront/home/closing";
 import { cupWrapArea, loadPrintFacts } from "@/components/storefront/home/data/print-facts";
 import { ImageJourney } from "@/components/storefront/home/journey/image-journey";
+import { JOURNEY_OPENING_SCRIPT } from "@/components/storefront/home/journey/opening";
 import { DocumentDesk } from "@/components/storefront/home/document-desk";
 import { MethodTable } from "@/components/storefront/home/method-table";
 import { PriceReference } from "@/components/storefront/home/price-reference";
@@ -32,6 +33,7 @@ export default async function HomePage() {
         methods={printFacts?.methods.map((method) => method.name) ?? []}
         flatArea={cupWrapArea(printFacts)}
       />
+      <script dangerouslySetInnerHTML={{ __html: JOURNEY_OPENING_SCRIPT }} />
       <WhoWeAre />
       <ProductShowcase facts={printFacts} />
       <MethodTable facts={printFacts} />

@@ -387,7 +387,11 @@ export function ImageJourney({
   useEffect(() => {
     const host = root.current;
     if (!host || !cup.current || !sheet.current || !whip.current) return;
-    if (window.matchMedia(REDUCED_MOTION).matches) return;
+    const stacked = () => {
+      host.dataset.live = "false";
+      delete host.dataset.opening;
+    };
+    if (window.matchMedia(REDUCED_MOTION).matches) return stacked();
     const stage = host.firstElementChild as HTMLElement;
     const made = createBandStage({
       stage,
@@ -404,7 +408,7 @@ export function ImageJourney({
     });
     if (!directed) {
       made.dispose();
-      return;
+      return stacked();
     }
     band.current = made;
     direction.current = directed;
@@ -426,8 +430,11 @@ export function ImageJourney({
     <section
       ref={root}
       className={css.journey}
+      data-journey=""
       data-live={live}
       data-span={JOURNEY_SPAN}
+      // The page's opening script (opening.ts) may have set it running already.
+      suppressHydrationWarning
       aria-label="Từ tệp thiết kế đến chuyến xe"
     >
       <div className={css.stage}>
