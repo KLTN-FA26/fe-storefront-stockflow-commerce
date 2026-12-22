@@ -17,7 +17,7 @@ const STOPS: Readonly<Record<ProcessThing, { left: number; top: number; width: n
   sheet: { left: 22, top: 10, width: 15 },
   cup: { left: 38.5, top: 4.75, width: 8.75 },
   carton: { left: 49, top: 4, width: 10.5 },
-  truck: { left: 60, top: -1.5, width: 25 },
+  truck: { left: 59.75, top: 0, width: 21 },
 };
 
 const units = (value: number) => `calc(${value} * var(--u))`;

@@ -54,11 +54,14 @@ function Half({
           right && "flex-row-reverse",
         )}
       >
-        <div className="w-[19rem] min-w-0 self-center">
-          <h2 id={`${id}-title`} className="heading-serif text-[2.875rem] leading-[3.375rem]">
+        <div className="big:w-[25rem] w-[19rem] min-w-0 self-center">
+          <h2
+            id={`${id}-title`}
+            className="heading-serif big:text-[4rem] big:leading-[4.625rem] text-[2.875rem] leading-[3.375rem]"
+          >
             {product.name}
           </h2>
-          <p className="text-read mt-3 text-pretty">{product.text}</p>
+          <p className="text-read big:text-lead mt-3 text-pretty">{product.text}</p>
           <QuoteLink
             label={`${QUOTE_LABEL}: ${product.name.toLowerCase()}`}
             className={cn("mt-6 h-11 px-6 text-[0.9375rem]", button)}
@@ -69,7 +72,9 @@ function Half({
           alt={productAlt(product.name)}
           className={cn(
             "shrink-0",
-            bag ? "h-[clamp(15.5rem,45svh,23.5rem)]" : "h-[clamp(14rem,40.5svh,21.5rem)]",
+            bag
+              ? "h-[clamp(15.5rem,45svh,calc(23.5*var(--u)))]"
+              : "h-[clamp(14rem,40.5svh,calc(21.5*var(--u)))]",
           )}
         />
       </div>
@@ -87,7 +92,10 @@ export function ProductPair({
   factsOf: (code: ProductCode) => ReactNode;
 }) {
   return (
-    <div data-stop="" className="page-screen grid grid-cols-2 grid-rows-[1fr_auto_auto_1fr]">
+    <div
+      data-stop=""
+      className="page-screen grid grid-cols-2 grid-rows-[1fr_auto_auto_1fr] [--u:calc((var(--page-w)-2*var(--page-x))/80)]"
+    >
       {products.map((product, index) => (
         <Half
           key={product.code}
