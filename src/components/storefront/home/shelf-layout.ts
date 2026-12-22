@@ -1,3 +1,5 @@
+import { PICTURE_BOX, type ProductLook } from "./data/product-looks";
+
 /**
  * Where the products stand on the ground at the end of the journey. One camera, one floor: a thing's foot, its size
  * and how far off it looks all come from the one figure of how far away it is, so nothing floats and nothing is out of
@@ -71,6 +73,73 @@ export function standing(
     scale: (scale * height) / far,
     far,
   };
+}
+
+/** Room kept between the window's edge and what stands nearest it, and between two bags side by side; in pixels. */
+const CLEAR = 24;
+
+export interface Thing {
+  /** Height and half its width, in centimetres. */
+  tall: number;
+  half: number;
+  /** A bag: a flat front as wide as it is tall, which hides what a cup's taper would let through. */
+  wide: boolean;
+}
+
+/** A product's height and half its width, in centimetres, as the photograph has them. */
+export function thingOf(look: ProductLook): Thing {
+  const [left, right] =
+    look.shape === "CUP"
+      ? [look.wall.leftTop - 0.02, look.wall.rightTop + 0.02]
+      : [look.panel.left, look.panel.right];
+  const tall = (look.foot - look.top) * PICTURE_BOX.height;
+  return {
+    tall: look.tall,
+    half: (((right - left) * PICTURE_BOX.width) / tall / 2) * look.tall,
+    wide: look.shape === "BAG",
+  };
+}
+
+/**
+ * Where everything stands while the line has moved `at` places on. Nothing but the front one reaches the window's
+ * edge, and of two bags one after the other the farther stands a step further back and clear of the nearer.
+ */
+export function lineUp(
+  things: readonly Thing[],
+  at: number,
+  view: { width: number; height: number; horizon: number },
+): Standing[] {
+  const count = things.length;
+  const heights = things.map((thing) => thing.tall);
+  const away = (index: number) => (((index - at) % count) + count) % count;
+  /** 1 at a place, 0 a whole place before and after it. */
+  const near = (index: number, place: number) => Math.max(0, 1 - Math.abs(away(index) - place));
+  const line = things.map((_, index) => standing(index, at, heights, view));
+  const right = view.width - CLEAR;
+  things.forEach((thing, index) => {
+    const behind = things[(index + 1) % count];
+    if (!thing.wide || !behind?.wide) return;
+    const here = near(index, 1);
+    if (!here) return;
+    // The two bags stand at the first two places behind the front one.
+    const next = (index + 1) % count;
+    const back = line[next]!;
+    const far = back.far * (1 + 0.14 * here);
+    const [scale, y] = [
+      (back.scale * back.far) / far,
+      view.horizon + ((back.y - view.horizon) * back.far) / far,
+    ];
+    const x = Math.min(back.x, right - behind.half * scale);
+    line[next] = { x: mix(back.x, x, here), y, scale, far };
+    const mine = line[index]!;
+    const clear = x - behind.half * scale - CLEAR - thing.half * mine.scale;
+    line[index] = { ...mine, x: mix(mine.x, Math.min(mine.x, clear), here) };
+  });
+  return line.map((each, index) => {
+    const behind = Math.min(1, away(index), count - away(index));
+    const x = Math.min(each.x, right - things[index]!.half * each.scale);
+    return { ...each, x: mix(each.x, x, behind) };
+  });
 }
 
 /** The shorter way round from one product to another. */

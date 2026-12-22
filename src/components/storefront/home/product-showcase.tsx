@@ -7,7 +7,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { LANDING_ASSETS } from "./data/landing-assets";
 import { LANDING_LINKS } from "./data/landing-facts";
-import { layoutsOf, type PrintFacts, type PrintLayout } from "./data/print-facts";
+import {
+  type LayoutMethod,
+  layoutsOf,
+  type PrintFacts,
+  type PrintLayout,
+  type PrintProductType,
+} from "./data/print-facts";
 import {
   flatPieces,
   LAYOUT_NAMES,
@@ -16,17 +22,42 @@ import {
   SEEDED_LAYOUTS,
   SEEDED_PRODUCT_TYPES,
 } from "./data/product-looks";
+import { FlatSheet, type SheetHandle } from "./flat-sheet";
 import css from "./product-showcase.module.css";
 import { shelf } from "./shelf";
-import { groundHorizon, shortest, SPOTS, standing } from "./shelf-layout";
+import { groundHorizon, lineUp, shortest, SPOTS, thingOf } from "./shelf-layout";
 import { useShopName } from "./shop-name";
-import { artworkOf, drawPrinted, PICTURE, type Artwork } from "./showcase-print";
+import { artworkOf, drawPrinted, PICTURE, type Spin } from "./showcase-print";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const mm = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 const unique = <T,>(values: readonly T[]) => Array.from(new Set(values));
 /** The width a product's canvas is laid out at; the camera scales it from there. */
 const BASE = 480;
+
+/** The sizes the print configuration states for a layout; none when it states none. */
+function sizesOf(
+  product: PrintProductType,
+  row: { layout: PrintLayout; methods: readonly LayoutMethod[] },
+): string[] {
+  const framed = row.methods.find((method) => method.frameWidthMm);
+  return unique([
+    ...flatPieces(product.shape, row.layout, product.templates[0]?.printAreas ?? [], {
+      widthMm: framed?.frameWidthMm,
+      heightMm: framed?.frameHeightMm,
+    }).flatMap(({ area }) =>
+      area ? [`Vùng in ${mm(area.widthMm)} × ${mm(area.heightMm)} mm`] : [],
+    ),
+    ...row.methods.flatMap((method) =>
+      method.frameWidthMm
+        ? [
+            `Khung in ${mm(method.frameWidthMm)}` +
+              (method.frameHeightMm ? ` × ${mm(method.frameHeightMm)} mm` : " mm"),
+          ]
+        : [],
+    ),
+  ]);
+}
 
 /** The layout a product is met in: the print all round it, where it is printed so. */
 const firstOf = (layouts: readonly { layout: PrintLayout }[]): PrintLayout =>
@@ -77,21 +108,23 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
   const stage = useRef<HTMLElement>(null);
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
-  const arts = useRef(new Map<string, Artwork>());
-  /** How far along the line the camera is, and how far round the front cup is turned. */
-  const camera = useRef({ at: 0, turn: 0 });
+  const spins = useRef(new Map<string, Spin>());
+  /** How far along the line the camera is. */
+  const camera = useRef({ at: 0 });
+  const sheet = useRef<SheetHandle>(null);
+  const things = useMemo(() => products.map((each) => thingOf(each.look)), [products]);
 
   const place = useCallback(() => {
     const host = stage.current;
     if (!host?.clientHeight) return;
     const { clientWidth: width, clientHeight: height } = host;
-    const heights = products.map((each) => each.look.tall);
     const view = { width, height, horizon: groundHorizon(width, height) };
     const over = shelf.over();
+    const line = lineUp(things, camera.current.at, view);
     products.forEach((each, index) => {
       const item = items.current[index];
       if (!item) return;
-      const { x, y, scale, far } = standing(index, camera.current.at, heights, view);
+      const { x, y, scale, far } = line[index]!;
       const { foot, top, base, tall } = each.look;
       const high = (BASE * PICTURE.height) / PICTURE.width;
       const size = (scale * tall) / ((foot - top) * high);
@@ -109,7 +142,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
           ? `brightness(${(1 - 0.34 * off ** 0.7).toFixed(3)}) blur(${((0.9 * off) / size).toFixed(2)}px)`
           : "";
     });
-  }, [products]);
+  }, [products, things]);
 
   // The photographs are fetched when the journey stands still for it, or, where it does not run, when they come near.
   useEffect(() => {
@@ -157,38 +190,111 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
   }, [near, products]);
 
   const draw = useCallback(
-    (index: number, turn: number) => {
+    (index: number) => {
       const each = products[index];
       const canvas = canvases.current[index];
       const photo = each && photos[each.code];
-      const art = each && arts.current.get(each.code);
-      if (canvas && photo && art) drawPrinted(canvas, photo, each.look, art, turn);
+      const spin = each && spins.current.get(each.code);
+      if (canvas && photo && spin)
+        drawPrinted(
+          canvas,
+          photo,
+          each.look,
+          spin.layers,
+          spin.turn,
+          true,
+          spin.lit,
+          Boolean(spin.run) || gsap.isTweening(spin),
+        );
     },
     [products, photos],
   );
 
-  // Every product carries the print in the layout it was left in; one is redrawn only when its own print changes.
-  const shown = useRef<Record<string, string>>({});
+  const spinOf = useCallback((code: string): Spin => {
+    let spin = spins.current.get(code);
+    if (!spin)
+      spins.current.set(
+        code,
+        (spin = { layers: [], turn: 0, lit: { from: 0, to: 0, by: 0 }, run: null }),
+      );
+    return spin;
+  }, []);
+
+  // Every product carries the print in the layout it was left in; one is redrawn only when its own print changes. A cup
+  // given another layout takes it as it turns, a bag as it stands.
+  const shown = useRef<Record<string, { layout: PrintLayout; print: string }>>({});
   useEffect(() => {
     if (!ink) return;
     products.forEach((each, index) => {
       const layout = layouts[each.code] ?? firstOf(each.layouts);
-      const key = [layout, ink, name, Boolean(photos[each.code])].join("|");
-      if (shown.current[each.code] === key) return;
-      shown.current[each.code] = key;
-      arts.current.set(each.code, artworkOf(each.look, layout, ink, name));
-      draw(index, 0);
+      const print = [ink, name, Boolean(photos[each.code])].join("|");
+      const had = shown.current[each.code];
+      if (had?.print === print && had.layout === layout) return;
+      shown.current[each.code] = { layout, print };
+      const spin = spinOf(each.code);
+      const art = artworkOf(each.look, layout, ink, name);
+      spin.run?.kill();
+      gsap.killTweensOf([spin, spin.lit]);
+      spin.lit.by = 0;
+      const redraw = () => {
+        draw(index);
+        sheet.current?.ask();
+      };
+      const settle = () => {
+        spin.run = null;
+        spin.layers = [{ art, from: 0, show: 1 }];
+        spin.turn = 0;
+        redraw();
+      };
+      if (!had || had.print !== print || window.matchMedia(REDUCED_MOTION).matches) return settle();
+      if (each.look.shape === "BAG") {
+        const layer = { art, from: 0, show: 0 };
+        // What is left of an earlier change gives way with it.
+        spin.layers = [...spin.layers.slice(-1).map((last) => ({ ...last, show: 1 })), layer];
+        spin.run = gsap.to(layer, {
+          show: 1,
+          duration: 0.45,
+          ease: "none",
+          onUpdate: redraw,
+          onComplete: settle,
+        });
+        return;
+      }
+      // The new print begins just past the edge the lens can see, so it comes round whole and its start goes by once.
+      const from = spin.turn + 0.5;
+      spin.layers = [...spin.layers, { art, from, show: 1 }];
+      const back = Math.ceil(from - 0.5) + 0.5;
+      const turning = gsap.timeline({ onUpdate: redraw, onComplete: settle });
+      if (layout === "TWO_SIDES")
+        turning
+          .to(spin, { turn: back, duration: 1.05, ease: "power2.inOut" })
+          .to(spin, { turn: back + 0.5, duration: 1.05, ease: "power2.inOut" }, "+=0.5");
+      else turning.to(spin, { turn: Math.ceil(from), duration: 2, ease: "power2.inOut" });
+      spin.run = turning;
     });
-  }, [products, layouts, ink, name, photos, draw]);
+  }, [products, layouts, ink, name, photos, draw, spinOf]);
 
   useEffect(() => {
     const held = camera.current;
-    return () => gsap.killTweensOf(held);
+    const turning = spins.current;
+    return () => {
+      gsap.killTweensOf(held);
+      for (const spin of turning.values()) {
+        spin.run?.kill();
+        gsap.killTweensOf([spin, spin.lit]);
+      }
+    };
   }, []);
 
   const product = products[chosen];
   const laid = product && (layouts[product.code] ?? firstOf(product.layouts));
   const row = product?.layouts.find((each) => each.layout === laid);
+  const rows = product
+    ? Math.max(...product.layouts.map((each) => sizesOf(product, each).length))
+    : 0;
+  const spareRows = product && row ? rows - sizesOf(product, row).length : 0;
+  const frameMm = row?.methods.find((method) => method.frameWidthMm)?.frameWidthMm;
+
   if (!product || !row) return null;
 
   const count = products.length;
@@ -197,6 +303,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
     if (index === chosen) return;
     const held = camera.current;
     const to = Math.round(held.at) + shortest(Math.round(held.at), index, count);
+    sheet.current?.leave();
     setChosen(index);
     gsap.killTweensOf(held, "at");
     if (still()) {
@@ -213,40 +320,11 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
   };
   const lay = (layout: PrintLayout) => {
     if (layout === row.layout) return;
+    sheet.current?.leave();
     setLayouts((held) => ({ ...held, [product.code]: layout }));
-    if (product.shape !== "CUP" || still()) return;
-    // Once round, so that what is printed on its other side is seen too.
-    const held = camera.current;
-    gsap.fromTo(
-      held,
-      { turn: 0 },
-      {
-        turn: 1,
-        duration: 2.2,
-        ease: "power2.inOut",
-        overwrite: "auto",
-        onUpdate: () => draw(chosen, held.turn),
-      },
-    );
   };
 
-  const framed = row.methods.find((method) => method.frameWidthMm);
-  const sizes = unique([
-    ...flatPieces(product.shape, row.layout, product.templates[0]?.printAreas ?? [], {
-      widthMm: framed?.frameWidthMm,
-      heightMm: framed?.frameHeightMm,
-    }).flatMap(({ area }) =>
-      area ? [`Vùng in ${mm(area.widthMm)} × ${mm(area.heightMm)} mm`] : [],
-    ),
-    ...row.methods.flatMap((method) =>
-      method.frameWidthMm
-        ? [
-            `Khung in ${mm(method.frameWidthMm)}` +
-              (method.frameHeightMm ? ` × ${mm(method.frameHeightMm)} mm` : " mm"),
-          ]
-        : [],
-    ),
-  ]);
+  const sizes = sizesOf(product, row);
 
   return (
     <section ref={stage} aria-labelledby="shelf-title" className={css.shelf}>
@@ -277,13 +355,26 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
       </div>
 
       <div data-copy className={css.words}>
+        <FlatSheet
+          key="sheet"
+          ref={sheet}
+          product={product}
+          layout={row.layout}
+          frameMm={frameMm}
+          ink={ink}
+          name={name}
+          things={things}
+          spareRows={spareRows}
+          spin={() => spins.current.get(product.code)}
+          redraw={() => draw(chosen)}
+        />
         <h2 id="shelf-title" className={css.kinds}>
           In trên {count} loại ly và túi
         </h2>
-        <p key={product.code} className={css.name} aria-live="polite">
+        <p key={product.code} data-part="name" className={css.name} aria-live="polite">
           {product.name}
         </p>
-        <div className={css.about}>
+        <div data-part="about" className={css.about}>
           <div className={css.turns}>
             <button
               type="button"
@@ -319,7 +410,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
             ))}
           </p>
         </div>
-        <Link href={LANDING_LINKS.products} className={css.link}>
+        <Link href={LANDING_LINKS.products} data-part="link" className={css.link}>
           Xem sản phẩm nhận in
         </Link>
       </div>

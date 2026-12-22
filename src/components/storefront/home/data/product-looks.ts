@@ -37,6 +37,8 @@ export type ProductLook = {
   picture: LandingAssetId;
   /** Paper takes the ink into itself; on plastic the ink lies on the wall as a film. */
   surface: "paper" | "plastic";
+  /** The bare material's colour, laid flat; `clear` for plastic one sees through. */
+  stock: string;
   /** Where it touches the ground on its photograph: how far down, and from where to where across. */
   foot: number;
   base: readonly [number, number];
@@ -49,6 +51,7 @@ export type ProductLook = {
 export const PRODUCT_LOOKS: Record<string, ProductLook> = {
   CUP_PAPER_WHITE: {
     picture: "A1-1",
+    stock: "#e9e5dc",
     surface: "paper",
     foot: 0.905,
     base: [0.287, 0.696],
@@ -58,14 +61,15 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
     wall: {
       top: 0.264,
       bottom: 0.86,
-      leftTop: 0.2,
-      rightTop: 0.788,
-      leftBottom: 0.286,
-      rightBottom: 0.694,
+      leftTop: 0.1985,
+      rightTop: 0.7907,
+      leftBottom: 0.2855,
+      rightBottom: 0.697,
     },
   },
   CUP_KRAFT: {
     picture: "A1-2",
+    stock: "#bd8d5e",
     surface: "paper",
     foot: 0.893,
     base: [0.286, 0.702],
@@ -75,14 +79,15 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
     wall: {
       top: 0.262,
       bottom: 0.85,
-      leftTop: 0.209,
-      rightTop: 0.781,
-      leftBottom: 0.284,
-      rightBottom: 0.701,
+      leftTop: 0.2084,
+      rightTop: 0.7853,
+      leftBottom: 0.2838,
+      rightBottom: 0.7037,
     },
   },
   CUP_PET: {
     picture: "A1-3",
+    stock: "clear",
     surface: "plastic",
     foot: 0.88,
     base: [0.33, 0.675],
@@ -92,14 +97,15 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
     wall: {
       top: 0.4,
       bottom: 0.82,
-      leftTop: 0.243,
-      rightTop: 0.754,
-      leftBottom: 0.314,
-      rightBottom: 0.684,
+      leftTop: 0.2492,
+      rightTop: 0.7517,
+      leftBottom: 0.31,
+      rightBottom: 0.6893,
     },
   },
   CUP_PP: {
     picture: "A1-4",
+    stock: "clear",
     surface: "plastic",
     foot: 0.895,
     base: [0.32, 0.668],
@@ -109,14 +115,15 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
     wall: {
       top: 0.3,
       bottom: 0.78,
-      leftTop: 0.235,
-      rightTop: 0.755,
-      leftBottom: 0.311,
-      rightBottom: 0.675,
+      leftTop: 0.2345,
+      rightTop: 0.7573,
+      leftBottom: 0.3045,
+      rightBottom: 0.6812,
     },
   },
   BAG_KRAFT_BROWN: {
     picture: "A1-5",
+    stock: "#b88a5c",
     surface: "paper",
     foot: 0.922,
     base: [0.142, 0.852],
@@ -127,13 +134,14 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
   },
   BAG_KRAFT_WHITE: {
     picture: "A1-6",
+    stock: "#e5e4e1",
     surface: "paper",
     foot: 0.919,
     base: [0.17, 0.831],
     top: 0.093,
     tall: 20,
     shape: "BAG",
-    panel: { left: 0.17, right: 0.83, top: 0.36, bottom: 0.918 },
+    panel: { left: 0.17, right: 0.83, top: 0.3625, bottom: 0.918 },
   },
 };
 
