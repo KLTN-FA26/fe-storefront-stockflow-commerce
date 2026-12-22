@@ -36,9 +36,14 @@ export function ProductPrint({
     if (!look) return;
     let gone = false;
     const photo = new Image();
+    const arrived = new Promise((resolve, reject) => {
+      photo.onload = resolve;
+      photo.onerror = reject;
+    });
     photo.src = src;
     // The name is never drawn in a stand-in face.
-    void Promise.all([photo.decode(), document.fonts.load(LETTERING, name)])
+    void arrived
+      .then(() => document.fonts.load(LETTERING, name))
       .then(() => {
         if (gone || !canvas.current) return;
         const art = artworkOf(wrap ? "FULL_WRAP" : "ONE_SIDE", inkOf(ink), name);

@@ -15,7 +15,13 @@
   top: 0;
   transform-origin: 0 0;
   cursor: pointer;
+  pointer-events: none;
   will-change: transform;
+}
+
+.body {
+  position: absolute;
+  pointer-events: auto;
 }
 
 .item[aria-pressed="true"] {

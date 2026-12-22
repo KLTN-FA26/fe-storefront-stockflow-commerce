@@ -12,6 +12,7 @@ import {
   flatPieces,
   LAYOUT_NAMES,
   PRODUCT_LOOKS,
+  type ProductLook,
   SEEDED_LAYOUTS,
   SEEDED_PRODUCT_TYPES,
 } from "./data/product-looks";
@@ -26,6 +27,21 @@ const mm = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDig
 const unique = <T,>(values: readonly T[]) => Array.from(new Set(values));
 /** The width a product's canvas is laid out at; the camera scales it from there. */
 const BASE = 480;
+
+/** The thing itself on its picture: the rest of the picture is clear, and lies over its neighbours. */
+function bodyOf(look: ProductLook) {
+  const [left, right] =
+    look.shape === "CUP"
+      ? [look.wall.leftTop, look.wall.rightTop]
+      : [look.panel.left, look.panel.right];
+  const share = PICTURE.height / (PICTURE.height + PICTURE.floor);
+  return {
+    left: `${left * 100}%`,
+    width: `${(right - left) * 100}%`,
+    top: `${look.top * share * 100}%`,
+    height: `${(look.foot - look.top) * share * 100}%`,
+  };
+}
 
 /**
  * What is printed on, at the journey's end: the things that arrive, standing on the ground the truck has just left,
@@ -251,6 +267,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
               width={PICTURE.width}
               height={PICTURE.height + PICTURE.floor}
             />
+            <span className={css.body} style={bodyOf(each.look)} />
           </button>
         ))}
       </div>
@@ -292,7 +309,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
             ))}
           </div>
           <p className={css.methods}>
-            Cách in: {row.methods.map((method) => method.name.replace(/^In /, "")).join(", ")}
+            Cách in: {row.methods.map((method) => method.name.toLocaleLowerCase("vi")).join(", ")}
             {sizes.map((size) => (
               <span key={size}>{size}</span>
             ))}
