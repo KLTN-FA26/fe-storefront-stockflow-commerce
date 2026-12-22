@@ -140,11 +140,11 @@ const NEAR = { before: 1.5, past: 1 };
 const BETWEEN: Partial<Record<Place["id"], readonly [number, number]>> = {
   design: [0.17, 0.4],
   flat: [0.12, 0.5],
-  quote: [0.3, 0.52],
+  quote: [0.16, 0.52],
   print: [0.3, 0.63],
-  warehouse: [0.33, 0.52],
-  dock: [0.33, 0.62],
-  shelf: [0.18, 0.55],
+  warehouse: [0.3, 0.6],
+  dock: [0.27, 0.68],
+  shelf: [0.2, 0.65],
 };
 
 /**
