@@ -62,6 +62,58 @@
   line-height: 1.5rem;
 }
 
+/* The sheet laid flat, between the name and the controls and past the column, as far as the front product. */
+.flat {
+  position: absolute;
+  inset: 0;
+}
+
+.flat canvas {
+  position: absolute;
+  max-width: none;
+  pointer-events: auto;
+}
+
+.flat span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  display: flex;
+  justify-content: center;
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.flat span[data-seam="true"] {
+  justify-content: flex-start;
+}
+
+/* From the seam's foot down and across to its name. */
+.flat span[data-seam="true"] b::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 5px);
+  bottom: 50%;
+  width: var(--along);
+  height: var(--down);
+  border: solid var(--ink-soft);
+  border-width: 0 0 1px 1px;
+}
+
+.flat b {
+  position: relative;
+  font-weight: 500;
+  animation: arrive 260ms 440ms both;
+}
+
+.words > :not(.flat) {
+  position: relative;
+}
+
 /* The product's name is this scene's headline. */
 .name {
   margin-top: 0.5rem;
@@ -82,7 +134,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .name {
+  .name,
+  .flat b {
     animation: none;
   }
 }
@@ -93,8 +146,16 @@
   row-gap: 0.75rem;
 }
 
+/* What is chosen: the layout at the left, the product at the right. */
+.controls {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+}
+
 .turns {
-  margin-left: -0.625rem;
+  margin: 0.25rem -0.625rem -0.25rem 0;
   display: flex;
   gap: 0.25rem;
 }
@@ -118,10 +179,8 @@
 }
 
 .layouts {
-  grid-column: 1 / -1;
   display: flex;
   gap: 1.5rem;
-  border-top: 1px solid var(--rule);
 }
 
 .layouts button {

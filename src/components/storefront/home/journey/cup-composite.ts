@@ -160,12 +160,44 @@ export interface CupComposite {
   text: string;
   /** 0 to 1: how much of the band has been pulled off the cup (see `bendBand`). */
   fed?: number;
+  /** The ground colour of a print laid over the bare cup: its last pixels at the sides take it, so no paper shows there. */
+  edge?: string;
+}
+
+/** How far down the sides nothing but the ground colour comes, whichever way the cup is turned; and how wide a strip. */
+const GROUND_ENDS = 0.7;
+const SIDE = 0.006;
+
+function inkSides(ctx: CanvasRenderingContext2D, photo: CanvasImageSource, colour: string) {
+  const { width: w, height: h } = ctx.canvas;
+  const zone = PRINT_ZONES.cup;
+  bent ??= document.createElement("canvas");
+  bent.width = w;
+  bent.height = h;
+  const sheet = bent.getContext("2d");
+  if (!sheet) return;
+  const down = zone.top + (zone.bottom - zone.top) * GROUND_ENDS;
+  const half = zone.halfTop + (zone.halfBottom - zone.halfTop) * GROUND_ENDS;
+  sheet.strokeStyle = colour;
+  sheet.lineWidth = SIDE * 2 * w;
+  for (const side of [-1, 1]) {
+    sheet.beginPath();
+    sheet.moveTo((zone.centre + side * zone.halfTop) * w, (zone.top + (zone.rise ?? 0)) * h);
+    sheet.lineTo(((zone.footCentre ?? zone.centre) + side * half) * w, down * h);
+    sheet.stroke();
+  }
+  sheet.globalCompositeOperation = "destination-in";
+  sheet.drawImage(photo, 0, 0, w, h);
+  sheet.globalCompositeOperation = "source-over";
+  ctx.globalCompositeOperation = "multiply";
+  ctx.drawImage(bent, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
 }
 
 /** Draws the cup and its print into `canvas` (any size with the photograph's 4:5 shape). */
 export function drawCupComposite(
   canvas: HTMLCanvasElement,
-  { photo, ink, text, fed = 0 }: CupComposite,
+  { photo, ink, text, fed = 0, edge }: CupComposite,
 ): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -173,7 +205,10 @@ export function drawCupComposite(
   ctx.clearRect(0, 0, w, h);
   if (photo) ctx.drawImage(photo, 0, 0, w, h);
   else drawPaperCup(ctx, w, h);
-  if (!ink) return;
+  if (!ink) {
+    if (photo && edge) inkSides(ctx, photo, edge);
+    return;
+  }
 
   const zone = PRINT_ZONES.cup;
   const cx = zone.centre * w;

@@ -42,7 +42,10 @@ const FLOOR = 0.82;
 const EDGE = 40;
 
 /** The first stack's left edge, the front one's right and the last one's, in shares of the photograph of the blanks. */
-const STACKS = { left: 0.035, front: 0.82, right: 0.98 } as const;
+const STACKS = { left: 0.035, front: 0.86, right: 0.98 } as const;
+
+/** How much further than itself the photograph of the blanks was drawn, in its own widths and heights. */
+export const BEYOND = { left: 0.6, below: 0.35 } as const;
 
 export interface CupPose {
   /** The middle of its picture and the height of that. */
@@ -124,19 +127,21 @@ export function layoutFor(width: number, height: number) {
     } satisfies Box,
   };
 
-  // The photograph of the blanks stands beside the words and goes on into the dark round it.
+  // The photograph of the blanks stands beside the words and goes on behind them, to the left and below (BEYOND).
   const stacksFrom = words.right + column * AIR;
   // All four stacks where the window is wide; on a taller one the picture stays large and the last of them runs out of it.
   const shown = Math.max(
     (width - stacksFrom) / (STACKS.right - STACKS.left),
     Math.min(height * 1.53, (width - EDGE / 2 - stacksFrom) / (STACKS.front - STACKS.left)),
+    // The window is always full.
+    stacksFrom / (BEYOND.left + STACKS.left - 0.01),
+    ((height * 16) / 9 / (1 + BEYOND.below)) * 1.01,
   );
-  const tall = (shown * 9) / 16;
   const blanks: Box = {
     left: stacksFrom - STACKS.left * shown,
     right: stacksFrom + (1 - STACKS.left) * shown,
     top: 0,
-    bottom: tall,
+    bottom: (shown * 9) / 16,
   };
   const stacks: Box = { ...blanks, left: stacksFrom, right: width };
 

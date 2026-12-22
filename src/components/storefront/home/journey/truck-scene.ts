@@ -304,7 +304,7 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     const paint = new THREE.MeshPhysicalMaterial({
       map: source.map,
       normalMap: source.normalMap,
-      normalScale: new THREE.Vector2(0.3, 0.3),
+      normalScale: new THREE.Vector2(0.15, 0.15),
       roughnessMap: source.roughnessMap,
       metalnessMap: source.metalnessMap,
       roughness: 1,
@@ -340,16 +340,17 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
           "#include <map_fragment>",
           `#include <map_fragment>
 vec4 tBlur = texture2D(map, vMapUv, 3.0);
-float lumB = dot(tBlur.rgb, vec3(.299,.587,.114));
+float lumB = dot(mix(tBlur.rgb, texture2D(map, vMapUv, 1.0).rgb, 0.6), vec3(.299,.587,.114));
 float lowY = 1.0 - smoothstep(uWheelTop - 0.012, uWheelTop + 0.012, vObj.y);
 float onCab = smoothstep(-0.01, 0.01, uCab * (vObj.x - uBoxFront));
-float dark = 1.0 - smoothstep(0.06, 0.16, lumB);
-float light = smoothstep(0.22, 0.38, lumB);
+float dark = 1.0 - smoothstep(0.09, 0.14, lumB);
+float light = smoothstep(0.16, 0.24, lumB);
 float tyre = dark * lowY;
 float glass = dark * (1.0 - lowY) * onCab;
 float paint = light * (1.0 - lowY);
 float rimm = light * lowY;
-diffuseColor.rgb = mix(diffuseColor.rgb, tBlur.rgb, paint * uSmooth);
+// What the model's picture has painted in at the panels' edges looks melted: on the cab the paint is one tone.
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(tBlur.rgb, vec3(0.56), onCab * 0.75), paint * uSmooth);
 float lp = dot(diffuseColor.rgb, vec3(.299,.587,.114));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lp) * vec3(0.98,1.0,1.03), paint * 0.6);
 diffuseColor.rgb *= mix(1.0, 0.45, glass);
@@ -360,7 +361,7 @@ diffuseColor.rgb *= mix(1.0, 0.7, tyre);`,
           `#include <metalnessmap_fragment>
 roughnessFactor = clamp(roughnessFactor, 0.45, 0.9);
 metalnessFactor = 0.0;
-roughnessFactor = mix(roughnessFactor, 0.34, paint);
+roughnessFactor = mix(roughnessFactor, mix(0.34, 0.5, onCab), paint);
 roughnessFactor = mix(roughnessFactor, 0.04, glass);
 roughnessFactor = mix(roughnessFactor, 0.93, tyre);
 roughnessFactor = mix(roughnessFactor, 0.32, rimm);
@@ -370,7 +371,7 @@ metalnessFactor = mix(metalnessFactor, 0.75, rimm);`,
           "#include <lights_physical_fragment>",
           `#include <lights_physical_fragment>
 #ifdef USE_CLEARCOAT
-material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
+material.clearcoat *= clamp(paint * mix(1.0, 0.3, onCab) + glass, 0.0, 1.0);
 #endif`,
         );
     };

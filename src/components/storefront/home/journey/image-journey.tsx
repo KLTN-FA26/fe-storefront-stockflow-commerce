@@ -5,10 +5,10 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { QuoteLink } from "@/components/storefront/quote-link";
-import { BRAND } from "@/constants/brand";
+import { SITE_PAGES } from "@/constants/site-pages";
 import { cn } from "@/lib/cn";
 
-import { LANDING_ASSETS, PRINT_ZONES, type LandingAssetId } from "../data/landing-assets";
+import { LANDING_ASSETS, type LandingAssetId } from "../data/landing-assets";
 import { InkCard, NameHeadline } from "../hero-controls";
 import heroCss from "../hero.module.css";
 import { useShopName } from "../shop-name";
@@ -23,8 +23,10 @@ import { Papers } from "./papers";
 import { PlatePrint } from "./plate-print";
 import { JOURNEY_SPAN } from "./reel";
 import { STAGES, type Stage } from "./stages";
+import { TRUCK_STILL, truckStill } from "./truck-still";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const PRODUCTS = SITE_PAGES.products.href;
 const share = (value: number) => `${value * 100}%`;
 
 const millimetres = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
@@ -60,6 +62,7 @@ function Plate({
         className={css.plate}
         {...(id === "P0" ? { priority: true } : {})}
       />
+      {id === "P1" ? <span aria-hidden className={css.below} /> : null}
       {under}
       {children}
     </div>
@@ -77,50 +80,24 @@ function Plate({
   );
 }
 
-/**
- * The truck of the last stage: the photograph only (no truck is ever drawn - without the photograph the dock stands
- * empty). The side of its cargo box is square to the lens, so the storefront's logo and the stripe in the visitor's
- * colour are laid flat on it and multiplied into the paint; seams and rivets are drawn back over them.
- */
+/** The truck before its model is here, and without it: the same one as a picture. */
 function Truck({ ink }: { ink: string }) {
-  const zone = PRINT_ZONES.truck;
-  const [shown, setShown] = useState(false);
-  if (!LANDING_ASSETS.T1.ready) return null;
   return (
-    <div data-truck className={css.truck}>
-      <Image
-        src={LANDING_ASSETS.T1.src}
-        alt=""
-        width={LANDING_ASSETS.T1.width}
-        height={LANDING_ASSETS.T1.height}
-        sizes="60vw"
-        className={css.fill}
-        loading="eager"
-        // The mark is laid on it only once it is there.
-        onLoad={() => setShown(true)}
-      />
-      <div
-        hidden={!shown}
-        className={css.livery}
-        style={{
-          left: share(zone.left),
-          top: share(zone.top),
-          width: share(zone.width),
-          height: share(zone.height),
-        }}
-      >
-        <span className={css.wordmark}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a decal inside a composite, sized by its box */}
-          <img src={BRAND.logoSrc} alt="" />
-          {BRAND.wordmark.primary}
-          <em>{BRAND.wordmark.accent}</em>
-        </span>
-        <span className={css.stripe} style={{ background: ink || undefined }} />
-        <span className={css.seams} />
-      </div>
-      <span data-lamp hidden={!shown} className={css.headlamp} />
-      <span data-lamp hidden={!shown} className={css.tailLamp} />
-    </div>
+    <Image
+      data-truck=""
+      src={truckStill(ink)}
+      alt=""
+      width={TRUCK_STILL.width}
+      height={TRUCK_STILL.height}
+      unoptimized
+      loading="eager"
+      className={css.truck}
+      style={{
+        left: share(TRUCK_STILL.left),
+        top: share(TRUCK_STILL.top),
+        width: share(TRUCK_STILL.share),
+      }}
+    />
   );
 }
 
@@ -148,14 +125,10 @@ function StageScreen({
         // In the film the print is in the picture itself.
         under={!live && stage.id === "print" ? <PlatePrint ink={ink} name={name} /> : null}
       >
-        {stage.id === "papers" ? <Papers /> : null}
+        {stage.id === "papers" ? <Papers name={name} /> : null}
         {stage.id === "truck" ? (
-          <div data-truck-layer>
-            {/*
-              Where the 3D truck is mounted: over the dock, under the foreground and the words. While this slot
-              is empty - no WebGL, reduced motion, the model not arrived - the photograph below stands in; once
-              the canvas is in it, the stylesheet hides the photograph.
-            */}
+          <div data-truck-layer className={css.truckLayer}>
+            {/* The 3D truck is mounted here; once it is, the stylesheet hides the picture of it. */}
             <div data-truck-slot className={css.truckSlot} />
             <Truck ink={ink} />
           </div>
@@ -251,6 +224,7 @@ export function ImageJourney({
           photo: now.photo,
           ink: onSheet ? "" : now.ink,
           text: onSheet ? "" : now.name,
+          edge: now.ink,
         });
     };
     paint.current();
@@ -281,6 +255,10 @@ export function ImageJourney({
     const directed = directJourney(host, {
       band: made,
       ink: () => look.current.ink,
+      failed: () => {
+        end();
+        stacked();
+      },
     });
     if (!directed) {
       made.dispose();
@@ -292,14 +270,18 @@ export function ImageJourney({
     // The photograph may have arrived before the journey was set up.
     paint.current();
     if (look.current.ink) directed.print(look.current.ink, look.current.name);
-    return () => {
+    let ended = false;
+    function end() {
+      if (ended || !directed) return;
+      ended = true;
       directed.dispose();
       made.dispose();
       band.current = null;
       direction.current = null;
       setLive(false);
       paint.current();
-    };
+    }
+    return end;
   }, [flatArea]);
 
   return (
@@ -326,8 +308,10 @@ export function ImageJourney({
             </h1>
             <InkCard />
             <p data-body className={heroCss.lede}>
-              Ly giấy, ly nhựa và túi kraft in theo thiết kế của bạn, bán theo thùng cho doanh
-              nghiệp.
+              <Link href={`${PRODUCTS}#cup-paper-white`}>Ly giấy</Link>,{" "}
+              <Link href={`${PRODUCTS}#cup-pet`}>ly nhựa</Link> và{" "}
+              <Link href={`${PRODUCTS}#bag-kraft-brown`}>túi kraft</Link> in theo thiết kế của bạn,
+              bán theo thùng cho doanh nghiệp.
             </p>
             <div data-body className={heroCss.actions}>
               <QuoteLink className={heroCss.primary ?? ""} />
@@ -355,6 +339,24 @@ export function ImageJourney({
             live={live}
           />
         ))}
+        {/* Before the products: the keyboard comes by here on its way to them. */}
+        <ol data-rail data-at="0" className={css.rail}>
+          <li aria-hidden className={css.railLine}>
+            <span data-rail-fill />
+          </li>
+          {STAGES.map((stage, index) => (
+            <li key={stage.id} data-step={index + 1}>
+              <button type="button" data-go={RAIL_PLACES[index]}>
+                {stage.rail}
+              </button>
+            </li>
+          ))}
+          <li className={css.skip}>
+            <button type="button" data-go="shelf">
+              Xem sản phẩm
+            </button>
+          </li>
+        </ol>
         <div data-scene="shelf" className={css.scene}>
           <Plate id="P10" />
           <div data-shade className={css.shade} />
@@ -388,23 +390,6 @@ export function ImageJourney({
         </svg>
         <div className={css.grain} />
         <div data-veil aria-hidden className={css.veil} />
-        <ol data-rail data-at="0" className={css.rail}>
-          <li aria-hidden className={css.railLine}>
-            <span data-rail-fill />
-          </li>
-          {STAGES.map((stage, index) => (
-            <li key={stage.id} data-step={index + 1}>
-              <button type="button" data-go={RAIL_PLACES[index]}>
-                {stage.rail}
-              </button>
-            </li>
-          ))}
-          <li className={css.skip}>
-            <button type="button" data-go="shelf">
-              Xem sản phẩm
-            </button>
-          </li>
-        </ol>
       </div>
     </section>
   );

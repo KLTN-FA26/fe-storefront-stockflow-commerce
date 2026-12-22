@@ -131,7 +131,8 @@ export function createBandStage({
       for (let d = up; d < tall; d += up) rise += `M${x} ${foot - d}h3`;
     }
     across.line.setAttribute("d", path);
-    upright.line.setAttribute("d", rise);
+    // A height without its figure says nothing.
+    upright.line.setAttribute("d", flatArea ? rise : "");
     across.text?.setAttribute("x", String((sheet.left + sheet.right) / 2));
     across.text?.setAttribute("y", String(y - 11));
     // Read along its line, as a drawing has it.

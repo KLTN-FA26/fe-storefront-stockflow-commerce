@@ -164,8 +164,8 @@ void main() {
   float along = vBand.x, down = vBand.y, opened = vBand.z;
   float widen = mix(size.z, size.w, down / size.y);
   float off = smoothstep(0.0, 0.5, opened);
-  // On the cup the two ends are glued: no edge there until the band opens.
-  float ends = min(along, size.x - along) * widen + (1.0 - off) * 40.0;
+  // On the cup the two ends are glued: they meet with a hair to spare, and no edge shows until the band opens.
+  float ends = min(along, size.x - along) * widen + (1.0 - off) * 1.6;
   float edge = min(ends, min(down, size.y - down));
   if (mode == 1) {
     float dark = smoothstep(-soft, soft * 0.9, edge);
@@ -598,13 +598,16 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
         paper();
         return;
       }
-      // The cup keeps its print: what comes off is the template it was printed from.
-      set({ ...pose, open: 0, place: 0 });
+      // The cup keeps its print: what comes off is the template it was printed from. The turns are the free sheet's; with
+      // them the print would sink into the cup and come out of it again in splinters.
+      set({ ...pose, open: 0, place: 0, lean: 0, swing: 0, tilt: 0 });
       paper();
       // From here on the sheet is in front of the cup or beside it.
       gl.clear(gl.DEPTH_BUFFER_BIT);
       set(pose);
-      const near = smooth((pose.place - 0.55) / 0.45) * pose.opacity;
+      // Still rolled and in the air it has none: folded over itself, its outline is no shadow's.
+      const near =
+        smooth((pose.place - 0.55) / 0.45) * smooth((pose.open - 0.8) / 0.2) * pose.opacity;
       if (near > 0) {
         // One shadow on the table behind it, dense where it stands, gone a little way off.
         gl.disable(gl.DEPTH_TEST);

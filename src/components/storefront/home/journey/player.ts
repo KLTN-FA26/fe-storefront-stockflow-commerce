@@ -1,14 +1,19 @@
-import { ARRIVES, FILM_LENGTH, JOURNEY_SPAN, leanAt, PLACES, placeFor } from "./reel";
+import { ENDS, filmAt, JOURNEY_SPAN, leanAt, PLACES, placeFor, STARTS, STOPS } from "./reel";
 
 /**
- * Plays the film to the place the scroll asks for. The film runs by the clock, at the pace it was cut to: a wheel's
- * notch starts the camera, it is never dragged by it, and it always arrives. When the scroll is several places ahead
- * the film runs faster; when it is far ahead (a fling, a jump to an anchor, a reload further down) the picture goes
- * down into the dark and comes up at the right place rather than racing through everything between.
+ * Shows the moment of the film that belongs to the scroll. The film has no clock of its own: it follows the hand, a
+ * trifle late, so a wheel's notch is no jerk, and forwards as backwards. Where a name on the rail was picked the picture
+ * goes down into the dark and comes up at the other place rather than racing through everything between.
  */
 
-/** So many places ahead and the way there is not played. */
-const TOO_FAR = 5;
+/** How late the film follows, in seconds: after this long it has made good two thirds of the way. */
+const LATE = 0.09;
+/** Seconds into the dark and out of it, and the frames it is held for the new place to be painted. */
+const DOWN = 0.4;
+const UP = 0.7;
+/** Notches the page can only have been set to, not moved. */
+const FAR = 9;
+const HELD = 3;
 
 export interface Moment {
   now: number;
@@ -17,8 +22,10 @@ export interface Moment {
   leans: readonly number[];
   /** 0 to 1: the dark over the picture. */
   veil: number;
-  /** The film was set to this moment, not played to it. */
+  /** The film was set to this moment, not moved to it. */
   cut: boolean;
+  /** A picture ahead is not here yet: how far the page may go until it is, in notches. */
+  hold: number | null;
 }
 
 export function createPlayer({
@@ -27,94 +34,104 @@ export function createPlayer({
   loaded,
   show,
 }: {
-  /** The scroll through the journey, in screens. */
+  /** The scroll through the journey, in notches. */
   scrolled: () => number;
   /** Whether any of the journey is in the window. */
   seen: () => boolean;
-  /** Whether the way into a place can be shown; the camera waits where it stands until it can. */
+  /** Whether a place and the way into it can be shown; the camera waits where it stands until they can. */
   loaded: (place: number) => boolean;
   show: (moment: Moment) => void;
 }) {
+  let at = 0;
   let now = 0;
-  let rate = 0;
-  let asked = 0;
   let veil = 0;
   let hiding = false;
+  let dissolving = false;
+  let held = 0;
   let calmFor = 0;
   let first = true;
-  const leans = PLACES.map(() => 0);
-  /** The place whose way or beat the film is in. */
-  const at = () => {
-    let index = 0;
-    while (index < PLACES.length - 1 && now > ARRIVES[index]! + 1e-4) index += 1;
-    return index;
-  };
-  const jump = () => {
-    now = ARRIVES[asked]!;
-    rate = 0;
+
+  /** How far towards `goal` the film can go with the pictures that are here. */
+  const within = (goal: number) => {
+    const from = placeFor(at);
+    const to = placeFor(goal);
+    if (goal > at) {
+      for (let place = from; place <= to; place += 1)
+        if (place > 0 && !loaded(place)) return Math.max(at, ENDS[place - 1]!);
+    } else {
+      for (let place = from; place >= to; place -= 1)
+        if (place > 0 && !loaded(place)) return Math.min(at, STARTS[place + 1] ?? JOURNEY_SPAN);
+    }
+    return goal;
   };
 
   return {
+    /** How far the film can go that way with the pictures that are here, in notches. */
+    reach: (way: number) => within(way > 0 ? JOURNEY_SPAN : 0),
     /** Nothing moves and nothing is about to. */
     calm: () => calmFor > 0.25,
+    /** The point of the scroll the page has just been set to is dissolved to, however near it is. */
+    dissolve() {
+      dissolving = true;
+    },
     tick(dt: number) {
       const raw = scrolled();
-      const scroll = Math.min(JOURNEY_SPAN, Math.max(0, raw));
-      asked = placeFor(scroll, asked);
-      const goal = ARRIVES[asked]!;
+      const goal = Math.min(JOURNEY_SPAN, Math.max(0, raw));
+      const before = at;
       let cut = false;
-      const before = now;
-      if (first || !seen()) {
-        cut = first || now !== goal;
+      let hold: number | null = null;
+      const leapt = !dissolving && !hiding && Math.abs(goal - at) > FAR;
+      if (first || leapt || !seen()) {
+        cut = first || at !== goal;
         first = false;
-        jump();
+        at = goal;
+        dissolving = false;
         // Opened, or come back to, at a place whose picture is not here yet: dark until it is, then it comes up.
-        hiding = asked > 0 && !loaded(asked);
+        const place = placeFor(goal);
+        hiding = place > 0 && !loaded(place);
         veil = hiding ? 1 : 0;
-      } else if (now !== goal) {
-        const index = at();
-        const onward = goal > now;
-        const away = Math.abs(asked - index) + (onward ? 0 : 1);
-        if (away >= TOO_FAR) hiding = true;
+      } else {
+        if (dissolving && filmAt(goal) !== now) hiding = true;
+        dissolving = false;
         if (!hiding) {
-          const pace = Math.min(3.4, (onward ? 1 : 1.3) + 0.8 * Math.max(0, away - 1));
-          rate += ((onward ? pace : -pace) - rate) * (1 - Math.exp(-dt * 16));
-          let next = now + rate * dt;
-          if (onward) {
-            // The camera does not set off for a picture that is not here yet.
-            if (now <= (ARRIVES[index - 1] ?? 0) + 1e-3 && !loaded(index)) next = now;
-            else if (next > ARRIVES[index]! && index < asked && !loaded(index + 1))
-              next = ARRIVES[index]!;
+          const free = within(goal);
+          at += (free - at) * (1 - Math.exp(-dt / LATE));
+          if (Math.abs(free - at) < 0.004) at = free;
+          if (free === goal) {
+            // The page never leaves the last place before the film has reached it: the nearer that is, the less the film
+            // may be behind.
+            const late = PLACES.at(-1)!.stands + (JOURNEY_SPAN - goal);
+            at = Math.max(at, goal - late);
+          } else {
+            const next = placeFor(free + (goal > free ? 0.01 : -0.01));
+            const [low, high] = goal > free ? [free, STOPS[next]!] : [STOPS[next]!, free];
+            if (raw < low || raw > high) hold = Math.min(high, Math.max(low, raw));
           }
-          if ((onward && next >= goal) || (!onward && next <= goal)) {
-            next = goal;
-            rate = 0;
-          }
-          now = Math.min(FILM_LENGTH, Math.max(0, next));
         }
       }
       if (hiding) {
-        veil = Math.min(1, veil + dt / 0.22);
-        if (veil === 1 && loaded(asked)) {
+        veil = Math.min(1, veil + dt / DOWN);
+        const place = placeFor(goal);
+        if (veil === 1 && (place === 0 || loaded(place))) {
           cut = true;
-          jump();
+          at = goal;
           hiding = false;
+          held = HELD;
         }
-      } else if (veil > 0) veil = Math.max(0, veil - dt / 0.5);
-      let leaning = false;
-      for (let place = 0; place < leans.length; place += 1) {
-        const lean = leanAt(scroll, place);
-        const next = cut ? lean : leans[place]! + (lean - leans[place]!) * (1 - Math.exp(-dt * 7));
-        const settled = Math.abs(next - lean) < 0.002 ? lean : next;
-        if (settled !== leans[place]) leaning = true;
-        leans[place] = settled;
-      }
-      // Waiting for a picture, in the dark or before setting off, is calm too: they are sent up when nothing moves.
-      const still = veil === 0 || (hiding && veil === 1);
-      calmFor = now === before && !leaning && still ? calmFor + dt : 0;
-      // The dock dims only as it leaves the window, so no stop of the wheel lands on a black screen.
-      const dark = Math.min(1, Math.max(0, raw - JOURNEY_SPAN)) * 0.6;
-      show({ now, rate, leans, veil: Math.max(veil, dark), cut });
+      } else if (held > 0) held -= 1;
+      else if (veil > 0) veil = Math.max(0, veil - dt / UP);
+      // Waiting for a picture is calm too: they are sent up when nothing moves.
+      calmFor = at === before && (veil === 0 || (hiding && veil === 1)) ? calmFor + dt : 0;
+      const last = now;
+      now = filmAt(at);
+      show({
+        now,
+        rate: cut || dt <= 0 ? 0 : (now - last) / dt,
+        leans: PLACES.map((_, place) => leanAt(at, place)),
+        veil,
+        cut,
+        hold,
+      });
     },
   };
 }

@@ -1,5 +1,13 @@
+"use client";
+
+import { useRef, useState, type KeyboardEvent } from "react";
+
+import { cn } from "@/lib/cn";
+
 import { LANDING_FACTS, LANDING_LINKS } from "./data/landing-facts";
-import { LandingSection, SectionLink, SectionTitle } from "./section";
+import css from "./quick-faq.module.css";
+import { column, LandingSection, SectionLink, SectionTitle } from "./section";
+import { serif } from "./type";
 
 /** Questions the page has not answered above; the full list, with every rule, is the questions page's. */
 export const FAQ_ITEMS: readonly { question: string; answer: string }[] = [
@@ -11,7 +19,7 @@ export const FAQ_ITEMS: readonly { question: string; answer: string }[] = [
   {
     question: "Ai duyệt thiết kế?",
     answer:
-      "Nhân viên Sale xem trước, điều phối sản xuất duyệt kỹ thuật. Thiết kế bị trả về luôn kèm lý do.",
+      "Nhân viên Sale xem trước, điều phối sản xuất duyệt kỹ thuật. Thiết kế bị trả lại luôn có ghi lý do.",
   },
   {
     question: "Ai theo đơn của tôi?",
@@ -33,35 +41,80 @@ export const FAQ_ITEMS: readonly { question: string; answer: string }[] = [
   },
 ];
 
-/** Native `details`; the browser's own open and close. */
+const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+
+/**
+ * The questions on kraft, large enough to run down; the one chosen reaches over into the paper beside it, where its
+ * answer stands alone. One is open from the start, and nothing below moves when another is.
+ */
 export function QuickFaq() {
+  const [open, setOpen] = useState(0);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const last = FAQ_ITEMS.length - 1;
+  const walk = (event: KeyboardEvent) => {
+    const step = STEPS[event.key];
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? last
+          : step
+            ? (open + step + last + 1) % (last + 1)
+            : null;
+    if (next === null) return;
+    event.preventDefault();
+    setOpen(next);
+    tabs.current[next]?.focus();
+  };
   return (
-    <LandingSection labelledBy="faq-title">
-      <div className="grid grid-cols-12 gap-x-6">
-        <div className="col-span-4">
-          <SectionTitle id="faq-title">Khách hay hỏi trước khi gửi yêu cầu</SectionTitle>
-          <SectionLink href={LANDING_LINKS.faq} className="mt-8">
-            Xem tất cả câu hỏi
-          </SectionLink>
-        </div>
-        <div className="border-border-default col-span-8 border-t">
-          {FAQ_ITEMS.map((item) => (
-            <details key={item.question} className="border-border-default group border-b">
-              <summary className="font-display focus-visible:ring-accent flex cursor-pointer list-none items-center justify-between gap-6 py-3.5 text-lg leading-7 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-                {item.question}
-                <span
-                  aria-hidden="true"
-                  className="text-ink-tertiary text-2xl leading-none transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
-                >
-                  +
-                </span>
-              </summary>
-              <p className="text-ink-secondary max-w-[44rem] pb-6 text-[1.0625rem] leading-7">
-                {item.answer}
-              </p>
-            </details>
+    <LandingSection labelledBy="faq-title" className={cn(css.ground, "text-stock-ink")}>
+      <div className={cn(column, css.scene)}>
+        <SectionTitle id="faq-title">Khách hay hỏi trước khi gửi yêu cầu</SectionTitle>
+        <div
+          role="tablist"
+          aria-orientation="vertical"
+          aria-labelledby="faq-title"
+          className={css.questions}
+          onKeyDown={walk}
+        >
+          {FAQ_ITEMS.map((item, index) => (
+            <button
+              key={item.question}
+              ref={(node) => {
+                tabs.current[index] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`hoi-${index}`}
+              aria-controls={`dap-${index}`}
+              aria-selected={index === open}
+              tabIndex={index === open ? 0 : -1}
+              className={cn(serif.className, css.question)}
+              onClick={() => setOpen(index)}
+            >
+              {item.question}
+            </button>
           ))}
         </div>
+        <div className={css.answers}>
+          {FAQ_ITEMS.map((item, index) => (
+            <p
+              key={item.question}
+              role="tabpanel"
+              id={`dap-${index}`}
+              aria-labelledby={`hoi-${index}`}
+              tabIndex={0}
+              hidden={index !== open}
+              className={css.answer}
+              style={{ ["--at" as string]: index / last }}
+            >
+              {item.answer}
+            </p>
+          ))}
+        </div>
+        <SectionLink href={LANDING_LINKS.faq} className="self-start">
+          Xem tất cả câu hỏi
+        </SectionLink>
       </div>
     </LandingSection>
   );

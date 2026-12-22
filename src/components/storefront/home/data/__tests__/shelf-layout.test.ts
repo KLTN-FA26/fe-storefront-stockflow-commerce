@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { groundHorizon, shortest, SPOTS, standing } from "../../shelf-layout";
+import { groundHorizon, lineUp, shortest, SPOTS, standing, thingOf } from "../../shelf-layout";
 import { PRODUCT_LOOKS } from "../product-looks";
 
 const heights = Object.values(PRODUCT_LOOKS).map((look) => look.tall);
+const things = Object.values(PRODUCT_LOOKS).map(thingOf);
 const windows = [
   [1465, 676],
   [1838, 716],
@@ -39,5 +40,36 @@ describe("the products' ground", () => {
     }
     expect(shortest(0, 5, 6)).toBe(-1);
     expect(shortest(5, 0, 6)).toBe(1);
+  });
+
+  it("keeps everything behind the front one inside the window, and two bags apart", () => {
+    for (const [width, height] of windows) {
+      const view = { width, height, horizon: groundHorizon(width, height) };
+      for (let at = 0; at < things.length; at += 1) {
+        const line = lineUp(things, at, view);
+        line.forEach((each, index) => {
+          const edge = each.x + things[index]!.half * each.scale;
+          if (index !== at) expect(edge).toBeLessThanOrEqual(width - 23.9);
+        });
+        const first = (at + 1) % things.length;
+        const second = (at + 2) % things.length;
+        if (!things[first]!.wide || !things[second]!.wide) continue;
+        const gap =
+          line[second]!.x -
+          things[second]!.half * line[second]!.scale -
+          (line[first]!.x + things[first]!.half * line[first]!.scale);
+        expect(gap).toBeGreaterThanOrEqual(23.9);
+      }
+    }
+  });
+
+  it("lines them up without a jump", () => {
+    const view = { width: 1465, height: 676, horizon: groundHorizon(1465, 676) };
+    for (let at = -7; at < 7; at += 0.01) {
+      const [a, b] = [lineUp(things, at, view), lineUp(things, at + 0.01, view)];
+      a.forEach((each, index) => {
+        expect(Math.hypot(each.x - b[index]!.x, each.y - b[index]!.y)).toBeLessThan(16);
+      });
+    }
   });
 });

@@ -9,6 +9,15 @@ import css from "./hero.module.css";
 /** Letters with two marks above them: they need more room over the line. */
 const STACKED = /[ấầẩẫắằẳẵếềểễốồổỗ]/i;
 
+/** What of a text fits on the cup: one letter too many changes nothing, a longer text ends with its last whole word. */
+function shortened(text: string, before: string) {
+  if (text.length <= NAME_MAX) return text;
+  if (text.length === before.length + 1) return before;
+  const cut = text.slice(0, NAME_MAX + 1);
+  const end = cut.lastIndexOf(" ");
+  return end > 0 ? cut.slice(0, end).trimEnd() : text.slice(0, NAME_MAX);
+}
+
 /**
  * The visitor's name as the headline itself: a field exactly as wide as what is in it, as large as its box allows.
  * A click selects it, so typing replaces it; left empty, it is the default name again.
@@ -19,6 +28,7 @@ export function NameHeadline() {
   const { name, setName } = useShopName();
   const line = useRef<HTMLSpanElement>(null);
   const field = useId();
+  const note = useId();
   useLayoutEffect(() => {
     const element = line.current;
     const box = element?.parentElement;
@@ -45,7 +55,7 @@ export function NameHeadline() {
           id={field}
           aria-label="Tên quán của bạn, gõ để thay"
           value={name}
-          maxLength={NAME_MAX}
+          aria-describedby={note}
           autoComplete="off"
           spellCheck={false}
           size={1}
@@ -65,7 +75,7 @@ export function NameHeadline() {
           onBlur={() => {
             if (!name.trim()) setName(DEFAULT_NAME);
           }}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => setName(shortened(event.target.value, name))}
         />
       </span>
       {name === DEFAULT_NAME ? (
@@ -73,6 +83,9 @@ export function NameHeadline() {
           Bấm để gõ tên quán
         </label>
       ) : null}
+      <span id={note} aria-live="polite" className={css.limit}>
+        {name.length >= NAME_MAX - 3 ? `Tối đa ${NAME_MAX} ký tự` : ""}
+      </span>
     </span>
   );
 }
@@ -87,6 +100,7 @@ export function InkCard() {
         <button
           key={item.name}
           type="button"
+          data-ink=""
           aria-pressed={item.name === picked}
           // The season's own stand a little apart from those of every day.
           data-last-of-season={index === SEASONAL - 1 || undefined}

@@ -40,12 +40,9 @@
   --page-x: 2.5rem;
 }
 
-/*
- * One unit of the timeline is one screen of scrolling, so a stage is about a screen and a half of it and a wheel's
- * notch moves the story a little; `--span` is the timeline's length (stages.ts).
- */
+/* `--span` is the film's length on the scroll, in notches of a wheel (reel.ts). */
 .journey[data-live="true"] {
-  height: calc(var(--stage-h) + var(--span, 9.2) * 100svh);
+  height: calc(var(--stage-h) + var(--span, 45) * 100px);
 }
 
 .stage {
@@ -86,19 +83,36 @@
   min-height: 0;
 }
 
-/*
- * Two pictures of the page on one strip: the second is lapped over the first by a soft edge (`--lap`, from the side
- * `--lap-to` starts at) that is only there while the strip runs.
- */
+/* The desk's own top, going on under the picture of it: the camera looks down along it to the papers. */
+.below {
+  position: absolute;
+  inset: 99.8% 0 auto;
+  height: 100%;
+  background: url("/landing/plates/p1-below.webp") 0 0 / 100% 100%;
+}
+
+.journey:not([data-live="true"]) .below {
+  display: none;
+}
+
+/* The papers lie further down on it. While the lens is on its way there the wood only comes out bit by bit (`--lap`). */
 .journey[data-live="true"] .scene[data-scene="papers"] {
   --lap: 0;
-  --lap-to: 180deg;
-  -webkit-mask-image: linear-gradient(
-    var(--lap-to),
-    rgb(0 0 0 / calc(1 - var(--lap))) 0%,
-    #000 14%
-  );
-  mask-image: linear-gradient(var(--lap-to), rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
+  background: none;
+  /* Leant back, the desk reaches higher than the window. */
+  overflow: visible;
+}
+
+.journey[data-live="true"] .scene[data-scene="papers"] .plate {
+  --gone: rgb(0 0 0 / calc(1 - var(--lap)));
+  -webkit-mask-image:
+    linear-gradient(180deg, var(--gone) 0%, #000 calc(var(--lap) * 62%)),
+    linear-gradient(90deg, var(--gone), #000 20% 80%, var(--gone));
+  mask-image:
+    linear-gradient(180deg, var(--gone) 0%, #000 calc(var(--lap) * 62%)),
+    linear-gradient(90deg, var(--gone), #000 20% 80%, var(--gone));
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 /* ---- the film: one canvas for every place from the press to the dock */
@@ -114,17 +128,8 @@
   background: #0d0c0a;
 }
 
-/* The end of the wall the lens passes on its way from the papers; the film has the same between its rooms. */
 .journey[data-live="true"] .film {
   overflow: visible;
-}
-
-.journey[data-live="true"] .film::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(100% - 1px) 0 auto;
-  width: 19vw;
-  background: linear-gradient(90deg, #0b0a08, #231d17 9%, #17130f 60%, #1d1813 90%, #0b0a08);
 }
 
 .filmCanvas {
@@ -192,6 +197,12 @@
   aspect-ratio: 16 / 9;
   translate: -50% -50%;
   z-index: -3;
+}
+
+/* The blanks are shown in the picture that goes on behind the words: the stacks stay to the right of them. */
+.journey:not([data-live="true"]) .scene[data-scene="print"] .plateFrame {
+  width: max(100%, 92.8rem, calc(var(--stage-h) * 2867 / 1361));
+  aspect-ratio: 2867 / 1361;
 }
 
 /*
@@ -269,26 +280,28 @@
     linear-gradient(0deg, color-mix(in srgb, var(--bg) 70%, transparent) 0%, transparent 30%);
 }
 
-/* Two rooms lit from the right: the words' side falls off into the dark as far as they reach, no further. */
-.scene:is([data-scene="print"], [data-scene="warehouse"]) .shade {
+/* The table is lit from the right: under the words it is taken down a little further, no more. */
+.scene[data-scene="print"] .shade {
   background:
     linear-gradient(
       90deg,
-      rgb(10 9 7 / 90%) var(--pad),
-      rgb(10 9 7 / 78%) calc(var(--pad) + var(--col) * 0.26),
-      transparent calc(var(--pad) + var(--col) * 0.46)
+      rgb(10 9 7 / 40%) 0,
+      rgb(10 9 7 / 72%) calc(var(--pad) + var(--col) * 0.08),
+      rgb(10 9 7 / 62%) calc(var(--pad) + var(--col) * 0.26),
+      transparent calc(var(--pad) + var(--col) * 0.42)
     ),
     linear-gradient(0deg, rgb(10 9 7 / 60%) 0%, transparent 22%);
 }
 
-/* Cartons are bright and full of edges: the words get a dark of their own, as an unlit aisle in front of the racks. */
+/* Cartons are bright and full of edges: under the words they stand in the dark, but they stand there. */
 .scene[data-scene="warehouse"] .shade {
   background:
     linear-gradient(
       90deg,
-      rgb(12 11 9) calc(var(--pad) + var(--col) * 0.29),
-      rgb(12 11 9 / 93%) calc(var(--pad) + var(--col) * 0.36),
-      rgb(12 11 9 / 48%) calc(var(--pad) + var(--col) * 0.44),
+      rgb(12 11 9 / 82%) 0,
+      rgb(12 11 9 / 88%) calc(var(--pad) + var(--col) * 0.1),
+      rgb(12 11 9 / 84%) calc(var(--pad) + var(--col) * 0.32),
+      rgb(12 11 9 / 45%) calc(var(--pad) + var(--col) * 0.42),
       transparent calc(var(--pad) + var(--col) * 0.55)
     ),
     linear-gradient(0deg, rgb(10 9 7 / 60%) 0%, transparent 22%);
@@ -636,6 +649,26 @@
   height: 100%;
 }
 
+/* The visitor's name over the sample's, in the document's own face. */
+.buyer {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  font-family: "Times New Roman", Tinos, "Liberation Serif", serif;
+  font-weight: 700;
+  color: #111;
+}
+
+.buyer > span {
+  position: absolute;
+  background: #fff;
+  white-space: nowrap;
+}
+
+.buyer.pageSoft > span {
+  filter: blur(0.32cqw);
+}
+
 /* The same page as the lens leaves everything it is not reading, open between `--ft` and `--fb` with a soft edge. */
 .pageSoft {
   --clear: transparent var(--ft), transparent var(--fb);
@@ -678,25 +711,28 @@
 /* ---- the proof: the print multiplied into the proof sheet's paper ---- */
 .proof {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  /* Where the photograph itself lies in the picture that goes on beyond it (BEYOND in layout.ts). */
+  inset: 0 0 auto auto;
+  width: calc(100% / 1.6);
+  height: calc(100% / 1.35);
   mix-blend-mode: multiply;
   filter: blur(0.4px);
 }
 
-.fill {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .truck {
   position: absolute;
-  will-change: transform;
+  max-width: none;
+  height: auto;
+  filter: blur(0.3px) saturate(0.94);
 }
 
-/* The 3D truck's layer covers the dock's box; the photograph of the truck gives way once something is in it. */
+/* In the dock's picture, and drawn as close as that (direct.ts). */
+.truckLayer {
+  position: absolute;
+  inset: 0;
+}
+
+/* The 3D truck's layer covers the dock's box; its picture gives way once something is in it. */
 .truckSlot {
   position: absolute;
   inset: 0;
@@ -716,108 +752,6 @@
 
 .truckSlot[data-ready] ~ .truck {
   display: none;
-}
-
-/* On the yard's wet concrete, wheels below the wall's foot. */
-.truck {
-  left: 34%;
-  top: 45%;
-  width: 42%;
-  container-type: inline-size;
-}
-
-/* The decal: flat on the box's side, multiplied into the paint so the photograph's light stays on top of it. */
-.livery {
-  position: absolute;
-  overflow: hidden;
-  mix-blend-mode: multiply;
-  filter: blur(0.35px);
-}
-
-.wordmark {
-  position: absolute;
-  left: 7%;
-  top: 16%;
-  display: flex;
-  align-items: center;
-  font-family: var(--font-display, inherit);
-  font-size: 7.2cqw;
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #20211e;
-  opacity: 0.92;
-}
-
-.wordmark img {
-  margin-right: 0.28em;
-  height: 1.55em;
-  width: auto;
-}
-
-.wordmark em {
-  font-style: normal;
-  color: #1565c0;
-}
-
-.stripe {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 13%;
-  height: 15%;
-  background: #1565c0;
-  opacity: 0.86;
-  clip-path: polygon(0 100%, 100% 100%, 100% 0, 38% 0, 30% 55%, 0 55%);
-}
-
-/* Panel seams and rivet rows, drawn back over the decal. */
-.seams {
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 24.6%,
-      rgb(0 0 0 / 16%) 24.6% 24.8%,
-      rgb(255 255 255 / 0%) 24.8% 25%
-    ),
-    radial-gradient(circle, rgb(0 0 0 / 28%) 0 0.9px, transparent 1.3px) 0 1.2% / 2.2% 3% repeat-x,
-    radial-gradient(circle, rgb(0 0 0 / 28%) 0 0.9px, transparent 1.3px) 0 98.8% / 2.2% 3% repeat-x;
-}
-
-.headlamp,
-.tailLamp {
-  position: absolute;
-  border-radius: 50%;
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-
-.headlamp {
-  left: -3.5%;
-  top: 46%;
-  width: 20%;
-  aspect-ratio: 1.6;
-  background: radial-gradient(
-    ellipse at 52% 50%,
-    rgb(255 236 190 / 95%) 0,
-    rgb(255 214 140 / 40%) 16%,
-    transparent 62%
-  );
-}
-
-.tailLamp {
-  left: 90.5%;
-  top: 56%;
-  width: 7%;
-  aspect-ratio: 1;
-  background: radial-gradient(
-    circle,
-    rgb(255 70 50 / 90%) 0,
-    rgb(255 40 30 / 35%) 22%,
-    transparent 64%
-  );
 }
 
 /* ---- light, grain, rail ---- */
@@ -847,7 +781,7 @@
   padding-top: 0.875rem;
   font-size: 0.875rem;
   line-height: 1.375rem;
-  color: var(--ink-soft);
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
 }
 
 /* The names of the stages stay readable over a white sheet or a lit floor. */
@@ -856,7 +790,7 @@
   position: absolute;
   z-index: -1;
   inset: -4.5rem -100vw -4rem;
-  background: linear-gradient(0deg, rgb(13 13 12 / 78%) 25%, transparent);
+  background: linear-gradient(0deg, rgb(13 13 12 / 94%) 30%, rgb(13 13 12 / 76%) 55%, transparent);
   pointer-events: none;
 }
 

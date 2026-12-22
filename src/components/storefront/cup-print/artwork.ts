@@ -100,7 +100,7 @@ export interface Print {
    * front or on both, on the bare material; the hills run out to a point at either side.
    */
   sides?: "ALL" | 1 | 2;
-  /** On clear plastic white has to be printed: it lies where paper would show. */
+  /** On clear plastic white has to be printed: it lies where paper would show. The name needs none. */
   clear?: boolean;
 }
 const WHITE = "#f7f4ec";
@@ -108,8 +108,6 @@ const WHITE = "#f7f4ec";
 const FRONT_HILLS = { middle: 0.28, reach: 2.35 } as const;
 /** On a cup such a print keeps inside a frame of 60 mm (the seeded print rules); a bag's front has no such limit. */
 const FRAME = 58;
-/** How far the white under a name reaches past its letters on clear plastic, all round. */
-const HALO = 0.9;
 
 /**
  * Draws the whole print into `canvas`, filling it. A band as long as a cup's wall carries the name twice, a quarter
@@ -178,8 +176,7 @@ export function drawCupArtwork(
       lamp(x, clear ? WHITE : ink);
       ctx.restore();
       fillWith(ctx, ink);
-      ctx.strokeStyle = WHITE;
-      nameAt(ctx, text, x, high * NAME_LINE, wall, round ? FRAME : NAME_WIDE, clear ? HALO : 0);
+      nameAt(ctx, text, x, high * NAME_LINE, wall, round ? FRAME : NAME_WIDE);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";
@@ -237,7 +234,6 @@ function nameAt(
   y: number,
   wall: number,
   wide = NAME_WIDE,
-  halo = 0,
 ): void {
   const name = text.normalize("NFC").trim().toLocaleUpperCase("vi");
   if (!name) return;
@@ -257,5 +253,5 @@ function nameAt(
     cap: name.length <= 5 ? 8.4 : 7.2,
     whole: name.length <= 16,
   });
-  drawName(ctx, set, x - (set.wide * stretch) / 2, y - set.tall, stretch, true, halo);
+  drawName(ctx, set, x - (set.wide * stretch) / 2, y - set.tall, stretch, true);
 }

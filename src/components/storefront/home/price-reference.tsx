@@ -1,16 +1,27 @@
+"use client";
+
+import gsap from "gsap";
+import { useEffect, useMemo, useRef, useState } from "react";
+
 import { cn } from "@/lib/cn";
+import type { ProductCode } from "@/content/pages/products";
 
 import {
-  formatRange,
   MARKET_PRICES,
   MARKET_PRICES_READ_ON,
   MARKET_QUANTITIES,
-  marketSources,
+  scaleOf,
   shownMarketRows,
   shownRange,
   type MarketPriceRow,
+  type MarketQuantity,
 } from "./data/market-prices";
-import { LandingSection, SectionLead, SectionTitle } from "./section";
+import { PRODUCT_LOOKS, SEEDED_PRODUCT_TYPES } from "./data/product-looks";
+import css from "./price-reference.module.css";
+import { PriceStand } from "./price-stand";
+import { PriceTable } from "./price-table";
+import { column, focusRing, LandingSection, SectionTitle } from "./section";
+import { serif } from "./type";
 
 const whole = new Intl.NumberFormat("vi-VN");
 const day = new Intl.DateTimeFormat("vi-VN", {
@@ -19,99 +30,236 @@ const day = new Intl.DateTimeFormat("vi-VN", {
   year: "numeric",
   timeZone: "Asia/Ho_Chi_Minh",
 });
-const th = "text-ink-secondary px-5 py-4 text-sm font-medium";
+
+const PRODUCTS = SEEDED_PRODUCT_TYPES.map(({ code, name }) => ({
+  code: code as ProductCode,
+  name,
+}));
+const isCup = (code: string) => PRODUCT_LOOKS[code]?.shape === "CUP";
+
+interface Pair {
+  low: number;
+  high: number;
+}
 
 /**
- * Section 8: what other printers publish, so a buyer can place a quote. Not this company's prices, and said so. A
- * cell shows only with two sources behind it; with no row left the whole section is absent (never an empty table).
+ * The two figures on their way from the last choice to this one; a choice made meanwhile takes over from there, and
+ * after a cell without a price they count on from the last one shown.
+ */
+function useCounted(goal: Pair | null): Pair | null {
+  const [shown, setShown] = useState(goal);
+  // Its own pair, never the data's: the tween writes into it.
+  const held = useRef<Pair | null>(goal && { low: goal.low, high: goal.high });
+  const low = goal?.low;
+  const high = goal?.high;
+  useEffect(() => {
+    if (low === undefined || high === undefined) return;
+    const pair = (held.current ??= { low, high });
+    const show = () => setShown({ low: Math.round(pair.low), high: Math.round(pair.high) });
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tween = gsap.to(pair, {
+      low,
+      high,
+      duration: still ? 0 : 0.4,
+      ease: "power3.out",
+      onUpdate: show,
+      onComplete: show,
+    });
+    return () => {
+      tween.kill();
+    };
+  }, [low, high]);
+  return goal && (shown ?? goal);
+}
+
+/** One choice out of a few, as the browser's own radio under its words. */
+function Choice({
+  name,
+  checked,
+  onPick,
+  className,
+  children,
+}: {
+  name: string;
+  checked: boolean;
+  onPick: () => void;
+  className: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={className}>
+      <input type="radio" name={name} checked={checked} onChange={onPick} className="sr-only" />
+      {children}
+    </label>
+  );
+}
+
+/**
+ * What a piece costs at other printers, so a buyer can place a quote: one product and one quantity at a time, the range
+ * they publish as the one large figure, and the three quantities on one scale. Not this company's prices, and said so.
+ * A cell shows only with two sources behind it, else it says that it has none. The whole table and every page read are
+ * one click away. With no figure at all the section is absent.
  */
 export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly MarketPriceRow[] }) {
-  const shown = shownMarketRows(rows);
-  if (shown.length === 0) return null;
-  const sources = marketSources(rows);
+  const priced = useMemo(() => shownMarketRows(rows), [rows]);
+  const [code, setCode] = useState<ProductCode>(() => priced[0]?.code ?? "CUP_PAPER_WHITE");
+  const [sizes, setSizes] = useState<Partial<Record<ProductCode, string>>>({});
+  const [quantity, setQuantity] = useState<MarketQuantity>(1000);
+  const [open, setOpen] = useState(false);
+  const table = useRef<HTMLDivElement>(null);
+  const own = priced.filter((row) => row.code === code);
+  const row = own.find((each) => each.size === sizes[code]) ?? own[0];
+  const cell = row ? shownRange(row, quantity) : null;
+  const shown = useCounted(cell);
+  if (priced.length === 0) return null;
+
+  const { name } = PRODUCTS.find((each) => each.code === code)!;
+  // Every cup is measured on one scale, so two cups can be compared; a bag costs several times as much.
+  const scale = scaleOf(priced.filter((each) => isCup(each.code) === isCup(code)));
+  const at = (price: number) => `${(price / scale.end) * 100}%`;
+  const readOn = day.format(new Date(MARKET_PRICES_READ_ON));
+  const toggle = () => {
+    setOpen(!open);
+    if (!open) requestAnimationFrame(() => table.current?.scrollIntoView({ block: "start" }));
+  };
+
   return (
-    <LandingSection id="gia-thi-truong" labelledBy="prices-title">
-      <SectionTitle id="prices-title" large>
-        Giá thị trường để bạn so
-      </SectionTitle>
-      <div className="mt-10 grid grid-cols-12 gap-x-6">
-        <div className="col-span-4">
-          <SectionLead>
-            Khoảng giá các nhà in khác công bố trên trang của họ, đọc ngày{" "}
-            {day.format(new Date(MARKET_PRICES_READ_ON))}. Đây không phải giá của chúng tôi.
-          </SectionLead>
-          <SectionLead className="mt-4">
-            Giá đơn của bạn do nhân viên Sale báo theo thiết kế và số lượng.
-          </SectionLead>
+    <LandingSection
+      id="gia-thi-truong"
+      labelledBy="prices-title"
+      className="bg-ground-moss text-stock-paper"
+    >
+      <div className={css.floor} aria-hidden="true" />
+      <div className={cn(column, css.scene)}>
+        <PriceStand codes={PRODUCTS.map((each) => each.code)} chosen={code} />
+
+        <div className={css.ask}>
+          <SectionTitle id="prices-title">Các nhà in khác báo giá bao nhiêu?</SectionTitle>
+          <fieldset className={css.products}>
+            <legend className="sr-only">Loại hàng</legend>
+            {PRODUCTS.map((each) => (
+              <Choice
+                key={each.code}
+                name="gia-loai-hang"
+                checked={each.code === code}
+                onPick={() => setCode(each.code)}
+                className={css.word!}
+              >
+                {each.name}
+              </Choice>
+            ))}
+          </fieldset>
         </div>
-        <div className="col-span-8">
-          <table className="w-full border-collapse">
-            <caption className="sr-only">
-              Khoảng giá hàng đã in do các nhà in khác công bố, đồng mỗi cái
-            </caption>
-            <thead>
-              <tr className="border-border-default border-b">
-                <th scope="col" className={cn(th, "text-left")}>
-                  Hàng đã in, đồng/cái
-                </th>
-                {MARKET_QUANTITIES.map((quantity) => (
-                  <th key={quantity} scope="col" className={cn(th, "text-right")}>
-                    {whole.format(quantity)} cái
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => (
-                <tr key={row.product} className="border-border-default border-b last:border-b-0">
-                  <th scope="row" className="px-5 py-4 text-left text-[1.0625rem] font-medium">
-                    {row.product}
-                  </th>
-                  {MARKET_QUANTITIES.map((quantity) => {
-                    const cell = shownRange(row, quantity);
-                    return (
-                      <td
-                        key={quantity}
-                        className="px-5 py-4 text-right text-[1.0625rem] tabular-nums"
-                      >
-                        {cell ? (
-                          formatRange(cell)
-                        ) : (
-                          <span className="text-ink-tertiary">
-                            <span aria-hidden="true">–</span>
-                            <span className="sr-only">chưa đủ hai nguồn công bố</span>
-                          </span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-ink-tertiary mt-3 text-sm leading-[1.375rem]">
-            Dấu – là mức chưa có đủ hai nguồn công bố. Các trang khác nhau về VAT và phí in mẫu.
+
+        <div className={css.answer}>
+          <p className="sr-only" aria-live="polite">
+            {name}
+            {row ? ` ${row.size}` : ""}, {whole.format(quantity)} cái:{" "}
+            {cell
+              ? `${whole.format(cell.low)} đến ${whole.format(cell.high)} đồng mỗi cái`
+              : "chưa đủ hai nhà in công bố giá"}
           </p>
-          <details className="text-ink-secondary mt-2 text-sm leading-[1.375rem]">
-            <summary className="focus-visible:ring-accent w-fit cursor-pointer rounded-[var(--r-sm)] focus-visible:ring-2 focus-visible:outline-none">
-              {sources.length} trang nguồn
-            </summary>
-            <ul className="mt-2 columns-2 gap-x-6">
-              {sources.map((source) => (
-                <li key={source} className="truncate">
-                  <a
-                    href={source}
-                    rel="nofollow noopener noreferrer"
-                    target="_blank"
-                    className="hover:text-accent underline-offset-2 hover:underline"
-                  >
-                    {new URL(source).hostname.replace(/^www\./, "")}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </details>
+          <div className={css.line}>
+            {shown ? (
+              <p aria-hidden="true" className={cn(serif.className, css.figure)}>
+                {whole.format(shown.low)}
+                <i> – </i>
+                {whole.format(shown.high)}
+              </p>
+            ) : (
+              <p aria-hidden="true" className={cn(serif.className, css.figure, css.none)}>
+                Chưa có giá để so
+              </p>
+            )}
+            <div className={css.beside}>
+              {own.length > 1 ? (
+                <fieldset>
+                  <legend className="sr-only">Cỡ</legend>
+                  {own.map((each) => (
+                    <Choice
+                      key={each.size}
+                      name="gia-co"
+                      checked={each === row}
+                      onPick={() => setSizes((held) => ({ ...held, [code]: each.size }))}
+                      className={css.word!}
+                    >
+                      {each.size}
+                    </Choice>
+                  ))}
+                </fieldset>
+              ) : null}
+              {shown ? <p aria-hidden="true">đồng/cái</p> : null}
+            </div>
+          </div>
+          <p className={css.whose}>
+            {cell ? (
+              <>
+                Giá {isCup(code) ? "ly" : "túi"} {own.length === 1 ? `${row?.size} ` : null}đã in
+                của {cell.sources.length} nhà in khác, đọc ngày {readOn}.{" "}
+                <strong>Không phải giá của chúng tôi.</strong>
+              </>
+            ) : (
+              "Chúng tôi chỉ ghi khi có ít nhất hai nhà in khác công bố giá cho mức này."
+            )}
+          </p>
         </div>
+
+        <div className={css.scale}>
+          <fieldset className={css.quantities}>
+            <legend className="sr-only">Số lượng đặt</legend>
+            {MARKET_QUANTITIES.map((each) => {
+              const range = row ? shownRange(row, each) : null;
+              return (
+                <Choice
+                  key={each}
+                  name="gia-so-luong"
+                  checked={each === quantity}
+                  onPick={() => setQuantity(each)}
+                  className={css.quantity!}
+                >
+                  <span className={css.count}>{whole.format(each)} cái</span>
+                  <span className={css.track} aria-hidden="true">
+                    {scale.marks.map((mark) => (
+                      <i key={mark} style={{ left: at(mark) }} />
+                    ))}
+                    <b
+                      style={
+                        range
+                          ? { left: at(range.low), right: `calc(100% - ${at(range.high)})` }
+                          : { left: 0, right: "100%", opacity: 0 }
+                      }
+                    />
+                    {range ? null : <em>chưa có</em>}
+                  </span>
+                </Choice>
+              );
+            })}
+            <span className={css.marks} aria-hidden="true">
+              {scale.marks.map((mark) => (
+                <span key={mark} style={{ left: at(mark) }}>
+                  {whole.format(mark)}
+                  {mark === scale.marks.at(-1) ? " đồng" : ""}
+                </span>
+              ))}
+            </span>
+          </fieldset>
+        </div>
+
+        <div className={css.foot}>
+          <p>Giá đơn của bạn do nhân viên Sale báo theo thiết kế và số lượng.</p>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="gia-ca-bang"
+            onClick={toggle}
+            className={cn(css.more, focusRing)}
+          >
+            {open ? "Đóng bảng giá" : "Xem cả bảng và các trang đã đọc"}
+          </button>
+        </div>
+      </div>
+      <div id="gia-ca-bang" ref={table} hidden={!open} className={css.table}>
+        <PriceTable rows={rows} readOn={readOn} />
       </div>
     </LandingSection>
   );
