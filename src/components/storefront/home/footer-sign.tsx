@@ -30,7 +30,7 @@ const HILLS = [
 /** The band over the landing's footer, the last screen's own: the house's name, set large. */
 export function FooterSign() {
   return (
-    <div data-stop="" className={css.sign}>
+    <div className={css.sign}>
       <svg aria-hidden="true" viewBox="0 0 1000 300" preserveAspectRatio="none">
         {HILLS.map(({ fill, path }, index) => (
           <path key={index} d={path} fill={fill} />
