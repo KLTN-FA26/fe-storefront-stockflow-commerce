@@ -15,15 +15,15 @@ import { ThemeToggle } from "@/components/storefront/theme-toggle";
 
 import { HeaderSearch } from "./header-search";
 import { MobileNav } from "./mobile-nav";
-import { guideMenu, mainLinks, policyMenu, visitorLinks, visitorTrailingLinks } from "./nav-config";
+import { guideMenu, mainLinks, policyMenu, publicLinks, publicTrailingLinks } from "./nav-config";
 import { NavLink } from "./nav-link";
 import { NavMenu } from "./nav-menu";
-import { CustomerOnly, VisitorOnly } from "./session-view";
+import { CustomerOnly } from "./session-view";
 
 import type { NavLink as NavLinkItem } from "./nav-config";
 
 const mainHrefs = mainLinks.map((link) => link.href);
-const visitorHrefs = [...visitorLinks, ...visitorTrailingLinks].map((link) => link.href);
+const publicHrefs = [...publicLinks, ...publicTrailingLinks].map((link) => link.href);
 
 /** The column every public page lines up on (globals.css). */
 const container =
@@ -99,7 +99,7 @@ export function SiteHeader({ account = false }: { account?: boolean }) {
             <CustomerOnly>
               <HeaderSearch className="mx-auto hidden max-w-xl md:flex" />
             </CustomerOnly>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-1">
               <CustomerOnly>
                 <ChatHeaderLink className={cn(actionLink, "hidden sm:inline-flex")} />
               </CustomerOnly>
@@ -126,15 +126,15 @@ export function SiteHeader({ account = false }: { account?: boolean }) {
 
       <div className="border-border-default hidden h-11 border-b md:block">
         <div className={cn(container, "gap-6")}>
-          <nav aria-label="Điều hướng chính" className="flex items-center gap-4 lg:gap-6">
-            <VisitorOnly>
-              <MainLinks links={visitorLinks} siblings={visitorHrefs} />
-              <NavMenu label={policyMenu.label} links={policyMenu.links} {...menuStyle} />
-              <MainLinks links={visitorTrailingLinks} siblings={visitorHrefs} />
-            </VisitorOnly>
+          <nav aria-label="Điều hướng chính" className="flex flex-1 items-center gap-4 lg:gap-6">
+            <MainLinks links={publicLinks} siblings={publicHrefs} />
+            <NavMenu label={guideMenu.label} links={guideMenu.links} {...menuStyle} />
+            <NavMenu label={policyMenu.label} links={policyMenu.links} {...menuStyle} />
+            <MainLinks links={publicTrailingLinks} siblings={publicHrefs} />
             <CustomerOnly>
-              <MainLinks links={mainLinks} siblings={mainHrefs} />
-              <NavMenu label={guideMenu.label} links={guideMenu.links} {...menuStyle} />
+              <div className="ml-auto flex items-center gap-4 lg:gap-6">
+                <MainLinks links={mainLinks} siblings={mainHrefs} />
+              </div>
             </CustomerOnly>
           </nav>
         </div>

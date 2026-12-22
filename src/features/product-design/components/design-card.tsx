@@ -63,7 +63,7 @@ const MENU_ITEM = "focus:bg-bg-muted focus:text-ink-primary min-h-10 px-2.5";
 
 type DesignCardProps = {
   design: Design;
-  /** "Xoá"; the button is left out without it. */
+  /** "Xóa"; the button is left out without it. */
   onDelete?: (design: Design) => void;
   /** "Tạo bản sửa"; the button is left out without it. */
   onRevise?: (design: Design) => void;
@@ -200,11 +200,11 @@ export function DesignCard({
                   <DropdownMenuItem
                     variant="destructive"
                     className="min-h-10 px-2.5"
-                    aria-label={`Xoá ${title}`}
+                    aria-label={`Xóa ${title}`}
                     onSelect={() => onDelete(design)}
                   >
                     <Trash2 aria-hidden />
-                    Xoá
+                    Xóa
                   </DropdownMenuItem>
                 </>
               ) : null}

@@ -158,27 +158,40 @@
   --ink-secondary: #574840;
   --ink-tertiary: #6a5a4f;
   --brand: var(--ink-primary);
+  --on-ground: var(--stock-paper);
+  --ground-mark: var(--print-pale);
+  /* The customer's own part of a procedure, apart from the company's. */
+  --yours: var(--ink-mark);
 }
 [data-ground="moss"] {
   --accent: var(--print-moss);
+  --ground: var(--ground-moss);
 }
 [data-ground="indigo"] {
   --accent: var(--print-indigo);
+  --ground: var(--print-indigo);
 }
 [data-ground="brick"] {
   --accent: var(--print-brick);
+  --ground: var(--print-brick);
 }
 [data-ground="coffee"] {
   --accent: #7a4a2f;
+  --ground: var(--print-coffee);
 }
 [data-ground="wine"] {
   --accent: #7d1d32;
+  --ground: var(--ground-wine);
 }
 [data-ground="ochre"] {
   --accent: #7c5110;
+  --ground: var(--ground-ochre);
+  --on-ground: var(--stock-ink);
+  --ground-mark: var(--ground-wine);
 }
 [data-ground="slate"] {
   --accent: #2c5567;
+  --ground: #24495a;
 }
 :root[data-theme="dark"] [data-ground] {
   --ink-primary: #f6f1e7;
@@ -242,24 +255,61 @@
   --accent: #a9cedb;
 }
 
+/*
+ * A stretch of a page on the page's own colour, and an entry of the contents that lies over one: the tokens follow the
+ * ground, so whatever is set there reads the same as on paper. Text >= 5.5:1, notes and marks >= 4.5:1 on every ground.
+ */
+[data-ground] :is([data-band], [data-over="band"]) {
+  --bg-surface: var(--ground);
+  --ink-primary: var(--on-ground);
+  --ink-secondary: color-mix(in srgb, var(--on-ground) 88%, var(--ground));
+  --border-default: color-mix(in srgb, var(--on-ground) 26%, var(--ground));
+  --border-strong: color-mix(in srgb, var(--on-ground) 48%, var(--ground));
+  --accent: var(--ground-mark);
+  --yours: var(--ground-mark);
+}
+/* A sheet of paper keeps its own inks in both themes and on every ground. */
+[data-ground] [data-sheet] {
+  --bg-surface: var(--stock-white);
+  --ink-primary: var(--stock-ink);
+  --ink-secondary: #574840;
+  --border-default: #dfd5c3;
+  --border-strong: #a8957a;
+  --accent: var(--print-indigo);
+}
+
 /* ============================================================================
    TAILWIND v4 @theme
    ==========================================================================*/
 @theme inline {
   --font-sans: var(--font-sans);
-  --font-display: var(--font-display);
+  --font-display: var(--font-sans);
   /*
-   * The public pages' type: Noto Serif Display, narrow and upright, for a page's title and its sections (`heading-serif`);
-   * Inter for everything read or compared, figures included. Titles 64/74, sections 32/42, body 17/28, notes 14/22.
+   * The public pages' type: these eight sizes and no other, all in the site's own sans. What is lettered on a drawing
+   * (a calendar leaf, a truck's side) is sized with the drawing. `type-scale.test.ts` keeps it so.
+   *   page-title  the page's name, one a page          52-62
+   *   chapter     a heading that opens a whole screen  36-44
+   *   section     a heading or a key figure            26
+   *   sub         a heading inside a section           20
+   *   lead        the sentence under a title           20
+   *   read        text to be read                      17
+   *   support     tables, notes beside a figure        16
+   *   note        labels, captions, contents           14
    */
-  --text-page-title: 4rem;
-  --text-page-title--line-height: 4.625rem;
-  --text-section: 2rem;
-  --text-section--line-height: 2.625rem;
+  --text-page-title: clamp(3.25rem, 3.2vw, 3.875rem);
+  --text-page-title--line-height: 1.18;
+  --text-chapter: clamp(2.25rem, 2.3vw, 2.75rem);
+  --text-chapter--line-height: 1.2;
+  --text-section: 1.625rem;
+  --text-section--line-height: 2.125rem;
+  --text-sub: 1.25rem;
+  --text-sub--line-height: 1.75rem;
   --text-lead: 1.25rem;
   --text-lead--line-height: 2rem;
   --text-read: 1.0625rem;
   --text-read--line-height: 1.75rem;
+  --text-support: 1rem;
+  --text-support--line-height: 1.625rem;
   --text-note: 0.875rem;
   --text-note--line-height: 1.375rem;
   --font-mono: var(--font-mono);
@@ -355,20 +405,15 @@
 }
 
 /* A heading of the public pages. The line height leaves room for a stacked mark above and a dot below (Ễ, Ậ, ọ). */
-@utility heading-serif {
-  font-family: var(--font-public-serif), var(--font-display), serif;
-  font-stretch: 75%;
-  font-weight: 500;
+@utility heading-page {
+  font-weight: 600;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
-
-/* At 24px the display cut's hairlines fade on a screen, so the small headings are heavier and a little wider. */
-@utility heading-serif-small {
-  font-family: var(--font-public-serif), var(--font-display), serif;
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-stretch: 87.5%;
-  font-weight: 650;
+@utility heading-page-small {
+  font-size: var(--text-sub);
+  line-height: var(--text-sub--line-height);
+  font-weight: 600;
   text-wrap: balance;
 }
 

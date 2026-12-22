@@ -154,7 +154,7 @@ export function InstallmentTransferSection({ installmentId }: { installmentId: s
       return (
         <div role="status">
           <Alert tone="info" title="Đợt này không cần chuyển thêm tiền.">
-            Đợt thanh toán đã được ghi nhận đủ hoặc đã huỷ. Tải lại trang để xem trạng thái mới
+            Đợt thanh toán đã được ghi nhận đủ hoặc đã hủy. Tải lại trang để xem trạng thái mới
             nhất.
           </Alert>
         </div>

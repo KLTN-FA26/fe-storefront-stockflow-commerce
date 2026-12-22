@@ -253,7 +253,7 @@ describe("inline editing", () => {
     expect(textsOf(services)).toEqual([]);
     await showLayers(user);
     expect(screen.queryByRole("option", { name: /^Chữ/ })).not.toBeInTheDocument();
-    expect(screen.getByText("Đã xoá phần tử")).toBeInTheDocument();
+    expect(screen.getByText("Đã xóa phần tử")).toBeInTheDocument();
     // One step for the whole session: undo brings the placeholder back, not an empty text.
     await user.click(undoButton());
     expect(textsOf(services).map((t) => t.content)).toEqual(["Nhập chữ"]);
@@ -364,12 +364,12 @@ describe("inline editing", () => {
     await openStudio(
       await cupDraft(studio, [
         imageEl("logo"),
-        textEl("locked", { content: "Khoá", locked: true }),
+        textEl("locked", { content: "Khóa", locked: true }),
       ]),
     );
     await showLayers(user);
 
-    for (const name of ["Ảnh", "Chữ: Khoá"]) {
+    for (const name of ["Ảnh", "Chữ: Khóa"]) {
       await user.click(screen.getByRole("option", { name }));
       act(() => stage().focus());
       await user.keyboard("{Enter}");
@@ -413,13 +413,13 @@ describe("inline editing", () => {
     const { store: studio } = await designBackend();
     await openStudio(
       await cupDraft(studio, [
-        textEl("locked", { content: "Khoá", locked: true }),
+        textEl("locked", { content: "Khóa", locked: true }),
         textEl("hidden", { content: "Ẩn", hidden: true }),
       ]),
     );
     await showLayers(user);
 
-    await user.click(screen.getByRole("option", { name: "Chữ: Khoá" }));
+    await user.click(screen.getByRole("option", { name: "Chữ: Khóa" }));
     await user.keyboard("{Enter}");
     await user.click(screen.getByRole("option", { name: "Chữ: Ẩn" }));
     await user.keyboard("{Enter}");

@@ -415,7 +415,7 @@ describe("the BE's error codes, as the customer reads them (F-2)", () => {
     [
       409,
       "DESIGN_DRAFT_LIMIT_REACHED",
-      "Bạn đã có 50 bản nháp. Hãy xoá bớt trước khi tạo bản mới.",
+      "Bạn đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
     ],
     [404, "PRINT_CONFIG_NOT_FOUND", "Quy cách này chưa nhận thiết kế."],
     [409, "PRODUCT_NOT_CUSTOMIZABLE", "Sản phẩm này hiện không nhận thiết kế."],

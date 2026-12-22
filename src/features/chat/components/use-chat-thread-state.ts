@@ -41,7 +41,7 @@ export function useChatThreadState(conversationId: string) {
   // `?attach=pdf` from the order page's "Gửi bản đã ký": cleared from the URL once dismissed or sent, so a reload
   // does not ask again.
   const [attach, setAttach] = useQueryState("attach", attachParser);
-  // `?continued=1`: "Chat với Sale" continued this conversation instead of opening one (D2).
+  // `?continued=1`: "Chat tư vấn" continued this conversation instead of opening one (D2).
   const [continued, setContinued] = useQueryState("continued", continuedParser);
   useFollowMerge(conversationId, detail.data ? (detail.data.mergedIntoId ?? null) : undefined);
   const marked = useRef(0);

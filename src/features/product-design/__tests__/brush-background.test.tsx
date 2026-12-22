@@ -808,7 +808,7 @@ describe("the background", () => {
     await user.click(within(colours).getByRole("button", { name: "Xanh dương #2563EB" }));
     expect(backgroundOf(seen, "FRONT")).toEqual({ kind: "color", color: "#2563EB" });
 
-    await user.click(radio("Hoạ tiết"));
+    await user.click(radio("Họa tiết"));
     expect(backgroundOf(seen, "FRONT")).toMatchObject({
       kind: "pattern",
       patternId: "dots",
@@ -819,7 +819,7 @@ describe("the background", () => {
     expect(radio("Không nền")).toBeChecked();
     expect(backgroundOf(seen, "BACK")).toEqual({ kind: "none" });
     await user.click(screen.getByRole("radio", { name: "Mặt trước" }));
-    expect(radio("Hoạ tiết")).toBeChecked();
+    expect(radio("Họa tiết")).toBeChecked();
 
     await user.click(radio("Không nền"));
     expect(backgroundOf(seen, "FRONT")).toEqual({ kind: "none" });
@@ -851,10 +851,10 @@ describe("the background", () => {
       return rec.ctx as unknown as CanvasRenderingContext2D;
     } as never);
     await pickTool(user, "Nền (G)");
-    await user.click(radio("Hoạ tiết"));
+    await user.click(radio("Họa tiết"));
 
     const previews = [
-      ...screen.getByRole("radiogroup", { name: "Hoạ tiết" }).querySelectorAll("canvas"),
+      ...screen.getByRole("radiogroup", { name: "Họa tiết" }).querySelectorAll("canvas"),
     ];
     expect(previews).toHaveLength(6);
     for (const canvas of previews) {
@@ -868,18 +868,18 @@ describe("the background", () => {
     await user.click(radio("Chấm bi"));
     expect(backgroundOf(seen, "FRONT")).toMatchObject({ patternId: "dots" });
 
-    const motif = screen.getByRole("group", { name: "Màu hoạ tiết" });
+    const motif = screen.getByRole("group", { name: "Màu họa tiết" });
     await user.click(within(motif).getByRole("button", { name: "Đỏ #DC2626" }));
-    const ground = screen.getByRole("group", { name: "Màu nền hoạ tiết" });
+    const ground = screen.getByRole("group", { name: "Màu nền họa tiết" });
     await user.click(within(ground).getByRole("button", { name: "Vàng #FACC15" }));
     expect(backgroundOf(seen, "FRONT")).toMatchObject({ colors: ["#FACC15", "#DC2626"] });
 
-    const scale = slider("Cỡ hoạ tiết");
+    const scale = slider("Cỡ họa tiết");
     expect(scale).toHaveAttribute("aria-valuetext", "10 mm");
     act(() => scale.focus());
     await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(backgroundOf(seen, "FRONT")).toMatchObject({ scale: 12 });
-    act(() => slider("Góc xoay hoạ tiết").focus());
+    act(() => slider("Góc xoay họa tiết").focus());
     await user.keyboard("{End}");
     expect(backgroundOf(seen, "FRONT")).toMatchObject({ rotationDeg: 180 });
     await user.keyboard("{Home}");
@@ -893,7 +893,7 @@ describe("the background", () => {
     const user = userEvent.setup();
     const seen = await openBag();
     await pickTool(user, "Nền (G)");
-    await user.click(radio("Hoạ tiết"));
+    await user.click(radio("Họa tiết"));
     await user.click(radio("Chấm bi"));
     const front = backgroundOf(seen, "FRONT");
 
@@ -909,7 +909,7 @@ describe("the background", () => {
     ] as const) {
       expect(backgroundOf(seen, code)).toEqual(front);
       await user.click(screen.getByRole("radio", { name: tab }));
-      expect(radio("Hoạ tiết")).toBeChecked();
+      expect(radio("Họa tiết")).toBeChecked();
       expect(radio("Chấm bi")).toBeChecked();
     }
 

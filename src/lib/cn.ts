@@ -6,7 +6,9 @@ import { extendTailwindMerge } from "tailwind-merge";
  * and drops whichever of `text-note text-ink-secondary` comes first.
  */
 const twMerge = extendTailwindMerge({
-  extend: { theme: { text: ["page-title", "section", "lead", "read", "note"] } },
+  extend: {
+    theme: { text: ["page-title", "chapter", "section", "sub", "lead", "read", "support", "note"] },
+  },
 });
 
 export function cn(...inputs: ClassValue[]) {

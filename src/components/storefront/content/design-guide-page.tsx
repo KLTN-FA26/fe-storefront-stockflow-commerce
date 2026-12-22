@@ -15,7 +15,7 @@ export function DesignGuidePage() {
         <TemplateKey className="absolute top-12" />
         <div className="absolute bottom-10 w-[calc(23*var(--u))]">
           <h1 className={openingTitle}>{title}</h1>
-          <div className="mt-4 space-y-3 text-lg leading-7">
+          <div className="text-lead mt-4 space-y-3">
             {summary.map((sentence) => (
               <p key={sentence} className="text-pretty">
                 {sentence}

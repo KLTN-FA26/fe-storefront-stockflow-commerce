@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { CANCELLATION, CANCELLATION_OPENING } from "@/content/pages/cancellation";
 
+import { FeeFigure } from "./fee-figure";
 import { openingHeight, openingTitle } from "./opening";
 import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
@@ -26,11 +27,11 @@ export function CancellationPage() {
         <div className={cn(openingHeight, "grid grid-cols-[59%_23%_18%]")}>
           <div className="flex flex-col justify-between py-10 pr-10 pl-[max(var(--page-x),calc((100vw-var(--page-w))/2+var(--page-x)))]">
             <h1 className={openingTitle}>{title}</h1>
-            <p className="heading-serif text-print-coffee -ml-3 text-[length:calc(16.5*var(--u))] leading-[1.15] whitespace-nowrap [--u:calc((var(--page-w)-2*var(--page-x))/80)]">
+            <p className="heading-page text-print-coffee -ml-3 text-[length:calc(13.53*var(--u))] leading-[1.15] whitespace-nowrap [--u:calc((var(--page-w)-2*var(--page-x))/80)]">
               {CANCELLATION_OPENING.fee}
             </p>
             <div className="max-w-[38rem]">
-              <p className="text-2xl leading-8 font-semibold">{free.label}</p>
+              <p className="text-section font-semibold">{free.label}</p>
               <p className="text-lead mt-1">
                 {free.value}. {CANCELLATION_OPENING.refund}
               </p>
@@ -46,7 +47,7 @@ export function CancellationPage() {
         </div>
       </header>
       <ReadingStretch>
-        <ReadingBody content={CANCELLATION} />
+        <ReadingBody content={CANCELLATION} figures={{ fee: <FeeFigure /> }} />
       </ReadingStretch>
       <ClosingLinks links={CANCELLATION.related} updated={updated} />
     </div>
@@ -63,14 +64,14 @@ interface StageWords {
 function Words({ label, value, note, foot }: StageWords) {
   return (
     <>
-      <p className="text-[0.9375rem] leading-6 text-pretty">{foot}</p>
+      <p className="text-support text-pretty">{foot}</p>
       <div>
-        <p className="text-lg leading-7 font-semibold text-pretty">{label}</p>
-        <p className="heading-serif mt-2 text-[2.5rem] leading-[3rem]">
+        <p className="text-sub font-semibold text-pretty">{label}</p>
+        <p className="heading-page text-section mt-2">
           <Unbroken text={value} />
         </p>
         {note ? (
-          <p className="mt-4 text-[0.9375rem] leading-6 text-pretty">
+          <p className="text-support mt-4 text-pretty">
             <RichText text={note} />
           </p>
         ) : null}

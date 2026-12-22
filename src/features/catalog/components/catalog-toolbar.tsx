@@ -22,7 +22,7 @@ interface CatalogToolbarProps {
  */
 function WindowNote({ query, sort }: { query: string | undefined; sort: CatalogSort }) {
   const shown = query
-    ? `${CATALOG_RESULT_WINDOW} kết quả khớp nhất — thêm từ khoá để thu hẹp.`
+    ? `${CATALOG_RESULT_WINDOW} kết quả khớp nhất — thêm từ khóa để thu hẹp.`
     : sort === "title"
       ? `${CATALOG_RESULT_WINDOW} sản phẩm đầu tiên theo tên — tìm theo tên hoặc SKU để xem thêm.`
       : `${CATALOG_RESULT_WINDOW} sản phẩm mới nhất — tìm theo tên hoặc SKU để xem thêm.`;
@@ -57,7 +57,7 @@ export function CatalogToolbar({
           {query ? (
             <p className="text-ink-secondary flex min-w-0 items-center gap-1 text-sm">
               <span className="truncate">
-                Từ khoá: <span className="text-ink-primary font-medium">{query}</span>
+                Từ khóa: <span className="text-ink-primary font-medium">{query}</span>
               </span>
               <Button
                 type="button"
@@ -65,7 +65,7 @@ export function CatalogToolbar({
                 className="min-h-11 rounded-[var(--r-md)] px-2 text-sm"
                 onClick={onClearQuery}
               >
-                Xoá
+                Xóa
               </Button>
             </p>
           ) : null}

@@ -30,14 +30,14 @@ describe("chat overhaul D11: the four after-sales cards carry no customer action
           status: "REJECTED",
           requestedAt: "2026-11-20T02:00:00Z",
           decidedAt: "2026-11-20T05:00:00Z",
-          decisionNote: "Hàng đã in xong nên không huỷ được.",
+          decisionNote: "Hàng đã in xong nên không hủy được.",
         },
         { state: "CLOSED", customerActions: ["ACCEPT"] },
       ),
     );
-    const card = regionOf(/Yêu cầu huỷ đơn/);
+    const card = regionOf(/Yêu cầu hủy đơn/);
     expect(within(card).getByText("Không được chấp nhận")).toBeInTheDocument();
-    expect(within(card).getByText("Hàng đã in xong nên không huỷ được.")).toBeInTheDocument();
+    expect(within(card).getByText("Hàng đã in xong nên không hủy được.")).toBeInTheDocument();
     expect(within(card).queryAllByRole("button")).toHaveLength(0);
     expect(within(card).getByRole("link", { name: "Xem đơn hàng" })).toHaveAttribute(
       "href",

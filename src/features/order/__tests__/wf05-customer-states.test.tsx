@@ -155,7 +155,7 @@ describe("the 04/SS notices of an invoice (SF-03, Q-22 §4.4)", () => {
       [`/einvoices/me/${beInvoice().id}/error-notices`]: () => [notice("ACCEPTED")],
     });
     renderWithProviders(<OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />);
-    const notices = await screen.findByRole("list", { name: "Thông báo sai sót của hoá đơn" });
+    const notices = await screen.findByRole("list", { name: "Thông báo sai sót của hóa đơn" });
     expect(within(notices).getByText(/Công ty TNHH Quán cà phê Mộc/)).toBeInTheDocument();
     expect(within(notices).getByText(/12 Lý Tự Trọng/)).toBeInTheDocument();
     expect(within(notices).getByText("Cơ quan thuế đã tiếp nhận")).toBeInTheDocument();
@@ -168,7 +168,7 @@ describe("the 04/SS notices of an invoice (SF-03, Q-22 §4.4)", () => {
       [`/einvoices/me/${beInvoice().id}/error-notices`]: () => [notice("DRAFT")],
     });
     renderWithProviders(<OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />);
-    const notices = await screen.findByRole("list", { name: "Thông báo sai sót của hoá đơn" });
+    const notices = await screen.findByRole("list", { name: "Thông báo sai sót của hóa đơn" });
     expect(within(notices).getByText("Người bán đã ghi nhận")).toBeInTheDocument();
     expect(within(notices).queryByText(/cơ quan thuế/i)).toBeNull();
   });
@@ -181,14 +181,14 @@ describe("the 04/SS notices of an invoice (SF-03, Q-22 §4.4)", () => {
     const { unmount } = renderWithProviders(
       <OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />,
     );
-    await screen.findByRole("list", { name: "Hoá đơn của đơn" });
+    await screen.findByRole("list", { name: "Hóa đơn của đơn" });
     await vi.waitFor(() =>
       expect(api.get).toHaveBeenCalledWith(
         `/einvoices/me/${beInvoice().id}/error-notices`,
         expect.anything(),
       ),
     );
-    expect(screen.queryByRole("list", { name: "Thông báo sai sót của hoá đơn" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Thông báo sai sót của hóa đơn" })).toBeNull();
     unmount();
     vi.restoreAllMocks();
 
@@ -200,7 +200,7 @@ describe("the 04/SS notices of an invoice (SF-03, Q-22 §4.4)", () => {
     });
     renderWithProviders(<OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />);
     expect(
-      await screen.findByText(/Chưa tải được thông báo sai sót của hoá đơn này/),
+      await screen.findByText(/Chưa tải được thông báo sai sót của hóa đơn này/),
     ).toBeInTheDocument();
   });
 });

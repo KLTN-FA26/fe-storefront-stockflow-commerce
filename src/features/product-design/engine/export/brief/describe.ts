@@ -44,5 +44,5 @@ export function backgroundOf(content: SurfaceContent | undefined): string {
   const background = content?.background;
   if (!background || background.kind === "none") return "Không có nền (để màu vật liệu)";
   if (background.kind === "color") return `Màu trơn ${background.color} phủ toàn vùng in`;
-  return `Hoạ tiết ${background.patternId}, màu ${background.colors.join(" và ")}`;
+  return `Họa tiết ${background.patternId}, màu ${background.colors.join(" và ")}`;
 }

@@ -31,7 +31,7 @@ describe("LegalProfileCard (SF-UX-40)", () => {
     const card = await screen.findByRole("region", { name: "Thông tin pháp lý" });
     expect(get).toHaveBeenCalledWith("/customers/me/legal-profile", expect.anything());
     expect(screen.getByText("Mã số thuế").nextElementSibling).toHaveTextContent("0399990001");
-    expect(screen.getByText("Email nhận hoá đơn")).toBeInTheDocument();
+    expect(screen.getByText("Email nhận hóa đơn")).toBeInTheDocument();
     // A field the BE left empty is not shown as a blank row.
     expect(screen.queryByText("Số tài khoản")).not.toBeInTheDocument();
     expect(card.querySelector("input")).toBeNull();

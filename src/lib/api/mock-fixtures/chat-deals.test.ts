@@ -108,7 +108,7 @@ describe("§3 sending with a deal or a reply", () => {
     const card = all(chat).find((m) => m.card?.kind === "INVOICE");
     const reply = data<Message>(
       chat.send(THREAD, {
-        text: "Đã nhận hoá đơn",
+        text: "Đã nhận hóa đơn",
         clientMessageId: "r-1",
         replyToId: card?.id,
         deal: "DESIGN",

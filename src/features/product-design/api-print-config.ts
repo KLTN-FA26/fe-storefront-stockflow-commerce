@@ -47,7 +47,7 @@ export function templateOfSku(customization: CustomizationDto, sku?: string) {
 }
 
 /**
- * The variant's id, for "Chat với Sale" about it (16 BR-02: the chat's context is named by id, kind VARIANT). The
+ * The variant's id, for "Chat tư vấn" about it (16 BR-02: the chat's context is named by id, kind VARIANT). The
  * launcher knows the variant only by its slug.
  */
 export async function readVariantId(slug: string, signal?: AbortSignal): Promise<string> {

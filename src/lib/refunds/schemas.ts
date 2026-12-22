@@ -52,7 +52,7 @@ export const customerPayableDtoSchema = z.object({
   orderId: z.string(),
   sourceKind: z.string(),
   sourceLabel: tolerantEnum(PAYABLE_SOURCE_LABELS).nullish(),
-  // settlementId | reductionId | caseId | id khoản phí giao lại đã huỷ (FEE_CANCELLED — GT-44).
+  // settlementId | reductionId | caseId | id khoản phí giao lại đã hủy (FEE_CANCELLED — GT-44).
   sourceId: z.string().nullish(),
   amount: z.number().nonnegative(),
   choice: tolerantEnum(PAYABLE_CHOICES).nullish(),
@@ -101,7 +101,7 @@ export const orderRefundDtoSchema = z.object({
   remaining: z.number(),
   records: z.array(refundRecordDtoSchema).nullish(),
   settlements: z.array(refundSettlementDtoSchema).nullish(),
-  /** WF-05 BE-51: phí của đơn còn phải trả (phí huỷ phần còn lại); không trừ vào `remaining`. */
+  /** WF-05 BE-51: phí của đơn còn phải trả (phí hủy phần còn lại); không trừ vào `remaining`. */
   feeOwed: z.number().nullish(),
   /**
    * P8 (15 §5.2): "Đã chuyển thành khoản trừ". `refundable` nay là "Phải hoàn" (mọi số phải trả khách còn hiệu lực),

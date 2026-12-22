@@ -3,7 +3,7 @@ import Image from "next/image";
 import { cn } from "@/lib/cn";
 import { DELIVERY, DELIVERY_OPENING } from "@/content/pages/delivery";
 
-import { KeyFactRow } from "./key-facts";
+import { DeliveryRecord } from "./delivery-record";
 import { Opening, openingTitle } from "./opening";
 import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
@@ -33,7 +33,7 @@ const ROLLING = {
  * trip.
  */
 export function DeliveryPage() {
-  const { title, summary, key, updated } = DELIVERY;
+  const { title, summary, updated } = DELIVERY;
   const { sign } = DELIVERY_OPENING;
   return (
     <div data-ground="ochre" className="bg-bg-surface text-ink-primary">
@@ -49,8 +49,8 @@ export function DeliveryPage() {
             </p>
           </div>
           <p>
-            <span className="block text-2xl leading-8 font-medium">{sign.label}</span>
-            <span className="heading-serif text-ground-wine block text-[length:var(--sign)] leading-[1.2] whitespace-nowrap">
+            <span className="text-section block font-medium">{sign.label}</span>
+            <span className="heading-page text-ground-wine block text-[length:var(--sign)] leading-[1.2] whitespace-nowrap">
               {sign.value}
             </span>
           </p>
@@ -94,8 +94,7 @@ export function DeliveryPage() {
         </div>
       </Opening>
       <ReadingStretch>
-        {key ? <KeyFactRow facts={key} /> : null}
-        <ReadingBody content={DELIVERY} />
+        <ReadingBody content={DELIVERY} figures={{ record: <DeliveryRecord /> }} />
       </ReadingStretch>
       <ClosingLinks links={DELIVERY.related} updated={updated} />
     </div>

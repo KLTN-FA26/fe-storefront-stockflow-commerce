@@ -70,7 +70,7 @@ export function PatternOptions({
   return (
     <div className="flex flex-col gap-4">
       <RadioGroup
-        aria-label="Hoạ tiết"
+        aria-label="Họa tiết"
         value={patternId}
         disabled={readOnly}
         onValueChange={(next) => {
@@ -92,19 +92,19 @@ export function PatternOptions({
         ))}
       </RadioGroup>
       <ColorField
-        label="Màu nền hoạ tiết"
+        label="Màu nền họa tiết"
         value={colors[0]}
         onChange={(ground) => onChange({ ...background, colors: [ground, colors[1]] })}
         warnOnKraft={kraft}
       />
       <ColorField
-        label="Màu hoạ tiết"
+        label="Màu họa tiết"
         value={colors[1]}
         onChange={(motif) => onChange({ ...background, colors: [colors[0], motif] })}
         warnOnKraft={kraft}
       />
       <SliderField
-        label="Cỡ hoạ tiết"
+        label="Cỡ họa tiết"
         unit="mm"
         value={scale}
         min={PATTERN_SCALE_MM.min}
@@ -113,7 +113,7 @@ export function PatternOptions({
         onChange={(next, session) => onChange({ ...background, scale: next }, session)}
       />
       <SliderField
-        label="Góc xoay hoạ tiết"
+        label="Góc xoay họa tiết"
         unit="°"
         value={rotationDeg}
         min={PATTERN_ROTATION_DEG.min}

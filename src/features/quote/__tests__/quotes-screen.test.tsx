@@ -105,7 +105,7 @@ describe("QuotesScreen", () => {
 
     const card = (await screen.findByText("QT-20261120-9001")).closest("article")!;
     expect(
-      within(card).getByText("Đơn SO-20261121-700057 đang ở trạng thái “Đã huỷ”."),
+      within(card).getByText("Đơn SO-20261121-700057 đang ở trạng thái “Đã hủy”."),
     ).toBeInTheDocument();
     expect(within(card).queryByText(/theo dõi hợp đồng/)).not.toBeInTheDocument();
   });

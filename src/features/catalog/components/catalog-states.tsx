@@ -82,7 +82,7 @@ export function CatalogLoadError({
 export function SearchPrompt() {
   return (
     <EmptyState
-      title="Nhập từ khoá để tìm sản phẩm"
+      title="Nhập từ khóa để tìm sản phẩm"
       description="Tìm theo tên hoặc mã SKU, gõ có dấu hay không dấu đều được."
       action={
         <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
@@ -98,7 +98,7 @@ export function NoProducts({ query, onClear }: { query: string | undefined; onCl
     return (
       <EmptyState
         title="Không tìm thấy sản phẩm phù hợp"
-        description={`Không có sản phẩm nào khớp với “${query}”. Thử từ khoá khác hoặc xem toàn bộ danh mục.`}
+        description={`Không có sản phẩm nào khớp với “${query}”. Thử từ khóa khác hoặc xem toàn bộ danh mục.`}
         action={
           <Button
             type="button"
@@ -106,7 +106,7 @@ export function NoProducts({ query, onClear }: { query: string | undefined; onCl
             className="min-h-11 rounded-[var(--r-md)] px-5"
             onClick={onClear}
           >
-            Xoá tìm kiếm
+            Xóa tìm kiếm
           </Button>
         }
       />

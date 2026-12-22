@@ -9,7 +9,7 @@ import {
 } from "./schemas";
 
 /**
- * GET /refunds/me/orders/{orderId} (payment-refunds:READ scope OWN): số phải hoàn của đơn do huỷ, đóng
+ * GET /refunds/me/orders/{orderId} (payment-refunds:READ scope OWN): số phải hoàn của đơn do hủy, đóng
  * phần còn lại hoặc trả hàng (kltn-docs 15 §4.5) và các lần Kế toán đã ghi nhận hoàn.
  */
 export async function getMyOrderRefund(

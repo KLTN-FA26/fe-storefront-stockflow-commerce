@@ -18,24 +18,24 @@ export function ProductTypeFacts({ code }: { code: string }) {
   if (isPending) {
     return (
       <p role="status" className="text-note opacity-90">
-        Đang tải cách in của loại này.
+        Đang tải công nghệ in của sản phẩm này.
       </p>
     );
   }
   if (!facts || facts.methods.length === 0) {
     return (
-      <p className="text-[0.9375rem] leading-6">
-        Chưa tải được cách in của loại này. Xem{" "}
+      <p className="text-support">
+        Chưa tải được công nghệ in của sản phẩm này. Xem{" "}
         <ContentLink href="/phuong-phap-in" plain>
-          Cách in
+          Công nghệ in
         </ContentLink>
         .
       </p>
     );
   }
   return (
-    <dl className="text-[0.9375rem] leading-6">
-      <dt className={term}>In được bằng</dt>
+    <dl className="text-support">
+      <dt className={term}>Công nghệ in</dt>
       <dd className="mt-1">
         <ul>
           {facts.methods.map((method) => (
@@ -52,7 +52,7 @@ export function ProductTypeFacts({ code }: { code: string }) {
       </dd>
       {facts.sizes.length > 0 ? (
         <>
-          <dt className={`${term} mt-3`}>Cỡ đã có khuôn</dt>
+          <dt className={`${term} mt-3`}>Kích cỡ đã có khuôn</dt>
           <dd className="font-semibold">{facts.sizes.join(", ")}</dd>
         </>
       ) : null}

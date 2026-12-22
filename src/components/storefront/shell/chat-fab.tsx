@@ -23,8 +23,8 @@ interface ChatFabProps {
 /**
  * Pages that carry their own way to chat, where a floating button would be a third entry and cover
  * content (UI/UX 27/11, sf-02, sf-04, sf-10, sf-12): the chat itself (it would cover the composer);
- * the account area, whose rail and phone tab strip hold "Chat với Sale" (the pager's "Sau", the
- * contract steps sat under the button); a design project, with its own "Chat với Sale" and a sticky
+ * the account area, whose rail and phone tab strip hold "Chat tư vấn" (the pager's "Sau", the
+ * contract steps sat under the button); a design project, with its own "Chat tư vấn" and a sticky
  * bar at the bottom.
  */
 export function hidesChatFab(pathname: string | null | undefined): boolean {

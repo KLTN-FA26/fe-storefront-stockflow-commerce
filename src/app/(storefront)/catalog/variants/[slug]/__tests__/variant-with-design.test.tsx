@@ -30,7 +30,7 @@ describe("the variant page of a customizable product", () => {
     renderWithProviders(<VariantWithDesign slug={CUP} />);
 
     expect(await screen.findByRole("button", { name: "Thiết kế" }, WAIT)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Chat với Sale" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Chat tư vấn" })).toHaveLength(1);
   });
 
   it("offers the Sale chat once for a variant without one, and says why it takes no design", async () => {
@@ -42,7 +42,7 @@ describe("the variant page of a customizable product", () => {
     expect(
       await screen.findByText("Quy cách này chưa nhận thiết kế", undefined, WAIT),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Chat với Sale" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Chat tư vấn" })).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "Thiết kế" })).not.toBeInTheDocument();
   });
 });

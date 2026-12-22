@@ -81,7 +81,7 @@ export function CreditCard({ requests }: { requests?: ReactNode } = {}) {
           overdue on-signing installment does not read as a contradiction (UI/UX 27/11, sf-03). */}
       <p className="text-ink-tertiary text-xs">
         Dư nợ trả sau giao hàng gồm các đợt thanh toán sau giao hàng của hợp đồng đã ký chưa trả đủ
-        (kể cả đợt chưa đến hạn) và phí huỷ đơn chưa thanh toán; con số này được so với hạn mức. Đợt
+        (kể cả đợt chưa đến hạn) và phí hủy đơn chưa thanh toán; con số này được so với hạn mức. Đợt
         thanh toán khi ký hợp đồng không nằm trong dư nợ
         {dueNow ? " mà nằm trong Cần thanh toán ngay" : ""}.
       </p>

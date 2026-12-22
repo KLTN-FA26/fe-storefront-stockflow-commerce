@@ -63,7 +63,7 @@ export const QUOTE_STATUS: Readonly<Record<QuoteStatusKey, StatusMeta>> = {
   CHANGES_REQUESTED: { label: "Đã yêu cầu sửa", tone: "info" },
   ACCEPTED: { label: "Đã chấp nhận", tone: "positive" },
   EXPIRED: { label: "Hết hiệu lực", tone: "muted" },
-  CANCELLED: { label: "Đã huỷ", tone: "danger" },
+  CANCELLED: { label: "Đã hủy", tone: "danger" },
   CONVERTED: { label: "Đã tạo đơn", tone: "positive" },
   UNKNOWN: { label: "Đang cập nhật", tone: "neutral" },
 };
@@ -111,7 +111,7 @@ export const CONTRACT_STATUS: Readonly<Record<ContractStatusKey, StatusMeta>> = 
   // after signing) and its money is settled. Not "Hoàn tất": the contract was not performed.
   // Label exactly as decided ("Thanh lý", decision Q-6) and as the back office shows it.
   LIQUIDATED: { label: "Thanh lý", tone: "muted" },
-  CANCELLED: { label: "Đã huỷ", tone: "danger" },
+  CANCELLED: { label: "Đã hủy", tone: "danger" },
   UNKNOWN: { label: "Đang cập nhật", tone: "neutral" },
 };
 
@@ -156,7 +156,7 @@ export const ORDER_STATUS: Readonly<Record<OrderDisplayGroupKey, StatusMeta>> = 
   DELIVERED: { label: "Đã giao hàng", tone: "positive" },
   RETURN_REQUESTED: { label: "Đang yêu cầu trả hàng", tone: "warning" },
   COMPLETED: { label: "Hoàn tất", tone: "positive" },
-  CANCELLED: { label: "Đã huỷ", tone: "danger" },
+  CANCELLED: { label: "Đã hủy", tone: "danger" },
   RETURNED: { label: "Đã trả hàng", tone: "special" },
   // WF-05 F-2 (BE-35): the customer kept part of the goods; the rest came back (their return, the
   // carrier's) or was lost - not "Đã trả hàng", which would say they kept nothing, nor "hoàn về",
@@ -207,7 +207,7 @@ export const INSTALLMENT_STATUS: Readonly<Record<InstallmentStatusKey, StatusMet
   DUE: { label: "Đến hạn", tone: "warning" },
   PARTIALLY_PAID: { label: "Đã trả một phần", tone: "warning" },
   PAID: { label: "Đã thanh toán", tone: "positive" },
-  CANCELLED: { label: "Đã huỷ", tone: "muted" },
+  CANCELLED: { label: "Đã hủy", tone: "muted" },
   UNKNOWN: { label: "Đang cập nhật", tone: "neutral" },
 };
 
@@ -240,8 +240,8 @@ export const INSTALLMENT_MILESTONE: Readonly<Record<InstallmentMilestoneKey, str
   ON_SIGNING: "Khi ký hợp đồng",
   BEFORE_DELIVERY: "Trước khi giao hàng",
   AFTER_DELIVERY: "Sau khi giao hàng",
-  // Khoản phí lập khi huỷ đơn hoặc khi đóng phần còn lại; nhãn của từng khoản theo tên BE (`installmentMilestoneLabel`)
-  CANCELLATION_FEE: "Phí huỷ đơn / đóng phần còn lại",
+  // Khoản phí lập khi hủy đơn hoặc khi đóng phần còn lại; nhãn của từng khoản theo tên BE (`installmentMilestoneLabel`)
+  CANCELLATION_FEE: "Phí hủy đơn / đóng phần còn lại",
   // D58: phí giao lại hàng hoàn (gồm VAT, đến hạn ngay khi chuyến giao lại có kết quả)
   FAILED_TRIP_FEE: "Phí giao lại hàng",
   // The surcharge Sales agreed for moving the delivery address after signing (QUYET-DINH C3). Its

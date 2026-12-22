@@ -36,9 +36,8 @@
   /* No hairline of kraft where a fraction of a pixel is left over. */
   margin-right: -1px;
   padding-left: 1.25rem;
-  font-size: clamp(1.75rem, calc(var(--stage) * 0.052), 3.25rem);
-  font-stretch: 78%;
-  font-weight: 550;
+  font-size: clamp(1.25rem, calc(var(--stage) * 0.037), 2.25rem);
+  font-weight: 600;
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
@@ -74,7 +73,7 @@
   translate: 0 calc(var(--at) * -100%);
   max-width: 34rem;
   padding-block: 1rem;
-  font-size: clamp(1.5rem, calc(var(--stage) * 0.044), 2.5rem);
+  font-size: clamp(1.25rem, calc(var(--stage) * 0.035), 2rem);
   line-height: 1.5;
   text-wrap: pretty;
   border-radius: var(--r-sm);

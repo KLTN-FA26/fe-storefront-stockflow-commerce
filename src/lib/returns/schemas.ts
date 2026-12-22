@@ -78,7 +78,7 @@ export const returnRefusalReasonSchema = tolerantEnum(RETURN_REFUSAL_REASONS);
 /**
  * Lựa chọn của khách cho hàng giữ hộ sau một yêu cầu không hoàn tiền, do Sales ghi (BE
  * `CustomerReturnResponse.custodyChoice`, WF-05 Q-4, audit r2 returns H1): gửi trả (khách chịu phí) hoặc
- * công ty huỷ hộ (có biên bản). Mã lạ → UNKNOWN.
+ * công ty hủy hộ (có biên bản). Mã lạ → UNKNOWN.
  */
 export const RETURN_CUSTODY_CHOICES = ["SEND_BACK", "DESTROY_ON_BEHALF"] as const;
 export const returnCustodyChoiceSchema = tolerantEnum(RETURN_CUSTODY_CHOICES);
@@ -167,7 +167,7 @@ export const customerReturnDtoSchema = z.object({
   /** Nhãn tiếng Việt của `refusalReason` do BE gửi (bundle `_vi`); dùng khi FE chưa biết mã. */
   refusalReasonLabel: z.string().nullish(),
   /**
-   * Ghi chú công khai tuỳ chọn Sales viết cho khách kèm lý do (BE `CustomerReturnResponse.refusalNote`,
+   * Ghi chú công khai tùy chọn Sales viết cho khách kèm lý do (BE `CustomerReturnResponse.refusalNote`,
    * Q-4); ghi chú nội bộ không bao giờ tới đây.
    */
   refusalNote: z.string().nullish(),
@@ -179,7 +179,7 @@ export const customerReturnDtoSchema = z.object({
   history: z.array(z.object({ status: z.string(), occurredAt: z.string() })).nullish(),
   /**
    * WF-05 BE-23 (BE fc931ff9): kho đang kiểm đếm một kiện của yêu cầu trên phiếu nhập NHÁP — khách
-   * chưa rút được (BE trả 409 RETURN_RECEIPT_DRAFT_OPEN) tới khi kho xác nhận hoặc huỷ phiếu đó.
+   * chưa rút được (BE trả 409 RETURN_RECEIPT_DRAFT_OPEN) tới khi kho xác nhận hoặc hủy phiếu đó.
    * Vắng = BE cũ: nút rút vẫn hiện, 409 được giải thích sau.
    */
   receiptDraftOpen: z.boolean().nullish(),

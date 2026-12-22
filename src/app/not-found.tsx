@@ -23,7 +23,7 @@ export default function NotFound() {
         className="mx-auto min-h-[50dvh] max-w-lg"
         icon={<SearchX />}
         title="Không tìm thấy trang"
-        description="Đường dẫn này không còn hoặc không đúng. Bạn có thể về trang chủ hoặc xem đơn hàng của mình."
+        description="Đường dẫn này không còn hoặc không đúng. Quý khách có thể về trang chủ hoặc xem đơn hàng của mình."
         action={
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">

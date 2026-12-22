@@ -6,7 +6,6 @@ import { cn } from "@/lib/cn";
 import { TERMS_LEDGER } from "./data/landing-facts";
 import { column, focusRing, LandingSection, SectionTitle } from "./section";
 import css from "./terms-ledger.module.css";
-import { serif } from "./type";
 
 /**
  * The contract's default figures beside the contract itself: the one a buyer asks about first as large as it goes, the
@@ -26,11 +25,11 @@ export function TermsLedger() {
           />
         </div>
         <div className={css.words}>
-          <SectionTitle id="terms-title">Con số ghi trong hợp đồng</SectionTitle>
+          <SectionTitle id="terms-title">Điều khoản mặc định trong hợp đồng</SectionTitle>
           <dl className={css.figures}>
             {TERMS_LEDGER.map((row) => (
               <div key={row.text}>
-                <dt className={serif.className}>
+                <dt>
                   {row.figure}
                   {row.unit ? <span>{row.unit}</span> : null}
                 </dt>
@@ -44,7 +43,7 @@ export function TermsLedger() {
             ))}
           </dl>
           <p className={css.default}>
-            Đây là mức mặc định. Hợp đồng của bạn ghi mức áp dụng cho đơn của bạn.
+            Đây là các mức mặc định. Mức áp dụng cho từng đơn hàng được ghi trong hợp đồng.
           </p>
         </div>
       </div>

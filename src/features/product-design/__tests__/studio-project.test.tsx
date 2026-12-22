@@ -248,9 +248,9 @@ describe("removing a library image from the studio", () => {
     await openImagePanel(user);
     await libraryTile();
 
-    await user.click(screen.getByRole("button", { name: "Xoá ảnh logo.png khỏi thư viện dự án" }));
-    const confirm = await screen.findByRole("dialog", { name: "Xoá ảnh này?" });
-    await user.click(within(confirm).getByRole("button", { name: "Xoá" }));
+    await user.click(screen.getByRole("button", { name: "Xóa ảnh logo.png khỏi thư viện dự án" }));
+    const confirm = await screen.findByRole("dialog", { name: "Xóa ảnh này?" });
+    await user.click(within(confirm).getByRole("button", { name: "Xóa" }));
 
     await vi.waitFor(
       async () =>
@@ -269,7 +269,7 @@ describe("removing a library image from the studio", () => {
     await openImagePanel(user);
     await libraryTile();
     expect(
-      screen.queryByRole("button", { name: /^Xoá ảnh .* khỏi thư viện dự án$/ }),
+      screen.queryByRole("button", { name: /^Xóa ảnh .* khỏi thư viện dự án$/ }),
     ).not.toBeInTheDocument();
   });
 });

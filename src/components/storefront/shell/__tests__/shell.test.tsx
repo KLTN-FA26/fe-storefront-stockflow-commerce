@@ -9,13 +9,14 @@ import { publishCurrentSearch } from "@/features/catalog/current-search-store";
 import { HeaderSearch } from "../header-search";
 import {
   footerColumns,
+  guideMenu,
   mainLinks,
   paymentMethods,
   policyMenu,
   supportLinks,
   utilityLinks,
-  visitorLinks,
-  visitorTrailingLinks,
+  publicLinks,
+  publicTrailingLinks,
 } from "../nav-config";
 import { SiteFooter } from "../site-footer";
 import { SiteHeader } from "../site-header";
@@ -80,7 +81,15 @@ describe("SiteHeader", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Sản phẩm", "Dự án thiết kế", "Báo giá & đơn hàng"]);
+    ).toEqual([
+      "Sản phẩm",
+      "Công nghệ in",
+      "Quy trình",
+      "Liên hệ",
+      "Danh mục đặt in",
+      "Dự án thiết kế",
+      "Báo giá & đơn hàng",
+    ]);
     expect(screen.queryByRole("navigation", { name: "Tiện ích" })).not.toBeInTheDocument();
   });
   it("renders a link for every main and utility entry", () => {
@@ -101,10 +110,10 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
   });
 
-  it("calls the chat 'Chat với Sale' (SF-UX-4)", () => {
+  it("calls the chat 'Chat tư vấn' (SF-UX-4)", () => {
     render(<SiteHeader />);
     for (const link of screen.getAllByRole("link", { name: /chat/i })) {
-      expect(link).toHaveAccessibleName(expect.stringMatching(/^Chat với Sale/));
+      expect(link).toHaveAccessibleName(expect.stringMatching(/^Chat tư vấn/));
     }
   });
 
@@ -113,7 +122,10 @@ describe("SiteHeader", () => {
     for (const retail of ["Áo & hoodie", "Quà tặng in ấn", "Ấn phẩm doanh nghiệp"]) {
       expect(screen.queryByRole("link", { name: retail })).not.toBeInTheDocument();
     }
-    expect(screen.getByRole("link", { name: "Sản phẩm" })).toHaveAttribute("href", "/catalog");
+    expect(screen.getByRole("link", { name: "Danh mục đặt in" })).toHaveAttribute(
+      "href",
+      "/catalog",
+    );
   });
 
   it("offers a visitor the request for a business account (KE-HOACH sales owner §10.7)", async () => {
@@ -147,13 +159,13 @@ describe("SiteHeader for a visitor", () => {
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
       ["Sản phẩm", "/san-pham"],
-      ["Cách in", "/phuong-phap-in"],
+      ["Công nghệ in", "/phuong-phap-in"],
       ["Quy trình", "/quy-trinh-dat-hang"],
       ["Liên hệ", "/lien-he"],
     ]);
     expect(within(nav).getByRole("button", { name: "Chính sách" })).toBeInTheDocument();
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Chat với Sale/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Chat tư vấn/ })).not.toBeInTheDocument();
   });
 
   describe("the current page", () => {
@@ -162,10 +174,11 @@ describe("SiteHeader for a visitor", () => {
     });
 
     it.each<[string, string | null]>([
-      ...[...visitorLinks, ...visitorTrailingLinks].map(({ href, label }): [string, string] => [
+      ...[...publicLinks, ...publicTrailingLinks].map(({ href, label }): [string, string] => [
         href,
         label,
       ]),
+      ...guideMenu.links.map(({ href }): [string, string] => [href, guideMenu.label]),
       ...policyMenu.links.map(({ href }): [string, string] => [href, policyMenu.label]),
       ["/", null],
       ["/gioi-thieu", null],
@@ -184,11 +197,16 @@ describe("SiteHeader for a visitor", () => {
     });
   });
 
-  it("keeps a customer's links and adds the guides menu", () => {
+  it("keeps every public page in reach once signed in, beside the customer's own work", () => {
     render(<SiteHeader />);
     const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
-    expect(within(nav).getByRole("button", { name: "Hướng dẫn" })).toBeInTheDocument();
-    expect(within(nav).queryByRole("button", { name: "Chính sách" })).not.toBeInTheDocument();
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([...publicLinks, ...publicTrailingLinks, ...mainLinks].map(({ href }) => href));
+    for (const { label } of [guideMenu, policyMenu])
+      expect(within(nav).getByRole("button", { name: label })).toBeInTheDocument();
   });
 });
 
@@ -213,7 +231,7 @@ describe("SiteFooter", () => {
     }
     expect(screen.getByRole("link", { name: "Mở tài khoản doanh nghiệp" })).toBeInTheDocument();
     // A visitor's account column offers only what opens without a session.
-    expect(screen.queryByRole("link", { name: "Chat với Sale" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Chat tư vấn" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
   });
 
@@ -247,7 +265,7 @@ describe("SiteFooter", () => {
     ]) {
       expect(container).not.toHaveTextContent(retail);
     }
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute("href", "/chat");
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute("href", "/chat");
   });
 
   it("links to the request for a business account (KE-HOACH sales owner §10.7)", () => {
@@ -278,7 +296,7 @@ describe("StorefrontShell", () => {
     );
     expect(screen.queryByLabelText("Mở giỏ hàng")).toBeNull();
     // The header, the footer and the floating button: one name for the chat everywhere (SF-UX-4).
-    expect(screen.getAllByRole("link", { name: "Chat với Sale" })).toHaveLength(3);
+    expect(screen.getAllByRole("link", { name: "Chat tư vấn" })).toHaveLength(3);
     expect(screen.getByText("Nội dung")).toBeInTheDocument();
   });
 
@@ -290,7 +308,7 @@ describe("StorefrontShell", () => {
       </StorefrontShell>,
     );
     // Only the header's and the footer's: no floating button over the composer.
-    expect(screen.getAllByRole("link", { name: "Chat với Sale" })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Chat tư vấn" })).toHaveLength(2);
   });
 
   it.each(["/account", "/account/quotes", "/account/orders/o1", "/design/projects/p1"])(
@@ -302,7 +320,7 @@ describe("StorefrontShell", () => {
           <p>Nội dung</p>
         </StorefrontShell>,
       );
-      expect(screen.getAllByRole("link", { name: "Chat với Sale" })).toHaveLength(2);
+      expect(screen.getAllByRole("link", { name: "Chat tư vấn" })).toHaveLength(2);
       expect(container.querySelector("[data-chat-fab-space]")).toBeNull();
     },
   );

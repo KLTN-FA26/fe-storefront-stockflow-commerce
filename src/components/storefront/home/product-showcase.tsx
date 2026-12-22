@@ -370,7 +370,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
           redraw={() => draw(chosen)}
         />
         <h2 id="shelf-title" className={css.kinds}>
-          In trên {count} loại ly và túi
+          Nhận in {count} loại ly và túi
         </h2>
         <p key={product.code} data-part="name" className={css.name} aria-live="polite">
           {product.name}
@@ -392,14 +392,14 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
             <div className={css.turns}>
               <button
                 type="button"
-                aria-label="Loại trước"
+                aria-label="Sản phẩm trước"
                 onClick={() => choose((chosen + count - 1) % count)}
               >
                 <ArrowLeft aria-hidden />
               </button>
               <button
                 type="button"
-                aria-label="Loại sau"
+                aria-label="Sản phẩm sau"
                 onClick={() => choose((chosen + 1) % count)}
               >
                 <ArrowRight aria-hidden />
@@ -407,14 +407,15 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
             </div>
           </div>
           <p className={css.methods}>
-            Cách in: {row.methods.map((method) => method.name.toLocaleLowerCase("vi")).join(", ")}
+            Công nghệ in:{" "}
+            {row.methods.map((method) => method.name.toLocaleLowerCase("vi")).join(", ")}
             {sizes.map((size) => (
               <span key={size}>{size}</span>
             ))}
           </p>
         </div>
         <Link href={LANDING_LINKS.products} data-part="link" className={css.link}>
-          Xem sản phẩm nhận in
+          Xem chi tiết sản phẩm
         </Link>
       </div>
     </section>

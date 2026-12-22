@@ -111,7 +111,7 @@ export function PaymentsScreen() {
       <div className="space-y-4">
         {!permissions.isPending && !allowed ? (
           <Alert tone="info" title="Tài khoản chưa xem được lịch thanh toán.">
-            Chat với Sale
+            Chat tư vấn
           </Alert>
         ) : (
           <>

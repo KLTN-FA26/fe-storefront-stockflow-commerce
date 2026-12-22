@@ -15,7 +15,7 @@ import {
 const BASE = "/einvoices/me";
 
 /**
- * GET /einvoices/me (einvoices:READ scope OWN): hoá đơn đã phát hành của khách, ngày lập mới nhất
+ * GET /einvoices/me (einvoices:READ scope OWN): hóa đơn đã phát hành của khách, ngày lập mới nhất
  * trước. `orderId` thu về một đơn của khách (BE `CustomerEInvoiceController.list`); đơn của khách
  * khác hay đơn không có thì BE trả trang rỗng.
  */
@@ -28,7 +28,7 @@ export async function listMyEInvoices(
 }
 
 /**
- * GET /einvoices/me/{id} (WF-05 F-19): một hoá đơn đã phát hành của khách. Của khách khác, bản nháp
+ * GET /einvoices/me/{id} (WF-05 F-19): một hóa đơn đã phát hành của khách. Của khách khác, bản nháp
  * hay không có đều 404 `EINVOICE_NOT_FOUND`.
  */
 export async function getMyEInvoice(id: string, signal?: AbortSignal): Promise<CustomerEInvoice> {
@@ -40,7 +40,7 @@ export async function getMyEInvoice(id: string, signal?: AbortSignal): Promise<C
 }
 
 /**
- * GET /einvoices/me/{id}/error-notices: các thông báo hoá đơn ghi sai tên / địa chỉ của khách
+ * GET /einvoices/me/{id}/error-notices: các thông báo hóa đơn ghi sai tên / địa chỉ của khách
  * (04/SS-HĐĐT), cũ nhất trước; rỗng khi không có.
  */
 export async function listMyEInvoiceErrorNotices(

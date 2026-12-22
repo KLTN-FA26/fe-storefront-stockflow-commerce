@@ -59,7 +59,7 @@ const QUOTE_STATUS_HINT: Record<QuoteStatus, string> = {
   CHANGES_REQUESTED: "Bạn đã yêu cầu sửa. Sale sẽ gửi bản sửa mới.",
   ACCEPTED: "Bạn đã chấp nhận báo giá. Sale sẽ lập đơn và gửi hợp đồng để ký.",
   EXPIRED: "Báo giá đã hết hiệu lực. Hãy chat với Sale để nhận báo giá mới.",
-  CANCELLED: "Sale đã huỷ báo giá này.",
+  CANCELLED: "Sale đã hủy báo giá này.",
   CONVERTED: "Đơn hàng đã được tạo từ báo giá này.",
   UNKNOWN: "Hãy chat với Sale nếu bạn cần biết tình trạng báo giá này.",
 };

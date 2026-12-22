@@ -16,8 +16,8 @@ import type { Glide, ScrollStops, Stop } from "@/components/storefront/scroll-st
  * The most the page goes, in pixels a second: through the film so that a scene takes about a second however hard the
  * wheel is thrown, and below it, with the way in which it comes up to that.
  */
-const FILM = 570;
-const PAGE = 1900;
+const FILM = 480;
+const PAGE = 1250;
 const UP_TO = 700;
 
 /** The film on the page, in pixels from its top; null where it does not run and its screens are stacked. */

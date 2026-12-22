@@ -24,7 +24,7 @@ export function DesignEntry({
   /** The variant's id, when the page has it: the Sales chat is then about this variant without reading it again. */
   variantId?: string | undefined;
   /**
-   * Offer "Chat với Sale" beside the reason. false where the page already offers it, so the
+   * Offer "Chat tư vấn" beside the reason. false where the page already offers it, so the
    * customer does not get it twice: the variant page's purchase panel quotes every customizable
    * product through the Sales chat.
    */

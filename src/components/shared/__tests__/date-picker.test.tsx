@@ -71,7 +71,7 @@ describe("DatePicker (dd/MM/yyyy, SF-UX-3)", () => {
     const onChange = vi.fn();
     render(<Harness initial={`${nextYear}-03-15`} clearable onChange={onChange} />);
     await user.click(screen.getByLabelText("Ngày giao"));
-    await user.click(screen.getByRole("button", { name: "Xoá ngày" }));
+    await user.click(screen.getByRole("button", { name: "Xóa ngày" }));
     expect(onChange).toHaveBeenLastCalledWith("");
     expect(screen.getByLabelText("Ngày giao")).toHaveTextContent("Chọn ngày");
   });

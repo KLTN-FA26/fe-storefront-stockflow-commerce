@@ -54,7 +54,7 @@ export const PAPERS: readonly Paper[] = [
     id: "quote",
     src: "/landing/docs/quote.webp",
     soft: "/landing/docs/quote-soft.webp",
-    alt: "Bảng báo giá: giá theo thùng cho từng mẫu và tổng cộng thanh toán",
+    alt: "Bảng báo giá: số lượng theo thùng, đơn giá từng mặt hàng và tổng cộng thanh toán",
     // What it is made up of stands over the total.
     sharp: [TOTAL[1] - 66, TOTAL[1] + TOTAL[3] + 6],
     marked: [TOTAL],
@@ -64,7 +64,7 @@ export const PAPERS: readonly Paper[] = [
     id: "signed",
     src: "/landing/docs/contract-signed.webp",
     soft: "/landing/docs/contract-signed-soft.webp",
-    alt: "Trang ký của hợp đồng: hai bên đã ký điện tử, bên mua ký bằng mã OTP",
+    alt: "Trang ký của hợp đồng: hai bên đã ký điện tử, bên mua ký bằng mã xác thực (OTP)",
     sharp: [SIGNED[1] - 4, SIGNED[1] + SIGNED[3] + 6],
     marked: [],
     pending: STAMPS,

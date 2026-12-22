@@ -5,7 +5,7 @@ import { useId } from "react";
 import type { DrawingElement } from "../../engine";
 import type { PropertySectionProps } from "./property-sections";
 
-const HINT = "Chọn công cụ Vẽ hoặc Tẩy (phím B, E) để thêm hoặc xoá nét trong lớp này.";
+const HINT = "Chọn công cụ Vẽ hoặc Tẩy (phím B, E) để thêm hoặc xóa nét trong lớp này.";
 
 /**
  * The drawing's note in the context bar: how many strokes it holds. Its name, place and opacity are

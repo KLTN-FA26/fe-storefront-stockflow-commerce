@@ -29,11 +29,11 @@ export function useCancelMyOrder() {
     onSuccess: (outcome, { orderId }) => {
       if (outcome.result === "REQUESTED") {
         remember(orderId, { requestId: outcome.requestId ?? null });
-        toast.success("Đã gửi yêu cầu huỷ", "Sale sẽ xem xét và liên hệ với bạn.");
+        toast.success("Đã gửi yêu cầu hủy", "Sale sẽ xem xét và liên hệ với bạn.");
       } else if (outcome.result === "CANCELLED") {
-        toast.success("Đã huỷ đơn hàng");
+        toast.success("Đã hủy đơn hàng");
       } else {
-        toast.info("Đã ghi nhận yêu cầu huỷ");
+        toast.info("Đã ghi nhận yêu cầu hủy");
       }
     },
     onError: (error, { orderId }) => {

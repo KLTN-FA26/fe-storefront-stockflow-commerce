@@ -29,7 +29,7 @@ describe("CatalogToolbar count", () => {
   it("says 500+ at the window, since the BE ranks only the 500 best matches (SCRUM-170)", () => {
     toolbar(500, "hộp", "title");
     expect(count()).toBe("500+ sản phẩm phù hợp");
-    expect(screen.getByText(/500 kết quả khớp nhất — thêm từ khoá/)).toBeInTheDocument();
+    expect(screen.getByText(/500 kết quả khớp nhất — thêm từ khóa/)).toBeInTheDocument();
   });
 
   it("names the 500 the plain catalogue shows by its sort: newest by default", () => {

@@ -107,4 +107,4 @@ export type Signature = z.infer<typeof signatureDtoSchema>;
 export type Inspection = z.infer<typeof inspectionDtoSchema>;
 export type SigningInput = z.infer<typeof signingInputSchema>;
 export const ELECTRONIC_CONSENT =
-  "Hai Bên đồng ý giao kết và ký Hợp đồng này bằng phương tiện điện tử trên cổng khách hàng; chữ ký điện tử của mỗi Bên có giá trị như chữ ký trên văn bản giấy theo thoả thuận này";
+  "Hai Bên đồng ý giao kết và ký Hợp đồng này bằng phương tiện điện tử trên cổng khách hàng; chữ ký điện tử của mỗi Bên có giá trị như chữ ký trên văn bản giấy theo thỏa thuận này";

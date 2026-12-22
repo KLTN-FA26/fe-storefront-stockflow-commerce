@@ -4,15 +4,15 @@
  */
 
 export const SITE_PAGES = {
-  about: { href: "/gioi-thieu", label: "Về chúng tôi" },
-  products: { href: "/san-pham", label: "Sản phẩm nhận in" },
+  about: { href: "/gioi-thieu", label: "Giới thiệu" },
+  products: { href: "/san-pham", label: "Sản phẩm" },
   materials: { href: "/chat-lieu", label: "Chất liệu" },
-  printMethods: { href: "/phuong-phap-in", label: "Cách in" },
-  designGuide: { href: "/huong-dan-thiet-ke", label: "Gửi thiết kế" },
-  printSamples: { href: "/mau-in-thu", label: "Mẫu in thử" },
-  orderProcess: { href: "/quy-trinh-dat-hang", label: "Quy trình đặt in" },
+  printMethods: { href: "/phuong-phap-in", label: "Công nghệ in" },
+  designGuide: { href: "/huong-dan-thiet-ke", label: "Hướng dẫn thiết kế" },
+  printSamples: { href: "/mau-in-thu", label: "Duyệt mẫu in" },
+  orderProcess: { href: "/quy-trinh-dat-hang", label: "Quy trình đặt hàng" },
   payment: { href: "/thanh-toan", label: "Thanh toán" },
-  cancellation: { href: "/huy-don", label: "Huỷ đơn" },
+  cancellation: { href: "/huy-don", label: "Hủy đơn hàng" },
   delivery: { href: "/giao-hang", label: "Giao hàng" },
   returns: { href: "/tra-hang-khieu-nai", label: "Trả hàng và khiếu nại" },
   terms: { href: "/dieu-khoan", label: "Điều khoản giao dịch" },
@@ -36,16 +36,11 @@ export const POLICY_PAGES: readonly SitePage[] = [
   SITE_PAGES.privacy,
 ];
 
-/** What a signed-in customer finds under "Hướng dẫn" in the header (SO-DO-TRANG.md §4.1). */
+/** What stands under "Hướng dẫn" in the header, for a visitor and a customer alike. */
 export const GUIDE_PAGES: readonly SitePage[] = [
-  SITE_PAGES.orderProcess,
-  SITE_PAGES.printMethods,
+  SITE_PAGES.materials,
   SITE_PAGES.designGuide,
   SITE_PAGES.printSamples,
-  SITE_PAGES.payment,
-  SITE_PAGES.cancellation,
-  SITE_PAGES.delivery,
-  SITE_PAGES.returns,
   SITE_PAGES.faq,
 ];
 

@@ -153,17 +153,17 @@ describe("the library of the project page: images", () => {
     const user = userEvent.setup();
     const { project } = await withLibrary();
     show(project);
-    await user.click(await screen.findByRole("button", { name: "Xoá ảnh logo.png" }, LISTED));
+    await user.click(await screen.findByRole("button", { name: "Xóa ảnh logo.png" }, LISTED));
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(/không bị ảnh hưởng/);
-    await user.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
     expect(screen.getByText("logo.png")).toBeInTheDocument();
     expect(await listProjectLibrary(project.id)).toHaveLength(2);
 
-    await user.click(screen.getByRole("button", { name: "Xoá ảnh logo.png" }));
+    await user.click(screen.getByRole("button", { name: "Xóa ảnh logo.png" }));
     await user.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Xoá" }),
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa" }),
     );
 
     expect(await screen.findByText("0/30", undefined, LISTED)).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe("the library of the project page: images", () => {
 
     expect(await screen.findByText("logo.png", undefined, LISTED)).toBeInTheDocument();
     expect(screen.getByLabelText("Kéo thả hoặc chọn ảnh")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Xoá ảnh logo.png" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xóa ảnh logo.png" })).toBeDisabled();
     expect(screen.getAllByText("Dự án đã đóng").length).toBeGreaterThan(0);
   });
 });
@@ -215,9 +215,9 @@ describe("the library of the project page: text styles", () => {
     expect(within(list).getByLabelText("Màu #112233")).toBeInTheDocument();
     expect(screen.getByText("1/30")).toBeInTheDocument();
 
-    await user.click(within(list).getByRole("button", { name: "Xoá mẫu chữ Cà phê Sữa" }));
+    await user.click(within(list).getByRole("button", { name: "Xóa mẫu chữ Cà phê Sữa" }));
     await user.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Xoá" }),
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa" }),
     );
 
     expect(await screen.findByText(/Chưa có mẫu chữ nào/, undefined, LISTED)).toBeInTheDocument();

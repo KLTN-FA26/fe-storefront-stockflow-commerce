@@ -45,9 +45,9 @@ describe("AccountSidebar", () => {
     expect(within(strips[1]!).getByText("Giấy tờ & tiền")).toBeInTheDocument();
     expect(within(strips[1]!).getByText("Khác")).toBeInTheDocument();
     expect(within(strips[1]!).getByRole("link", { name: "Hợp đồng" })).toBeInTheDocument();
-    expect(within(strips[1]!).getByRole("link", { name: "Hoá đơn" })).toBeInTheDocument();
+    expect(within(strips[1]!).getByRole("link", { name: "Hóa đơn" })).toBeInTheDocument();
     // The phone strip comes first, the desktop rail after it.
-    expect(within(strips[0]!).getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+    expect(within(strips[0]!).getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
       "href",
       "/chat",
     );

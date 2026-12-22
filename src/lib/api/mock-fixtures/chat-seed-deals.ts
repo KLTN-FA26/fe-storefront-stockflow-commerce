@@ -455,7 +455,7 @@ function seedProjectThread(ctx: DealSeedContext, ago: (ms: number) => string) {
     ...shown,
     kind: "CARD",
     senderType: "SYSTEM",
-    body: "Hoá đơn 0000123",
+    body: "Hóa đơn 0000123",
     card: {
       kind: "INVOICE",
       state: "ACTED",

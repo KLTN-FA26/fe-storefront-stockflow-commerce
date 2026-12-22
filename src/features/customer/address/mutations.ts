@@ -35,7 +35,7 @@ export const useUpdateAddress = () =>
   useAddressMutation(updateAddress, { successMessage: "Đã cập nhật địa chỉ", toastError: false });
 
 export const useDeleteAddress = () =>
-  useAddressMutation(deleteAddress, { successMessage: "Đã xoá địa chỉ", toastError: true });
+  useAddressMutation(deleteAddress, { successMessage: "Đã xóa địa chỉ", toastError: true });
 
 export const useSetDefaultAddress = () =>
   useAddressMutation(setDefaultAddress, {

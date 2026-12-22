@@ -55,16 +55,13 @@ function Half({
         )}
       >
         <div className="big:w-[25rem] w-[19rem] min-w-0 self-center">
-          <h2
-            id={`${id}-title`}
-            className="heading-serif big:text-[4rem] big:leading-[4.625rem] text-[2.875rem] leading-[3.375rem]"
-          >
+          <h2 id={`${id}-title`} className="heading-page text-chapter">
             {product.name}
           </h2>
-          <p className="text-read big:text-lead mt-3 text-pretty">{product.text}</p>
+          <p className="text-read mt-3 text-pretty">{product.text}</p>
           <QuoteLink
             label={`${QUOTE_LABEL}: ${product.name.toLowerCase()}`}
-            className={cn("mt-6 h-11 px-6 text-[0.9375rem]", button)}
+            className={cn("text-support mt-6 h-11 px-6", button)}
           />
         </div>
         <ProductFigure

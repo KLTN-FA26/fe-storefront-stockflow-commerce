@@ -130,8 +130,8 @@ describe("installment selectors", () => {
 
     it("titles and refers to a fee by its name in Vietnamese", () => {
       const cancellation = fee({ milestone: "CANCELLATION_FEE", name: "Cancellation fee" });
-      expect(installmentTitle(cancellation)).toBe("Phí huỷ đơn");
-      expect(installmentShortName(cancellation)).toBe("Phí huỷ đơn");
+      expect(installmentTitle(cancellation)).toBe("Phí hủy đơn");
+      expect(installmentShortName(cancellation)).toBe("Phí hủy đơn");
       expect(installmentTitle(cancellation)).not.toMatch(/Đợt/);
     });
 

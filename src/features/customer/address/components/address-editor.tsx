@@ -75,7 +75,7 @@ export function AddressEditor({ addressId }: { addressId?: string }) {
       ) : addressId && !snapshot ? (
         <EmptyState
           title="Không tìm thấy địa chỉ"
-          description="Địa chỉ này không còn trong sổ địa chỉ của bạn, có thể đã bị xoá."
+          description="Địa chỉ này không còn trong sổ địa chỉ của bạn, có thể đã bị xóa."
           action={
             <Button asChild className="h-11 rounded-[var(--r-md)]">
               <Link href={STORE_ROUTES.account.addresses}>Về sổ địa chỉ</Link>

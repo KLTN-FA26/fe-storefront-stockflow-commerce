@@ -92,12 +92,12 @@ export const STORE_ROUTES = {
     aboutNow: (kind: ChatContextKind, id: string) =>
       `/chat/new?kind=${kind}&id=${encodeURIComponent(id)}&open=now`,
     /**
-     * "Chat với Sale" about nothing in particular: continues the newest open general conversation, or opens one
+     * "Chat tư vấn" about nothing in particular: continues the newest open general conversation, or opens one
      * (BE `reused`, chat overhaul D2).
      */
     new: "/chat/new",
     /** "Cuộc trò chuyện mới": always a new general conversation, with a subject (chat overhaul D2, `fresh: true`). */
-    /** A conversation "Chat với Sale" continued instead of opening one: the thread says so once (D2). */
+    /** A conversation "Chat tư vấn" continued instead of opening one: the thread says so once (D2). */
     continued: (id: string) => `/chat/${id}?continued=1`,
   },
   account: {

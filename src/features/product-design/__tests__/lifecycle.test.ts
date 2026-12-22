@@ -75,7 +75,7 @@ describe("DESIGN_STATUS_META (spec §3.1)", () => {
     ["SALES_REVIEW", "Chờ Sale xem", "info", false],
     ["PENDING_REVIEW", "Chờ duyệt kỹ thuật", "info", false],
     ["APPROVED", "Đã duyệt", "positive", false],
-    ["ARCHIVED", "Đã xoá", "muted", false],
+    ["ARCHIVED", "Đã xóa", "muted", false],
   ] as const)("%s reads %s, tone %s, editable %s", (status, label, tone, editable) => {
     expect(DESIGN_STATUS_META[status]).toMatchObject({ label, tone, editable });
   });
@@ -90,7 +90,7 @@ describe("DESIGN_STATUS_META (spec §3.1)", () => {
     expect(DESIGN_STATUS_META.APPROVED.hint).toBe(
       "Thiết kế đã duyệt và không sửa được nữa. Muốn thay đổi, hãy tạo bản sửa.",
     );
-    expect(DESIGN_STATUS_META.ARCHIVED.hint).toBe("Bản nháp đã xoá.");
+    expect(DESIGN_STATUS_META.ARCHIVED.hint).toBe("Bản nháp đã xóa.");
   });
 
   it("lets the customer edit exactly where `edit` is allowed", () => {

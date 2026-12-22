@@ -86,7 +86,7 @@ function afterSalesCards(ctx: OverhaulSeedContext, ago: (ms: number) => string) 
     {
       kind: "CANCELLATION_REQUEST",
       state: "CLOSED",
-      body: "Yêu cầu huỷ đơn",
+      body: "Yêu cầu hủy đơn",
       sentAt: ago(4 * DAY),
       payload: {
         requestId: "cc0c0000-0000-4000-8000-000000000001",
@@ -95,7 +95,7 @@ function afterSalesCards(ctx: OverhaulSeedContext, ago: (ms: number) => string) 
         reasonCode: "CUSTOMER_REQUEST",
         requestedAt: ago(4 * DAY),
         decidedAt: ago(4 * DAY - 3 * HOUR),
-        decisionNote: "Hàng đã in xong theo mẫu riêng của anh/chị nên bên em không huỷ được ạ.",
+        decisionNote: "Hàng đã in xong theo mẫu riêng của anh/chị nên bên em không hủy được ạ.",
         currency: "VND",
       },
     },

@@ -283,7 +283,7 @@ describe("OrderDetailScreen", () => {
     const lines = screen.getByRole("region", { name: /Sản phẩm/ });
     expect(within(lines).getByText(confirmed.lines[0]!.sku)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: `Huỷ đơn hàng ${confirmed.orderNumber}` }),
+      screen.getByRole("button", { name: `Hủy đơn hàng ${confirmed.orderNumber}` }),
     ).toBeInTheDocument();
   });
 
@@ -297,8 +297,8 @@ describe("OrderDetailScreen", () => {
           await screen.findByRole("navigation", { name: "Chứng từ liên quan" }),
         ).findByText(order.orderNumber),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Huỷ đơn hàng/ })).not.toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /Chat với Sale về đơn/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Hủy đơn hàng/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Chat tư vấn về đơn/ })).toBeInTheDocument();
     },
   );
 
@@ -308,14 +308,14 @@ describe("OrderDetailScreen", () => {
     renderWithProviders(<OrderDetailScreen orderId={b2b.orderId} />);
 
     expect(await screen.findByRole("heading", { name: "Đang xử lý" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Huỷ đơn hàng/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hủy đơn hàng/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Tiến trình đơn hàng" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Nếu bạn cần huỷ hoặc thay đổi đơn này/)).toBeInTheDocument();
+    expect(screen.getByText(/Nếu bạn cần hủy hoặc thay đổi đơn này/)).toBeInTheDocument();
   });
 
   it("explains why an order already with the warehouse or carrier cannot be cancelled", async () => {
     renderWithProviders(<OrderDetailScreen orderId={seeded("SHIPPED").orderId} />);
-    expect(await screen.findByText(/nên không thể huỷ/)).toBeInTheDocument();
+    expect(await screen.findByText(/nên không thể hủy/)).toBeInTheDocument();
   });
 
   // BE folds COMPLETED into the DELIVERED group; the hero still tells the customer it is done (A9).
@@ -327,7 +327,7 @@ describe("OrderDetailScreen", () => {
 
   it("drops the stepper once an order leaves the happy path", async () => {
     renderWithProviders(<OrderDetailScreen orderId={seeded("CANCELLED").orderId} />);
-    expect(await screen.findByRole("heading", { name: "Đã huỷ" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Đã hủy" })).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Tiến trình đơn hàng" })).not.toBeInTheDocument();
   });
 
@@ -336,39 +336,39 @@ describe("OrderDetailScreen", () => {
     renderWithProviders(<OrderDetailScreen orderId={confirmed.orderId} />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: `Huỷ đơn hàng ${confirmed.orderNumber}` }),
+      await screen.findByRole("button", { name: `Hủy đơn hàng ${confirmed.orderNumber}` }),
     );
     expect(
       screen.getByText(/không thể khôi phục\. Nếu bạn đã thanh toán, vui lòng chat với Sale/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/hoàn tiền theo chính sách/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
 
-    expect(await screen.findByText("Đơn đã bị huỷ và sẽ không được giao.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Huỷ đơn hàng/ })).not.toBeInTheDocument();
+    expect(await screen.findByText("Đơn đã bị hủy và sẽ không được giao.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hủy đơn hàng/ })).not.toBeInTheDocument();
   });
 
   it("shows the BE 409 message and refetches the order that moved on", async () => {
     const confirmed = seeded("CONFIRMED");
     renderWithProviders(<OrderDetailScreen orderId={confirmed.orderId} />);
     await userEvent.click(
-      await screen.findByRole("button", { name: `Huỷ đơn hàng ${confirmed.orderNumber}` }),
+      await screen.findByRole("button", { name: `Hủy đơn hàng ${confirmed.orderNumber}` }),
     );
 
     // Warehouse ships it between page load and the click.
     const shipped = { ...confirmed, status: "SHIPPED" as const };
     book = createMockOrderBook(CUSTOMER, [shipped]);
-    await userEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
 
     const dialog = screen.getByRole("dialog");
     expect(
-      await within(dialog).findByText(/Đơn hàng đã sang bước không thể huỷ/),
+      await within(dialog).findByText(/Đơn hàng đã sang bước không thể hủy/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/cannot be cancelled|SHIPPED/)).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Quay lại" }));
     expect(await screen.findAllByText("Đang giao hàng")).not.toHaveLength(0);
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: /Huỷ đơn hàng/ })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("button", { name: /Hủy đơn hàng/ })).not.toBeInTheDocument(),
     );
   });
 
@@ -434,20 +434,20 @@ describe("OrderDetailScreen", () => {
     renderWithProviders(<OrderDetailScreen orderId={confirmed.orderId.toUpperCase()} />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: `Huỷ đơn hàng ${confirmed.orderNumber}` }),
+      await screen.findByRole("button", { name: `Hủy đơn hàng ${confirmed.orderNumber}` }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
 
-    expect(await screen.findByRole("heading", { name: "Đã huỷ" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Huỷ đơn hàng/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Đã hủy" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hủy đơn hàng/ })).not.toBeInTheDocument();
   });
 
   it("does not offer cancelling when the account lacks sales-orders:UPDATE", async () => {
     permissions = MOCK_CUSTOMER_PERMISSIONS.filter((code) => code !== "sales-orders:UPDATE");
     renderWithProviders(<OrderDetailScreen orderId={seeded("CONFIRMED").orderId} />);
 
-    expect(await screen.findByText(/hiện không thể tự huỷ đơn/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Huỷ đơn hàng/ })).not.toBeInTheDocument();
+    expect(await screen.findByText(/hiện không thể tự hủy đơn/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hủy đơn hàng/ })).not.toBeInTheDocument();
   });
 
   it("keeps offering cancel when the permission list cannot be loaded", async () => {
@@ -460,7 +460,7 @@ describe("OrderDetailScreen", () => {
     renderWithProviders(<OrderDetailScreen orderId={confirmed.orderId} />);
 
     expect(
-      await screen.findByRole("button", { name: `Huỷ đơn hàng ${confirmed.orderNumber}` }),
+      await screen.findByRole("button", { name: `Hủy đơn hàng ${confirmed.orderNumber}` }),
     ).toBeInTheDocument();
   });
 
@@ -468,7 +468,7 @@ describe("OrderDetailScreen", () => {
     const confirmed = seeded("CONFIRMED");
     renderWithProviders(<OrderDetailScreen orderId={confirmed.orderId} />);
     await userEvent.click(
-      await screen.findByRole("button", { name: `Huỷ đơn hàng ${confirmed.orderNumber}` }),
+      await screen.findByRole("button", { name: `Hủy đơn hàng ${confirmed.orderNumber}` }),
     );
 
     // An admin took the permission away after the page loaded.
@@ -476,14 +476,14 @@ describe("OrderDetailScreen", () => {
     vi.mocked(api.post).mockRejectedValueOnce(
       new ApiError(403, "FORBIDDEN", "Missing permission: sales-orders:UPDATE"),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
 
     expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
       "không có quyền",
     );
     await userEvent.click(screen.getByRole("button", { name: "Quay lại" }));
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: /Huỷ đơn hàng/ })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("button", { name: /Hủy đơn hàng/ })).not.toBeInTheDocument(),
     );
   });
 
@@ -491,19 +491,19 @@ describe("OrderDetailScreen", () => {
     const confirmed = seeded("CONFIRMED");
     renderWithProviders(<OrderDetailScreen orderId={confirmed.orderId} />);
     await userEvent.click(
-      await screen.findByRole("button", { name: `Huỷ đơn hàng ${confirmed.orderNumber}` }),
+      await screen.findByRole("button", { name: `Hủy đơn hàng ${confirmed.orderNumber}` }),
     );
     vi.mocked(api.post).mockRejectedValueOnce(
       new ApiError(0, "NETWORK_ERROR", "Không kết nối được máy chủ. Vui lòng kiểm tra mạng."),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Xác nhận huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
 
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "Không kết nối được máy chủ. Vui lòng kiểm tra mạng.",
     );
-    await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận huỷ" }));
-    expect(await screen.findByRole("heading", { name: "Đã huỷ" })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận hủy" }));
+    expect(await screen.findByRole("heading", { name: "Đã hủy" })).toBeInTheDocument();
   });
 
   it("treats another customer's order as not found", async () => {
@@ -513,14 +513,14 @@ describe("OrderDetailScreen", () => {
 });
 
 describe("OrderDetailScreen: asking Sale to cancel (202)", () => {
-  const request = () => screen.findByRole("button", { name: /Gửi yêu cầu huỷ đơn hàng/ });
+  const request = () => screen.findByRole("button", { name: /Gửi yêu cầu hủy đơn hàng/ });
 
   it.each(["IN_PRODUCTION", "READY_TO_FULFILL", "IN_FULFILMENT", "ON_HOLD"] as const)(
     "offers a request, not a cancellation, for %s",
     async (status) => {
       renderWithProviders(<OrderDetailScreen orderId={seeded(status).orderId} />);
       expect(await request()).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^Huỷ đơn hàng/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Hủy đơn hàng/ })).not.toBeInTheDocument();
     },
   );
 
@@ -529,14 +529,14 @@ describe("OrderDetailScreen: asking Sale to cancel (202)", () => {
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
     await userEvent.click(await request());
 
-    const dialog = screen.getByRole("dialog", { name: "Gửi yêu cầu huỷ đơn" });
+    const dialog = screen.getByRole("dialog", { name: "Gửi yêu cầu hủy đơn" });
     expect(within(dialog).getByText(/Sale xem xét/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("radio", { name: "Tôi đặt trùng đơn" }));
     await userEvent.type(within(dialog).getByLabelText(/Ghi chú/), "Đã đặt lại ở đơn khác");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu huỷ" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu hủy" }));
 
     const status = await screen.findByRole("status");
-    expect(status).toHaveTextContent("Đã gửi yêu cầu huỷ.");
+    expect(status).toHaveTextContent("Đã gửi yêu cầu hủy.");
     expect(status).toHaveTextContent("Đơn giữ nguyên trạng thái");
     expect(api.post).toHaveBeenCalledWith(`/orders/${order.orderId}/cancellation`, {
       reasonCode: "DUPLICATE_ORDER",
@@ -549,7 +549,7 @@ describe("OrderDetailScreen: asking Sale to cancel (202)", () => {
     // The order itself did not change, and a second request is not offered.
     expect(screen.getByRole("heading", { name: "Đang sản xuất" })).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Gửi yêu cầu huỷ đơn hàng/ }),
+      screen.queryByRole("button", { name: /Gửi yêu cầu hủy đơn hàng/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -558,7 +558,7 @@ describe("OrderDetailScreen: asking Sale to cancel (202)", () => {
     await userEvent.click(await request());
     const dialog = screen.getByRole("dialog");
     await userEvent.click(within(dialog).getByRole("radio", { name: "Lý do khác" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu huỷ" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu hủy" }));
 
     expect(await within(dialog).findByText(/Vui lòng nhập lý do khi chọn/)).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
@@ -570,9 +570,9 @@ describe("OrderDetailScreen: asking Sale to cancel (202)", () => {
     book.cancel(order.orderId, { reasonCode: "CUSTOMER_REQUEST" });
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
 
-    expect(await screen.findByText("Đã gửi yêu cầu huỷ.")).toBeInTheDocument();
+    expect(await screen.findByText("Đã gửi yêu cầu hủy.")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Gửi yêu cầu huỷ đơn hàng/ }),
+      screen.queryByRole("button", { name: /Gửi yêu cầu hủy đơn hàng/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -582,9 +582,9 @@ describe("OrderDetailScreen: asking Sale to cancel (202)", () => {
     await userEvent.click(await request());
     // Asked meanwhile (another tab): the BE knows, this open page does not.
     book.cancel(order.orderId, { reasonCode: "CUSTOMER_REQUEST" });
-    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu hủy" }));
 
-    expect(await screen.findByText("Đã gửi yêu cầu huỷ.")).toBeInTheDocument();
+    expect(await screen.findByText("Đã gửi yêu cầu hủy.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -593,10 +593,10 @@ describe("OrderDetailScreen: asking Sale to cancel (202)", () => {
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
     await userEvent.click(await request());
     book = createMockOrderBook(CUSTOMER, [{ ...order, status: "SHIPPED" }]);
-    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu hủy" }));
 
     expect(
-      await within(screen.getByRole("dialog")).findByText(/không thể huỷ\. Nếu cần trả hàng/),
+      await within(screen.getByRole("dialog")).findByText(/không thể hủy\. Nếu cần trả hàng/),
     ).toBeInTheDocument();
   });
 });
@@ -717,7 +717,7 @@ describe("OrderDetailScreen: asking Sale about an order on hold", () => {
     // Such a hold can come anywhere from CONFIRMED to PACKED, so neither "not yet" nor "already" is safe.
     const order = held("PREPAID");
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
-    const open = await screen.findByRole("button", { name: /Gửi yêu cầu huỷ đơn hàng/ });
+    const open = await screen.findByRole("button", { name: /Gửi yêu cầu hủy đơn hàng/ });
     const help = screen.getByRole("region", { name: "Cần hỗ trợ?" });
     expect(within(help).getByText(/Đơn đang được chúng tôi xem xét/)).toBeInTheDocument();
     expect(within(help).queryByText(/sản xuất hoặc kho/)).not.toBeInTheDocument();
@@ -733,7 +733,7 @@ describe("OrderDetailScreen: asking Sale about an order on hold", () => {
     const order = held("CREDIT");
     book = createMockOrderBook(CUSTOMER, [order]);
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
-    await screen.findByRole("button", { name: /Gửi yêu cầu huỷ đơn hàng/ });
+    await screen.findByRole("button", { name: /Gửi yêu cầu hủy đơn hàng/ });
     const help = screen.getByRole("region", { name: "Cần hỗ trợ?" });
     expect(
       within(help).getByText(
@@ -748,7 +748,7 @@ describe("OrderDetailScreen: asking Sale about an order on hold", () => {
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
 
     const refund =
-      "Nếu hạn mức không được duyệt, hợp đồng bị huỷ bỏ và bạn được hoàn toàn bộ số tiền đã trả.";
+      "Nếu hạn mức không được duyệt, hợp đồng bị hủy bỏ và bạn được hoàn lại toàn bộ số tiền đã trả.";
     // The status hero names the hold, then the refund.
     expect(
       await screen.findByText(`Đơn đang chờ duyệt hạn mức công nợ. ${refund}`),
@@ -756,13 +756,13 @@ describe("OrderDetailScreen: asking Sale about an order on hold", () => {
     const help = screen.getByRole("region", { name: "Cần hỗ trợ?" });
     expect(within(help).getByText(new RegExp(refund))).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /Gửi yêu cầu huỷ đơn hàng/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Gửi yêu cầu hủy đơn hàng/ }));
     expect(within(screen.getByRole("dialog")).getByText(new RegExp(refund))).toBeInTheDocument();
   });
 
   it("keeps the production wording for an order that really is released", async () => {
     renderWithProviders(<OrderDetailScreen orderId={seeded("IN_PRODUCTION").orderId} />);
-    await userEvent.click(await screen.findByRole("button", { name: /Gửi yêu cầu huỷ đơn hàng/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Gửi yêu cầu hủy đơn hàng/ }));
     expect(
       within(screen.getByRole("dialog")).getByText(/Đơn đã được chuyển cho sản xuất hoặc kho/),
     ).toBeInTheDocument();
@@ -774,7 +774,7 @@ describe("OrderDetailScreen: a cancellation request that is no longer waiting", 
     const order = seeded("SHIPPED"); // the seed's shipped order carries a request closed by the system
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
 
-    const card = (await screen.findByRole("heading", { name: "Yêu cầu huỷ đơn" })).closest(
+    const card = (await screen.findByRole("heading", { name: "Yêu cầu hủy đơn" })).closest(
       "section",
     )!;
     expect(within(card).getByText("Đã đóng")).toBeInTheDocument();
@@ -783,22 +783,22 @@ describe("OrderDetailScreen: a cancellation request that is no longer waiting", 
     expect(card).toHaveTextContent(/Đóng lúc/);
     expect(document.body.textContent).not.toMatch(/Closed: the order is/);
     // Not "waiting": no pending alert, and an order this far cannot be asked about again.
-    expect(screen.queryByText("Đã gửi yêu cầu huỷ.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Đã gửi yêu cầu hủy.")).not.toBeInTheDocument();
   });
 
   it("shows a request Sale rejected with the answer they wrote, and lets the customer ask again", async () => {
     const order = seeded("IN_PRODUCTION");
     book.cancel(order.orderId, { reasonCode: "CUSTOMER_REQUEST" });
-    book.closeCancellationRequest(order.orderId, "REJECTED", "Đơn đã in xong, không huỷ được.");
+    book.closeCancellationRequest(order.orderId, "REJECTED", "Đơn đã in xong, không hủy được.");
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
 
-    const card = (await screen.findByRole("heading", { name: "Yêu cầu huỷ đơn" })).closest(
+    const card = (await screen.findByRole("heading", { name: "Yêu cầu hủy đơn" })).closest(
       "section",
     )!;
     expect(within(card).getByText("Không được chấp nhận")).toBeInTheDocument();
-    expect(card).toHaveTextContent("Phản hồi từ Sale: Đơn đã in xong, không huỷ được.");
+    expect(card).toHaveTextContent("Phản hồi từ Sale: Đơn đã in xong, không hủy được.");
     expect(
-      await screen.findByRole("button", { name: /Gửi yêu cầu huỷ đơn hàng/ }),
+      await screen.findByRole("button", { name: /Gửi yêu cầu hủy đơn hàng/ }),
     ).toBeInTheDocument();
   });
 
@@ -816,8 +816,8 @@ describe("OrderDetailScreen: a cancellation request that is no longer waiting", 
     book.cancel(order.orderId, { reasonCode: "CUSTOMER_REQUEST" });
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
 
-    expect(await screen.findByText("Đã gửi yêu cầu huỷ.")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Yêu cầu huỷ đơn" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Đã gửi yêu cầu hủy.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Yêu cầu hủy đơn" })).not.toBeInTheDocument();
   });
 
   it("is neutral about a request status newer than this FE", async () => {
@@ -839,7 +839,7 @@ describe("OrderDetailScreen: a cancellation request that is no longer waiting", 
     });
     renderWithProviders(<OrderDetailScreen orderId={order.orderId} />);
 
-    const card = (await screen.findByRole("heading", { name: "Yêu cầu huỷ đơn" })).closest(
+    const card = (await screen.findByRole("heading", { name: "Yêu cầu hủy đơn" })).closest(
       "section",
     )!;
     expect(within(card).getByText("Đang cập nhật")).toBeInTheDocument();

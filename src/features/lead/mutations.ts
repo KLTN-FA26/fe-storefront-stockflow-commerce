@@ -10,7 +10,7 @@ export function useSubmitLead() {
 }
 
 export const LEAD_RATE_LIMITED_MESSAGE =
-  "Bạn vừa gửi nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau ít phút.";
+  "Quý khách vừa gửi nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau ít phút.";
 export const LEAD_FAILED_MESSAGE = "Chưa gửi được yêu cầu. Vui lòng thử lại sau ít phút.";
 
 /**

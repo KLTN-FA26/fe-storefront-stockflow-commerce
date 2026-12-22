@@ -5,7 +5,7 @@ import { FLOW_TEXT } from "@/constants/chat-open-conversation-input-text";
 import { chatContextKindSchema, chatTextSchema, clientMessageIdSchema } from "./schemas";
 
 /**
- * C1's request bodies: "Chat với Sale" (optionally about one of the customer's documents) and the chat overhaul's
+ * C1's request bodies: "Chat tư vấn" (optionally about one of the customer's documents) and the chat overhaul's
  * "Cuộc trò chuyện mới" (D2, `fresh`). Validated before they leave; the BE checks again.
  */
 

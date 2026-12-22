@@ -984,7 +984,7 @@ export const purchaseOrders: PurchaseOrder[] = [
     orderDate: "2026-06-02",
     expectedDate: "2026-07-02",
     createdBy: "Lê Văn Hùng",
-    // ASSUMPTION (open-question A4): PO ngoại tệ (USD) quy đổi khi đối chiếu hoá đơn.
+    // ASSUMPTION (open-question A4): PO ngoại tệ (USD) quy đổi khi đối chiếu hóa đơn.
     subtotal: 4200,
     taxTotal: 336,
     grandTotal: 4536,
@@ -1464,7 +1464,7 @@ export const receipts: Receipt[] = [
         discrepancyQty: -450,
       },
     ],
-    notes: "Huỷ do nhập nhầm PO; tạo lại phiếu mới.",
+    notes: "Hủy do nhập nhầm PO; tạo lại phiếu mới.",
   },
 ];
 
@@ -1472,7 +1472,7 @@ export const receipts: Receipt[] = [
  * MODULE 04 — INVOICE (warehouse/04-invoice)
  * ==========================================================================*/
 
-/** Vòng đời hoá đơn NCC (bảng Lifecycle 04). */
+/** Vòng đời hóa đơn NCC (bảng Lifecycle 04). */
 export type InvoiceStatus =
   "Draft" | "Matched" | "Exception" | "Disputed" | "Approved for Payment" | "Paid" | "Cancelled";
 
@@ -1504,7 +1504,7 @@ export interface InvoiceLine {
 
 export interface Invoice {
   invoiceId: ID;
-  invoiceNumber: string; // số hoá đơn NCC (unique — BR)
+  invoiceNumber: string; // số hóa đơn NCC (unique — BR)
   type: InvoiceType;
   supplierId: ID;
   poId: ID;
@@ -1817,7 +1817,7 @@ export const invoices: Invoice[] = [
         },
       },
     ],
-    notes: "Credit note cho 20 cốc Quarantine — nhập nhầm, đã huỷ.",
+    notes: "Credit note cho 20 cốc Quarantine — nhập nhầm, đã hủy.",
   },
 ];
 
@@ -2042,7 +2042,7 @@ export const putawayTasks: PutawayTask[] = [
     status: "Cancelled",
     priority: "normal",
     createdAt: "2026-03-28T10:10:00+07:00",
-    holdReason: "Receipt huỷ (nhập nhầm PO) → putaway chuyển trả NCC",
+    holdReason: "Receipt hủy (nhập nhầm PO) → putaway chuyển trả NCC",
     lines: [
       {
         lineId: "PTL-0025-1",
@@ -2104,7 +2104,7 @@ export interface Location {
   fillRate: number; // 0–1
   maxWeightKg: number;
   currentSkuIds: ID[];
-  /** Toạ độ cho canvas 2D/3D (06 — map 3D chỉ trực quan, không phải nguồn sự thật tồn). */
+  /** Tọa độ cho canvas 2D/3D (06 — map 3D chỉ trực quan, không phải nguồn sự thật tồn). */
   coords: { x: number; y: number; z: number };
   isPickable: boolean;
   ergonomicScore: number; // 0–100 (công thái học, C1)
@@ -4426,7 +4426,7 @@ export const shipments: Shipment[] = [
     shippingFee: 55000,
     feeBasis: "realtime",
     weightKg: 0.7,
-    recipientName: "Đặng Thuỳ Linh",
+    recipientName: "Đặng Thùy Linh",
     recipientPhone: "+84 918 555 222",
     shippingAddress: {
       street: "210 Điện Biên Phủ",
@@ -4592,7 +4592,7 @@ export const shipments: Shipment[] = [
     },
     createdAt: "2026-06-04T09:00:00+07:00",
     estimatedDelivery: "2026-06-07",
-    rtoReason: "Đơn huỷ trước bàn giao → huỷ vận đơn",
+    rtoReason: "Đơn hủy trước bàn giao → hủy vận đơn",
     trackingEvents: [
       {
         eventId: "TRK-0035-1",
@@ -4608,7 +4608,7 @@ export const shipments: Shipment[] = [
         status: "Cancelled",
         location: "Kho TP.HCM",
         timestamp: "2026-06-04T15:00:00+07:00",
-        note: "Huỷ vận đơn do đơn hàng bị huỷ",
+        note: "Hủy vận đơn do đơn hàng bị hủy",
         source: "system",
       },
     ],
@@ -4862,7 +4862,7 @@ export const transferOrders: TransferOrder[] = [
     fromWarehouseId: "WH-DN-01",
     toWarehouseId: "WH-HN-01",
     status: "Cancelled",
-    reason: "Huỷ — kho nguồn không đủ tồn khả dụng",
+    reason: "Hủy — kho nguồn không đủ tồn khả dụng",
     requestedBy: "Đỗ Hồng Nhung",
     createdAt: "2026-05-15T08:00:00+07:00",
     inTransitQty: 0,
@@ -5521,7 +5521,7 @@ export const designs: Design[] = [
         variant: { Color: "Trắng" },
         thumbnailUrl: "/mock/design/dsn-0018-v1.png",
         createdAt: "2026-06-05T10:00:00+07:00",
-        createdBy: "Đặng Thuỳ Linh",
+        createdBy: "Đặng Thùy Linh",
         preflightStatus: "Warning",
         superseded: true,
       },
@@ -5533,7 +5533,7 @@ export const designs: Design[] = [
         variant: { Color: "Trắng" },
         thumbnailUrl: "/mock/design/dsn-0018-v2.png",
         createdAt: "2026-06-05T11:00:00+07:00",
-        createdBy: "Đặng Thuỳ Linh",
+        createdBy: "Đặng Thùy Linh",
         preflightStatus: "Pass",
         superseded: true,
       },
@@ -5723,7 +5723,7 @@ export const catalogListings: CatalogListing[] = [
     gallery: ["/mock/img/prd-002-1.jpg", "/mock/img/prd-002-2.jpg"],
     seoSlug: "coc-su-in-anh-350ml",
     metaTitle: "Cốc sứ in ảnh 350ml | StockFlow",
-    metaDescription: "In ảnh lên cốc sứ, quà tặng cá nhân hoá.",
+    metaDescription: "In ảnh lên cốc sứ, quà tặng cá nhân hóa.",
     visibility: "Visible – In stock",
     channel: "storefront",
     displayPrice: 89000,
@@ -7194,7 +7194,7 @@ export const orders: Order[] = [
     fulfillmentWarehouseId: "WH-HCM-01",
     shipmentIds: [],
     isMixedOrder: false,
-    notes: "Khách gọi huỷ trước khi kho xử lý — hoàn COD về 0 (17: Cancelled)",
+    notes: "Khách gọi hủy trước khi kho xử lý — hoàn COD về 0 (17: Cancelled)",
     lines: [
       {
         lineId: "ORDL-0015-1",
@@ -7775,7 +7775,7 @@ export const orders: Order[] = [
     fulfillmentWarehouseId: "WH-HCM-01",
     shipmentIds: ["SHP-2026-0035"],
     isMixedOrder: false,
-    cancelReason: "Khách huỷ trước thanh toán",
+    cancelReason: "Khách hủy trước thanh toán",
     lines: [
       {
         lineId: "ORDL-0006-1",
@@ -7935,7 +7935,7 @@ export const orders: Order[] = [
       postalCode: "723000",
       country: "VN",
     },
-    recipientName: "Đặng Thuỳ Linh",
+    recipientName: "Đặng Thùy Linh",
     recipientPhone: "+84 918 555 222",
     selectedShippingMethodId: "SHIPM-GHN-STD",
     shippingOptions: [
@@ -8120,7 +8120,7 @@ export const orders: Order[] = [
       postalCode: "723000",
       country: "VN",
     },
-    recipientName: "Đặng Thuỳ Linh",
+    recipientName: "Đặng Thùy Linh",
     recipientPhone: "+84 918 555 222",
     selectedShippingMethodId: "SHIPM-GHN-SAMEDAY",
     shippingOptions: [
@@ -8537,7 +8537,7 @@ export const paymentTransactions: PaymentTransaction[] = [
     currency: "VND",
     initiatedAt: "2026-06-04T09:00:00+07:00",
     obligationStatus: "Unpaid",
-    failureReason: "Đơn huỷ trước khi chuyển khoản",
+    failureReason: "Đơn hủy trước khi chuyển khoản",
   },
 ];
 
@@ -9063,7 +9063,7 @@ export type RmaStatus =
 export type RmaType = "return-refund" | "exchange" | "warranty";
 export type RmaReason =
   "manufacturing-defect" | "wrong-item" | "damaged-in-transit" | "change-of-mind";
-// B4: sản phẩm cá nhân hoá KHÔNG đổi/trả vì đổi ý — chỉ lỗi sản xuất.
+// B4: sản phẩm cá nhân hóa KHÔNG đổi/trả vì đổi ý — chỉ lỗi sản xuất.
 
 export interface OrderEvent {
   eventId: ID;
@@ -9103,7 +9103,7 @@ export interface RmaRequest {
   quantity: Qty;
   customerNote: string;
   evidenceImages: string[];
-  /** B4: cá nhân hoá chỉ nhận khi lỗi sản xuất. */
+  /** B4: cá nhân hóa chỉ nhận khi lỗi sản xuất. */
   isCustomizedItem: boolean;
   approvedBy?: string;
   rejectionReason?: string;
@@ -9350,7 +9350,7 @@ export const rmaRequests: RmaRequest[] = [
     evidenceImages: [],
     isCustomizedItem: true,
     approvedBy: "Quản trị sàn",
-    rejectionReason: "Sản phẩm cá nhân hoá không đổi/trả vì đổi ý (B4)",
+    rejectionReason: "Sản phẩm cá nhân hóa không đổi/trả vì đổi ý (B4)",
     createdAt: "2026-06-09T09:00:00+07:00",
     resolvedAt: "2026-06-09T11:00:00+07:00",
   },
@@ -9398,7 +9398,7 @@ export const rmaRequests: RmaRequest[] = [
     reason: "damaged-in-transit",
     status: "Cancelled",
     quantity: 1,
-    customerNote: "Khách huỷ yêu cầu",
+    customerNote: "Khách hủy yêu cầu",
     evidenceImages: [],
     isCustomizedItem: true,
     createdAt: "2026-06-05T08:00:00+07:00",
@@ -9461,7 +9461,7 @@ export interface Customer {
   status: CustomerStatus;
   type: CustomerType; // individual | business
   fullName: string;
-  email: string; // khoá định danh
+  email: string; // khóa định danh
   phone: string;
   /** Doanh nghiệp → mã số thuế (18). */
   taxCode?: string;
@@ -9481,7 +9481,7 @@ export interface Customer {
   lastLoginAt?: ISODateTime;
   activeSessions: number;
   createdAt: ISODateTime;
-  /** Privacy actions (A6: ẩn danh khi có yêu cầu xoá). */
+  /** Privacy actions (A6: ẩn danh khi có yêu cầu xóa). */
   dataExportRequestedAt?: ISODateTime;
   deletionRequestedAt?: ISODateTime;
   mergedFromCustomerId?: ID;
@@ -9685,7 +9685,7 @@ export const customers: Customer[] = [
     customerId: "CUS-0003",
     status: "Active",
     type: "individual",
-    fullName: "Đặng Thuỳ Linh",
+    fullName: "Đặng Thùy Linh",
     email: "linh.dang@example.vn",
     phone: "+84 918 555 222",
     avatarUrl: "/mock/avatar/cus-0003.jpg",
@@ -9705,7 +9705,7 @@ export const customers: Customer[] = [
         addressId: "ADDR-0003-1",
         customerId: "CUS-0003",
         label: "Nhà riêng",
-        recipientName: "Đặng Thuỳ Linh",
+        recipientName: "Đặng Thùy Linh",
         phone: "+84 918 555 222",
         address: {
           street: "210 Điện Biên Phủ",
@@ -9744,8 +9744,8 @@ export const customers: Customer[] = [
     type: "individual",
     fullName: "[Đã ẩn danh]",
     email: "anonymized+cus0002@anonymized.local",
-    phone: "[Đã xoá]",
-    // A6: ẩn danh khi có yêu cầu xoá — giữ chứng từ, xoá PII.
+    phone: "[Đã xóa]",
+    // A6: ẩn danh khi có yêu cầu xóa — giữ chứng từ, xóa PII.
     totalOrders: 0,
     totalSpent: 0,
     loyaltyTier: "bronze",
@@ -9931,7 +9931,7 @@ export const customers: Customer[] = [
     customerId: "CUS-0013",
     status: "Active",
     type: "individual",
-    fullName: "Đặng Thuỳ Linh",
+    fullName: "Đặng Thùy Linh",
     email: "linh.dang2@example.vn",
     phone: "+84 918 555 223",
     totalOrders: 2,
@@ -9950,7 +9950,7 @@ export const customers: Customer[] = [
         addressId: "ADDR-0013-1",
         customerId: "CUS-0013",
         label: "Nhà riêng",
-        recipientName: "Đặng Thuỳ Linh",
+        recipientName: "Đặng Thùy Linh",
         phone: "+84 918 555 223",
         address: {
           street: "210 Điện Biên Phủ",
@@ -10174,7 +10174,7 @@ export const mockDb = {
 
 export default mockDb;
 
-/** Hàm delay giả lập loading cho <Skeleton> (FRONTEND-AI-RULES §8 — tuỳ chọn). */
+/** Hàm delay giả lập loading cho <Skeleton> (FRONTEND-AI-RULES §8 — tùy chọn). */
 export function mockDelay(ms = 600): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

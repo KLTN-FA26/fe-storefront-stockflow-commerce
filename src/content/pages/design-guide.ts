@@ -1,100 +1,142 @@
 import type { ReadingPageContent } from "../types";
 
+/** The three lines of a template a designer must read, with what the check does about each. */
+export const TEMPLATE_PARTS = [
+  { name: "Vùng in", text: "Mọi chi tiết phải nằm trong vùng này." },
+  { name: "Vùng an toàn", text: "Hệ thống cảnh báo khi chi tiết vượt ra ngoài vùng này." },
+  { name: "Đường nối", text: "Chi tiết nằm trên đường nối không in được." },
+] as const;
+
 export const DESIGN_GUIDE: ReadingPageContent = {
-  title: "Gửi thiết kế",
+  title: "Hướng dẫn thiết kế",
   description:
-    "Tệp thiết kế nhận những định dạng nào, hệ thống kiểm gì trước khi gửi duyệt, ai duyệt và màu in so với màn hình.",
+    "Định dạng tệp thiết kế được nhận, nội dung hệ thống kiểm tra trước khi gửi duyệt, quy trình duyệt và chênh lệch màu sắc giữa bản in và màn hình.",
   updated: "2026-12-22",
   summary: [
-    "Bạn thiết kế trong tài khoản, trên khuôn của từng mẫu, rồi gửi duyệt.",
-    "Ảnh cần đạt độ phân giải tối thiểu của khuôn, mặc định 300 DPI ở kích thước in thật.",
+    "Quý khách thiết kế trong tài khoản, trên khuôn in của từng sản phẩm, rồi gửi duyệt.",
+    "Ảnh cần đạt độ phân giải tối thiểu của khuôn in, mặc định 300 DPI ở kích thước in thực tế.",
   ],
   sections: [
     {
       id: "tep-nhan",
-      title: "Tệp nhận",
+      title: "Tệp được nhận",
+      point: "Mỗi tệp tải lên có dung lượng tối đa 50 MB.",
       blocks: [
         {
-          kind: "table",
-          caption: "Định dạng và giới hạn tệp",
-          head: ["Loại tệp", "Định dạng", "Giới hạn"],
-          rows: [
-            [
-              "Ảnh đặt lên thiết kế",
-              "PNG, JPEG, WebP (khuôn có thể giới hạn thêm)",
-              "Tối đa 50 MB mỗi tệp",
-            ],
-            [
-              "Tệp gốc kèm thiết kế",
-              "AI, PDF, EPS, SVG, CDR",
-              "Tối đa 50 MB mỗi tệp, 20 tệp mỗi thiết kế",
-            ],
+          kind: "choices",
+          items: [
+            {
+              title: "Ảnh đặt trên thiết kế",
+              figure: "PNG, JPEG, WebP",
+              text: "Một số khuôn in chỉ nhận một vài định dạng trong số này và quy định mức dung lượng thấp hơn cho ảnh.",
+            },
+            {
+              title: "Tệp gốc gửi kèm thiết kế",
+              figure: "AI, PDF, EPS, SVG, CDR",
+              text: "Tối đa 20 tệp cho mỗi thiết kế.",
+            },
           ],
         },
         {
           kind: "p",
-          text: "Khi tải lên, mỗi tệp được kiểm định dạng theo nội dung thật, kiểm dung lượng và quét mã độc. Tệp không đạt bị từ chối ngay.",
+          text: "Khi Quý khách tải tệp lên, hệ thống kiểm tra định dạng, dung lượng và từ chối ngay tệp không đạt.",
         },
       ],
     },
-    { id: "vung-in", title: "Đọc khuôn", slot: "template" },
+    {
+      id: "vung-in",
+      title: "Khuôn in",
+      point: "Khuôn in có ba phần cần đối chiếu: vùng in, vùng an toàn và đường nối.",
+      slot: "template",
+    },
     {
       id: "kiem-truoc",
-      title: "Kiểm trước khi gửi duyệt",
+      title: "Kiểm tra trước khi gửi duyệt",
+      ground: true,
+      point: "Quý khách cần sửa hết các lỗi bắt buộc trước khi gửi duyệt.",
       blocks: [
-        { kind: "p", text: "Những lỗi sau phải sửa thì thiết kế mới gửi duyệt được:" },
         {
-          kind: "list",
+          kind: "choices",
           items: [
-            "Ảnh thấp hơn độ phân giải tối thiểu của khuôn.",
-            "Chi tiết nằm ngoài vùng in.",
-            "Vượt số màu của cách in, hoặc dùng mực trắng khi cách in không có mực trắng.",
-            "Có nền khi ly in theo khung một mặt hoặc hai mặt.",
+            {
+              title: "Bắt buộc sửa",
+              items: [
+                "Ảnh có độ phân giải thấp hơn mức tối thiểu của khuôn in.",
+                "Chi tiết nằm ngoài vùng in.",
+                "Số màu vượt mức của công nghệ in, hoặc dùng mực trắng khi công nghệ in không có mực trắng.",
+                "Thiết kế có nền khi in theo khung một mặt hoặc hai mặt của ly.",
+                "Chi tiết nằm trên đường nối, là phần không in được.",
+              ],
+            },
+            {
+              title: "Tùy công nghệ in",
+              items: [
+                "Ảnh chuyển sắc hoặc phần trong suốt, khi công nghệ chỉ in mảng màu đặc: bắt buộc sửa, hoặc được đánh dấu để người duyệt kiểm tra.",
+              ],
+            },
+            {
+              title: "Không bắt buộc sửa",
+              items: [
+                "Chữ quá nhỏ, nét quá mảnh hoặc chi tiết vượt ra ngoài vùng an toàn: hệ thống cảnh báo.",
+                "Chi tiết nằm trên phần nối in chồng, nơi màu có thể đậm hơn: hệ thống ghi chú.",
+              ],
+            },
           ],
-        },
-        {
-          kind: "p",
-          text: "Ảnh chuyển sắc hoặc phần trong suốt ở cách in chỉ in mảng màu đặc bị chặn hoặc được đánh dấu cần kiểm, tuỳ cách in. Chi tiết nằm trên đường nối của ly in quấn quanh thân bị chặn; chi tiết chỉ chồng qua mép đường nối thì được ghi chú.",
-        },
-        {
-          kind: "p",
-          text: "Chữ quá nhỏ, nét quá mảnh hay chi tiết sát mép vùng an toàn chỉ được nhắc, không chặn.",
         },
       ],
     },
     {
       id: "ai-duyet",
-      title: "Ai duyệt",
+      title: "Quy trình duyệt",
+      point: "Nhân viên kinh doanh xem trước, sau đó bộ phận sản xuất duyệt kỹ thuật.",
       blocks: [
         {
+          kind: "handover",
+          steps: [
+            { who: "customer", title: "Gửi thiết kế" },
+            {
+              who: "company",
+              by: "Nhân viên kinh doanh phụ trách",
+              title: "Xem trước",
+            },
+            {
+              who: "company",
+              by: "Bộ phận sản xuất",
+              title: "Duyệt kỹ thuật",
+            },
+          ],
+        },
+        {
           kind: "p",
-          text: "Sale phụ trách xem thiết kế trước, rồi chuyển cho điều phối sản xuất duyệt kỹ thuật. Mỗi người đều có thể trả thiết kế về kèm lý do; bạn sửa rồi gửi lại.",
+          text: "Thiết kế chưa đạt được trả lại kèm lý do; Quý khách chỉnh sửa rồi gửi lại.",
         },
       ],
     },
     {
       id: "mau-man-hinh",
       title: "Màu trên màn hình và màu in",
+      point: "Màu in căn cứ theo [mẫu in](/mau-in-thu) Quý khách đã duyệt.",
       blocks: [
         {
           kind: "p",
-          text: "Hình xem trước phẳng và 3D để tham khảo; màu in thật có thể khác màn hình. Màu in theo [mẫu in thử](/mau-in-thu) bạn đã duyệt. Chênh lệch nhẹ về màu giữa các lần in, hoặc giữa bản in và màn hình, không bị coi là hàng không đúng hợp đồng.",
+          text: "Hình xem trước phẳng và 3D chỉ để tham khảo. Chênh lệch nhẹ về màu sắc giữa các lô in, hoặc giữa bản in và màn hình, là đặc tính của công nghệ in và không được coi là hàng không phù hợp với hợp đồng.",
         },
       ],
     },
     {
       id: "noi-dung",
       title: "Nội dung thiết kế",
+      point: "Quý khách chịu trách nhiệm về thiết kế giao cho chúng tôi in.",
       blocks: [
         {
           kind: "p",
-          text: "Bạn chịu trách nhiệm về nội dung, hình ảnh, nhãn hiệu và quyền sở hữu trí tuệ của thiết kế gửi in.",
+          text: "Trách nhiệm này bao gồm nội dung, hình ảnh, nhãn hiệu và quyền sở hữu trí tuệ đối với thiết kế.",
         },
       ],
     },
   ],
   related: [
-    { href: "/phuong-phap-in", label: "Cách in" },
-    { href: "/mau-in-thu", label: "Mẫu in thử" },
+    { href: "/phuong-phap-in", label: "Công nghệ in" },
+    { href: "/mau-in-thu", label: "Duyệt mẫu in" },
   ],
 };

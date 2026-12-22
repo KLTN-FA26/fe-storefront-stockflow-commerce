@@ -12,7 +12,7 @@ import { RichText } from "./rich-text";
 
 import type { ReactNode } from "react";
 
-const sectionTitle = "heading-serif text-section text-ink-primary";
+const sectionTitle = "heading-page text-section text-ink-primary";
 const anchor = "scroll-mt-[var(--header-h)]";
 
 /** White or kraft paper, clear or frosted plastic, brown or white bag: the products come in pairs. */
@@ -48,10 +48,7 @@ export function ProductsPage({ factsOf }: { factsOf: (code: ProductCode) => Reac
           <LampLit />
         </div>
         <div className="flex max-w-[33rem] flex-col justify-center py-10 pr-[var(--page-x)] pl-16">
-          <h2
-            id={`${carton.id}-title`}
-            className="heading-serif text-[2.875rem] leading-[3.375rem]"
-          >
+          <h2 id={`${carton.id}-title`} className="heading-page text-chapter">
             {carton.title}
           </h2>
           <div className="text-read mt-5 space-y-4">
@@ -75,11 +72,11 @@ export function ProductsPage({ factsOf }: { factsOf: (code: ProductCode) => Reac
             <div className="mt-4">
               <ContentTable
                 caption={price.caption}
-                head={["Khoản", "Trên báo giá"]}
+                head={["Khoản mục", "Trên báo giá"]}
                 rows={price.rows}
               />
             </div>
-            <p className="text-ink-secondary mt-4 text-[0.9375rem]">{price.foot}</p>
+            <p className="text-ink-secondary text-support mt-4">{price.foot}</p>
           </section>
           <section
             id={models.id}

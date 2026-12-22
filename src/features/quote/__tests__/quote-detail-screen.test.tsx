@@ -333,7 +333,7 @@ describe("QuoteDetailScreen — read only (TC-F03-03)", () => {
     expect(chain.getByRole("listitem", { current: "step" })).toHaveTextContent(
       beSentQuote.quoteNumber,
     );
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
       "href",
       `/chat/new?kind=QUOTE&id=${quoteId}`,
     );

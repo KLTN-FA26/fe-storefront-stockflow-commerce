@@ -18,7 +18,7 @@ export const PRODUCTION_STATE_LABEL: Record<ProductionState, string> = {
   NOT_STARTED: "Chưa bắt đầu sản xuất",
   IN_PROGRESS: "Đang sản xuất",
   DONE: "Đã sản xuất xong",
-  CANCELLED: "Đã huỷ sản xuất",
+  CANCELLED: "Đã hủy sản xuất",
   UNKNOWN: "Đang cập nhật tiến độ",
 };
 
@@ -40,11 +40,11 @@ export const DELIVERY_STATE_LABEL: Record<DeliveryState, string> = {
  * hold comes before CONFIRMED, so nothing is in production yet and a refusal refunds all of it.
  */
 export const CREDIT_HOLD_REFUND =
-  "Nếu hạn mức không được duyệt, hợp đồng bị huỷ bỏ và bạn được hoàn toàn bộ số tiền đã trả.";
+  "Nếu hạn mức không được duyệt, hợp đồng bị hủy bỏ và bạn được hoàn lại toàn bộ số tiền đã trả.";
 
 /** D58 §2.K: đơn giữ vì hàng giao chưa thành công — khách trao đổi với Sale, không thao tác trong hệ thống. */
 export const DELIVERY_DECISION_HOLD =
-  "Lần giao hàng chưa thành công. Vui lòng liên hệ Sale để chọn giao lại hoặc huỷ phần chưa giao.";
+  "Lần giao hàng chưa thành công. Vui lòng liên hệ Sale để chọn giao lại hoặc hủy phần chưa giao.";
 
 /** Why an ON_HOLD order waits (BE holdReasonPublic): the only things a customer is told. */
 export const HOLD_REASON_LABEL: Record<HoldReason, string> = {
@@ -59,12 +59,12 @@ export const CANCELLATION_REASON_LABEL: Record<CancellationReasonCode, string> =
   PAYMENT_NOT_RECEIVED: "Chưa nhận được thanh toán đúng hạn",
   PAYMENT_FAILED: "Thanh toán không thành công",
   OUT_OF_STOCK: "Không đủ hàng để giao",
-  SUSPECTED_FRAUD: "Huỷ sau khi rà soát đơn hàng",
+  SUSPECTED_FRAUD: "Hủy sau khi rà soát đơn hàng",
   CREDIT_REJECTED: "Đơn công nợ không được duyệt",
   DUPLICATE_ORDER: "Đơn đặt trùng",
   PRODUCTION_ISSUE: "Sự cố trong sản xuất",
   OTHER: "Lý do khác",
-  UNKNOWN: "Đơn đã bị huỷ",
+  UNKNOWN: "Đơn đã bị hủy",
 };
 
 /** What a customer picks when cancelling or asking for cancellation. */
@@ -90,34 +90,34 @@ export function requestReason(
 ): { help: string; dialog: string } {
   if (status === "ON_HOLD" && holdReason === "AWAITING_CREDIT_APPROVAL") {
     return {
-      help: `Đơn đang chờ duyệt hạn mức công nợ, chưa chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Bạn có thể gửi yêu cầu huỷ để Sale xử lý, hoặc chat với Sale.`,
-      dialog: `Đơn đang chờ duyệt hạn mức công nợ và chưa được chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Yêu cầu huỷ của bạn sẽ được Sale xem xét; đơn giữ nguyên cho đến khi có quyết định.`,
+      help: `Đơn đang chờ duyệt hạn mức công nợ, chưa chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Bạn có thể gửi yêu cầu hủy để Sale xử lý, hoặc chat với Sale.`,
+      dialog: `Đơn đang chờ duyệt hạn mức công nợ và chưa được chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Yêu cầu hủy của bạn sẽ được Sale xem xét; đơn giữ nguyên cho đến khi có quyết định.`,
     };
   }
   if (status === "ON_HOLD" && holdReason === "AWAITING_DELIVERY_DECISION") {
     return {
-      help: `${DELIVERY_DECISION_HOLD} Bạn cũng có thể gửi yêu cầu huỷ để Sale xử lý.`,
-      dialog: `${DELIVERY_DECISION_HOLD} Yêu cầu huỷ của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; phần đã giao giữ nguyên.`,
+      help: `${DELIVERY_DECISION_HOLD} Bạn cũng có thể gửi yêu cầu hủy để Sale xử lý.`,
+      dialog: `${DELIVERY_DECISION_HOLD} Yêu cầu hủy của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; phần đã giao giữ nguyên.`,
     };
   }
   if (status === "ON_HOLD") {
     return {
-      help: "Đơn đang được chúng tôi xem xét. Bạn có thể gửi yêu cầu huỷ để Sale xử lý, hoặc chat với Sale.",
+      help: "Đơn đang được chúng tôi xem xét. Bạn có thể gửi yêu cầu hủy để Sale xử lý, hoặc chat với Sale.",
       dialog:
-        "Đơn đang được chúng tôi xem xét. Yêu cầu huỷ của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; đơn giữ nguyên cho đến khi có quyết định.",
+        "Đơn đang được chúng tôi xem xét. Yêu cầu hủy của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; đơn giữ nguyên cho đến khi có quyết định.",
     };
   }
   if (BEFORE_RELEASE.has(status)) {
     return {
-      help: "Đơn chưa chuyển cho kho. Bạn có thể gửi yêu cầu huỷ để Sale xử lý theo hợp đồng, hoặc chat với Sale.",
+      help: "Đơn chưa chuyển cho kho. Bạn có thể gửi yêu cầu hủy để Sale xử lý theo hợp đồng, hoặc chat với Sale.",
       dialog:
-        "Đơn chưa được chuyển cho kho. Yêu cầu huỷ của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; tiền đã thanh toán (nếu có) được hoàn theo hợp đồng. Đơn giữ nguyên cho đến khi có quyết định.",
+        "Đơn chưa được chuyển cho kho. Yêu cầu hủy của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; tiền đã thanh toán (nếu có) được hoàn theo hợp đồng. Đơn giữ nguyên cho đến khi có quyết định.",
     };
   }
   return {
-    help: "Đơn đã chuyển cho sản xuất hoặc kho nên cần Sale xem xét việc huỷ. Bạn có thể gửi yêu cầu huỷ hoặc chat với Sale.",
+    help: "Đơn đã chuyển cho sản xuất hoặc kho nên cần Sale xem xét việc hủy. Bạn có thể gửi yêu cầu hủy hoặc chat với Sale.",
     dialog:
-      "Đơn đã được chuyển cho sản xuất hoặc kho nên bạn không thể tự huỷ. Yêu cầu của bạn sẽ được Sale xem xét; việc huỷ có thể phát sinh chi phí cho phần việc đã làm. Đơn giữ nguyên cho đến khi có quyết định.",
+      "Đơn đã được chuyển cho sản xuất hoặc kho nên bạn không thể tự hủy. Yêu cầu của bạn sẽ được Sale xem xét; việc hủy có thể phát sinh chi phí cho phần việc đã làm. Đơn giữ nguyên cho đến khi có quyết định.",
   };
 }
 
@@ -138,22 +138,22 @@ export const CANCELLATION_REQUEST_META: Record<
   APPROVED: {
     label: "Đã chấp nhận",
     tone: "positive",
-    note: "Sale đã chấp nhận yêu cầu huỷ của bạn.",
+    note: "Sale đã chấp nhận yêu cầu hủy của bạn.",
   },
   REJECTED: {
     label: "Không được chấp nhận",
     tone: "warning",
-    note: "Sale không chấp nhận yêu cầu huỷ nên đơn vẫn được xử lý bình thường.",
+    note: "Sale không chấp nhận yêu cầu hủy nên đơn vẫn được xử lý bình thường.",
   },
   EXPIRED: {
     label: "Đã đóng",
     tone: "muted",
-    note: "Đơn đã được đóng gói, giao đi, kết thúc hoặc huỷ theo cách khác trước khi Sale kịp quyết định, vì vậy yêu cầu huỷ này đã được đóng. Hãy xem trạng thái hiện tại của đơn; nếu cần hỗ trợ hoặc muốn trả hàng, hãy chat với Sale.",
+    note: "Đơn đã được đóng gói, giao đi, kết thúc hoặc hủy theo cách khác trước khi Sale kịp quyết định, vì vậy yêu cầu hủy này đã được đóng. Hãy xem trạng thái hiện tại của đơn; nếu cần hỗ trợ hoặc muốn trả hàng, hãy chat với Sale.",
   },
   UNKNOWN: {
     label: "Đang cập nhật",
     tone: "muted",
-    note: "Hãy chat với Sale nếu bạn cần biết tình trạng yêu cầu huỷ này.",
+    note: "Hãy chat với Sale nếu bạn cần biết tình trạng yêu cầu hủy này.",
   },
 };
 
@@ -180,7 +180,7 @@ export const VEHICLE_SHIPMENT_STATUS_LABEL: Record<VehicleShipment["status"], st
   DELIVERED_WITH_EXCEPTIONS: "Đã giao, có ngoại lệ",
   DELIVERY_FAILED: "Giao thất bại",
   RETURNED: "Đã trả",
-  CANCELLED: "Đã huỷ",
+  CANCELLED: "Đã hủy",
   UNKNOWN: "Đang cập nhật",
 };
 

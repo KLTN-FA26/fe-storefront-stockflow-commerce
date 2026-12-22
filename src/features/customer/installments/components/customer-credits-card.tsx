@@ -19,7 +19,7 @@ import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 import { knownPayableSourceText } from "@/lib/refunds";
 
-/** Vì sao có khoản trừ (bớt, chấm dứt sau giao không thành công, phí giao lại được huỷ — GT-44); nguồn chung thì ẩn. */
+/** Vì sao có khoản trừ (bớt, chấm dứt sau giao không thành công, phí giao lại được hủy — GT-44); nguồn chung thì ẩn. */
 function CreditSource({ credit }: { credit: CustomerCredit }) {
   const text = knownPayableSourceText(credit);
   return text ? <p className="text-ink-tertiary text-xs">{text}</p> : null;

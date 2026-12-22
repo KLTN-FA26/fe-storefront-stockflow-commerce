@@ -59,7 +59,7 @@ export const RETURN_STATUS_META: Record<
 };
 
 export const RETURN_REASON_LABEL: Record<ReturnReason, string> = {
-  PRINT_DEFECT: "Lỗi in (nhoè, phai, lệch, sai màu)",
+  PRINT_DEFECT: "Lỗi in (nhòe, phai, lệch, sai màu)",
   DESIGN_MISMATCH: "In không đúng mẫu đã duyệt",
   DAMAGED_IN_TRANSIT: "Hư hỏng khi vận chuyển",
   WRONG_ITEM: "Giao sai hàng",
@@ -170,7 +170,7 @@ export const canWithdrawReturn = (
 
 /**
  * Chỉ vì kho đang kiểm đếm một kiện trên phiếu nháp mà chưa rút được (BE `receiptDraftOpen`): khi
- * kho xác nhận, hàng đã về (không rút nữa); khi kho huỷ phiếu, khách rút lại được.
+ * kho xác nhận, hàng đã về (không rút nữa); khi kho hủy phiếu, khách rút lại được.
  */
 export const withdrawHeldByCount = (
   request: Pick<CustomerReturn, "status" | "receivedAt" | "lines" | "receiptDraftOpen">,
@@ -199,7 +199,7 @@ export function custodyChoiceText(
       case "SEND_BACK":
         return "Với phần hàng không được hoàn tiền, bạn đã chọn nhận lại: kho sẽ gửi trả, phí vận chuyển do bạn chịu.";
       case "DESTROY_ON_BEHALF":
-        return "Với phần hàng không được hoàn tiền, bạn đã đồng ý để công ty huỷ hộ (có biên bản).";
+        return "Với phần hàng không được hoàn tiền, bạn đã đồng ý để công ty hủy hộ (có biên bản).";
       default:
         return "Sale đã ghi lựa chọn của bạn cho phần hàng không được hoàn tiền. Hãy chat với Sale nếu cần biết thêm.";
     }
@@ -208,11 +208,11 @@ export function custodyChoiceText(
     case "SEND_BACK":
       return "Bạn đã chọn nhận lại hàng: kho sẽ gửi trả hàng bạn đã gửi về, phí vận chuyển do bạn chịu.";
     case "DESTROY_ON_BEHALF":
-      return "Bạn đã đồng ý để công ty huỷ hộ hàng bạn đã gửi về (có biên bản).";
+      return "Bạn đã đồng ý để công ty hủy hộ hàng bạn đã gửi về (có biên bản).";
     case "UNKNOWN":
       return "Sale đã ghi lựa chọn của bạn cho hàng bạn đã gửi về. Hãy chat với Sale nếu cần biết thêm.";
     default:
-      return "Hàng bạn đã gửi về vẫn thuộc về bạn. Sale sẽ liên hệ để thống nhất gửi trả lại hoặc huỷ hộ (có biên bản).";
+      return "Hàng bạn đã gửi về vẫn thuộc về bạn. Sale sẽ liên hệ để thống nhất gửi trả lại hoặc hủy hộ (có biên bản).";
   }
 }
 

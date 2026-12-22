@@ -84,7 +84,7 @@ export function SubmitPickerDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => (busy || running ? undefined : !next && close())}>
       <DialogContent
-        // While the run works it is left only by its own buttons ("Huỷ" stops it first).
+        // While the run works it is left only by its own buttons ("Hủy" stops it first).
         showCloseButton={running === null}
         onEscapeKeyDown={(event) => running && event.preventDefault()}
         onInteractOutside={(event) => running && event.preventDefault()}
@@ -156,7 +156,7 @@ export function SubmitPickerDialog({
                 disabled={busy}
                 onClick={close}
               >
-                Huỷ
+                Hủy
               </Button>
               <Button
                 type="button"

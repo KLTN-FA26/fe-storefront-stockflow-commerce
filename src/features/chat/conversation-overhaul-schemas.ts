@@ -42,6 +42,6 @@ export const conversationOverhaulFields = {
     .array(chatMergedSourceDtoSchema)
     .nullish()
     .transform((list) => list ?? []),
-  /** D2, only on C1's answer: "Chat với Sale" continued an open general conversation instead of opening one. */
+  /** D2, only on C1's answer: "Chat tư vấn" continued an open general conversation instead of opening one. */
   reused: z.boolean().nullish(),
 };

@@ -44,7 +44,7 @@ export const QUOTE_MERGE_LABELS = {
   withdrawSeparate: "Giữ thành yêu cầu báo giá riêng",
   withdrawSeparateHint: "Thành yêu cầu riêng",
   withdrawConfirm: "Rút yêu cầu",
-  withdrawCancel: "Huỷ",
+  withdrawCancel: "Hủy",
   withdrawing: "Đang rút…",
   withdrawnToast: "Đã rút yêu cầu gộp",
   notPending: "Yêu cầu gộp không còn chờ.",
@@ -65,12 +65,12 @@ export const QUOTE_MERGE_LABELS = {
  */
 export const NOT_MERGEABLE_REASON_LABELS: Readonly<Record<string, string>> = {
   EXPIRED: "Báo giá đã hết hiệu lực.",
-  CANCELLED: "Báo giá đã huỷ.",
+  CANCELLED: "Báo giá đã hủy.",
   ACCEPTED_CONVERT_FIRST: "Bạn đã chấp nhận báo giá này.",
   CUSTOMER_SIGNED: "Bạn đã ký hợp đồng của đơn: thêm sản phẩm bây giờ là một đơn mới.",
   SIGNED: "Hợp đồng của đơn đã ký: thêm sản phẩm bây giờ là một đơn mới.",
   ORDER_NOT_DRAFT: "Đơn đã qua bước hợp đồng nên không sửa được nữa.",
-  ORDER_CANCELLED: "Đơn của báo giá này đã huỷ.",
+  ORDER_CANCELLED: "Đơn của báo giá này đã hủy.",
   OTHER_ADDRESS: "Báo giá giao tới địa chỉ khác.",
   LEGACY: "Báo giá lập trước khi có dự án nên không nhận gộp.",
   SUPPLEMENT: "Đây là báo giá bổ sung: hãy gộp vào báo giá gốc của đơn.",

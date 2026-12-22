@@ -40,16 +40,16 @@ export function DayLeaves({ days, label }: { days: number; label: string }) {
               >
                 {last ? (
                   <p className="flex h-full flex-col items-center text-center">
-                    <span className="heading-serif text-print-brick text-[length:calc(23*var(--u))] leading-[calc(20.5*var(--u))] tabular-nums">
+                    <span className="heading-page text-print-brick text-[length:calc(18.86*var(--u))] leading-[calc(16.81*var(--u))] tabular-nums">
                       {day}
                     </span>
-                    <span className="heading-serif mt-1 text-[length:calc(2.25*var(--u))] leading-[calc(2.75*var(--u))]">
+                    <span className="heading-page mt-1 text-[length:calc(1.84*var(--u))] leading-[calc(2.25*var(--u))]">
                       {label}
                     </span>
                   </p>
                 ) : (
                   <p className="border-stock-ink/20 absolute inset-y-0 left-0 w-[calc(5.25*var(--u))] border-r pt-[calc(1.5*var(--u))] text-center">
-                    <span className="heading-serif block text-[length:calc(2.75*var(--u))] leading-[calc(3*var(--u))]">
+                    <span className="heading-page block text-[length:calc(2.25*var(--u))] leading-[calc(2.46*var(--u))]">
                       {day}
                     </span>
                   </p>

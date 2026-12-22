@@ -158,7 +158,7 @@ describe("signing while a supplementary quote is open", () => {
 
     renderWithProviders(<ContractSigningError error={refusal} orderId={orderId} />);
     expect(screen.getByRole("alert")).toHaveTextContent(S.inPreparation);
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
       "href",
       `/chat/new?kind=ORDER&id=${orderId}`,
     );
@@ -169,7 +169,7 @@ describe("signing while a supplementary quote is open", () => {
       quoteNumber: "QT-20261120-9001-BS1",
     });
     renderWithProviders(<ContractSigningError error={refusal} orderId={orderId} />);
-    expect(screen.queryByRole("link", { name: "Chat với Sale" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Chat tư vấn" })).not.toBeInTheDocument();
   });
 
   it("offers no signing and says why, with a link to the supplement", async () => {

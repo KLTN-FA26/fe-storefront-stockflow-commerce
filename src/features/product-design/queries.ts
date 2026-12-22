@@ -335,7 +335,7 @@ export function useDesignPrintConfig(design: Design | undefined) {
 }
 
 /**
- * The id of a variant by its storefront slug, so a "Chat với Sale" can carry it as context (chat kind VARIANT).
+ * The id of a variant by its storefront slug, so a "Chat tư vấn" can carry it as context (chat kind VARIANT).
  * Undefined while it loads or when it cannot be read: the link then opens the chat without a context instead of
  * failing.
  */

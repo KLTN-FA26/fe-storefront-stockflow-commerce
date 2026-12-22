@@ -15,7 +15,7 @@ import {
 /**
  * Yêu cầu xong mà không hoàn tiền (WF-05 Q-4, SF-01): lý do trong danh sách cố định và ghi chú công
  * khai của Sales — văn bản trả lời khiếu nại của khách. Hàng đã gửi về mà không được hoàn vẫn là của
- * khách (không có thoả thuận trả hàng): Sales liên hệ để gửi trả hoặc huỷ hộ có biên bản.
+ * khách (không có thỏa thuận trả hàng): Sales liên hệ để gửi trả hoặc hủy hộ có biên bản.
  */
 function NotRefunded({ request }: { request: CustomerReturn }) {
   const outcome = refundOutcome(request);

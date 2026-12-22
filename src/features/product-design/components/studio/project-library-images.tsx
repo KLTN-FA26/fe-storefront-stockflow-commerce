@@ -63,8 +63,8 @@ function LibraryTile({
       {onRemove ? (
         <button
           type="button"
-          aria-label={`Xoá ảnh ${item.name} khỏi thư viện dự án`}
-          title="Xoá khỏi thư viện"
+          aria-label={`Xóa ảnh ${item.name} khỏi thư viện dự án`}
+          title="Xóa khỏi thư viện"
           onClick={onRemove}
           className="bg-bg-surface/95 border-border-default text-ink-secondary hover:text-danger focus-visible:ring-accent absolute -top-2 -right-2 z-10 flex size-6 items-center justify-center rounded-full border shadow-[var(--sh-sm)] outline-none focus-visible:ring-2"
         >
@@ -144,10 +144,10 @@ export function ProjectLibraryImages({
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => (open ? undefined : setRemoving(null))}
-        title="Xoá ảnh này?"
-        description={`"${removing?.name ?? ""}" sẽ bị xoá khỏi thư viện dự án. Các bản đã dùng ảnh này không bị ảnh hưởng, kể cả bản đã gửi duyệt.`}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title="Xóa ảnh này?"
+        description={`"${removing?.name ?? ""}" sẽ bị xóa khỏi thư viện dự án. Các bản đã dùng ảnh này không bị ảnh hưởng, kể cả bản đã gửi duyệt.`}
+        confirmLabel="Xóa"
+        cancelLabel="Hủy"
         onConfirm={() => removing && remove.mutate(removing)}
       />
     </section>

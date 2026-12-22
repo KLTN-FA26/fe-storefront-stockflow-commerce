@@ -15,12 +15,23 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-import { accountLinks, browseLinks, supportLinks, type NavLink } from "./nav-config";
+import {
+  accountLinks,
+  browseLinks,
+  guideMenu,
+  policyMenu,
+  publicLinks,
+  publicTrailingLinks,
+  supportLinks,
+  type NavLink,
+} from "./nav-config";
 
 const groups: { title: string; links: NavLink[] }[] = [
-  { title: "Sản phẩm & thiết kế", links: browseLinks },
+  { title: "Sản phẩm và công nghệ in", links: [...publicLinks, ...guideMenu.links] },
+  { title: "Thiết kế", links: browseLinks },
   { title: "Tài khoản", links: accountLinks },
-  { title: "Hỗ trợ", links: supportLinks },
+  { title: "Hỗ trợ", links: [...supportLinks, ...publicTrailingLinks] },
+  { title: policyMenu.label, links: policyMenu.links },
 ];
 
 export function MobileNav() {

@@ -15,7 +15,8 @@ export type FooterColumn = { title: string; links: NavLink[] };
 // (decided 2026-10-06): a customer designs, asks for a quote, signs a contract and pays its
 // installments by transfer. There is no cart, no retail category tree, no card payment.
 
-const productsLink: NavLink = { href: STORE_ROUTES.catalog.list, label: "Sản phẩm" };
+/** The catalogue a customer picks from for a design; "Sản phẩm" is the public page about the products. */
+const catalogLink: NavLink = { href: STORE_ROUTES.catalog.list, label: "Danh mục đặt in" };
 const projectsLink: NavLink = { href: STORE_ROUTES.design.projects, label: "Dự án thiết kế" };
 /** The print samples to approve per SKU (D137); the account rail carries the waiting count. */
 const printSamplesLink: NavLink = {
@@ -32,10 +33,10 @@ const openAccountLink: NavLink = {
   label: "Mở tài khoản doanh nghiệp",
 };
 
-/** The header's main row: the products, then the customer's own work, design to quote. */
 /** Products and design: the phone menu's first group, which lists quotes and orders under the account group instead. */
-export const browseLinks: NavLink[] = [productsLink, projectsLink];
+export const browseLinks: NavLink[] = [catalogLink, projectsLink];
 
+/** A customer's own work, design to order, at the right of the main row. */
 export const mainLinks: NavLink[] = [
   ...browseLinks,
   {
@@ -55,7 +56,7 @@ export const accountLinks: NavLink[] = [
   printSamplesLink,
   ordersLink,
   { href: STORE_ROUTES.account.contracts, label: "Hợp đồng" },
-  { href: STORE_ROUTES.account.invoices, label: "Hoá đơn" },
+  { href: STORE_ROUTES.account.invoices, label: "Hóa đơn" },
   paymentsLink,
 ];
 
@@ -66,21 +67,20 @@ export const supportLinks: NavLink[] = [chatLink, openAccountLink];
 export const ORDER_FLOW_ANCHOR = "quy-trinh-dat-in";
 
 /**
- * A visitor's main row (SO-DO-TRANG.md §4.1): the public pages only, every one open without signing in. The policies
- * sit in one menu.
+ * The public pages in the main row, the same before and after signing in (owner, 22/12/2026): a customer still reads
+ * them, so signing in only adds their own work beside them. The guides and the policies sit in a menu each.
  */
-export const visitorLinks: NavLink[] = [
-  { href: SITE_PAGES.products.href, label: "Sản phẩm" },
-  { href: SITE_PAGES.printMethods.href, label: "Cách in" },
+export const publicLinks: NavLink[] = [
+  { ...SITE_PAGES.products },
+  { ...SITE_PAGES.printMethods },
   { href: SITE_PAGES.orderProcess.href, label: "Quy trình" },
 ];
-export const visitorTrailingLinks: NavLink[] = [{ ...SITE_PAGES.contact }];
+export const publicTrailingLinks: NavLink[] = [{ ...SITE_PAGES.contact }];
 export const policyMenu: { label: string; links: NavLink[] } = {
   label: "Chính sách",
   links: POLICY_PAGES.map((page) => ({ ...page })),
 };
 
-/** A customer's extra entry: how ordering works and the policies, beside their own work. */
 export const guideMenu: { label: string; links: NavLink[] } = {
   label: "Hướng dẫn",
   links: GUIDE_PAGES.map((page) => ({ ...page })),
@@ -92,7 +92,7 @@ export const guideMenu: { label: string; links: NavLink[] } = {
  */
 export const footerColumns: FooterColumn[] = [
   {
-    title: "Sản phẩm và in ấn",
+    title: "Sản phẩm và công nghệ in",
     links: [
       SITE_PAGES.products,
       SITE_PAGES.materials,
@@ -102,7 +102,7 @@ export const footerColumns: FooterColumn[] = [
     ].map((page) => ({ ...page })),
   },
   {
-    title: "Đặt in",
+    title: "Đặt hàng",
     links: [
       { ...SITE_PAGES.orderProcess },
       { ...SITE_PAGES.faq },

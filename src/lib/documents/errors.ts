@@ -60,7 +60,7 @@ const BY_KIND: Record<
     codes: {
       REFUND_RECORD_NOT_FOUND: "Không tìm thấy lần hoàn tiền này trong tài khoản của bạn.",
       REFUND_RECORD_ALREADY_VOIDED:
-        "Lần hoàn tiền này đã được kế toán huỷ ghi nhận nên không có phiếu hoàn tiền. Trang đã được cập nhật.",
+        "Lần hoàn tiền này đã được kế toán hủy ghi nhận nên không có phiếu hoàn tiền. Trang đã được cập nhật.",
     },
     notFound: "Không tìm thấy lần hoàn tiền này trong tài khoản của bạn.",
   },
@@ -68,7 +68,7 @@ const BY_KIND: Record<
     codes: {
       INSTALLMENT_NOT_FOUND: "Không tìm thấy đợt thanh toán này trong tài khoản của bạn.",
       PAYMENT_RECEIPT_NOT_FOUND:
-        "Khoản thanh toán này không còn được ghi nhận cho đợt (kế toán đã huỷ hoặc chuyển sang đợt khác). Hãy tải lại trang.",
+        "Khoản thanh toán này không còn được ghi nhận cho đợt (kế toán đã hủy hoặc chuyển sang đợt khác). Hãy tải lại trang.",
     },
     notFound: "Không tìm thấy khoản thanh toán này trong tài khoản của bạn.",
   },
@@ -83,12 +83,12 @@ const BY_KIND: Record<
   einvoiceAgreement: {
     codes: {
       EINVOICE_NOT_FOUND:
-        "Không tìm thấy biên bản thỏa thuận của hoá đơn này: hoá đơn điều chỉnh / thay thế chưa được phát hành cho bạn.",
+        "Không tìm thấy biên bản thỏa thuận của hóa đơn này: hóa đơn điều chỉnh / thay thế chưa được phát hành cho bạn.",
       EINVOICE_CORRECTION_NOT_APPLICABLE:
-        "Hoá đơn này không điều chỉnh hay thay thế hoá đơn nào nên không có biên bản thỏa thuận.",
+        "Hóa đơn này không điều chỉnh hay thay thế hóa đơn nào nên không có biên bản thỏa thuận.",
     },
     notFound:
-      "Không tìm thấy biên bản thỏa thuận của hoá đơn này: hoá đơn điều chỉnh / thay thế chưa được phát hành cho bạn.",
+      "Không tìm thấy biên bản thỏa thuận của hóa đơn này: hóa đơn điều chỉnh / thay thế chưa được phát hành cho bạn.",
   },
 };
 
@@ -120,7 +120,7 @@ export function liquidationRefusalMessage(error: unknown): string | null {
   if (!parsed.success) return null;
   if (parsed.data.reason === "STILL_PERFORMED") {
     return withLookup(
-      "Hợp đồng còn đang được thực hiện: biên bản thanh lý có khi đơn đã hoàn tất, đã huỷ, đã hoàn tiền hoặc đã đóng.",
+      "Hợp đồng còn đang được thực hiện: biên bản thanh lý có khi đơn đã hoàn tất, đã hủy, đã hoàn tiền hoặc đã đóng.",
       error,
     );
   }

@@ -107,17 +107,17 @@ describe("chọn hoàn / giữ làm khoản trừ (TT-11)", () => {
     expect(payableSourceText(payable())).toBe("Bớt phần giao thiếu");
     expect(
       payableSourceText(payable({ sourceKind: "SETTLEMENT", sourceLabel: "ORDER_CANCELLED" })),
-    ).toBe("Huỷ đơn");
+    ).toBe("Hủy đơn");
     expect(payableSourceText(payable({ sourceKind: "NEW", sourceLabel: "NEW" }))).toBe(
       "Số tiền phải trả bạn",
     );
-    // GT-44: phí giao lại bị huỷ khi rút quyết định giao lại.
+    // GT-44: phí giao lại bị hủy khi rút quyết định giao lại.
     expect(
       payableSourceText(payable({ sourceKind: "FEE_CANCELLED", sourceLabel: "FEE_CANCELLED" })),
-    ).toBe("Phí giao lại được huỷ");
+    ).toBe("Phí giao lại được hủy");
     // Khoản trừ ở danh sách: chỉ có sourceKind; nguồn chung không nói được gì.
     expect(knownPayableSourceText({ sourceKind: "FEE_CANCELLED", sourceLabel: null })).toBe(
-      "Phí giao lại được huỷ",
+      "Phí giao lại được hủy",
     );
     expect(knownPayableSourceText({ sourceKind: "SETTLEMENT", sourceLabel: null })).toBeNull();
   });

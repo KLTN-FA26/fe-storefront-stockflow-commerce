@@ -7,37 +7,37 @@ import { cn } from "@/lib/cn";
 import { LANDING_FACTS, LANDING_LINKS } from "./data/landing-facts";
 import css from "./quick-faq.module.css";
 import { column, LandingSection, SectionLink, SectionTitle } from "./section";
-import { serif } from "./type";
 
 /** Questions the page has not answered above; the full list, with every rule, is the questions page's. */
 export const FAQ_ITEMS: readonly { question: string; answer: string }[] = [
   {
-    question: "Tôi cần gửi tệp gì?",
+    question: "Cần gửi tệp thiết kế nào?",
     answer:
-      "Ảnh PNG, JPEG hoặc WebP ở kích thước in thật. Nếu có tệp gốc AI, PDF, EPS, SVG hoặc CDR thì gửi kèm.",
+      "Tệp ảnh PNG, JPEG hoặc WebP theo kích thước in thực tế. Nếu có tệp gốc AI, PDF, EPS, SVG hoặc CDR, Quý khách vui lòng gửi kèm.",
   },
   {
     question: "Ai duyệt thiết kế?",
     answer:
-      "Nhân viên Sale xem trước, điều phối sản xuất duyệt kỹ thuật. Thiết kế bị trả lại luôn có ghi lý do.",
+      "Nhân viên kinh doanh xem trước, bộ phận sản xuất duyệt kỹ thuật. Thiết kế chưa đạt được trả lại kèm lý do.",
   },
   {
-    question: "Ai theo đơn của tôi?",
-    answer: `Một nhân viên Sale, từ báo giá đến chuyến giao cuối. Chat từ ${LANDING_FACTS.chatHours}, trả lời tin đầu trong khoảng ${LANDING_FACTS.firstReplyMinutes} phút.`,
+    question: "Ai phụ trách đơn hàng?",
+    answer: `Một nhân viên kinh doanh, từ khi báo giá đến khi hoàn tất giao hàng. Thời gian chat: ${LANDING_FACTS.chatHours}. Mục tiêu phản hồi tin nhắn đầu tiên: ${LANDING_FACTS.firstReplyMinutes} phút làm việc.`,
   },
   {
-    question: "Làm sao kiểm một hợp đồng là thật?",
-    answer: "Quét mã QR trên trang chứng thực chữ ký của hợp đồng để mở trang xác minh.",
-  },
-  {
-    question: "Đổi địa chỉ giao được không?",
+    question: "Xác minh hợp đồng bằng cách nào?",
     answer:
-      "Được, qua nhân viên Sale, tới trước khi xe đầu tiên của đơn nhận hàng. Thay đổi ghi vào phụ lục hợp đồng và có thể có phụ phí.",
+      "Quý khách quét mã QR trên trang chứng nhận ký điện tử đính kèm hợp đồng để mở trang xác minh.",
   },
   {
-    question: "Khi nào có hoá đơn?",
+    question: "Có thể đổi địa điểm giao hàng không?",
     answer:
-      "Sau mỗi lần giao thành công, theo số lượng thực giao. Hoá đơn gửi về email nhận hoá đơn.",
+      "Có. Quý khách liên hệ nhân viên kinh doanh trước khi xe đầu tiên của đơn hàng rời kho. Thay đổi được ghi trong phụ lục hợp đồng và có thể phát sinh phụ phí.",
+  },
+  {
+    question: "Khi nào có hóa đơn?",
+    answer:
+      "Hóa đơn điện tử GTGT được lập sau mỗi lần giao hàng thành công, theo số lượng thực giao, và gửi đến email nhận hóa đơn.",
   },
 ];
 
@@ -69,7 +69,7 @@ export function QuickFaq() {
   return (
     <LandingSection labelledBy="faq-title" className={cn(css.ground, "text-stock-ink")}>
       <div className={cn(column, css.scene)}>
-        <SectionTitle id="faq-title">Khách hay hỏi trước khi gửi yêu cầu</SectionTitle>
+        <SectionTitle id="faq-title">Câu hỏi thường gặp</SectionTitle>
         <div
           role="tablist"
           aria-orientation="vertical"
@@ -89,7 +89,7 @@ export function QuickFaq() {
               aria-controls={`dap-${index}`}
               aria-selected={index === open}
               tabIndex={index === open ? 0 : -1}
-              className={cn(serif.className, css.question)}
+              className={css.question}
               onClick={() => setOpen(index)}
             >
               {item.question}

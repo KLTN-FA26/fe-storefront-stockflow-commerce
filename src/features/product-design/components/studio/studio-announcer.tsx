@@ -10,7 +10,7 @@ export const STUDIO_ANNOUNCEMENTS = {
   textAdded: "Đã thêm chữ",
   drawingAdded: "Đã thêm lớp nét vẽ",
   backgroundAppliedToAll: "Đã áp dụng nền cho mọi mặt",
-  elementRemoved: "Đã xoá phần tử",
+  elementRemoved: "Đã xóa phần tử",
   copiedTo: (face: string) => `Đã sao chép sang ${face}`,
   saved: "Đã lưu",
   submitted: "Đã gửi duyệt",

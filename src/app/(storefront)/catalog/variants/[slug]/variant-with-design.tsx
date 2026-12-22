@@ -15,7 +15,7 @@ function VariantPrintTerms({ variantSlug }: { variantSlug: string }) {
  * The variant page composes the design feature's entry into the catalog screen. A render prop
  * cannot cross from a Server Component, so this small client module holds it. The catalog screen
  * shows the entry only for a customizable product, which its purchase panel already quotes
- * through "Chat với Sale": the entry does not offer the chat a second time.
+ * through "Chat tư vấn": the entry does not offer the chat a second time.
  */
 export function VariantWithDesign({ slug }: { slug: string }) {
   return (

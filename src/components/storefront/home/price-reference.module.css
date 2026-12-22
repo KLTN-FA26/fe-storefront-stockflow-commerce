@@ -11,7 +11,7 @@
   /* The page's column (globals.css: `--page-w`), as a length the figure can be measured in. */
   --col: min(var(--view-w, 100vw), max(85rem, calc(var(--stage) * 1.9)));
   /* The large figure. */
-  --big: clamp(8rem, min(calc(var(--col) * 0.1235), calc(var(--stage) * 0.3)), 18rem);
+  --big: clamp(5.5rem, min(calc(var(--col) * 0.088), calc(var(--stage) * 0.22)), 13rem);
   display: grid;
   grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
   grid-template-rows: auto minmax(0, 1fr) auto var(--floor);
@@ -86,8 +86,7 @@
   align-items: baseline;
   margin-left: -0.035em;
   font-size: var(--big);
-  font-stretch: 62.5%;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1;
   white-space: nowrap;
@@ -217,7 +216,7 @@
 
 .marks span {
   position: absolute;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.5rem;
   white-space: nowrap;
   translate: -50% 0;

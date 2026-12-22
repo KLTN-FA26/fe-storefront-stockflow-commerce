@@ -99,7 +99,7 @@ const EVENT_LABELS: Record<DesignEventType, string> = {
   SUBMITTED_FOR_REVIEW: "Gửi duyệt",
   RETURNED: "Bị trả lại",
   APPROVED: "Đã duyệt",
-  ARCHIVED: "Xoá bản nháp",
+  ARCHIVED: "Xóa bản nháp",
   ADDED_TO_PROJECT: "Thêm vào dự án",
   REMOVED_FROM_PROJECT: "Gỡ khỏi dự án",
   QUOTE_REQUESTED: "Yêu cầu báo giá",

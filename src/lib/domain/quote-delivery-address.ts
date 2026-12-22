@@ -30,7 +30,7 @@ export const quoteDeliveryAddressDtoSchema = z.object({
 export type QuoteDeliveryAddress = z.infer<typeof quoteDeliveryAddressDtoSchema>;
 
 /**
- * "12 Nguyễn Huệ, Toà Saigon Centre, Phường Sài Gòn, Thành phố Hồ Chí Minh": the order page's shape; a
+ * "12 Nguyễn Huệ, Tòa Saigon Centre, Phường Sài Gòn, Thành phố Hồ Chí Minh": the order page's shape; a
  * part the snapshot lacks is left out.
  */
 export function deliveryAddressLine(

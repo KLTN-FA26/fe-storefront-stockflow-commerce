@@ -143,7 +143,7 @@ export function OrderDetailContent({
                 : "active",
           },
           {
-            label: "Hoá đơn",
+            label: "Hóa đơn",
             detail: firstInvoice ? invoiceNumberText(firstInvoice) : undefined,
             href: firstInvoice ? "?tab=invoices" : STORE_ROUTES.account.invoices,
           },
@@ -180,7 +180,7 @@ export function OrderDetailContent({
                   ["contract", "Hợp đồng"],
                   ["payments", "Thanh toán"],
                   ["shipping", "Giao hàng"],
-                  ["invoices", "Hoá đơn"],
+                  ["invoices", "Hóa đơn"],
                   ["history", "Lịch sử"],
                 ] as const
               ).map(([value, label]) => (

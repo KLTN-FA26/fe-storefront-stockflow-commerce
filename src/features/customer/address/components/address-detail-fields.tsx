@@ -29,8 +29,8 @@ const CONTACT_FIELDS: readonly TextFieldConfig[] = [
 const STREET_FIELDS: readonly TextFieldConfig[] = [
   {
     name: "line2",
-    label: "Toà nhà, tầng, căn hộ (không bắt buộc)",
-    placeholder: "Ví dụ: Toà A, tầng 5, căn 502",
+    label: "Tòa nhà, tầng, căn hộ (không bắt buộc)",
+    placeholder: "Ví dụ: Tòa A, tầng 5, căn 502",
   },
   {
     name: "postalCode",

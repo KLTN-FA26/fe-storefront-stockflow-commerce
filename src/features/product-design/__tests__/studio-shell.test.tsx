@@ -254,7 +254,7 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     await user.click(railItem("Nền (G)"));
     const options = within(toolOptions()!);
     expect(options.getByRole("radio", { name: "Màu" })).toBeDisabled();
-    expect(options.getByRole("radio", { name: "Hoạ tiết" })).toBeDisabled();
+    expect(options.getByRole("radio", { name: "Họa tiết" })).toBeDisabled();
     expect(options.getByRole("radio", { name: "Không nền" })).toBeEnabled();
     expect(options.getByText(/không dùng nền/)).toBeInTheDocument();
   });
@@ -343,7 +343,7 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
 
     await user.click(railItem("Lớp"));
     const row = within(screen.getByRole("group", { name: "Chữ: Nhà Mình" }));
-    for (const name of ["Ẩn", "Khoá", "Đưa xuống"]) {
+    for (const name of ["Ẩn", "Khóa", "Đưa xuống"]) {
       expect(row.getByRole("button", { name })).toBeDisabled();
     }
     await user.click(railItem("Kiểm tra"));

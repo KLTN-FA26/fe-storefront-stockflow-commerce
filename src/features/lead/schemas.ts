@@ -33,7 +33,7 @@ export function normalizeTaxCode(raw: string): string | null {
   return null;
 }
 
-export const TAX_CODE_MESSAGE = "Mã số thuế gồm 10 số, hoặc 13 số (dạng 0123456789-001)";
+export const TAX_CODE_MESSAGE = "Mã số thuế gồm 10 chữ số, hoặc 13 chữ số (dạng 0123456789-001)";
 
 const taxCode = requiredString("Vui lòng nhập mã số thuế").transform((value, ctx) => {
   const normalized = normalizeTaxCode(value);
@@ -49,9 +49,9 @@ const optionalText = (max: number) => z.string().trim().max(max, `Tối đa ${ma
  * re-checks everything. `website` is the honeypot: a person never sees it, a bot that fills every input does.
  */
 export const leadFormSchema = z.object({
-  companyName: requiredString("Vui lòng nhập tên công ty").max(200, "Tối đa 200 ký tự"),
+  companyName: requiredString("Vui lòng nhập tên doanh nghiệp").max(200, "Tối đa 200 ký tự"),
   taxCode,
-  contactName: requiredString("Vui lòng nhập tên người liên hệ").max(100, "Tối đa 100 ký tự"),
+  contactName: requiredString("Vui lòng nhập họ và tên người liên hệ").max(100, "Tối đa 100 ký tự"),
   contactTitle: optionalText(100),
   phone: requiredString("Vui lòng nhập số điện thoại").pipe(vietnamPhone),
   email: requiredString("Vui lòng nhập email")
@@ -63,7 +63,7 @@ export const leadFormSchema = z.object({
   note: optionalText(1000),
   // The details are processed only with the person's consent; the box is never ticked in advance.
   consent: z.boolean().refine((value) => value, {
-    message: "Vui lòng đồng ý để chúng tôi xử lý thông tin liên hệ của bạn",
+    message: "Vui lòng đồng ý để chúng tôi xử lý dữ liệu cá nhân Quý khách cung cấp",
   }),
   website: z.string(),
 });

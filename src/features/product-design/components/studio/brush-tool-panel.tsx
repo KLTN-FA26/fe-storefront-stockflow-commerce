@@ -15,7 +15,7 @@ import { useEditorState, useStudio } from "./studio-context";
 
 const MESSAGES = {
   nothingToErase: "Mặt này chưa có nét vẽ nào để tẩy. Hãy vẽ trước, rồi dùng Tẩy.",
-  full: "Mặt này đã đủ số phần tử tối đa, hãy xoá bớt hoặc chọn một lớp nét vẽ để vẽ tiếp.",
+  full: "Mặt này đã đủ số phần tử tối đa, hãy xóa bớt hoặc chọn một lớp nét vẽ để vẽ tiếp.",
 } as const;
 
 /**
@@ -53,7 +53,7 @@ export function BrushToolPanel({ mode }: { mode: "brush" | "eraser" }) {
           <Alert tone="info">{MESSAGES.nothingToErase}</Alert>
         )}
         <p className="text-ink-tertiary text-xs">
-          Tẩy chỉ xoá nét vẽ của lớp đang chọn (hoặc lớp nét vẽ trên cùng), không chạm vào ảnh, chữ
+          Tẩy chỉ xóa nét vẽ của lớp đang chọn (hoặc lớp nét vẽ trên cùng), không chạm vào ảnh, chữ
           hay nền.
         </p>
       </div>

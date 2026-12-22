@@ -10,7 +10,6 @@ import { LANDING_LINKS } from "./data/landing-facts";
 import { hasEvery, type PrintFacts } from "./data/print-facts";
 import css from "./method-table.module.css";
 import { column, focusRing, LandingSection, SectionLink, SectionTitle } from "./section";
-import { serif } from "./type";
 
 const whole = new Intl.NumberFormat("vi-VN");
 
@@ -22,7 +21,7 @@ const DRAWN: Readonly<Record<MethodProcess, string>> = {
   FLEXO: "/print/mark-flexo.webp",
 };
 
-const COUNTED = ["", "một", "hai", "ba", "bốn"];
+const COUNTED = ["", "Một", "Hai", "Ba", "Bốn"];
 
 /**
  * One orange, a quarter of it by each print method, so the difference is seen before it is read; pointing at a method
@@ -47,12 +46,12 @@ export function MethodTable({ facts }: { facts: PrintFacts | null }) {
     <LandingSection labelledBy="methods-title" className="bg-stock-paper text-stock-ink">
       <div className={cn(column, css.scene)}>
         <SectionTitle id="methods-title" className={css.title}>
-          Một quả cam, {COUNTED[methods.length]} cách in
+          {COUNTED[methods.length]} công nghệ in
         </SectionTitle>
 
         <div
           role="img"
-          aria-label="Cùng một quả cam vẽ phóng to, mỗi phần in theo một cách"
+          aria-label="Cùng một hình quả cam phóng to, mỗi phần thể hiện một công nghệ in"
           className={css.fruit}
         >
           {methods.map(({ code, corner }) => (
@@ -81,8 +80,8 @@ export function MethodTable({ facts }: { facts: PrintFacts | null }) {
               <button
                 type="button"
                 aria-pressed={pressed === code}
-                aria-label={`${name}: xem cả quả cam in cách này`}
-                className={cn(css.name, serif.className, focusRing)}
+                aria-label={`${name}: xem toàn bộ hình in bằng công nghệ này`}
+                className={cn(css.name, focusRing)}
                 onClick={() => setPressed(pressed === code ? null : code)}
                 onPointerEnter={(event) => event.pointerType === "mouse" && setPointed(code)}
                 onPointerLeave={() => setPointed(null)}
@@ -94,7 +93,7 @@ export function MethodTable({ facts }: { facts: PrintFacts | null }) {
                 <p className={css.facts}>
                   Tối đa {fact.maxColours} màu, {fact.whiteInk ? "có" : "không có"} mực trắng.
                   {withQuantity || withDays ? <br /> : null}
-                  {withQuantity ? `Thường từ ${whole.format(fact.minQuantity ?? 0)} cái` : null}
+                  {withQuantity ? `Nên đặt từ ${whole.format(fact.minQuantity ?? 0)} cái` : null}
                   {withQuantity && withDays ? ", in " : null}
                   {withDays ? `${withQuantity ? "" : "In "}khoảng ${fact.leadTimeDays} ngày` : null}
                   {withQuantity || withDays ? "." : null}
@@ -107,11 +106,11 @@ export function MethodTable({ facts }: { facts: PrintFacts | null }) {
         </ul>
 
         <SectionLink href={LANDING_LINKS.printMethods} className={css.link!}>
-          Xem chi tiết từng cách in
+          Xem chi tiết từng công nghệ in
         </SectionLink>
         <p className={css.note}>
-          Hình vẽ phóng to, không phải bản in thật.
-          {withQuantity || withDays ? " Số lượng và số ngày chỉ để tham khảo." : null}
+          Hình minh họa, không phải ảnh chụp bản in.
+          {withQuantity || withDays ? " Số lượng và thời gian in là số liệu tham khảo." : null}
         </p>
       </div>
     </LandingSection>

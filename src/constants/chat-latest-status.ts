@@ -9,10 +9,10 @@ export const CHAT_LATEST_CARD_KIND: Readonly<Record<string, string>> = {
   PAYMENT_INFO: "Thông tin chuyển khoản",
   PAYMENT_REMINDER: "Nhắc thanh toán",
   SAMPLE_APPROVAL: "Mẫu in",
-  INVOICE: "Hoá đơn",
+  INVOICE: "Hóa đơn",
   ORDER_STATUS: "Đơn hàng",
   PRODUCTION_PROGRESS: "Tiến độ sản xuất",
-  CANCELLATION_REQUEST: "Yêu cầu huỷ đơn",
+  CANCELLATION_REQUEST: "Yêu cầu hủy đơn",
   RETURN_REQUEST: "Yêu cầu trả hàng",
   DELIVERY_FAILURE: "Giao hàng không thành công",
   // P7 (16 §4.6 bước 22a): thẻ "Giao thiếu N thùng"

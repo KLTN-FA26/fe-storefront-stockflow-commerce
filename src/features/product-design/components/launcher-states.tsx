@@ -68,7 +68,7 @@ export function LauncherFrame({
 }
 
 /**
- * "Chat với Sale" about the variant of the launcher link (chat kind VARIANT, 16 BR-02; chốt 2026-12-02): the variant's
+ * "Chat tư vấn" about the variant of the launcher link (chat kind VARIANT, 16 BR-02; chốt 2026-12-02): the variant's
  * id is read by its slug; until it is known (or if it cannot be read) the chat opens without a context rather than not
  * at all.
  */
@@ -191,7 +191,7 @@ export function LauncherDraftLimit({ limit }: { limit: number }) {
   return (
     <EmptyState
       title={`Bạn đã có ${limit} bản nháp`}
-      description="Hãy xoá bớt bản nháp không dùng đến trong các dự án thiết kế trước khi tạo bản mới."
+      description="Hãy xóa bớt bản nháp không dùng đến trong các dự án thiết kế trước khi tạo bản mới."
       action={
         <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
           <Link href={STORE_ROUTES.design.projects}>Xem dự án thiết kế</Link>

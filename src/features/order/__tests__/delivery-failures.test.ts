@@ -21,7 +21,7 @@ describe("D58 §2.K — đơn giữ vì hàng giao chưa thành công", () => {
   it("holdReasonPublic AWAITING_DELIVERY_DECISION không còn rơi về 'đang xem xét'", () => {
     const reason = holdReasonSchema.parse("AWAITING_DELIVERY_DECISION");
     expect(reason).toBe("AWAITING_DELIVERY_DECISION");
-    expect(HOLD_REASON_LABEL[reason]).toMatch(/giao lại hoặc huỷ phần chưa giao/);
+    expect(HOLD_REASON_LABEL[reason]).toMatch(/giao lại hoặc hủy phần chưa giao/);
     expect(requestReason("ON_HOLD", reason).help).toMatch(/Lần giao hàng chưa thành công/);
   });
 });

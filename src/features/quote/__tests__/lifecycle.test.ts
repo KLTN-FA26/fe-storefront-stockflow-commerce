@@ -101,7 +101,7 @@ describe("status labels", () => {
     expect(QUOTE_STATUS_META.CHANGES_REQUESTED.label).toBe("Đã yêu cầu sửa");
     expect(QUOTE_STATUS_META.ACCEPTED.label).toBe("Đã chấp nhận");
     expect(QUOTE_STATUS_META.EXPIRED.label).toBe("Hết hiệu lực");
-    expect(QUOTE_STATUS_META.CANCELLED.label).toBe("Đã huỷ");
+    expect(QUOTE_STATUS_META.CANCELLED.label).toBe("Đã hủy");
     expect(QUOTE_STATUS_META.CONVERTED.label).toBe("Đã tạo đơn");
     for (const status of QUOTE_STATUSES) expect(QUOTE_STATUS_META[status].label).not.toBe(status);
   });

@@ -447,7 +447,7 @@ describe("Gửi duyệt", () => {
     for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("DRAFT");
   });
 
-  it("Huỷ stops the run and sends nothing", async () => {
+  it("Hủy stops the run and sends nothing", async () => {
     const { store } = backend;
     const projectId = await newProject(store);
     const a = await draftOf(store, projectId, "Ly A");
@@ -461,7 +461,7 @@ describe("Gửi duyệt", () => {
     await within(await rowOf("Ly A")).findByRole("progressbar", {}, SLOW);
     await waitFor(() => expect(draw.previews()).toBe(1), SLOW); // a's preview is being drawn
 
-    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
     expect(env.closed).toHaveBeenCalled();
     releaseFirst();
 
@@ -475,7 +475,7 @@ describe("Gửi duyệt", () => {
     for (const id of [a, b]) expect((await designOf(store, id)).status).toBe("DRAFT");
   });
 
-  it("Huỷ ends a preview that waits for its 3D model at once: nothing more is started or recorded", async () => {
+  it("Hủy ends a preview that waits for its 3D model at once: nothing more is started or recorded", async () => {
     const { store } = backend;
     const projectId = await newProject(store);
     const a = await draftOf(store, projectId, "Ly A");
@@ -500,7 +500,7 @@ describe("Gửi duyệt", () => {
     await send(user);
     await waitFor(() => expect(previews).toBe(1), SLOW);
 
-    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
 
     expect(env.closed).toHaveBeenCalled();
     // Released without anyone settling the preview: the abort alone ended its wait.
@@ -564,7 +564,7 @@ describe("Gửi duyệt: what the customer is told", () => {
     const alert = await screen.findByRole("alert", {}, SLOW);
     expect(alert).toHaveTextContent("Chưa rõ lượt duyệt đã mở chưa.");
     expect(alert).not.toHaveTextContent("Chưa gửi bản nào");
-    expect(screen.queryByRole("button", { name: "Huỷ" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hủy" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Đóng" })).toBeInTheDocument();
     offline = false;
 

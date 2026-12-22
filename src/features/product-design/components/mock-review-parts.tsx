@@ -47,7 +47,7 @@ export function PendingDesigns() {
 }
 
 /**
- * "Xoá dữ liệu mock" asks first, then reseeds the mock. The designs are re-read; the projects and
+ * "Xóa dữ liệu mock" asks first, then reseeds the mock. The designs are re-read; the projects and
  * the open rounds are RESET, not just marked stale: the reseed empties them, and what a screen
  * holds of them must go, not stay on show until the next read.
  */
@@ -67,14 +67,14 @@ export function ResetData() {
   if (!asking) {
     return (
       <Button variant="outline" className="min-h-11" onClick={() => setAsking(true)}>
-        Xoá dữ liệu mock
+        Xóa dữ liệu mock
       </Button>
     );
   }
   return (
     <div className="flex flex-col gap-2">
       <p className="text-ink-primary text-sm">
-        Xoá toàn bộ thiết kế giả lập và nạp lại dữ liệu mẫu?
+        Xóa toàn bộ thiết kế giả lập và nạp lại dữ liệu mẫu?
       </p>
       <div className="flex gap-2">
         <Button
@@ -83,10 +83,10 @@ export function ResetData() {
           disabled={reset.isPending}
           onClick={() => reset.mutate()}
         >
-          Xoá hết
+          Xóa hết
         </Button>
         <Button variant="outline" className="min-h-11 flex-1" onClick={() => setAsking(false)}>
-          Huỷ
+          Hủy
         </Button>
       </div>
     </div>

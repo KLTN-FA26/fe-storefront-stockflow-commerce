@@ -1,34 +1,32 @@
 import Image from "next/image";
 
 import { cn } from "@/lib/cn";
+import { TEMPLATE_PARTS } from "@/content/pages/design-guide";
 
-/** The three lines of a template a designer must read, with what the check does about each. */
-const PARTS = [
-  { name: "Vùng in", text: "Chi tiết nằm ngoài vùng này bị chặn." },
-  { name: "Vùng an toàn", text: "Chi tiết sát mép vùng này chỉ được nhắc." },
-  { name: "Đường nối", text: "Khi in quấn quanh thân, chi tiết nằm trên đường nối bị chặn." },
-] as const;
+/** Each line as it is drawn on the sheet, in the order of `TEMPLATE_PARTS`. */
+const MARKS = [
+  <path key="in" d="M2 2H54V22H2Z" fill="none" stroke="currentColor" strokeWidth="2.5" />,
+  <path key="an-toan" d="M0 12H56" stroke="currentColor" strokeWidth="2.5" strokeDasharray="9 6" />,
+  <path key="noi" d="M0 5H56V19H0Z" fill="currentColor" />,
+];
+
+function PartMark({ index }: { index: number }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 56 24" className="h-6 w-14 shrink-0">
+      {MARKS[index]}
+    </svg>
+  );
+}
 
 /** The key to the lines of the sheet. */
 export function TemplateKey({ className }: { className?: string }) {
-  const marks = [
-    <path key="in" d="M2 2H54V22H2Z" fill="none" stroke="var(--print-indigo)" strokeWidth="2.5" />,
-    <path
-      key="an-toan"
-      d="M0 12H56"
-      stroke="var(--print-indigo)"
-      strokeWidth="2.5"
-      strokeDasharray="9 6"
-    />,
-    <path key="noi" d="M0 5H56V19H0Z" fill="var(--print-indigo)" />,
-  ];
   return (
-    <ul className={cn("space-y-3 text-base leading-6 font-semibold", className)}>
-      {PARTS.map((part, index) => (
+    <ul className={cn("text-support space-y-3 font-semibold", className)}>
+      {TEMPLATE_PARTS.map((part, index) => (
         <li key={part.name} className="flex items-center gap-x-4">
-          <svg aria-hidden="true" viewBox="0 0 56 24" className="h-6 w-14 shrink-0">
-            {marks[index]}
-          </svg>
+          <span className="text-print-indigo">
+            <PartMark index={index} />
+          </span>
           {part.name}
         </li>
       ))}
@@ -38,10 +36,13 @@ export function TemplateKey({ className }: { className?: string }) {
 
 export function TemplateParts() {
   return (
-    <dl className="divide-border-default -mt-3 divide-y">
-      {PARTS.map((part) => (
-        <div key={part.name} className="grid grid-cols-[11rem_1fr] items-baseline py-3">
-          <dt className="heading-serif-small">{part.name}</dt>
+    <dl className="divide-border-default border-border-strong divide-y border-y">
+      {TEMPLATE_PARTS.map((part, index) => (
+        <div key={part.name} className="grid grid-cols-[4.75rem_9rem_1fr] items-center py-4">
+          <span className="text-accent">
+            <PartMark index={index} />
+          </span>
+          <dt className="heading-page-small">{part.name}</dt>
           <dd className="text-read text-pretty">{part.text}</dd>
         </div>
       ))}

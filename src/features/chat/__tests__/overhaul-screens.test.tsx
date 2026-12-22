@@ -46,7 +46,7 @@ describe("Legacy fresh links", () => {
   });
 });
 
-describe("D2: 'Chat với Sale' continuing an open general conversation says so", () => {
+describe("D2: 'Chat tư vấn' continuing an open general conversation says so", () => {
   it("goes to the thread with ?continued=1 when the BE reused one", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: PERMISSIONS });
     const user = userEvent.setup();
@@ -166,7 +166,7 @@ describe("D11.6 and D12.1 in the thread header", () => {
       ],
     });
     expect(
-      await screen.findByRole("link", { name: "Yêu cầu huỷ / trả hàng cho đơn này" }),
+      await screen.findByRole("link", { name: "Yêu cầu hủy / trả hàng cho đơn này" }),
     ).toHaveAttribute("href", "/account/orders/o-1#order-help-heading");
   });
 

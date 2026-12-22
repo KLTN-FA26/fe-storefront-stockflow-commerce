@@ -19,7 +19,7 @@ type Row = { element: DesignElement; label: string; index: number };
  * surface's elements, topmost first. The selected option is the editor's selection; arrows,
  * Home and End move it, Enter starts editing a text (`onEditText`), Delete removes it, and the
  * studio's command shortcuts (Ctrl+Z, Ctrl+D, Ctrl+] / Ctrl+[) work here too. Beside each option,
- * a group named after it holds "Ẩn"/"Hiện", "Khoá"/"Mở khoá", "Đưa lên" and "Đưa xuống" (the
+ * a group named after it holds "Ẩn"/"Hiện", "Khóa"/"Mở khóa", "Đưa lên" and "Đưa xuống" (the
  * keyboard way to reorder). The buttons sit outside the listbox, which may only own options; only
  * the selected row's buttons are tab stops.
  */
@@ -122,7 +122,7 @@ export function LayersPanel({ onEditText }: { onEditText?: (id: string) => void 
               {element.hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
             </StudioIconButton>
             <StudioIconButton
-              label={element.locked ? "Mở khoá" : "Khoá"}
+              label={element.locked ? "Mở khóa" : "Khóa"}
               tabIndex={element.id === selectedId ? 0 : -1}
               disabled={readOnly}
               onClick={() => toggle(element, "locked")}

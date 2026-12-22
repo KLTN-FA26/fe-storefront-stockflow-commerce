@@ -97,7 +97,7 @@ function MoveIntoBody({ project, onDone }: { project: DesignProject; onDone: () 
           disabled={move.isPending}
           onClick={onDone}
         >
-          Huỷ
+          Hủy
         </Button>
         <Button
           type="button"

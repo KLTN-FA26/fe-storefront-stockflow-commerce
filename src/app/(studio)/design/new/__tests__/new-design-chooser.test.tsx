@@ -24,7 +24,7 @@ describe("/design/new without a product or SKU (S08-11)", () => {
     renderWithProviders(<NewDesignChooser />);
 
     const dialog = await screen.findByRole("dialog", { name: "Thiết kế mới" });
-    await user.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByText("Chưa chọn quy cách để thiết kế")).toBeInTheDocument();

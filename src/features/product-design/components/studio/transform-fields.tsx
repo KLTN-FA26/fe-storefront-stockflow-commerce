@@ -72,7 +72,7 @@ export function TransformFields({ target }: { target: Selection }) {
       ) : null}
       {locked ? (
         <p className="text-ink-tertiary text-xs">
-          Phần tử đang khoá: mở khoá trong Lớp để di chuyển, xoay hay xoá.
+          Phần tử đang khóa: mở khóa trong Lớp để di chuyển, xoay hay xóa.
         </p>
       ) : null}
       <div className="grid grid-cols-2 gap-2">

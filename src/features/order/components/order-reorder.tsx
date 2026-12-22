@@ -16,7 +16,7 @@ const GOODS_ARRIVED: ReadonlySet<OrderDisplayGroup> = new Set<OrderDisplayGroup>
 
 /**
  * "Đặt lại" (kltn-docs 14 §4.1 step 6, HOP-DONG-API-B §B6): the customer does not order on the portal, so ordering
- * again opens the reorder page, which fills a new quote request per design project from this order; "Chat với Sale"
+ * again opens the reorder page, which fills a new quote request per design project from this order; "Chat tư vấn"
  * stays there as the other way. Offered only once the goods arrived (SF-UX-35): before that it is noise beside the
  * order's own next step.
  */

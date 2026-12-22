@@ -42,7 +42,7 @@ function InvoiceDownloads({ invoice }: { invoice: CustomerEInvoice }) {
           key={kind}
           variant="outline"
           disabled={busy}
-          aria-label={`Tải ${kind} hoá đơn ${invoiceNumberText(invoice)}`}
+          aria-label={`Tải ${kind} hóa đơn ${invoiceNumberText(invoice)}`}
           onClick={() => void download(kind)}
         >
           {kind}
@@ -60,7 +60,7 @@ export function InvoicesScreen() {
   const query = useMyEInvoices(Math.max(0, page - 1), allowed);
   return (
     <div className="space-y-4">
-      <PageHeader title="Hoá đơn" titleHidden />
+      <PageHeader title="Hóa đơn" titleHidden />
       {permissions.isPending ? (
         <p role="status">Đang tải…</p>
       ) : !allowed ? (
@@ -77,9 +77,9 @@ export function InvoicesScreen() {
       ) : (
         <>
           {!query.data.items.length ? (
-            <p>Chưa có hoá đơn</p>
+            <p>Chưa có hóa đơn</p>
           ) : (
-            <ul aria-label="Hoá đơn của tôi" className="space-y-3">
+            <ul aria-label="Hóa đơn của tôi" className="space-y-3">
               {query.data.items.map((invoice) => (
                 <li key={invoice.id}>
                   <SurfaceCard className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]">
@@ -106,7 +106,7 @@ export function InvoicesScreen() {
             </ul>
           )}
           <ListPagination
-            label="Phân trang hoá đơn"
+            label="Phân trang hóa đơn"
             page={query.data.page + 1}
             totalPages={query.data.totalPages}
             hasPrevious={query.data.hasPrevious}

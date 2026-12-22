@@ -105,7 +105,7 @@ export function TransferCard({
         <p className="text-ink-secondary">
           {payload.status === "PAID"
             ? "Đợt này đã được ghi nhận thanh toán đủ."
-            : "Đợt thanh toán này đã huỷ, bạn không cần chuyển khoản."}
+            : "Đợt thanh toán này đã hủy, bạn không cần chuyển khoản."}
         </p>
       ) : transfer && payload.amount > 0 ? (
         <>

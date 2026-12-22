@@ -10,7 +10,7 @@ const RETURN_MESSAGES: Record<string, string> = {
   NOT_FOUND: "Không tìm thấy đơn hàng hoặc yêu cầu trả hàng này trong tài khoản của bạn.",
   RETURN_REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu trả hàng này trong tài khoản của bạn.",
   CUSTOMER_NOT_FOUND: "Tài khoản chưa được liên kết với hồ sơ khách hàng.",
-  ORDER_CANCELLED: "Đơn hàng đã huỷ nên không có hàng để trả.",
+  ORDER_CANCELLED: "Đơn hàng đã hủy nên không có hàng để trả.",
   RETURN_ORDER_NOT_DELIVERED: "Đơn chưa giao xong nên chưa thể yêu cầu trả hàng.",
   // Since WF-05 Q-15 the BE sends this only for a closed order; an older BE also for one settled by a return.
   RETURN_ORDER_NOT_RETURNABLE:

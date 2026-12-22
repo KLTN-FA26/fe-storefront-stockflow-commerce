@@ -37,7 +37,7 @@ export function ContentSection({
       <h2
         id={`${id}-title`}
         className={cn(
-          "text-ink-primary heading-serif text-section",
+          "text-ink-primary heading-page text-section",
           wide ? "mb-6" : "lg:col-span-3 lg:pr-6",
         )}
       >

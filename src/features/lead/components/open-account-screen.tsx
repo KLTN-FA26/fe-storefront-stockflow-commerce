@@ -12,12 +12,12 @@ import { LeadForm } from "./lead-form";
 
 /** What happens after the form, so a visitor knows no account is opened on the spot (KE-HOACH §10.3). */
 const NEXT_STEPS = [
-  { icon: PhoneCall, text: "Sale gọi lại để tư vấn." },
-  { icon: Building2, text: "Sale xác minh doanh nghiệp theo mã số thuế." },
-  { icon: KeyRound, text: "Bạn nhận email mời kích hoạt tài khoản cổng khách hàng." },
+  { icon: PhoneCall, text: "Nhân viên kinh doanh liên hệ tư vấn." },
+  { icon: Building2, text: "Chúng tôi xác minh doanh nghiệp theo mã số thuế." },
+  { icon: KeyRound, text: "Quý khách nhận email kích hoạt tài khoản trên cổng khách hàng." },
 ] as const;
 
-const SENT_MESSAGE = "Đã nhận yêu cầu, Sale sẽ liên hệ lại";
+const SENT_MESSAGE = "Chúng tôi đã nhận được yêu cầu của Quý khách";
 
 /**
  * `/mo-tai-khoan`: "Mở tài khoản doanh nghiệp / Yêu cầu tư vấn", channel B of KE-HOACH sales owner §10.3. Public: the
@@ -37,7 +37,8 @@ export function OpenAccountScreen() {
               {SENT_MESSAGE}
             </h1>
             <p className="text-ink-secondary mx-auto max-w-[46ch] text-sm leading-6">
-              Cảm ơn bạn đã quan tâm. Sale sẽ gọi hoặc gửi email theo thông tin bạn để lại.
+              Cảm ơn Quý khách. Nhân viên kinh doanh sẽ liên hệ qua số điện thoại hoặc email Quý
+              khách đã cung cấp.
             </p>
           </div>
           <div className="flex w-full flex-col justify-center gap-3 sm:flex-row">
@@ -56,14 +57,16 @@ export function OpenAccountScreen() {
   return (
     <PageShell
       title="Mở tài khoản doanh nghiệp"
-      subtitle="Yêu cầu tư vấn: để lại thông tin, Sale sẽ liên hệ và mở tài khoản cho doanh nghiệp của bạn."
+      subtitle="Quý khách vui lòng cung cấp thông tin. Nhân viên kinh doanh sẽ liên hệ tư vấn và mở tài khoản cho doanh nghiệp."
     >
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <SurfaceCard>
           <LeadForm onSent={() => setSent(true)} />
         </SurfaceCard>
         <SurfaceCard as="aside" className="grid gap-4">
-          <h2 className="font-display text-ink-primary text-base font-semibold">Sau khi gửi</h2>
+          <h2 className="font-display text-ink-primary text-base font-semibold">
+            Sau khi gửi yêu cầu
+          </h2>
           <ol className="grid gap-3">
             {NEXT_STEPS.map(({ icon: Icon, text }) => (
               <li key={text} className="text-ink-secondary flex gap-3 text-sm leading-6">

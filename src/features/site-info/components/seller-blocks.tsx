@@ -31,7 +31,7 @@ export function FooterLegalBlock() {
       <p className="text-ink-tertiary text-xs leading-5">
         {isPending
           ? "Đang tải thông tin pháp nhân."
-          : "Chưa tải được thông tin pháp nhân. Thông tin này cũng ghi trên báo giá và hợp đồng."}
+          : "Chưa tải được thông tin pháp nhân. Thông tin này cũng được ghi trên báo giá và hợp đồng."}
       </p>
     );
   }
@@ -61,7 +61,7 @@ export function SellerDetails({ className }: { className?: string }) {
       <DataLoading label="Đang tải thông tin pháp nhân" />
     ) : (
       <DataUnavailable onRetry={() => void refetch()} className={className}>
-        Chưa tải được thông tin pháp nhân. Thông tin này cũng ghi trên báo giá và hợp đồng.
+        Chưa tải được thông tin pháp nhân. Thông tin này cũng được ghi trên báo giá và hợp đồng.
       </DataUnavailable>
     );
   }
@@ -102,7 +102,8 @@ export function SellerContacts() {
   if (data) {
     return (
       <DataUnavailable>
-        Hiện chưa có số điện thoại hay email chung. Bạn dùng một trong hai cách trên.
+        Hiện chưa có số điện thoại và email chung. Quý khách vui lòng liên hệ qua một trong hai kênh
+        trên.
       </DataUnavailable>
     );
   }

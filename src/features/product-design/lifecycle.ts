@@ -83,10 +83,10 @@ export const DESIGN_STATUS_META: Record<
     hint: "Thiết kế đã duyệt và không sửa được nữa. Muốn thay đổi, hãy tạo bản sửa.",
   },
   ARCHIVED: {
-    label: "Đã xoá",
+    label: "Đã xóa",
     tone: "muted",
     editable: false,
-    hint: "Bản nháp đã xoá.",
+    hint: "Bản nháp đã xóa.",
   },
 };
 

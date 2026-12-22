@@ -11,7 +11,7 @@ export function milestoneText(row: Installment): string | null {
     case "AFTER_DELIVERY":
       return `Sau giao${batch}${row.dueDays != null ? ` + ${row.dueDays} ngày` : ""}`;
     case "CANCELLATION_FEE":
-      return installmentMilestoneNote(row) ?? "Phí huỷ";
+      return installmentMilestoneNote(row) ?? "Phí hủy";
     case "FAILED_TRIP_FEE":
       return "Phí giao thất bại";
     case "ADDRESS_CHANGE_FEE":

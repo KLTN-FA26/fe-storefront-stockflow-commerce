@@ -72,7 +72,7 @@ export function ProcessPage() {
                       className="focus-visible:ring-stock-paper group block rounded-[var(--r-sm)] text-center focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:outline-none"
                     >
                       <Thing thing={step.thing} className="w-full" />
-                      <span className="mt-3 block text-base font-semibold whitespace-nowrap underline-offset-4 group-hover:underline">
+                      <span className="text-support mt-3 block font-semibold whitespace-nowrap underline-offset-4 group-hover:underline">
                         {step.short}
                       </span>
                     </a>
@@ -99,7 +99,7 @@ export function ProcessPage() {
           ))}
         </div>
       </div>
-      <ReadingStretch>
+      <ReadingStretch turned>
         <div className={cn(contentContainer, "pt-16 pb-20")}>
           {sections.map((section, index) => (
             <ContentSection

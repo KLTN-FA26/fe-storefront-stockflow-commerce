@@ -23,7 +23,7 @@ export const PRODUCTION_STATES = [
 export const productionStateSchema = tolerantEnum(PRODUCTION_STATES);
 
 /** What an ON_HOLD order is waiting for, as the customer may be told (never the internal reason). */
-// D58: AWAITING_DELIVERY_DECISION — đơn giữ vì hàng giao chưa thành công, chờ khách chọn giao lại / huỷ phần chưa giao
+// D58: AWAITING_DELIVERY_DECISION — đơn giữ vì hàng giao chưa thành công, chờ khách chọn giao lại / hủy phần chưa giao
 export const HOLD_REASONS = [
   "AWAITING_CREDIT_APPROVAL",
   "UNDER_REVIEW",

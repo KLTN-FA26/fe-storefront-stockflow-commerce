@@ -5,6 +5,7 @@ import { Opening, openingTitle } from "./opening";
 import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { RichText } from "./rich-text";
+import { TransferFigure } from "./transfer-figure";
 
 /** Half of a row of holes, along the edge a slip was torn at. */
 function Holes({ className }: { className: string }) {
@@ -34,17 +35,12 @@ export function PaymentPage() {
         className="flex flex-col-reverse justify-between pb-10"
       >
         <div className="grid grid-cols-12 items-end gap-x-6 pt-8">
-          <h1
-            className={cn(
-              openingTitle,
-              "big:text-[5.75rem] big:leading-[6.25rem] col-span-4 text-[5rem] leading-[5.5rem] whitespace-nowrap",
-            )}
-          >
+          <h1 className={cn(openingTitle, "text-page-title col-span-4 whitespace-nowrap")}>
             {title}
           </h1>
           <div className="col-span-8 max-w-[46rem] space-y-2 pb-2">
             <p className="text-lead text-pretty">{summary[0]}</p>
-            <p className="text-[0.9375rem] leading-6 text-pretty">{key?.foot}</p>
+            <p className="text-support text-pretty">{key?.foot}</p>
           </div>
         </div>
         <ol className="grid grid-cols-3 [filter:drop-shadow(var(--sh-leaf))]">
@@ -61,18 +57,18 @@ export function PaymentPage() {
               {index === 2 ? <Holes className="left-0 bg-[position:-4px_0]" /> : null}
               <p
                 className={cn(
-                  "border-stock-ink h-9 border-b px-8 text-[0.9375rem] leading-6",
+                  "border-stock-ink text-support h-9 border-b px-8",
                   index === 0 && "font-semibold",
                 )}
               >
                 {PAYMENT_OPENING.strip[index]}
               </p>
-              <p className="mt-6 px-8 text-lg leading-7 font-semibold">{item.label}</p>
-              <p className="heading-serif mt-1 px-8 text-[length:calc(2.75*var(--u))] leading-[calc(3.25*var(--u))]">
+              <p className="text-sub mt-6 px-8 font-semibold">{item.label}</p>
+              <p className="heading-page mt-1 px-8 text-[length:calc(2.25*var(--u))] leading-[calc(2.67*var(--u))]">
                 {item.value}
               </p>
               {item.note ? (
-                <p className="mt-auto px-8 text-[0.9375rem] leading-6 text-pretty">
+                <p className="text-support mt-auto px-8 text-pretty">
                   <RichText text={item.note} />
                 </p>
               ) : null}
@@ -81,7 +77,7 @@ export function PaymentPage() {
         </ol>
       </Opening>
       <ReadingStretch>
-        <ReadingBody content={PAYMENT} />
+        <ReadingBody content={PAYMENT} figures={{ transfer: <TransferFigure /> }} />
       </ReadingStretch>
       <ClosingLinks links={PAYMENT.related} updated={updated} />
     </div>

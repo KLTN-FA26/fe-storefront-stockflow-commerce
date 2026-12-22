@@ -16,7 +16,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "In ly giấy, ly nhựa và túi kraft theo thiết kế",
   description:
-    "In ly giấy, ly nhựa PET, PP và túi kraft theo thiết kế của doanh nghiệp. Bán theo thùng, ký hợp đồng, trả tiền theo đợt, giao nguyên xe.",
+    "Ly giấy, ly nhựa PET, PP và túi kraft in theo thiết kế riêng, cung cấp cho khách hàng doanh nghiệp. Đặt hàng theo thùng, có hợp đồng và hóa đơn GTGT.",
 };
 
 /**

@@ -41,7 +41,7 @@ afterEach(() => {
 /** The panel is ready once the product heading and the Sales chat are there. */
 const ready = async (title: string) => {
   await screen.findByRole("heading", { name: title });
-  return screen.findByRole("link", { name: "Chat với Sale" });
+  return screen.findByRole("link", { name: "Chat tư vấn" });
 };
 
 describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-docs 13 §4.4, BR-04, BR-11, BR-19)", () => {
@@ -202,7 +202,7 @@ describe("VariantDetailScreen design entry (kltn-docs 12, 13 §4)", () => {
     renderWithProviders(
       <VariantDetailScreen slug="box-takeaway-m" renderDesignEntry={renderEntry} />,
     );
-    await screen.findByRole("link", { name: "Chat với Sale" });
+    await screen.findByRole("link", { name: "Chat tư vấn" });
     expect(screen.queryByText(/design entry for/)).not.toBeInTheDocument();
   });
 });

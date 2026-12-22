@@ -37,7 +37,7 @@ export function NamedCup({ width = 800 }: { width?: number }) {
       width={width}
       height={width * 1.25}
       role="img"
-      aria-label={`Ly giấy in tên ${printedName}`}
+      aria-label={`Ly giấy in thương hiệu ${printedName}`}
     />
   );
 }

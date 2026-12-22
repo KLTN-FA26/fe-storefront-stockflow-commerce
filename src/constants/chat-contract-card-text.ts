@@ -14,6 +14,6 @@ export const FLOW_TEXT = {
   contractCardText13: (...values: unknown[]) => ", trong " + String(values[0]) + " ngày",
   contractCardText14: "Đã gửi bản ký lúc ",
   contractCardText15: " · chờ xác nhận.",
-  contractCardText17: "Hợp đồng đã huỷ.",
+  contractCardText17: "Hợp đồng đã hủy.",
   contractCardText18: "Mở file hợp đồng",
 } as const;

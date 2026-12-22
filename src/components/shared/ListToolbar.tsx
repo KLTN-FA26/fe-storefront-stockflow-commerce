@@ -114,7 +114,7 @@ export function ListToolbar<Status extends string, Field extends string, Column 
   onResetColumns,
   hasColumnConfig = false,
   selectedCount = 0,
-  bulkDeleteLabel = "Xoá đã chọn",
+  bulkDeleteLabel = "Xóa đã chọn",
   onBulkDelete,
   exportLabel = "Xuất Excel",
   onExport,
@@ -191,7 +191,7 @@ export function ListToolbar<Status extends string, Field extends string, Column 
                   </Command>
                   <div className="border-border-default flex justify-between gap-2 border-t p-2">
                     <Button type="button" variant="outline" size="sm" onClick={onClearStatuses}>
-                      Xoá lọc
+                      Xóa lọc
                     </Button>
                   </div>
                 </PopoverContent>
@@ -382,7 +382,7 @@ export function ListToolbar<Status extends string, Field extends string, Column 
                   variant="ghost"
                   size="icon-xs"
                   onClick={item.onClear}
-                  aria-label={item.clearLabel ?? `Xoá ${item.label}`}
+                  aria-label={item.clearLabel ?? `Xóa ${item.label}`}
                   className="text-ink-tertiary hover:bg-bg-subtle hover:text-ink-primary size-4 rounded-full p-0"
                 >
                   <X className="size-3" />
@@ -454,7 +454,7 @@ export function ColumnFilterButton({
             onClick={() => onChange("")}
             disabled={!active}
           >
-            Xoá
+            Xóa
           </Button>
         </div>
       </PopoverContent>

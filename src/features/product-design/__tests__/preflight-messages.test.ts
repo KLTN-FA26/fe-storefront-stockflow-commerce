@@ -76,7 +76,7 @@ describe("a Vietnamese sentence per BE rule", () => {
     ["FONT_NOT_ALLOWED", "Phông chữ này không được phép in."],
     [
       "ELEMENT_INVALID",
-      "Có phần tử trong thiết kế không đọc được. Hãy xoá phần tử đó và thêm lại.",
+      "Có phần tử trong thiết kế không đọc được. Hãy xóa phần tử đó và thêm lại.",
     ],
     ["VARIANT_UNAVAILABLE", "Quy cách này hiện không còn nhận thiết kế."],
     ["CARTON_SPEC_MISSING", "Sản phẩm này chưa có quy cách đóng thùng nên chưa gửi duyệt được."],

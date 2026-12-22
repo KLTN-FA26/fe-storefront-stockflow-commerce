@@ -26,7 +26,7 @@ export const designDraftDtoSchema = z.object({
   productSlug: z.string().min(1).nullish(),
   /** The storefront page of the variant (kltn-docs 13 chốt lại 2026-12-02): the "back to the product" link. */
   variantSlug: z.string().min(1).nullish(),
-  /** The product the design is drawn on: the chat context ("Chat với Sale" about its variant). */
+  /** The product the design is drawn on: the chat context ("Chat tư vấn" about its variant). */
   productId: beId().nullish(),
   sku: z.string().min(1),
   /** The product's name, kept once it is no longer published; the SKU stands in for a missing variant name. */

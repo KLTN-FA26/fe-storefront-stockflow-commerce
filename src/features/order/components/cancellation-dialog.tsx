@@ -28,16 +28,16 @@ export type CancellationFormValues = z.output<typeof cancellationFormSchema>;
 const COPY = {
   // The BE cancels at once before release to production or the warehouse (kltn-docs 17 §4.5)…
   cancel: {
-    title: "Huỷ đơn hàng?",
+    title: "Hủy đơn hàng?",
     description:
-      "Đơn hàng sẽ bị huỷ và không thể khôi phục. Nếu bạn đã thanh toán, vui lòng chat với Sale để được hỗ trợ.",
-    confirm: "Xác nhận huỷ",
-    pending: "Đang huỷ...",
+      "Đơn hàng sẽ bị hủy và không thể khôi phục. Nếu bạn đã thanh toán, vui lòng chat với Sale để được hỗ trợ.",
+    confirm: "Xác nhận hủy",
+    pending: "Đang hủy...",
   },
   // …and after that Sales decide (kltn-docs 17 §2, §4.4); the explanation depends on the order (requestReason).
   request: {
-    title: "Gửi yêu cầu huỷ đơn",
-    confirm: "Gửi yêu cầu huỷ",
+    title: "Gửi yêu cầu hủy đơn",
+    confirm: "Gửi yêu cầu hủy",
     pending: "Đang gửi...",
   },
 } as const;
@@ -108,7 +108,7 @@ export function CancellationDialog({
                 <RadioGroup
                   value={field.value}
                   onValueChange={field.onChange}
-                  aria-label="Lý do huỷ"
+                  aria-label="Lý do hủy"
                   className="gap-1"
                 >
                   {CUSTOMER_REASON_OPTIONS.map((option) => (

@@ -53,7 +53,7 @@ describe("SalesOwnerCard — shown or hidden (KE-HOACH sales owner §10.5)", () 
     const card = await screen.findByRole("region", { name: "Sale phụ trách của bạn" });
     expect(get).toHaveBeenCalledWith(OWNER, expect.anything());
     expect(within(card).getByText("Trần Minh Khoa")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+    expect(within(card).getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
       "href",
       "/chat/new",
     );
@@ -100,7 +100,7 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
     renderWithProviders(<SalesOwnerCard />);
     await screen.findByText("Trần Minh Khoa");
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Chat với Sale" })).toBeInTheDocument(),
+      expect(screen.getByRole("link", { name: "Chat tư vấn" })).toBeInTheDocument(),
     );
     expect(
       screen.queryByRole("button", { name: "Yêu cầu đổi người hỗ trợ" }),

@@ -33,7 +33,7 @@ function saleLines(issues: readonly Issue[]): string[] {
 export const needsSale = (issues: readonly Issue[]) => saleLines(issues).length > 0;
 
 /**
- * What Sale will do, and "Chat với Sale" about this design (`DESIGN` context), whatever its status.
+ * What Sale will do, and "Chat tư vấn" about this design (`DESIGN` context), whatever its status.
  * PO 2026-11-22 (Q7): as the BE — staff see a design's name, status and return reason, never the content of a draft
  * (`CustomerDesignRules.requireReader`), and a customer may open a `DESIGN` conversation on any design of theirs
  * (`ContextResolver`). The button hides itself without `chat-conversations:CREATE`.

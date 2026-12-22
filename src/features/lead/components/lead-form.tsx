@@ -68,10 +68,10 @@ export function LeadForm({ onSent }: { onSent: () => void }) {
 
   return (
     <form onSubmit={send} noValidate className="grid gap-8">
-      <LeadFieldset legend="Doanh nghiệp">
+      <LeadFieldset legend="Thông tin doanh nghiệp">
         <LeadField
           id="lead-company"
-          label="Tên công ty"
+          label="Tên doanh nghiệp"
           error={errors.companyName?.message}
           className="sm:col-span-2"
         >
@@ -80,7 +80,7 @@ export function LeadForm({ onSent }: { onSent: () => void }) {
         <LeadField
           id="lead-tax-code"
           label="Mã số thuế"
-          hint="10 số, hoặc 13 số với đơn vị phụ thuộc"
+          hint="10 chữ số, hoặc 13 chữ số đối với đơn vị phụ thuộc"
           error={errors.taxCode?.message}
         >
           {text("lead-tax-code", "taxCode", { inputMode: "numeric", spellCheck: false })}
@@ -103,11 +103,11 @@ export function LeadForm({ onSent }: { onSent: () => void }) {
         </LeadField>
       </LeadFieldset>
 
-      <LeadFieldset legend="Nhu cầu">
+      <LeadFieldset legend="Nhu cầu đặt hàng">
         <LeadInterestsField control={control} />
         <LeadField
           id="lead-volume"
-          label="Sản lượng dự kiến mỗi tháng"
+          label="Số lượng dự kiến mỗi tháng"
           optional
           hint="Ví dụ: khoảng 20.000 ly"
           error={errors.monthlyVolume?.message}

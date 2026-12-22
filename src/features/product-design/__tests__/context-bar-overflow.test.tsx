@@ -87,7 +87,7 @@ describe("a bar too narrow for its groups", () => {
     }
     expect(inline("radio", "Căn trái")).not.toBeInTheDocument();
     expect(inline("button", "Độ mờ")).not.toBeInTheDocument();
-    for (const name of ["Vị trí", "Xoá", "Nhân bản", "Thêm", "Màu chữ, #000000"]) {
+    for (const name of ["Vị trí", "Xóa", "Nhân bản", "Thêm", "Màu chữ, #000000"]) {
       expect(inline("button", name), name).toBeInTheDocument();
     }
 
@@ -131,7 +131,7 @@ describe("a bar too narrow for its groups", () => {
     renderBar([imageEl("i")], { template: bagM });
     expect(inline("button", "Lật ngang")).not.toBeInTheDocument();
     expect(within(bar()).getByText(/DPI/)).toBeInTheDocument();
-    expect(inline("button", "Xoá")).toBeInTheDocument();
+    expect(inline("button", "Xóa")).toBeInTheDocument();
   });
 
   it("moves a full text's note into Thêm before any other group", async () => {
@@ -162,7 +162,7 @@ describe("a bar too narrow for its groups", () => {
     );
     resize(560); // the row grew by the error: its observer fires
     expect(within(bar()).queryByText(refused)).not.toBeInTheDocument();
-    for (const name of ["Vị trí", "Nhân bản", "Xoá", "Thay ảnh", "Thêm"]) {
+    for (const name of ["Vị trí", "Nhân bản", "Xóa", "Thay ảnh", "Thêm"]) {
       expect(inline("button", name), name).toBeInTheDocument();
     }
     await user.click(screen.getByRole("button", { name: "Thêm" }));
@@ -231,7 +231,7 @@ describe("a bar too narrow for its groups", () => {
     const user = userEvent.setup();
     layout.available = 100; // less than the fixed part: every group is in Thêm
     renderBar([imageEl("i")]);
-    for (const name of ["Vị trí", "Nhân bản", "Xoá", "Vừa vùng in", "Thêm"]) {
+    for (const name of ["Vị trí", "Nhân bản", "Xóa", "Vừa vùng in", "Thêm"]) {
       expect(inline("button", name), name).toBeInTheDocument();
     }
     for (const name of ["Lật ngang", "Độ mờ", "Lên lớp"]) {

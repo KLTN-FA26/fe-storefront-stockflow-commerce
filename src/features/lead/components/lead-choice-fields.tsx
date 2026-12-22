@@ -97,7 +97,8 @@ export function LeadConsentField({ control }: { control: LeadControl }) {
           className="mt-1"
         />
         <span id="lead-consent-text">
-          Tôi đồng ý để {BRAND.name} xử lý các thông tin trên nhằm liên hệ tư vấn và mở tài khoản.
+          Tôi đồng ý để {BRAND.name} xử lý dữ liệu cá nhân đã cung cấp cho mục đích liên hệ tư vấn
+          và mở tài khoản.
         </span>
       </Label>
       {/* Outside the label, so following a link does not tick the box. */}

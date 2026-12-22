@@ -166,7 +166,7 @@ function ElementControls({ sections }: { sections: PropertySections }) {
         <Copy aria-hidden />
       </BarIconButton>
       <BarIconButton
-        label="Xoá"
+        label="Xóa"
         disabled={element.locked}
         onClick={() => removeSelection(services)}
       >

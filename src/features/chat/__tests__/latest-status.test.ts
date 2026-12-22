@@ -20,10 +20,10 @@ describe("the list row's latest status line (UX round 3 K6)", () => {
       ["PAYMENT_INFO", "Thông tin chuyển khoản"],
       ["PAYMENT_REMINDER", "Nhắc thanh toán"],
       ["SAMPLE_APPROVAL", "Mẫu in"],
-      ["INVOICE", "Hoá đơn"],
+      ["INVOICE", "Hóa đơn"],
       ["ORDER_STATUS", "Đơn hàng"],
       ["PRODUCTION_PROGRESS", "Tiến độ sản xuất"],
-      ["CANCELLATION_REQUEST", "Yêu cầu huỷ đơn"],
+      ["CANCELLATION_REQUEST", "Yêu cầu hủy đơn"],
       ["RETURN_REQUEST", "Yêu cầu trả hàng"],
       ["DELIVERY_FAILURE", "Giao hàng không thành công"],
     ] as const) {

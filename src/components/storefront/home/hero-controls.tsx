@@ -53,7 +53,7 @@ export function NameHeadline() {
         </span>
         <input
           id={field}
-          aria-label="Tên quán của bạn, gõ để thay"
+          aria-label="Tên thương hiệu in trên ly, có thể nhập để thay đổi"
           value={name}
           aria-describedby={note}
           autoComplete="off"
@@ -80,7 +80,7 @@ export function NameHeadline() {
       </span>
       {name === DEFAULT_NAME ? (
         <label htmlFor={field} className={css.hint}>
-          Bấm để gõ tên quán
+          Nhập tên thương hiệu
         </label>
       ) : null}
       <span id={note} aria-live="polite" className={css.limit}>
@@ -95,7 +95,7 @@ export function InkCard() {
   const { picked, setInk } = useShopName();
   return (
     <fieldset data-body className={css.inks}>
-      <legend className="sr-only">Mực in</legend>
+      <legend className="sr-only">Màu mực in</legend>
       {INKS.map((item, index) => (
         <button
           key={item.name}

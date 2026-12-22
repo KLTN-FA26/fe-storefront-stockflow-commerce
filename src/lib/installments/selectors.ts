@@ -50,7 +50,7 @@ export function isPayable(installment: Pick<Installment, "status" | "outstanding
  * fees (owner decision 18/12: no shipping fee line). So the name says "phí" without listing kinds - true for both.
  */
 const FEE_ITEM_NAMES: Readonly<Record<string, string>> = {
-  "Cancellation fee": "Phí huỷ đơn",
+  "Cancellation fee": "Phí hủy đơn",
   // QUYET-DINH C3: the surcharge for moving the delivery address after signing (amount with VAT).
   "Address change fee": "Phụ phí đổi địa điểm giao",
   "Fee for the rest closed": "Phí đóng phần còn lại",
@@ -93,7 +93,7 @@ export function isFeeSeq(seq: number | null | undefined): boolean {
 
 /**
  * How the customer refers to one installment in a sentence: "Đợt 1", or a fee item by its own name
- * ("Phí huỷ đơn"), its milestone's label when the BE sent none.
+ * ("Phí hủy đơn"), its milestone's label when the BE sent none.
  */
 export function installmentShortName(
   installment: Pick<Installment, "seq" | "name" | "milestone">,
@@ -194,14 +194,14 @@ export function installmentMilestoneLabel(
 ): string {
   const name = installment.name.trim();
   if (installment.milestone === "CANCELLATION_FEE" && FEE_ITEM_NAMES[name]) {
-    return name === CANCELLATION_FEE_NAME ? "Phí huỷ đơn" : "Khoản phải trả khi đóng phần còn lại";
+    return name === CANCELLATION_FEE_NAME ? "Phí hủy đơn" : "Khoản phải trả khi đóng phần còn lại";
   }
   return INSTALLMENT_MILESTONE_LABEL[installment.milestone];
 }
 
 /**
  * The milestone line under an installment's title, or null when it would only repeat the title (a
- * fee item titled "Phí huỷ đơn" whose milestone also reads "Phí huỷ đơn").
+ * fee item titled "Phí hủy đơn" whose milestone also reads "Phí hủy đơn").
  */
 export function installmentMilestoneNote(
   installment: Pick<Installment, "seq" | "name" | "milestone">,

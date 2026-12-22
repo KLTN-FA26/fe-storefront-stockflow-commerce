@@ -64,14 +64,14 @@ export function AddressBook({
       <ConfirmDialog
         open={!!toDelete}
         onOpenChange={(open) => !open && setToDelete(null)}
-        title="Xoá địa chỉ"
+        title="Xóa địa chỉ"
         description={
           toDelete?.defaultAddress
-            ? `Đây là địa chỉ ${typeLabel} mặc định. Sau khi xoá, hệ thống sẽ tự chọn một địa chỉ ${typeLabel} khác (nếu có) làm mặc định.`
-            : "Bạn có chắc muốn xoá địa chỉ này khỏi sổ địa chỉ? Hành động này không thể hoàn tác."
+            ? `Đây là địa chỉ ${typeLabel} mặc định. Sau khi xóa, hệ thống sẽ tự chọn một địa chỉ ${typeLabel} khác (nếu có) làm mặc định.`
+            : "Bạn có chắc muốn xóa địa chỉ này khỏi sổ địa chỉ? Hành động này không thể hoàn tác."
         }
-        confirmLabel="Xoá địa chỉ"
-        cancelLabel="Huỷ"
+        confirmLabel="Xóa địa chỉ"
+        cancelLabel="Hủy"
         variant="danger"
         onConfirm={() => {
           if (toDelete) onDelete(toDelete.addressId);
@@ -142,7 +142,7 @@ function AddressCard({ address, busy, onEdit, onDelete, onSetDefault }: AddressC
           type="button"
           variant="ghost"
           className="text-ink-tertiary hover:text-danger hover:bg-bg-subtle size-11 rounded-[var(--r-md)]"
-          aria-label={`Xoá địa chỉ của ${address.recipientName}`}
+          aria-label={`Xóa địa chỉ của ${address.recipientName}`}
           disabled={busy}
           onClick={onDelete}
         >

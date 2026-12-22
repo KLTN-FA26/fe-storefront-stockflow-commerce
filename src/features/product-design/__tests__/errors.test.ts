@@ -50,7 +50,7 @@ describe("describeDesignError", () => {
     [
       "DESIGN_DRAFT_LIMIT_REACHED",
       409,
-      "Bạn đã có 50 bản nháp. Hãy xoá bớt trước khi tạo bản mới.",
+      "Bạn đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
     ],
     ["PRINT_CONFIG_NOT_FOUND", 404, "Quy cách này chưa nhận thiết kế."],
     ["PRODUCT_NOT_CUSTOMIZABLE", 409, "Sản phẩm này hiện không nhận thiết kế."],
@@ -327,7 +327,7 @@ describe("the launcher's words when a design cannot be started", () => {
 
   it("keeps the specific sentence of a refusal it knows", () => {
     expect(describeLauncherError(withLookup(409, "DESIGN_DRAFT_LIMIT_REACHED"))).toBe(
-      "Bạn đã có 50 bản nháp. Hãy xoá bớt trước khi tạo bản mới.",
+      "Bạn đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
     );
   });
 

@@ -67,7 +67,7 @@ function choiceOf(unitsPerCarton: number | null, max: number) {
 /**
  * Số còn trả được của mỗi dòng. `delivery`: lần giao khách chọn — chỉ yêu cầu của lần giao đó chặn
  * dòng. Khi BE gửi hàng của lần giao (`delivery.lines`, WF-05 TH-1) thì chỉ các dòng lần giao đó mang
- * mới hiện, "đã giao" là số lần giao đó mang và tối đa là `returnableQuantity` BE tính (0: khoá dòng).
+ * mới hiện, "đã giao" là số lần giao đó mang và tối đa là `returnableQuantity` BE tính (0: khóa dòng).
  * BE cũ không gửi: tối đa tính theo cả đơn, BE kiểm lại (`RETURN_QUANTITY_EXCEEDED`).
  */
 export function returnableLines(
@@ -128,7 +128,7 @@ export function returnableLines(
 
 /**
  * Số lượng trên form (thùng, hay cái với dòng không đặt theo thùng) sau khi đổi lần giao: chỉ các dòng
- * của lần giao mới, mỗi dòng giữ số đã chọn nhưng không quá tối đa của lần giao đó (dòng bị khoá về 0).
+ * của lần giao mới, mỗi dòng giữ số đã chọn nhưng không quá tối đa của lần giao đó (dòng bị khóa về 0).
  */
 export function quantitiesFor(
   lines: readonly ReturnableLine[],
@@ -265,7 +265,7 @@ export type ReturnFormInput = z.input<ReturnType<typeof returnFormSchema>>;
 export type ReturnFormValues = z.output<ReturnType<typeof returnFormSchema>>;
 
 export const RETURN_REASON_HELP: Record<(typeof CUSTOMER_RETURN_REASONS)[number], string> = {
-  PRINT_DEFECT: "Bản in nhoè, phai, lệch hoặc sai màu.",
+  PRINT_DEFECT: "Bản in nhòe, phai, lệch hoặc sai màu.",
   DESIGN_MISMATCH: "Bản in khác với mẫu bạn đã duyệt.",
   DAMAGED_IN_TRANSIT: "Hàng móp, vỡ, ướt khi nhận.",
   WRONG_ITEM: "Nhận được sản phẩm khác với dòng đơn.",

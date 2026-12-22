@@ -184,7 +184,7 @@ export const SEEDED_LAYOUTS: Record<string, SeededLayouts> = {
 export const LAYOUT_NAMES: Record<PrintLayout, string> = {
   ONE_SIDE: "Một mặt",
   TWO_SIDES: "Hai mặt",
-  FULL_WRAP: "Quấn tròn",
+  FULL_WRAP: "Quấn quanh thân",
 };
 
 /** The photographs' box, 4:5, as an SVG view box; the flat sheet beside it has its own. */

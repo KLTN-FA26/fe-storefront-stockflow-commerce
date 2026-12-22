@@ -91,7 +91,7 @@ describe("ReorderScreen (HOP-DONG-API-B §B6)", () => {
         "Hàng không in theo thiết kế",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
       "href",
       `/chat/new?kind=ORDER&id=${ORDER}`,
     );

@@ -108,7 +108,7 @@ export function QuoteDetailScreen({ quoteId: rawQuoteId }: { quoteId: string }) 
               : undefined,
           },
           {
-            label: "Hoá đơn",
+            label: "Hóa đơn",
             detail: quote.convertedOrder ? "Xem ở đơn" : undefined,
             state: "todo",
             href: quote.convertedOrder

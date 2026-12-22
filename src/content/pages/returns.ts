@@ -4,80 +4,121 @@ import type { ReadingPageContent } from "../types";
 
 /** The opening: the deadline to report a fault, counted in days, and what it depends on. */
 export const RETURN_OPENING = {
-  lead: "Hàng in theo thiết kế riêng được trả khi có lỗi. Báo lỗi kèm ảnh trong thời hạn này.",
+  lead: "Chúng tôi nhận trả hàng khi hàng in sai, hư hỏng hoặc giao sai. Khách hàng gửi yêu cầu kèm ảnh trong thời hạn này.",
   label: "ngày kể từ ngày giao",
   notes: [
-    `Tính trọn ngày thứ ${FACTS.returnWindowDays}, giờ Việt Nam. Hợp đồng có thể ghi thời hạn khác.`,
-    "Quá hạn báo lỗi, hàng của đợt giao đó được coi là đã chấp nhận.",
+    `Tính trọn ngày thứ ${FACTS.returnWindowDays}, giờ Việt Nam. Trường hợp hợp đồng có quy định khác, áp dụng theo hợp đồng.`,
+    "Quá thời hạn này, khách hàng được coi là đã chấp nhận hàng của đợt giao hàng đó; bảo hành chất lượng in vẫn áp dụng.",
   ],
   action: { href: "/account/returns", label: "Gửi yêu cầu trả hàng" },
 } as const;
 
 export interface ReturnFault {
-  code: "MISPRINT" | "DAMAGED" | "WRONG_ITEM" | "MISSING";
+  code: "MISPRINT" | "DAMAGED" | "WRONG_ITEM";
   name: string;
-  /** Where the page says more about it. */
-  href?: string;
 }
 
 export const RETURN_FAULTS = {
-  title: "Lỗi nào được trả",
-  note: "Không trả vì đổi ý.",
+  title: "Trường hợp được trả hàng",
+  note: "Chúng tôi không nhận trả hàng do khách hàng thay đổi ý định.",
   items: [
     { code: "MISPRINT", name: "In sai" },
     { code: "DAMAGED", name: "Hư hỏng" },
     { code: "WRONG_ITEM", name: "Giao sai" },
-    { code: "MISSING", name: "Giao thiếu", href: "#giao-thieu" },
   ] as const satisfies readonly ReturnFault[],
+  /** Nothing to send back, so not a return: shown apart. */
+  shortfall: { name: "Giao thiếu: xử lý riêng", href: "#giao-thieu" },
 } as const;
 
+/** The same delivery of 20 cartons twice: short by what the tolerance lets go, and by more. */
 export const SHORTFALL = {
-  example: (cartons: number, missing: number) =>
-    `Ví dụ một lần giao ${cartons} thùng: thiếu ${missing} thùng là đúng mức dung sai ${FACTS.tolerancePercent}%.`,
+  cartons: 20,
+  example: (cartons: number, missing: number) => `Ví dụ: giao ${cartons} thùng, thiếu ${missing}`,
+  cases: [
+    {
+      title: "Không vượt mức dung sai",
+      over: 0,
+      then: "Giảm trừ khỏi hợp đồng",
+      text: `Mức dung sai mặc định là ${FACTS.tolerancePercent}% số thùng của lần giao hàng, làm tròn xuống. Nhân viên kinh doanh thực hiện giảm trừ; khách hàng chỉ thanh toán số thùng thực nhận.`,
+    },
+    {
+      title: "Vượt mức dung sai",
+      over: 2,
+      then: "Giao bù hoặc giảm trừ",
+      text: `Hai bên thống nhất giao bù (cùng đợt giao hàng sau hoặc bằng chuyến riêng) hoặc giảm trừ; nhân viên kinh doanh ghi nhận và thực hiện. Quá ${FACTS.shortfallChoiceDays} ngày (mặc định) kể từ ngày giao mà chưa chọn, phần thiếu được giảm trừ.`,
+    },
+  ],
 } as const;
 
 export const RETURNS: ReadingPageContent = {
   title: "Trả hàng và khiếu nại",
-  description:
-    "Hàng in theo thiết kế được trả khi có lỗi: in sai, hư hỏng, giao sai hoặc giao thiếu. Báo trong 7 ngày kể từ ngày giao, kèm ảnh. Tiền được hoàn, không đổi hàng.",
+  description: `Chúng tôi nhận trả hàng khi hàng in sai, hư hỏng hoặc giao sai; khách hàng gửi yêu cầu kèm ảnh trong ${FACTS.returnWindowDays} ngày kể từ ngày giao. Giao thiếu thùng, bảo hành chất lượng in và kênh khiếu nại.`,
   updated: "2026-12-22",
   summary: [
-    "Hàng in theo thiết kế riêng được trả khi có lỗi: in sai, hư hỏng, giao sai hoặc giao thiếu. Không trả vì đổi ý.",
+    "Chúng tôi nhận trả hàng khi hàng in sai, hư hỏng hoặc giao sai, không nhận trả hàng do khách hàng thay đổi ý định.",
   ],
-  key: {
-    title: "Khi gửi yêu cầu trả hàng",
-    items: [
-      {
-        label: "Ảnh kèm theo",
-        value: `1 đến ${FACTS.returnPhotosMax} ảnh`,
-        note: "Với giao thiếu là ảnh biên bản giao nhận có ghi số thiếu.",
-      },
-      {
-        label: "Gửi hàng về",
-        value: `Trong ${FACTS.returnShipDays} ngày`,
-        note: "Tính từ khi yêu cầu được duyệt.",
-      },
-      {
-        label: "Kết quả",
-        value: "Hoàn tiền",
-        note: "Không đổi hàng khác.",
-      },
-    ],
-  },
   sections: [
     {
-      id: "cac-buoc",
-      title: "Các bước",
+      id: "quy-dinh",
+      title: "Thời hạn trả hàng",
+      ground: true,
+      point: `Khách hàng gửi yêu cầu trong ${FACTS.returnWindowDays} ngày kể từ ngày giao; hàng về kho trong ${FACTS.returnShipDays} ngày sau khi được duyệt.`,
       blocks: [
         {
-          kind: "list",
-          ordered: true,
-          items: [
-            "Bạn gửi yêu cầu trả hàng kèm ảnh ở mục [Trả hàng](/account/returns).",
-            "Sale xem ảnh, duyệt hoặc từ chối. Hàng được duyệt luôn phải gửi về.",
-            "Bạn gửi hàng về; kho nhận vào khu cách ly để kiểm, không nhập thẳng vào hàng bán.",
-            "Sale đề xuất số tiền hoàn theo từng mặt hàng, một người thứ hai duyệt.",
-            "Tiền hoàn bằng chuyển khoản, hoặc giữ làm khoản trừ nếu bạn chọn. Xem [Hoàn tiền](/thanh-toan#hoan-tien).",
+          kind: "terms",
+          spans: [
+            {
+              from: "Ngày giao",
+              days: FACTS.returnWindowDays,
+              label: "Gửi yêu cầu kèm ảnh",
+              note: `Từ 1 đến ${FACTS.returnPhotosMax} ảnh. Số lượng trả tính theo nguyên thùng.`,
+            },
+            {
+              from: "Yêu cầu được duyệt",
+              days: FACTS.returnShipDays,
+              label: "Hàng về kho",
+              note: "Quá thời hạn này, yêu cầu hết hiệu lực. Chúng tôi nhận lại hàng và hoàn tiền cho phần hàng được chấp nhận. Phương án khắc phục khác thực hiện theo hợp đồng.",
+            },
+          ],
+          end: "Hết hạn nhận hàng",
+        },
+      ],
+    },
+    {
+      id: "cac-buoc",
+      title: "Các bước thực hiện",
+      point: "Chúng tôi hoàn tiền sau khi nhận lại hàng đã được duyệt trả.",
+      blocks: [
+        {
+          kind: "handover",
+          steps: [
+            {
+              who: "customer",
+              title: "Gửi yêu cầu trả hàng",
+              text: "Kèm ảnh, tại mục [Trả hàng](/account/returns) trong tài khoản.",
+            },
+            {
+              who: "company",
+              by: "Nhân viên kinh doanh",
+              title: "Xem ảnh, duyệt hoặc từ chối",
+            },
+            {
+              who: "customer",
+              title: "Gửi trả hàng",
+              text: "Khách hàng gửi hàng về kho; bộ phận kho để hàng ở khu vực riêng.",
+            },
+            {
+              who: "company",
+              by: "Nhân viên kinh doanh",
+              title: "Đề xuất số tiền hoàn",
+              text: "Theo từng mặt hàng; một người khác phê duyệt.",
+            },
+            {
+              who: "company",
+              by: "Bộ phận kế toán",
+              title: "Hoàn tiền",
+              text: "Bằng chuyển khoản, hoặc cấn trừ vào khoản thanh toán của đơn hàng khác nếu khách hàng chọn. Xem [Hoàn tiền](/thanh-toan#hoan-tien).",
+            },
           ],
         },
       ],
@@ -85,73 +126,74 @@ export const RETURNS: ReadingPageContent = {
     {
       id: "giao-thieu",
       title: "Giao thiếu thùng",
+      point: "Phần thiếu được giảm trừ hoặc giao bù, tùy mức dung sai của hợp đồng.",
       blocks: [
         {
           kind: "p",
-          text: "Khi một lần giao thiếu thùng, trang đơn hàng và khung chat hiện thẻ “Giao thiếu”.",
+          text: "Khi một lần giao hàng thiếu thùng, trang đơn hàng và khung chat hiển thị thẻ “Giao thiếu”.",
         },
-        {
-          kind: "table",
-          caption: "Xử lý khi giao thiếu thùng",
-          head: ["Số thùng thiếu", "Xử lý"],
-          rows: [
-            [
-              `Không quá mức dung sai của hợp đồng (mặc định ${FACTS.tolerancePercent}% số thùng của lần giao, làm tròn xuống)`,
-              "Cách bớt được chọn sẵn và Sale thực hiện: phần thiếu được bớt khỏi hợp đồng, bạn chỉ trả số thùng thực nhận.",
-            ],
-            [
-              "Nhiều hơn mức đó",
-              `Sale chọn và thực hiện một trong ba cách: giao bù cùng đợt giao sau, giao bù chuyến riêng, hoặc bớt. Quá ${FACTS.shortfallChoiceDays} ngày (mặc định) chưa chọn thì cách bớt được chọn sẵn.`,
-            ],
-          ],
-        },
+        { kind: "figure", name: "shortfall" },
         {
           kind: "p",
-          text: "Phần bớt tính theo đơn giá của mặt hàng, đã gồm VAT, trừ vào các khoản thanh toán; phần đã trả thừa được hoàn hoặc giữ làm khoản trừ. Phần bớt không đảo lại được.",
+          text: "Phần giảm trừ tính theo đơn giá cộng thuế GTGT và được trừ vào các đợt thanh toán. Phần đã thanh toán thừa được hoàn lại, hoặc cấn trừ vào khoản thanh toán của đơn hàng khác. Phương án đã thực hiện không thay đổi được.",
         },
       ],
     },
     {
       id: "bao-hanh",
-      title: "Bảo hành bản in",
+      title: "Bảo hành chất lượng in",
+      figure: `${FACTS.warrantyMonths} tháng`,
+      point: "Chúng tôi bảo hành bản in không bong tróc, không lem mực khi sử dụng thông thường.",
       blocks: [
         {
           kind: "p",
-          text: `Hợp đồng bảo hành bản in ${FACTS.warrantyMonths} tháng kể từ ngày giao (mặc định): không bong tróc, không lem mực khi dùng bình thường và bảo quản nơi khô ráo, tránh nắng trực tiếp.`,
+          text: `Thời hạn mặc định là ${FACTS.warrantyMonths} tháng kể từ ngày giao hàng, với điều kiện hàng được bảo quản nơi khô ráo, tránh ánh nắng trực tiếp. Bảo hành không áp dụng cho hư hỏng do bảo quản hoặc sử dụng không đúng cách.`,
         },
         {
           kind: "p",
-          text: `Lỗi bảo hành phát hiện sau ${FACTS.returnWindowDays} ngày thì báo Sale qua chat; mục Trả hàng không nhận yêu cầu sau thời hạn trên.`,
+          text: "Hết thời hạn khiếu nại, khách hàng vẫn gửi được yêu cầu bảo hành cho nhân viên kinh doanh qua chat.",
         },
       ],
     },
     {
       id: "giao-khong-thanh",
-      title: "Giao không thành",
+      title: "Giao hàng không thành công",
+      point: "Khi giao hàng không thành công, khách hàng không cần gửi yêu cầu trả hàng.",
       blocks: [
         {
           kind: "p",
-          text: "Xe tới mà không giao được thì Sale chọn hướng xử lý, không cần gửi yêu cầu trả hàng. Xem [Giao không thành](/giao-hang#giao-khong-thanh).",
+          text: "Nhân viên kinh doanh trao đổi với khách hàng rồi ghi nhận phương án. Xem [Giao hàng không thành công](/giao-hang#giao-khong-thanh).",
         },
       ],
     },
     {
       id: "khieu-nai",
-      title: "Khiếu nại ở đâu",
+      title: "Kênh tiếp nhận khiếu nại",
+      point: "Khách hàng gửi khiếu nại cho nhân viên kinh doanh qua chat trong tài khoản.",
       blocks: [
         {
-          kind: "p",
-          text: `Chat với Sale trong tài khoản, ${FACTS.chatDays}, ${FACTS.chatHours} giờ Việt Nam. Mục tiêu của chúng tôi: trả lời tin đầu trong ${FACTS.chatFirstReplyMinutes} phút làm việc và giải quyết trong ${FACTS.chatResolveWorkingDays} ngày làm việc.`,
+          kind: "figures",
+          items: [
+            { value: FACTS.chatHours, label: `${FACTS.chatDays}, giờ Việt Nam` },
+            {
+              value: `${FACTS.chatFirstReplyMinutes} phút`,
+              label: "Mục tiêu phản hồi tin nhắn đầu tiên, tính theo giờ làm việc",
+            },
+            {
+              value: `${FACTS.chatResolveWorkingDays} ngày`,
+              label: "Mục tiêu giải quyết yêu cầu, tính theo ngày làm việc",
+            },
+          ],
         },
         {
           kind: "p",
-          text: "Chưa có tài khoản: gửi [yêu cầu mở tài khoản](/mo-tai-khoan), hoặc dùng các kênh ở trang [Liên hệ](/lien-he).",
+          text: "Khách hàng chưa có tài khoản gửi [yêu cầu mở tài khoản](/mo-tai-khoan), hoặc sử dụng các kênh tại trang [Liên hệ](/lien-he).",
         },
       ],
     },
   ],
   related: [
     { href: "/giao-hang", label: "Giao hàng" },
-    { href: "/huy-don", label: "Huỷ đơn" },
+    { href: "/huy-don", label: "Hủy đơn hàng" },
   ],
 };

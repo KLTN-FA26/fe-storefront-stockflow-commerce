@@ -31,7 +31,7 @@ const LINK =
   "text-accent focus-visible:ring-accent rounded-sm font-mono font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none";
 
 /**
- * Liên kết tới một hoá đơn khác của đơn mà BE nêu (`replaces` / `replacedBy`). Hiện số hoá đơn
+ * Liên kết tới một hóa đơn khác của đơn mà BE nêu (`replaces` / `replacedBy`). Hiện số hóa đơn
  * khách thấy trên dòng kia (`numberOf`); `code` của BE là mã nội bộ, chỉ dùng khi dòng kia không
  * có trong danh sách.
  */
@@ -50,7 +50,7 @@ function InvoiceLink({
 }
 
 /**
- * Thông báo hoá đơn ghi sai tên / địa chỉ (Mẫu 04/SS-HĐĐT, TT 91/2026 Điều 10 khoản 1a; SF-03): hoá
+ * Thông báo hóa đơn ghi sai tên / địa chỉ (Mẫu 04/SS-HĐĐT, TT 91/2026 Điều 10 khoản 1a; SF-03): hóa
  * đơn giữ nguyên giá trị, đây là thông tin đúng. Trạng thái chỉ nói "đã gửi cơ quan thuế" khi BE ghi
  * như vậy (`errorNoticeStatusMeta`). Không có thông báo: không hiện gì.
  */
@@ -59,7 +59,7 @@ function InvoiceErrorNotices({ invoiceId }: { invoiceId: string }) {
   if (query.isError) {
     return (
       <p className="text-ink-tertiary flex flex-wrap items-center gap-x-2 text-xs">
-        Chưa tải được thông báo sai sót của hoá đơn này.
+        Chưa tải được thông báo sai sót của hóa đơn này.
         <button
           type="button"
           className="text-accent focus-visible:ring-accent min-h-11 rounded-sm font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
@@ -74,7 +74,7 @@ function InvoiceErrorNotices({ invoiceId }: { invoiceId: string }) {
   const notices = query.data ?? [];
   if (notices.length === 0) return null;
   return (
-    <ul className="space-y-2" aria-label="Thông báo sai sót của hoá đơn">
+    <ul className="space-y-2" aria-label="Thông báo sai sót của hóa đơn">
       {notices.map((notice) => {
         const meta = errorNoticeStatusMeta(notice);
         return (
@@ -94,8 +94,8 @@ function InvoiceErrorNotices({ invoiceId }: { invoiceId: string }) {
             </div>
             <p className="text-ink-secondary">
               {notice.correctBuyerName || notice.correctBuyerAddress
-                ? "Hoá đơn ghi sai thông tin người mua nhưng vẫn giữ nguyên giá trị; thông tin đúng là:"
-                : "Hoá đơn ghi sai thông tin người mua nhưng vẫn giữ nguyên giá trị."}
+                ? "Hóa đơn ghi sai thông tin người mua nhưng vẫn giữ nguyên giá trị; thông tin đúng là:"
+                : "Hóa đơn ghi sai thông tin người mua nhưng vẫn giữ nguyên giá trị."}
             </p>
             {notice.correctBuyerName ? (
               <p className="text-ink-primary">Tên người mua: {notice.correctBuyerName}</p>
@@ -119,8 +119,8 @@ function InvoiceErrorNotices({ invoiceId }: { invoiceId: string }) {
 }
 
 /**
- * Một hoá đơn của đơn: số, loại, ngày, trạng thái, tải PDF / XML. Hoá đơn "Đã bị thay thế" chỉ tới
- * hoá đơn đã thay nó (`replacedBy`), hoá đơn thay thế chỉ về hoá đơn nó thay (`replaces`) — BE nêu
+ * Một hóa đơn của đơn: số, loại, ngày, trạng thái, tải PDF / XML. Hóa đơn "Đã bị thay thế" chỉ tới
+ * hóa đơn đã thay nó (`replacedBy`), hóa đơn thay thế chỉ về hóa đơn nó thay (`replaces`) — BE nêu
  * từng mắt xích, không suy đoán.
  */
 export function InvoiceRow({
@@ -128,7 +128,7 @@ export function InvoiceRow({
   numberOf,
 }: {
   invoice: CustomerEInvoice;
-  /** Số hiển thị của một hoá đơn khác cùng đơn, theo id (undefined khi không có trong danh sách). */
+  /** Số hiển thị của một hóa đơn khác cùng đơn, theo id (undefined khi không có trong danh sách). */
   numberOf?: ((id: string) => string | undefined) | undefined;
 }) {
   const [busy, setBusy] = useState<EInvoiceFileKind | null>(null);
@@ -183,11 +183,11 @@ export function InvoiceRow({
           {invoice.replacedBy ? (
             <>
               Đã được thay thế bởi{" "}
-              <InvoiceLink reference={invoice.replacedBy} numberOf={numberOf} />. Hoá đơn thay thế
-              là hoá đơn có hiệu lực.
+              <InvoiceLink reference={invoice.replacedBy} numberOf={numberOf} />. Hóa đơn thay thế
+              là hóa đơn có hiệu lực.
             </>
           ) : (
-            "Hoá đơn này đã được thay thế; hoá đơn thay thế là hoá đơn có hiệu lực."
+            "Hóa đơn này đã được thay thế; hóa đơn thay thế là hóa đơn có hiệu lực."
           )}
         </p>
       ) : null}
@@ -199,7 +199,7 @@ export function InvoiceRow({
             type="button"
             variant="outline"
             disabled={busy !== null}
-            aria-label={`Tải ${kind} hoá đơn ${invoiceNumberText(invoice)}`}
+            aria-label={`Tải ${kind} hóa đơn ${invoiceNumberText(invoice)}`}
             className="min-h-11 flex-1 rounded-[var(--r-md)]"
             onClick={() => void open(kind)}
           >

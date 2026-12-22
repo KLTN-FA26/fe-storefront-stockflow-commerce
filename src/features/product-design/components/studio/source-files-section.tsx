@@ -66,7 +66,7 @@ export function SourceFilesSection() {
     <section aria-label="Tệp nguồn" className="flex flex-col gap-2">
       <h3 className="text-ink-primary text-sm font-semibold">Tệp nguồn</h3>
       <p className="text-ink-secondary text-xs">
-        Tệp gốc của bạn (AI, PDF, EPS, SVG, CDR, tối đa 50 MB) để xưởng in dùng khi cần. Không xoá
+        Tệp gốc của bạn (AI, PDF, EPS, SVG, CDR, tối đa 50 MB) để xưởng in dùng khi cần. Không xóa
         được sau khi tải lên.
       </p>
       {list.length > 0 ? (

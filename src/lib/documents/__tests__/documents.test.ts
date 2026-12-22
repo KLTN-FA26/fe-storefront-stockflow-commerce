@@ -133,7 +133,7 @@ describe("describeDocumentError: every refusal reads in Vietnamese", () => {
     ["returnReceiptVoucher", 404, "GOODS_RECEIPT_NOT_FOUND", /chưa có phiếu nhập kho/],
     ["returnReceiptVoucher", 404, "RETURN_REQUEST_NOT_FOUND", /Không tìm thấy yêu cầu trả hàng/],
     ["refundConfirmation", 404, "REFUND_RECORD_NOT_FOUND", /Không tìm thấy lần hoàn tiền/],
-    ["refundConfirmation", 409, "REFUND_RECORD_ALREADY_VOIDED", /huỷ ghi nhận/],
+    ["refundConfirmation", 409, "REFUND_RECORD_ALREADY_VOIDED", /hủy ghi nhận/],
     ["paymentConfirmation", 404, "INSTALLMENT_NOT_FOUND", /Không tìm thấy đợt thanh toán/],
     ["paymentConfirmation", 404, "PAYMENT_RECEIPT_NOT_FOUND", /không còn được ghi nhận/],
     ["debtReconciliation", 400, "VALIDATION_FAILED", /Kỳ đối chiếu không hợp lệ/],

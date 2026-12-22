@@ -27,7 +27,10 @@ export function UpdatedLine({ date, className }: { date: string; className?: str
   );
 }
 
-/** The end of a page: where to go next and, with the footer under it, exactly one more screen. */
+/**
+ * The end of a page: where to go next. On a page turned by the screen it is, with the footer under it, exactly one more
+ * screen; after a page to be read it is as high as its links.
+ */
 export function ClosingLinks({
   links,
   updated,
@@ -40,14 +43,14 @@ export function ClosingLinks({
     <nav
       data-stop=""
       aria-label="Trang liên quan"
-      className="page-closing bg-bg-subtle flex flex-col justify-center"
+      className="page-closing bg-bg-subtle flex flex-col justify-center [[data-reading]+&]:min-h-0 [[data-reading]+&]:py-12"
     >
       <ul className={cn(contentContainer, "flex flex-wrap gap-x-14 gap-y-3")}>
         {links.map((link) => (
           <li key={link.href}>
             <Link
               href={link.href}
-              className="heading-serif text-ink-primary focus-visible:ring-ring inline-flex items-baseline gap-3 rounded-[var(--r-xs)] text-[clamp(1.75rem,4svh,2.5rem)] leading-tight focus-visible:ring-2 focus-visible:outline-none"
+              className="heading-page text-ink-primary focus-visible:ring-ring text-section inline-flex items-baseline gap-3 rounded-[var(--r-xs)] focus-visible:ring-2 focus-visible:outline-none"
             >
               <span className="m-underline">{link.label}</span>
               <ArrowRight aria-hidden="true" className="size-5 self-center" />
@@ -62,22 +65,32 @@ export function ClosingLinks({
 
 /**
  * What follows the opening of a page to be read: one free stretch for the scroll, however long it is, and at least a
- * window of it.
+ * window of it. `turned`: the page is turned by the screen, and its last links keep their height.
  */
-export function ReadingStretch({ children }: { children: ReactNode }) {
+export function ReadingStretch({ turned, children }: { turned?: boolean; children: ReactNode }) {
   return (
-    <div data-stop="" className="page-screen">
+    <div data-stop="" data-reading={turned ? undefined : ""} className="page-screen">
       {children}
     </div>
   );
 }
 
-/** The reading page's body: the sections on nine columns, the table of contents on the last three. */
+/**
+ * The reading page's body: the sections on nine columns, the table of contents on the last three. A section's ground
+ * may run past the column to both edges of the window; the contents lie over it.
+ */
 export function ReadingGrid({ toc, children }: { toc: ReactNode; children: ReactNode }) {
   return (
-    <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6 pt-12 pb-20")}>
-      <article className="col-span-12 lg:col-span-9">{children}</article>
-      <aside className="col-span-3 hidden pt-6 pl-10 lg:block">{toc}</aside>
+    <div className="overflow-x-clip">
+      <div
+        className={cn(
+          contentContainer,
+          "grid grid-cols-12 gap-x-6 pt-10 pb-16 has-[>article>[data-band]:first-child]:pt-0",
+        )}
+      >
+        <article className="col-span-12 lg:col-span-9">{children}</article>
+        <aside className="relative z-10 col-span-3 hidden pt-9 pl-10 lg:block">{toc}</aside>
+      </div>
     </div>
   );
 }
