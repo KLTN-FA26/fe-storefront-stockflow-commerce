@@ -59,7 +59,7 @@ export function SectionPlate({
       />
       <div
         className={cn(
-          "mx-auto flex h-full w-full max-w-[85rem] flex-col px-10",
+          "mx-auto flex h-full w-full max-w-[min(90rem,var(--page-w,85rem))] flex-col px-10",
           words === "top" ? "justify-start pt-14" : "justify-end pb-10",
         )}
       >
@@ -92,7 +92,7 @@ export function LandingSection({
       className={cn("bg-bg-surface text-ink-primary", className)}
     >
       {plate ?? (
-        <div className="mx-auto w-full max-w-[85rem] px-10">
+        <div className="mx-auto w-full max-w-[min(90rem,var(--page-w,85rem))] px-10">
           {/* The line that fills as the section arrives; see `SectionEntrances`. */}
           <span
             data-enter="rule"
@@ -102,7 +102,12 @@ export function LandingSection({
         </div>
       )}
       {children ? (
-        <div className={cn("mx-auto w-full max-w-[85rem] px-10", plate ? "pt-10 pb-16" : "py-20")}>
+        <div
+          className={cn(
+            "mx-auto w-full max-w-[min(90rem,var(--page-w,85rem))] px-10",
+            plate ? "pt-10 pb-16" : "py-20",
+          )}
+        >
           {children}
         </div>
       ) : null}

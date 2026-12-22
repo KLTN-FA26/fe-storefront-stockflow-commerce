@@ -37,7 +37,7 @@
 
 /* The shell's header and footer line up with this page's column. */
 :global(body):has(.journey) {
-  --page-w: 85rem;
+  --page-w: min(100vw, max(85rem, calc((100svh - var(--header-h, 0px)) * 1.9)));
   --page-x: 2.5rem;
 }
 

@@ -37,7 +37,7 @@ export function WhoWeAre() {
         </div>
       </SectionPlate>
       {/* The warehouse and the dock were the journey's own screens; they are not shown again as thumbnails. */}
-      <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 items-end gap-x-6 px-10 pt-10 pb-14">
+      <div className="mx-auto grid w-full max-w-[min(90rem,var(--page-w,85rem))] grid-cols-12 items-end gap-x-6 px-10 pt-10 pb-14">
         <SectionLead className="text-ink-primary col-span-5 self-start">
           {sellerSentence(seller)} Ly và túi in tại xưởng của công ty, về kho trong thùng đã dán mã,
           rồi đi xe nguyên chuyến đến địa chỉ của bạn.

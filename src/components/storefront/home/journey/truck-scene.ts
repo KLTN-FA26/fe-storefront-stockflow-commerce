@@ -81,6 +81,8 @@ function loadImage(src: string) {
   });
 }
 
+/** How far back the truck stands, in `HOME`s, when its lamps were set. */
+const LIT_AT = 1.18;
 const DOCK_LIGHT = "/landing/3d/dock-light.webp";
 
 /** Lets the page have its frames between two pieces of the work of setting the scene up. */
@@ -140,11 +142,15 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
 
     await breathe();
     scene.add(new THREE.HemisphereLight(0x8ea4c8, 0x3a3226, 0.1));
+    // The yard's lamps were set for the truck standing at `LIT_AT`; they go with the place it stands at, so it is lit
+    // the same in every window.
+    const yard = new THREE.Group();
+    scene.add(yard);
     const lamp = (x: number, y: number, z: number) => {
       const spot = new THREE.SpotLight(0xffb866, 220, 40, 0.9, 0.8, 1.4);
       spot.position.set(x, y, z);
       spot.target.position.set(x, 0, z + 6);
-      scene.add(spot, spot.target);
+      yard.add(spot, spot.target);
       return spot;
     };
     lamp(-7.5, 6, -18);
@@ -155,11 +161,11 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     shadowLamp.shadow.bias = -0.0004;
     const door = new THREE.PointLight(0xffc27a, 160, 30, 1.6);
     door.position.set(12, 2.5, -17);
-    scene.add(door);
+    yard.add(door);
     const flood = new THREE.SpotLight(0xffc489, 230, 45, deg(16), 1, 1.6);
     flood.position.set(-4, 9.5, -2);
     flood.target.position.set(-2, 2.4, -12.5);
-    scene.add(flood, flood.target);
+    yard.add(flood, flood.target);
     const rim = new THREE.DirectionalLight(0xff9a6a, 0.9);
     rim.position.set(6, 4, -20);
     const sky = new THREE.DirectionalLight(0x86a6ff, 0.9);
@@ -810,6 +816,7 @@ void main(){
         .multiplyScalar(state.back)
         .addScaledVector(forward, 16 * gone);
       mirrorWrap.position.copy(truckRoot.position);
+      yard.position.copy(HOME).multiplyScalar(state.back - LIT_AT);
       camera.layers.set(REFLECTED);
       renderer.setRenderTarget(reflection);
       renderer.clear();

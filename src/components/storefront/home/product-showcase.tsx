@@ -209,7 +209,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
 
   return (
     <section aria-labelledby="shelf-title" className={css.section}>
-      <div className="mx-auto w-full max-w-[85rem] px-10 py-20">
+      <div className="mx-auto w-full max-w-[min(90rem,var(--page-w,85rem))] px-10 py-20">
         <div className="flex items-end justify-between gap-x-10">
           <div>
             <SectionTitle id="shelf-title">In trên {count} loại ly và túi</SectionTitle>

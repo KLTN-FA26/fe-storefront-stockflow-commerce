@@ -71,7 +71,7 @@ export const STAGES: readonly Stage[] = [
     rail: "Xe nguyên chuyến",
     lines: ["Mỗi đợt giao", "là một chuyến xe riêng"],
     body: "Trả xong đợt thanh toán trước giao thì xe nhận hàng. Biển số và mã vận đơn hiện trong tài khoản, giao xong có hoá đơn VAT điện tử.",
-    figure: { value: 1, unit: "chuyến xe", label: "cho mỗi đợt giao, đến địa chỉ trong hợp đồng" },
+    figure: { value: 1, unit: "chuyến xe", label: "cho mỗi đợt giao" },
     plate: "P5",
     words: "sky",
   },

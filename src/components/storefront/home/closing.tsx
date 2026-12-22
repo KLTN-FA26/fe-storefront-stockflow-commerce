@@ -66,7 +66,7 @@ export function Closing() {
         ) : null}
       </div>
       <div className={css.bookendShade} />
-      <div className="relative mx-auto grid w-full max-w-[85rem] grid-cols-12 items-center gap-x-6 px-10 py-24">
+      <div className="relative mx-auto grid w-full max-w-[min(90rem,var(--page-w,85rem))] grid-cols-12 items-center gap-x-6 px-10 py-24">
         <div className="col-span-6">
           <h2
             id="closing-title"
