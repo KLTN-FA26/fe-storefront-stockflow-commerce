@@ -6,7 +6,11 @@ export const MATERIALS = {
   summary: [
     "Màu nền của ly, túi quyết định màu in lên trông thế nào. Chọn nền trước, chọn màu mực sau.",
   ],
-  inks: { id: "mau-tren-nen", title: "Màu in trên từng kiểu nền" },
+  inks: {
+    id: "mau-tren-nen",
+    title: "Màu in trên từng kiểu nền",
+    note: "Cùng một hình in trên ba nền. Hình minh hoạ; màu in thật theo mẫu in bạn duyệt.",
+  },
   goods: { id: "tung-loai", title: "Loại hàng nhận in" },
   related: [
     { href: "/san-pham", label: "Sản phẩm nhận in" },

@@ -8,7 +8,6 @@ import { PriceReference } from "@/components/storefront/home/price-reference";
 import { ProductShowcase } from "@/components/storefront/home/product-showcase";
 import { QuickFaq } from "@/components/storefront/home/quick-faq";
 import { ShopNameProvider } from "@/components/storefront/home/shop-name";
-import css from "@/components/storefront/home/story.module.css";
 import { TermsLedger } from "@/components/storefront/home/terms-ledger";
 
 import type { Metadata } from "next";
@@ -32,13 +31,10 @@ export default async function HomePage() {
         <ProductShowcase facts={printFacts} />
       </ImageJourney>
       <OpeningScript />
-      <div aria-hidden className={css.edge} />
-      <div className={css.sheet}>
-        <PriceReference />
-        <MethodTable facts={printFacts} />
-        <TermsLedger />
-        <QuickFaq />
-      </div>
+      <PriceReference />
+      <MethodTable facts={printFacts} />
+      <TermsLedger />
+      <QuickFaq />
       <Closing />
       <LandingStops />
     </ShopNameProvider>

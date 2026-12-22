@@ -1,67 +1,64 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
-import { inkCalled, INKS, loadArtwork } from "@/components/storefront/home/cup-demo-artwork";
-import { PRODUCT_LOOKS } from "@/components/storefront/home/data/product-looks";
-import { artworkOf, drawPrinted, PICTURE } from "@/components/storefront/home/showcase-print";
+import { DEFAULT_NAME, inkCalled, INKS } from "@/components/storefront/home/cup-demo-artwork";
 import { isOwn, useTriedPrint } from "@/components/storefront/home/tried-print";
+
+import { usePrint } from "./product-gl/use-print";
 
 import type { ProductCode } from "@/content/pages/products";
 
+/** The name printed on every picture of these pages until the visitor tries one of their own. */
+export const SAMPLE_NAME = DEFAULT_NAME;
+
 /**
- * The print of a product, laid over its photograph by the home page's own drawing (`cup-demo-artwork.ts`), so a cup
- * looks the same wherever it stands. Without a script the bare photograph under it remains.
+ * A product with its print, drawn over its photograph with the home page's own artwork, so a cup looks the same
+ * wherever it stands. The cup turns about its axis after the pointer; a bag, which has one face, only catches the
+ * light. Without a script the picture under it remains.
  */
 export function ProductPrint({
   code,
   src,
-  name,
   ink,
+  shelf = false,
+  scrolls = false,
+  slip = 0,
+  dent = 0,
 }: {
   code: ProductCode;
-  /** The product's photograph. */
+  /** The product's photograph, bare. */
   src: string;
-  /** Until the visitor tries a name and an ink of their own on the home page: then theirs are printed. */
-  name: string;
-  /** Which of the inks on offer it shows until then. */
+  /** Which of the inks on offer it shows until the visitor picks one on the home page. */
   ink: 0 | 1;
+  /** It stands on a shelf, with its shadow and its likeness there. */
+  shelf?: boolean;
+  /** It turns slowly as its section passes. */
+  scrolls?: boolean;
+  /** 0 to 1: how far the print is out of its place, and how far the wall has given. */
+  slip?: number;
+  dent?: number;
 }) {
   const tried = useTriedPrint();
   const own = isOwn(tried);
-  const text = own ? tried.name.trim() || name : name;
-  const colour = (own ? inkCalled(tried.ink) : INKS[ink]!).colour;
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const look = PRODUCT_LOOKS[code];
-    if (!look) return;
-    let gone = false;
-    const photo = new Image();
-    const arrived = new Promise((resolve, reject) => {
-      photo.onload = resolve;
-      photo.onerror = reject;
-    });
-    photo.src = src;
-    // The name is never drawn in a stand-in face.
-    void arrived
-      .then(loadArtwork)
-      .then(() => {
-        if (gone || !canvas.current) return;
-        const art = artworkOf(look, "FULL_WRAP", colour, text);
-        drawPrinted(canvas.current, photo, look, art, 0, false);
-      })
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-    };
-  }, [code, src, text, colour]);
+  usePrint(canvas, {
+    code,
+    src,
+    name: own ? tried.name.trim() || SAMPLE_NAME : SAMPLE_NAME,
+    colour: (own ? inkCalled(tried.ink) : INKS[ink]!).colour,
+    shelf,
+    scrolls,
+    slip,
+    dent,
+  });
   return (
     <canvas
       ref={canvas}
-      width={PICTURE.width}
-      height={PICTURE.height}
+      width={1}
+      height={1}
       aria-hidden="true"
-      className="absolute inset-0 size-full"
+      className="peer absolute inset-x-0 top-0 h-[115.556%] w-full opacity-0 data-drawn:opacity-100"
     />
   );
 }

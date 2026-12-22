@@ -26,7 +26,7 @@ export function parseRich(text: string): RichPart[] {
 }
 
 const contentLink = cn(
-  "underline decoration-1 underline-offset-[0.2em] hover:decoration-2",
+  "m-link underline decoration-1 underline-offset-[0.2em]",
   "focus-visible:ring-accent rounded-[var(--r-sm)] focus-visible:ring-2 focus-visible:outline-none",
 );
 

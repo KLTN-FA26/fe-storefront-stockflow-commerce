@@ -1,34 +1,60 @@
 import { cn } from "@/lib/cn";
+import { FAQ } from "@/content/pages/faq";
 
-import { contentContainer, PageHeading } from "./page-frame";
+import { Opening } from "./opening";
+import { contentContainer, UpdatedLine } from "./page-frame";
 import { PageToc } from "./page-toc";
 import { ContentLink, RichText } from "./rich-text";
 
-import type { FaqPageContent } from "@/content/types";
-
 /**
- * The FAQ page: the topics on the left stay in sight, the questions run down the middle with their answers beside
- * them, all open, so a reader finds a word with the eye or with the browser's own search.
+ * The FAQ: its topics are the opening, set as large as the window and each a way in. Below, every answer stands open
+ * beside its question, so a reader finds a word with the eye or with the browser's own search.
  */
-export function FaqPage({ content }: { content: FaqPageContent }) {
+export function FaqPage() {
+  const { title, summary, groups, updated } = FAQ;
   return (
-    <>
-      <PageHeading title={content.title} summary={content.summary} />
-      <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6 pt-4 pb-24")}>
+    <div data-tone="ochre" className="bg-bg-surface text-ink-primary">
+      <Opening
+        ground="bg-print-pale text-stock-ink [--accent:var(--stock-ink)]"
+        className="flex flex-col justify-between py-10"
+      >
+        <div className="flex items-baseline gap-x-8">
+          <h1 className="heading-serif text-[2.5rem] leading-[3rem]">{title}</h1>
+          <p className="text-lead">{summary[0]}</p>
+        </div>
+        <nav aria-label="Chủ đề">
+          <ul className="flex flex-wrap items-baseline gap-x-10">
+            {groups.map((group) => (
+              <li key={group.id}>
+                <a
+                  href={`#${group.id}`}
+                  className="heading-serif text-print-coffee hover:text-print-brick focus-visible:ring-stock-ink block rounded-[var(--r-sm)] text-[5.25rem] leading-[6.75rem] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  {group.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </Opening>
+      <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6 pt-16 pb-20")}>
         <aside className="col-span-3 pr-6">
-          <PageToc items={content.groups.map(({ id, title }) => ({ id, title }))} label="Chủ đề" />
+          <PageToc
+            items={groups.map(({ id, title: name }) => ({ id, title: name }))}
+            label="Chủ đề"
+          />
         </aside>
         <div className="col-span-9">
-          {content.groups.map((group) => (
+          {groups.map((group) => (
             <section
               key={group.id}
               id={group.id}
               aria-labelledby={`${group.id}-title`}
-              className="mb-14 scroll-mt-[calc(var(--header-h)+1rem)] last:mb-0"
+              className="mb-20 scroll-mt-[calc(var(--header-h)+1.5rem)] last:mb-0"
             >
               <h2
                 id={`${group.id}-title`}
-                className="heading-serif text-section text-ink-primary border-ink-primary border-b pb-4"
+                className="heading-serif border-ink-primary border-b pb-5 text-[2.75rem] leading-[3.25rem]"
               >
                 {group.title}
               </h2>
@@ -36,16 +62,14 @@ export function FaqPage({ content }: { content: FaqPageContent }) {
                 {group.items.map((item) => (
                   <div
                     key={item.q}
-                    className="border-border-default grid grid-cols-9 gap-x-6 border-b py-5"
+                    className="border-border-default grid grid-cols-9 gap-x-6 border-b py-7"
                   >
-                    <dt className="text-read text-ink-primary col-span-3 font-semibold text-pretty">
-                      {item.q}
-                    </dt>
-                    <dd className="col-span-6">
-                      <p className="text-read text-ink-primary text-pretty">
+                    <dt className="heading-serif-small col-span-4 pr-6">{item.q}</dt>
+                    <dd className="col-span-5">
+                      <p className="text-read text-pretty">
                         <RichText text={item.a} />
                       </p>
-                      <p className="mt-2 text-[0.9375rem]">
+                      <p className="mt-3 text-[0.9375rem]">
                         <ContentLink href={item.link.href}>{item.link.label}</ContentLink>
                       </p>
                     </dd>
@@ -56,6 +80,7 @@ export function FaqPage({ content }: { content: FaqPageContent }) {
           ))}
         </div>
       </div>
-    </>
+      <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+    </div>
   );
 }

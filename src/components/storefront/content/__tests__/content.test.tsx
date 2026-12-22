@@ -8,7 +8,7 @@ import { faqStructuredData } from "@/content/structured-data";
 import { FaqPage } from "../faq-page";
 import { sectionBeingRead } from "../page-toc";
 import { ProcessPage } from "../process-page";
-import { ReadingPage } from "../reading-page";
+import { ReadingBody } from "../reading-page";
 import { parseRich } from "../rich-text";
 
 import type { ReadingPageContent } from "@/content/types";
@@ -41,12 +41,18 @@ const page: ReadingPageContent = {
   related: [],
 };
 
-describe("ReadingPage", () => {
+describe("ReadingBody", () => {
   it("draws static sections, a slot with its renderer, and drops a slot nobody renders", () => {
-    render(<ReadingPage content={page} slots={{ seller: () => <p>Từ máy chủ</p> }} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Trang thử" })).toBeInTheDocument();
+    render(
+      <ReadingBody
+        content={page}
+        slots={{ seller: () => <p>Từ máy chủ</p> }}
+        figures={{ mot: <p>Hình của phần một</p> }}
+      />,
+    );
     expect(screen.getByRole("heading", { name: "Phần một" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Phần hai" })).toBeInTheDocument();
+    expect(screen.getByText("Hình của phần một")).toBeInTheDocument();
     expect(screen.getByText("Từ máy chủ")).toBeInTheDocument();
     expect(screen.queryByText(/Phần ba/)).not.toBeInTheDocument();
   });
@@ -54,7 +60,7 @@ describe("ReadingPage", () => {
 
 describe("ProcessPage", () => {
   it("numbers every step through the phases and marks the customer's own", () => {
-    render(<ProcessPage content={ORDER_PROCESS} />);
+    render(<ProcessPage />);
     const steps = ORDER_PROCESS.phases.flatMap((phase) => phase.steps);
     steps.forEach((step, index) => {
       expect(
@@ -77,7 +83,7 @@ describe("sectionBeingRead", () => {
 
 describe("FaqPage", () => {
   it("shows every question with the page that states its rule", () => {
-    render(<FaqPage content={FAQ} />);
+    render(<FaqPage />);
     const questions = FAQ.groups.flatMap((group) => group.items);
     for (const item of questions) expect(screen.getByText(item.q)).toBeInTheDocument();
     expect(faqStructuredData(FAQ).mainEntity).toHaveLength(questions.length);

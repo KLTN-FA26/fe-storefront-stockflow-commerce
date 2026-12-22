@@ -1,11 +1,8 @@
-import Image from "next/image";
-
 import { isSlotSection, type ReadingPageContent } from "@/content/types";
 
 import { ContentBlocks } from "./content-blocks";
 import { ContentSection } from "./content-section";
-import { KeyFactRow } from "./key-facts";
-import { PageHeading, ReadingGrid, RelatedLinks, type Picture } from "./page-frame";
+import { ReadingGrid, RelatedLinks } from "./page-frame";
 import { PageToc } from "./page-toc";
 
 import type { ReactNode } from "react";
@@ -13,55 +10,32 @@ import type { ReactNode } from "react";
 /** What a slot section draws: its body; the page gives it its heading. */
 export type SlotRenderer = () => ReactNode;
 
-/**
- * The reading page, for looking things up: the answer, the key figures, then the detail with a table of contents. The
- * policies use it bare; a guide passes a picture for its head. The page passes a renderer for every slot its content
- * names; a slot without one is left out.
- */
-export function ReadingPage({
+/** The sections with their table of contents, and the pages to read next. */
+export function ReadingBody({
   content,
-  picture,
-  cover,
   slots = {},
+  figures = {},
 }: {
   content: ReadingPageContent;
-  picture?: Picture;
-  /** A photograph across the whole window under the head. */
-  cover?: Picture;
   slots?: Readonly<Record<string, SlotRenderer>>;
+  /** What a section shows above its text, by the section's id. */
+  figures?: Readonly<Record<string, ReactNode>>;
 }) {
   const sections = content.sections.filter(
     (section) => !isSlotSection(section) || slots[section.slot],
   );
   return (
     <>
-      <PageHeading
-        title={content.title}
-        summary={content.summary}
-        updated={content.updated}
-        {...(picture ? { picture } : {})}
-      />
-      {cover ? (
-        <div className="relative h-[24rem]">
-          <Image
-            src={cover.src}
-            alt={cover.alt}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover"
-            style={{ objectPosition: cover.position ?? "50% 50%" }}
-          />
-        </div>
-      ) : null}
-      {content.key ? <KeyFactRow facts={content.key} /> : null}
       <ReadingGrid toc={<PageToc items={sections.map(({ id, title }) => ({ id, title }))} />}>
         {sections.map((section) => (
           <ContentSection key={section.id} id={section.id} title={section.title}>
             {isSlotSection(section) ? (
               slots[section.slot]?.()
             ) : (
-              <ContentBlocks blocks={section.blocks} />
+              <>
+                {figures[section.id]}
+                <ContentBlocks blocks={section.blocks} />
+              </>
             )}
           </ContentSection>
         ))}

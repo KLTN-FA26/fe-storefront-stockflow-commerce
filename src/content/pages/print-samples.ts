@@ -2,6 +2,20 @@ import { FACTS } from "../facts";
 
 import type { ReadingPageContent } from "../types";
 
+/** The opening: the free rounds of a contract as sheets, each with the answer it got. */
+export const SAMPLE_ROUNDS = {
+  free: `${FACTS.freeSampleRounds} vòng in mẫu miễn phí`,
+  lead: "Mức mặc định của hợp đồng. Thường chỉ in hàng loạt sau khi bạn duyệt mẫu của mọi mặt hàng trong lệnh in.",
+  sheets: [
+    {
+      round: "Vòng 1",
+      answer: "In lại, đổi màu",
+      alt: "Tờ in thử vòng 1: nền xanh thông, chữ StockFlow",
+    },
+    { round: "Vòng 2", answer: "Đã duyệt", alt: "Tờ in thử vòng 2: nền đỏ, chữ StockFlow" },
+  ],
+} as const;
+
 export const PRINT_SAMPLES: ReadingPageContent = {
   title: "Mẫu in thử",
   description:

@@ -29,16 +29,16 @@ export function ContentSection({
       id={id}
       aria-labelledby={`${id}-title`}
       className={cn(
-        "mb-12 scroll-mt-[var(--header-h)] pt-6 last:mb-0",
-        plain ? "" : "border-border-default border-t",
+        "mb-16 scroll-mt-[var(--header-h)] pt-8 last:mb-0",
+        plain ? "" : "border-border-strong border-t",
         wide ? "" : "grid gap-x-6 gap-y-5 lg:grid-cols-9",
       )}
     >
       <h2
         id={`${id}-title`}
         className={cn(
-          "text-ink-primary",
-          wide ? "heading-serif text-section mb-6" : "heading-serif-small lg:col-span-3 lg:pr-4",
+          "text-ink-primary heading-serif text-section",
+          wide ? "mb-6" : "lg:col-span-3 lg:pr-6",
         )}
       >
         <Unbroken text={title} />

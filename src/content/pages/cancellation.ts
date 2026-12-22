@@ -1,5 +1,11 @@
 import type { ReadingPageContent } from "../types";
 
+/** The opening says the first stage of `key` as a sum of money, and what comes back. */
+export const CANCELLATION_OPENING = {
+  fee: "0 đồng",
+  refund: "Bạn được hoàn toàn bộ số đã trả.",
+} as const;
+
 export const CANCELLATION: ReadingPageContent = {
   title: "Huỷ đơn",
   description:

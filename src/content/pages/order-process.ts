@@ -13,11 +13,6 @@ export const ORDER_PROCESS: ProcessPageContent = {
   phases: [
     {
       title: "Thiết kế và báo giá",
-      picture: {
-        src: "/landing/cut/f1-swatches.webp",
-        alt: "Bảng màu mẫu để chọn màu cho thiết kế",
-        cut: true,
-      },
       steps: [
         {
           id: "mo-tai-khoan",
@@ -28,6 +23,8 @@ export const ORDER_PROCESS: ProcessPageContent = {
         },
         {
           id: "thiet-ke",
+          thing: "file",
+          short: "Thiết kế",
           title: "Thiết kế và gửi duyệt",
           yours: true,
           who: "Bạn thiết kế; Sale xem trước; điều phối sản xuất duyệt kỹ thuật hoặc trả về kèm lý do. Xem [Gửi thiết kế](/huong-dan-thiet-ke).",
@@ -45,13 +42,11 @@ export const ORDER_PROCESS: ProcessPageContent = {
     },
     {
       title: "Hợp đồng",
-      picture: {
-        src: "/landing/plates/p8-desk-sheet.webp",
-        alt: "Tờ giấy chờ ký, bút và con dấu trên bàn gỗ",
-      },
       steps: [
         {
           id: "hop-dong",
+          thing: "contract",
+          short: "Hợp đồng",
           title: "Ký hợp đồng",
           yours: true,
           who: `Sale gửi hợp đồng. Bạn ký bằng mã gửi về email (dùng trong ${FACTS.otpMinutes} phút) hoặc tải lên bản đã ký; công ty ký sau.`,
@@ -70,10 +65,11 @@ export const ORDER_PROCESS: ProcessPageContent = {
     },
     {
       title: "In và nhập kho",
-      picture: { src: "/landing/real/s4-cup-machine.webp", alt: "Máy cuốn thân ly giấy" },
       steps: [
         {
           id: "mau-in",
+          thing: "sheet",
+          short: "Mẫu in",
           title: "Duyệt mẫu in",
           yours: true,
           who: "Xưởng in mẫu; điều phối sản xuất gửi ảnh, video; bạn duyệt từng mặt hàng. Xem [Mẫu in thử](/mau-in-thu).",
@@ -82,12 +78,16 @@ export const ORDER_PROCESS: ProcessPageContent = {
         },
         {
           id: "in-hang-loat",
+          thing: "cup",
+          short: "In hàng loạt",
           title: "In hàng loạt",
           who: "Xưởng của công ty in, thường sau khi mọi mặt hàng đã duyệt mẫu. Điều phối sản xuất có thể bỏ bước mẫu kèm lý do, ví dụ khi in lại mẫu đã sản xuất.",
           get: "Trạng thái đơn trong tài khoản.",
         },
         {
           id: "nhap-kho",
+          thing: "carton",
+          short: "Nhập kho",
           title: "Nhập kho theo thùng",
           who: "Kho nhận hàng theo nguyên thùng, mỗi thùng một mã.",
           get: "Hàng được giữ cho đơn của bạn.",
@@ -96,10 +96,6 @@ export const ORDER_PROCESS: ProcessPageContent = {
     },
     {
       title: "Giao hàng và thanh toán",
-      picture: {
-        src: "/landing/real/s10-loading-truck.webp",
-        alt: "Xe nâng đưa pallet thùng carton lên thùng xe tải",
-      },
       steps: [
         {
           id: "tra-truoc-giao",
@@ -110,6 +106,8 @@ export const ORDER_PROCESS: ProcessPageContent = {
         },
         {
           id: "giao-hang",
+          thing: "truck",
+          short: "Giao hàng",
           title: "Giao nguyên xe theo đợt giao",
           who: "Kho xếp hàng lên xe của công ty. Xem [Giao hàng](/giao-hang).",
           when: "Theo lịch từng đợt giao trong hợp đồng.",
