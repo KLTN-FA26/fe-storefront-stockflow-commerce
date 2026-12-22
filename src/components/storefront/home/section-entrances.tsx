@@ -29,7 +29,7 @@ export function SectionEntrances() {
           {
             scaleX: 1,
             ease: "none",
-            scrollTrigger: { trigger: rule, start: "top 100%", end: "top 55%", scrub: 0.4 },
+            scrollTrigger: { trigger: rule, start: "top 100%", end: "top 45%", scrub: 0.9 },
           },
         );
       }
@@ -40,9 +40,9 @@ export function SectionEntrances() {
           {
             clipPath: "inset(-12% -2% -12% -2%)",
             y: 0,
-            duration: 0.9,
+            duration: 1.25,
             ease: "power3.out",
-            scrollTrigger: { trigger: title, start: "top 88%", once: true },
+            scrollTrigger: { trigger: title, start: "top 95%", once: true },
           },
         );
       }
@@ -53,7 +53,7 @@ export function SectionEntrances() {
           {
             clipPath: "inset(0% 0% 0% 0% round 0px)",
             ease: "none",
-            scrollTrigger: { trigger: frame, start: "top 96%", end: "top 30%", scrub: 0.5 },
+            scrollTrigger: { trigger: frame, start: "top 100%", end: "top 22%", scrub: 0.9 },
           },
         );
       }
@@ -64,17 +64,18 @@ export function SectionEntrances() {
           (block) => !found.some((other) => other !== block && other.contains(block)),
         );
         if (blocks.length === 0) continue;
-        gsap.set(blocks, { opacity: 0, y: 28 });
+        // They start as soon as they are in the window and take their time: nothing appears at once.
+        gsap.set(blocks, { opacity: 0, y: 22 });
         ScrollTrigger.batch(blocks, {
-          start: "top 90%",
+          start: "top 97%",
           once: true,
           onEnter: (batch) =>
             gsap.to(batch, {
               opacity: 1,
               y: 0,
-              duration: 0.7,
-              stagger: 0.07,
-              ease: "power3.out",
+              duration: 1.05,
+              stagger: 0.09,
+              ease: "power2.out",
               overwrite: true,
               clearProps: "transform",
             }),

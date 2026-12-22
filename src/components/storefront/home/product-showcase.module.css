@@ -236,10 +236,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * A method with its limits is a row; while the print configuration has not answered there is only a name, and a
+ * name is a tag as wide as itself, not an empty row.
+ */
 .methods {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.625rem;
+}
+
+.methods li:has(span) {
+  flex: 1 1 100%;
 }
 
 .methods li {

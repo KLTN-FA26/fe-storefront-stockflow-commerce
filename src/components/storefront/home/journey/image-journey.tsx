@@ -792,8 +792,9 @@ export function ImageJourney({
           { opacity: 0, y: -24, duration: 0.16, ease: "power1.in" },
           END - 0.1,
         );
+        // The bollard in front goes down with the dock behind it.
         timeline.to(
-          within(last, "[data-plate]"),
+          within(last, "[data-plate], [data-fg]"),
           { opacity: 0.1, duration: 0.34, ease: "sine.inOut" },
           END,
         );

@@ -459,8 +459,8 @@
 }
 
 .kicker {
-  font-size: 0.875rem;
-  line-height: 1.375rem;
+  font-size: calc(var(--text) * 0.82);
+  line-height: 1.6;
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
@@ -499,16 +499,16 @@
 }
 
 .figure span {
-  font-size: 1.25rem;
+  font-size: calc(var(--text) * 1.18);
   font-weight: 600;
 }
 
 .figure small {
   justify-self: start;
   margin-left: 0.75rem;
-  max-width: 14rem;
-  font-size: 0.875rem;
-  line-height: 1.375rem;
+  max-width: 16em;
+  font-size: calc(var(--text) * 0.82);
+  line-height: 1.6;
   color: var(--ink-soft);
 }
 
