@@ -1,3 +1,5 @@
+import { SAMPLE_NAME } from "./product-print";
+
 /** The three lines of a template a designer must read, with what the check does about each. */
 const PARTS = [
   {
@@ -48,7 +50,7 @@ export function TemplateFigure() {
           fill="var(--print-brick)"
           className="[font-family:var(--font-public-serif)] font-semibold italic [font-stretch:75%]"
         >
-          Hạt Nâu
+          {SAMPLE_NAME}
         </text>
         <path
           d="M24 104L100 314M616 104L540 314"

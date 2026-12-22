@@ -19,41 +19,22 @@ const DARK_BUTTON = "bg-stock-ink text-stock-paper hover:bg-print-coffee";
 
 /**
  * The ground each product stands on: an ink or a stock of the palette, light and dark in turn, chosen so that the
- * product's own material stands out from it. `shot` is the picture's height in the scene; a bag fills more of its
- * photograph than a cup.
+ * product's own material stands out from it.
  */
-const SCENES: Readonly<Record<ProductCode, { ground: string; button: string; shot: string }>> = {
-  CUP_PAPER_WHITE: {
-    ground: "bg-stock-paper text-stock-ink",
-    button: DARK_BUTTON,
-    shot: "h-[46rem] -bottom-14",
-  },
-  CUP_KRAFT: {
-    ground: "bg-print-coffee text-stock-paper",
-    button: LIGHT_BUTTON,
-    shot: "h-[46rem] -bottom-14",
-  },
-  CUP_PET: {
-    ground: "bg-print-indigo text-stock-paper",
-    button: LIGHT_BUTTON,
-    shot: "h-[46rem] -bottom-14",
-  },
-  CUP_PP: {
-    ground: "bg-stock-clear text-stock-ink",
-    button: DARK_BUTTON,
-    shot: "h-[44rem] -bottom-12",
-  },
-  BAG_KRAFT_BROWN: {
-    ground: "bg-print-moss text-stock-paper",
-    button: LIGHT_BUTTON,
-    shot: "h-[38rem] -bottom-6",
-  },
-  BAG_KRAFT_WHITE: {
-    ground: "bg-stock-kraft text-stock-ink",
-    button: DARK_BUTTON,
-    shot: "h-[38rem] -bottom-6",
-  },
+const SCENES: Readonly<Record<ProductCode, { ground: string; button: string }>> = {
+  CUP_PAPER_WHITE: { ground: "bg-stock-paper text-stock-ink", button: DARK_BUTTON },
+  CUP_KRAFT: { ground: "bg-print-coffee text-stock-paper", button: LIGHT_BUTTON },
+  CUP_PET: { ground: "bg-print-indigo text-stock-paper", button: LIGHT_BUTTON },
+  CUP_PP: { ground: "bg-stock-clear text-stock-ink", button: DARK_BUTTON },
+  BAG_KRAFT_BROWN: { ground: "bg-print-moss text-stock-paper", button: LIGHT_BUTTON },
+  BAG_KRAFT_WHITE: { ground: "bg-stock-kraft text-stock-ink", button: DARK_BUTTON },
 };
+
+/**
+ * A scene and the page's title fill the window below the header together, so the first product is seen whole on
+ * arrival and every other one whole when it is scrolled to. On a tall window the scene stops growing.
+ */
+const SCENE_HEIGHT = "min-h-[clamp(30rem,calc(100svh-var(--header-h)-7.75rem),36rem)]";
 
 /** One product across the whole window: the thing itself, what it suits, how it is printed, the way to a quote. */
 function Scene({
@@ -67,32 +48,27 @@ function Scene({
   first: boolean;
   facts: ReactNode;
 }) {
-  const { ground, button, shot } = SCENES[product.code];
+  const { ground, button } = SCENES[product.code];
   const id = product.code.toLowerCase().replaceAll("_", "-");
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className={cn(anchor, "relative overflow-hidden", ground)}
+      className={cn(anchor, "relative overflow-clip", ground)}
     >
-      <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6")}>
-        <div className={cn("relative col-span-7 min-h-[36rem]", flipped && "order-2")}>
-          <ProductShot
-            code={product.code}
-            name={product.name}
-            priority={first}
-            className={cn("absolute left-1/2 -translate-x-1/2", shot)}
-          />
+      <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6", SCENE_HEIGHT)}>
+        <div className={cn("relative col-span-7", flipped && "order-2")}>
+          <ProductShot code={product.code} name={product.name} priority={first} />
         </div>
-        <div className="col-span-5 self-center py-12">
-          <h2 id={`${id}-title`} className="heading-serif text-[4.5rem] leading-[5.25rem]">
+        <div className="col-span-5 self-center py-6">
+          <h2 id={`${id}-title`} className="heading-serif text-[3.25rem] leading-[3.875rem]">
             {product.name}
           </h2>
-          <p className="text-lead mt-4 text-pretty">{product.text}</p>
-          <div className="mt-7">{facts}</div>
+          <p className="text-lead mt-3 text-pretty">{product.text}</p>
+          <div className="mt-5">{facts}</div>
           <QuoteLink
             label={`${QUOTE_LABEL}: ${product.name.toLowerCase()}`}
-            className={cn("mt-8 h-12 px-6 text-[0.9375rem]", button)}
+            className={cn("mt-6 h-11 px-6 text-[0.9375rem]", button)}
           />
         </div>
       </div>
@@ -108,7 +84,7 @@ export function ProductsPage({ factsOf }: { factsOf: (code: ProductCode) => Reac
   const { carton, price, models } = PRODUCTS;
   return (
     <>
-      <PageHeading title={PRODUCTS.title} summary={PRODUCTS.summary} />
+      <PageHeading title={PRODUCTS.title} summary={PRODUCTS.summary} compact />
       {PRODUCTS.items.map((product, index) => (
         <Scene
           key={product.code}

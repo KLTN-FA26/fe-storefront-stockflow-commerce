@@ -90,14 +90,16 @@ export default function ContactPage() {
       </div>
       <div className="absolute inset-y-0 right-0 left-[calc(50%+var(--page-w)/12)] max-2xl:left-[58.5%]">
         <div className="sticky top-[var(--header-h)] h-[calc(100vh-var(--header-h))]">
-          <Image
-            src="/landing/real/s1-office-window.webp"
-            alt="Ly giấy trên bàn văn phòng, sau cửa kính là xưởng in"
-            fill
-            priority
-            sizes="42vw"
-            className="object-cover object-[30%_50%]"
-          />
+          <div className="relative size-full">
+            <Image
+              src="/landing/real/s1-office-window.webp"
+              alt="Ly giấy trên bàn văn phòng, sau cửa kính là xưởng in"
+              fill
+              priority
+              sizes="42vw"
+              className="object-cover object-[30%_50%]"
+            />
+          </div>
         </div>
       </div>
     </div>

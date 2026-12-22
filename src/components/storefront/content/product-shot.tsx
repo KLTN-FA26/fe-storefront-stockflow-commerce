@@ -1,119 +1,94 @@
 import Image from "next/image";
-import { useId } from "react";
 
-import { cn } from "@/lib/cn";
+import { ProductPrint, SAMPLE_NAME } from "./product-print";
 
 import type { ProductCode } from "@/content/pages/products";
 
-/** The name printed on the pictures: the home page's own sample. */
-const SAMPLE_NAME = "Hạt Nâu";
-
-interface Look {
+interface Shot {
   src: string;
-  /** The ink, a `--print-*` token or the paper white of white ink. */
+  /** Where the product begins and ends on its photograph, from the top, in shares of the picture's height. */
+  top: number;
+  foot: number;
   ink: string;
-  /** Baseline of the name and how far its middle bows, in the 400 x 500 frame of the photograph. */
-  y: number;
-  bow: number;
-  size: number;
-  /** An all-round print: the wall of the cup in solid ink, the name left out of it. */
-  wrap?: string;
-  /** Ink lies on plastic as a film; paper takes it in, so the paper's shading shows through. */
-  film?: boolean;
+  lettering: number;
 }
 
-/** Where the print lies on each photograph, measured on the pictures (public/landing/A1-*.webp). */
-const LOOKS: Readonly<Record<ProductCode, Look>> = {
+const SHOTS: Readonly<Record<ProductCode, Shot>> = {
   CUP_PAPER_WHITE: {
     src: "/landing/A1-1.webp",
+    top: 0.212,
+    foot: 0.905,
     ink: "var(--print-brick)",
-    y: 305,
-    bow: 9,
-    size: 48,
-    wrap: "M76 128 Q198 142 319 128 L281 404 Q198 418 111 404 Z",
+    lettering: 38,
   },
-  CUP_KRAFT: { src: "/landing/A1-2.webp", ink: "var(--print-coffee)", y: 292, bow: 9, size: 43 },
+  CUP_KRAFT: {
+    src: "/landing/A1-2.webp",
+    top: 0.206,
+    foot: 0.893,
+    ink: "var(--print-coffee)",
+    lettering: 36,
+  },
   CUP_PET: {
     src: "/landing/A1-3.webp",
+    top: 0.223,
+    foot: 0.88,
     ink: "var(--stock-paper)",
-    y: 300,
-    bow: 8,
-    size: 39,
-    film: true,
+    lettering: 32,
   },
   CUP_PP: {
     src: "/landing/A1-4.webp",
+    top: 0.199,
+    foot: 0.895,
     ink: "var(--print-brick)",
-    y: 280,
-    bow: 8,
-    size: 39,
-    film: true,
+    lettering: 32,
   },
   BAG_KRAFT_BROWN: {
     src: "/landing/A1-5.webp",
+    top: 0.067,
+    foot: 0.922,
     ink: "var(--print-coffee)",
-    y: 330,
-    bow: 0,
-    size: 60,
+    lettering: 50,
   },
   BAG_KRAFT_WHITE: {
     src: "/landing/A1-6.webp",
+    top: 0.093,
+    foot: 0.919,
     ink: "var(--print-moss)",
-    y: 340,
-    bow: 0,
-    size: 57,
+    lettering: 47,
   },
 };
 
-/** One product as it is delivered: the photograph with a sample name printed on it. */
+/** How much of the scene's height the product itself takes, the rest being air above and below it. */
+const SHARE = 0.72;
+
+const percent = (share: number) => `${(share * 100).toFixed(2)}%`;
+
+/** One product as it is delivered, printed with the sample name, in the middle of the frame it is put in. */
 export function ProductShot({
   code,
   name,
-  className,
   priority = false,
 }: {
   code: ProductCode;
   name: string;
-  className?: string;
   priority?: boolean;
 }) {
-  const look = LOOKS[code];
-  const line = useId();
+  const { src, top, foot, ink, lettering } = SHOTS[code];
+  const height = SHARE / (foot - top);
   return (
-    <div className={cn("relative aspect-[4/5]", className)}>
+    <div
+      className="absolute left-1/2 aspect-[4/5] -translate-x-1/2"
+      style={{ height: percent(height), top: percent(0.5 - (height * (top + foot)) / 2) }}
+    >
       <Image
-        src={look.src}
-        alt={`${name}, in tên mẫu`}
+        src={src}
+        alt={`${name} in chữ ${SAMPLE_NAME}`}
         fill
         priority={priority}
-        sizes="30vw"
+        sizes="30rem"
         className="object-contain"
       />
-      <svg
-        viewBox="0 0 400 500"
-        aria-hidden="true"
-        className={cn(
-          "absolute inset-0 size-full",
-          look.film ? "opacity-95" : "mix-blend-multiply",
-        )}
-      >
-        {look.wrap ? <path d={look.wrap} fill={look.ink} /> : null}
-        <path
-          id={line}
-          d={`M40 ${look.y} Q198 ${look.y + look.bow * 2} 356 ${look.y}`}
-          fill="none"
-        />
-        <text
-          fontSize={look.size}
-          fill={look.wrap ? "var(--stock-paper)" : look.ink}
-          textAnchor="middle"
-          className="[font-family:var(--font-public-serif)] font-semibold italic [font-stretch:75%]"
-        >
-          <textPath href={`#${line}`} startOffset="50%">
-            {SAMPLE_NAME}
-          </textPath>
-        </text>
-      </svg>
+      <ProductPrint code={code} name={SAMPLE_NAME} ink={ink} size={lettering} />
     </div>
   );
 }

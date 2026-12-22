@@ -38,6 +38,7 @@ export function PageHeading({
   summary,
   updated,
   picture,
+  compact = false,
   children,
 }: {
   title: string;
@@ -45,6 +46,8 @@ export function PageHeading({
   updated?: string;
   /** A photograph of what the page is about: it takes the right half, out to the window's edge. */
   picture?: Picture;
+  /** Little air above and below, where the page's first picture belongs in the same window. */
+  compact?: boolean;
   children?: ReactNode;
 }) {
   const heading = <h1 className="heading-serif text-page-title text-ink-primary">{title}</h1>;
@@ -64,10 +67,16 @@ export function PageHeading({
   if (!picture) {
     return (
       <header>
-        <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6 gap-y-5 pt-14 pb-12")}>
+        <div
+          className={cn(
+            contentContainer,
+            "grid grid-cols-12 gap-x-6 gap-y-5",
+            compact ? "items-center py-6" : "pt-14 pb-12",
+          )}
+        >
           <div className="col-span-12 lg:col-span-5 lg:pr-6">{heading}</div>
           {/* The first line of the answer sits level with the title's. */}
-          <div className="col-span-12 lg:col-span-7 lg:pt-6">{answer}</div>
+          <div className={cn("col-span-12 lg:col-span-7", !compact && "lg:pt-6")}>{answer}</div>
         </div>
       </header>
     );
