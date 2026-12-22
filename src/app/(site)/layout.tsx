@@ -1,3 +1,6 @@
+import { cn } from "@/lib/cn";
+
+import { publicFace } from "@/components/storefront/content/public-face";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
 
 import type { ReactNode } from "react";
@@ -6,11 +9,17 @@ import type { ReactNode } from "react";
  * The public content pages (about, products, print methods, policies, FAQ, contact). No session guard: a visitor reads
  * them without signing in and is never sent to the login page from here, and the pages render on the server, so a
  * search engine reads them too. The list of public paths is `constants/site-pages.ts`.
+ *
+ * `--page-w` and `--page-x` are the home page's column: the header, the footer and every page here line up on it.
  */
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <StorefrontShell>
-      <div className="bg-bg-surface">{children}</div>
-    </StorefrontShell>
+    <div
+      className={cn(publicFace.variable, "flex flex-1 flex-col [--page-w:85rem] [--page-x:2.5rem]")}
+    >
+      <StorefrontShell>
+        <div className="bg-bg-surface">{children}</div>
+      </StorefrontShell>
+    </div>
   );
 }

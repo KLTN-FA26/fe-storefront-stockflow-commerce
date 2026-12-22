@@ -1,12 +1,15 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { APP_ROUTES, CHAT_WITH_SALES, OPEN_ACCOUNT_LABEL, STORE_ROUTES } from "@/constants";
 import { cn } from "@/lib/cn";
 
-import { SellerContactRows, SellerLegalCard } from "@/features/site-info";
-import { ContentLink, contentContainer, PageHeading } from "@/components/storefront/content";
+import { SellerContacts, SellerDetails } from "@/features/site-info";
+import { contentContainer } from "@/components/storefront/content";
 import { FACTS } from "@/content/facts";
 import { pageMetadata } from "@/content/metadata";
+
+import type { ReactNode } from "react";
 
 const CONTACT = {
   title: "Liên hệ",
@@ -16,63 +19,87 @@ const CONTACT = {
 
 export const metadata = pageMetadata("/lien-he", CONTACT);
 
-const heading = "font-public text-section text-ink-primary font-semibold";
-const primaryLink = cn(
-  "bg-accent text-ink-inverse inline-flex h-11 items-center rounded-[var(--r-md)] px-5 text-sm font-semibold transition-opacity hover:opacity-90",
+const button = cn(
+  "inline-flex h-12 shrink-0 items-center rounded-[var(--r-sm)] border px-6 text-[0.9375rem] font-semibold transition-colors",
   "focus-visible:ring-accent focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
 );
 
+/** One way to get in touch: who it is for, what happens, and the way in. */
+function Way({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="border-border-default border-t py-8">
+      <h2
+        id={id}
+        className="heading-serif text-section text-ink-primary scroll-mt-[calc(var(--header-h)+2rem)]"
+      >
+        {title}
+      </h2>
+      <div className="mt-3 max-w-[38rem]">{children}</div>
+    </section>
+  );
+}
+
 /**
- * The contact page (SO-DO-TRANG.md §3.12): the channels on the left, by kind of visitor; the company on the right. No
- * new form: the only one is the account request. Phone, e-mail, hotline and Zalo show only when the back end has them.
+ * The contact page: the ways to get in touch are the page. The office beside them stays in sight. No new form: the only
+ * one is the account request. Phone, e-mail, hotline and Zalo come from the back end.
  */
 export default function ContactPage() {
   return (
-    <>
-      <PageHeading
-        title={CONTACT.title}
-        summary={[
-          "Đã có tài khoản: chat với Sale phụ trách doanh nghiệp bạn. Chưa có: gửi yêu cầu mở tài khoản doanh nghiệp, Sale sẽ liên hệ lại.",
-        ]}
-      />
-      <div className={cn(contentContainer, "grid grid-cols-12 gap-6 py-16")}>
-        <div className="col-span-12 space-y-12 lg:col-span-6 lg:col-start-4">
-          <section aria-labelledby="co-tai-khoan" className="space-y-4">
-            <h2 id="co-tai-khoan" className={heading}>
-              Bạn đã có tài khoản
-            </h2>
+    <div className="relative">
+      <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6")}>
+        <div className="col-span-7 pt-14 pr-12 pb-16">
+          <h1 className="heading-serif text-page-title text-ink-primary mb-10">{CONTACT.title}</h1>
+          <Way id="chua-co-tai-khoan" title="Bạn chưa có tài khoản">
             <p className="text-read text-ink-primary">
-              {CHAT_WITH_SALES} trong tài khoản, {FACTS.chatDays}, {FACTS.chatHours} giờ Việt Nam.
-              Mục tiêu của chúng tôi: trả lời tin đầu trong {FACTS.chatFirstReplyMinutes} phút làm
-              việc và giải quyết trong {FACTS.chatResolveWorkingDays} ngày làm việc.
+              Gửi yêu cầu mở tài khoản, Sale liên hệ lại và mở tài khoản cho bạn. Báo giá chỉ lập
+              cho doanh nghiệp đã có tài khoản.
             </p>
-            <p className="text-read">
-              <ContentLink href={STORE_ROUTES.chat.list}>Mở khung chat</ContentLink>
-              <span className="text-ink-tertiary"> (cần đăng nhập)</span>
-            </p>
-          </section>
-          <section aria-labelledby="chua-co-tai-khoan" className="space-y-4">
-            <h2 id="chua-co-tai-khoan" className={heading}>
-              Bạn chưa có tài khoản
-            </h2>
-            <p className="text-read text-ink-primary">
-              Báo giá chỉ lập cho doanh nghiệp đã có tài khoản. Gửi yêu cầu mở tài khoản, Sale liên
-              hệ lại và mở tài khoản cho bạn.
-            </p>
-            <Link href={APP_ROUTES.openAccount} className={primaryLink}>
+            <Link
+              href={APP_ROUTES.openAccount}
+              className={cn(
+                button,
+                "bg-ink-primary border-ink-primary text-bg-surface hover:bg-ink-primary/85 mt-5",
+              )}
+            >
               {OPEN_ACCOUNT_LABEL}
             </Link>
-          </section>
-          <SellerContactRows
-            title="Điện thoại và email"
-            headingClassName={heading}
-            className="text-read text-ink-primary space-y-2"
+          </Way>
+          <Way id="co-tai-khoan" title="Bạn đã có tài khoản">
+            <p className="text-read text-ink-primary">
+              Chat với Sale phụ trách doanh nghiệp bạn, {FACTS.chatDays}, {FACTS.chatHours} giờ Việt
+              Nam. Mục tiêu của chúng tôi: trả lời tin đầu trong {FACTS.chatFirstReplyMinutes} phút
+              làm việc và giải quyết trong {FACTS.chatResolveWorkingDays} ngày làm việc.
+            </p>
+            <Link
+              href={STORE_ROUTES.chat.list}
+              className={cn(
+                button,
+                "border-border-strong text-ink-primary hover:border-ink-primary mt-5",
+              )}
+            >
+              {CHAT_WITH_SALES}
+            </Link>
+          </Way>
+          <Way id="kenh-khac" title="Điện thoại và email">
+            <SellerContacts />
+          </Way>
+          <Way id="phap-nhan" title="Thông tin doanh nghiệp">
+            <SellerDetails />
+          </Way>
+        </div>
+      </div>
+      <div className="absolute inset-y-0 right-0 left-[calc(50%+var(--page-w)/12)] max-2xl:left-[58.5%]">
+        <div className="sticky top-[var(--header-h)] h-[calc(100vh-var(--header-h))]">
+          <Image
+            src="/landing/real/s1-office-window.webp"
+            alt="Ly giấy trên bàn văn phòng, sau cửa kính là xưởng in"
+            fill
+            priority
+            sizes="42vw"
+            className="object-cover object-[30%_50%]"
           />
         </div>
-        <aside className="col-span-12 lg:col-span-3" aria-label="Thông tin doanh nghiệp">
-          <SellerLegalCard className="text-note text-ink-secondary border-border-default rounded-[var(--r-md)] border p-5" />
-        </aside>
       </div>
-    </>
+    </div>
   );
 }

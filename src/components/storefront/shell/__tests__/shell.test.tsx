@@ -9,11 +9,13 @@ import { publishCurrentSearch } from "@/features/catalog/current-search-store";
 import { HeaderSearch } from "../header-search";
 import {
   footerColumns,
-  legalLinks,
   mainLinks,
   paymentMethods,
+  policyMenu,
   supportLinks,
   utilityLinks,
+  visitorLinks,
+  visitorTrailingLinks,
 } from "../nav-config";
 import { SiteFooter } from "../site-footer";
 import { SiteHeader } from "../site-header";
@@ -154,6 +156,31 @@ describe("SiteHeader for a visitor", () => {
     expect(screen.queryByRole("link", { name: /Chat với Sale/ })).not.toBeInTheDocument();
   });
 
+  describe("the current page", () => {
+    afterEach(() => {
+      navigation.pathname = "/";
+    });
+
+    it.each([
+      ...[...visitorLinks, ...visitorTrailingLinks].map(({ href, label }) => [href, label]),
+      ...policyMenu.links.map(({ href }) => [href, policyMenu.label]),
+      ["/", null],
+      ["/gioi-thieu", null],
+    ])("on %s is marked once in the menu: %s", (pathname, label) => {
+      session.signedIn = false;
+      navigation.pathname = pathname ?? "/";
+      render(<SiteHeader />);
+      const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
+      const marked = nav.querySelectorAll("[aria-current], [data-current]");
+      expect([...marked].map((entry) => entry.textContent)).toEqual(label ? [label] : []);
+      // The bar is the current entry's alone: a hover must not be able to look like it.
+      for (const entry of nav.querySelectorAll("a, button")) {
+        expect(entry.className).not.toMatch(/hover:after|hover:text-accent/);
+        expect(entry.className.includes("after:bg-ink-primary")).toBe([...marked].includes(entry));
+      }
+    });
+  });
+
   it("keeps a customer's links and adds the guides menu", () => {
     render(<SiteHeader />);
     const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
@@ -173,12 +200,15 @@ describe("SiteFooter", () => {
   it("links every public page and the legal pages, for a visitor too", () => {
     session.signedIn = false;
     render(<SiteFooter />);
-    for (const { label, href } of [
-      ...footerColumns.flatMap((column) => column.links),
-      ...legalLinks,
-    ]) {
-      expect(screen.getAllByRole("link", { name: label })[0]).toHaveAttribute("href", href);
+    const links = footerColumns.flatMap((column) => column.links);
+    expect(links.map((link) => link.href)).toEqual(
+      expect.arrayContaining(["/dieu-khoan", "/bao-mat"]),
+    );
+    // Each page once: the footer listed the account request and the legal pages twice.
+    for (const { label, href } of links) {
+      expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
+    expect(screen.getByRole("link", { name: "Mở tài khoản doanh nghiệp" })).toBeInTheDocument();
     // A visitor's account column offers only what opens without a session.
     expect(screen.queryByRole("link", { name: "Chat với Sale" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");

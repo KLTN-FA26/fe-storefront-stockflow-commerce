@@ -8,8 +8,7 @@ export const PRINT_SAMPLES: ReadingPageContent = {
     "Trước khi in hàng loạt, xưởng in mẫu và điều phối sản xuất gửi ảnh, video lên tài khoản để bạn duyệt. Số vòng in mẫu miễn phí, cách duyệt, nhắc hạn.",
   updated: "2026-12-22",
   summary: [
-    "Thường chỉ in hàng loạt sau khi bạn duyệt mẫu của mọi mặt hàng trong lệnh in. Điều phối sản xuất có thể bỏ bước mẫu kèm lý do, ví dụ khi in lại mẫu đã sản xuất.",
-    `Hợp đồng ghi số vòng in mẫu miễn phí, mặc định ${FACTS.freeSampleRounds} vòng.`,
+    `Thường chỉ in hàng loạt sau khi bạn duyệt mẫu của mọi mặt hàng trong lệnh in. Hợp đồng mặc định có ${FACTS.freeSampleRounds} vòng in mẫu miễn phí.`,
   ],
   sections: [
     {
@@ -41,6 +40,10 @@ export const PRINT_SAMPLES: ReadingPageContent = {
         },
         {
           kind: "p",
+          text: "Điều phối sản xuất có thể bỏ bước mẫu kèm lý do, ví dụ khi in lại mẫu đã sản xuất.",
+        },
+        {
+          kind: "p",
           text: "Bạn xem và trả lời ở mục [Mẫu in](/my-designs/print-samples) trong tài khoản (cần đăng nhập).",
         },
       ],
@@ -52,7 +55,7 @@ export const PRINT_SAMPLES: ReadingPageContent = {
         {
           kind: "list",
           items: [
-            `Số vòng in mẫu miễn phí ghi trong hợp đồng, mặc định ${FACTS.freeSampleRounds} vòng; Sale có thể ghi số khác khi lập hợp đồng.`,
+            "Số vòng miễn phí ghi trong hợp đồng; Sale có thể ghi số khác mức mặc định khi lập hợp đồng.",
             "Vòng in lại vì xưởng in sai không tính vào số vòng miễn phí. Vòng in lại vì bạn đổi màu, vị trí hay chi tiết thì có tính.",
             "Vòng in mẫu tiếp theo do bạn đổi thiết kế sau khi hết số vòng miễn phí: hai bên thoả thuận chi phí trước khi in.",
           ],

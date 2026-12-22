@@ -8,7 +8,7 @@ import { printFactsDtoSchema, sellerProfileDtoSchema } from "../schemas";
 import {
   contactRows,
   legalRows,
-  methodRows,
+  methodColumns,
   minimumRows,
   optionRows,
   productTypeRows,
@@ -107,14 +107,16 @@ describe("print facts", () => {
   });
 
   it("names each method's colours, white ink and note, and is empty when nothing came", () => {
-    expect(methodRows(facts).find((row) => row.code === "OFFSET")).toEqual({
+    expect(methodColumns(facts).find((row) => row.code === "OFFSET")).toEqual({
       code: "OFFSET",
       name: "In offset",
-      colours: "6",
+      maxColours: 6,
       whiteInk: "Không",
       note: null,
+      quantity: "Từ 10.000 cái",
+      days: "Khoảng 10 ngày",
     });
-    expect(methodRows(undefined)).toEqual([]);
+    expect(methodColumns(undefined)).toEqual([]);
     expect(optionRows(undefined)).toEqual([]);
     expect(productTypeRows(undefined)).toEqual([]);
   });
@@ -124,7 +126,7 @@ describe("print facts", () => {
     expect(kraftCup?.layouts.SCREEN).toBe("Một mặt");
     expect(kraftCup?.layouts.DRY_OFFSET).toBeUndefined();
     const pet = optionRows(facts).find((row) => row.code === "CUP_PET");
-    expect(pet?.layouts.SCREEN).toBe("Một mặt, Hai mặt, Quấn quanh thân");
+    expect(pet?.layouts.SCREEN).toBe("Một mặt, hai mặt, quấn quanh thân");
   });
 
   it("lists the methods that print each type", () => {

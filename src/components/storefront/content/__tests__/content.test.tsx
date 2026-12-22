@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { FAQ } from "@/content/pages/faq";
@@ -6,6 +6,7 @@ import { ORDER_PROCESS } from "@/content/pages/order-process";
 import { faqStructuredData } from "@/content/structured-data";
 
 import { FaqPage } from "../faq-page";
+import { sectionBeingRead } from "../page-toc";
 import { ProcessPage } from "../process-page";
 import { ReadingPage } from "../reading-page";
 import { parseRich } from "../rich-text";
@@ -42,30 +43,35 @@ const page: ReadingPageContent = {
 
 describe("ReadingPage", () => {
   it("draws static sections, a slot with its renderer, and drops a slot nobody renders", () => {
-    render(
-      <ReadingPage
-        content={page}
-        slots={{ seller: ({ id, title }) => <section id={id}>{title} từ máy chủ</section> }}
-      />,
-    );
+    render(<ReadingPage content={page} slots={{ seller: () => <p>Từ máy chủ</p> }} />);
     expect(screen.getByRole("heading", { level: 1, name: "Trang thử" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Phần một" })).toBeInTheDocument();
-    expect(screen.getByText("Phần hai từ máy chủ")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Phần hai" })).toBeInTheDocument();
+    expect(screen.getByText("Từ máy chủ")).toBeInTheDocument();
     expect(screen.queryByText(/Phần ba/)).not.toBeInTheDocument();
   });
 });
 
 describe("ProcessPage", () => {
-  it("numbers every step in order", () => {
+  it("numbers every step through the phases and marks the customer's own", () => {
     render(<ProcessPage content={ORDER_PROCESS} />);
-    const steps = screen.getAllByRole("list").find((list) => list.tagName === "OL");
-    expect(steps).toBeDefined();
-    expect(within(steps!).getAllByRole("listitem").length).toBeGreaterThanOrEqual(
-      ORDER_PROCESS.steps.length,
+    const steps = ORDER_PROCESS.phases.flatMap((phase) => phase.steps);
+    steps.forEach((step, index) => {
+      expect(
+        screen.getByRole("heading", { name: `Bước ${index + 1}: ${step.title}` }),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getAllByText("Bạn cần làm")).toHaveLength(
+      steps.filter((step) => step.yours).length,
     );
-    expect(
-      screen.getByRole("heading", { name: `Bước 1: ${ORDER_PROCESS.steps[0]!.title}` }),
-    ).toBeInTheDocument();
+  });
+});
+
+describe("sectionBeingRead", () => {
+  it("is the last section past the header, and the last of all at the foot of the page", () => {
+    expect(sectionBeingRead([40, 300, 900], false)).toBe(0);
+    expect(sectionBeingRead([-400, 0, 500], false)).toBe(1);
+    expect(sectionBeingRead([-400, 100, 500], true)).toBe(2);
   });
 });
 

@@ -2,8 +2,8 @@ import { z } from "zod";
 
 /**
  * What the public content pages read from the back end without a session (HOP-DONG-API-B §B7). A field the contract
- * lets the BE leave out is optional and a blank one counts as absent: a missing field hides its row, a failed call or
- * a body that does not parse hides the block (SO-DO-TRANG.md §4.3). Unknown fields pass.
+ * lets the BE leave out is optional and a blank one counts as absent: a missing field hides its row; a failed call or
+ * a body that does not parse is said in the block (SO-DO-TRANG.md §4.3). Unknown fields pass.
  */
 
 /** A text the BE may send as null, "" or leave out: all three mean "not set". */

@@ -105,7 +105,6 @@ export const footerColumns: FooterColumn[] = [
     title: "Đặt in",
     links: [
       { ...SITE_PAGES.orderProcess },
-      openAccountLink,
       { ...SITE_PAGES.faq },
       { ...SITE_PAGES.about },
       { ...SITE_PAGES.contact },
@@ -125,9 +124,6 @@ export const footerAccountColumn = {
     chatLink,
   ] as NavLink[],
 };
-
-/** The legal links of the footer's last line. */
-export const legalLinks: NavLink[] = [{ ...SITE_PAGES.terms }, { ...SITE_PAGES.privacy }];
 
 // No COD and no card: a customer pays the installments of the signed contract by bank transfer,
 // with a VietQR code (WF-02, kltn-docs 15 BR-01).

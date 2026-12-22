@@ -6,42 +6,32 @@ export const CANCELLATION: ReadingPageContent = {
     "Yêu cầu huỷ trước khi in hàng loạt được hoàn toàn bộ, không phí. Sau đó chỉ huỷ khi công ty đồng ý, có thể có phí. Không huỷ được khi xe đầu tiên đã nhận hàng.",
   updated: "2026-12-22",
   summary: [
-    "Bạn gửi yêu cầu huỷ, Sale xử lý. Trước khi in hàng loạt, đơn huỷ được và bạn được hoàn toàn bộ số đã trả, không phí huỷ.",
-    "Sau khi in hàng loạt bắt đầu, đơn chỉ huỷ khi công ty đồng ý, có thể kèm phí huỷ theo thoả thuận. Khi xe đầu tiên chở hàng của đơn đã nhận hàng, đơn không huỷ được nữa.",
+    "Trước khi in hàng loạt, bạn huỷ được và được hoàn toàn bộ. Sau đó đơn chỉ huỷ khi công ty đồng ý.",
   ],
+  key: {
+    id: "tung-giai-doan",
+    title: "Huỷ ở từng giai đoạn",
+    inOrder: true,
+    items: [
+      {
+        label: "Đã ký, chưa in hàng loạt",
+        value: "Huỷ được, không phí",
+        note: "Bạn gửi yêu cầu, Sale xử lý. Hoàn toàn bộ số đã trả.",
+      },
+      {
+        label: "In hàng loạt đã bắt đầu",
+        value: "Khi công ty đồng ý",
+        note: "Trừ [phí huỷ](#phi-huy) đã thoả thuận, phần còn lại được hoàn.",
+      },
+      {
+        label: "Xe đầu tiên chở hàng của đơn đã nhận hàng",
+        value: "Không huỷ được",
+        note: "Hàng lỗi xử lý theo [Trả hàng và khiếu nại](/tra-hang-khieu-nai).",
+      },
+    ],
+    foot: "In hàng loạt bắt đầu khi lệnh in đầu tiên của đơn chuyển sang in.",
+  },
   sections: [
-    {
-      id: "tung-giai-doan",
-      title: "Huỷ ở từng giai đoạn",
-      blocks: [
-        {
-          kind: "table",
-          caption: "Huỷ đơn theo giai đoạn",
-          head: ["Giai đoạn", "Huỷ được không", "Tiền đã trả"],
-          rows: [
-            [
-              "Đã ký, chưa in hàng loạt",
-              "Có. Bạn gửi yêu cầu, Sale xử lý.",
-              "Hoàn toàn bộ, không phí huỷ.",
-            ],
-            [
-              "In hàng loạt đã bắt đầu",
-              "Chỉ khi công ty đồng ý.",
-              "Trừ phí huỷ đã thoả thuận, phần còn lại được hoàn.",
-            ],
-            [
-              "Xe đầu tiên chở hàng của đơn đã nhận hàng",
-              "Không.",
-              "Hàng lỗi xử lý theo [Trả hàng và khiếu nại](/tra-hang-khieu-nai).",
-            ],
-          ],
-        },
-        {
-          kind: "p",
-          text: "In hàng loạt bắt đầu khi lệnh in đầu tiên của đơn chuyển sang in.",
-        },
-      ],
-    },
     {
       id: "gui-yeu-cau",
       title: "Gửi yêu cầu huỷ",
@@ -62,7 +52,7 @@ export const CANCELLATION: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Phí huỷ chỉ có khi in hàng loạt đã bắt đầu. Hai bên thoả thuận theo tỷ lệ phần trăm số tiền công ty đã nhận, hoặc một số tiền cụ thể, không vượt giá trị hợp đồng.",
+          text: "Hai bên thoả thuận theo tỷ lệ phần trăm số tiền công ty đã nhận, hoặc một số tiền cụ thể, không vượt giá trị hợp đồng.",
         },
         {
           kind: "p",

@@ -8,36 +8,36 @@ export const RETURNS: ReadingPageContent = {
     "Hàng in theo thiết kế được trả khi có lỗi: in sai, hư hỏng, giao sai hoặc giao thiếu. Báo trong 7 ngày kể từ ngày giao, kèm ảnh. Tiền được hoàn, không đổi hàng.",
   updated: "2026-12-22",
   summary: [
-    "Ly và túi in theo thiết kế riêng được trả khi có lỗi: in sai, hư hỏng, giao sai hoặc giao thiếu. Không trả vì đổi ý.",
-    `Bạn báo trong ${FACTS.returnWindowDays} ngày kể từ ngày giao (hoặc thời hạn ghi trong hợp đồng), kèm ảnh, ở mục [Trả hàng](/account/returns). Hàng trả được hoàn tiền, không đổi hàng khác.`,
+    "Hàng in theo thiết kế riêng được trả khi có lỗi: in sai, hư hỏng, giao sai hoặc giao thiếu. Không trả vì đổi ý.",
   ],
+  key: {
+    id: "thoi-han",
+    title: "Thời hạn và điều kiện",
+    items: [
+      {
+        label: "Báo lỗi",
+        value: `Trong ${FACTS.returnWindowDays} ngày kể từ ngày giao`,
+        note: `Tính trọn ngày thứ ${FACTS.returnWindowDays}, giờ Việt Nam. Hợp đồng có thể ghi thời hạn khác.`,
+      },
+      {
+        label: "Ảnh kèm theo",
+        value: `1 đến ${FACTS.returnPhotosMax} ảnh`,
+        note: "Với giao thiếu là ảnh biên bản giao nhận có ghi số thiếu.",
+      },
+      {
+        label: "Gửi hàng về",
+        value: `Trong ${FACTS.returnShipDays} ngày`,
+        note: "Tính từ khi yêu cầu được duyệt.",
+      },
+      {
+        label: "Kết quả",
+        value: "Hoàn tiền",
+        note: "Không đổi hàng khác.",
+      },
+    ],
+    foot: "Quá hạn báo lỗi, hàng của đợt giao đó được coi là đã chấp nhận.",
+  },
   sections: [
-    {
-      id: "thoi-han",
-      title: "Thời hạn và điều kiện",
-      blocks: [
-        {
-          kind: "table",
-          caption: "Thời hạn và điều kiện trả hàng",
-          head: ["Việc", "Quy định"],
-          rows: [
-            [
-              "Báo lỗi",
-              `Trong ${FACTS.returnWindowDays} ngày kể từ ngày giao, tính trọn ngày thứ ${FACTS.returnWindowDays} theo giờ Việt Nam; hợp đồng có thể ghi thời hạn khác. Quá hạn, hàng của đợt giao đó được coi là đã chấp nhận.`,
-            ],
-            [
-              "Ảnh kèm theo",
-              `Từ 1 đến ${FACTS.returnPhotosMax} ảnh. Với giao thiếu là ảnh biên bản giao nhận có ghi số thiếu.`,
-            ],
-            ["Gửi hàng về", `Trong ${FACTS.returnShipDays} ngày sau khi yêu cầu được duyệt.`],
-          ],
-        },
-        {
-          kind: "p",
-          text: `Hợp đồng bảo hành bản in ${FACTS.warrantyMonths} tháng kể từ ngày giao (mặc định): không bong tróc, không lem mực khi dùng bình thường và bảo quản nơi khô ráo, tránh nắng trực tiếp. Lỗi bảo hành phát hiện sau ${FACTS.returnWindowDays} ngày thì báo Sale qua chat; mục Trả hàng không nhận yêu cầu sau thời hạn trên.`,
-        },
-      ],
-    },
     {
       id: "cac-buoc",
       title: "Các bước",
@@ -85,9 +85,28 @@ export const RETURNS: ReadingPageContent = {
       ],
     },
     {
+      id: "bao-hanh",
+      title: "Bảo hành bản in",
+      blocks: [
+        {
+          kind: "p",
+          text: `Hợp đồng bảo hành bản in ${FACTS.warrantyMonths} tháng kể từ ngày giao (mặc định): không bong tróc, không lem mực khi dùng bình thường và bảo quản nơi khô ráo, tránh nắng trực tiếp.`,
+        },
+        {
+          kind: "p",
+          text: `Lỗi bảo hành phát hiện sau ${FACTS.returnWindowDays} ngày thì báo Sale qua chat; mục Trả hàng không nhận yêu cầu sau thời hạn trên.`,
+        },
+      ],
+    },
+    {
       id: "giao-khong-thanh",
       title: "Giao không thành",
-      blocks: [{ kind: "p", text: "Xem [Giao không thành](/giao-hang#giao-khong-thanh)." }],
+      blocks: [
+        {
+          kind: "p",
+          text: "Xe tới mà không giao được thì Sale chọn hướng xử lý, không cần gửi yêu cầu trả hàng. Xem [Giao không thành](/giao-hang#giao-khong-thanh).",
+        },
+      ],
     },
     {
       id: "khieu-nai",

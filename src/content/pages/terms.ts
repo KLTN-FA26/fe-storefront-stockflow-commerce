@@ -8,9 +8,34 @@ export const TERMS: ReadingPageContent = {
     "Quyền và nghĩa vụ hai bên bằng lời thường: giao dịch hình thành khi nào, ký điện tử, các mốc thời gian, điều khoản in sẵn trong hợp đồng, giải quyết tranh chấp.",
   updated: "2026-12-22",
   summary: [
-    "Điều khoản áp dụng cho một đơn là điều khoản ghi trong hợp đồng của đơn đó; các con số dưới đây là mặc định.",
-    "Chúng tôi chỉ bán cho doanh nghiệp. Không có giỏ hàng: mỗi đơn đi từ báo giá đến hợp đồng.",
+    "Mỗi đơn áp dụng điều khoản ghi trong hợp đồng của đơn đó. Các con số ở trang này là mặc định.",
   ],
+  key: {
+    id: "dieu-khoan-in-san",
+    title: "Điều khoản in sẵn trong hợp đồng",
+    items: [
+      {
+        label: "Dung sai số lượng",
+        value: `±${FACTS.tolerancePercent}%`,
+        note: "Dùng để bớt phần giao thiếu nhỏ. Xem [Giao thiếu thùng](/tra-hang-khieu-nai#giao-thieu).",
+      },
+      {
+        label: "Bảo hành chất lượng in",
+        value: `${FACTS.warrantyMonths} tháng`,
+        note: "Kể từ ngày giao.",
+      },
+      {
+        label: "In mẫu miễn phí",
+        value: `${FACTS.freeSampleRounds} vòng`,
+        note: "Xem [Mẫu in thử](/mau-in-thu).",
+      },
+      {
+        label: "Phạt vi phạm",
+        value: `${FACTS.penaltyPercent}%`,
+        note: "Giá trị phần nghĩa vụ bị vi phạm. Bên vi phạm còn bồi thường thiệt hại thực tế, trực tiếp.",
+      },
+    ],
+  },
   sections: [
     { id: "ben-ban", title: "Bên bán", slot: "seller" },
     {
@@ -19,7 +44,7 @@ export const TERMS: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Doanh nghiệp có mã số thuế. Không có tự đăng ký: tài khoản do Sale mở sau khi bạn gửi [yêu cầu mở tài khoản](/mo-tai-khoan).",
+          text: "Doanh nghiệp có mã số thuế; chúng tôi không bán lẻ. Không có tự đăng ký: tài khoản do Sale mở sau khi bạn gửi [yêu cầu mở tài khoản](/mo-tai-khoan).",
         },
       ],
     },
@@ -81,23 +106,16 @@ export const TERMS: ReadingPageContent = {
       ],
     },
     {
-      id: "dieu-khoan-in-san",
-      title: "Điều khoản in sẵn trong hợp đồng",
+      id: "cham-tra",
+      title: "Chậm trả và bất khả kháng",
       blocks: [
         {
           kind: "p",
-          text: "Các giá trị dưới đây là mặc định; hợp đồng của bạn ghi giá trị áp dụng.",
+          text: "Khi bạn chậm thanh toán, chúng tôi có quyền yêu cầu trả lãi trên số tiền chậm trả theo lãi suất nợ quá hạn trung bình trên thị trường.",
         },
         {
-          kind: "list",
-          items: [
-            `Dung sai số lượng ±${FACTS.tolerancePercent}%, dùng để bớt phần giao thiếu nhỏ. Xem [Giao thiếu thùng](/tra-hang-khieu-nai#giao-thieu).`,
-            `Bảo hành chất lượng in ${FACTS.warrantyMonths} tháng kể từ ngày giao.`,
-            `${FACTS.freeSampleRounds} vòng in mẫu miễn phí.`,
-            `Phạt vi phạm ${FACTS.penaltyPercent}% giá trị phần nghĩa vụ bị vi phạm; bên vi phạm còn bồi thường thiệt hại thực tế, trực tiếp.`,
-            "Chậm thanh toán: chúng tôi có quyền yêu cầu trả lãi trên số tiền chậm trả theo lãi suất nợ quá hạn trung bình trên thị trường.",
-            `Bất khả kháng: bên gặp sự kiện thông báo bằng văn bản trong ${FACTS.forceMajeureNoticeDays} ngày kể từ ngày sự kiện xảy ra.`,
-          ],
+          kind: "p",
+          text: `Bên gặp sự kiện bất khả kháng thông báo bằng văn bản trong ${FACTS.forceMajeureNoticeDays} ngày kể từ ngày sự kiện xảy ra.`,
         },
       ],
     },

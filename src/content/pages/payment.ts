@@ -9,41 +9,31 @@ export const PAYMENT: ReadingPageContent = {
   updated: "2026-12-22",
   summary: [
     "Bạn trả bằng chuyển khoản ngân hàng, theo các khoản thanh toán ghi trong hợp đồng đã ký. Không thu tiền khi giao hàng.",
-    "Số tài khoản và mã VietQR của từng khoản hiện trong tài khoản của bạn. Mỗi lần giao thành công có một hoá đơn VAT điện tử.",
   ],
+  key: {
+    id: "cac-dot",
+    title: "Khi nào phải trả",
+    inOrder: true,
+    items: [
+      {
+        label: "Khoản khi ký",
+        value: `${FACTS.signingInstallmentDays} ngày kể từ ngày ký`,
+        note: "Mức mặc định. Trả đủ là điều kiện để đơn được xác nhận.",
+      },
+      {
+        label: "Khoản trước giao",
+        value: "Trước khi hàng lên xe",
+        note: "Tính theo từng đợt giao. Chưa trả đủ thì hàng của đợt giao đó chưa đi.",
+      },
+      {
+        label: "Khoản sau giao",
+        value: "Theo số ngày ghi trong hợp đồng",
+        note: "Chỉ dùng được khi kế toán đã duyệt [hạn mức công nợ](#han-muc) cho doanh nghiệp bạn, hoặc duyệt riêng hợp đồng đó.",
+      },
+    ],
+    foot: "Tổng các khoản bằng tổng giá trị đơn đã gồm VAT. Số ngày và tỷ lệ mỗi khoản ghi trong hợp đồng.",
+  },
   sections: [
-    {
-      id: "cac-dot",
-      title: "Các khoản thanh toán",
-      blocks: [
-        {
-          kind: "table",
-          caption: "Ba mốc thanh toán",
-          head: ["Mốc", "Đến hạn", "Điều cần biết"],
-          rows: [
-            [
-              "Khi ký",
-              `Mặc định ${FACTS.signingInstallmentDays} ngày kể từ ngày ký`,
-              "Trả đủ là điều kiện để đơn được xác nhận.",
-            ],
-            [
-              "Trước giao",
-              "Trước khi hàng của đợt giao lên xe",
-              "Chưa trả đủ thì hàng của đợt giao đó chưa đi.",
-            ],
-            [
-              "Sau giao",
-              "Số ngày sau khi giao, ghi trong hợp đồng",
-              "Chỉ dùng được khi kế toán đã duyệt hạn mức công nợ cho doanh nghiệp bạn, hoặc duyệt riêng hợp đồng đó.",
-            ],
-          ],
-        },
-        {
-          kind: "p",
-          text: "Tổng các khoản bằng tổng giá trị đơn đã gồm VAT. Số ngày và tỷ lệ mỗi khoản ghi trong hợp đồng.",
-        },
-      ],
-    },
     {
       id: "chuyen-khoan",
       title: "Chuyển khoản thế nào",
@@ -51,20 +41,11 @@ export const PAYMENT: ReadingPageContent = {
         {
           kind: "list",
           items: [
+            "Số tài khoản và mã VietQR của từng khoản hiện trong tài khoản của bạn.",
             "Ghi nội dung chuyển khoản đúng như tài khoản hiển thị cho khoản đó: số hợp đồng và mã khoản.",
             "Khi nội dung khớp đúng một khoản, tiền được ghi nhận tự động; không khớp thì kế toán đối chiếu.",
             "Phí chuyển tiền do bạn chịu. Đồng tiền thanh toán là Việt Nam Đồng.",
           ],
-        },
-      ],
-    },
-    {
-      id: "han-muc",
-      title: "Hạn mức công nợ",
-      blocks: [
-        {
-          kind: "p",
-          text: "Bạn gửi đề nghị cấp hạn mức trong tài khoản. Sale ghi ý kiến, kế toán duyệt hoặc từ chối kèm lý do; mức duyệt không vượt mức bạn xin. Chưa có quyết định thì bạn rút lại được.",
         },
       ],
     },
@@ -83,12 +64,22 @@ export const PAYMENT: ReadingPageContent = {
       ],
     },
     {
+      id: "han-muc",
+      title: "Hạn mức công nợ",
+      blocks: [
+        {
+          kind: "p",
+          text: "Bạn gửi đề nghị cấp hạn mức trong tài khoản. Sale ghi ý kiến, kế toán duyệt hoặc từ chối kèm lý do; mức duyệt không vượt mức bạn xin. Chưa có quyết định thì bạn rút lại được.",
+        },
+      ],
+    },
+    {
       id: "khoan-phi",
       title: "Khoản phí phát sinh",
       blocks: [
         {
           kind: "p",
-          text: `Phí huỷ đơn, phụ phí đổi địa chỉ và phí giao lại được lập thành khoản riêng của hợp đồng, đến hạn sau ${FACTS.feeDueDays} ngày. Khi nào phát sinh: xem [Huỷ đơn](/huy-don) và [Giao hàng](/giao-hang).`,
+          text: `Phí huỷ đơn, phụ phí đổi địa chỉ và phí giao lại được lập thành khoản riêng của hợp đồng, đến hạn sau ${FACTS.feeDueDays} ngày. Khi nào phát sinh: xem [Huỷ đơn](/huy-don#phi-huy) và [Giao hàng](/giao-hang#doi-dia-chi).`,
         },
       ],
     },
@@ -98,7 +89,11 @@ export const PAYMENT: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Mỗi lần giao thành công có một hoá đơn VAT điện tử theo số lượng thực giao; ngày hoá đơn thường là ngày giao (hoá đơn phát hành sau ngày giao mang ngày phát hành). Hoá đơn gửi về email nhận hoá đơn và hiện trong tài khoản. Hoá đơn đã phát hành không huỷ được, chỉ điều chỉnh hoặc thay thế.",
+          text: "Mỗi lần giao thành công có một hoá đơn VAT điện tử theo số lượng thực giao; ngày hoá đơn thường là ngày giao (hoá đơn phát hành sau ngày giao mang ngày phát hành). Hoá đơn gửi về email nhận hoá đơn và hiện trong tài khoản.",
+        },
+        {
+          kind: "p",
+          text: "Hoá đơn đã phát hành không huỷ được, chỉ điều chỉnh hoặc thay thế.",
         },
       ],
     },

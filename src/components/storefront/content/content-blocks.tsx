@@ -18,16 +18,16 @@ export function ContentTable({
   rows: readonly (readonly ReactNode[])[];
 }) {
   return (
-    <div className="border-border-default overflow-x-auto rounded-[var(--r-md)] border">
-      <table className="text-note w-full border-collapse text-left">
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-left text-[0.9375rem] leading-6">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-bg-subtle">
+        <thead>
           <tr>
             {head.map((cell) => (
               <th
                 key={cell}
                 scope="col"
-                className="text-ink-primary border-border-default border-b px-4 py-3 align-bottom font-semibold"
+                className="text-ink-secondary border-ink-primary text-note border-b py-2 pr-6 align-bottom font-medium last:pr-0"
               >
                 {cell}
               </th>
@@ -38,7 +38,7 @@ export function ContentTable({
           {rows.map((row, rowIndex) => (
             // Rows are static content in a fixed order.
 
-            <tr key={rowIndex} className="border-border-default border-b last:border-b-0">
+            <tr key={rowIndex} className="border-border-default border-b">
               {row.map((cell, cellIndex) => {
                 const Cell = cellIndex === 0 ? "th" : "td";
                 return (
@@ -46,10 +46,13 @@ export function ContentTable({
                     key={cellIndex}
                     scope={cellIndex === 0 ? "row" : undefined}
                     className={cn(
-                      "px-4 py-3 align-top tabular-nums",
+                      "py-3 pr-6 align-top tabular-nums last:pr-0",
                       cellIndex === 0
-                        ? "text-ink-primary font-medium"
-                        : "text-ink-secondary font-normal",
+                        ? cn(
+                            "text-ink-primary font-semibold",
+                            head.length > 3 ? "w-[19%]" : "w-[36%]",
+                          )
+                        : "text-ink-primary font-normal",
                     )}
                   >
                     {cell}

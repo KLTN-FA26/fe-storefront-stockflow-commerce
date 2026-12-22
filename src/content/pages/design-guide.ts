@@ -6,8 +6,8 @@ export const DESIGN_GUIDE: ReadingPageContent = {
     "Tệp thiết kế nhận những định dạng nào, hệ thống kiểm gì trước khi gửi duyệt, ai duyệt và màu in so với màn hình.",
   updated: "2026-12-22",
   summary: [
-    "Bạn thiết kế trong tài khoản, trên khuôn của từng mẫu, rồi gửi duyệt. Sale xem trước, điều phối sản xuất duyệt kỹ thuật.",
-    "Ảnh cần đạt độ phân giải tối thiểu của khuôn (mặc định 300 DPI ở kích thước in thật) và mọi chi tiết phải nằm trong vùng in.",
+    "Bạn thiết kế trong tài khoản, trên khuôn của từng mẫu, rồi gửi duyệt.",
+    "Ảnh cần đạt độ phân giải tối thiểu của khuôn, mặc định 300 DPI ở kích thước in thật.",
   ],
   sections: [
     {
@@ -37,6 +37,7 @@ export const DESIGN_GUIDE: ReadingPageContent = {
         },
       ],
     },
+    { id: "vung-in", title: "Đọc khuôn", slot: "template" },
     {
       id: "kiem-truoc",
       title: "Kiểm trước khi gửi duyệt",

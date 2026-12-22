@@ -25,7 +25,15 @@ export function AuthArtwork() {
 
       {/* Cups, back to front. */}
       <path d="M250 330 L410 330 L392 640 L268 640 Z" fill="currentColor" fillOpacity="0.08" />
-      <rect x="240" y="312" width="180" height="22" rx="11" fill="currentColor" fillOpacity="0.12" />
+      <rect
+        x="240"
+        y="312"
+        width="180"
+        height="22"
+        rx="11"
+        fill="currentColor"
+        fillOpacity="0.12"
+      />
 
       <path d="M430 250 L620 250 L598 640 L452 640 Z" fill="currentColor" fillOpacity="0.14" />
       <rect x="418" y="228" width="214" height="26" rx="13" fill="currentColor" fillOpacity="0.2" />
@@ -40,9 +48,26 @@ export function AuthArtwork() {
 
       {/* The stamped logo: the one solid shape on the panel. */}
       <circle cx="470" cy="420" r="74" fill="currentColor" />
-      <circle cx="470" cy="420" r="74" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.5" transform="translate(14 14)" />
+      <circle
+        cx="470"
+        cy="420"
+        r="74"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.35"
+        strokeWidth="1.5"
+        transform="translate(14 14)"
+      />
       {/* The wordmark, as on the home page, stamped on the badge inside a dotted ring. */}
-      <circle cx="470" cy="420" r="62" fill="none" className="stroke-accent" strokeWidth="2" strokeDasharray="2 5" />
+      <circle
+        cx="470"
+        cy="420"
+        r="62"
+        fill="none"
+        className="stroke-accent"
+        strokeWidth="2"
+        strokeDasharray="2 5"
+      />
       <text
         x="470"
         y="426"
@@ -55,7 +80,6 @@ export function AuthArtwork() {
         <tspan className="fill-ink-primary">{BRAND.wordmark.primary}</tspan>
         <tspan className="fill-accent">{BRAND.wordmark.accent}</tspan>
       </text>
-
     </svg>
   );
 }
