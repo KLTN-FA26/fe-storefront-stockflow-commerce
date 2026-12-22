@@ -59,7 +59,7 @@
 /* The product's name is this scene's headline. */
 .name {
   margin-top: 0.5rem;
-  font-family: var(--font-serif);
+  font-family: var(--font-public-serif);
   font-size: clamp(3rem, min(calc(var(--col) * 0.053), 9.7svh), 5.75rem);
   font-stretch: 68%;
   font-weight: 500;

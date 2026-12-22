@@ -1,9 +1,10 @@
-import { ReadingPage } from "@/components/storefront/content";
+import { ProductTypeFacts } from "@/features/site-info";
+import { ProductsPage } from "@/components/storefront/content";
 import { PRODUCTS } from "@/content/pages/products";
 import { pageMetadata } from "@/content/metadata";
 
 export const metadata = pageMetadata("/san-pham", PRODUCTS);
 
-export default function ProductsPage() {
-  return <ReadingPage content={PRODUCTS} />;
+export default function ProductsRoutePage() {
+  return <ProductsPage factsOf={(code) => <ProductTypeFacts code={code} />} />;
 }

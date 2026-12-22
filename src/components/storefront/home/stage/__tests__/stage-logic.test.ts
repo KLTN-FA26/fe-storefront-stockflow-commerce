@@ -30,7 +30,7 @@ describe("the journey's stages", () => {
     ]);
     for (const stage of STAGES) {
       expect(stage.lines.length).toBeGreaterThan(1);
-      expect(stage.figure.value).toBeGreaterThanOrEqual(0);
+      expect(String(stage.figure.value)).not.toBe("");
       expect(LANDING_ASSETS[stage.plate].src).toMatch(/^\/landing\/(plates|real)\//);
     }
   });

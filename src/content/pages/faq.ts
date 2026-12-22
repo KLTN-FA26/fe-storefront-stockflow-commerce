@@ -9,7 +9,7 @@ export const FAQ: FaqPageContent = {
   description:
     "Trả lời ngắn về số lượng, thiết kế, mẫu in, báo giá, hợp đồng, thanh toán, giao hàng, trả hàng và tài khoản. Mỗi câu dẫn tới trang quy định.",
   updated: "2026-12-22",
-  summary: ["Mỗi câu trả lời dẫn tới trang ghi đầy đủ quy định."],
+  summary: ["Câu trả lời ngắn, kèm trang ghi đầy đủ quy định."],
   groups: [
     {
       id: "so-luong",

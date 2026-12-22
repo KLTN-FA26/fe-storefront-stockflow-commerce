@@ -23,22 +23,32 @@ export function parseRich(text: string): RichPart[] {
   return parts;
 }
 
-export const contentLink = cn(
-  "text-accent underline decoration-1 underline-offset-[0.2em] hover:decoration-2",
+const contentLink = cn(
+  "underline decoration-1 underline-offset-[0.2em] hover:decoration-2",
   "focus-visible:ring-accent rounded-[var(--r-sm)] focus-visible:ring-2 focus-visible:outline-none",
 );
 
 /** A link of the content pages: in-site paths through next/link, the rest as plain anchors. */
-export function ContentLink({ href, children }: { href: string; children: ReactNode }) {
+export function ContentLink({
+  href,
+  children,
+  plain = false,
+}: {
+  href: string;
+  children: ReactNode;
+  /** On a coloured ground: the text's own colour, since the link blue cannot be read there. */
+  plain?: boolean;
+}) {
+  const className = cn(contentLink, !plain && "text-accent");
   if (href.startsWith("/")) {
     return (
-      <Link href={href} className={contentLink}>
+      <Link href={href} className={className}>
         {children}
       </Link>
     );
   }
   return (
-    <a href={href} className={contentLink}>
+    <a href={href} className={className}>
       {children}
     </a>
   );

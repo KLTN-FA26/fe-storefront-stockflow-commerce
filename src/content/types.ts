@@ -25,8 +25,8 @@ export interface StaticSection {
 }
 
 /**
- * A section whose body comes from the back end (seller profile, print facts). The page hands the renderer a component
- * for the slot; it draws nothing, heading included, while the data is missing.
+ * A section whose body comes from the back end (seller profile, print facts) or is a figure. The page hands the
+ * renderer a component for the slot; its heading always shows, and the body says so when the data is missing.
  */
 export interface SlotSection {
   id: string;
@@ -41,10 +41,30 @@ export interface PageLink {
   label: string;
 }
 
+/** One figure or short answer a reader comes for, with what it applies to. */
+export interface KeyFact {
+  label: string;
+  /** The answer itself: "7 ngày", "Không huỷ được". */
+  value: string;
+  note?: Rich;
+}
+
+/** The answers at the top of a page. What stands here is not repeated in the sections below. */
+export interface KeyFacts {
+  /** The anchor other pages link to, when the block replaces a section. */
+  id?: string;
+  title: string;
+  /** The facts follow one another in time. */
+  inOrder?: boolean;
+  items: readonly KeyFact[];
+  foot?: Rich;
+}
+
 export interface ReadingPageContent {
   title: string;
   /** The answer to the page's question, two or three plain sentences. */
   summary: readonly Rich[];
+  key?: KeyFacts;
   /** The day the text was last changed (ISO date), not the day it is read. */
   updated: string;
   description: string;
@@ -55,9 +75,19 @@ export interface ReadingPageContent {
 export interface ProcessStep {
   id: string;
   title: string;
+  /** The step waits for the customer: marked, so a buyer sees their own part at a glance. */
+  yours?: boolean;
   who: Rich;
   when?: Rich;
   get?: Rich;
+}
+
+/** A stretch of the order, with the picture of what happens in it. */
+export interface ProcessPhase {
+  title: string;
+  /** `cut`: a cut-out, shown whole on a paper ground instead of filling the frame. */
+  picture?: { src: string; alt: string; position?: string; cut?: boolean };
+  steps: readonly ProcessStep[];
 }
 
 export interface ProcessPageContent {
@@ -65,7 +95,7 @@ export interface ProcessPageContent {
   summary: readonly Rich[];
   updated: string;
   description: string;
-  steps: readonly ProcessStep[];
+  phases: readonly ProcessPhase[];
   sections: readonly StaticSection[];
   related: readonly PageLink[];
 }

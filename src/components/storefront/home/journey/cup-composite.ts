@@ -1,4 +1,4 @@
-import { ARTWORK_ASPECT, drawCupArtwork } from "../cup-demo-artwork";
+import { ARTWORK_ASPECT, drawArtwork } from "../cup-demo-artwork";
 import { PRINT_ZONES } from "../data/landing-assets";
 
 /**
@@ -88,7 +88,7 @@ export function printBand(ink: string, text: string): HTMLCanvasElement {
   band.dataset.key = key;
   band.width = 2940;
   band.height = Math.round(2940 / ARTWORK_ASPECT);
-  drawCupArtwork(band, ink, text);
+  drawArtwork(band, "BAND", ink, text);
   return band;
 }
 

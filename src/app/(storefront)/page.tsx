@@ -31,6 +31,7 @@ export default async function HomePage() {
         <ProductShowcase facts={printFacts} />
       </ImageJourney>
       <script dangerouslySetInnerHTML={{ __html: JOURNEY_OPENING_SCRIPT }} />
+      <div aria-hidden className={css.edge} />
       <div className={css.sheet}>
         <PriceReference />
         <MethodTable facts={printFacts} />

@@ -1,5 +1,16 @@
 import "@testing-library/jest-dom/vitest";
 
+import { vi } from "vitest";
+
+// next/font is a compiler step, so outside a build its functions do not exist. The public pages' face is only a name here.
+vi.mock("next/font/google", () => ({
+  Noto_Serif_Display: () => ({
+    className: "",
+    variable: "",
+    style: { fontFamily: "Noto Serif Display" },
+  }),
+}));
+
 // jsdom has no ResizeObserver; Radix (radio group, select) measures with it.
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class {

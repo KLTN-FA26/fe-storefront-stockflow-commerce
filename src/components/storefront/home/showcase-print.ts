@@ -1,4 +1,4 @@
-import { drawName } from "./cup-demo-artwork";
+import { drawArtwork } from "./cup-demo-artwork";
 import type { PrintLayout } from "./data/print-facts";
 import type { ProductLook } from "./data/product-looks";
 
@@ -14,85 +14,13 @@ import type { ProductLook } from "./data/product-looks";
 export const PICTURE = { width: 720, height: 900, floor: 140 } as const;
 const MARK = 512;
 
-/** The name as it sits in a round mark: a long one of several words is set on two lines, or it could not be read. */
-export function linesOf(text: string): readonly string[] {
-  const words = text.trim().split(/\s+/);
-  if (words.length < 2 || text.length < 10) return [text];
-  const cuts = words.slice(1).map((_, at) => {
-    const lines = [words.slice(0, at + 1).join(" "), words.slice(at + 1).join(" ")];
-    return { lines, wide: Math.max(...lines.map((line) => line.length)) };
-  });
-  return cuts.reduce((best, cut) => (cut.wide < best.wide ? cut : best)).lines;
-}
-
-function nameIn(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, r: number) {
-  const lines = linesOf(text);
-  if (lines.length === 1) return drawName(ctx, text, cx, cy, r * 0.62, r * 1.4);
-  lines.forEach((line, row) =>
-    drawName(ctx, line, cx, cy + (row - 0.5) * r * 0.52, r * 0.38, r * 1.12),
-  );
-}
-
-/** The mark: a disc of ink with the name and a dotted ring left clear in it. */
-function disc(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  ink: string,
-  text: string,
-) {
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.lineWidth = r * 0.045;
-  ctx.setLineDash([r * 0.045, r * 0.09]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  nameIn(ctx, text, cx, cy, r);
-  ctx.globalCompositeOperation = "source-over";
-}
-
-/** The mark inside a field of ink: a clear round window with the ring and the name in ink. */
-function windowed(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  ink: string,
-  text: string,
-) {
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = "source-over";
-  ctx.strokeStyle = ink;
-  ctx.fillStyle = ink;
-  ctx.lineWidth = r * 0.045;
-  ctx.setLineDash([r * 0.045, r * 0.09]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  nameIn(ctx, text, cx, cy, r);
-}
-
 /** The mark on a square of its own: in ink on the bare material, or left clear in a field of ink. */
 function drawMark(ink: string, name: string, inField: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = MARK;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return canvas;
-  if (inField) {
-    ctx.fillStyle = ink;
-    ctx.fillRect(0, 0, MARK, MARK);
-    windowed(ctx, MARK / 2, MARK / 2, MARK * 0.47, ink, name);
-  } else disc(ctx, MARK / 2, MARK / 2, MARK * 0.49, ink, name);
+  // Its dots are read back one by one.
+  canvas.getContext("2d", { willReadFrequently: true });
+  drawArtwork(canvas, inField ? "FIELD" : "MARK", ink, name);
   return canvas;
 }
 
@@ -341,6 +269,8 @@ export function drawPrinted(
   look: ProductLook,
   art: Artwork,
   turn: number,
+  /** On a page of its own ground it stands on nothing: no dark under it, no likeness in the floor. */
+  onFloor = true,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -377,5 +307,5 @@ export function drawPrinted(
     on.drawImage(art.mark, x, y, size, size);
   }
   soak(ctx, sheet, photo, look.surface);
-  stand(ctx, look);
+  if (onFloor) stand(ctx, look);
 }

@@ -1,13 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
-
-import { useSignedIn } from "@/lib/auth/use-signed-in";
+import { useId, useLayoutEffect, useRef } from "react";
 
 import { DEFAULT_NAME, INKS, NAME_MAX } from "./cup-demo-artwork";
 import { useShopName } from "./shop-name";
-import { quoteTarget } from "./stage/quote-target";
 import css from "./hero.module.css";
 
 /** Letters with two marks above them: they need more room over the line. */
@@ -22,6 +18,7 @@ const STACKED = /[ấầẩẫắằẳẵếềểễốồổỗ]/i;
 export function NameHeadline() {
   const { name, setName } = useShopName();
   const line = useRef<HTMLSpanElement>(null);
+  const field = useId();
   useLayoutEffect(() => {
     const element = line.current;
     const box = element?.parentElement;
@@ -45,13 +42,26 @@ export function NameHeadline() {
           {name}
         </span>
         <input
-          aria-label="Gõ tên quán của bạn"
+          id={field}
+          aria-label="Tên quán của bạn, gõ để thay"
           value={name}
           maxLength={NAME_MAX}
           autoComplete="off"
           spellCheck={false}
           size={1}
           onFocus={(event) => event.target.select()}
+          // The first press selects it all; left to the browser, letting go would put the caret where it landed.
+          onMouseDown={(event) => {
+            if (document.activeElement === event.currentTarget) return;
+            event.preventDefault();
+            event.currentTarget.focus();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key !== "Escape") return;
+            setName(DEFAULT_NAME);
+            event.currentTarget.blur();
+          }}
           onBlur={() => {
             if (!name.trim()) setName(DEFAULT_NAME);
           }}
@@ -59,9 +69,9 @@ export function NameHeadline() {
         />
       </span>
       {name === DEFAULT_NAME ? (
-        <span aria-hidden className={css.hint}>
+        <label htmlFor={field} className={css.hint}>
           Bấm để gõ tên quán
-        </span>
+        </label>
       ) : null}
     </span>
   );
@@ -85,18 +95,5 @@ export function InkCard() {
         </button>
       ))}
     </fieldset>
-  );
-}
-
-/**
- * "Yêu cầu báo giá": the label never changes; the target is the account request until the browser knows the visitor
- * is a signed-in customer.
- */
-export function QuoteLink({ className, children }: { className?: string; children: string }) {
-  const signedIn = useSignedIn();
-  return (
-    <Link href={quoteTarget(signedIn)} className={className}>
-      {children}
-    </Link>
   );
 }

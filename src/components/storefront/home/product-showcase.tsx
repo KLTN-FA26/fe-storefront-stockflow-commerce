@@ -292,7 +292,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
             ))}
           </div>
           <p className={css.methods}>
-            {row.methods.map((method) => method.name).join(", ")}
+            Cách in: {row.methods.map((method) => method.name.replace(/^In /, "")).join(", ")}
             {sizes.map((size) => (
               <span key={size}>{size}</span>
             ))}

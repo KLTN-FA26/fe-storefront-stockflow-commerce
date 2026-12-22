@@ -13,19 +13,21 @@ Mỗi câu nêu quy tắc, con số, thời hạn hay ai chịu phí trên các 
 
 Code và tài liệu khác nhau thì **theo code**. Các chỗ khác nhau nằm ở mục cuối.
 
-Các con số mặc định nằm ở `src/content/facts.ts`, mỗi số kèm nguồn. Hồ sơ bên bán, cách in, số lượng tối thiểu, thời gian in và loại hàng nhận in **không viết vào trang**. Các trang đọc chúng từ back end (`features/site-info`: `GET /public/seller`, `GET /public/print-facts`, HOP-DONG-API-B §B7): trường nào trống thì ẩn dòng đó, gọi lỗi thì ẩn cả khối.
+Các con số mặc định nằm ở `src/content/facts.ts`, mỗi số kèm nguồn. Hồ sơ bên bán, cách in, số lượng tối thiểu, thời gian in và loại hàng nhận in **không viết vào trang**. Các trang đọc chúng từ back end (`features/site-info`: `GET /public/seller`, `GET /public/print-facts`, HOP-DONG-API-B §B7): trường nào trống thì ẩn dòng đó; đang tải và gọi lỗi đều có một dòng báo, tiêu đề và neo của mục luôn còn.
 
 ## Dùng chung
 
-| Câu                                                                                             | Nguồn                                                                                                      |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Chỉ bán cho doanh nghiệp, không có giỏ hàng; đi từ báo giá sang hợp đồng                        | CLAUDE.md BE §0, §4 "There is no cart"; ADR-0010                                                           |
-| Tài khoản do Sale mở; không có tự đăng ký                                                       | `J/customer/internal/domain/Lead.java:20` (quản lý giao việc, Sale chuyển thành khách); SF `features/lead` |
-| Sáu loại hàng: ly giấy trắng, ly kraft, ly PET, ly PP, túi kraft nâu, túi kraft trắng           | `M/V20270410000200…:64-82` (ma trận loại hàng); `M/V20270421000100:1-13`                                   |
-| Chat: thứ Hai–thứ Bảy, 08:00–17:30; trả lời đầu trong 15 phút; giải quyết trong 2 ngày làm việc | yml:554-563                                                                                                |
-| Hàng về kho theo thùng; kho giữ và xuất nguyên thùng                                            | CLAUDE.md BE §4 "whole sealed LPN cartons only"; kd 07 BR-03                                               |
-| In tại xưởng của công ty hoặc xưởng đối tác                                                     | `J/order/internal/domain/Producer.java:18-19`; kd glossary:81                                              |
-| Nhãn thùng ghi mã hàng, tên hàng, số lượng, mã thùng                                            | vi:1491                                                                                                    |
+| Câu                                                                                             | Nguồn                                                                                                            |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Chỉ bán cho doanh nghiệp, không có giỏ hàng; đi từ báo giá sang hợp đồng                        | CLAUDE.md BE §0, §4 "There is no cart"; ADR-0010                                                                 |
+| Tài khoản do Sale mở; không có tự đăng ký                                                       | `J/customer/internal/domain/Lead.java:20` (quản lý giao việc, Sale chuyển thành khách); SF `features/lead`       |
+| Sáu loại hàng: ly giấy trắng, ly kraft, ly PET, ly PP, túi kraft nâu, túi kraft trắng           | `M/V20270410000200…:64-82` (ma trận loại hàng); `M/V20270421000100:1-13`                                         |
+| Chat: thứ Hai–thứ Bảy, 08:00–17:30; trả lời đầu trong 15 phút; giải quyết trong 2 ngày làm việc | yml:554-563                                                                                                      |
+| Hàng về kho theo thùng; kho giữ và xuất nguyên thùng                                            | CLAUDE.md BE §4 "whole sealed LPN cartons only"; kd 07 BR-03                                                     |
+| In tại xưởng của công ty (chủ dự án chốt: các xưởng in là của công ty)                          | `J/order/internal/domain/Producer.java:18-19`; kd glossary:81                                                    |
+| Bốn cách in: tên, số màu, mực trắng, số lượng tối thiểu, số ngày, loại hàng in được             | `GET /public/print-facts`, dữ liệu gốc ở migration `V20270421000100`, `V20270421000200`                          |
+| Mô tả in lên ly đã thành hình hay in lên phôi phẳng; nền giấy, kraft, nhựa lên màu thế nào      | ghi chú cách in và chất liệu trong hai migration trên; phần còn lại là kiến thức ngành in, cần chủ dự án đọc lại |
+| Nhãn thùng ghi mã hàng, tên hàng, số lượng, mã thùng                                            | vi:1491                                                                                                          |
 
 ## /gioi-thieu
 

@@ -8,8 +8,7 @@ export const ABOUT: ReadingPageContent = {
     "Chúng tôi in ly giấy, ly nhựa và túi kraft theo thiết kế riêng của doanh nghiệp, bán theo thùng, chỉ bán cho doanh nghiệp.",
   updated: "2026-12-22",
   summary: [
-    "Chúng tôi in ly giấy, ly nhựa và túi kraft theo thiết kế riêng của từng doanh nghiệp và bán theo thùng.",
-    "Thiết kế, báo giá, hợp đồng, thanh toán và theo dõi giao hàng đều làm trong một tài khoản, với một Sale phụ trách.",
+    "Chúng tôi in ly giấy, ly nhựa và túi kraft theo thiết kế riêng của từng doanh nghiệp, bán theo thùng.",
   ],
   sections: [
     {
@@ -18,7 +17,7 @@ export const ABOUT: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Chúng tôi nhận in sáu loại hàng: ly giấy trắng, ly giấy kraft, ly nhựa PET, ly nhựa PP, túi kraft nâu và túi kraft trắng. Hàng in theo thiết kế bạn gửi và theo mẫu in bạn đã duyệt. Xem [Sản phẩm nhận in](/san-pham).",
+          text: "Chúng tôi nhận in bốn loại ly và hai loại túi. Hàng in theo thiết kế bạn gửi và theo mẫu in bạn đã duyệt. Xem [Sản phẩm nhận in](/san-pham).",
         },
         {
           kind: "p",
@@ -47,7 +46,7 @@ export const ABOUT: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: `Mỗi doanh nghiệp có một Sale phụ trách. Bạn chat với Sale trong tài khoản, ${FACTS.chatDays}, ${FACTS.chatHours}. Thiết kế của bạn do Sale xem trước và điều phối sản xuất duyệt kỹ thuật.`,
+          text: `Mỗi doanh nghiệp có một Sale phụ trách. Bạn chat với Sale trong tài khoản, ${FACTS.chatDays}, ${FACTS.chatHours}. Thiết kế, báo giá, hợp đồng, thanh toán và theo dõi giao hàng đều nằm trong tài khoản đó.`,
         },
       ],
     },

@@ -12,7 +12,7 @@ export interface Stage {
   lines: readonly string[];
   body: string;
   /** The one fact, and what it counts. */
-  figure: { value: number; unit: string; label: string };
+  figure: { value: number | string; unit: string; label: string };
   plate: LandingAssetId;
 }
 
@@ -58,7 +58,7 @@ export const STAGES: readonly Stage[] = [
     rail: "Giao nguyên xe",
     lines: ["Giao nguyên xe,", "theo từng đợt"],
     body: "Bạn trả tiền theo các đợt trong hợp đồng, tài xế không thu tiền.",
-    figure: { value: 1, unit: "mã", label: "vận đơn cho mỗi xe" },
+    figure: { value: "Đã gồm", unit: "", label: "phí vận chuyển, trong đơn giá" },
     plate: "P5",
   },
 ];

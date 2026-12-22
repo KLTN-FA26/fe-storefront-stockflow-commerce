@@ -18,7 +18,7 @@
 
 .lead {
   display: block;
-  font-family: var(--font-serif);
+  font-family: var(--font-public-serif);
   font-size: clamp(2.5rem, calc(var(--stage-h) * 0.095), 4.75rem);
   font-stretch: 75%;
   font-weight: 400;
@@ -37,7 +37,7 @@
   position: relative;
   flex: none;
   min-width: 1.6em;
-  font-family: var(--font-serif);
+  font-family: var(--font-public-serif);
   font-size: clamp(4.5rem, calc(var(--stage-h) * 0.162), 8.25rem);
   font-stretch: 62.5%;
   font-style: italic;
@@ -50,9 +50,13 @@
   transition: border-color 0.2s;
 }
 
-.name:hover,
+.name:hover {
+  border-color: var(--paper);
+}
+
 .name:focus-within {
   border-color: var(--paper);
+  box-shadow: 0 2px 0 var(--paper);
 }
 
 /* Room for the marks over a capital. */
@@ -69,13 +73,17 @@
   white-space: pre;
 }
 
+/* Only read: every press goes to the field, which lies over it. */
 .nameRead {
   position: relative;
+  pointer-events: none;
   justify-self: start;
   padding-right: 0.08em;
 }
 
 .name input {
+  position: relative;
+  z-index: 1;
   width: 100%;
   min-width: 0;
   padding: 0;
@@ -85,6 +93,10 @@
   caret-color: var(--paper);
   cursor: text;
   outline: none;
+}
+
+.name input::selection {
+  background: rgb(244 239 229 / 22%);
 }
 
 /* A steady caret where typing goes on, until the field has its own. */
@@ -106,6 +118,7 @@
   font-size: 0.9375rem;
   line-height: 1.375rem;
   opacity: 0.8;
+  cursor: text;
   white-space: nowrap;
 }
 

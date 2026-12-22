@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, LogIn, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 
 import { APP_ROUTES, OPEN_ACCOUNT_LABEL, STORE_ROUTES } from "@/constants";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -20,13 +20,10 @@ export function HeaderAccountLink({ className }: { className: string }) {
   const fullName = useAuthStore((state) => state.user?.fullName ?? "");
   const name = hydrated ? fullName.trim() : "";
   if (signedIn === false) {
-    // The name is on the link itself (WCAG 2.4.4, 4.1.2): below `lg` only the icon shows.
+    // Words alone: the quote button beside it is the one thing in the header a visitor should see first.
     return (
-      <Link href={APP_ROUTES.login} aria-label="Đăng nhập" className={className}>
-        <LogIn className="size-5" aria-hidden="true" />
-        <span aria-hidden="true" className="hidden lg:inline">
-          Đăng nhập
-        </span>
+      <Link href={APP_ROUTES.login} className={className}>
+        Đăng nhập
       </Link>
     );
   }
@@ -55,11 +52,8 @@ export function HeaderOpenAccountLink({ className }: { className: string }) {
   const signedIn = useSignedIn();
   if (signedIn !== false) return null;
   return (
-    <Link href={APP_ROUTES.openAccount} aria-label={OPEN_ACCOUNT_LABEL} className={className}>
-      <Building2 className="size-5" aria-hidden="true" />
-      <span aria-hidden="true" className="hidden lg:inline">
-        {OPEN_ACCOUNT_LABEL}
-      </span>
+    <Link href={APP_ROUTES.openAccount} className={className}>
+      {OPEN_ACCOUNT_LABEL}
     </Link>
   );
 }

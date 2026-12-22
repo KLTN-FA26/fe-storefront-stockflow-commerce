@@ -7,22 +7,35 @@ export const DELIVERY: ReadingPageContent = {
   description:
     "Mọi đơn giao bằng xe của công ty, nguyên chuyến, theo các đợt giao trong hợp đồng; giá đã gồm vận chuyển. Theo dõi xe, nhận hàng, đổi địa chỉ, giao không thành.",
   updated: "2026-12-22",
-  summary: [
-    "Mọi đơn giao bằng xe của công ty, nguyên chuyến, theo địa điểm và các đợt giao ghi trong hợp đồng. Chúng tôi không gửi qua đơn vị chuyển phát.",
-    "Giá đã gồm vận chuyển. Mỗi đợt giao, hai bên ký biên bản giao nhận; rủi ro với hàng chuyển sang bạn từ lúc đó.",
-  ],
+  summary: ["Mọi đơn giao bằng xe của công ty, nguyên chuyến, không gửi qua đơn vị chuyển phát."],
+  key: {
+    title: "Những điều chính",
+    items: [
+      {
+        label: "Phí vận chuyển",
+        value: "Đã gồm trong đơn giá",
+        note: "Đến địa điểm giao, theo lịch và số đợt giao đã thống nhất.",
+      },
+      {
+        label: "Rủi ro với hàng",
+        value: "Chuyển khi ký biên bản giao nhận",
+        note: "Tính riêng cho từng đợt giao, cùng với quyền sở hữu.",
+      },
+      {
+        label: "Giao không thành",
+        value: `Trả lời trong ${FACTS.failedDeliveryReplyDays} ngày`,
+        note: "Mức mặc định, theo hợp đồng. Xem [Giao không thành](#giao-khong-thanh).",
+      },
+    ],
+  },
   sections: [
     {
       id: "cach-giao",
       title: "Cách giao",
       blocks: [
         {
-          kind: "list",
-          items: [
-            "Hợp đồng ghi địa điểm giao, người nhận và khoảng thời gian giao của từng đợt giao.",
-            "Kho xếp hàng theo kế hoạch xe; mỗi chuyến được giao một xe và một tài xế của công ty.",
-            "Đơn giá đã gồm chi phí vận chuyển đến địa điểm giao theo lịch và số đợt giao đã thống nhất.",
-          ],
+          kind: "p",
+          text: "Hợp đồng ghi địa điểm giao, người nhận và khoảng thời gian giao của từng đợt giao. Kho xếp hàng theo kế hoạch xe; mỗi chuyến có một xe và một tài xế của công ty.",
         },
       ],
     },
@@ -32,7 +45,7 @@ export const DELIVERY: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Trang đơn hàng trong tài khoản hiện từng chuyến xe: mã chuyến, biển số xe và kết quả giao của từng chuyến. Giờ xe rời kho và giờ tới nơi hiện khi tài xế bấm bước đó trên ứng dụng. Chuyến giao thiếu ghi số thùng đã nhận và chưa nhận.",
+          text: "Trang đơn hàng trong tài khoản hiện từng chuyến xe: mã chuyến, biển số xe và kết quả giao. Giờ xe rời kho và giờ tới nơi hiện khi tài xế bấm bước đó trên ứng dụng. Chuyến giao thiếu ghi số thùng đã nhận và chưa nhận.",
         },
       ],
     },
@@ -56,7 +69,7 @@ export const DELIVERY: ReadingPageContent = {
             "Xe mang theo phiếu xuất kho, biên bản bàn giao vận chuyển và biên bản giao nhận hàng hoá của từng chuyến.",
             "Mỗi thùng có nhãn ghi mã hàng, tên hàng, số lượng và mã thùng để hai bên đếm.",
             "Khi nhận, bạn kiểm số lượng và quy cách tại chỗ. Thiếu hoặc sai quy cách thì ghi ngay trên biên bản giao nhận.",
-            "Quyền sở hữu và rủi ro với hàng chuyển sang bạn khi hai bên ký biên bản giao nhận của đợt giao đó. Biên bản là căn cứ lập hoá đơn và thanh toán.",
+            "Hai bên ký biên bản giao nhận của đợt giao đó. Biên bản là căn cứ lập hoá đơn và thanh toán.",
           ],
         },
       ],
@@ -121,7 +134,7 @@ export const DELIVERY: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Xem [Giao thiếu thùng](/tra-hang-khieu-nai#giao-thieu).",
+          text: "Phần thiếu được giao bù hoặc bớt khỏi hợp đồng, tuỳ số thùng. Mức cụ thể ở trang [Trả hàng và khiếu nại](/tra-hang-khieu-nai#giao-thieu).",
         },
       ],
     },

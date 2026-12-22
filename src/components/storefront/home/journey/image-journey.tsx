@@ -4,11 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { QuoteLink } from "@/components/storefront/quote-link";
 import { BRAND } from "@/constants/brand";
 import { cn } from "@/lib/cn";
 
 import { LANDING_ASSETS, PRINT_ZONES, type LandingAssetId } from "../data/landing-assets";
-import { InkCard, NameHeadline, QuoteLink } from "../hero-controls";
+import { InkCard, NameHeadline } from "../hero-controls";
 import heroCss from "../hero.module.css";
 import { useShopName } from "../shop-name";
 import { serif } from "../type";
@@ -176,8 +177,12 @@ function StageScreen({
         </div>
         <div className={css.facts}>
           <p data-figure className={css.figure}>
-            <strong data-count={stage.figure.value}>{stage.figure.value}</strong>
-            <span>{stage.figure.unit}</span>
+            <strong
+              data-count={typeof stage.figure.value === "number" ? stage.figure.value : undefined}
+            >
+              {stage.figure.value}
+            </strong>
+            {stage.figure.unit ? <span>{stage.figure.unit}</span> : null}
             <small>{stage.figure.label}</small>
           </p>
           <p data-body className={css.body}>
@@ -318,7 +323,7 @@ export function ImageJourney({
               nghiệp.
             </p>
             <div data-body className={heroCss.actions}>
-              <QuoteLink className={heroCss.primary ?? ""}>Yêu cầu báo giá</QuoteLink>
+              <QuoteLink className={heroCss.primary ?? ""} />
               <Link href="#gia-thi-truong" className={heroCss.quiet}>
                 Giá tham khảo
               </Link>

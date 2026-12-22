@@ -1,4 +1,4 @@
-import { SellerSection } from "@/features/site-info";
+import { SellerDetails } from "@/features/site-info";
 import { ReadingPage } from "@/components/storefront/content";
 import { TERMS } from "@/content/pages/terms";
 import { pageMetadata } from "@/content/metadata";
@@ -10,7 +10,7 @@ export default function TermsPage() {
     <ReadingPage
       content={TERMS}
       slots={{
-        seller: (section) => <SellerSection {...section} />,
+        seller: () => <SellerDetails />,
       }}
     />
   );

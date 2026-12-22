@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -9,10 +9,23 @@ export interface TocItem {
   title: string;
 }
 
+/** How far under the sticky header a section's top may lie and still be the one being read. */
+const READING_LINE = 24;
+
 /**
- * The sticky table of contents of a content page. It lists only the sections present in the page (a section fed by
- * the back end draws nothing while its data is missing) and marks the one being read.
+ * The section being read: the last one whose top has passed under the header; at the foot of the page the last one of
+ * all, since a short last section can never reach the top. `tops` are the sections' distances from the header, in order.
  */
+export function sectionBeingRead(tops: readonly number[], atFoot: boolean): number {
+  if (atFoot) return tops.length - 1;
+  let index = 0;
+  tops.forEach((top, at) => {
+    if (top <= READING_LINE) index = at;
+  });
+  return index;
+}
+
+/** The sticky table of contents of a reading page; it marks the section being read. */
 export function PageToc({
   items,
   label = "Trên trang này",
@@ -20,53 +33,72 @@ export function PageToc({
   items: readonly TocItem[];
   label?: string;
 }) {
-  const [present, setPresent] = useState<readonly TocItem[]>(items);
   const [current, setCurrent] = useState<string | null>(items[0]?.id ?? null);
+  /** The entry just chosen: it stays marked until the page is scrolled by hand, wherever its section could land. */
+  const chosen = useRef<string | null>(null);
 
   useEffect(() => {
-    const update = () => setPresent(items.filter((item) => document.getElementById(item.id)));
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      if (chosen.current) return setCurrent(chosen.current);
+      const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const tops = items.map(
+        ({ id }) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) - header,
+      );
+      const page = document.documentElement;
+      const atFoot =
+        window.scrollY > 0 && window.scrollY + window.innerHeight >= page.scrollHeight - 2;
+      setCurrent(items[sectionBeingRead(tops, atFoot)]?.id ?? null);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    const byHand = () => {
+      chosen.current = null;
+    };
+    const byHash = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      chosen.current = items.some((item) => item.id === id) ? id : null;
+      onScroll();
+    };
+    byHash();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("hashchange", byHash);
+    for (const type of ["wheel", "touchmove", "keydown", "pointerdown"] as const) {
+      window.addEventListener(type, byHand, { passive: true });
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("hashchange", byHash);
+      for (const type of ["wheel", "touchmove", "keydown", "pointerdown"] as const) {
+        window.removeEventListener(type, byHand);
+      }
+    };
   }, [items]);
 
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const visible = new Map<string, boolean>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) visible.set(entry.target.id, entry.isIntersecting);
-        const first = present.find((item) => visible.get(item.id));
-        if (first) setCurrent(first.id);
-      },
-      // The band just under the sticky header: a section is "being read" while its top part is in it.
-      { rootMargin: "-120px 0px -55% 0px" },
-    );
-    for (const item of present) {
-      const element = document.getElementById(item.id);
-      if (element) observer.observe(element);
-    }
-    return () => observer.disconnect();
-  }, [present]);
-
-  if (present.length < 2) return null;
+  if (items.length < 2) return null;
   return (
-    <nav aria-label={label} className="sticky top-[var(--sticky-top)]">
-      <p className="text-ink-tertiary text-note mb-3 font-medium">{label}</p>
-      <ol className="border-border-default space-y-1 border-l">
-        {present.map((item) => {
+    <nav aria-label={label} className="sticky top-[calc(var(--header-h)+1.5rem)]">
+      <p className="text-ink-primary text-note mb-3 font-semibold">{label}</p>
+      <ol className="border-border-default border-l">
+        {items.map((item) => {
           const active = item.id === current;
           return (
             <li key={item.id}>
               <a
                 href={`#${item.id}`}
                 aria-current={active ? "location" : undefined}
+                onClick={() => {
+                  chosen.current = item.id;
+                  setCurrent(item.id);
+                }}
                 className={cn(
-                  "text-note -ml-px block border-l-2 py-1.5 pr-2 pl-4 transition-colors",
+                  "text-note -ml-px block border-l-2 py-1.5 pl-4 transition-colors",
                   "focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none",
                   active
-                    ? "border-accent text-ink-primary font-medium"
+                    ? "border-ink-primary text-ink-primary font-medium"
                     : "text-ink-secondary hover:text-ink-primary border-transparent",
                 )}
               >

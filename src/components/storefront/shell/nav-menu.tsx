@@ -17,7 +17,8 @@ import type { NavLink } from "./nav-config";
 
 /**
  * A header entry that opens a short list of pages ("Chính sách", "Hướng dẫn"). Radix gives the menu its keyboard and
- * screen-reader behaviour; each item is a real link. The trigger reads current on any of its pages.
+ * screen-reader behaviour; each item is a real link. The trigger carries the current bar on any of its pages, and the
+ * page itself is `aria-current` in the open list.
  */
 export function NavMenu({
   label,
@@ -37,7 +38,12 @@ export function NavMenu({
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
-        className={cn(className, "gap-1", current ? currentClassName : idleClassName)}
+        data-current={current || undefined}
+        className={cn(
+          className,
+          "data-[state=open]:text-ink-primary gap-1 [&>svg]:transition-transform data-[state=open]:[&>svg]:rotate-180",
+          current ? currentClassName : idleClassName,
+        )}
       >
         {label}
         <ChevronDown aria-hidden="true" className="size-4" />
@@ -47,7 +53,7 @@ export function NavMenu({
           <DropdownMenuItem
             key={link.href}
             asChild
-            className="focus:bg-bg-subtle focus:text-ink-primary min-h-10 px-3 text-sm"
+            className="focus:bg-bg-muted focus:text-ink-primary min-h-10 cursor-pointer px-3 text-sm aria-[current=page]:font-semibold"
           >
             <Link href={link.href} aria-current={link.href === pathname ? "page" : undefined}>
               {link.label}

@@ -68,21 +68,26 @@ export function contactRows(profile: SellerProfile | undefined): InfoRow[] {
   return rows.filter((row): row is InfoRow => row !== null);
 }
 
-export interface MethodRow {
+export interface MethodColumn {
   code: string;
   name: string;
-  colours: string | null;
+  maxColours: number | null;
   whiteInk: string | null;
   note: string | null;
+  quantity: string | null;
+  days: string | null;
 }
 
-export function methodRows(facts: PrintFacts | undefined): MethodRow[] {
+/** Every method with its figures as the customer reads them, in the configuration's order. */
+export function methodColumns(facts: PrintFacts | undefined): MethodColumn[] {
   return (facts?.methods ?? []).map((method: PrintMethod) => ({
     code: method.code,
     name: method.name,
-    colours: method.maxColours === null ? null : String(method.maxColours),
+    maxColours: method.maxColours,
     whiteInk: method.whiteInk === null ? null : method.whiteInk ? "Có" : "Không",
     note: method.customerNote,
+    quantity: minimumText(method.minOrderQuantity),
+    days: leadTimeText(method.leadTimeDays),
   }));
 }
 
@@ -155,7 +160,10 @@ export function optionRows(facts: PrintFacts | undefined): OptionRow[] {
         ),
       ]
         .sort((a, b) => layoutRank(a) - layoutRank(b))
-        .map((layout) => LAYOUT_LABEL[layout] ?? layout);
+        .map((layout, index) => {
+          const name = LAYOUT_LABEL[layout] ?? layout;
+          return index === 0 ? name : name.toLowerCase();
+        });
       if (names.length > 0) layouts[method.code] = names.join(", ");
     }
     return { code: type.code, name: type.name, layouts };
@@ -179,4 +187,29 @@ export function productTypeRows(facts: PrintFacts | undefined): ProductTypeRow[]
       .filter((method) => method.offers.some((offer) => offer.productTypeCode === type.code))
       .map((method) => method.name),
   }));
+}
+
+export interface ProductFacts {
+  /** Sizes with a published template, as sold; empty when none is published. */
+  sizes: string[];
+  methods: MinimumRow[];
+}
+
+/** What the configuration says of one product type; null when it does not carry the type. */
+export function productFacts(facts: PrintFacts | undefined, code: string): ProductFacts | null {
+  const type = facts?.productTypes.find((each) => each.code === code);
+  if (!facts || !type) return null;
+  return {
+    sizes: [
+      ...new Set(type.templates.flatMap(({ variantName }) => (variantName ? [variantName] : []))),
+    ],
+    methods: facts.methods
+      .filter((method) => method.offers.some((offer) => offer.productTypeCode === code))
+      .map((method) => ({
+        code: method.code,
+        name: method.name,
+        quantity: minimumText(method.minOrderQuantity),
+        days: leadTimeText(method.leadTimeDays),
+      })),
+  };
 }

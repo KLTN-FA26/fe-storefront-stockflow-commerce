@@ -56,6 +56,24 @@
   --account-page-padding: 2.5rem;
   --header-h: 116px;
   --sticky-top: calc(var(--header-h) + 16px);
+  /*
+   * The inks and stocks the public pages show. Printed matter does not change with the page's theme, so neither do
+   * these: four inks that print well solid on paper and kraft, and the grounds they are printed on.
+   */
+  --print-brick: #a93a22;
+  --print-indigo: #213f78;
+  --print-moss: #355540;
+  --print-coffee: #523227;
+  /* Light enough to be lost on kraft. */
+  --print-pale: #f0d9a0;
+  /* Brick for words and thin lines on the page itself: lifted in the dark theme (6:1). */
+  --ink-mark: var(--print-brick);
+  /* Words on the light stocks: 7:1 on kraft. */
+  --stock-ink: #20140f;
+  --stock-white: #fbfaf7;
+  --stock-paper: #f4efe5;
+  --stock-kraft: #b98958;
+  --stock-clear: #a9b4b8;
   /* radius */
   --r-sm: 4px;
   --r-md: 8px;
@@ -83,6 +101,7 @@
 /* Dark */
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --ink-mark: #e08a70;
   --bg-base: #0e0f11;
   --bg-surface: #17181b;
   --bg-subtle: #1f2124;
@@ -112,15 +131,16 @@
 @theme inline {
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
-  /* The public pages' headings: the home page's own face. */
-  --font-public: var(--font-display);
-  /* The public reading pages (landing script §3, type scale at 1440): body 17/28, notes 14/22. */
-  --text-page-title: 3rem;
-  --text-page-title--line-height: 3.375rem;
-  --text-page-title--letter-spacing: -0.02em;
-  --text-section: 1.75rem;
-  --text-section--line-height: 2.25rem;
-  --text-section--letter-spacing: -0.015em;
+  /*
+   * The public pages' type: Noto Serif Display, narrow and upright, for a page's title and its sections (`heading-serif`);
+   * Inter for everything read or compared, figures included. Titles 64/74, sections 32/42, body 17/28, notes 14/22.
+   */
+  --text-page-title: 4rem;
+  --text-page-title--line-height: 4.625rem;
+  --text-section: 2rem;
+  --text-section--line-height: 2.625rem;
+  --text-lead: 1.25rem;
+  --text-lead--line-height: 2rem;
   --text-read: 1.0625rem;
   --text-read--line-height: 1.75rem;
   --text-note: 0.875rem;
@@ -142,6 +162,16 @@
   --color-ink-tertiary: var(--ink-tertiary);
   --color-ink-inverse: var(--ink-inverse);
   --color-ink-on-light: var(--ink-on-light);
+  --color-print-brick: var(--print-brick);
+  --color-print-indigo: var(--print-indigo);
+  --color-print-moss: var(--print-moss);
+  --color-print-coffee: var(--print-coffee);
+  --color-ink-mark: var(--ink-mark);
+  --color-stock-ink: var(--stock-ink);
+  --color-stock-white: var(--stock-white);
+  --color-stock-clear: var(--stock-clear);
+  --color-stock-paper: var(--stock-paper);
+  --color-stock-kraft: var(--stock-kraft);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-accent: var(--accent);
@@ -200,6 +230,24 @@
   --chart-3: var(--warning);
   --chart-4: var(--special);
   --chart-5: var(--danger);
+}
+
+/* A heading of the public pages. The line height leaves room for a stacked mark above and a dot below (Ễ, Ậ, ọ). */
+@utility heading-serif {
+  font-family: var(--font-public-serif), var(--font-display), serif;
+  font-stretch: 75%;
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+/* At 24px the display cut's hairlines fade on a screen, so the small headings are heavier and a little wider. */
+@utility heading-serif-small {
+  font-family: var(--font-public-serif), var(--font-display), serif;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-stretch: 87.5%;
+  font-weight: 650;
+  text-wrap: balance;
 }
 
 @layer base {
