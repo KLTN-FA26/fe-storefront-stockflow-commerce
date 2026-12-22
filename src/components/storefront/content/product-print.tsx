@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { INKS, LETTERING } from "@/components/storefront/home/cup-demo-artwork";
 import { PRODUCT_LOOKS } from "@/components/storefront/home/data/product-looks";
 import { artworkOf, drawPrinted, PICTURE } from "@/components/storefront/home/showcase-print";
+import { isOwn, useTriedPrint } from "@/components/storefront/home/tried-print";
 
 import type { ProductCode } from "@/content/pages/products";
 
@@ -25,11 +26,16 @@ export function ProductPrint({
   code: ProductCode;
   /** The product's photograph. */
   src: string;
+  /** Until the visitor tries a name and an ink of their own on the home page: then theirs are printed. */
   name: string;
   ink: InkName;
   /** Printed all round, not only a mark on the front. */
   wrap?: boolean;
 }) {
+  const tried = useTriedPrint();
+  const own = isOwn(tried);
+  const text = own ? tried.name.trim() || name : name;
+  const colour = own ? (INKS[tried.swatch] ?? INKS[0]).colour : inkOf(ink);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const look = PRODUCT_LOOKS[code];
@@ -43,17 +49,17 @@ export function ProductPrint({
     photo.src = src;
     // The name is never drawn in a stand-in face.
     void arrived
-      .then(() => document.fonts.load(LETTERING, name))
+      .then(() => document.fonts.load(LETTERING, text))
       .then(() => {
         if (gone || !canvas.current) return;
-        const art = artworkOf(wrap ? "FULL_WRAP" : "ONE_SIDE", inkOf(ink), name);
+        const art = artworkOf(wrap ? "FULL_WRAP" : "ONE_SIDE", colour, text);
         drawPrinted(canvas.current, photo, look, art, 0, false);
       })
       .catch(() => undefined);
     return () => {
       gone = true;
     };
-  }, [code, src, name, ink, wrap]);
+  }, [code, src, text, colour, wrap]);
   return (
     <canvas
       ref={canvas}

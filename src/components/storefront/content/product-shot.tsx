@@ -79,7 +79,7 @@ export function ProductShot({
     >
       <Image
         src={src}
-        alt={`${name} in chữ ${DEFAULT_NAME}`}
+        alt={`${name} đã in tên quán`}
         fill
         priority={priority}
         sizes="30rem"

@@ -193,7 +193,8 @@ export function directJourney(
           shade,
           { opacity: 0 },
           { opacity: 1, duration: 0.5, ease: "sine.inOut" },
-          at,
+          // Their dark is there before they are.
+          Math.max(0, at - 0.4),
         );
       for (const kicker of all(root, "[data-kicker]"))
         timeline.fromTo(kicker, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, at);

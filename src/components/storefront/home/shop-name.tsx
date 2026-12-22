@@ -3,9 +3,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { DEFAULT_NAME, INKS, LETTERING } from "./cup-demo-artwork";
+import { tryPrint, useTriedPrint } from "./tried-print";
 
 interface ShopNameValue {
-  /** What the visitor typed, as typed. Kept in memory only: never stored, never sent. */
+  /** What the visitor typed, as typed. Kept for this tab only (`tried-print.ts`), never sent. */
   name: string;
   setName(name: string): void;
   swatch: number;
@@ -15,6 +16,9 @@ interface ShopNameValue {
   /** The name as printed: the default one while the field is empty. */
   printedName: string;
 }
+
+const setName = (name: string) => tryPrint({ name });
+const setSwatch = (swatch: number) => tryPrint({ swatch });
 
 const ShopNameContext = createContext<ShopNameValue | null>(null);
 
@@ -26,8 +30,7 @@ const PATIENCE = 2500;
  * them: the cup, the blanks at the press, the products.
  */
 export function ShopNameProvider({ children }: { children: ReactNode }) {
-  const [name, setName] = useState<string>(DEFAULT_NAME);
-  const [swatch, setSwatch] = useState(0);
+  const { name, swatch } = useTriedPrint();
   const [lettered, setLettered] = useState(false);
   useEffect(() => {
     let gone = false;

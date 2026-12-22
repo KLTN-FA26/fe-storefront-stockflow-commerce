@@ -3,10 +3,11 @@ import { join } from "node:path";
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { NameHeadline } from "../hero-controls";
 import { ShopNameProvider, useShopName } from "../shop-name";
+import { tryPrint } from "../tried-print";
 
 function Printed() {
   return <output>{useShopName().printedName}</output>;
@@ -22,6 +23,8 @@ const show = () => {
   return screen.getByRole<HTMLInputElement>("textbox");
 };
 const printed = () => screen.getByRole("status").textContent;
+
+beforeEach(() => tryPrint({ name: "StockFlow", swatch: 0 }));
 
 beforeAll(() => {
   Object.defineProperty(document, "fonts", {
@@ -57,6 +60,13 @@ describe("the name in the headline", () => {
     const field = show();
     await userEvent.click(screen.getByText("Bấm để gõ tên quán"));
     expect(document.activeElement).toBe(field);
+  });
+
+  it("is kept for the other pages of this tab", async () => {
+    show();
+    await userEvent.tab();
+    await userEvent.keyboard("An");
+    expect(sessionStorage.getItem("stockflow.tried-print")).toBe('{"name":"An","swatch":0}');
   });
 
   // The words that are read share the field's box: they once lay over it and took every press.
