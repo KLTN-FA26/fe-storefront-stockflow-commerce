@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { cn } from "@/lib/cn";
 
+import { withUnits } from "./unbroken";
+
 import type { ReactNode } from "react";
 
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
@@ -59,7 +61,7 @@ export function RichText({ text }: { text: string }) {
     <>
       {parseRich(text).map((part, index) =>
         typeof part === "string" ? (
-          part
+          withUnits(part)
         ) : (
           <ContentLink key={`${part.href}-${index}`} href={part.href}>
             {part.label}

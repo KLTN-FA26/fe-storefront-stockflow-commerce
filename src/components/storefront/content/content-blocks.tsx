@@ -5,7 +5,7 @@ import { RichText } from "./rich-text";
 import type { ContentBlock } from "@/content/types";
 import type { ReactNode } from "react";
 
-export const readText = "text-read text-ink-primary";
+export const readText = "text-read text-ink-primary text-pretty";
 
 /** A data table of the reading column: a real `<table>` with a caption read by screen readers. */
 export function ContentTable({
@@ -46,7 +46,7 @@ export function ContentTable({
                     key={cellIndex}
                     scope={cellIndex === 0 ? "row" : undefined}
                     className={cn(
-                      "py-3 pr-6 align-top tabular-nums last:pr-0",
+                      "py-3 pr-6 align-top text-pretty tabular-nums last:pr-0",
                       cellIndex === 0
                         ? cn(
                             "text-ink-primary font-semibold",

@@ -1,5 +1,7 @@
 import { cn } from "@/lib/cn";
 
+import { Unbroken } from "./unbroken";
+
 import type { ReactNode } from "react";
 
 /**
@@ -39,7 +41,7 @@ export function ContentSection({
           wide ? "heading-serif text-section mb-6" : "heading-serif-small lg:col-span-3 lg:pr-4",
         )}
       >
-        {title}
+        <Unbroken text={title} />
       </h2>
       {wide ? children : <div className="min-w-0 lg:col-span-6">{children}</div>}
     </section>
