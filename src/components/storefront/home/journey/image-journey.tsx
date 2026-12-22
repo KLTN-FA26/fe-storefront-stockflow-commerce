@@ -143,31 +143,25 @@ function StageScreen({
       <div data-shade className={css.shade} />
       <div data-copy className={css.words}>
         <div className={css.lead}>
-          <p data-kicker className={css.kicker}>
+          <p className={css.kicker}>
             <span>{String(index + 1).padStart(2, "0")}</span> /{" "}
             {String(STAGES.length).padStart(2, "0")}
           </p>
           <h3 className={css.title}>
             {stage.lines.map((line) => (
-              <span key={line} className={css.mask}>
-                <span data-line>{line}</span>
+              <span key={line} className={css.line}>
+                {line}
               </span>
             ))}
           </h3>
         </div>
         <div className={css.facts}>
-          <p data-figure className={css.figure}>
-            <strong
-              data-count={typeof stage.figure.value === "number" ? stage.figure.value : undefined}
-            >
-              {stage.figure.value}
-            </strong>
+          <p className={css.figure}>
+            <strong>{stage.figure.value}</strong>
             {stage.figure.unit ? <span>{stage.figure.unit}</span> : null}
             <small>{stage.figure.label}</small>
           </p>
-          <p data-body className={css.body}>
-            {stage.body}
-          </p>
+          <p className={css.body}>{stage.body}</p>
         </div>
       </div>
     </article>

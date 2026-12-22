@@ -3,36 +3,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createGestures,
   createScrollStops,
-  dolly,
-  stopFor,
+  nearest,
   stopsUpTo,
-  travelTime,
+  type Glide,
   type ScrollStops,
   type Stop,
 } from "@/components/storefront/scroll-stops";
 
+/** A page without stops: its first two thousand pixels are to be watched, and what it is on its way to rounded. */
+const GLIDE: Glide = {
+  most: (y) => (y < 2000 ? 500 : 2000),
+  lands: (to, from, way) => {
+    const rest = Math.round(to / 200) * 200;
+    return (rest - from) * way > 0 ? rest : to;
+  },
+  turn: (y, way) => y + way * 600,
+  reach: () => null,
+};
+
 const STOPS: Stop[] = [
   { from: 0, to: 0 },
-  { from: 450, to: 450, takes: 2 },
-  { from: 950, to: 950, takes: 1.4 },
+  { from: 450, to: 450 },
+  { from: 950, to: 950 },
   { from: 1700, to: 1700 },
   { from: 2332, to: 2632 },
   { from: 3264, to: 3264 },
 ];
 
-describe("the stop a page goes to", () => {
-  it("is the next one the way the hand goes", () => {
-    expect(stopFor(STOPS, 0, 1)).toBe(1);
-    expect(stopFor(STOPS, 550, 1)).toBe(2);
-    expect(stopFor(STOPS, 850, -1)).toBe(1);
-    expect(stopFor(STOPS, 3264, 1)).toBe(5);
-    expect(stopFor(STOPS, 0, -1)).toBe(0);
-  });
-
-  it("is the nearest when no hand moved it, and anywhere within a section longer than the window", () => {
-    expect(stopFor(STOPS, 640, 0)).toBe(1);
-    expect(stopFor(STOPS, 760, 0)).toBe(2);
-    expect(stopFor(STOPS, 2500, 0)).toBe(4);
+describe("the stop nearest to a page", () => {
+  it("is the one it stands closest to, and anywhere within a section longer than the window that one", () => {
+    expect(nearest(STOPS, 640)).toBe(1);
+    expect(nearest(STOPS, 760)).toBe(2);
+    expect(nearest(STOPS, 2500)).toBe(4);
   });
 });
 
@@ -48,32 +50,6 @@ describe("a page's stops", () => {
       { from: 1500, to: 1500 },
     ]);
     expect(stopsUpTo(1500, [{ from: 0, to: 700 }]).at(-1)).toEqual({ from: 1500, to: 1500 });
-  });
-});
-
-describe("the travel", () => {
-  it("takes a stop's own time both ways, about a second for a page, less for a part of the way", () => {
-    expect(travelTime(STOPS, 0, 1)).toBe(2);
-    expect(travelTime(STOPS, 450, 0)).toBe(2);
-    expect(travelTime(STOPS, 950, 3)).toBeCloseTo(1.1);
-    expect(travelTime(STOPS, 400, 1)).toBeLessThan(1.2);
-  });
-
-  it("sets off at the page's own speed, ends at a stand and only turns back where the hand has turned", () => {
-    for (const start of [0, 0.4, 1.5]) {
-      expect(dolly(0, start)).toBe(0);
-      expect(dolly(1, start)).toBeCloseTo(1);
-      for (let p = 0.02; p <= 1; p += 0.02)
-        expect(dolly(p, start)).toBeGreaterThanOrEqual(dolly(p - 0.02, start) - 1e-9);
-      expect(1 - dolly(0.97, start)).toBeLessThan(0.002);
-    }
-    expect(dolly(0.03, -1)).toBeLessThan(0);
-    expect(dolly(1, -1)).toBeCloseTo(1);
-  });
-
-  it("is never much faster than it is on the whole", () => {
-    for (let p = 0.02; p <= 1; p += 0.02)
-      expect((dolly(p) - dolly(p - 0.02)) / 0.02).toBeLessThan(1.6);
   });
 });
 
@@ -116,6 +92,9 @@ describe("a page under a hand", () => {
   let frames: ((at: number) => void)[] = [];
   let stops: ScrollStops | null = null;
   let dark = 0;
+  /** Where exactly the page is, frame by frame, and what the travel says of it. */
+  let exact: number | null = null;
+  let path: number[] = [];
 
   const run = (ms: number) => {
     for (let at = 0; at < ms; at += 16) {
@@ -123,7 +102,31 @@ describe("a page under a hand", () => {
       const due = frames;
       frames = [];
       for (const frame of due) frame(now);
+      path.push(exact ?? window.scrollY);
     }
+  };
+  /** Pixels from frame to frame. */
+  const speeds = () => path.slice(1).map((y, index) => y - path[index]!);
+  /** The most that changes between two frames, as a share of the fastest. */
+  const jolt = () => {
+    const all = [0, ...speeds()];
+    const most = Math.max(...all.map(Math.abs));
+    return Math.max(...all.slice(1).map((each, index) => Math.abs(each - all[index]!))) / most;
+  };
+  const begin = (all: () => readonly Stop[] = () => STOPS, glide?: Glide) => {
+    stops?.dispose();
+    stops = createScrollStops({
+      stops: all,
+      glide,
+      cover: (amount) => {
+        dark = Math.max(dark, amount);
+      },
+      placed: (y) => {
+        exact = y;
+      },
+    });
+    run(800);
+    path = [window.scrollY];
   };
   const wheel = (deltaY: number, more: WheelEventInit = {}) => {
     const event = new WheelEvent("wheel", { deltaY, cancelable: true, ...more });
@@ -146,73 +149,94 @@ describe("a page under a hand", () => {
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
       frames = frames.filter((_, index) => index !== id - 1);
     });
+    // As the browser does it: on whole pixels, and its event comes when nothing is left to be told.
     vi.spyOn(window, "scrollTo").mockImplementation(((options: ScrollToOptions) =>
-      scroll(Math.round(options.top!))) as typeof window.scrollTo);
+      Object.assign(window, {
+        scrollY: Math.min(3264, Math.max(0, Math.round(options.top!))),
+      })) as unknown as typeof window.scrollTo);
     scroll(0);
-    stops = createScrollStops({
-      stops: () => STOPS,
-      cover: (amount) => {
-        dark = Math.max(dark, amount);
-      },
-    });
-    run(800);
+    begin();
   });
   afterEach(() => {
     stops?.dispose();
+    stops = null;
     vi.restoreAllMocks();
   });
 
-  it("goes one stop a notch, down and up again, and sets off at once", () => {
+  it("goes one stop a notch, down and up again, and moves with the very first frame", () => {
     for (const next of [450, 950, 1700, 2332]) {
       const before = window.scrollY;
       wheel(100);
-      run(50);
-      expect(window.scrollY).toBeGreaterThan(before);
-      run(2800);
+      run(16);
+      expect(exact).toBeGreaterThan(before);
+      run(1600);
       expect(window.scrollY).toBe(next);
     }
     for (const next of [1700, 950, 450, 0]) {
       wheel(-100);
-      run(2800);
+      run(1600);
       expect(window.scrollY).toBe(next);
     }
   });
 
-  it("goes one stop however hard it is thrown, and one a push of a touchpad", () => {
-    for (let notch = 0; notch < 30; notch += 1) {
-      wheel(100);
-      run(25);
+  it("is on the next screen in well under a second, without creeping in", () => {
+    wheel(100);
+    let near = 0;
+    const start = now;
+    while (window.scrollY < 450 && now - start < 3000) {
+      run(16);
+      if (450 - path.at(-1)! > 450 * 0.05) near = now;
     }
-    run(4000);
+    expect(now - start).toBeGreaterThan(450);
+    expect(now - start).toBeLessThan(750);
+    expect(now - near).toBeLessThan(140);
+  });
+
+  it("goes one stop for a throw, and one a push of a touchpad", () => {
+    for (let notch = 0; notch < 20; notch += 1) {
+      wheel(100);
+      run(16);
+    }
+    run(3000);
     expect(window.scrollY).toBe(450);
     for (const delta of push(300)) {
       wheel(delta);
-      run(14);
+      run(16);
     }
-    run(4000);
+    run(3000);
     expect(window.scrollY).toBe(950);
   });
 
-  it("rests at every stop on the way of a hand that keeps turning", () => {
-    const rests: number[] = [];
-    let same = 0;
-    let last = -1;
-    for (let notch = 0; notch < 160; notch += 1) {
+  it("never stands while a hand keeps turning, only eases at the stops, and rests on one", () => {
+    for (let notch = 0; notch < 34; notch += 1) {
       wheel(100);
-      run(64);
-      same = window.scrollY === last ? same + 64 : 0;
-      last = window.scrollY;
-      if (same >= 384 && rests.at(-1) !== last) rests.push(last);
+      run(96);
     }
-    expect(rests.slice(0, 4)).toEqual([450, 950, 1700, 2332]);
+    // Up to where the text of the long section begins to be read.
+    const until = path.findIndex((y) => y > 2300);
+    const on = speeds().slice(12, until);
+    expect(Math.min(...on)).toBeGreaterThan(Math.max(...on) * 0.1);
+    expect(path.some((y) => y > 1700)).toBe(true);
+    expect(jolt()).toBeLessThan(0.3);
+    run(3000);
+    expect(STOPS.some(({ from, to }) => from <= window.scrollY && window.scrollY <= to)).toBe(true);
+  });
+
+  it("takes notches one after the other for as many stops", () => {
+    for (let notch = 0; notch < 2; notch += 1) {
+      wheel(100);
+      run(500);
+    }
+    run(3000);
+    expect(window.scrollY).toBe(950);
   });
 
   it("asks for one frame at a time, and for none once the page is left in the middle of a travel", () => {
     wheel(100);
-    run(400);
+    run(200);
     expect(frames).toHaveLength(1);
     scroll(700);
-    run(400);
+    run(100);
     expect(frames).toHaveLength(1);
     stops?.dispose();
     const left = window.scrollY;
@@ -222,44 +246,82 @@ describe("a page under a hand", () => {
 
   it("turns round smoothly with the hand in the middle of a move", () => {
     wheel(100);
-    run(900);
-    const reached = window.scrollY;
+    run(300);
+    const reached = exact!;
     expect(reached).toBeGreaterThan(100);
     wheel(-100);
     run(32);
-    expect(Math.abs(window.scrollY - reached)).toBeLessThan(20);
-    run(3000);
+    expect(Math.abs(exact! - reached)).toBeLessThan(30);
+    run(2000);
     expect(window.scrollY).toBe(0);
+    expect(jolt()).toBeLessThan(0.35);
   });
 
-  it("leaves a section longer than the window to itself until its edge", () => {
+  it("leaves a section longer than the window to the browser until its edge, and glides there", () => {
     scroll(2332);
     run(1000);
     expect(wheel(100)).toBe(false);
+    run(400);
     expect(wheel(100)).toBe(false);
+    run(400);
+    path = [window.scrollY];
     expect(wheel(100)).toBe(true);
-    expect(window.scrollY).toBe(2632);
-    run(3000);
+    run(16);
+    expect(window.scrollY).toBeLessThan(2600);
+    run(1500);
     expect(window.scrollY).toBe(2632);
     wheel(100);
+    run(1500);
+    expect(window.scrollY).toBe(3264);
+  });
+
+  it("is led through a long section by a hand that keeps turning without a stand at either edge", () => {
+    scroll(1700);
+    run(1000);
+    path = [window.scrollY];
+    while (window.scrollY < 3000 && path.length < 400) {
+      wheel(100);
+      run(96);
+    }
+    expect(window.scrollY).toBeGreaterThanOrEqual(3000);
+    const on = speeds().slice(4, -1);
+    expect(Math.min(...on)).toBeGreaterThan(3);
+    expect(jolt()).toBeLessThan(0.35);
     run(2000);
     expect(window.scrollY).toBe(3264);
+  });
+
+  it("does not read on by what is left of the push that led to a long section", () => {
+    scroll(1700);
+    run(1000);
+    for (const delta of push(300)) {
+      wheel(delta);
+      run(16);
+    }
+    run(1000);
+    expect(window.scrollY).toBe(2332);
+  });
+
+  it("goes a stop on for a key, which the browser then leaves alone", () => {
+    const event = new KeyboardEvent("keydown", { key: "PageDown", cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    run(1500);
+    expect(window.scrollY).toBe(450);
   });
 
   it("goes to the foot of a page that has grown since, and stands there still when it grows again", () => {
     scroll(2632);
     run(1000);
     const grown = STOPS.with(-1, { from: 3200, to: 3200 });
-    stops?.dispose();
     let all = STOPS;
-    stops = createScrollStops({ stops: () => all });
-    run(1000);
+    begin(() => all);
     all = grown;
     wheel(100);
     run(2000);
     expect(window.scrollY).toBe(3200);
     all = STOPS;
-    stops.refit();
+    stops!.refit();
     expect(window.scrollY).toBe(3264);
   });
 
@@ -308,5 +370,126 @@ describe("a page under a hand", () => {
     run(1800);
     expect(window.scrollY).toBe(450);
     expect(dark).toBe(1);
+  });
+
+  it("goes through a section only a little longer than the window with one notch from its top", () => {
+    begin(() => STOPS.with(4, { from: 2332, to: 2400 }));
+    scroll(2332);
+    run(1000);
+    expect(wheel(120)).toBe(true);
+    run(1500);
+    expect(window.scrollY).toBe(2400);
+  });
+
+  it("stands where a link leads in a long section's last window until a hand is on it again", () => {
+    scroll(2632);
+    run(1000);
+    stops!.visit(2900);
+    run(2000);
+    expect(window.scrollY).toBe(2900);
+    // What stands above it has grown, and the browser keeps its place on it.
+    scroll(2960);
+    run(2000);
+    expect(window.scrollY).toBe(2960);
+    stops!.refit();
+    expect(window.scrollY).toBe(2960);
+    wheel(100);
+    run(1500);
+    expect(window.scrollY).toBe(3264);
+  });
+
+  it("has the dark of a jump over in under a second by the clock, however few frames there are", () => {
+    stops!.visit(3264);
+    run(16);
+    for (let frame = 0; frame < 4; frame += 1) {
+      now += 240;
+      run(1);
+    }
+    dark = 0;
+    run(16);
+    expect(dark).toBe(0);
+    expect(window.scrollY).toBe(3264);
+  });
+
+  describe("that glides", () => {
+    beforeEach(() => {
+      Object.defineProperty(document.documentElement, "scrollHeight", {
+        configurable: true,
+        value: 3264 + window.innerHeight,
+      });
+      begin(() => [], GLIDE);
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(document.documentElement, "scrollHeight");
+    });
+
+    it("moves with the first frame and rests in one movement, where that had better be", () => {
+      wheel(120);
+      run(16);
+      expect(exact).toBeGreaterThan(0);
+      run(1500);
+      expect(window.scrollY).toBe(200);
+      expect(speeds().every((speed) => speed >= 0)).toBe(true);
+      expect(jolt()).toBeLessThan(0.35);
+    });
+
+    it("never stands for a hand that turns, never goes faster than it may, and runs out soon", () => {
+      for (let notch = 0; notch < 40; notch += 1) {
+        wheel(120);
+        run(96);
+      }
+      const on = speeds().slice(12);
+      expect(Math.min(...on)).toBeGreaterThan(5);
+      expect(Math.max(...speeds().slice(0, 200))).toBeLessThanOrEqual(500 * 0.0161);
+      const at = path.findIndex((y) => y > 1900);
+      expect(at).toBe(-1);
+      const before = path.length;
+      run(3000);
+      const ran = path.slice(before).findIndex((y) => y === path.at(-1));
+      expect(ran * 16).toBeLessThan(1100);
+      expect(jolt()).toBeLessThan(0.3);
+    });
+
+    it("goes no further for a throw than it can run out in a moment", () => {
+      for (let notch = 0; notch < 30; notch += 1) wheel(120);
+      run(2500);
+      expect(window.scrollY).toBeLessThanOrEqual(400);
+      expect(window.scrollY).toBeGreaterThan(150);
+    });
+
+    it("answers a hand that turns back at once, without what was asked before", () => {
+      for (let notch = 0; notch < 8; notch += 1) {
+        wheel(120);
+        run(96);
+      }
+      const reached = exact!;
+      wheel(-120);
+      run(160);
+      expect(speeds().at(-1)).toBeLessThan(0);
+      run(2000);
+      expect(window.scrollY).toBeLessThan(reached);
+      expect(jolt()).toBeLessThan(0.4);
+    });
+
+    it("waits softly where the way on is not ready", () => {
+      let bound: number | null = 300;
+      begin(() => [], { ...GLIDE, reach: () => bound });
+      for (let notch = 0; notch < 20; notch += 1) {
+        wheel(120);
+        run(96);
+      }
+      expect(exact ?? window.scrollY).toBeCloseTo(300, 0);
+      bound = null;
+      wheel(120);
+      run(1500);
+      expect(window.scrollY).toBe(400);
+      expect(jolt()).toBeLessThan(0.35);
+    });
+
+    it("turns a page for a key", () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", cancelable: true }));
+      run(3000);
+      expect(window.scrollY).toBe(600);
+    });
   });
 });

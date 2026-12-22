@@ -11,6 +11,7 @@ import { gate } from "./gate";
 import { createPlayer, type Moment } from "./player";
 import { dockSeen, mountProjection, overYard, WHITE } from "./projection";
 import {
+  during,
   eased,
   FILM_LENGTH,
   JOURNEY_SPAN,
@@ -18,6 +19,8 @@ import {
   placeAt,
   speedAt,
   stepAt,
+  wordsOf,
+  type Place,
   PLACES,
   STOPS,
 } from "./reel";
@@ -31,6 +34,9 @@ const TRUCK_HORIZON = 0.47;
 /** Across it: the middle of the truck. */
 const TRUCK_ACROSS = 0.585;
 const TRUCK_WHEELS = 0.73;
+
+/** How much closer the camera creeps to what stands at a place while the page goes through it. */
+const CREEP = 0.02;
 
 /** How long before the camera is down the products begin to show, in seconds. */
 const GOODS = 1.2;
@@ -76,6 +82,7 @@ export function directJourney(
   const hero = one('[data-scene="hero"]');
   const desk = one('[data-scene="design"]');
   const deskTop = desk.querySelector<HTMLElement>("[data-frame]")!;
+  const deskShade = desk.querySelector<HTMLElement>("[data-shade]")!;
   const deskWords = desk.querySelector<HTMLElement>("[data-copy]")!;
   const paper = one('[data-scene="papers"]');
   const paperTop = paper.querySelector<HTMLElement>("[data-frame]")!;
@@ -96,7 +103,10 @@ export function directJourney(
   let gone = false;
   let film: ReturnType<typeof mountProjection> = null;
   const player = createPlayer({
-    scrolled: () => -(host.getBoundingClientRect().top - header()) / NOTCH,
+    scrolled: () =>
+      ((gate.at ?? window.scrollY) - window.scrollY - host.getBoundingClientRect().top + header()) /
+      NOTCH,
+    led: () => gate.at !== null,
     seen: () => {
       const box = host.getBoundingClientRect();
       return box.bottom > header() && box.top < window.innerHeight;
@@ -151,12 +161,15 @@ export function directJourney(
   const truck: TruckState = { eye: { x: 0, y: 1.45, z: 0, pitch: 0 }, away: 0, lights: 1, back: 1 };
   let scene: TruckScene | null = null;
   let truckAsked = false;
+  /** Down the dock's picture: the middle of what is seen of it. */
+  let dockMiddle = 0.5;
   const placeTruck = () => {
     const frame = dock.querySelector<HTMLElement>("[data-frame]");
     if (!frame?.offsetHeight) return;
     // A wide and low window sees less of the dock's height: where the wheels would come down to the rail, the truck
     // stands as much further back as keeps them clear of it.
     const top = frame.offsetTop - frame.offsetHeight / 2;
+    dockMiddle = (stage.clientHeight / 2 - top) / frame.offsetHeight;
     const floor = (rail.offsetTop - 30 - top) / frame.offsetHeight;
     truck.back = Math.min(
       1.45,
@@ -182,7 +195,7 @@ export function directJourney(
           wordmark: BRAND.wordmark,
           ink: ink(),
           fontFamily: getComputedStyle(host).fontFamily,
-          still: player.calm,
+          still: () => gone || player.calm(),
         }),
       )
       .then((made) => {
@@ -200,6 +213,11 @@ export function directJourney(
   const over = { ground: 1 };
   /** The turn from the desk down to its top: how far it has gone. */
   const tiltDown = { at: 0 };
+  /** Shares of the camera's way to a place, as a second of film and how long from there. */
+  const share = (id: Place["id"], [from, to]: readonly [number, number]) => {
+    const { from: sets, way } = placeAt(id);
+    return [sets + way * from, way * (to - from)] as const;
+  };
   const timeline = gsap.timeline({ paused: true, defaults: { ease: "power2.out" } });
   const context = gsap.context(() => {
     const design = placeAt("design");
@@ -207,85 +225,37 @@ export function directJourney(
     const quote = placeAt("quote");
     const signed = placeAt("signed");
     const print = placeAt("print");
-    const dockAt = placeAt("dock");
 
-    // ---- words. They come as the camera slows down and stand when it does; they are the first thing to go.
-    const words = (root: HTMLElement, at: number, leaves: number | null, takes = 0.24) => {
-      const shade = all(root, "[data-shade]");
-      if (shade.length)
-        timeline.fromTo(
-          shade,
-          { opacity: 0 },
-          { opacity: 1, duration: 0.5, ease: "sine.inOut" },
-          // Their dark is there before they are.
-          Math.max(0, at - 0.4),
-        );
-      for (const kicker of all(root, "[data-kicker]"))
-        timeline.fromTo(kicker, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, at);
-      // One tween a line: a staggered tween leaves all but its first target unplaced until its turn comes.
-      all(root, "[data-line]").forEach((line, row) => {
-        timeline.fromTo(
-          line,
-          { yPercent: 150 },
-          { yPercent: 0, duration: 0.5, ease: "power3.out" },
-          at + 0.05 + row * 0.07,
-        );
-      });
-      all(root, "[data-figure], [data-body]").forEach((block, row) => {
-        timeline.fromTo(
-          block,
-          { opacity: 0, y: 18 },
-          { opacity: 1, y: 0, duration: 0.35 },
-          at + 0.16 + row * 0.06,
-        );
-      });
-      // A figure runs up to its value.
-      for (const figure of all(root, "[data-count]")) {
-        const target = Number(figure.dataset.count);
-        if (!(target >= 10)) continue;
-        const from = Math.round(target * 0.35);
-        const counter = { value: from };
-        timeline.fromTo(
-          counter,
-          { value: from },
-          {
-            value: target,
-            duration: 0.35,
-            onUpdate: () => {
-              figure.textContent = String(Math.round(counter.value));
-            },
-          },
-          at + 0.1,
-        );
-      }
-      if (leaves !== null) {
-        timeline.fromTo(
-          all(root, "[data-copy]"),
-          { opacity: 1 },
-          { opacity: 0, duration: takes, ease: "power1.in", immediateRender: false },
-          leaves,
-        );
-        if (shade.length)
-          timeline.fromTo(
-            shade,
-            { opacity: 1 },
-            { opacity: 0, duration: 0.4, ease: "sine.inOut", immediateRender: false },
-            leaves,
-          );
-      }
+    // ---- words. A page may be left standing anywhere, so they only ever come and go as a whole: no headline is cut in
+    // two and no figure is on its way to its value. The dark behind them goes with them.
+    const fade = (parts: HTMLElement[], [at, duration]: readonly [number, number], to: 0 | 1) => {
+      timeline.fromTo(
+        parts,
+        { opacity: 1 - to },
+        { opacity: to, duration, ease: "sine.inOut", immediateRender: to === 1 },
+        at,
+      );
+    };
+    const words = (root: HTMLElement, place: Place["id"], next: Place["id"]) => {
+      const dark = all(root, "[data-shade]");
+      const copy = all(root, "[data-copy]");
+      const [now, then] = [wordsOf(place), wordsOf(next)];
+      // It is there before they are, and there as long as they are.
+      fade(dark, share(place, [now.go[0], now.come[1]]), 1);
+      fade(copy, share(place, now.come), 1);
+      fade(copy, share(next, then.go), 0);
+      fade(dark, share(next, [then.go[0], then.come[1]]), 0);
     };
 
     // ---- the opening screen: its words come in by themselves, in the stylesheet; the film only takes them away.
     // Where they stand is written down at once: read back later, on a page opened further down, it would be some
     // half-way moment of their coming in, and that is how they would stay.
-    all(hero, "[data-body]").forEach((block, row) => {
-      timeline.fromTo(
-        block,
-        { opacity: 1, y: 0 },
-        { opacity: 0, y: -18, duration: 0.32, ease: "power1.in" },
-        row * 0.03,
-      );
-    });
+    timeline.fromTo(
+      all(hero, "[data-body]"),
+      { opacity: 1, y: 0 },
+      { opacity: 0, y: 0, duration: share("design", wordsOf("design").go)[1], ease: "sine.inOut" },
+      share("design", wordsOf("design").go)[0],
+    );
     timeline.fromTo(
       hero.querySelector("[data-plate]"),
       { scale: 1.03 },
@@ -307,8 +277,9 @@ export function directJourney(
     );
     // The table's edge stays on the line the way here kept it on.
     gsap.set(all(desk, "[data-plate]"), { yPercent: -EDGE_OFFSET * 115, scale: 1.15 });
-    // They leave with the desk they are read over, not before it: whoever stops there has a picture with its words.
-    words(desk, design.there - 0.06, quote.leaves, (quote.there - quote.leaves) * 0.68);
+    // Its words leave with it. The desk itself is the opening screen's until the camera is there, and so is the dark in it.
+    fade(all(desk, "[data-copy]"), share("design", wordsOf("design").come), 1);
+    fade(all(desk, "[data-copy]"), share("quote", wordsOf("quote").go), 0);
     // ---- at the desk: the template the print was made from comes out from behind the cup to its right, still rolled,
     // and opens there, clear of it, while the cup makes a little room; its width and height are drawn. The page may be
     // left standing anywhere on the way, so no moment of it is a thing half done.
@@ -365,7 +336,7 @@ export function directJourney(
       quote.there + 0.5,
     );
     stroke(page("quote"), quote.there + 0.98);
-    words(paper, quote.there - 0.2, print.leaves);
+    words(paper, "quote", "print");
     // Back a little while the contract's last page is laid over the quote; then in to the signatures.
     const lay = (from: HTMLElement, at: number, rotate: number) =>
       timeline.to(
@@ -388,7 +359,7 @@ export function directJourney(
     // ---- down into the white of the signed page until it is all there is; that white is the paper of a stack at the press
     move(SHOTS.white, print.from, print.way * WHITE.to, "sine.in");
     timeline.fromTo(
-      paper,
+      paperTop,
       { opacity: 1 },
       {
         opacity: 0,
@@ -400,12 +371,12 @@ export function directJourney(
     );
 
     // ---- the places the film draws: their words over it
-    words(one('[data-scene="print"]'), print.there - 0.5, placeAt("warehouse").leaves);
-    words(one('[data-scene="warehouse"]'), placeAt("warehouse").there - 0.5, dockAt.leaves);
+    words(one('[data-scene="print"]'), "print", "warehouse");
+    words(one('[data-scene="warehouse"]'), "warehouse", "dock");
 
     // ---- the dock
     const shelfAt = placeAt("shelf");
-    words(dock, dockAt.there - 0.32, shelfAt.leaves);
+    words(dock, "dock", "shelf");
     // ---- the truck drives out of the picture and the camera goes down to the ground it stood on, where the products
     // are; the lens has them in focus and lets the yard behind them go. The rail goes with the journey.
     timeline.fromTo(
@@ -422,12 +393,12 @@ export function directJourney(
       shelfAt.there - GOODS,
     );
     timeline.to(over, { ground: 0, duration: 1.1, ease: "power3.out" }, shelfAt.there - 0.9);
-    timeline.fromTo(
-      all(goods, "[data-copy], [data-shade]"),
-      { opacity: 0 },
-      { opacity: 1, duration: 0.5, ease: "sine.inOut" },
-      shelfAt.there - 0.35,
+    fade(
+      all(goods, "[data-shade]"),
+      share("shelf", [wordsOf("shelf").go[0], wordsOf("shelf").come[1]]),
+      1,
     );
+    fade(all(goods, "[data-copy]"), share("shelf", wordsOf("shelf").come), 1);
     timeline.fromTo(
       rail,
       { opacity: 0, y: 16 },
@@ -441,7 +412,7 @@ export function directJourney(
   const handed = 0.1;
   const on: readonly (readonly [Element & ElementCSSInlineStyle, number, number])[] = [
     [hero, -1, placeAt("design").there + 0.02],
-    [desk, placeAt("design").there - handed, placeAt("quote").there],
+    [desk, share("design", wordsOf("design").come)[0], placeAt("quote").there],
     [cupLayer, -1, placeAt("quote").there],
     [sheet, -1, placeAt("quote").there],
     [dims, -1, placeAt("quote").there],
@@ -449,14 +420,10 @@ export function directJourney(
     // has painted them before they are needed.
     [paper, placeAt("design").there, placeAt("print").there],
     [screen, placeAt("design").there, FILM_LENGTH + 1],
-    [one('[data-scene="print"]'), placeAt("print").there - 0.7, placeAt("warehouse").leaves + 0.45],
-    [
-      one('[data-scene="warehouse"]'),
-      placeAt("warehouse").there - 0.7,
-      placeAt("dock").leaves + 0.45,
-    ],
+    [one('[data-scene="print"]'), placeAt("print").leaves, placeAt("warehouse").there],
+    [one('[data-scene="warehouse"]'), placeAt("warehouse").leaves, placeAt("dock").there],
     [dock, placeAt("dock").leaves, placeAt("shelf").there],
-    [goods, placeAt("shelf").there - GOODS, FILM_LENGTH + 1],
+    [goods, share("shelf", wordsOf("shelf").go)[0], FILM_LENGTH + 1],
   ];
   /** The moment each stage begins to be told, for the rail's line. */
   const steps = [1, 2, 3, 4, 5].map((step) => {
@@ -466,7 +433,16 @@ export function directJourney(
   });
   steps.push(placeAt("dock").arrives);
 
+  /** How much closer the camera has crept to what stands at a place; the film's own rooms do it themselves. */
+  const creep = (leans: readonly number[], id: (typeof PLACES)[number]["id"]) =>
+    CREEP * leans[placeAt(id).index]!;
+  /**
+   * The desk, the papers and the truck are large pictures, and painting them for the first time takes the browser longer than a
+   * frame: they are laid ready, unseen, as soon as nothing moves, not when the camera gets there.
+   */
+  let laid = false;
   let last = -1;
+  let crept = "";
   let shade = "";
   const show = ({ now, rate, leans, veil: dark, hold }: Moment) => {
     speed = Math.abs(rate);
@@ -476,32 +452,45 @@ export function directJourney(
     const deep = dark.toFixed(3);
     if (deep !== shade) veil.style.opacity = shade = deep;
     projection.show(now, leans, rate);
-    if (now === last) return;
-    timeline.time(now);
+    const lean = leans.join();
+    if (now === last && lean === crept) return;
+    crept = lean;
+    if (now !== last) timeline.time(now);
     last = now;
     for (const [layer, from, to] of on) {
-      const seen = now >= from && now <= to ? "visible" : "hidden";
+      const early = laid && now < from && (layer === desk || layer === paper);
+      const seen = early || (now >= from && now <= to) ? "visible" : "hidden";
       if (layer.style.visibility !== seen) layer.style.visibility = seen;
+      // What lies ready over the opening screen is not in the pointer's way.
+      if (layer === desk || layer === paper) layer.style.pointerEvents = early ? "none" : "";
     }
     // The page's own picture of the desk takes over from the identical frame the way there ends on.
-    desk.style.opacity = String(
-      Math.min(1, Math.max(0, (now - placeAt("design").there + handed) / handed)),
-    );
+    const taken = Math.min(1, Math.max(0, (now - placeAt("design").there + handed) / handed));
+    deskTop.style.opacity = deskShade.style.opacity = String(Math.max(laid ? 0.001 : 0, taken));
     const down = eased(tiltDown.at);
-    const lifted = down > 0 ? `translate3d(0, ${-down * stage.clientHeight}px, 0)` : "";
-    for (const layer of [deskTop, deskWords, cupLayer, sheet, dims]) layer.style.transform = lifted;
+    const nearer = 1 + (creep(leans, "design") + creep(leans, "flat")) * (1 - down);
+    const lifted = `translate3d(0, ${-down * stage.clientHeight}px, 0)`;
+    for (const layer of [deskTop, cupLayer, sheet, dims])
+      layer.style.transform = `${lifted} scale(${nearer})`;
+    deskWords.style.transform = lifted;
     paper.style.setProperty("--lap", String(Math.min(1, (1 - down) * 14)));
-    paperTop.style.transform = `translate3d(0, ${(1 - down) * stage.clientHeight}px, 0)`;
+    paperTop.style.transform = `translate3d(0, ${(1 - down) * stage.clientHeight}px, 0) scale(${1 + creep(leans, "quote") + creep(leans, "signed")})`;
     drawTravel();
     if (now <= placeAt("quote").there) band.render();
     const eye = overYard(now);
     const { seen, close, x, y } = dockSeen(now);
     truck.eye = eye;
     // The truck stands in the dock's picture and is drawn as close as that.
-    truckLayer.style.visibility = seen > 0 ? "" : "hidden";
-    truckLayer.style.opacity = seen < 1 ? String(seen) : "";
-    truckLayer.style.transform = close > 1.0001 ? `scale(${close})` : "";
-    truckLayer.style.transformOrigin = `${x * 100}% ${y * 100}%`;
+    const early = laid && seen === 0 && now < placeAt("dock").there;
+    truckLayer.style.visibility = early ? "visible" : seen > 0 ? "" : "hidden";
+    truckLayer.style.opacity = early ? "0.001" : seen < 1 ? String(seen) : "";
+    // It is in the dock's picture before the camera creeps up to both, and that is given back on the way down.
+    const ground = placeAt("shelf");
+    const yard = 1 + creep(leans, "dock") * (1 - during((now - ground.from) / ground.way, 0, 0.5));
+    screen.style.transform = yard > 1 ? `scale(${yard})` : "";
+    truckLayer.style.transform = `scale(${close > 1.0001 ? close : yard})`;
+    truckLayer.style.transformOrigin =
+      close > 1.0001 ? `${x * 100}% ${y * 100}%` : `50% ${dockMiddle * 100}%`;
     if (seen > 0) scene?.set(truck);
     // The model never takes its picture's place before somebody's eyes.
     else if (scene) slot.dataset.ready = "";
@@ -513,7 +502,8 @@ export function directJourney(
     const told = Math.max(1, Number(step));
     const from = steps[told - 1]!;
     const part = Math.min(1, Math.max(0, (now - from) / (steps[told]! - from)));
-    // Unseen it is still there for the keyboard, not for the pointer.
+    // Unseen they are still there for the keyboard, not for the pointer.
+    goods.style.pointerEvents = now < share("shelf", wordsOf("shelf").come)[0] ? "none" : "";
     rail.style.pointerEvents = now > placeAt("shelf").leaves + 0.1 || step === "0" ? "none" : "";
     fill.style.transform = `scaleX(${((told - 1 + part) / 5).toFixed(4)})`;
   };
@@ -525,6 +515,10 @@ export function directJourney(
     if (next) {
       awaited = null;
       next.focus({ preventScroll: true });
+    }
+    if (!laid && player.calm()) {
+      laid = true;
+      last = -1;
     }
     if (projection.complete()) shelf.fetch();
     // The model is a heavy file: it comes after everything on the way to it, but long before anybody is there.
@@ -605,14 +599,14 @@ export function directJourney(
       timeline.kill();
       context.revert();
       for (const [layer] of on) {
-        for (const name of ["visibility", "opacity", "transform", "filter"])
+        for (const name of ["visibility", "opacity", "transform", "filter", "pointer-events"])
           layer.style.removeProperty(name);
       }
       veil.style.opacity = "";
       deskTop.style.transform = deskWords.style.transform = paperTop.style.transform = "";
+      deskTop.style.opacity = deskShade.style.opacity = "";
       for (const name of ["visibility", "opacity", "transform", "transform-origin"])
         truckLayer.style.removeProperty(name);
-      for (const figure of all(host, "[data-count]")) figure.textContent = figure.dataset.count!;
       scene?.dispose();
       travel?.dispose();
       projection.dispose();

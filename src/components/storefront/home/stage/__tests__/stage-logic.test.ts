@@ -13,6 +13,7 @@ import {
   PLACES,
   placeAt,
   placeFor,
+  restAt,
   STARTS,
   STOPS,
   stepAt,
@@ -53,7 +54,7 @@ describe("the journey's film", () => {
       expect(ENDS[index]!).toBeGreaterThan(STARTS[index]!);
       const ways = STARTS[index]! - ENDS[index - 1]!;
       expect(ways).toBeGreaterThanOrEqual(2);
-      expect(ways).toBeLessThanOrEqual(4.5);
+      expect(ways).toBeLessThanOrEqual(5);
     }
     expect([eased(0), eased(1)]).toEqual([0, 1]);
   });
@@ -75,22 +76,38 @@ describe("the journey's film", () => {
       last = filmAt(at);
     }
     PLACES.forEach((_, index) => {
-      expect(filmAt(STARTS[index]! + 0.01)).toBe(ARRIVES[index]);
-      expect(filmAt(ENDS[index]! - 0.01)).toBe(ARRIVES[index]);
+      expect(filmAt(STARTS[index]! + 0.001)).toBe(ARRIVES[index]);
+      expect(filmAt(ENDS[index]! - 0.001)).toBe(ARRIVES[index]);
       expect(placeFor(ENDS[index]!)).toBe(index);
     });
-    expect(leanAt(STARTS[4]!, 4)).toBeCloseTo(0);
-    expect(leanAt(ENDS[4]!, 4)).toBeCloseTo(1);
+    expect(leanAt(STOPS[4]! - 2, 4)).toBe(0);
+    expect(leanAt(STOPS[4]!, 4)).toBeCloseTo(0.5);
+    expect(leanAt(STOPS[4]! + 2, 4)).toBe(1);
   });
 
-  it("rests the page in the middle of every place's room", () => {
+  it("leads a name on the rail to the middle of a place's room, with room to lean in on it either way", () => {
     STOPS.forEach((stop, index) => {
       expect(filmAt(stop)).toBe(ARRIVES[index]);
-      expect(filmAt(stop + 0.25)).toBe(ARRIVES[index]);
-      // One notch of a wheel sets the camera off.
-      if (index < STOPS.length - 1) expect(filmAt(stop + 1)).toBeGreaterThan(ARRIVES[index]!);
-      if (index > 0) expect(filmAt(stop - 1)).toBeLessThan(ARRIVES[index]!);
+      expect(filmAt(ENDS[index]! + 0.2)).toBeGreaterThanOrEqual(ARRIVES[index]!);
+      if (index > 0) expect(filmAt(STARTS[index]! - 0.2)).toBeLessThan(ARRIVES[index]!);
     });
+  });
+
+  it("ends a run-out on a picture that stands, or at least on one that is not half another", () => {
+    for (const way of [1, -1]) {
+      for (let to = 0; to <= JOURNEY_SPAN; to += 0.05) {
+        const from = to - way * 0.9;
+        const rest = restAt(to, from, way);
+        // Never back past where the page is by then, nor far from where the hand has sent it.
+        expect((rest - from) * way).toBeGreaterThan(0);
+        expect(Math.abs(rest - to)).toBeLessThan(2.6);
+        expect(restAt(rest, rest, way)).toBeCloseTo(rest);
+      }
+    }
+    // Close before a place it goes on to it, close past it the page stays; half way between two it is let be.
+    expect(filmAt(restAt(STARTS[5]! - 1.2, STARTS[5]! - 2, 1))).toBe(ARRIVES[5]);
+    expect(filmAt(restAt(ENDS[5]! + 0.6, ENDS[5]! - 0.4, 1))).toBe(ARRIVES[5]);
+    expect(restAt(ENDS[5]! + 1.2, ENDS[5]! + 0.4, 1)).toBe(ENDS[5]! + 1.2);
   });
 });
 
@@ -178,12 +195,12 @@ describe("the film under the hand", () => {
 
   it("goes to a picked place through the dark, both ways, and takes up what is asked meanwhile", () => {
     const { hand, seen, player, run } = watch();
-    hand.at = STARTS[1]! + 0.5;
+    hand.at = STOPS[1]!;
     run(3);
     for (const place of [5, 8, 1, 2]) {
       const from = seen.at(-1)!.now;
       seen.length = 0;
-      hand.at = STARTS[place]! + 0.5;
+      hand.at = STOPS[place]!;
       player.dissolve();
       run(1.3);
       // Only the two places are ever shown, and the change between them lies in full dark.
@@ -192,10 +209,10 @@ describe("the film under the hand", () => {
       expect(seen.at(-1)!.veil).toBe(0);
     }
     // Another name is picked while the picture is still going down.
-    hand.at = STARTS[7]! + 0.5;
+    hand.at = STOPS[7]!;
     player.dissolve();
     run(0.05);
-    hand.at = STARTS[3]! + 0.5;
+    hand.at = STOPS[3]!;
     player.dissolve();
     run(1.3);
     expect(seen.at(-1)!.now).toBe(ARRIVES[3]);
@@ -222,7 +239,7 @@ describe("the film under the hand", () => {
     expect(hand.at).toBeLessThanOrEqual(STOPS[6]!);
     expect(Math.max(...seen.map(({ veil }) => veil))).toBe(0);
     here = true;
-    hand.at = STARTS[6]! + 0.1;
+    hand.at = STOPS[6]!;
     run(2);
     expect(seen.at(-1)!.now).toBe(ARRIVES[6]);
   });

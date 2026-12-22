@@ -77,6 +77,11 @@
   min-height: 0;
 }
 
+/* Its words are there before the camera is, over the way there. */
+.journey[data-live="true"] .scene[data-scene="design"] {
+  background: none;
+}
+
 /* The desk's own top, going on under the picture of it: the camera looks down along it to the papers. */
 .below {
   position: absolute;
@@ -331,20 +336,10 @@
 }
 
 /* ---- words ---- */
-/* A headline's line: never broken (the lines are written as phrases), cut off only above and below as it rises. */
-.mask {
-  display: block;
-  overflow-x: visible;
-  overflow-y: clip;
-  /* Room for a stacked mark above (Ế, Ộ) and one below (ạ, ự): what is cut off is only a line on its way in. */
-  padding-block: 0.24em 0.3em;
-  margin-block: -0.24em -0.3em;
-}
-
-.mask > span {
+/* A headline's line: never broken (the lines are written as phrases). */
+.line {
   display: block;
   white-space: nowrap;
-  will-change: transform;
 }
 
 /* A stage's words are two blocks: what the stage is (its number and headline), and its figure with a sentence. */

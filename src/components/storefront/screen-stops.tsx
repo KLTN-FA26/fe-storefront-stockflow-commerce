@@ -4,7 +4,13 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { cn } from "@/lib/cn";
 
-import { createScrollStops, type ScrollStops, type Stop, stopsUpTo } from "./scroll-stops";
+import {
+  createScrollStops,
+  type Glide,
+  type ScrollStops,
+  type Stop,
+  stopsUpTo,
+} from "./scroll-stops";
 
 /** When the visitor last went back or forward: such a page opens where it was left. */
 let wentBack = -Infinity;
@@ -42,25 +48,31 @@ export function markedStops(): Stop[] {
   });
 }
 
-/** Where the page stands for `target` to be read: its whole screen, or in a longer part the target at the top. */
+/**
+ * Where the page stands for `target` to be read: its whole screen, or in a longer part the target at the top, even where
+ * that is the part's end and shows some of the next screen.
+ */
 function placeOf(target: Element, stops: readonly Stop[]): number {
   const under = placeUnderHeader(target);
   const stop = stops.findLast(({ from }) => from <= under + 1) ?? stops[0];
   // Its own margin includes the header.
   const air = Math.max(0, parseFloat(getComputedStyle(target).scrollMarginTop) - headerHeight());
   const at = under - (air || 0);
-  return stop ? Math.min(stop.to, Math.max(stop.from, at)) : at;
+  if (!stop) return at;
+  if (stop.to - stop.from <= 1) return stop.from;
+  return Math.min(stops.at(-1)!.to, Math.max(stop.from, at));
 }
 
 /**
- * Has the page it stands on scrolled one whole screen a gesture (scroll-stops.ts), with links to a section of the page,
+ * Has the page it stands on scrolled from one whole screen to the next (scroll-stops.ts), or glide, with links to a section of the page,
  * an address that names one and a footer that grows. A visitor who asked for less motion scrolls freely.
  */
 export function ScreenStops({
   screens = markedStops,
   begin,
   rested,
-  reach,
+  placed,
+  glide,
   dark,
 }: {
   /** The page's screens in order; its end is always added. All of these are the same functions as long as it stands. */
@@ -68,7 +80,9 @@ export function ScreenStops({
   /** Called with the stops once they run; what it returns is called when they end. */
   begin?: (stops: ScrollStops) => () => void;
   rested?: (y: number) => void;
-  reach?: (way: number) => number | null;
+  placed?: (y: number | null) => void;
+  /** The page has no stops: it follows the hand all the way. */
+  glide?: Glide;
   /** The colour of the dark a far jump goes through. */
   dark?: string;
 }) {
@@ -90,7 +104,8 @@ export function ScreenStops({
       return some.length > 0 ? stopsUpTo(end, some) : [];
     };
     const named = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
-    if (isOpened() && named) window.scrollTo({ top: placeOf(named, all()), behavior: "instant" });
+    const isNamed = isOpened() && named !== null;
+    if (isNamed) window.scrollTo({ top: placeOf(named, all()), behavior: "instant" });
     const stops = createScrollStops({
       stops: all,
       focused: () => {
@@ -103,8 +118,10 @@ export function ScreenStops({
         if (cover.current) cover.current.style.opacity = String(amount);
       },
       rested,
-      reach,
+      placed,
+      glide,
     });
+    if (isNamed) stops.still();
     const after = begin?.(stops);
     const follow = (event: MouseEvent) => {
       const link = (event.target as Element).closest<HTMLAnchorElement>("a[href*='#']");
@@ -135,7 +152,7 @@ export function ScreenStops({
     };
     end.current = finish;
     return finish;
-  }, [screens, begin, rested, reach]);
+  }, [screens, begin, rested, placed, glide]);
   return (
     <div
       ref={cover}

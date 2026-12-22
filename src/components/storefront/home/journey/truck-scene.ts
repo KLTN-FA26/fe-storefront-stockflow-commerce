@@ -91,15 +91,11 @@ const pause = () => new Promise<void>((resolve) => window.setTimeout(resolve, 16
 /** Mounts the scene in `slot`; rejects when WebGL or the model is not to be had, and then leaves the slot empty. */
 export async function mountTruckScene(options: TruckSceneOptions): Promise<TruckScene> {
   const { slot } = options;
-  // The truck is put together between moves. The waiting is shared out over all its steps, so a visitor who never
-  // stops still finds it at the dock.
-  let patience = 240;
+  // The truck is put together between moves, never in one, however long that takes: its picture stands at the dock for
+  // a visitor who gets there sooner.
   const breathe = async () => {
-    await pause();
-    while (patience > 0 && !options.still()) {
-      patience -= 1;
-      await pause();
-    }
+    do await pause();
+    while (!options.still());
   };
   const canvas = document.createElement("canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -820,6 +816,9 @@ void main(){
     const draw = () => {
       frame = 0;
       if (disposed || !built) return;
+      // Gone, it leaves an empty sheet. Hidden instead, it would take its lamps out of the scene, and every material
+      // would be built anew for the lights that are left.
+      if (state.away >= 1) return renderer.clear();
       aim(state.eye);
       // The wet floor's shine is read off the dock's own photograph: it is only there from where that was taken.
       const wetness = Math.max(0, 1 - Math.abs(state.eye.y - EYE) / 1.6);
@@ -832,7 +831,6 @@ void main(){
         .copy(HOME)
         .multiplyScalar(state.back)
         .addScaledVector(forward, 22 * state.away * state.away);
-      truckRoot.visible = state.away < 1;
       mirrorWrap.position.copy(truckRoot.position);
       yard.position.copy(HOME).multiplyScalar(state.back - LIT_AT);
       wetFloor.visible = wetness > 0;

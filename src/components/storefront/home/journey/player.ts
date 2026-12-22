@@ -1,16 +1,17 @@
 import { ENDS, filmAt, JOURNEY_SPAN, leanAt, PLACES, placeFor, STARTS, STOPS } from "./reel";
 
 /**
- * Shows the moment of the film that belongs to the scroll. The film has no clock of its own: it follows the hand, a
- * trifle late, so a wheel's notch is no jerk, and forwards as backwards. Where a name on the rail was picked the picture
+ * Shows the moment of the film that belongs to the scroll. The film has no clock of its own: it follows the page,
+ * forwards as backwards, at once where that glides after a hand on the wheel (scroll-stops.ts), which is smooth already, and a
+ * trifle late where the scrollbar or a finger moves it by jerks. Where a name on the rail was picked the picture
  * goes down into the dark and comes up at the other place rather than racing through everything between.
  */
 
-/** How late the film follows, in seconds: after this long it has made good two thirds of the way. */
+/** How late the film follows a page moved by jerks, in seconds: after this long it has made good two thirds of the way. */
 const LATE = 0.09;
 /** Seconds into the dark and out of it, and the frames it is held for the new place to be painted. */
-const DOWN = 0.4;
-const UP = 0.7;
+const DOWN = 0.22;
+const UP = 0.4;
 /** Notches the page can only have been set to, not moved. */
 const FAR = 9;
 const HELD = 3;
@@ -30,12 +31,15 @@ export interface Moment {
 
 export function createPlayer({
   scrolled,
+  led = () => false,
   seen,
   loaded,
   show,
 }: {
   /** The scroll through the journey, in notches. */
   scrolled: () => number;
+  /** The page is moved smoothly: there is nothing left to smooth. */
+  led?: () => boolean;
   /** Whether any of the journey is in the window. */
   seen: () => boolean;
   /** Whether a place and the way into it can be shown; the camera waits where it stands until they can. */
@@ -50,6 +54,8 @@ export function createPlayer({
   let held = 0;
   let calmFor = 0;
   let first = true;
+  /** Where the film was to be a frame ago. */
+  let due = 0;
 
   /** How far towards `goal` the film can go with the pictures that are here. */
   const within = (goal: number) => {
@@ -68,7 +74,7 @@ export function createPlayer({
   return {
     /** How far the film can go that way with the pictures that are here, in notches. */
     reach: (way: number) => within(way > 0 ? JOURNEY_SPAN : 0),
-    /** Nothing moves and nothing is about to. */
+    /** Nothing moves and nothing is about to, below the film neither. */
     calm: () => calmFor > 0.25,
     /** The point of the scroll the page has just been set to is dissolved to, however near it is. */
     dissolve() {
@@ -87,7 +93,7 @@ export function createPlayer({
         const waits = first && place === 1 && !loaded(place);
         cut = first || at !== goal;
         first = false;
-        at = waits ? 0 : goal;
+        due = at = waits ? 0 : goal;
         dissolving = false;
         // Opened, or come back to, at a place whose picture is not here yet: dark until it is, then it comes up.
         hiding = place > 0 && !waits && !loaded(place);
@@ -97,7 +103,10 @@ export function createPlayer({
         dissolving = false;
         if (!hiding) {
           const free = within(goal);
-          at += (free - at) * (1 - Math.exp(-dt / LATE));
+          // Led, it only makes good what it was behind before.
+          const from = led() ? due : free;
+          at = free + (at - from) * Math.exp(-dt / LATE);
+          due = free;
           if (Math.abs(free - at) < 0.004) at = free;
           if (free === goal) {
             // The page never leaves the last place before the film has reached it: the nearer that is, the less the film
@@ -116,14 +125,15 @@ export function createPlayer({
         const place = placeFor(goal);
         if (veil === 1 && (place === 0 || loaded(place))) {
           cut = true;
-          at = goal;
+          due = at = goal;
           hiding = false;
           held = HELD;
         }
       } else if (held > 0) held -= 1;
       else if (veil > 0) veil = Math.max(0, veil - dt / UP);
       // Waiting for a picture is calm too: they are sent up when nothing moves.
-      calmFor = at === before && (veil === 0 || (hiding && veil === 1)) ? calmFor + dt : 0;
+      calmFor =
+        at === before && !led() && (veil === 0 || (hiding && veil === 1)) ? calmFor + dt : 0;
       const last = now;
       now = filmAt(at);
       show({

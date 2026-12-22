@@ -3,7 +3,7 @@ import { cupWrapArea, loadPrintFacts } from "@/components/storefront/home/data/p
 import { FooterSign } from "@/components/storefront/home/footer-sign";
 import { ImageJourney } from "@/components/storefront/home/journey/image-journey";
 import { OpeningScript } from "@/components/storefront/home/journey/opening-script";
-import { LandingStops } from "@/components/storefront/home/landing-stops";
+import { LandingGlide } from "@/components/storefront/home/landing-glide";
 import { MethodTable } from "@/components/storefront/home/method-table";
 import { PriceReference } from "@/components/storefront/home/price-reference";
 import { ProductShowcase } from "@/components/storefront/home/product-showcase";
@@ -38,7 +38,7 @@ export default async function HomePage() {
       <QuickFaq />
       <Closing />
       <FooterSign />
-      <LandingStops />
+      <LandingGlide />
     </ShopNameProvider>
   );
 }

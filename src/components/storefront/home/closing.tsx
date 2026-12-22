@@ -44,7 +44,7 @@ export function Closing() {
   const content = closingFor(useSignedIn());
   const { printedName } = useShopName();
   return (
-    <section data-stop aria-labelledby="closing-title" className={css.story}>
+    <section aria-labelledby="closing-title" className={css.story}>
       <div className="relative mx-auto min-h-[inherit] w-full max-w-[var(--page-w)]">
         <div className={css.cup}>
           <NamedCup width={1200} />
