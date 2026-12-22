@@ -265,6 +265,7 @@ export function startScrollStops(root: HTMLElement): () => void {
       if (back !== null) setOut(back);
       return;
     }
+    if (fresh) measure();
     const y = scrollY;
     const rested = now - since;
     const asked = spent ? fresh || (pushing && rested >= DWELL) : fresh || pushing;
@@ -345,7 +346,11 @@ export function startScrollStops(root: HTMLElement): () => void {
     measure();
     const stop = stops[index];
     if (!stop || held) return;
-    if (travel) return setOut(nearest(stops, travel.goal));
+    if (travel) {
+      const goal = nearest(stops, travel.goal);
+      if (Math.abs(goal - travel.goal) > EXACT) setOut(goal);
+      return;
+    }
     go(Math.min(stop.to, stop.from + into));
   };
 
@@ -365,6 +370,8 @@ export function startScrollStops(root: HTMLElement): () => void {
     if (Math.abs(scrollY - set) <= EXACT) onSize();
   });
   size.observe(root);
+  // The footer is outside the page's own part and grows when the company's details arrive: the last screen moves with it.
+  size.observe(document.body);
   const quiet = { passive: true } as const;
   const ears: readonly (readonly [string, (event: never) => void, AddEventListenerOptions])[] = [
     ["wheel", onWheel, { passive: false }],

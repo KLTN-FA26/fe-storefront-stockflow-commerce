@@ -373,7 +373,7 @@
 
 /* The last links of such a page: with the footer under them they fill the window once more. */
 @utility page-closing {
-  min-height: max(9rem, calc(100dvh - var(--header-h) - var(--footer-h)));
+  min-height: max(7rem, calc(100dvh - var(--header-h) - var(--footer-h)));
 }
 
 @layer base {

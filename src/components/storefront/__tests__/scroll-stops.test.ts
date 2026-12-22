@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ease, Hand, onward, restFor, stopsOf } from "@/components/storefront/scroll-stops";
+import {
+  ease,
+  Hand,
+  onward,
+  restFor,
+  startScrollStops,
+  stopsOf,
+} from "@/components/storefront/scroll-stops";
 
 const ROOM = 600;
 const screen = (top: number, height = ROOM) => ({ top, height });
@@ -104,5 +111,40 @@ describe("ease", () => {
     expect(way[3]).toBeLessThan(0.01);
     expect(way.at(-1)).toBe(1);
     way.slice(1).forEach((place, index) => expect(place).toBeGreaterThanOrEqual(way[index]!));
+  });
+});
+
+describe("startScrollStops", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.body.innerHTML = "";
+  });
+
+  it("goes all the way to the foot of a page whose footer grew after it was opened", () => {
+    vi.useFakeTimers();
+    let y = 0;
+    let footer = 426;
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("innerHeight", ROOM);
+    vi.stubGlobal("scrollTo", ({ top }: { top: number }) => (y = top));
+    vi.spyOn(window, "scrollY", "get").mockImplementation(() => y);
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockImplementation(
+      () => ROOM + 174 + footer,
+    );
+    document.body.innerHTML =
+      "<main><section data-stop></section><section data-stop></section></main>";
+    document.querySelectorAll("section").forEach((section, index) => {
+      section.getBoundingClientRect = () =>
+        ({ top: index * ROOM - y, height: index ? 174 : ROOM }) as DOMRect;
+    });
+    const end = startScrollStops(document.querySelector("main")!);
+    footer = 446;
+    const notch = new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true });
+    document.querySelector("section")!.dispatchEvent(notch);
+    vi.advanceTimersByTime(2000);
+    expect(y).toBe(20 + ROOM);
+    end();
   });
 });
