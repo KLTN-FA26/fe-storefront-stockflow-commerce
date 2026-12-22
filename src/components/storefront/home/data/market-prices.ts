@@ -1,3 +1,5 @@
+import type { ProductCode } from "@/content/pages/products";
+
 /**
  * Market reference prices: what OTHER printers publish on their own sites for printed cups and bags, per piece, in
  * dong. Not this company's prices - an order's price is quoted by Sales from the design and the quantity. Copied
@@ -37,6 +39,9 @@ export interface MarketRange {
 
 export interface MarketPriceRow {
   product: string;
+  /** Which of the pictured products it is, and in which size. */
+  code: ProductCode;
+  size: string;
   ranges: Record<MarketQuantity, MarketRange | null>;
 }
 
@@ -49,6 +54,8 @@ const range = (low: number, high: number, ...sources: string[]): MarketRange => 
 export const MARKET_PRICES: readonly MarketPriceRow[] = [
   {
     product: "Ly giấy 12oz",
+    code: "CUP_PAPER_WHITE",
+    size: "12oz",
     ranges: {
       1000: range(
         730,
@@ -66,6 +73,8 @@ export const MARKET_PRICES: readonly MarketPriceRow[] = [
   },
   {
     product: "Ly giấy 16oz",
+    code: "CUP_PAPER_WHITE",
+    size: "16oz",
     ranges: {
       1000: range(760, 1530, SOURCES.S1, SOURCES.S2, SOURCES.S4, SOURCES.S8, SOURCES.S15),
       5000: range(900, 1360, SOURCES.S1, SOURCES.S2, SOURCES.S8, SOURCES.S15),
@@ -74,6 +83,8 @@ export const MARKET_PRICES: readonly MarketPriceRow[] = [
   },
   {
     product: "Ly nhựa PET 360 ml",
+    code: "CUP_PET",
+    size: "360 ml",
     ranges: {
       1000: range(700, 1200, SOURCES.S4, SOURCES.S12, SOURCES.S14),
       5000: range(670, 1200, SOURCES.S12, SOURCES.S14),
@@ -82,6 +93,8 @@ export const MARKET_PRICES: readonly MarketPriceRow[] = [
   },
   {
     product: "Ly nhựa PET 500 ml",
+    code: "CUP_PET",
+    size: "500 ml",
     ranges: {
       1000: range(780, 1350, SOURCES.S4, SOURCES.S12, SOURCES.S14),
       5000: range(750, 1350, SOURCES.S12, SOURCES.S14),
@@ -90,6 +103,8 @@ export const MARKET_PRICES: readonly MarketPriceRow[] = [
   },
   {
     product: "Ly nhựa PP 360 ml",
+    code: "CUP_PP",
+    size: "360 ml",
     ranges: {
       1000: range(550, 1200, SOURCES.S4, SOURCES.S11, SOURCES.S12, SOURCES.S14),
       5000: range(510, 1200, SOURCES.S11, SOURCES.S12, SOURCES.S14),
@@ -98,6 +113,8 @@ export const MARKET_PRICES: readonly MarketPriceRow[] = [
   },
   {
     product: "Ly nhựa PP 500 ml",
+    code: "CUP_PP",
+    size: "500 ml",
     ranges: {
       1000: range(560, 1350, SOURCES.S4, SOURCES.S11, SOURCES.S12, SOURCES.S14),
       5000: range(530, 1350, SOURCES.S11, SOURCES.S12, SOURCES.S14),
@@ -106,6 +123,8 @@ export const MARKET_PRICES: readonly MarketPriceRow[] = [
   },
   {
     product: "Túi kraft nâu 20 × 30 × 10 cm",
+    code: "BAG_KRAFT_BROWN",
+    size: "20 × 30 × 10 cm",
     ranges: {
       1000: range(3900, 5500, SOURCES.S18, SOURCES.S19),
       5000: null,
@@ -136,6 +155,20 @@ export function marketSources(rows: readonly MarketPriceRow[] = MARKET_PRICES): 
     }
   }
   return [...seen];
+}
+
+/** Where a price scale ends, and how far apart its marks are: the dearest range of these rows, rounded up. */
+export function scaleOf(rows: readonly MarketPriceRow[]): { end: number; marks: number[] } {
+  const highest = Math.max(
+    0,
+    ...rows.flatMap((row) => MARKET_QUANTITIES.map((each) => shownRange(row, each)?.high ?? 0)),
+  );
+  const end = Math.ceil(highest / 100) * 100;
+  const step = end > 2000 ? 2000 : 500;
+  return {
+    end,
+    marks: Array.from({ length: Math.floor(end / step) + 1 }, (_, index) => index * step),
+  };
 }
 
 const dong = new Intl.NumberFormat("vi-VN");

@@ -46,7 +46,10 @@ export const LANDING_FACTS = {
   firstReplyMinutes: 15,
 } as const;
 
-/** The contract's figures no stage of the journey tells (stages.ts), in the order a deal meets them. */
+/**
+ * The contract's figures no stage of the journey tells (stages.ts), by what they weigh for a buyer: the first leads the
+ * section, the next two stand under it, the last two are the smallest.
+ */
 export const TERMS_LEDGER: readonly {
   figure: string;
   /** What it counts; empty where the figure carries its own sign. */
@@ -56,13 +59,6 @@ export const TERMS_LEDGER: readonly {
   linkLabel: string;
 }[] = [
   {
-    figure: `±${LANDING_FACTS.quantityTolerancePercent}%`,
-    unit: "",
-    text: "Số lượng giao được lệch tối đa so với hợp đồng.",
-    href: LANDING_LINKS.terms,
-    linkLabel: "Điều khoản",
-  },
-  {
     figure: `${LANDING_FACTS.printWarrantyMonths}`,
     unit: "tháng",
     text: "Bảo hành bản in sau khi giao.",
@@ -70,11 +66,11 @@ export const TERMS_LEDGER: readonly {
     linkLabel: "Điều khoản",
   },
   {
-    figure: "3",
-    unit: "mốc",
-    text: "Tiền trả khi ký, trước giao, sau giao. Đợt sau giao cần hạn mức công nợ được duyệt.",
-    href: LANDING_LINKS.payment,
-    linkLabel: "Thanh toán",
+    figure: "0",
+    unit: "đồng",
+    text: "Phí huỷ đơn trước khi in hàng loạt. Tiền đã trả được hoàn đủ.",
+    href: LANDING_LINKS.cancellation,
+    linkLabel: "Huỷ đơn",
   },
   {
     figure: `${LANDING_FACTS.defectReportDays}`,
@@ -84,10 +80,17 @@ export const TERMS_LEDGER: readonly {
     linkLabel: "Đổi trả",
   },
   {
-    figure: "0",
-    unit: "đồng",
-    text: "Phí huỷ đơn trước khi in hàng loạt. Tiền đã trả được hoàn đủ.",
-    href: LANDING_LINKS.cancellation,
-    linkLabel: "Huỷ đơn",
+    figure: "3",
+    unit: "mốc",
+    text: "Tiền trả khi ký, trước giao, sau giao. Đợt sau giao cần hạn mức công nợ được duyệt.",
+    href: LANDING_LINKS.payment,
+    linkLabel: "Thanh toán",
+  },
+  {
+    figure: `±${LANDING_FACTS.quantityTolerancePercent}%`,
+    unit: "",
+    text: "Số lượng giao được lệch tối đa so với hợp đồng.",
+    href: LANDING_LINKS.terms,
+    linkLabel: "Điều khoản",
   },
 ];

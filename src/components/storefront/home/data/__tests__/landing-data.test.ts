@@ -7,6 +7,7 @@ import {
   MARKET_PRICES,
   MARKET_QUANTITIES,
   marketSources,
+  scaleOf,
   shownMarketRows,
   shownRange,
 } from "../market-prices";
@@ -211,15 +212,30 @@ describe("market reference prices", () => {
   it("drops a cell with one source and a row with no cell left", () => {
     const lonely = {
       product: "Thử",
+      code: "CUP_PET",
+      size: "360 ml",
       ranges: {
         1000: { low: 1, high: 2, sources: ["https://a.example/"] },
         5000: null,
         10000: null,
       },
-    };
+    } as const;
     expect(shownRange(lonely, 1000)).toBeNull();
     expect(shownMarketRows([lonely])).toEqual([]);
     expect(marketSources([lonely])).toEqual([]);
+  });
+
+  it("measures from zero to just past the highest price, in round steps", () => {
+    const cups = shownMarketRows().filter((row) => row.code.startsWith("CUP"));
+    const scale = scaleOf(cups);
+    const highest = Math.max(
+      ...cups.flatMap((row) => MARKET_QUANTITIES.map((each) => shownRange(row, each)?.high ?? 0)),
+    );
+    expect(scale.end).toBeGreaterThanOrEqual(highest);
+    expect(scale.end - highest).toBeLessThan(100);
+    expect(scale.marks.slice(0, 2)).toEqual([0, 500]);
+    expect(scale.marks.at(-1)).toBeLessThanOrEqual(scale.end);
+    expect(scaleOf([])).toEqual({ end: 0, marks: [0] });
   });
 
   it("lists each source page once and formats a range the Vietnamese way", () => {
