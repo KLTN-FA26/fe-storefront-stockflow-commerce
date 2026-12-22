@@ -27,6 +27,11 @@ const NEAR = {
   cup: 330,
 } as const;
 /** Cups come out from under the machine here and stand this far apart. */
+/**
+ * The window is wider than the photograph, which gives up height: it keeps its upper part, so the belt runs out of
+ * the bottom of the frame and its end roller, where a cup would have nowhere to go, is never in view.
+ */
+const KEEP = "50% 30%";
 const FAR = 6.2;
 const SPACING = 0.64;
 /** Distances a second on the belt's gentle run; scrolling pushes it along a little. */
@@ -135,7 +140,7 @@ export function Conveyor({ alt }: { alt: string }) {
         if (z < 0.86) continue;
         const a = at(NEAR.left, z);
         const b = at(NEAR.right, z);
-        ctx.strokeStyle = `rgba(255,255,255,${0.05 * Math.min(1, (FAR - z) / 2)})`;
+        ctx.strokeStyle = `rgba(255,255,255,${0.085 * Math.min(1, (FAR - z) / 2)})`;
         ctx.lineWidth = 5 / z;
         ctx.beginPath();
         ctx.moveTo(a.x + (b.x - a.x) * 0.04, a.y + (b.y - a.y) * 0.04);
@@ -209,6 +214,7 @@ export function Conveyor({ alt }: { alt: string }) {
             height={belt.height}
             sizes="100vw"
             className="h-full w-full object-cover"
+            style={{ objectPosition: KEEP }}
             onLoad={() => setBeltReady(true)}
           />
           <canvas
@@ -216,6 +222,7 @@ export function Conveyor({ alt }: { alt: string }) {
             width={WIDTH}
             height={HEIGHT}
             className="absolute inset-0 h-full w-full object-cover"
+            style={{ objectPosition: KEEP }}
           />
         </div>
       ) : null}

@@ -261,6 +261,21 @@ export function drawFlat(
   ctx.clearRect(0, 0, FLAT_WIDTH, FLAT_HEIGHT);
   const blend = look.surface === "paper" ? "multiply" : "source-over";
   const art = document.createElement("canvas");
+  // A clear sheet has no colour of its own: on the dark panel it is read by the light it catches, a sheen across
+  // it and a bright cut edge. Without them it is a grey slab.
+  const clear = look.flat.startsWith("rgba");
+  const sheen = () => {
+    if (!clear) return;
+    const light = ctx.createLinearGradient(0, 0, FLAT_WIDTH, FLAT_HEIGHT * 0.9);
+    light.addColorStop(0, "rgba(255,255,255,0.2)");
+    light.addColorStop(0.3, "rgba(255,255,255,0.03)");
+    light.addColorStop(0.46, "rgba(255,255,255,0.2)");
+    light.addColorStop(0.56, "rgba(255,255,255,0.02)");
+    light.addColorStop(1, "rgba(255,255,255,0.12)");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, FLAT_WIDTH, FLAT_HEIGHT);
+  };
+  const edge = clear ? "rgba(255,255,255,0.82)" : "rgba(255,255,255,0.5)";
 
   if (look.shape === "CUP") {
     drawBand(art, layout, ink, name);
@@ -280,6 +295,7 @@ export function drawFlat(
     ctx.fill();
     ctx.save();
     ctx.clip();
+    sheen();
     ctx.globalCompositeOperation = blend;
     const step = (half * 2) / STRIPS;
     // The band lies between the rim's and the foot's margins, as on the cup.
@@ -303,7 +319,7 @@ export function drawFlat(
       ctx.restore();
     }
     ctx.restore();
-    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.strokeStyle = edge;
     ctx.lineWidth = 1.5;
     ring(inner, outer, half);
     ctx.stroke();
@@ -326,11 +342,17 @@ export function drawFlat(
     const wide = aspect * tall;
     ctx.fillStyle = look.flat;
     ctx.fillRect(x, y, wide, tall);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, wide, tall);
+    ctx.clip();
+    sheen();
+    ctx.restore();
     drawFace(art, layout, ink, name, aspect, !(faces === 4 && index % 2 === 1));
     ctx.globalCompositeOperation = blend;
     ctx.drawImage(art, x, y, wide, tall);
     ctx.globalCompositeOperation = "source-over";
-    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.strokeStyle = edge;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x, y, wide, tall);
     x += wide + gap;

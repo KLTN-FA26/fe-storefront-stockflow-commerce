@@ -33,7 +33,7 @@ export function ParallaxFrame({
               trigger: frame.current,
               start: "top bottom",
               end: "bottom top",
-              scrub: true,
+              scrub: 0.6,
             },
           },
         );

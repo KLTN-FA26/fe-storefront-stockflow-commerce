@@ -33,8 +33,8 @@ export function closingFor(signedIn: boolean | undefined) {
 }
 
 /**
- * Section 10 closes the loop on the dark stage: the cup again, with the name the visitor typed - the picture the
- * journey composed, on the counter it opened with - and the one action.
+ * Section 10 closes the loop with the opening shot: the counter the page began on, as wide as the screen, and the
+ * cup where it stood, with the name the visitor typed - the picture the journey composed - and the one action.
  */
 export function Closing() {
   const signedIn = useSignedIn();
@@ -43,8 +43,30 @@ export function Closing() {
   const plate = LANDING_ASSETS.P0;
   const cup = LANDING_ASSETS.C1;
   return (
-    <section aria-labelledby="closing-title" data-landing className={css.story}>
-      <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 items-center gap-x-6 px-10 py-24">
+    <section aria-labelledby="closing-title" data-landing className={cn(css.story, css.bookend)}>
+      {/* The opening shot again: the same counter, the cup where it stood, now carrying the visitor's name. */}
+      <div data-enter="window" aria-hidden={!(cupShot || cup.ready)} className={css.bookendPicture}>
+        <div data-camera>
+          {plate.ready ? (
+            <Image src={plate.src} alt="" width={plate.width} height={plate.height} sizes="100vw" />
+          ) : null}
+        </div>
+        <span className={css.bookendShadow} />
+        {cupShot || cup.ready ? (
+          <Image
+            data-subject
+            src={cupShot ?? cup.src}
+            alt="Chiếc ly mang tên quán bạn đã gõ"
+            width={cup.width}
+            height={cup.height}
+            sizes="30vw"
+            unoptimized={cupShot !== null}
+            className={css.bookendCup}
+          />
+        ) : null}
+      </div>
+      <div className={css.bookendShade} />
+      <div className="relative mx-auto grid w-full max-w-[85rem] grid-cols-12 items-center gap-x-6 px-10 py-24">
         <div className="col-span-6">
           <h2
             id="closing-title"
@@ -74,21 +96,6 @@ export function Closing() {
           <p className={cn(css.soft, "mt-6 text-sm leading-[1.375rem]")}>
             Chat với nhân viên Sale từ {LANDING_FACTS.chatHours}.
           </p>
-        </div>
-        <div data-enter="window" className={cn(css.finale, "col-span-6")}>
-          {plate.ready ? (
-            <Image src={plate.src} alt="" width={plate.width} height={plate.height} sizes="50vw" />
-          ) : null}
-          {cupShot || cup.ready ? (
-            <Image
-              src={cupShot ?? cup.src}
-              alt="Chiếc ly mang tên quán bạn đã gõ"
-              width={cup.width}
-              height={cup.height}
-              sizes="30vw"
-              unoptimized={cupShot !== null}
-            />
-          ) : null}
         </div>
       </div>
     </section>

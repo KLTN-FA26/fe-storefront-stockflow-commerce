@@ -74,28 +74,61 @@
   }
 }
 
-/* The closing picture: the cup the visitor made, standing on the counter of the opening screen. */
-.finale {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 16 / 10;
-  border-radius: var(--r-md, 0.5rem);
+/*
+ * The closing screen is the opening shot again: the counter across the whole screen, the cup standing where it stood
+ * (73% across, on the counter's edge), the words on the dark side.
+ */
+.bookend {
+  display: grid;
+  align-items: center;
+  min-height: clamp(34rem, calc(100svh - var(--header-h, 0px)), 60rem);
+  overflow: clip;
+  isolation: isolate;
 }
 
-.finale > img:first-child {
+.bookendPicture {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+}
+
+.bookendPicture > div,
+.bookendPicture > div > img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 30% 60%;
 }
 
-.finale > img:last-child {
+.bookendCup {
   position: absolute;
-  left: 50%;
-  bottom: 7%;
-  height: 88%;
+  left: 73%;
+  bottom: 18%;
   width: auto;
+  height: 50%;
   translate: -50% 0;
+}
+
+/* Where the cup meets the counter. */
+.bookendShadow {
+  position: absolute;
+  left: 73%;
+  bottom: 16.4%;
+  width: 21vh;
+  height: 2.8vh;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 62%), transparent);
+  filter: blur(5px);
+}
+
+.bookendShade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgb(12 12 11 / 90%) 0, rgb(12 12 11 / 66%) 36%, transparent 60%),
+    radial-gradient(ellipse 80% 86% at 50% 46%, transparent 56%, rgb(6 6 5 / 50%) 100%);
 }
