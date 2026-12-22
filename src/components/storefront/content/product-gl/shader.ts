@@ -81,7 +81,8 @@ vec4 product(vec2 p) {
     p = vec2(p.x + push, p.y - rim);
   }
   if (p.y < 0.0 || p.y > 1.0) return vec4(0.0);
-  vec4 bare = texture(photo, p);
+  // A little sharper than the size asks for, as the browser itself shrinks a picture.
+  vec4 bare = texture(photo, p, -0.7);
   vec4 ink = inkAt(p);
   vec4 made;
   if (wallTop.w > 0.5) {

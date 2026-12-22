@@ -18,7 +18,7 @@ export function ContentTable({
   rows: readonly (readonly ReactNode[])[];
 }) {
   return (
-    <div className="m-rows">
+    <div>
       <table className="w-full border-collapse text-left text-base leading-7">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -38,7 +38,7 @@ export function ContentTable({
           {rows.map((row, rowIndex) => (
             // Rows are static content in a fixed order.
 
-            <tr key={rowIndex} className="m-row border-border-default border-b last:border-b-0">
+            <tr key={rowIndex} className="border-border-default border-b last:border-b-0">
               {row.map((cell, cellIndex) => {
                 const Cell = cellIndex === 0 ? "th" : "td";
                 return (

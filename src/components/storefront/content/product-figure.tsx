@@ -61,11 +61,12 @@ export function ProductFigure({
   const height = foot - top;
   return (
     <span
+      data-product=""
       className={cn("relative block", className)}
       style={{ aspectRatio: `${(width * 4).toFixed(3)} / ${(height * 5).toFixed(3)}` }}
     >
       <span
-        className="absolute block"
+        className="pointer-events-none absolute block"
         style={{
           width: percent(1 / width),
           height: percent(1 / height),

@@ -1,3 +1,6 @@
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
+
 import { cn } from "@/lib/cn";
 
 import { ContentLink } from "./rich-text";
@@ -38,6 +41,31 @@ export function RelatedLinks({ links }: { links: readonly PageLink[] }) {
           ))}
         </ul>
       </div>
+    </nav>
+  );
+}
+
+/** The end of a page scrolled by screens: where to go next, and with the footer under it exactly one more screen. */
+export function ClosingLinks({ links }: { links: readonly PageLink[] }) {
+  return (
+    <nav
+      data-stop=""
+      aria-label="Trang liên quan"
+      className="page-closing bg-bg-subtle flex flex-col justify-center"
+    >
+      <ul className={cn(contentContainer, "flex flex-wrap gap-x-14 gap-y-3")}>
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              className="heading-serif text-ink-primary focus-visible:ring-ring inline-flex items-baseline gap-3 rounded-[var(--r-xs)] text-[clamp(1.75rem,4svh,2.5rem)] leading-tight focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <span className="m-underline">{link.label}</span>
+              <ArrowRight aria-hidden="true" className="size-5 self-center" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

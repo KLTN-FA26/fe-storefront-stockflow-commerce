@@ -56,6 +56,8 @@
   --account-page-padding: 2.5rem;
   --header-h: 116px;
   --sticky-top: calc(var(--header-h) + 16px);
+  /* The footer from 1280px up, where its columns stand side by side. */
+  --footer-h: 446px;
   /*
    * The inks and stocks the public pages show. Printed matter does not change with the page's theme, so neither do
    * these: four inks that print well solid on paper and kraft, and the grounds they are printed on.
@@ -67,6 +69,8 @@
   /* Moss as a wall behind products, and the shelf before it. */
   --ground-moss: #274034;
   --ground-moss-low: #1d3127;
+  /* The set of the products page with the lamp off; the colour of `public/print/lamp-edge.webp`. */
+  --lamp-off: #07100c;
   /* The deep red of the sample print, and the ochre of a sunlit road. */
   --ground-wine: #5c1424;
   --ground-ochre: #dca545;
@@ -360,6 +364,16 @@
   font-stretch: 87.5%;
   font-weight: 650;
   text-wrap: balance;
+}
+
+/* A section that fills the window under the sticky header, to scroll by one at a time. */
+@utility page-screen {
+  min-height: max(30rem, calc(100dvh - var(--header-h)));
+}
+
+/* The last links of such a page: with the footer under them they fill the window once more. */
+@utility page-closing {
+  min-height: max(7rem, calc(100dvh - var(--header-h) - var(--footer-h)));
 }
 
 @layer base {
