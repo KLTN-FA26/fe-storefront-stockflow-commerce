@@ -37,7 +37,7 @@ export function DeliveryPage() {
     <div data-tone="ochre" className="bg-bg-surface text-ink-primary">
       <Opening ground="bg-ground-ochre text-stock-ink [--accent:var(--stock-ink)]">
         <div className="relative z-10 w-[19rem] pt-12">
-          <h1 className={openingTitle}>{title}</h1>
+          <h1 className={cn(openingTitle, "whitespace-nowrap")}>{title}</h1>
           <p className="text-lead mt-4 text-pretty">
             <Unbroken text={summary[0] ?? ""} />
           </p>
