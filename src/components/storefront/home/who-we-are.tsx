@@ -23,29 +23,40 @@ export function sellerSentence(seller: SellerProfile | null | undefined): string
  */
 export function WhoWeAre({ seller }: { seller?: SellerProfile | null }) {
   return (
-    <section aria-labelledby="who-title" className="bg-bg-surface text-ink-primary">
-      <figure>
+    <section aria-labelledby="who-title" data-landing className="bg-bg-surface text-ink-primary">
+      <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 items-end gap-x-6 px-10 pt-24 pb-14">
+        <div className="col-span-7">
+          <p
+            data-enter="rise"
+            className="text-ink-tertiary mb-4 text-sm tracking-[0.08em] uppercase"
+          >
+            Ai làm năm bước ấy
+          </p>
+          <SectionTitle id="who-title">Xưởng in, kho và xe đều do chúng tôi điều phối</SectionTitle>
+        </div>
+        <SectionLead className="col-span-4 col-start-9">
+          {sellerSentence(seller)} Ly và túi in tại xưởng của công ty, về kho trong thùng đã dán mã,
+          rồi đi xe nguyên chuyến đến địa chỉ của bạn.
+        </SectionLead>
+      </div>
+      {/* The plant's cup line opens from a framed window to the full width as it is scrolled to. */}
+      <div data-enter="window">
         <ParallaxFrame className="relative h-[32.5rem] overflow-hidden">
           <Conveyor alt="Ly giấy ra khỏi máy trên băng chuyền của xưởng" />
         </ParallaxFrame>
-      </figure>
+      </div>
       <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 gap-x-6 px-10 pt-16 pb-20">
         <div className="col-span-5">
-          <SectionTitle id="who-title">Xưởng in, kho và xe đều do chúng tôi điều phối</SectionTitle>
-          <SectionLead className="mt-6">
-            {sellerSentence(seller)} Ly và túi in tại xưởng của công ty, về kho trong thùng đã dán
-            mã, rồi đi xe nguyên chuyến đến địa chỉ của bạn. Bạn làm việc trong một tài khoản, với
-            một nhân viên Sale phụ trách.
-          </SectionLead>
-          <SectionLead className="mt-4">
-            Chat với nhân viên Sale từ {LANDING_FACTS.chatHours}. Mục tiêu của chúng tôi: trả lời
-            tin đầu tiên trong {LANDING_FACTS.firstReplyMinutes} phút của giờ làm việc.
+          <SectionLead>
+            Bạn làm việc trong một tài khoản, với một nhân viên Sale phụ trách. Chat với nhân viên
+            Sale từ {LANDING_FACTS.chatHours}. Mục tiêu của chúng tôi: trả lời tin đầu tiên trong{" "}
+            {LANDING_FACTS.firstReplyMinutes} phút của giờ làm việc.
           </SectionLead>
           <SectionLink href={LANDING_LINKS.about} className="mt-8">
             Về chúng tôi
           </SectionLink>
         </div>
-        <figure className="col-span-3 col-start-7 mt-24">
+        <figure className="col-span-3 col-start-7 mt-12">
           <div className="aspect-[3/2] overflow-hidden rounded-[var(--r-md)]">
             <AssetSlot id="P4" alt="Kệ kho với các pallet thùng carton" />
           </div>

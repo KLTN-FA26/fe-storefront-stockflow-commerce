@@ -27,12 +27,12 @@ const unique = <T,>(values: readonly T[]) => Array.from(new Set(values));
 
 /** Where a product stands in the line-up, by how many places it is from the chosen one (which stands in front). */
 const PLACES: Record<number, { x: number; scale: number; lift: number; dim: number }> = {
-  [-2]: { x: -372, scale: 0.4, lift: 40, dim: 0.62 },
+  [-2]: { x: -358, scale: 0.4, lift: 40, dim: 0.62 },
   [-1]: { x: -232, scale: 0.54, lift: 24, dim: 0.9 },
   0: { x: 0, scale: 1, lift: 0, dim: 1 },
   1: { x: 232, scale: 0.54, lift: 24, dim: 0.9 },
-  2: { x: 372, scale: 0.4, lift: 40, dim: 0.62 },
-  3: { x: 468, scale: 0.29, lift: 52, dim: 0.4 },
+  2: { x: 358, scale: 0.4, lift: 40, dim: 0.62 },
+  3: { x: 440, scale: 0.25, lift: 56, dim: 0.4 },
 };
 
 /** The artwork of a layout for a product: a band to bend round a cup, or the face of a bag. */
@@ -222,7 +222,7 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
           </Link>
         </div>
 
-        <div ref={stage} className={cn(css.stage, "mt-10")}>
+        <div ref={stage} data-enter="window" className={cn(css.stage, "mt-10")}>
           <div className={css.floor} aria-hidden />
           <p className={css.heading} aria-live="polite">
             <span>

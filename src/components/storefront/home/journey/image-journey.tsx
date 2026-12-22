@@ -92,6 +92,8 @@ function Plate({
 /** The truck's model, and the moment of the journey its download starts (the dock is stage 5). */
 const TRUCK_MODEL_SRC = "/landing/3d/truck.glb";
 const TRUCK_LOAD_FROM = 3.3;
+/** How long, in stages, the journey takes to leave after the last one. */
+const JOURNEY_EXIT = 0.32;
 
 function CutOut({
   id,
@@ -642,7 +644,27 @@ export function ImageJourney({
         if (rail)
           rail.dataset.at = String(Math.min(STAGES.length, Math.floor(timeline.time() + 0.1)));
       });
-      timeline.set({}, {}, STAGES.length + 1);
+      // The way out: the truck has left; the words and the rail retire and the dock sinks into the dark the next
+      // section opens on, so no picture is cut off against another.
+      const last = scenes[scenes.length - 1];
+      if (last) {
+        timeline.to(
+          within(last, "[data-copy]"),
+          { opacity: 0, y: -24, duration: 0.14, ease: "power1.in" },
+          STAGES.length + 1.02,
+        );
+        timeline.to(
+          within(last, "[data-plate]"),
+          { opacity: 0.12, scale: 1.08, duration: 0.3, ease: "power1.inOut" },
+          STAGES.length + 1,
+        );
+      }
+      timeline.to(
+        "[data-rail]",
+        { opacity: 0, y: 16, duration: 0.14, ease: "power1.in" },
+        STAGES.length + 1.04,
+      );
+      timeline.set({}, {}, STAGES.length + JOURNEY_EXIT + 1);
     }, host);
     return () => {
       gone = true;

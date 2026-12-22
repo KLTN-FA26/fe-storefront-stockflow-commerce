@@ -24,8 +24,13 @@ export function LandingSection({
     <section
       id={id}
       aria-labelledby={labelledBy}
+      data-landing
       className={cn("bg-bg-surface text-ink-primary", className)}
     >
+      <div className="mx-auto w-full max-w-[85rem] px-10">
+        {/* The line that fills as the section arrives; see `SectionEntrances`. */}
+        <span data-enter="rule" aria-hidden className="bg-border-default block h-px origin-left" />
+      </div>
       <div className="mx-auto w-full max-w-[85rem] px-10 py-20">{children}</div>
     </section>
   );
@@ -35,6 +40,7 @@ export function SectionTitle({ id, children }: { id: string; children: ReactNode
   return (
     <h2
       id={id}
+      data-enter="title"
       className="font-display text-[2.75rem] leading-[3.375rem] font-bold tracking-normal text-balance"
     >
       {children}
@@ -44,7 +50,9 @@ export function SectionTitle({ id, children }: { id: string; children: ReactNode
 
 export function SectionLead({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={cn("text-ink-secondary text-[1.0625rem] leading-7", className)}>{children}</p>
+    <p data-enter="rise" className={cn("text-ink-secondary text-[1.0625rem] leading-7", className)}>
+      {children}
+    </p>
   );
 }
 
@@ -61,6 +69,7 @@ export function SectionLink({
   return (
     <Link
       href={href}
+      data-enter="rise"
       className={cn(
         "text-accent group inline-flex items-center gap-2 text-[1.0625rem] font-semibold",
         focus,

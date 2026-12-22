@@ -6,6 +6,7 @@ import { MethodTable } from "@/components/storefront/home/method-table";
 import { PriceReference } from "@/components/storefront/home/price-reference";
 import { ProductShowcase } from "@/components/storefront/home/product-showcase";
 import { QuickFaq } from "@/components/storefront/home/quick-faq";
+import { SectionEntrances } from "@/components/storefront/home/section-entrances";
 import { ShopNameProvider } from "@/components/storefront/home/shop-name";
 import { TermsLedger } from "@/components/storefront/home/terms-ledger";
 import { WhoWeAre } from "@/components/storefront/home/who-we-are";
@@ -40,6 +41,7 @@ export default async function HomePage() {
       <PriceReference />
       <QuickFaq facts={printFacts} />
       <Closing />
+      <SectionEntrances />
     </ShopNameProvider>
   );
 }

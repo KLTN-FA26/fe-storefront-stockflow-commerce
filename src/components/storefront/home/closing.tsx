@@ -43,11 +43,12 @@ export function Closing() {
   const plate = LANDING_ASSETS.P0;
   const cup = LANDING_ASSETS.C1;
   return (
-    <section aria-labelledby="closing-title" className={css.story}>
+    <section aria-labelledby="closing-title" data-landing className={css.story}>
       <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 items-center gap-x-6 px-10 py-24">
         <div className="col-span-6">
           <h2
             id="closing-title"
+            data-enter="title"
             className="font-display text-[2.75rem] leading-[3.375rem] font-bold tracking-normal text-balance"
           >
             {content.title}
@@ -60,7 +61,7 @@ export function Closing() {
           >
             {content.body}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div data-enter="rise" className="mt-8 flex flex-wrap gap-3">
             <Link href={content.primary.href} className={cn(button, css.primary, css.focus)}>
               {content.primary.label}
             </Link>
@@ -74,7 +75,7 @@ export function Closing() {
             Chat với nhân viên Sale từ {LANDING_FACTS.chatHours}.
           </p>
         </div>
-        <div className={cn(css.finale, "col-span-6")}>
+        <div data-enter="window" className={cn(css.finale, "col-span-6")}>
           {plate.ready ? (
             <Image src={plate.src} alt="" width={plate.width} height={plate.height} sizes="50vw" />
           ) : null}
