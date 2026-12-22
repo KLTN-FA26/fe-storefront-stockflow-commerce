@@ -5,7 +5,7 @@ import { DELIVERY, DELIVERY_OPENING } from "@/content/pages/delivery";
 
 import { KeyFactRow } from "./key-facts";
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { Unbroken } from "./unbroken";
 
@@ -96,8 +96,8 @@ export function DeliveryPage() {
       <ReadingStretch>
         {key ? <KeyFactRow facts={key} /> : null}
         <ReadingBody content={DELIVERY} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={DELIVERY.related} updated={updated} />
     </div>
   );
 }

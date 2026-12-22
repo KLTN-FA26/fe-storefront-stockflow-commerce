@@ -7,7 +7,7 @@ import { RETURN_OPENING, RETURNS } from "@/content/pages/returns";
 import { DayLeaves } from "./day-leaves";
 import { KeyFactRow } from "./key-facts";
 import { openingHeight, paperButton } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { ReturnFaults } from "./return-faults";
 import { ShortfallFigure } from "./shortfall-figure";
@@ -26,11 +26,13 @@ export function ReturnsPage() {
           className={cn(
             contentContainer,
             openingHeight,
-            "grid grid-cols-[25rem_1fr] items-center gap-x-14 py-8",
+            "grid grid-cols-[calc(25*var(--u))_1fr] items-center gap-x-14 py-8",
           )}
         >
           <div>
-            <h1 className="heading-serif text-[3.75rem] leading-[4.375rem]">{RETURNS.title}</h1>
+            <h1 className="heading-serif big:text-[4.75rem] big:leading-[5.375rem] text-[3.75rem] leading-[4.375rem]">
+              {RETURNS.title}
+            </h1>
             <p className="text-lead mt-5 text-pretty">{lead}</p>
             <Link href={action.href} className={cn(paperButton, "mt-7 h-11 text-[0.9375rem]")}>
               {action.label}
@@ -50,8 +52,8 @@ export function ReturnsPage() {
       <ReadingStretch>
         {RETURNS.key ? <KeyFactRow facts={RETURNS.key} /> : null}
         <ReadingBody content={RETURNS} figures={{ "giao-thieu": <ShortfallFigure /> }} />
-        <UpdatedLine date={RETURNS.updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={RETURNS.related} updated={RETURNS.updated} />
     </div>
   );
 }

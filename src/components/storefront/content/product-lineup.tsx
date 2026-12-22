@@ -46,11 +46,11 @@ export function ProductLineup() {
                     code={product.code}
                     alt=""
                     priority
-                    sizes="22rem"
+                    sizes="30rem"
                     className={
                       isBag(product.code)
-                        ? "h-[clamp(16rem,53svh,25.5rem)]"
-                        : "h-[clamp(10rem,calc(34svh-1.875rem),14.75rem)]"
+                        ? "h-[clamp(16rem,53svh,calc(25.5*var(--u)))]"
+                        : "h-[clamp(10rem,calc(34svh-1.875rem),calc(14.75*var(--u)))]"
                     }
                   />
                   <span className="relative z-2 flex h-[5.75rem] items-center justify-center pb-3">

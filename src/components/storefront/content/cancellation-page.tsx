@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { CANCELLATION, CANCELLATION_OPENING } from "@/content/pages/cancellation";
 
 import { openingHeight, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { RichText } from "./rich-text";
 import { Unbroken } from "./unbroken";
@@ -26,7 +26,7 @@ export function CancellationPage() {
         <div className={cn(openingHeight, "grid grid-cols-[59%_23%_18%]")}>
           <div className="flex flex-col justify-between py-10 pr-10 pl-[max(var(--page-x),calc((100vw-var(--page-w))/2+var(--page-x)))]">
             <h1 className={openingTitle}>{title}</h1>
-            <p className="heading-serif text-print-coffee -ml-3 text-[clamp(15.5rem,18.2vw,17.25rem)] leading-[1.15] whitespace-nowrap">
+            <p className="heading-serif text-print-coffee -ml-3 text-[length:calc(16.5*var(--u))] leading-[1.15] whitespace-nowrap [--u:calc((var(--page-w)-2*var(--page-x))/80)]">
               {CANCELLATION_OPENING.fee}
             </p>
             <div className="max-w-[38rem]">
@@ -47,8 +47,8 @@ export function CancellationPage() {
       </header>
       <ReadingStretch>
         <ReadingBody content={CANCELLATION} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={CANCELLATION.related} updated={updated} />
     </div>
   );
 }

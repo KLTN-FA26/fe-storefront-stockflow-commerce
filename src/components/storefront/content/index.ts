@@ -8,7 +8,7 @@ export { DeliveryPage } from "./delivery-page";
 export { DesignGuidePage } from "./design-guide-page";
 export { FaqPage } from "./faq-page";
 export { MaterialsPage } from "./materials-page";
-export { contentContainer, formatUpdated, RelatedLinks } from "./page-frame";
+export { contentContainer, formatUpdated } from "./page-frame";
 export { PaymentPage } from "./payment-page";
 export { MethodDiagram } from "./print-diagrams";
 export { PrintMethodsPage } from "./print-page";

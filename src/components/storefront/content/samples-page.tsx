@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { PRINT_SAMPLES, SAMPLE_ROUNDS } from "@/content/pages/print-samples";
 
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 
 import type { CSSProperties } from "react";
@@ -12,11 +12,11 @@ import type { CSSProperties } from "react";
 const SHEETS = [
   {
     src: "/print/proof-1.webp",
-    place: "left-0 top-14 w-[24.5rem] big:top-24 big:w-[31rem] -rotate-[4deg]",
+    place: "left-0 top-[calc(3.5*var(--u))] w-[calc(24.5*var(--u))] -rotate-[4deg]",
   },
   {
     src: "/print/proof-2.webp",
-    place: "right-0 top-8 w-[27rem] big:-right-20 big:top-14 big:w-[34.5rem] rotate-[2deg]",
+    place: "right-0 top-[calc(2*var(--u))] w-[calc(27*var(--u))] rotate-[2deg]",
   },
 ] as const;
 
@@ -38,7 +38,7 @@ export function PrintSamplesPage() {
       >
         <div className="col-span-4 self-center py-10 pr-4">
           <h1 className={openingTitle}>{title}</h1>
-          <p className="heading-serif text-print-pale mt-6 text-[2.5rem] leading-[3rem]">
+          <p className="heading-serif text-print-pale mt-6 text-[length:calc(2.5*var(--u))] leading-[calc(3*var(--u))]">
             {SAMPLE_ROUNDS.free}
           </p>
           <p className="text-lead mt-4 text-pretty">{SAMPLE_ROUNDS.lead}</p>
@@ -60,12 +60,12 @@ export function PrintSamplesPage() {
                 className={cn(
                   "text-stock-white absolute px-6 py-3 [filter:drop-shadow(var(--sh-leaf))]",
                   index === 0
-                    ? "bg-stock-ink top-[2.75rem] -left-8"
-                    : "bg-ground-moss top-[2.75rem] -right-6",
+                    ? "bg-stock-ink top-[calc(2.75*var(--u))] left-[calc(-2*var(--u))]"
+                    : "bg-ground-moss top-[calc(2.75*var(--u))] right-[calc(-1.5*var(--u))]",
                 )}
               >
                 <span className="block text-[0.9375rem] leading-6">{sheet.round}</span>
-                <span className="heading-serif block text-[2rem] leading-[2.5rem]">
+                <span className="heading-serif block text-[length:calc(2*var(--u))] leading-[calc(2.5*var(--u))]">
                   {sheet.answer}
                 </span>
               </p>
@@ -75,8 +75,8 @@ export function PrintSamplesPage() {
       </Opening>
       <ReadingStretch>
         <ReadingBody content={PRINT_SAMPLES} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={PRINT_SAMPLES.related} updated={updated} />
     </div>
   );
 }

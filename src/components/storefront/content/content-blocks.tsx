@@ -5,7 +5,8 @@ import { RichText } from "./rich-text";
 import type { ContentBlock } from "@/content/types";
 import type { ReactNode } from "react";
 
-export const readText = "text-read text-ink-primary text-pretty";
+/** Text to be read: a line of it never grows longer than the eye follows, however wide the column. */
+export const readText = "text-read text-ink-primary max-w-[46rem] text-pretty";
 
 /** A data table of the reading column: a real `<table>` with a caption read by screen readers. */
 export function ContentTable({

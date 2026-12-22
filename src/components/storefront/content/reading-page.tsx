@@ -2,7 +2,7 @@ import { isSlotSection, type ReadingPageContent } from "@/content/types";
 
 import { ContentBlocks } from "./content-blocks";
 import { ContentSection } from "./content-section";
-import { ReadingGrid, RelatedLinks } from "./page-frame";
+import { ReadingGrid } from "./page-frame";
 import { PageToc } from "./page-toc";
 
 import type { ReactNode } from "react";
@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 /** What a slot section draws: its body; the page gives it its heading. */
 export type SlotRenderer = () => ReactNode;
 
-/** The sections with their table of contents, and the pages to read next. */
+/** The sections with their table of contents. */
 export function ReadingBody({
   content,
   slots = {},
@@ -40,7 +40,6 @@ export function ReadingBody({
           </ContentSection>
         ))}
       </ReadingGrid>
-      <RelatedLinks links={content.related} />
     </>
   );
 }

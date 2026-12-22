@@ -5,7 +5,7 @@ import { contentContainer } from "./page-frame";
 import { ProductFigure } from "./product-figure";
 import { ContentLink } from "./rich-text";
 
-const HEIGHT = "h-[clamp(17rem,42svh,25rem)]";
+const HEIGHT = "h-[clamp(17rem,42svh,32rem)]";
 
 /** The same cup four times, each with the one thing that went wrong: that is all that differs between them. */
 function Fault({ code }: { code: ReturnFault["code"] }) {
@@ -32,8 +32,14 @@ function Fault({ code }: { code: ReturnFault["code"] }) {
       </span>
     );
   }
-  const damage = code === "DAMAGED" ? { dent: 1 } : { slip: 1 };
-  return <ProductFigure code="CUP_KRAFT" alt="" className={HEIGHT} {...damage} />;
+  return (
+    <ProductFigure
+      code="CUP_KRAFT"
+      alt=""
+      className={HEIGHT}
+      damage={code === "DAMAGED" ? "dented" : "slipped"}
+    />
+  );
 }
 
 /** What may be returned, shown: a print that slipped, a crushed cup, another product, an empty place. */
