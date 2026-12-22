@@ -4,21 +4,28 @@ import { ORDER_PROCESS } from "@/content/pages/order-process";
 import { ContentBlocks } from "./content-blocks";
 import { ContentSection } from "./content-section";
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, RelatedLinks, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, ClosingLinks } from "./page-frame";
 import { ProcessPhase } from "./process-phase";
 import { Thing } from "./process-things";
 
 import type { ProcessThing } from "@/content/types";
 
-/** Where each thing hangs on the line of the opening, on a stage 80rem wide and 26rem high. */
-const STOPS: Readonly<Record<ProcessThing, { left: string; top: string; width: string }>> = {
-  file: { left: "-1.4rem", top: "5rem", width: "11.5rem" },
-  contract: { left: "12rem", top: "9rem", width: "8.25rem" },
-  sheet: { left: "22rem", top: "10rem", width: "15rem" },
-  cup: { left: "38.5rem", top: "4.75rem", width: "8.75rem" },
-  carton: { left: "49rem", top: "4rem", width: "10.5rem" },
-  truck: { left: "60rem", top: "-1.5rem", width: "25rem" },
+/** Where each thing hangs on the line of the opening, on a stage 80 units wide and 26 high (`--u`). */
+const STOPS: Readonly<Record<ProcessThing, { left: number; top: number; width: number }>> = {
+  file: { left: -1.4, top: 5, width: 11.5 },
+  contract: { left: 12, top: 9, width: 8.25 },
+  sheet: { left: 22, top: 10, width: 15 },
+  cup: { left: 38.5, top: 4.75, width: 8.75 },
+  carton: { left: 49, top: 4, width: 10.5 },
+  truck: { left: 59.75, top: 0, width: 21 },
 };
+
+const units = (value: number) => `calc(${value} * var(--u))`;
+
+function placed(thing: ProcessThing) {
+  const { left, top, width } = STOPS[thing];
+  return { left: units(left), top: units(top), width: units(width) };
+}
 
 /** The stretch of the line in the opening; it leaves the stage where the line of the steps begins. */
 const LINE =
@@ -40,14 +47,11 @@ export function ProcessPage() {
             <h1 className={cn(openingTitle, "col-span-5")}>{title}</h1>
             <p className="text-lead col-span-6 pt-3 text-pretty">{summary[0]}</p>
           </div>
-          <nav
-            aria-label="Các bước chính"
-            className="big:scale-[1.2] relative h-[26rem] origin-[67.5rem_100%]"
-          >
+          <nav aria-label="Các bước chính" className="relative h-[calc(26*var(--u))]">
             <svg
               aria-hidden="true"
               viewBox="0 0 1280 416"
-              className="absolute top-0 left-0 h-[26rem] w-[80rem] overflow-visible"
+              className="absolute top-0 left-0 h-[calc(26*var(--u))] w-[calc(80*var(--u))] overflow-visible"
             >
               <path
                 d={LINE}
@@ -62,7 +66,7 @@ export function ProcessPage() {
             <ol>
               {steps.map((step) =>
                 step.thing ? (
-                  <li key={step.id} className="absolute" style={STOPS[step.thing]}>
+                  <li key={step.id} className="absolute" style={placed(step.thing)}>
                     <a
                       href={`#${step.id}`}
                       className="focus-visible:ring-stock-paper group block rounded-[var(--r-sm)] text-center focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:outline-none"
@@ -81,7 +85,7 @@ export function ProcessPage() {
         <div className={cn(contentContainer, "relative")}>
           <span
             aria-hidden="true"
-            className="bg-print-pale absolute top-0 bottom-32 left-[calc(var(--page-x)+67.5rem)] w-[0.625rem] -translate-x-1/2 rounded-b-full max-[85rem]:hidden"
+            className="bg-print-pale absolute top-0 bottom-32 left-[calc(var(--page-x)+67.5*var(--u))] w-[0.625rem] -translate-x-1/2 rounded-b-full max-[85rem]:hidden"
           />
           {phases.map((phase, index) => (
             <ProcessPhase
@@ -108,9 +112,8 @@ export function ProcessPage() {
             </ContentSection>
           ))}
         </div>
-        <RelatedLinks links={related} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={related} updated={updated} />
     </div>
   );
 }

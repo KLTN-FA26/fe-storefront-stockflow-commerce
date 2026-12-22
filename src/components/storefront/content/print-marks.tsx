@@ -16,7 +16,7 @@ export function PrintMarks() {
       <div
         className={cn(
           openingHeight,
-          "mx-auto flex max-w-[100rem] flex-col justify-between px-10 pt-[clamp(1.75rem,5svh,4rem)] pb-5",
+          "mx-auto flex max-w-[max(100rem,var(--page-w))] flex-col justify-between px-10 pt-[clamp(1.75rem,5svh,4rem)] pb-5",
         )}
       >
         <div className="text-center">

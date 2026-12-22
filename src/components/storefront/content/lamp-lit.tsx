@@ -13,7 +13,7 @@ export function LampUp() {
 }
 
 /**
- * The lamp over a photograph is turned up as the visitor gets to it, once. The picture stands there the whole time;
+ * The lamp over a photograph is turned up as it comes into view, once, so it is never waited for. The picture stands there the whole time;
  * without a script, or with less motion asked for, it is simply lit.
  */
 export function LampLit() {
@@ -21,15 +21,12 @@ export function LampLit() {
   useEffect(() => {
     const element = dark.current;
     if (!element || typeof IntersectionObserver === "undefined") return;
-    const watch = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          element.dataset.lamp = "on";
-          watch.disconnect();
-        } else element.dataset.lamp = "off";
-      },
-      { threshold: 0.35 },
-    );
+    const watch = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        element.dataset.lamp = "on";
+        watch.disconnect();
+      } else element.dataset.lamp = "off";
+    });
     watch.observe(element);
     return () => watch.disconnect();
   }, []);

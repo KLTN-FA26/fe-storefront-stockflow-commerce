@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { PAYMENT, PAYMENT_OPENING } from "@/content/pages/payment";
 
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
+import { ReadingStretch, ClosingLinks } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { RichText } from "./rich-text";
 
@@ -42,7 +42,7 @@ export function PaymentPage() {
           >
             {title}
           </h1>
-          <div className="big:pl-10 col-span-8 max-w-[46rem] space-y-2 pb-2">
+          <div className="col-span-8 max-w-[46rem] space-y-2 pb-2">
             <p className="text-lead text-pretty">{summary[0]}</p>
             <p className="text-[0.9375rem] leading-6 text-pretty">{key?.foot}</p>
           </div>
@@ -68,7 +68,7 @@ export function PaymentPage() {
                 {PAYMENT_OPENING.strip[index]}
               </p>
               <p className="mt-6 px-8 text-lg leading-7 font-semibold">{item.label}</p>
-              <p className="heading-serif big:text-[3.25rem] big:leading-[3.875rem] mt-1 px-8 text-[2.75rem] leading-[3.25rem]">
+              <p className="heading-serif mt-1 px-8 text-[length:calc(2.75*var(--u))] leading-[calc(3.25*var(--u))]">
                 {item.value}
               </p>
               {item.note ? (
@@ -82,8 +82,8 @@ export function PaymentPage() {
       </Opening>
       <ReadingStretch>
         <ReadingBody content={PAYMENT} />
-        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
       </ReadingStretch>
+      <ClosingLinks links={PAYMENT.related} updated={updated} />
     </div>
   );
 }
