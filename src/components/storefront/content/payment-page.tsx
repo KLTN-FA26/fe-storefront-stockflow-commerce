@@ -34,8 +34,15 @@ export function PaymentPage() {
         className="flex flex-col-reverse justify-between pb-10"
       >
         <div className="grid grid-cols-12 items-end gap-x-6 pt-8">
-          <h1 className={cn(openingTitle, "col-span-4 text-[5rem] leading-[5.5rem]")}>{title}</h1>
-          <div className="col-span-8 max-w-[46rem] space-y-2 pb-2">
+          <h1
+            className={cn(
+              openingTitle,
+              "big:text-[5.75rem] big:leading-[6.25rem] col-span-4 text-[5rem] leading-[5.5rem] whitespace-nowrap",
+            )}
+          >
+            {title}
+          </h1>
+          <div className="big:pl-10 col-span-8 max-w-[46rem] space-y-2 pb-2">
             <p className="text-lead text-pretty">{summary[0]}</p>
             <p className="text-[0.9375rem] leading-6 text-pretty">{key?.foot}</p>
           </div>
