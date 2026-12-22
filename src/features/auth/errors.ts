@@ -62,3 +62,31 @@ export function describeActivationError(error: unknown): string {
 
 export const isInvitationInvalid = (error: unknown) =>
   hasErrorCode(error, "PORTAL_INVITATION_INVALID");
+
+/** "Quên mật khẩu?" failures. Only the rate limit and an unconfigured server can refuse: the answer is otherwise one. */
+const FORGOT_MESSAGE_BY_CODE: Record<string, string> = {
+  // 5 requests per 5 minutes per IP.
+  RATE_LIMITED: "Bạn gửi quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.",
+  PASSWORD_RESET_UNAVAILABLE: "Chức năng đặt lại mật khẩu đang tạm ngưng. Vui lòng liên hệ Sale.",
+  VALIDATION_FAILED: "Email không hợp lệ.",
+};
+
+export function describeForgotPasswordError(error: unknown): string {
+  return describeApiError(error, FORGOT_MESSAGE_BY_CODE);
+}
+
+/**
+ * Reset failures. A link that is unknown, used, replaced or expired is one answer on purpose (PASSWORD_RESET_INVALID);
+ * VALIDATION_FAILED means only the password was refused.
+ */
+const RESET_MESSAGE_BY_CODE: Record<string, string> = {
+  VALIDATION_FAILED: "Mật khẩu chưa đạt yêu cầu: 10–72 ký tự, có chữ hoa, chữ thường và chữ số.",
+  PASSWORD_RESET_UNAVAILABLE: "Chức năng đặt lại mật khẩu đang tạm ngưng. Vui lòng thử lại sau.",
+  RATE_LIMITED: "Bạn thử quá nhanh. Vui lòng đợi khoảng một phút rồi thử lại.",
+};
+
+export function describeResetPasswordError(error: unknown): string {
+  return describeApiError(error, RESET_MESSAGE_BY_CODE);
+}
+
+export const isResetLinkInvalid = (error: unknown) => hasErrorCode(error, "PASSWORD_RESET_INVALID");

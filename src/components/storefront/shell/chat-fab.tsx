@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { cn } from "@/lib/cn";
 
 import { ChatUnreadBadge } from "@/features/chat/components/chat-entry";
@@ -40,7 +41,7 @@ export function hidesChatFab(pathname: string | null | undefined): boolean {
 
 /**
  * Floating shortcut to sales chat, with the unread badge; hidden where the page has its own chat
- * entry ({@link hidesChatFab}).
+ * entry ({@link hidesChatFab}), and for a visitor, whom the chat would send to the login page.
  *
  * On a phone the button sits over the right edge of the content (an order line's amount on a
  * 375px screen), so the page ends with as much room as the button takes (48px + its 20px offset,
@@ -49,7 +50,9 @@ export function hidesChatFab(pathname: string | null | undefined): boolean {
  */
 export function ChatFab({ spaceClassName }: ChatFabProps) {
   const pathname = usePathname();
-  if (hidesChatFab(pathname)) return null;
+  const signedIn = useSignedIn();
+  // The chat needs a session: a visitor on a public page would be sent to the login page.
+  if (signedIn !== true || hidesChatFab(pathname)) return null;
 
   return (
     <>

@@ -9,17 +9,15 @@ import { requiredString, vietnamPhone } from "@/lib/validation/primitives";
  */
 
 /**
- * What the business wants printed. ASSUMPTION (HOP-DONG-API names `interests[]` but not its values): the four product
- * families of KE-HOACH §10.7 "ly / hộp / túi / tô", as English constants like every BE enum.
+ * What the business wants printed: the two families the company prints (cups, kraft bags), as English constants like
+ * every BE enum. Boxes and bowls were dropped: the business never printed them.
  */
-export const LEAD_INTERESTS = ["CUP", "BOX", "BAG", "BOWL"] as const;
+export const LEAD_INTERESTS = ["CUP", "BAG"] as const;
 export type LeadInterest = (typeof LEAD_INTERESTS)[number];
 
 export const LEAD_INTEREST_LABELS: Record<LeadInterest, string> = {
   CUP: "Ly",
-  BOX: "Hộp",
-  BAG: "Túi",
-  BOWL: "Tô",
+  BAG: "Túi kraft",
 };
 
 /**
@@ -63,7 +61,7 @@ export const leadFormSchema = z.object({
   interests: z.array(z.enum(LEAD_INTERESTS)),
   monthlyVolume: optionalText(100),
   note: optionalText(1000),
-  // Personal data is processed only with the person's consent (Nghị định 13/2023/NĐ-CP art. 11).
+  // The details are processed only with the person's consent; the box is never ticked in advance.
   consent: z.boolean().refine((value) => value, {
     message: "Vui lòng đồng ý để chúng tôi xử lý thông tin liên hệ của bạn",
   }),

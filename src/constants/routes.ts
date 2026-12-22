@@ -32,6 +32,10 @@ export const APP_ROUTES = {
   login: "/login",
   /** The invitation e-mail's page (BE `stockflow.customer.portal-activation-url`); the token follows in `#token=`. */
   activate: "/portal/activate",
+  /** "Quên mật khẩu?": the customer asks for a reset link by e-mail (HOP-DONG-API-B §B1). */
+  forgotPassword: "/portal/forgot-password",
+  /** The reset e-mail's page (BE `PASSWORD_RESET_URL`); the token follows in `#token=`. */
+  resetPassword: "/portal/reset-password",
   /**
    * "Mở tài khoản doanh nghiệp / Yêu cầu tư vấn" (KE-HOACH sales owner §10.3, channel B): a business that is not a
    * customer leaves its details as a lead for Sales. Public: there is no self sign-up.
@@ -104,6 +108,8 @@ export const STORE_ROUTES = {
       detail: (id: string) => `/account/orders/${id}`,
       /** Mở yêu cầu trả hàng cho đơn đã giao (kltn-docs 17 §4.10). */
       newReturn: (id: string) => `/account/orders/${id}/return`,
+      /** "Đặt lại": the order read as new quote requests, one per design project (HOP-DONG-API-B §B6). */
+      reorder: (id: string) => `/account/orders/${id}/reorder`,
     },
     returns: {
       list: "/account/returns",

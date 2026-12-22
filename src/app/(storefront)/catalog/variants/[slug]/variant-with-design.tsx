@@ -1,7 +1,15 @@
 "use client";
 
 import { VariantDetailScreen } from "@/features/catalog";
-import { DesignEntry } from "@/features/product-design";
+import { DesignEntry, usePrintConfig } from "@/features/product-design";
+import { ProductPrintTerms } from "@/features/site-info";
+
+/** The print methods the variant's template offers (design feature), with their figures from the print facts. */
+function VariantPrintTerms({ variantSlug }: { variantSlug: string }) {
+  const config = usePrintConfig(variantSlug, true);
+  const methodCodes = config.data?.printOptions.map((option) => option.methodCode);
+  return <ProductPrintTerms methodCodes={methodCodes} />;
+}
 
 /**
  * The variant page composes the design feature's entry into the catalog screen. A render prop
@@ -20,6 +28,7 @@ export function VariantWithDesign({ slug }: { slug: string }) {
           withSalesChat={false}
         />
       )}
+      renderPrintTerms={(variant) => <VariantPrintTerms variantSlug={variant.slug} />}
     />
   );
 }

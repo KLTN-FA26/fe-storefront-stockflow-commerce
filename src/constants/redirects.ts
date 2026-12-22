@@ -30,4 +30,11 @@ export const STOREFRONT_REDIRECTS = [
     destination: "/design/:id",
     permanent: false,
   },
+  {
+    // The returns policy was "Đổi trả" until 22/12/2026; it promises no exchange, so it is "Trả hàng và khiếu nại".
+    // Links already shared keep working.
+    source: "/doi-tra-khieu-nai",
+    destination: "/tra-hang-khieu-nai",
+    permanent: true,
+  },
 ];

@@ -112,6 +112,18 @@
 @theme inline {
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
+  --font-public: var(--font-public);
+  /* The public reading pages (landing script §3, type scale at 1440): body 17/28, notes 14/22. */
+  --text-page-title: 3rem;
+  --text-page-title--line-height: 3.375rem;
+  --text-page-title--letter-spacing: -0.02em;
+  --text-section: 1.75rem;
+  --text-section--line-height: 2.25rem;
+  --text-section--letter-spacing: -0.015em;
+  --text-read: 1.0625rem;
+  --text-read--line-height: 1.75rem;
+  --text-note: 0.875rem;
+  --text-note--line-height: 1.375rem;
   --font-mono: var(--font-mono);
   --radius-sm: var(--r-sm);
   --radius-md: var(--r-md);

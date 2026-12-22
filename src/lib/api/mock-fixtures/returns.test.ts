@@ -45,6 +45,17 @@ describe("mock returns (BE ReturnRequest.open refusals)", () => {
     ]);
   });
 
+  it("gives each row its decidedAt and sorts by it on request (HOP-DONG-API-B §B3)", () => {
+    const { returns } = setup(new Date("2026-11-16T00:00:00Z"));
+    const page = data(
+      returns.mine({ status: "AWAITING_RETURN", sort: "decidedAt,asc", size: "1" }),
+    );
+    const [row] = page.items as { status: string; decidedAt: string | null }[];
+    expect(page.totalElements).toBe(1);
+    expect(row).toMatchObject({ status: "AWAITING_RETURN", decidedAt: expect.any(String) });
+    expect(code(returns.mine({ sort: "rmaNumber,asc" }))).toBe("UNSUPPORTED_PARAMETER");
+  });
+
   it("refuses a return once the 7-day window has closed", () => {
     const { returns, orders } = setup(new Date("2026-11-16T00:00:00Z"));
     const { s2, l2 } = twoShipments(orders);

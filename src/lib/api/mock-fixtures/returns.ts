@@ -152,6 +152,10 @@ function toCustomer(r: MockReturn) {
   };
 }
 
+/** BE `decidedAt` (HOP-DONG-API-B §B3): when Sales approved or rejected it, the first step out of REQUESTED. */
+const decidedAtOf = (r: MockReturn) =>
+  r.history.find((h) => h.status !== "REQUESTED")?.occurredAt ?? null;
+
 function toRow(r: MockReturn) {
   const c = toCustomer(r);
   return {
@@ -166,6 +170,7 @@ function toRow(r: MockReturn) {
     requestedResolution: "REFUND",
     channel: "PORTAL",
     requestedAt: r.requestedAt,
+    decidedAt: decidedAtOf(r),
     returnDeadline: r.returnDeadline,
     ...(r.returnWarehouseName ? { returnWarehouseName: r.returnWarehouseName } : {}),
     ...(r.returnWarehouseAddress ? { returnWarehouseAddress: r.returnWarehouseAddress } : {}),
@@ -240,7 +245,7 @@ export function createMockReturnBook(
   return {
     claimsOf,
 
-    /** GET /returns/me?status=&orderId=&page=&size= */
+    /** GET /returns/me?status=&orderId=&sort=&page=&size= (sort: newest request first, or `decidedAt,asc|desc`) */
     mine(query: Record<string, unknown> = {}): MockResult {
       const page = toInt(query.page, 0);
       const size = toInt(query.size, 20);
@@ -252,6 +257,13 @@ export function createMockReturnBook(
         .filter((r) => !query.orderId || r.orderId === query.orderId)
         .filter((r) => statuses.length === 0 || statuses.includes(r.status))
         .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+      const [sortField, sortDirection] = String(query.sort ?? "").split(",");
+      if (sortField === "decidedAt") {
+        const sign = sortDirection === "desc" ? -1 : 1;
+        items.sort((a, b) => sign * (decidedAtOf(a) ?? "").localeCompare(decidedAtOf(b) ?? ""));
+      } else if (sortField) {
+        return fail(400, "UNSUPPORTED_PARAMETER", "sort must be decidedAt");
+      }
       const totalPages = Math.ceil(items.length / size);
       return ok({
         items: items.slice(page * size, (page + 1) * size).map(toRow),

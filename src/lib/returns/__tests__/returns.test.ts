@@ -248,7 +248,7 @@ describe("a return closed without a refund never reads 'Đã hoàn tiền' (SF-0
     expect(returnStatusMeta(refused).label).toBe("Đã xử lý — không hoàn tiền");
     expect(RETURN_REFUSAL_REASON_LABEL[refused.refusalReason!]).toBe("Hư hỏng do bảo quản/sử dụng");
     expect(RETURN_REFUSAL_REASON_LABEL.NOT_DEFECTIVE).toBe("Không phát hiện lỗi");
-    expect(RETURN_REFUSAL_REASON_LABEL.OUT_OF_POLICY).toBe("Ngoài chính sách đổi trả");
+    expect(RETURN_REFUSAL_REASON_LABEL.OUT_OF_POLICY).toBe("Ngoài chính sách trả hàng");
     expect(RETURN_REFUSAL_REASON_LABEL.OTHER).toBe("Lý do khác");
     // A reason newer than the FE: no guessed wording.
     const newer = resolved({ outcome: "REFUSED", refusalReason: "SOMETHING_NEW" });

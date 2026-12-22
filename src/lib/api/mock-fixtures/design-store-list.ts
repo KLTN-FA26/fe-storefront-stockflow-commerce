@@ -10,13 +10,26 @@ import { newestFirst, pageOf, readPaging, statusFilter } from "./design-store-pa
 
 export function createListOps(ctx: StoreContext, files: DesignFiles) {
   return {
-    /** GET /designs?status=&page=&size= — newest updated first, 0-based pages, never ARCHIVED. */
+    /**
+     * GET /designs?status=&returned=&page=&size= — newest updated first, 0-based pages, never ARCHIVED. `returned=true`
+     * (HOP-DONG-API-B §B3) lists the DRAFTs a reviewer sent back, the oldest return first; with another status it is a 400.
+     */
     async list(
-      query: { status?: unknown; inProject?: unknown; page?: unknown; size?: unknown } = {},
+      query: {
+        status?: unknown;
+        inProject?: unknown;
+        returned?: unknown;
+        page?: unknown;
+        size?: unknown;
+      } = {},
     ): Promise<MockResult> {
       const status = statusFilter(query.status);
       if (status !== undefined && !DESIGN_STATUSES.some((s) => s === status)) {
         return fail(400, "UNSUPPORTED_PARAMETER", "Unsupported status filter");
+      }
+      const returned = String(query.returned ?? "").toLowerCase() === "true";
+      if (returned && status !== undefined && status !== "DRAFT") {
+        return fail(400, "UNSUPPORTED_PARAMETER", "returned=true goes with status DRAFT only");
       }
       // BE-15: `inProject=true|false` filters in the query, so paging and totals count it.
       const inProject = String(query.inProject ?? "").toLowerCase();
@@ -31,9 +44,15 @@ export function createListOps(ctx: StoreContext, files: DesignFiles) {
           (d) =>
             d.status !== "ARCHIVED" &&
             (status === undefined || d.status === status) &&
-            (inProject === "" || (d.projectId !== null) === (inProject === "true")),
+            (inProject === "" || (d.projectId !== null) === (inProject === "true")) &&
+            (!returned || (d.status === "DRAFT" && d.lastReturn !== null)),
         )
-        .sort(newestFirst);
+        .sort(
+          returned
+            ? (a, b) =>
+                (a.lastReturn?.returnedAt ?? "").localeCompare(b.lastReturn?.returnedAt ?? "")
+            : newestFirst,
+        );
       return pageOf(mine, paging, (row) => files.toDto(row));
     },
 
