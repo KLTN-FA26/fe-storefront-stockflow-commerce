@@ -29,7 +29,7 @@ export const CUP_PICTURE = {
 /** Width over height of the piece laid flat (the 12 oz template, 269.39 x 117.43 mm). */
 export const PIECE_ASPECT = 2.294;
 /** The cup's middle on the opening screen, in shares of the column and the stage; its size in its own unit. */
-export const HERO_CUP = { x: 0.7, y: 0.46, size: 0.95, most: 1.08 } as const;
+export const HERO_CUP = { x: 0.7, y: 0.47, size: 0.78, most: 0.845 } as const;
 
 /** Off the sheet's edge to a measuring line, and from the line to the far side of its figure, in pixels. */
 export const DIMS = { gap: 18, label: 26 } as const;

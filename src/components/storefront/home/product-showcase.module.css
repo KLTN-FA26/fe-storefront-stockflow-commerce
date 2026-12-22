@@ -60,7 +60,7 @@
 .name {
   margin-top: 0.5rem;
   font-family: var(--font-serif);
-  font-size: clamp(3.5rem, min(calc(var(--col) * 0.062), 13.4svh), 9rem);
+  font-size: clamp(3rem, min(calc(var(--col) * 0.053), 9.7svh), 5.75rem);
   font-stretch: 68%;
   font-weight: 500;
   letter-spacing: -0.01em;

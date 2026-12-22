@@ -9,9 +9,8 @@ import { SERIF_FAMILY } from "./type";
 /** Width : height of the unrolled band of the 12oz sample cup (235 mm around, 96 mm high). */
 export const ARTWORK_ASPECT = 2.45;
 
-export const SAMPLE_NAME = "Hạt Nâu";
-/** What is printed while the field is empty. */
-export const EMPTY_NAME = "Tên quán";
+/** The name everything carries until the visitor types another, and again once the field is left empty. */
+export const DEFAULT_NAME = "StockFlow";
 export const NAME_MAX = 14;
 
 /** Bare paper: it is the cup's material, the same in both themes. */

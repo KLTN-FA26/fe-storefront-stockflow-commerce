@@ -55,7 +55,7 @@
 
 /* The opening headline once more: the lead upright, the visitor's name in italic. */
 .close {
-  font-size: 3rem;
+  font-size: 2.75rem;
   font-stretch: 75%;
   font-weight: 400;
   line-height: 1.2;
@@ -63,7 +63,7 @@
 
 .close em {
   display: block;
-  font-size: clamp(6rem, 10vw, 11rem);
+  font-size: clamp(4.5rem, 6.6vw, 7rem);
   font-stretch: 62.5%;
   font-weight: 500;
   letter-spacing: -0.02em;

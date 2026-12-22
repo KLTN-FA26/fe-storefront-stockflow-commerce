@@ -8,7 +8,6 @@ import { BRAND } from "@/constants/brand";
 import { cn } from "@/lib/cn";
 
 import { LANDING_ASSETS, PRINT_ZONES, type LandingAssetId } from "../data/landing-assets";
-import { LANDING_LINKS } from "../data/landing-facts";
 import { InkCard, NameHeadline, QuoteLink } from "../hero-controls";
 import heroCss from "../hero.module.css";
 import { useShopName } from "../shop-name";
@@ -313,21 +312,18 @@ export function ImageJourney({
               <span className={heroCss.lead}>Ly in tên</span>
               <NameHeadline />
             </h1>
-            <p data-body className={heroCss.hint}>
-              Gõ tên quán của bạn vào đây
-            </p>
+            <InkCard />
             <p data-body className={heroCss.lede}>
               Ly giấy, ly nhựa và túi kraft in theo thiết kế của bạn, bán theo thùng cho doanh
               nghiệp.
             </p>
             <div data-body className={heroCss.actions}>
               <QuoteLink className={heroCss.primary ?? ""}>Yêu cầu báo giá</QuoteLink>
-              <Link href={LANDING_LINKS.process} className={heroCss.quiet}>
-                Xem quy trình đặt in
+              <Link href="#gia-thi-truong" className={heroCss.quiet}>
+                Giá tham khảo
               </Link>
             </div>
           </div>
-          <InkCard />
           <ul data-body className={heroCss.facts}>
             <li>Mỗi đơn có hợp đồng và hoá đơn VAT</li>
             <li>Hình để tham khảo, màu in thật có thể khác màn hình</li>
@@ -362,7 +358,7 @@ export function ImageJourney({
                 width={1200}
                 height={1500}
                 role="img"
-                aria-label="Chiếc ly giấy mang tên quán bạn vừa gõ"
+                aria-label="Chiếc ly giấy in tên quán bạn"
               />
             </div>
           </div>

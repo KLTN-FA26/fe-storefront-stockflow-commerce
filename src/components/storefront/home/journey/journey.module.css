@@ -25,7 +25,7 @@
   /* The cup's unit: by the stage's height, held back by the column's width, so the cup and its band always fit. */
   --cup-u: min(calc(var(--stage-h) * 1.25), calc(var(--col) * 0.55));
   /* The cup's picture on the opening screen (layout.ts: `HERO_CUP`). */
-  --cup-h: min(calc(var(--cup-u) * 0.95), calc(var(--stage-h) * 1.08));
+  --cup-h: min(calc(var(--cup-u) * 0.78), calc(var(--stage-h) * 0.845));
   /* Type and gaps follow the height as well as the width: a low window gets a smaller page, not a clipped one. */
   --text: clamp(0.9375rem, 1.9svh, 1.25rem);
   --gap: clamp(0.75rem, 3svh, 2rem);
@@ -408,7 +408,7 @@
 .title {
   margin-top: 0.75rem;
   font-family: var(--font-serif);
-  font-size: clamp(1.75rem, min(calc(var(--col) * 0.0335), 6svh), 4.75rem);
+  font-size: clamp(1.75rem, min(calc(var(--col) * 0.0335), 6svh), 3.5rem);
   font-stretch: 75%;
   line-height: 1.2;
   font-weight: 500;
@@ -426,7 +426,7 @@
 
 .figure strong {
   font-family: var(--font-display, inherit);
-  font-size: clamp(2.5rem, 8svh, 6.25rem);
+  font-size: clamp(2.5rem, 7.4svh, 4.5rem);
   line-height: 1;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -551,7 +551,7 @@
 .journey .cup {
   right: auto;
   left: calc(50% + 0.2 * var(--col) - var(--cup-h) * 0.4);
-  top: calc(var(--stage-h) * 0.46 - var(--cup-h) / 2);
+  top: calc(var(--stage-h) * 0.47 - var(--cup-h) / 2);
   height: var(--cup-h);
 }
 

@@ -12,29 +12,7 @@ const STRIPS = 240;
 const PAPER_LIGHT = "#f7f5ef";
 
 let band: HTMLCanvasElement | null = null;
-let speckle: HTMLCanvasElement | null = null;
 let bent: HTMLCanvasElement | null = null;
-
-/** Tiny gaps in the ink, as paper shows through a real print. */
-function inkSpeckle(): HTMLCanvasElement {
-  if (speckle) return speckle;
-  speckle = document.createElement("canvas");
-  speckle.width = 256;
-  speckle.height = 256;
-  const ctx = speckle.getContext("2d");
-  if (ctx) {
-    const pixels = ctx.createImageData(256, 256);
-    let state = 7;
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      state = (state * 1664525 + 1013904223) >>> 0;
-      const value = state >>> 24;
-      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = 255;
-      pixels.data[i + 3] = value > 236 ? (value - 236) * 5 : 0;
-    }
-    ctx.putImageData(pixels, 0, 0);
-  }
-  return speckle;
-}
 
 /** The stand-in cup: a tapered paper wall under one soft light, a rolled rim, a contact shadow. */
 function drawPaperCup(ctx: CanvasRenderingContext2D, w: number, h: number): void {
@@ -102,7 +80,7 @@ export interface CupWall {
   rise?: number;
 }
 
-/** The artwork as a band with tiny gaps in the ink, drawn once per name and colour and shared by every cup. */
+/** The artwork as a band, drawn once per name and colour and shared by every cup. */
 export function printBand(ink: string, text: string): HTMLCanvasElement {
   band ??= document.createElement("canvas");
   const key = `${ink}|${text}`;
@@ -111,13 +89,6 @@ export function printBand(ink: string, text: string): HTMLCanvasElement {
   band.width = 2940;
   band.height = Math.round(2940 / ARTWORK_ASPECT);
   drawCupArtwork(band, ink, text);
-  const art = band.getContext("2d");
-  if (art) {
-    art.globalCompositeOperation = "destination-out";
-    art.fillStyle = art.createPattern(inkSpeckle(), "repeat") ?? "transparent";
-    art.fillRect(0, 0, band.width, band.height);
-    art.globalCompositeOperation = "source-over";
-  }
   return band;
 }
 

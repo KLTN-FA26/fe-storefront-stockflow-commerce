@@ -184,8 +184,6 @@ void main() {
 
   float grain = fibre(vec2(along, down));
   float covered = 1.0 - smoothstep(0.55, 0.95, min(ink.r, min(ink.g, ink.b)));
-  // Paper shows through where the fibres stand up.
-  ink = mix(ink, vec3(0.96, 0.95, 0.92), covered * smoothstep(0.2, 0.46, grain) * 0.34);
 
   vec3 n = normalize(vNormal);
   bool front_ = n.z > 0.0;

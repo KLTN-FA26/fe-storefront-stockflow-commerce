@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { EMPTY_NAME, INKS, LETTERING, SAMPLE_NAME } from "./cup-demo-artwork";
+import { DEFAULT_NAME, INKS, LETTERING } from "./cup-demo-artwork";
 
 interface ShopNameValue {
   /** What the visitor typed, as typed. Kept in memory only: never stored, never sent. */
@@ -12,7 +12,7 @@ interface ShopNameValue {
   setSwatch(index: number): void;
   /** The picked ink; empty until the lettering's face is here, so nothing is ever printed in a stand-in face. */
   ink: string;
-  /** The name as printed: the words standing in for it while the field is empty. */
+  /** The name as printed: the default one while the field is empty. */
   printedName: string;
 }
 
@@ -26,14 +26,14 @@ const PATIENCE = 2500;
  * them: the cup, the blanks at the press, the products.
  */
 export function ShopNameProvider({ children }: { children: ReactNode }) {
-  const [name, setName] = useState<string>(SAMPLE_NAME);
+  const [name, setName] = useState<string>(DEFAULT_NAME);
   const [swatch, setSwatch] = useState(0);
   const [lettered, setLettered] = useState(false);
   useEffect(() => {
     let gone = false;
     void Promise.race([
       // Both of the face's files: the Latin one and the one with the stacked Vietnamese marks.
-      document.fonts.load(LETTERING, "Hạt Nâu Ễộữẵ").catch(() => []),
+      document.fonts.load(LETTERING, `${DEFAULT_NAME} Ễộữẵ`).catch(() => []),
       new Promise((resolve) => window.setTimeout(resolve, PATIENCE)),
     ]).then(() => {
       if (!gone) setLettered(true);
@@ -50,7 +50,7 @@ export function ShopNameProvider({ children }: { children: ReactNode }) {
       swatch,
       setSwatch,
       ink,
-      printedName: name.trim() || EMPTY_NAME,
+      printedName: name.trim() || DEFAULT_NAME,
     }),
     [name, swatch, ink],
   );

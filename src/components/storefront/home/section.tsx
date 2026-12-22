@@ -47,7 +47,7 @@ export function SectionTitle({
       className={cn(
         serif.className,
         "font-medium text-balance [font-stretch:75%]",
-        large ? "text-[5.75rem] leading-[1.1]" : "text-[3rem] leading-[1.2]",
+        large ? "text-[3.75rem] leading-[1.15]" : "text-[2.75rem] leading-[1.2]",
       )}
     >
       {children}
