@@ -11,7 +11,8 @@ import {
   type MarketPriceRow,
 } from "./data/market-prices";
 import { QuoteLink } from "./hero-controls";
-import { LandingSection, SectionLead, SectionTitle } from "./section";
+import { LANDING_ASSETS } from "./data/landing-assets";
+import { LandingSection, SectionLead, SectionPlate, SectionTitle } from "./section";
 
 const whole = new Intl.NumberFormat("vi-VN");
 const day = new Intl.DateTimeFormat("vi-VN", {
@@ -31,11 +32,19 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
   if (shown.length === 0) return null;
   const sources = marketSources(rows);
   return (
-    <LandingSection labelledBy="prices-title" className="bg-bg-subtle">
+    <LandingSection
+      labelledBy="prices-title"
+      className="bg-bg-subtle"
+      plate={
+        // Sold by the carton: the racks of sealed cartons.
+        <SectionPlate src={LANDING_ASSETS.P4.src} position="50% 55%">
+          <SectionTitle id="prices-title">Giá thị trường để bạn so</SectionTitle>
+        </SectionPlate>
+      }
+    >
       <div className="grid grid-cols-12 gap-x-6">
         <div className="col-span-4">
-          <SectionTitle id="prices-title">Giá thị trường để bạn so</SectionTitle>
-          <SectionLead className="mt-6">
+          <SectionLead>
             Khoảng giá các nhà in khác công bố trên trang của họ, đọc ngày{" "}
             {day.format(new Date(MARKET_PRICES_READ_ON))}. Đây không phải giá của chúng tôi.
           </SectionLead>

@@ -1,6 +1,6 @@
 import { LANDING_LINKS } from "./data/landing-facts";
 import { hasEvery, type PrintFacts } from "./data/print-facts";
-import { LandingSection, SectionLead, SectionLink, SectionTitle } from "./section";
+import { LandingSection, SectionLead, SectionLink, SectionPlate, SectionTitle } from "./section";
 
 const whole = new Intl.NumberFormat("vi-VN");
 const day = new Intl.DateTimeFormat("vi-VN", {
@@ -22,11 +22,21 @@ export function MethodTable({ facts }: { facts: PrintFacts | null }) {
   const withQuantity = hasEvery(rows, "minQuantity");
   const withDays = hasEvery(rows, "leadTimeDays");
   return (
-    <LandingSection labelledBy="methods-title" className="bg-bg-subtle">
+    <LandingSection
+      labelledBy="methods-title"
+      className="bg-bg-subtle"
+      plate={
+        // The flexo press: paper printed flat, from roll to roll (shot S2 of QUY-TRINH-THAT.md).
+        <SectionPlate src="/landing/real/s2-flexo-press.webp" position="50% 45%">
+          <div className="max-w-[40rem]">
+            <SectionTitle id="methods-title">Chọn cách in theo số màu và nét của mẫu</SectionTitle>
+          </div>
+        </SectionPlate>
+      }
+    >
       <div className="grid grid-cols-12 gap-x-6">
         <div className="col-span-4">
-          <SectionTitle id="methods-title">Chọn cách in theo số màu và nét của mẫu</SectionTitle>
-          <SectionLead className="mt-6">
+          <SectionLead>
             {facts && (withQuantity || withDays)
               ? `Số lượng và số ngày là mức đang cấu hình cho từng cách in, cập nhật ngày ${day.format(new Date(facts.asOf))}. Con số của đơn hàng nằm trong báo giá.`
               : "Số lượng tối thiểu và thời gian in của đơn hàng nằm trong báo giá."}

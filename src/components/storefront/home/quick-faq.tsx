@@ -56,7 +56,7 @@ export function faqItems(facts: PrintFacts | null): { question: string; answer: 
 export function QuickFaq({ facts }: { facts: PrintFacts | null }) {
   const items = faqItems(facts);
   return (
-    <LandingSection labelledBy="faq-title">
+    <LandingSection labelledBy="faq-title" className="[&>div:last-child]:py-12">
       <div className="grid grid-cols-12 gap-x-6">
         <div className="col-span-4">
           <SectionTitle id="faq-title">Khách hay hỏi trước khi gửi yêu cầu</SectionTitle>
@@ -65,13 +65,9 @@ export function QuickFaq({ facts }: { facts: PrintFacts | null }) {
           </SectionLink>
         </div>
         <div className="border-border-default col-span-8 border-t">
-          {items.map((item, index) => (
-            <details
-              key={item.question}
-              open={index === 0}
-              className="border-border-default group border-b"
-            >
-              <summary className="font-display focus-visible:ring-accent flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-xl leading-7 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          {items.map((item) => (
+            <details key={item.question} className="border-border-default group border-b">
+              <summary className="font-display focus-visible:ring-accent flex cursor-pointer list-none items-center justify-between gap-6 py-3.5 text-lg leading-7 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                 {item.question}
                 <span
                   aria-hidden="true"

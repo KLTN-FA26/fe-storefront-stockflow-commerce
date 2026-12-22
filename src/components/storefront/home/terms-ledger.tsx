@@ -1,21 +1,25 @@
 import Link from "next/link";
 
 import { TERMS_LEDGER } from "./data/landing-facts";
-import { LandingSection, SectionLead, SectionTitle } from "./section";
+import { LANDING_ASSETS } from "./data/landing-assets";
+import { LandingSection, SectionLead, SectionPlate, SectionTitle } from "./section";
 
 /** Section 7: the contract's default figures as a ledger - the figure, what it is, where it is explained. No cards. */
 export function TermsLedger() {
   return (
-    <LandingSection labelledBy="terms-title">
-      <div className="grid grid-cols-12 gap-x-6">
-        <div className="col-span-7">
+    <LandingSection
+      labelledBy="terms-title"
+      plate={
+        // The desk the contract was signed on: the sheet, the pen, the seal.
+        <SectionPlate src={LANDING_ASSETS.P8.src} position="50% 62%">
           <SectionTitle id="terms-title">Những con số có sẵn trong hợp đồng</SectionTitle>
-        </div>
-        <SectionLead className="col-span-4 col-start-9 self-end">
-          Đây là mức mặc định. Hợp đồng của bạn ghi con số áp dụng cho đơn của bạn.
-        </SectionLead>
-      </div>
-      <dl className="border-border-default mt-16 border-t">
+          <SectionLead className="mt-4 max-w-[34rem] text-white/80">
+            Đây là mức mặc định. Hợp đồng của bạn ghi con số áp dụng cho đơn của bạn.
+          </SectionLead>
+        </SectionPlate>
+      }
+    >
+      <dl className="border-border-default border-t">
         {TERMS_LEDGER.map((row) => (
           <div
             key={row.text}

@@ -1,7 +1,7 @@
 import { BRAND } from "@/constants";
 
 import { LANDING_FACTS, LANDING_LINKS, type SellerProfile } from "./data/landing-facts";
-import { SectionLead, SectionLink, SectionTitle } from "./section";
+import { SectionLead, SectionLink, SectionPlate, SectionTitle } from "./section";
 
 /** The first sentence: the legal entity as the system prints it on contracts, or the brand alone while none is known. */
 export function sellerSentence(seller: SellerProfile | null | undefined): string {
@@ -19,27 +19,25 @@ export function sellerSentence(seller: SellerProfile | null | undefined): string
 export function WhoWeAre({ seller }: { seller?: SellerProfile | null }) {
   return (
     <section aria-labelledby="who-title" data-landing className="bg-bg-surface text-ink-primary">
-      <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 items-end gap-x-6 px-10 pt-24 pb-6">
-        <div className="col-span-7">
-          <p
-            data-enter="rise"
-            className="text-ink-tertiary mb-4 text-sm tracking-[0.08em] uppercase"
-          >
-            Ai làm năm bước ấy
-          </p>
+      {/*
+        The journey's last picture, seen as it ends: the plant and its warehouse from the air, one door open, the
+        truck at it (shot S8 of QUY-TRINH-THAT.md). The moving cup line that stood here was withdrawn: cups do not
+        leave a forming machine standing apart on a flat belt.
+      */}
+      <SectionPlate src="/landing/real/s8a-aerial-roof.webp" position="50% 58%" tall>
+        <p data-enter="rise" className="mb-4 text-sm tracking-[0.08em] text-white/70 uppercase">
+          Ai làm năm bước ấy
+        </p>
+        <div className="max-w-[44rem]">
           <SectionTitle id="who-title">Xưởng in, kho và xe đều do chúng tôi điều phối</SectionTitle>
         </div>
-        <SectionLead className="col-span-4 col-start-9">
+        <SectionLead className="mt-5 max-w-[34rem] text-white/80">
           {sellerSentence(seller)} Ly và túi in tại xưởng của công ty, về kho trong thùng đã dán mã,
           rồi đi xe nguyên chuyến đến địa chỉ của bạn.
         </SectionLead>
-      </div>
-      {/*
-        No picture here for now: the moving cup line was withdrawn because cups do not leave a forming machine
-        standing apart on a flat belt (QUY-TRINH-THAT.md). The collecting table (its shot S5) takes this place.
-      */}
+      </SectionPlate>
       {/* The warehouse and the dock were the journey's own screens; they are not shown again as thumbnails. */}
-      <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 items-end gap-x-6 px-10 pt-12 pb-20">
+      <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 items-end gap-x-6 px-10 pt-10 pb-14">
         <div className="col-span-7">
           <SectionLead>
             Bạn làm việc trong một tài khoản, với một nhân viên Sale phụ trách. Chat với nhân viên
