@@ -18,7 +18,7 @@ export function QuoteLink({ className, label }: { className?: string; label?: st
       href={quoteTarget(useSignedIn())}
       aria-label={label}
       className={cn(
-        "inline-flex items-center justify-center rounded-[var(--r-sm)] font-semibold whitespace-nowrap transition-colors",
+        "m-press inline-flex items-center justify-center rounded-[var(--r-sm)] font-semibold whitespace-nowrap",
         "focus-visible:ring-accent focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
         className,
       )}

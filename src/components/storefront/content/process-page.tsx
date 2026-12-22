@@ -1,151 +1,103 @@
-import Image from "next/image";
-
 import { cn } from "@/lib/cn";
+import { ORDER_PROCESS } from "@/content/pages/order-process";
 
 import { ContentBlocks } from "./content-blocks";
 import { ContentSection } from "./content-section";
-import { contentContainer, PageHeading, RelatedLinks } from "./page-frame";
-import { RichText } from "./rich-text";
+import { Opening, openingTitle } from "./opening";
+import { contentContainer, RelatedLinks, UpdatedLine } from "./page-frame";
+import { ProcessPhase } from "./process-phase";
+import { Thing } from "./process-things";
 
-import type { ProcessPageContent, ProcessPhase, ProcessStep } from "@/content/types";
+import type { ProcessThing } from "@/content/types";
 
-const phaseId = (index: number) => `giai-doan-${index + 1}`;
+/** Where each thing hangs on the line of the opening, on a stage 80rem wide and 26rem high. */
+const STOPS: Readonly<Record<ProcessThing, { left: string; top: string; width: string }>> = {
+  file: { left: "-1.4rem", top: "5rem", width: "11.5rem" },
+  contract: { left: "12rem", top: "9rem", width: "8.25rem" },
+  sheet: { left: "22rem", top: "10rem", width: "15rem" },
+  cup: { left: "38.5rem", top: "4.75rem", width: "8.75rem" },
+  carton: { left: "49rem", top: "4rem", width: "10.5rem" },
+  truck: { left: "60rem", top: "-1.5rem", width: "25rem" },
+};
 
-/** One step: its number, what is done and by whom, and beside it how long it may take and what the customer gets. */
-function Step({ step, number }: { step: ProcessStep; number: number }) {
-  return (
-    <li
-      id={step.id}
-      className="border-border-default grid scroll-mt-[var(--header-h)] grid-cols-8 gap-x-6 border-t py-7"
-    >
-      <div className="col-span-5 grid grid-cols-[3rem_1fr]">
-        <span
-          aria-hidden="true"
-          className="text-ink-tertiary text-xl leading-7 font-semibold tabular-nums"
-        >
-          {number}
-        </span>
-        <div>
-          <h3 className="text-ink-primary text-xl leading-7 font-semibold">
-            <span className="sr-only">Bước {number}:</span> {step.title}
-          </h3>
-          <p className="text-read text-ink-secondary mt-2 text-pretty">
-            <RichText text={step.who} />
-          </p>
-        </div>
-      </div>
-      <dl className="col-span-3 space-y-3 text-[0.9375rem] leading-6">
-        {step.yours ? (
-          <div>
-            <dt className="sr-only">Phần của bạn</dt>
-            <dd className="text-ink-mark font-semibold">Bạn cần làm</dd>
-          </div>
-        ) : null}
-        {step.when ? (
-          <div>
-            <dt className="text-ink-tertiary text-note">Thời hạn</dt>
-            <dd className="text-ink-primary">
-              <RichText text={step.when} />
-            </dd>
-          </div>
-        ) : null}
-        {step.get ? (
-          <div>
-            <dt className="text-ink-tertiary text-note">Bạn nhận được</dt>
-            <dd className="text-ink-primary">
-              <RichText text={step.get} />
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-    </li>
-  );
-}
-
-function Phase({ phase, id, from }: { phase: ProcessPhase; id: string; from: number }) {
-  return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="grid scroll-mt-[var(--header-h)] grid-cols-12 gap-x-6 pt-16"
-    >
-      <div className="col-span-4 pr-10">
-        <div className="sticky top-[calc(var(--header-h)+1.5rem)]">
-          <h2 id={`${id}-title`} className="heading-serif text-section text-ink-primary mb-5">
-            {phase.title}
-          </h2>
-          {phase.picture ? (
-            <div className={cn("relative aspect-[4/3]", phase.picture.cut && "bg-print-moss")}>
-              <Image
-                src={phase.picture.src}
-                alt={phase.picture.alt}
-                fill
-                sizes="33vw"
-                className={phase.picture.cut ? "object-contain p-6" : "object-cover"}
-                style={{ objectPosition: phase.picture.position ?? "50% 50%" }}
-              />
-            </div>
-          ) : null}
-        </div>
-      </div>
-      <ol start={from} className="border-border-default col-span-8 border-b">
-        {phase.steps.map((step, index) => (
-          <Step key={step.id} step={step} number={from + index} />
-        ))}
-      </ol>
-    </section>
-  );
-}
+/** The stretch of the line in the opening; it leaves the stage where the line of the steps begins. */
+const LINE =
+  "M-640 250C-400 300-160 170 60 185S250 262 400 258 560 190 660 165 780 150 860 150 1330 60 1330 210 1080 270 1080 390V440";
 
 /**
- * The process page: the order in four stretches, each with a picture of what happens in it and its steps beside it.
- * The strip at the top is the whole way at a glance and jumps to a stretch.
+ * The process page: one line runs from the title to the last step, and what hangs on it is the order itself, as a
+ * file, a signed page, a sheet, a cup, a carton and a truck. The opening is the whole way at a glance; each thing
+ * leads to its step.
  */
-export function ProcessPage({ content }: { content: ProcessPageContent }) {
-  const starts = content.phases.map(
-    (_, index) =>
-      1 + content.phases.slice(0, index).reduce((sum, phase) => sum + phase.steps.length, 0),
-  );
+export function ProcessPage() {
+  const { title, summary, phases, sections, related, updated } = ORDER_PROCESS;
+  const steps = phases.flatMap((phase) => phase.steps);
   return (
-    <>
-      <PageHeading title={content.title} summary={content.summary} />
-      <nav aria-label="Các giai đoạn" className="bg-bg-subtle border-border-default border-y">
-        <ol className={cn(contentContainer, "grid grid-cols-4 py-8")}>
-          {content.phases.map((phase, index) => {
-            const from = starts[index] ?? 1;
-            return (
-              <li key={phase.title} className="border-ink-primary relative border-t pt-4 pr-6">
-                <span
-                  aria-hidden="true"
-                  className="bg-ink-primary absolute -top-[0.34rem] left-0 size-[0.625rem] rounded-full"
-                />
-                <a
-                  href={`#${phaseId(index)}`}
-                  className="text-ink-primary focus-visible:ring-accent rounded-[var(--r-sm)] text-lg font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  {phase.title}
-                </a>
-                <p className="text-ink-secondary text-note mt-1">
-                  Bước {from} đến {from + phase.steps.length - 1}
-                </p>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-      <div className={contentContainer}>
-        {content.phases.map((phase, index) => (
-          <Phase key={phase.title} phase={phase} id={phaseId(index)} from={starts[index] ?? 1} />
-        ))}
+    <div data-tone="indigo" className="bg-bg-surface text-ink-primary">
+      <div className="bg-print-indigo text-stock-paper [--accent:var(--stock-paper)]">
+        <Opening ground="" className="flex flex-col justify-between">
+          <div className="grid grid-cols-12 gap-x-6 pt-10">
+            <h1 className={cn(openingTitle, "col-span-5")}>{title}</h1>
+            <p className="text-lead col-span-6 pt-3 text-pretty">{summary[0]}</p>
+          </div>
+          <nav aria-label="Các bước chính" className="relative h-[26rem]">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1280 416"
+              className="absolute top-0 left-0 h-[26rem] w-[80rem] overflow-visible"
+            >
+              <path d={LINE} fill="none" stroke="var(--print-pale)" strokeWidth="10" />
+            </svg>
+            <ol>
+              {steps.map((step) =>
+                step.thing ? (
+                  <li key={step.id} className="absolute" style={STOPS[step.thing]}>
+                    <a
+                      href={`#${step.id}`}
+                      className="focus-visible:ring-stock-paper group block rounded-[var(--r-sm)] text-center focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:outline-none"
+                    >
+                      <Thing thing={step.thing} className="w-full" />
+                      <span className="mt-3 block text-base font-semibold whitespace-nowrap underline-offset-4 group-hover:underline">
+                        {step.short}
+                      </span>
+                    </a>
+                  </li>
+                ) : null,
+              )}
+            </ol>
+          </nav>
+        </Opening>
+        <div className={cn(contentContainer, "relative pb-20")}>
+          <span
+            aria-hidden="true"
+            className="bg-print-pale absolute top-0 bottom-32 left-[calc(var(--page-x)+67.5rem)] w-[0.625rem] -translate-x-1/2 rounded-b-full max-[85rem]:hidden"
+          />
+          {phases.map((phase, index) => (
+            <ProcessPhase
+              key={phase.title}
+              phase={phase}
+              id={`giai-doan-${index + 1}`}
+              from={
+                1 + phases.slice(0, index).reduce((sum, { steps: past }) => sum + past.length, 0)
+              }
+            />
+          ))}
+        </div>
       </div>
-      <div className={cn(contentContainer, "pt-20 pb-20")}>
-        {content.sections.map((section) => (
-          <ContentSection key={section.id} id={section.id} title={section.title}>
+      <div className={cn(contentContainer, "pt-16 pb-20")}>
+        {sections.map((section, index) => (
+          <ContentSection
+            key={section.id}
+            id={section.id}
+            title={section.title}
+            plain={index === 0}
+          >
             <ContentBlocks blocks={section.blocks} />
           </ContentSection>
         ))}
       </div>
-      <RelatedLinks links={content.related} />
-    </>
+      <RelatedLinks links={related} />
+      <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+    </div>
   );
 }

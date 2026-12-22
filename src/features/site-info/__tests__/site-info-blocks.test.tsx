@@ -92,7 +92,7 @@ describe("print sections", () => {
   it("still tell the methods apart in words when the figures are missing", () => {
     render(<PrintComparison />);
     expect(screen.getByRole("columnheader", { name: "In lụa" })).toBeInTheDocument();
-    expect(screen.getByRole("rowheader", { name: "Hợp với" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "Cách làm" })).toBeInTheDocument();
     expect(screen.queryByRole("rowheader", { name: "Mực trắng" })).not.toBeInTheDocument();
   });
 

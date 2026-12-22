@@ -15,7 +15,7 @@ export default function FaqRoutePage() {
           __html: JSON.stringify(faqStructuredData(FAQ)).replace(/</g, "\\u003c"),
         }}
       />
-      <FaqPage content={FAQ} />
+      <FaqPage />
     </>
   );
 }

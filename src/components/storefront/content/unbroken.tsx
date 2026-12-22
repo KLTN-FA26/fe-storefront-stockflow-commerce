@@ -1,5 +1,6 @@
 /** Words of two syllables that read wrongly when a heading breaks between them. */
-const PAIRS = /(dữ liệu|màn hình|yêu cầu|tài khoản|hợp đồng|huỷ đơn|khiếu nại)/i;
+const PAIRS =
+  /(dữ liệu|thiết kế|chuyển khoản|công ty|túi kraft|màn hình|yêu cầu|tài khoản|hợp đồng|huỷ đơn|khiếu nại)/i;
 
 /** A heading whose two-syllable words stay on one line; what it says is unchanged. */
 export function Unbroken({ text }: { text: string }) {

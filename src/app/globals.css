@@ -64,6 +64,12 @@
   --print-indigo: #213f78;
   --print-moss: #355540;
   --print-coffee: #523227;
+  /* Moss as a wall behind products, and the shelf before it. */
+  --ground-moss: #274034;
+  --ground-moss-low: #1d3127;
+  /* The deep red of the sample print, and the ochre of a sunlit road. */
+  --ground-wine: #5c1424;
+  --ground-ochre: #dca545;
   /* Light enough to be lost on kraft. */
   --print-pale: #f0d9a0;
   /* Brick for words and thin lines on the page itself: lifted in the dark theme (6:1). */
@@ -80,6 +86,8 @@
   --r-lg: 12px;
   --r-xl: 16px;
   --r-full: 9999px;
+  /* a sheet of paper lying on a coloured ground */
+  --sh-leaf: 0 1rem 1.75rem rgba(32, 12, 6, 0.28);
   /* shadows */
   --sh-sm: 0 1px 2px rgba(26, 27, 24, 0.06), 0 1px 3px rgba(26, 27, 24, 0.08);
   --sh-md: 0 4px 12px rgba(26, 27, 24, 0.08);
@@ -125,6 +133,105 @@
   --special-ink: #b9a3ec;
 }
 
+/*
+ * A public page has a ground of its own, one of the inks: its opening stands on the ink itself, and what is read rests
+ * on warm paper (light) or on a calm dark of the same hue. Set on a wrapper, the tokens inside follow, links included.
+ * Text >= 7:1, notes and links >= 4.9:1 on every surface below.
+ */
+[data-tone] {
+  --bg-surface: #fbf8f1;
+  --bg-subtle: #f4eee1;
+  --bg-muted: #ebe2d1;
+  --border-default: #dfd5c3;
+  --border-strong: #c2b299;
+  --ink-primary: #20140f;
+  --ink-secondary: #574840;
+  --ink-tertiary: #6a5a4f;
+  --brand: var(--ink-primary);
+}
+[data-tone="moss"] {
+  --accent: var(--print-moss);
+}
+[data-tone="indigo"] {
+  --accent: var(--print-indigo);
+}
+[data-tone="brick"] {
+  --accent: var(--print-brick);
+}
+[data-tone="coffee"] {
+  --accent: #7a4a2f;
+}
+[data-tone="wine"] {
+  --accent: #7d1d32;
+}
+[data-tone="ochre"] {
+  --accent: #7c5110;
+}
+[data-tone="slate"] {
+  --accent: #2c5567;
+}
+:root[data-theme="dark"] [data-tone] {
+  --ink-primary: #f6f1e7;
+  --ink-secondary: #c2bbad;
+  --ink-tertiary: #a69f92;
+}
+:root[data-theme="dark"] [data-tone="moss"] {
+  --bg-surface: #121a15;
+  --bg-subtle: #19241d;
+  --bg-muted: #223028;
+  --border-default: #2c3b32;
+  --border-strong: #415448;
+  --accent: #a9d0b4;
+}
+:root[data-theme="dark"] [data-tone="indigo"] {
+  --bg-surface: #10151f;
+  --bg-subtle: #171f2d;
+  --bg-muted: #202a3b;
+  --border-default: #29344a;
+  --border-strong: #3d4b66;
+  --accent: #a9c4f0;
+}
+:root[data-theme="dark"] [data-tone="brick"] {
+  --bg-surface: #1c1310;
+  --bg-subtle: #271a16;
+  --bg-muted: #33231d;
+  --border-default: #402c25;
+  --border-strong: #5a4036;
+  --accent: #f0a78f;
+}
+:root[data-theme="dark"] [data-tone="coffee"] {
+  --bg-surface: #18120e;
+  --bg-subtle: #221a15;
+  --bg-muted: #2e241d;
+  --border-default: #3b2f27;
+  --border-strong: #56463b;
+  --accent: #e6b78c;
+}
+:root[data-theme="dark"] [data-tone="wine"] {
+  --bg-surface: #1a1012;
+  --bg-subtle: #25171a;
+  --bg-muted: #322024;
+  --border-default: #422a2f;
+  --border-strong: #5e3d44;
+  --accent: #f0a6af;
+}
+:root[data-theme="dark"] [data-tone="ochre"] {
+  --bg-surface: #17130b;
+  --bg-subtle: #211b10;
+  --bg-muted: #2d2516;
+  --border-default: #3b3121;
+  --border-strong: #554731;
+  --accent: #ecc374;
+}
+:root[data-theme="dark"] [data-tone="slate"] {
+  --bg-surface: #11171a;
+  --bg-subtle: #182024;
+  --bg-muted: #222c31;
+  --border-default: #2c383e;
+  --border-strong: #43535a;
+  --accent: #a9cedb;
+}
+
 /* ============================================================================
    TAILWIND v4 @theme
    ==========================================================================*/
@@ -166,6 +273,11 @@
   --color-print-indigo: var(--print-indigo);
   --color-print-moss: var(--print-moss);
   --color-print-coffee: var(--print-coffee);
+  --color-print-pale: var(--print-pale);
+  --color-ground-moss: var(--ground-moss);
+  --color-ground-moss-low: var(--ground-moss-low);
+  --color-ground-wine: var(--ground-wine);
+  --color-ground-ochre: var(--ground-ochre);
   --color-ink-mark: var(--ink-mark);
   --color-stock-ink: var(--stock-ink);
   --color-stock-white: var(--stock-white);
