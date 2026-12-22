@@ -1,13 +1,12 @@
 "use client";
 
-import { cn } from "@/lib/cn";
-
 import {
   ContentTable,
   DataLoading,
   DataUnavailable,
   MethodDiagram,
 } from "@/components/storefront/content";
+import { INK_DOTS } from "@/components/storefront/home/cup-demo-artwork";
 import { PRINT_METHODS, type MethodProfile } from "@/content/pages/print-methods";
 
 import { usePrintFacts } from "../queries";
@@ -29,24 +28,17 @@ const label =
   "text-ink-secondary text-note w-[13%] py-[clamp(0.625rem,1.4svh,1.125rem)] pr-4 text-left align-top font-medium";
 const cell = "py-[clamp(0.625rem,1.4svh,1.125rem)] pr-6 align-top";
 
-/** One dot per colour a method can lay, so the difference shows before the number is read. */
+/** One dot per colour a method can lay, in the inks of the opening cup, so the difference shows before the number is read. */
 function Colours({ count }: { count: number }) {
-  const INKS = [
-    "bg-print-brick",
-    "bg-print-indigo",
-    "bg-print-moss",
-    "bg-print-coffee",
-    "bg-stock-kraft",
-    "bg-ink-tertiary",
-  ];
   return (
     <span className="flex items-center gap-3">
       <span className="text-2xl leading-8 font-semibold tabular-nums">{count}</span>
       <span aria-hidden="true" className="flex gap-1">
-        {Array.from({ length: Math.min(count, INKS.length) }, (_, index) => (
+        {INK_DOTS.slice(0, count).map((colour) => (
           <span
-            key={index}
-            className={cn("border-ink-primary/45 size-3.5 rounded-full border", INKS[index])}
+            key={colour}
+            className="border-ink-primary/45 size-3.5 rounded-full border"
+            style={{ background: colour }}
           />
         ))}
       </span>

@@ -16,6 +16,19 @@ export const INKS: readonly CupInk[] =
 /** How many of them, from the first, are the season's own; the others print the everyday edition. */
 export const SEASONAL = INKS.length - CUP_INKS.thuong.length;
 
+/**
+ * Up to six of these inks that are told apart at the size of a dot, for a sample of how many colours a print has: the
+ * two of the cup a visitor meets first, then a light and a deep one in turn.
+ */
+export const INK_DOTS: readonly string[] = [
+  ...new Set([
+    INKS[0]!.colour,
+    INKS[0]!.second,
+    ...CUP_INKS.thuong.map((ink, index) => (index % 2 ? ink.colour : ink.second)),
+    ...INKS.map((ink) => ink.colour),
+  ]),
+].slice(0, 6);
+
 export const inkCalled = (name: string): CupInk =>
   INKS.find((ink) => ink.name === name) ?? INKS[0]!;
 
