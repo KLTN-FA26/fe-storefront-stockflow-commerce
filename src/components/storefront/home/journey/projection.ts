@@ -67,6 +67,8 @@ export function mountProjection({
   let round = 0;
   let gone = false;
   let all = false;
+  /** The place last asked for and not here yet: its pictures go before the others. */
+  let wanted = 0;
   let drawn = "";
 
   /** Waits for a moment in which the page stands still, but never long. */
@@ -86,9 +88,16 @@ export function mountProjection({
     drawn = "";
   };
   const load = async () => {
-    for (const { name, src } of REEL) {
+    const left = [...REEL];
+    while (left.length) {
+      const needed = needs(wanted);
+      const urgent = left.findIndex(
+        ({ name }) => needed.includes(name) || (name === "P9" && needed.includes(LABELLED)),
+      );
+      const [{ name, src }] = left.splice(Math.max(0, urgent), 1) as [(typeof REEL)[number]];
       const picture = await fetchPicture(src).catch(() => null);
-      await quiet();
+      // The camera stands waiting for an urgent one, so there is no move for it to disturb.
+      if (urgent < 0 || film.has(...needed)) await quiet();
       if (gone) return;
       if (!picture) continue;
       if (name === DOCK) dock = picture;
@@ -107,8 +116,6 @@ export function mountProjection({
     }
     all = true;
   };
-  void load();
-
   const needs = (place: number): string[] => {
     const { shot, move } = PLACES[place]!;
     if (!shot) return [];
@@ -120,6 +127,8 @@ export function mountProjection({
       ...(move?.kind === "descend" ? ["S8A"] : []),
     ];
   };
+
+  void load();
 
   /** The label's box across and down the picture. */
   const label = PRINT_ZONES.carton;
@@ -208,7 +217,11 @@ export function mountProjection({
   };
 
   return {
-    loaded: (place) => film.ready() && film.has(...needs(place)),
+    loaded(place) {
+      const here = film.ready() && film.has(...needs(place));
+      if (!here) wanted = place;
+      return here;
+    },
     complete: () => all && film.ready(),
     print(ink, name) {
       if (look.ink === ink && look.name === name) return;

@@ -63,6 +63,7 @@ export function createPlayer({
       asked = placeFor(scroll, asked);
       const goal = ARRIVES[asked]!;
       let cut = false;
+      const before = now;
       if (first || !seen()) {
         cut = first || now !== goal;
         first = false;
@@ -108,9 +109,9 @@ export function createPlayer({
         if (settled !== leans[place]) leaning = true;
         leans[place] = settled;
       }
-      // Waiting in the dark for a picture is calm too: pictures are fetched and sent up only when nothing moves.
+      // Waiting for a picture, in the dark or before setting off, is calm too: they are sent up when nothing moves.
       const still = veil === 0 || (hiding && veil === 1);
-      calmFor = now === goal && !leaning && still ? calmFor + dt : 0;
+      calmFor = now === before && !leaning && still ? calmFor + dt : 0;
       // The dock dims only as it leaves the window, so no stop of the wheel lands on a black screen.
       const dark = Math.min(1, Math.max(0, raw - JOURNEY_SPAN)) * 0.6;
       show({ now, rate, leans, veil: Math.max(veil, dark), cut });
