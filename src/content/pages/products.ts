@@ -12,12 +12,6 @@ export interface ProductEntry {
   text: string;
 }
 
-export interface ProductGroup {
-  id: string;
-  title: string;
-  products: readonly [ProductEntry, ProductEntry];
-}
-
 export const PRODUCTS = {
   title: "Sản phẩm nhận in",
   description:
@@ -26,58 +20,41 @@ export const PRODUCTS = {
   summary: [
     "Bốn loại ly và hai loại túi, in theo thiết kế của doanh nghiệp bạn. Chọn theo màu nền trước: nền quyết định màu in lên trông thế nào.",
   ],
-  /** What the name on the pictures is. */
-  sampleNote: "Tên in trên ảnh là mẫu minh hoạ.",
-  groups: [
+  items: [
     {
-      id: "ly-giay",
-      title: "Ly giấy",
-      products: [
-        {
-          code: "CUP_PAPER_WHITE",
-          name: "Ly giấy trắng",
-          text: "Hợp với thiết kế có màu sáng. Phần màu trắng của thiết kế là màu giấy, không in mực trắng.",
-        },
-        {
-          code: "CUP_KRAFT",
-          name: "Ly giấy kraft",
-          text: "Hợp với logo màu đậm. Màu in tối và trầm hơn trên nền nâu; màu trắng hoặc rất nhạt có thể không lên rõ.",
-        },
-      ],
+      code: "CUP_PAPER_WHITE",
+      name: "Ly giấy trắng",
+      text: "Hợp với thiết kế có màu sáng. Phần màu trắng của thiết kế là màu giấy, không in mực trắng.",
     },
     {
-      id: "ly-nhua",
-      title: "Ly nhựa",
-      products: [
-        {
-          code: "CUP_PET",
-          name: "Ly nhựa PET",
-          text: "Thành ly trong, nhìn rõ đồ uống. Muốn có màu trắng thì phải in bằng mực trắng.",
-        },
-        {
-          code: "CUP_PP",
-          name: "Ly nhựa PP",
-          text: "Thành ly mờ hơn PET. Màu trắng cũng là một màu mực, phải in bằng mực trắng.",
-        },
-      ],
+      code: "CUP_KRAFT",
+      name: "Ly giấy kraft",
+      text: "Hợp với logo màu đậm. Màu in tối và trầm hơn trên nền nâu; màu trắng hoặc rất nhạt có thể không lên rõ.",
     },
     {
-      id: "tui-kraft",
-      title: "Túi kraft",
-      products: [
-        {
-          code: "BAG_KRAFT_BROWN",
-          name: "Túi kraft nâu",
-          text: "Cùng nền nâu với ly kraft, nên dùng màu đậm.",
-        },
-        {
-          code: "BAG_KRAFT_WHITE",
-          name: "Túi kraft trắng",
-          text: "Nền trắng, dùng được cả màu sáng.",
-        },
-      ],
+      code: "CUP_PET",
+      name: "Ly nhựa PET",
+      text: "Thành ly trong, nhìn rõ đồ uống. Muốn có màu trắng thì phải in bằng mực trắng.",
     },
-  ] as const satisfies readonly ProductGroup[],
+    {
+      code: "CUP_PP",
+      name: "Ly nhựa PP",
+      text: "Thành ly mờ hơn PET. Màu trắng cũng phải in bằng mực trắng.",
+    },
+    {
+      code: "BAG_KRAFT_BROWN",
+      name: "Túi kraft nâu",
+      text: "Cùng nền nâu với ly kraft, nên dùng màu đậm.",
+    },
+    {
+      code: "BAG_KRAFT_WHITE",
+      name: "Túi kraft trắng",
+      text: "Nền trắng, dùng được cả màu sáng lẫn màu đậm.",
+    },
+  ] as const satisfies readonly ProductEntry[],
+  /** Under the products: what the name on the pictures and the figures beside them are. */
+  sampleNote:
+    "Tên in trên ảnh là mẫu minh hoạ. Số lượng và số ngày của từng cách in là số tham khảo: đơn ít hơn vẫn được nhận, lịch giao của đơn ghi trong báo giá.",
   carton: {
     id: "theo-thung",
     title: "Đặt theo thùng",

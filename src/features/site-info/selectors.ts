@@ -188,3 +188,28 @@ export function productTypeRows(facts: PrintFacts | undefined): ProductTypeRow[]
       .map((method) => method.name),
   }));
 }
+
+export interface ProductFacts {
+  /** Sizes with a published template, as sold; empty when none is published. */
+  sizes: string[];
+  methods: MinimumRow[];
+}
+
+/** What the configuration says of one product type; null when it does not carry the type. */
+export function productFacts(facts: PrintFacts | undefined, code: string): ProductFacts | null {
+  const type = facts?.productTypes.find((each) => each.code === code);
+  if (!facts || !type) return null;
+  return {
+    sizes: [
+      ...new Set(type.templates.flatMap(({ variantName }) => (variantName ? [variantName] : []))),
+    ],
+    methods: facts.methods
+      .filter((method) => method.offers.some((offer) => offer.productTypeCode === code))
+      .map((method) => ({
+        code: method.code,
+        name: method.name,
+        quantity: minimumText(method.minOrderQuantity),
+        days: leadTimeText(method.leadTimeDays),
+      })),
+  };
+}

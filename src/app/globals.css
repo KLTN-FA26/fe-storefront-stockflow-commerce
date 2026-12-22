@@ -68,6 +68,8 @@
   --print-pale: #f0d9a0;
   /* Brick for words and thin lines on the page itself: lifted in the dark theme (6:1). */
   --ink-mark: var(--print-brick);
+  /* Words on the light stocks: 7:1 on kraft. */
+  --stock-ink: #20140f;
   --stock-white: #fbfaf7;
   --stock-paper: #f4efe5;
   --stock-kraft: #b98958;
@@ -165,6 +167,7 @@
   --color-print-moss: var(--print-moss);
   --color-print-coffee: var(--print-coffee);
   --color-ink-mark: var(--ink-mark);
+  --color-stock-ink: var(--stock-ink);
   --color-stock-white: var(--stock-white);
   --color-stock-clear: var(--stock-clear);
   --color-stock-paper: var(--stock-paper);

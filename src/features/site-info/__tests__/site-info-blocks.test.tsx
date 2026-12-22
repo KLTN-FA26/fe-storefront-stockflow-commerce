@@ -6,6 +6,7 @@ import { MOCK_PRINT_FACTS, MOCK_SELLER_PROFILE } from "@/lib/api/mock-site-info"
 
 import { FooterLegalBlock, SellerContacts, SellerDetails } from "../components/seller-blocks";
 import { PrintComparison, PrintMatrix, ProductTypes } from "../components/print-sections";
+import { ProductTypeFacts } from "../components/product-facts";
 import { ProductPrintTerms } from "../components/product-print-terms";
 import { printFactsDtoSchema, sellerProfileDtoSchema } from "../schemas";
 
@@ -118,7 +119,48 @@ describe("print sections", () => {
   it("list the product types with the methods that print them", () => {
     state.facts = printFactsDtoSchema.parse(MOCK_PRINT_FACTS);
     render(<ProductTypes />);
-    expect(screen.getAllByRole("cell", { name: "In lụa, In offset khô" })).toHaveLength(2);
+    expect(screen.getAllByRole("cell", { name: "In lụa, in offset khô" })).toHaveLength(2);
+  });
+});
+
+describe("ProductTypeFacts (products page)", () => {
+  const facts = (templates: unknown[]) =>
+    printFactsDtoSchema.parse({
+      productTypes: [{ code: "CUP_PP", name: "Ly nhựa PP", templates }],
+      methods: [
+        {
+          code: "SCREEN",
+          name: "In lụa",
+          minOrderQuantity: 1000,
+          offers: [{ productTypeCode: "CUP_PP", layout: "ONE_SIDE" }],
+        },
+        { code: "OFFSET", name: "In offset", offers: [] },
+      ],
+    });
+
+  it("lists the methods that print the product and each size once", () => {
+    state.facts = facts([
+      { variantName: "12 oz" },
+      { variantName: "12 oz" },
+      { variantName: "16 oz" },
+    ]);
+    render(<ProductTypeFacts code="CUP_PP" />);
+    expect(screen.getByRole("listitem")).toHaveTextContent("In lụaTừ 1.000 cái");
+    expect(screen.getByText("12 oz, 16 oz")).toBeInTheDocument();
+  });
+
+  it("leaves the sizes out when no template is published", () => {
+    state.facts = facts([]);
+    render(<ProductTypeFacts code="CUP_PP" />);
+    expect(screen.queryByText("Cỡ đã có khuôn")).not.toBeInTheDocument();
+  });
+
+  it("says so when the call failed or does not know the product", () => {
+    const { rerender } = render(<ProductTypeFacts code="CUP_PP" />);
+    expect(screen.getByText(/^Chưa tải được cách in của loại này/)).toBeInTheDocument();
+    state.facts = facts([]);
+    rerender(<ProductTypeFacts code="NOPE" />);
+    expect(screen.getByText(/^Chưa tải được cách in của loại này/)).toBeInTheDocument();
   });
 });
 

@@ -161,14 +161,17 @@ describe("SiteHeader for a visitor", () => {
       navigation.pathname = "/";
     });
 
-    it.each([
-      ...[...visitorLinks, ...visitorTrailingLinks].map(({ href, label }) => [href, label]),
-      ...policyMenu.links.map(({ href }) => [href, policyMenu.label]),
+    it.each<[string, string | null]>([
+      ...[...visitorLinks, ...visitorTrailingLinks].map(({ href, label }): [string, string] => [
+        href,
+        label,
+      ]),
+      ...policyMenu.links.map(({ href }): [string, string] => [href, policyMenu.label]),
       ["/", null],
       ["/gioi-thieu", null],
     ])("on %s is marked once in the menu: %s", (pathname, label) => {
       session.signedIn = false;
-      navigation.pathname = pathname ?? "/";
+      navigation.pathname = pathname;
       render(<SiteHeader />);
       const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
       const marked = nav.querySelectorAll("[aria-current], [data-current]");

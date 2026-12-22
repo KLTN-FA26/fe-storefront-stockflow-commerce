@@ -222,6 +222,12 @@ export function PrintMatrix() {
   );
 }
 
+/** "In lụa, in offset": the names are sentence starts in the configuration, and only the first one starts one here. */
+const inSentence = (names: readonly string[]) =>
+  names
+    .map((name, index) => (index ? name.charAt(0).toLowerCase() + name.slice(1) : name))
+    .join(", ");
+
 /** The product types the configuration offers, each with the methods that print it (the materials page). */
 export function ProductTypes() {
   const { data, isPending, refetch } = usePrintFacts();
@@ -241,7 +247,7 @@ export function ProductTypes() {
       head={["Loại hàng", "In được bằng"]}
       rows={rows.map((row) => [
         row.name,
-        row.methods.length > 0 ? row.methods.join(", ") : "Chưa có cách in",
+        row.methods.length > 0 ? inSentence(row.methods) : "Chưa có cách in",
       ])}
     />
   );

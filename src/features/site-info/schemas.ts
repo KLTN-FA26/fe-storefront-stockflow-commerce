@@ -77,6 +77,11 @@ export const printProductTypeDtoSchema = z.object({
   name: z.string().min(1),
   /** `CUP`, `BAG`, ...: the kind of surface printed. */
   shape: optionalText,
+  /** Up to four published templates of this type; the variant's name is the size as sold ("12 oz"). */
+  templates: z
+    .array(z.object({ variantName: optionalText }))
+    .nullish()
+    .transform((value) => value ?? []),
 });
 
 /** `GET /public/print-facts` (B7b): active types and methods, in the configuration's display order. */

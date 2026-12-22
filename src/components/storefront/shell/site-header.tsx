@@ -10,6 +10,7 @@ import {
 import { ChatHeaderLink } from "@/features/chat/components/chat-entry";
 import { NotificationBell } from "@/features/notification";
 import { Logo } from "@/components/shared/Logo";
+import { QuoteLink } from "@/components/storefront/quote-link";
 import { ThemeToggle } from "@/components/storefront/theme-toggle";
 
 import { HeaderSearch } from "./header-search";
@@ -114,6 +115,10 @@ export function SiteHeader({ account = false }: { account?: boolean }) {
               <HeaderAccountLink className={cn(actionLink, "hidden sm:inline-flex")} />
               <NotificationBell />
               <ThemeToggle />
+              {/* The way to a quote stays in reach while the page scrolls; the account pages have their own. */}
+              {account ? null : (
+                <QuoteLink className="bg-ink-primary text-bg-surface hover:bg-ink-primary/85 ml-3 hidden h-10 px-5 text-sm sm:inline-flex" />
+              )}
             </div>
           </div>
         </div>
