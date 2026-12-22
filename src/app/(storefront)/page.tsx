@@ -2,6 +2,7 @@ import { Closing } from "@/components/storefront/home/closing";
 import { cupWrapArea, loadPrintFacts } from "@/components/storefront/home/data/print-facts";
 import { ImageJourney } from "@/components/storefront/home/journey/image-journey";
 import { OpeningScript } from "@/components/storefront/home/journey/opening-script";
+import { LandingStops } from "@/components/storefront/home/landing-stops";
 import { MethodTable } from "@/components/storefront/home/method-table";
 import { PriceReference } from "@/components/storefront/home/price-reference";
 import { ProductShowcase } from "@/components/storefront/home/product-showcase";
@@ -39,6 +40,7 @@ export default async function HomePage() {
         <QuickFaq />
       </div>
       <Closing />
+      <LandingStops />
     </ShopNameProvider>
   );
 }

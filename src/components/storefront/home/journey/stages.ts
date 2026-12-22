@@ -58,7 +58,7 @@ export const STAGES: readonly Stage[] = [
     rail: "Giao nguyên xe",
     lines: ["Giao nguyên xe,", "theo từng đợt"],
     body: "Bạn trả tiền theo các đợt trong hợp đồng, tài xế không thu tiền.",
-    figure: { value: "Đã gồm", unit: "", label: "phí vận chuyển, trong đơn giá" },
+    figure: { value: "Đã gồm", unit: "", label: "phí vận chuyển trong đơn giá" },
     plate: "P5",
   },
 ];

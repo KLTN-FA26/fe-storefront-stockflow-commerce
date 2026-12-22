@@ -1,3 +1,6 @@
+import { cn } from "@/lib/cn";
+
+import { DEFAULT_NAME } from "../cup-demo-artwork";
 import { PRINT_ZONES } from "../data/landing-assets";
 import css from "./journey.module.css";
 import measured from "./papers.measured.json";
@@ -143,8 +146,48 @@ const placed = ([x, y, width, height]: Box) => ({
   height: vertical(height),
 });
 
+/**
+ * Where the quote names its buyer: the line it is addressed to and the logo of each item, [left, baseline, size, room to
+ * the right]. A visitor who typed a name reads their own there, set in the document's own face over the sample's.
+ */
+const NAMED = [
+  { at: [107.1, 190.6, 11.4, 340], over: 118, buyer: true },
+  { at: [170.6, 328.4, 10.2, 126], over: 47, buyer: false },
+  { at: [170.6, 444.6, 10.2, 126], over: 47, buyer: false },
+  { at: [192, 560.7, 10.2, 104], over: 47, buyer: false },
+] as const;
+/** From the top of a line set solid to its baseline, and how wide a bold letter runs, in shares of its size. */
+const RISE = 0.837;
+
+function Buyer({ name, soft = false }: { name: string; soft?: boolean }) {
+  return (
+    <span aria-hidden className={cn(css.buyer, soft && css.pageSoft)}>
+      {NAMED.map(({ at: [x, line, size, room], over, buyer }) => {
+        const text = buyer ? name.toLocaleUpperCase("vi") : name;
+        const fits = Math.min(size, room / (text.length * (buyer ? 0.74 : 0.56)));
+        return (
+          <span
+            key={line}
+            style={{
+              left: horizontal(x),
+              top: vertical(line - RISE * size),
+              minWidth: horizontal(over),
+              height: vertical(size),
+              lineHeight: `${(size / PAGE.width) * 100}cqw`,
+              fontSize: `${(fits / PAGE.width) * 100}cqw`,
+            }}
+          >
+            {text}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /** Laid inside the desk plate's box, on its blank sheet (`PRINT_ZONES.sheet`), so each page moves with the picture. */
-export function Papers() {
+export function Papers({ name }: { name: string }) {
+  const own = name !== DEFAULT_NAME;
   return (
     <div
       className={css.papers}
@@ -173,6 +216,7 @@ export function Papers() {
             {/* The page, and over it the same page out of focus, open at the lines that matter. */}
             {/* eslint-disable-next-line @next/next/no-img-element -- a page laid under boxes placed in its own points */}
             <img src={paper.src} alt={paper.alt} decoding="async" fetchPriority="low" />
+            {own && paper.id === "quote" ? <Buyer name={name} /> : null}
             {/* eslint-disable-next-line @next/next/no-img-element -- laid exactly over the one before */}
             <img
               src={paper.soft}
@@ -182,6 +226,7 @@ export function Papers() {
               fetchPriority="low"
               className={css.pageSoft}
             />
+            {own && paper.id === "quote" ? <Buyer name={name} soft /> : null}
             {paper.pending.map((box, index) => (
               <span key={`p${index}`} data-pending className={css.pending} style={placed(box)} />
             ))}

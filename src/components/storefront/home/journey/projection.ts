@@ -14,8 +14,13 @@ import { alongPrint, during, eased, FILM_LENGTH, placeAt, PRINT_STRIP, PLACES } 
 /** Seconds of one frame's exposure. */
 const EXPOSURE = 1 / 70;
 /** Dark between two rooms, in windows: the wall's end, the roof's thickness. */
-const WALL = 0.16;
-const ROOF = 0.12;
+export const WALL = 0.16;
+const ROOF = 0.07;
+/** How far along the strip of the press and the aisle the lens is, in windows. */
+export const pastWall = (now: number) => {
+  const { from, way } = placeAt("warehouse");
+  return (1 + WALL) * during(Math.min(1, Math.max(0, (now - from) / way)), 0, 0.72);
+};
 
 const REEL: readonly { name: string; src: string }[] = [
   { name: "blanks", src: LANDING_ASSETS.S3.src },
@@ -92,17 +97,25 @@ export interface Projection {
   dispose(): void;
 }
 
+const fetchTwice = (src: string) =>
+  fetchPicture(src)
+    .catch(() => wait(1500).then(() => fetchPicture(src)))
+    .catch(() => null);
+
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 export function mountProjection({
   canvas,
   stage,
   calm,
+  failed,
 }: {
   canvas: HTMLCanvasElement;
   stage: HTMLElement;
   /** True while nothing on the page moves. */
   calm: () => boolean;
+  /** A picture is not to be had: there is no film without it. */
+  failed: () => void;
 }): Projection | null {
   const film: Film | null = openFilm(canvas);
   if (!film) return null;
@@ -136,16 +149,17 @@ export function mountProjection({
     return leg ? film.needs(leg) : [];
   };
   const load = async () => {
-    const left = [...REEL];
+    // All are sent for at once; what waits its turn is only their way to the graphics memory.
+    const left = REEL.map(({ name, src }) => ({ name, coming: fetchTwice(src) }));
     while (left.length) {
       const needed = needs(wanted);
       const urgent = left.findIndex(({ name }) => needed.includes(name));
-      const [{ name, src }] = left.splice(Math.max(0, urgent), 1) as [(typeof REEL)[number]];
-      const picture = await fetchPicture(src).catch(() => null);
+      const [{ name, coming }] = left.splice(Math.max(0, urgent), 1) as [(typeof left)[number]];
+      const picture = await coming;
       // The camera stands waiting for an urgent one, so there is no move for it to disturb.
       if (urgent < 0 || film.has(...needed)) await quiet();
       if (gone) return;
-      if (!picture) continue;
+      if (!picture) return failed();
       if (name === "blanks") {
         photo = picture;
         develop();
@@ -177,7 +191,7 @@ export function mountProjection({
       const { from, way } = placeAt("warehouse");
       const p = Math.min(1, Math.max(0, (now - from) / way));
       // Past the wall first, then on down the aisle: the second move is under way before the first has ended.
-      const along = (1 + WALL) * during(p, 0, 0.72);
+      const along = pastWall(now);
       const deep = 0.05 + 0.13 * during(p, 0.22, 1) + 0.02 * lean("warehouse");
       return {
         along,
@@ -244,9 +258,9 @@ export function mountProjection({
         id === "dock" && now > placeAt("shelf").leaves ? "shelf" : id,
       );
       const moving = now > from && now < there;
-      const half = moving ? (EXPOSURE / 2) * Math.min(2, Math.max(1, Math.abs(rate))) : 0;
+      const half = moving ? (EXPOSURE / 2) * Math.min(2, Math.abs(rate)) : 0;
       const opens = instant(leg, Math.max(0, now - half), leans);
-      const closes = moving ? instant(leg, Math.min(FILM_LENGTH, now + half), leans) : opens;
+      const closes = half > 0.0004 ? instant(leg, Math.min(FILM_LENGTH, now + half), leans) : opens;
       const { frame } = layoutFor(width, height);
       const view = [width / frame.width, height / frame.height] as const;
       const next: Frame = {

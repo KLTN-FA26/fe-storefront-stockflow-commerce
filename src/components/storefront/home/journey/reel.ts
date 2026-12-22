@@ -1,13 +1,10 @@
 import type { LandingAssetId } from "../data/landing-assets";
 
 /**
- * The journey as a film: the places the camera stands at, in order, how long it takes from each to the next, and what
- * then happens there. The scroll does not drag the film along; it only says at which place the camera should be. The
- * way there is then played at its own pace (player.ts), so whatever a wheel or a hand does, the film only ever stops
- * at a composed place, and what belongs to one place has left before the next one is named.
- *
- * After the contract there are three places and three moves, no more: along to the printed blanks, past the
- * wall into the warehouse's aisle, up through its roof and down to the dock (projection.ts).
+ * The journey as a film on the page's own scroll: the places the camera stands at, in order, and the ways between them.
+ * Every place owns a stretch of scroll in which the picture stands, and every way a stretch of its own in which the
+ * scroll moves the camera, so the film can neither run on without the page nor be left behind by it. What happens on a
+ * way is written down in seconds of film (`way`, `beat`); they are shares of its stretch, not time on a clock.
  *
  * Pure figures and rules, so the tests can read them.
  */
@@ -16,24 +13,28 @@ export interface Place {
   id: "counter" | "design" | "flat" | "quote" | "signed" | "print" | "warehouse" | "dock" | "shelf";
   /** The stage of the order it belongs to, 1 to 5; 0 is the opening screen. */
   step: 0 | 1 | 2 | 3 | 4 | 5;
-  /** Seconds the camera is on its way here, and how long what then happens here takes. */
+  /** Seconds of film the camera is on its way here, and how long what then happens here takes. */
   way: number;
   beat: number;
+  /** How much scroll the way here takes, and how much the place is held for, in notches of a wheel. */
+  moves: number;
+  stands: number;
   /** The picture the camera comes to rest in, when the film draws it; the others are pictures of their own. */
   shot?: LandingAssetId;
 }
 
 export const PLACES: readonly Place[] = [
-  { id: "counter", step: 0, way: 0, beat: 0 },
-  { id: "design", step: 1, way: 1.9, beat: 0.4 },
-  { id: "flat", step: 1, way: 0, beat: 2.1 },
-  { id: "quote", step: 2, way: 1.5, beat: 1.25 },
-  { id: "signed", step: 2, way: 0, beat: 1.5 },
-  { id: "print", step: 3, way: 2.4, beat: 0.3, shot: "S3" },
-  { id: "warehouse", step: 4, way: 3.1, beat: 0.3, shot: "S6" },
-  { id: "dock", step: 5, way: 5.6, beat: 0.9, shot: "P5" },
-  // The products: the truck has gone, the camera goes down to the ground it stood on.
-  { id: "shelf", step: 5, way: 3.4, beat: 0.35 },
+  { id: "counter", step: 0, way: 0, beat: 0, moves: 0, stands: 0.5 },
+  { id: "design", step: 1, way: 1.9, beat: 0.4, moves: 3.2, stands: 1.6 },
+  { id: "flat", step: 1, way: 0, beat: 2.1, moves: 3, stands: 1.6 },
+  { id: "quote", step: 2, way: 1.1, beat: 1.25, moves: 3.6, stands: 1.6 },
+  { id: "signed", step: 2, way: 0, beat: 1.5, moves: 2.4, stands: 1.6 },
+  { id: "print", step: 3, way: 1.95, beat: 0.3, moves: 3.4, stands: 1.6, shot: "S3" },
+  { id: "warehouse", step: 4, way: 2, beat: 0.3, moves: 3.4, stands: 1.6, shot: "S6" },
+  { id: "dock", step: 5, way: 2, beat: 0.35, moves: 4.2, stands: 1.6, shot: "P5" },
+  // The products: the truck has gone, the camera goes down to the ground it stood on. It is held until what follows the
+  // hand a little late has caught up; only then does the page move on.
+  { id: "shelf", step: 5, way: 2, beat: 0.3, moves: 3.6, stands: 2.4 },
 ];
 
 /** The camera sets off a moment after the words of the place it leaves have begun to go. */
@@ -65,30 +66,47 @@ export const placeAt = (id: Place["id"]) => {
   };
 };
 
-/** How much scrolling, in screens, belongs to a place: about three notches of a wheel; the opening gives way sooner. */
-const ROOM = PLACES.map((place) => (place.id === "counter" ? 0.2 : 0.4));
-/** Where along the scroll each place begins, and where the last one ends. */
-export const ZONES: readonly number[] = ROOM.reduce<number[]>(
-  (starts, room) => [...starts, starts.at(-1)! + room],
-  [0],
+/** One notch of a wheel, in pixels: the scroll is counted in them, so a hand does the same work in every window. */
+export const NOTCH = 100;
+
+/** Notches a place stands for on the near side of its stop. */
+const BESIDE = 0.8;
+
+/** Where along the scroll each place begins to stand, and where it is left. */
+export const STARTS: readonly number[] = PLACES.reduce<number[]>(
+  (starts, place, index) => [
+    ...starts,
+    index === 0 ? 0 : starts[index - 1]! + PLACES[index - 1]!.stands + place.moves,
+  ],
+  [],
 );
-/** The last place is held a moment longer before the page moves on. */
-export const JOURNEY_EXIT = 0.12;
-export const JOURNEY_SPAN = ZONES.at(-1)! + JOURNEY_EXIT;
+export const ENDS: readonly number[] = PLACES.map((place, index) => STARTS[index]! + place.stands);
+export const JOURNEY_SPAN = ENDS.at(-1)!;
 
-/** A little way back over a place's beginning before the camera turns round, so a trembling hand moves nothing. */
-const GIVE = 0.08;
-
-/** The place the scroll asks for, given the one it asked for last. */
-export function placeFor(scrolled: number, last: number): number {
+/** The place that stands at a point of the scroll, or that the way there leads to. */
+export function placeFor(scrolled: number): number {
   let index = 0;
-  while (index < PLACES.length - 1 && scrolled >= ZONES[index + 1]!) index += 1;
-  return index === last - 1 && scrolled > ZONES[last]! - GIVE ? last : index;
+  while (index < PLACES.length - 1 && scrolled > ENDS[index]!) index += 1;
+  return index;
 }
+
+/** The moment of the film that belongs to a point of the scroll. */
+export function filmAt(scrolled: number): number {
+  const index = placeFor(scrolled);
+  if (index === 0 || scrolled >= STARTS[index]!) return ARRIVES[index]!;
+  const [from, to] = [ENDS[index - 1]!, STARTS[index]!];
+  const [before, after] = [ARRIVES[index - 1]!, ARRIVES[index]!];
+  return before + (after - before) * ((scrolled - from) / (to - from));
+}
+
+/** Where on the scroll the page rests at each place: with room either way before the camera moves. */
+export const STOPS: readonly number[] = PLACES.map((_, index) =>
+  index === 0 ? 0 : STARTS[index]! + BESIDE,
+);
 
 /** How far the scroll is through a place's own room, 0 to 1: the camera leans in by it while it stands there. */
 export const leanAt = (scrolled: number, index: number) =>
-  Math.min(1, Math.max(0, (scrolled - ZONES[index]!) / (ZONES[index + 1]! - ZONES[index]!)));
+  Math.min(1, Math.max(0, (scrolled - STARTS[index]!) / PLACES[index]!.stands));
 
 /** The place told at a moment of the film: it changes while the camera is fastest and the old picture leaves. */
 export function stepAt(now: number): number {

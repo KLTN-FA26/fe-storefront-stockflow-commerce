@@ -42,7 +42,7 @@ const FLOOR = 0.82;
 const EDGE = 40;
 
 /** The first stack's left edge, the front one's right and the last one's, in shares of the photograph of the blanks. */
-const STACKS = { left: 0.035, front: 0.82, right: 0.98 } as const;
+const STACKS = { left: 0.035, front: 0.86, right: 0.98 } as const;
 
 export interface CupPose {
   /** The middle of its picture and the height of that. */

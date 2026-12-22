@@ -10,7 +10,10 @@ import type { ReactNode } from "react";
 const focus =
   "focus-visible:ring-accent rounded-[var(--r-sm)] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
 
-/** A reading section of the home page: the 12-column measure of the page, 160 px between two of them. */
+/**
+ * A reading section of the home page, on the page's 12 columns: one whole window under the header, and a stop of the
+ * scroll. What opens in it may make it longer.
+ */
 export function LandingSection({
   id,
   labelledBy,
@@ -23,31 +26,29 @@ export function LandingSection({
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={labelledBy} className={cn("text-ink-primary", className)}>
-      <div className="mx-auto w-full max-w-[min(90rem,var(--page-w,85rem))] px-10">
-        <div className="py-20">{children}</div>
+    <section
+      id={id}
+      data-stop
+      aria-labelledby={labelledBy}
+      className={cn(
+        "text-ink-primary flex min-h-[calc(100svh-var(--header-h,0px))] scroll-mt-[var(--header-h,0px)] flex-col",
+        className,
+      )}
+    >
+      <div className="mx-auto flex w-full max-w-[var(--page-w,85rem)] grow px-10">
+        <div className="my-auto w-full py-7">{children}</div>
       </div>
     </section>
   );
 }
 
-export function SectionTitle({
-  id,
-  large = false,
-  children,
-}: {
-  id: string;
-  /** For the one or two sections that lead the page. */
-  large?: boolean;
-  children: ReactNode;
-}) {
+export function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
   return (
     <h2
       id={id}
       className={cn(
         serif.className,
-        "font-medium text-balance [font-stretch:75%]",
-        large ? "text-[3.75rem] leading-[1.15]" : "text-[2.75rem] leading-[1.2]",
+        "text-[2.75rem] leading-[1.2] font-medium text-balance [font-stretch:75%]",
       )}
     >
       {children}

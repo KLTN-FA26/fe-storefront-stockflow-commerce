@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { QuoteLink } from "@/components/storefront/quote-link";
 import { BRAND } from "@/constants/brand";
+import { SITE_PAGES } from "@/constants/site-pages";
 import { cn } from "@/lib/cn";
 
 import { LANDING_ASSETS, PRINT_ZONES, type LandingAssetId } from "../data/landing-assets";
@@ -25,6 +26,7 @@ import { JOURNEY_SPAN } from "./reel";
 import { STAGES, type Stage } from "./stages";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const PRODUCTS = SITE_PAGES.products.href;
 const share = (value: number) => `${value * 100}%`;
 
 const millimetres = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
@@ -148,7 +150,7 @@ function StageScreen({
         // In the film the print is in the picture itself.
         under={!live && stage.id === "print" ? <PlatePrint ink={ink} name={name} /> : null}
       >
-        {stage.id === "papers" ? <Papers /> : null}
+        {stage.id === "papers" ? <Papers name={name} /> : null}
         {stage.id === "truck" ? (
           <div data-truck-layer>
             {/*
@@ -281,6 +283,10 @@ export function ImageJourney({
     const directed = directJourney(host, {
       band: made,
       ink: () => look.current.ink,
+      failed: () => {
+        end();
+        stacked();
+      },
     });
     if (!directed) {
       made.dispose();
@@ -292,14 +298,18 @@ export function ImageJourney({
     // The photograph may have arrived before the journey was set up.
     paint.current();
     if (look.current.ink) directed.print(look.current.ink, look.current.name);
-    return () => {
+    let ended = false;
+    function end() {
+      if (ended || !directed) return;
+      ended = true;
       directed.dispose();
       made.dispose();
       band.current = null;
       direction.current = null;
       setLive(false);
       paint.current();
-    };
+    }
+    return end;
   }, [flatArea]);
 
   return (
@@ -326,8 +336,10 @@ export function ImageJourney({
             </h1>
             <InkCard />
             <p data-body className={heroCss.lede}>
-              Ly giấy, ly nhựa và túi kraft in theo thiết kế của bạn, bán theo thùng cho doanh
-              nghiệp.
+              <Link href={`${PRODUCTS}#cup-paper-white`}>Ly giấy</Link>,{" "}
+              <Link href={`${PRODUCTS}#cup-pet`}>ly nhựa</Link> và{" "}
+              <Link href={`${PRODUCTS}#bag-kraft-brown`}>túi kraft</Link> in theo thiết kế của bạn,
+              bán theo thùng cho doanh nghiệp.
             </p>
             <div data-body className={heroCss.actions}>
               <QuoteLink className={heroCss.primary ?? ""} />
@@ -345,6 +357,9 @@ export function ImageJourney({
         <div data-film aria-hidden className={css.film}>
           <canvas data-film-canvas className={css.filmCanvas} />
         </div>
+        {/* What the camera passes close by, out of focus: the press's frame, the end of a rack. */}
+        <div data-pillar="press" aria-hidden className={css.pillar} />
+        <div data-pillar="rack" aria-hidden className={css.pillar} />
         {STAGES.map((stage, index) => (
           <StageScreen
             key={stage.id}
