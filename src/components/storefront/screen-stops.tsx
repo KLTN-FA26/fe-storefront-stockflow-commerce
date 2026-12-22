@@ -73,12 +73,11 @@ export function ScreenStops({
   dark?: string;
 }) {
   const cover = useRef<HTMLDivElement>(null);
-  const running = useRef<ScrollStops | null>(null);
+  const end = useRef<(() => void) | null>(null);
   // Ended before the next page is there: that one opens at its top and nothing scrolls it on.
   useLayoutEffect(
     () => () => {
-      running.current?.dispose();
-      running.current = null;
+      end.current?.();
       if (!isBack()) window.scrollTo({ top: 0, behavior: "instant" });
     },
     [],
@@ -106,8 +105,7 @@ export function ScreenStops({
       rested,
       reach,
     });
-    running.current = stops;
-    const end = begin?.(stops);
+    const after = begin?.(stops);
     const follow = (event: MouseEvent) => {
       const link = (event.target as Element).closest<HTMLAnchorElement>("a[href*='#']");
       if (!link || link.pathname !== window.location.pathname) return;
@@ -127,12 +125,16 @@ export function ScreenStops({
     // The footer grows when the company's details arrive, and a part of the page when it is opened.
     const size = new ResizeObserver(() => stops.refit());
     size.observe(document.body);
-    return () => {
+    const finish = () => {
+      if (end.current !== finish) return;
+      end.current = null;
       size.disconnect();
       document.removeEventListener("click", follow, { capture: true });
-      end?.();
+      after?.();
       stops.dispose();
     };
+    end.current = finish;
+    return finish;
   }, [screens, begin, rested, reach]);
   return (
     <div

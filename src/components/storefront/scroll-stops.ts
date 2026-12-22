@@ -186,6 +186,8 @@ export function createScrollStops({
   /** What a hand has asked for while the page rests, and since when. */
   let next: { way: number; at: number; sure: boolean } | null = null;
   let leap: { to: number; gone: number; there: boolean } | null = null;
+  /** The page is left: whatever still calls moves nothing on the next one. */
+  let ended = false;
   let resting = false;
   let fingers = false;
   let grip = false;
@@ -201,6 +203,7 @@ export function createScrollStops({
     seen = page.scrollY;
   };
   const wake = () => {
+    if (ended) return;
     resting = false;
     if (frame) return;
     last = performance.now();
@@ -417,7 +420,7 @@ export function createScrollStops({
   /** Another window, another zoom, a part that has grown: the same stop stands where it stood. */
   const refit = () => {
     const stop = at && stops()[at.index];
-    if (!stop || grip || fingers || leap) return;
+    if (ended || !stop || grip || fingers || leap) return;
     const goal = Math.min(stop.to, stop.from + at!.into);
     // A travel only aims anew.
     if (glide) glide.to = goal;
@@ -476,6 +479,7 @@ export function createScrollStops({
     refit,
     dispose() {
       page.cancelAnimationFrame(frame);
+      ended = true;
       resting = true;
       frame = 0;
       cover(0);

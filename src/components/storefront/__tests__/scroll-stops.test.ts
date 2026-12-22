@@ -263,6 +263,18 @@ describe("a page under a hand", () => {
     expect(window.scrollY).toBe(3264);
   });
 
+  it("moves nothing on the next page once this one is left", () => {
+    scroll(1700);
+    run(1000);
+    stops!.dispose();
+    scroll(0);
+    stops!.refit();
+    stops!.still();
+    stops!.visit(950);
+    run(1000);
+    expect(window.scrollY).toBe(0);
+  });
+
   it("leaves a page without stops alone", () => {
     stops?.dispose();
     scroll(777);
