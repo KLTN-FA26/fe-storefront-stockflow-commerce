@@ -13,12 +13,13 @@ import { LANDING_ASSETS, PRINT_ZONES, type LandingAssetId } from "../data/landin
 import { LANDING_FACTS, LANDING_LINKS } from "../data/landing-facts";
 import { QuoteLink, ShopNameField } from "../hero-controls";
 import { useShopName } from "../shop-name";
-import { Sheet, type SheetKind } from "../standins";
+import { FlatTemplate, type FlatArea } from "./flat-template";
+import { Papers } from "./papers";
+import type { TruckScene, TruckState } from "./truck-scene";
+import { ProofSheet } from "./proof-sheet";
 
 import { drawCupComposite } from "./cup-composite";
 import css from "./journey.module.css";
-import { ARTWORK_ASPECT, drawCupArtwork } from "../cup-demo-artwork";
-import { BACKDROP_SIZE, paintBackdrop } from "./places";
 import { CUP_MARKS, STAGES, type Stage } from "./stages";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -35,81 +36,63 @@ const OPEN = "inset(0% 0% 0% 0%)";
 const share = (value: number) => `${value * 100}%`;
 
 /** The place painted behind a screen until its photograph is supplied (see `places.ts`). */
-const PAINTED: Partial<Record<LandingAssetId, number>> = { P0: 0, P1: 0, P2: 1, P3: 2 };
-const SHEETS: readonly SheetKind[] = ["D1", "D2", "D3", "D4"];
 const button =
   "inline-flex h-12 items-center justify-center rounded-[var(--r-md)] px-6 text-base font-semibold transition-colors";
 
 /**
  * The picture behind a screen and whatever stands in it. The box keeps the photograph's 16:9 shape and covers the
  * screen, so a thing placed in shares of the box stays on the same spot of the photograph at any window size, and
- * moves with it when the timeline pushes in. Without the photograph a painted place is shown, or nothing.
+ * moves with it when the timeline pushes in. A stage that moves on to a second picture lays it over the first, with
+ * what belongs to the first (`under`) beneath it.
  */
 function Plate({
   id,
-  ink,
+  then,
+  under,
   children,
 }: {
   id: LandingAssetId;
-  ink: string;
+  then?: LandingAssetId | undefined;
+  under?: React.ReactNode;
   children?: React.ReactNode;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
   const asset = LANDING_ASSETS[id];
-  const painted = asset.ready ? undefined : PAINTED[id];
-  useEffect(() => {
-    if (painted !== undefined && canvas.current && ink) paintBackdrop(canvas.current, painted, ink);
-  }, [painted, ink]);
+  const next = then ? LANDING_ASSETS[then] : null;
+  if (!asset.ready) return null;
   return (
     <div className={css.plateFrame}>
       <div data-plate className={css.plateBox}>
-        {asset.ready ? (
+        <Image
+          src={asset.src}
+          alt=""
+          width={asset.width}
+          height={asset.height}
+          sizes="100vw"
+          className={css.plate}
+        />
+        {under}
+        {next?.ready ? (
           <Image
-            src={asset.src}
+            data-plate-then
+            src={next.src}
             alt=""
-            width={asset.width}
-            height={asset.height}
+            width={next.width}
+            height={next.height}
             sizes="100vw"
             className={css.plate}
           />
-        ) : painted !== undefined ? (
-          <canvas
-            ref={canvas}
-            aria-hidden
-            width={BACKDROP_SIZE.width}
-            height={BACKDROP_SIZE.height}
-            className={css.plate}
-          />
         ) : null}
-        {asset.ready ? children : null}
+        {children}
       </div>
     </div>
   );
 }
 
-/** The design on the designer's monitor: the flat print band, as the design tool shows it. */
-function MonitorScreen({ ink, name }: { ink: string; name: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const zone = PRINT_ZONES.monitor;
-  useEffect(() => {
-    if (canvas.current && ink) drawCupArtwork(canvas.current, ink, name);
-  }, [ink, name]);
-  return (
-    <div
-      className={css.monitor}
-      style={{
-        left: share(zone.left),
-        top: share(zone.top),
-        width: share(zone.width),
-        height: share(zone.height),
-      }}
-    >
-      <canvas ref={canvas} aria-hidden width={980} height={Math.round(980 / ARTWORK_ASPECT)} />
-    </div>
-  );
-}
-
 /** A cut-out laid over the plate, when its file is supplied. */
+/** The truck's model, and the moment of the journey its download starts (the dock is stage 5). */
+const TRUCK_MODEL_SRC = "/landing/3d/truck.glb";
+const TRUCK_LOAD_FROM = 3.3;
+
 function CutOut({
   id,
   className,
@@ -138,35 +121,26 @@ function CutOut({
   );
 }
 
-/** The pallet and one carton of the warehouse stage; the label on the carton carries the visitor's shop name. */
-function Cartons({ name }: { name: string }) {
+/** The carton's label of the warehouse stage: the carton's code and the visitor's shop name, on the blank label. */
+function CartonLabel({ name }: { name: string }) {
   const zone = PRINT_ZONES.carton;
-  const [shown, setShown] = useState(false);
-  if (!LANDING_ASSETS.C3.ready || !LANDING_ASSETS.C4.ready) return null;
   return (
-    <>
-      <div data-pallet className={css.pallet}>
-        <CutOut id="C4" kind="cut" className={css.fill} />
+    <div
+      className={css.label}
+      style={{
+        left: share(zone.left),
+        top: share(zone.top),
+        width: share(zone.width),
+        height: share(zone.height),
+      }}
+    >
+      <div data-label-print className={css.labelPrint}>
+        <small>LPN</small>
+        <span className={css.barcode} />
+        <strong>{name}</strong>
       </div>
-      <div data-carton className={css.carton}>
-        <CutOut id="C3" kind="cut" className={css.fill} onLoad={() => setShown(true)} />
-        <div
-          hidden={!shown}
-          className={css.label}
-          style={{
-            left: share(zone.left),
-            top: share(zone.top),
-            width: share(zone.width),
-            height: share(zone.height),
-            transform: `skewY(${zone.skew}deg)`,
-          }}
-        >
-          <small>LPN</small>
-          <span className={css.barcode} />
-          <strong>{name}</strong>
-        </div>
-      </div>
-    </>
+      <span data-scan className={css.scan} />
+    </div>
   );
 }
 
@@ -207,87 +181,43 @@ function Truck({ ink }: { ink: string }) {
   );
 }
 
-/**
- * The print run on the bench: blank cups waiting at the left of the press, printed ones lined up at its right.
- * The same photograph of the cup throughout - the printed ones are the picture the journey composed.
- */
-function PrintRun({ printed }: { printed: string | null }) {
-  const blank = LANDING_ASSETS.C1;
-  if (!blank.ready) return null;
-  return (
-    <>
-      {[0, 1].map((index) => (
-        // eslint-disable-next-line @next/next/no-img-element -- small repeats of a file already loaded
-        <img
-          key={`b${index}`}
-          data-blank
-          data-slot={index}
-          src={blank.src}
-          alt=""
-          className={css.runCup}
-        />
-      ))}
-      {printed
-        ? [0, 1].map((index) => (
-            // eslint-disable-next-line @next/next/no-img-element -- a data URL from the journey's own canvas
-            <img
-              key={`p${index}`}
-              data-done
-              data-slot={index}
-              src={printed}
-              alt=""
-              className={css.runCup}
-            />
-          ))
-        : null}
-    </>
-  );
-}
-
 function StageScreen({
   stage,
   index,
   ink,
   name,
-  printedCup,
   methods,
+  flatArea,
 }: {
   stage: Stage;
   index: number;
   ink: string;
   name: string;
-  /** The cup with the visitor's print, as a picture; the print stage lines printed cups up with it. */
-  printedCup: string | null;
   /** The print methods' names from the print configuration, when it answered. */
   methods: readonly string[];
+  flatArea: FlatArea | null;
 }) {
   return (
     <article data-scene={stage.id} data-words={stage.words} className={css.scene}>
-      <Plate id={stage.plate} ink={ink}>
-        {stage.id === "design" ? <MonitorScreen ink={ink} name={name} /> : null}
-        {stage.id === "sample" ? <PrintRun printed={printedCup} /> : null}
-        {stage.id === "cartons" ? <Cartons name={name} /> : null}
+      <Plate
+        id={stage.plate}
+        then={stage.plateThen}
+        under={stage.id === "sample" ? <ProofSheet ink={ink} name={name} /> : null}
+      >
+        {stage.id === "papers" ? <Papers /> : null}
+        {stage.id === "cartons" ? <CartonLabel name={name} /> : null}
         {stage.id === "truck" ? (
           <>
             {/*
-              Where a client-only 3D truck is mounted later: over the dock, under the foreground and the words.
-              While this slot is empty - no WebGL, reduced motion, or the layer not ported yet - the photograph
-              below stands in; once anything is mounted in it, the stylesheet hides the photograph.
+              Where the 3D truck is mounted: over the dock, under the foreground and the words. While this slot
+              is empty - no WebGL, reduced motion, the model not arrived - the photograph below stands in; once
+              the canvas is in it, the stylesheet hides the photograph.
             */}
             <div data-truck-slot className={css.truckSlot} />
             <Truck ink={ink} />
           </>
         ) : null}
       </Plate>
-      {stage.id === "papers" ? (
-        <div className={css.docs}>
-          {SHEETS.map((kind) => (
-            <div key={kind} data-doc className={css.doc}>
-              <Sheet kind={kind} />
-            </div>
-          ))}
-        </div>
-      ) : null}
       {stage.foreground ? (
         <CutOut
           id={stage.foreground}
@@ -296,29 +226,7 @@ function StageScreen({
         />
       ) : null}
       <div className={css.shade} />
-      <svg className={css.leaders} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-        {stage.callouts.map((callout) => (
-          <line
-            key={callout.text}
-            data-leader
-            pathLength={1}
-            x1={callout.at[0] * 100}
-            y1={callout.at[1] * 100}
-            x2={callout.note[0] * 100}
-            y2={callout.note[1] * 100}
-          />
-        ))}
-      </svg>
-      {stage.callouts.map((callout) => (
-        <p
-          key={callout.text}
-          data-note
-          className={css.note}
-          style={{ left: share(callout.note[0]), top: share(callout.note[1]) }}
-        >
-          {callout.text}
-        </p>
-      ))}
+      {stage.id === "design" ? <FlatTemplate ink={ink} name={name} area={flatArea} /> : null}
       {stage.id === "sample" && methods.length > 0 ? (
         <p data-note className={cn(css.note, css.methods)}>
           {methods.join(" · ")}
@@ -361,8 +269,15 @@ function StageScreen({
  * at different speeds, reveals its words line by line and carries the cup - with the visitor's shop name bent round
  * it - from screen to screen.
  */
-export function ImageJourney({ methods = [] }: { methods?: readonly string[] }) {
-  const { name, ink, printedName, cupShot, setCupShot } = useShopName();
+export function ImageJourney({
+  methods = [],
+  flatArea = null,
+}: {
+  methods?: readonly string[];
+  /** The 12 oz cup's flat print area as the print configuration stores it; no figure is shown without it. */
+  flatArea?: FlatArea | null;
+}) {
+  const { name, ink, printedName, setCupShot } = useShopName();
   const root = useRef<HTMLElement>(null);
   const cup = useRef<HTMLDivElement>(null);
   const printed = useRef<HTMLCanvasElement>(null);
@@ -385,11 +300,48 @@ export function ImageJourney({ methods = [] }: { methods?: readonly string[] }) 
     return () => window.clearTimeout(timer);
   }, [photo, ink, name, setCupShot]);
 
+  // The 3D truck: its stripe follows the colour the visitor picks.
+  const truckScene = useRef<TruckScene | null>(null);
+  const inkNow = useRef(ink);
+  useEffect(() => {
+    inkNow.current = ink;
+    truckScene.current?.setInk(ink);
+  }, [ink]);
+
   useEffect(() => {
     const host = root.current;
     if (!host || window.matchMedia(REDUCED_MOTION).matches) return;
     gsap.registerPlugin(ScrollTrigger);
     setLive(true);
+    // What the scroll asks of the 3D truck; kept here so the scene, which arrives late, starts from it.
+    const truck: TruckState = { push: 0, lights: 0, away: 0 };
+    const driveTruck = () => truckScene.current?.set(truck);
+    let truckAsked = false;
+    let gone = false;
+    const askForTruck = () => {
+      const slot = host.querySelector<HTMLElement>("[data-truck-slot]");
+      if (truckAsked || !slot) return;
+      truckAsked = true;
+      // Without WebGL, or when the model does not arrive, the slot stays empty and the photograph stands in.
+      import("./truck-scene")
+        .then((module) =>
+          module.mountTruckScene({
+            slot,
+            model: TRUCK_MODEL_SRC,
+            plate: LANDING_ASSETS.P5.src,
+            logo: BRAND.logoSrc,
+            wordmark: BRAND.wordmark,
+            ink: inkNow.current,
+            fontFamily: getComputedStyle(host).fontFamily,
+          }),
+        )
+        .then((scene) => {
+          if (gone) return scene.dispose();
+          truckScene.current = scene;
+          scene.set(truck);
+        })
+        .catch(() => undefined);
+    };
     const context = gsap.context(() => {
       const scenes = gsap.utils.toArray<HTMLElement>("[data-scene]");
       const within = (scene: HTMLElement, selector: string) =>
@@ -519,13 +471,6 @@ export function ImageJourney({ methods = [] }: { methods?: readonly string[] }) 
           { opacity: 1, x: 0, y: 0, duration: 0.16, stagger: 0.04 },
           at + 0.16,
         );
-        // Notes pinned to the picture: the line is drawn from the thing to its name.
-        timeline.fromTo(
-          within(scene, "[data-leader]"),
-          { strokeDashoffset: 1 },
-          { strokeDashoffset: 0, duration: 0.14, stagger: 0.08 },
-          at + 0.28,
-        );
         timeline.fromTo(
           within(scene, "[data-note]"),
           { opacity: 0, y: 8 },
@@ -534,7 +479,7 @@ export function ImageJourney({ methods = [] }: { methods?: readonly string[] }) 
         );
         if (index < scenes.length - 1) {
           timeline.to(
-            within(scene, "[data-copy], [data-note], [data-leader]"),
+            within(scene, "[data-copy], [data-note]"),
             { opacity: 0, duration: 0.1, ease: "power1.in" },
             at + 0.74,
           );
@@ -542,60 +487,151 @@ export function ImageJourney({ methods = [] }: { methods?: readonly string[] }) 
       });
 
       // What only one screen has.
+      // The papers stage: a page is laid on the desk's sheet, its rows are written in, the figure that matters is
+      // framed; then the next page is laid over it.
+      const papers = gsap.utils.toArray<HTMLElement>("[data-paper]");
+      const turn = 0.24;
+      papers.forEach((paper, index) => {
+        const at = 1.92 + index * turn;
+        const rows = within(paper, "[data-arrives]");
+        if (index === 0) {
+          timeline.fromTo(paper, { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, at);
+        } else {
+          timeline.fromTo(
+            paper,
+            { xPercent: 130, yPercent: 10, rotate: 9, opacity: 1 },
+            {
+              xPercent: 0,
+              yPercent: 0,
+              rotate: index % 2 ? 1.1 : -0.8,
+              duration: 0.14,
+              ease: "power3.out",
+            },
+            at - 0.04,
+          );
+        }
+        timeline.fromTo(
+          rows,
+          { opacity: 1 },
+          { opacity: 0, duration: 0.03, stagger: 0.09 / Math.max(1, rows.length), ease: "none" },
+          at + 0.08,
+        );
+        timeline.fromTo(
+          within(paper, "[data-framed]"),
+          { opacity: 0, scale: 1.18 },
+          { opacity: 1, scale: 1, duration: 0.05, stagger: 0.02, ease: "power2.out" },
+          at + 0.17,
+        );
+      });
+
+      // The design stage: the print comes off the cup's wall, lies flat beside it, then goes back on.
       timeline.fromTo(
-        "[data-doc]",
-        { yPercent: 130, rotate: (i: number) => (i % 2 ? 14 : -14), opacity: 0 },
-        { yPercent: 0, rotate: 0, opacity: 1, duration: 0.3, stagger: 0.07, ease: "power3.out" },
-        1.86,
+        "[data-print]",
+        { clipPath: "inset(0% 0% 0% 0%)" },
+        {
+          clipPath: "inset(0% 0% 0% 100%)",
+          duration: 0.22,
+          ease: "power1.inOut",
+          immediateRender: false,
+        },
+        1.22,
       );
-      // The print stage: the cup arrives blank, the pass crosses it and leaves the print behind, the printed cups
-      // of the run come up at the right. Everywhere else the cup shows its print.
+      timeline.fromTo(
+        "[data-flat]",
+        { opacity: 0, xPercent: -46, scaleX: 0.3, rotate: -7, clipPath: "inset(0% 100% 0% 0%)" },
+        {
+          opacity: 1,
+          xPercent: 0,
+          scaleX: 1,
+          rotate: 0,
+          clipPath: "inset(0% 0% 0% 0%)",
+          duration: 0.3,
+          ease: "power2.out",
+        },
+        1.24,
+      );
+      timeline.to(
+        "[data-flat]",
+        { opacity: 0, xPercent: -46, scaleX: 0.3, rotate: -7, duration: 0.2, ease: "power2.in" },
+        1.74,
+      );
+      timeline.to(
+        "[data-print]",
+        { clipPath: "inset(0% 0% 0% 0%)", duration: 0.18, ease: "power1.inOut" },
+        1.78,
+      );
+
+      // The print stage: first the proof - the visitor's print appears on the proof sheet; then the press, where
+      // the cup stands blank, the pass crosses it and leaves the print behind.
+      timeline.set("[data-cup-body]", { opacity: 1 }, 0);
+      timeline.set("[data-cup-body]", { opacity: 0 }, 2.5);
       timeline.set("[data-print]", { clipPath: "inset(0% 0% 0% 0%)" }, 0);
       timeline.set("[data-print]", { clipPath: "inset(0% 100% 0% 0%)" }, 2.5);
       timeline.fromTo(
-        "[data-blank]",
-        { opacity: 0, xPercent: -60 },
-        { opacity: 1, xPercent: 0, duration: 0.2, stagger: 0.04, ease: "power2.out" },
-        2.9,
+        "[data-proof]",
+        { opacity: 0, clipPath: "inset(0% 100% 0% 0%)" },
+        { opacity: 1, clipPath: "inset(0% 0% 0% 0%)", duration: 0.16, ease: "power1.inOut" },
+        3.02,
       );
+      timeline.fromTo(
+        "[data-plate-then]",
+        { opacity: 0 },
+        { opacity: 1, duration: 0.1, ease: "power1.inOut" },
+        3.3,
+      );
+      timeline.to("[data-cup-body]", { opacity: 1, duration: 0.06, ease: "none" }, 3.36);
       timeline.fromTo(
         "[data-print]",
         { clipPath: "inset(0% 100% 0% 0%)" },
-        { clipPath: "inset(0% 0% 0% 0%)", duration: 0.34, ease: "none", immediateRender: false },
-        3.08,
+        {
+          clipPath: "inset(0% 0% 0% 0%)",
+          duration: 0.24,
+          ease: "none",
+          immediateRender: false,
+        },
+        3.44,
       );
       timeline.fromTo(
         "[data-pass]",
         { left: "12%", opacity: 1 },
-        { left: "88%", opacity: 1, duration: 0.34, ease: "none", immediateRender: false },
-        3.08,
-      );
-      timeline.to("[data-pass]", { opacity: 0, duration: 0.04 }, 3.42);
-      timeline.fromTo(
-        "[data-sweep]",
-        { xPercent: -120, opacity: 0.9 },
-        { xPercent: 420, opacity: 0.9, duration: 0.5, ease: "none" },
-        3.05,
-      );
-      timeline.fromTo(
-        "[data-done]",
-        { opacity: 0, xPercent: -40 },
-        { opacity: 1, xPercent: 0, duration: 0.2, stagger: 0.08, ease: "power2.out" },
+        { left: "88%", opacity: 1, duration: 0.24, ease: "none", immediateRender: false },
         3.44,
       );
+      timeline.to("[data-pass]", { opacity: 0, duration: 0.04 }, 3.68);
+      // The warehouse stage: the scanner's line crosses the label and the carton's code is there.
       timeline.fromTo(
-        "[data-pallet]",
-        { opacity: 0, xPercent: 6 },
-        { opacity: 1, xPercent: 0, duration: 0.24, ease: "power2.out" },
-        3.9,
+        "[data-scan]",
+        { top: "4%", opacity: 0.9 },
+        { top: "96%", opacity: 0.9, duration: 0.16, ease: "none" },
+        4.12,
+      );
+      timeline.to("[data-scan]", { opacity: 0, duration: 0.03 }, 4.28);
+      timeline.fromTo(
+        "[data-label-print]",
+        { clipPath: "inset(0% 0% 100% 0%)" },
+        { clipPath: "inset(0% 0% 0% 0%)", duration: 0.16, ease: "none" },
+        4.12,
+      );
+      // The 3D truck: the lens moves in, the lamps come on, and at the end it pulls away from the dock.
+      timeline.fromTo(
+        truck,
+        { push: 0 },
+        { push: 1, duration: 1.1, ease: "none", onUpdate: driveTruck },
+        4.85,
       );
       timeline.fromTo(
-        "[data-carton]",
-        { opacity: 0, yPercent: -14 },
-        { opacity: 1, yPercent: 0, duration: 0.2, ease: "power3.in" },
-        4.08,
+        truck,
+        { lights: 0 },
+        { lights: 1, duration: 0.12, ease: "power1.in", onUpdate: driveTruck },
+        5.3,
       );
-      // The truck stands at the dock; its lamps come on, and the lens keeps pushing in with the plate.
+      timeline.fromTo(
+        truck,
+        { away: 0 },
+        { away: 1, duration: 0.3, ease: "none", onUpdate: driveTruck },
+        5.68,
+      );
+      // The photograph that stands in for it: its lamps come on at the same moment.
       timeline.fromTo(
         "[data-lamp]",
         { opacity: 0 },
@@ -618,12 +654,17 @@ export function ImageJourney({ methods = [] }: { methods?: readonly string[] }) 
         1,
       );
       timeline.eventCallback("onUpdate", () => {
+        // Two stages before the dock, the model is fetched.
+        if (timeline.time() > TRUCK_LOAD_FROM) askForTruck();
         if (rail)
           rail.dataset.at = String(Math.min(STAGES.length, Math.floor(timeline.time() + 0.1)));
       });
       timeline.set({}, {}, STAGES.length + 1);
     }, host);
     return () => {
+      gone = true;
+      truckScene.current?.dispose();
+      truckScene.current = null;
       context.revert();
       setLive(false);
     };
@@ -638,7 +679,7 @@ export function ImageJourney({ methods = [] }: { methods?: readonly string[] }) 
     >
       <div className={css.stage}>
         <div data-scene="hero" className={cn(css.scene, css.hero)}>
-          <Plate id="P0" ink={ink} />
+          <Plate id="P0" />
           <div className={css.shade} />
           <div data-copy className={css.opening}>
             <h1 className={css.headline}>
@@ -674,27 +715,28 @@ export function ImageJourney({ methods = [] }: { methods?: readonly string[] }) 
             index={index}
             ink={ink}
             name={printedName}
-            printedCup={cupShot}
             methods={methods}
+            flatArea={flatArea}
           />
         ))}
         {/* The blank cup lies under the printed one: the print pass uncovers the print from left to right. */}
         <div ref={cup} className={css.cup}>
-          {LANDING_ASSETS.C1.ready ? (
-            // eslint-disable-next-line @next/next/no-img-element -- the same file the canvas draws from
-            <img src={LANDING_ASSETS.C1.src} alt="" />
-          ) : null}
-          <canvas
-            ref={printed}
-            data-print
-            width={800}
-            height={1000}
-            role="img"
-            aria-label="Chiếc ly giấy mang tên quán bạn vừa gõ"
-          />
-          <span data-pass className={css.pass} style={{ background: ink || undefined }} />
+          <div data-cup-body className={css.cupBody}>
+            {LANDING_ASSETS.C1.ready ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the same file the canvas draws from
+              <img src={LANDING_ASSETS.C1.src} alt="" />
+            ) : null}
+            <canvas
+              ref={printed}
+              data-print
+              width={800}
+              height={1000}
+              role="img"
+              aria-label="Chiếc ly giấy mang tên quán bạn vừa gõ"
+            />
+            <span data-pass className={css.pass} style={{ background: ink || undefined }} />
+          </div>
         </div>
-        <div data-sweep className={css.sweep} />
         <div className={css.grain} />
         <ol data-rail data-at="0" className={css.rail}>
           <li aria-hidden className={css.railLine}>

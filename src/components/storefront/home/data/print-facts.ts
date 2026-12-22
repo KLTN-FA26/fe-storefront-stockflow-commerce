@@ -222,3 +222,14 @@ export function layoutsOf(
     }),
   })).filter((row) => row.methods.length > 0);
 }
+
+/** The flat print area of a cup's wall (the first one stored as an annular sector), or null when none is published. */
+export function cupWrapArea(facts: PrintFacts | null): PrintAreaFact | null {
+  for (const type of facts?.productTypes ?? []) {
+    for (const template of type.templates) {
+      const area = template.printAreas.find((each) => each.shape === "annular-sector");
+      if (area) return area;
+    }
+  }
+  return null;
+}

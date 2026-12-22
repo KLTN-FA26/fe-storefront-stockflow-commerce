@@ -8,7 +8,7 @@
 export const ARTWORK_ASPECT = 2.45;
 
 /** What the badge says until the visitor types a name. */
-export const DEFAULT_BADGE_TEXT = "LOGO";
+export const DEFAULT_BADGE_TEXT = "TÊN QUÁN";
 export const BADGE_TEXT_MAX = 14;
 
 /** Paper stays white in both themes: it is the cup's material, not a surface of the page. */
@@ -60,9 +60,7 @@ function drawBadge(
     size *= room / width;
     ctx.font = `800 ${Math.round(size)}px system-ui, sans-serif`;
   }
-  ctx.fillText(text, cx, cy - r * 0.06);
-  ctx.font = `600 ${Math.round(r * 0.17)}px system-ui, sans-serif`;
-  ctx.fillText("COFFEE & TEA", cx, cy + r * 0.4);
+  ctx.fillText(text, cx, cy + r * 0.02);
 }
 
 /**

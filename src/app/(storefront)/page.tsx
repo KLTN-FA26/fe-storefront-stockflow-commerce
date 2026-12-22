@@ -1,5 +1,5 @@
 import { Closing } from "@/components/storefront/home/closing";
-import { loadPrintFacts } from "@/components/storefront/home/data/print-facts";
+import { cupWrapArea, loadPrintFacts } from "@/components/storefront/home/data/print-facts";
 import { ImageJourney } from "@/components/storefront/home/journey/image-journey";
 import { DocumentDesk } from "@/components/storefront/home/document-desk";
 import { MethodTable } from "@/components/storefront/home/method-table";
@@ -27,7 +27,10 @@ export default async function HomePage() {
   const printFacts = await loadPrintFacts();
   return (
     <ShopNameProvider>
-      <ImageJourney methods={printFacts?.methods.map((method) => method.name) ?? []} />
+      <ImageJourney
+        methods={printFacts?.methods.map((method) => method.name) ?? []}
+        flatArea={cupWrapArea(printFacts)}
+      />
       {/* The legal entity comes from the seller-profile module (content branch); until it is wired, the brand alone. */}
       <WhoWeAre seller={null} />
       <ProductShowcase facts={printFacts} />

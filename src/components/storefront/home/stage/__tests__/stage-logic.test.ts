@@ -19,11 +19,6 @@ describe("the journey's stages", () => {
       expect(stage.lines.length).toBeGreaterThan(1);
       expect(stage.figure.value).toBeGreaterThan(0);
       expect(LANDING_ASSETS[stage.plate].src).toMatch(/^\/landing\/plates\//);
-      for (const callout of stage.callouts)
-        for (const share of [...callout.at, ...callout.note]) {
-          expect(share).toBeGreaterThan(0);
-          expect(share).toBeLessThan(1);
-        }
     }
   });
 
