@@ -50,6 +50,8 @@
 
 /* The closing section's dark surface and its buttons. */
 .story {
+  /* The light under the closing cup is wider than the window's edge. */
+  overflow: clip;
   --stage-bg-color: var(--stage-bg, #1a1b18);
   --stage-ink-color: var(--stage-ink, #f4f4f1);
   --stage-ink-soft: color-mix(in srgb, var(--stage-ink-color) 72%, var(--stage-bg-color));

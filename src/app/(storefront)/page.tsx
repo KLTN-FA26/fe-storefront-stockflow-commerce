@@ -1,7 +1,7 @@
 import { Closing } from "@/components/storefront/home/closing";
 import { cupWrapArea, loadPrintFacts } from "@/components/storefront/home/data/print-facts";
 import { ImageJourney } from "@/components/storefront/home/journey/image-journey";
-import { JOURNEY_OPENING_SCRIPT } from "@/components/storefront/home/journey/opening";
+import { OpeningScript } from "@/components/storefront/home/journey/opening-script";
 import { MethodTable } from "@/components/storefront/home/method-table";
 import { PriceReference } from "@/components/storefront/home/price-reference";
 import { ProductShowcase } from "@/components/storefront/home/product-showcase";
@@ -30,7 +30,7 @@ export default async function HomePage() {
       <ImageJourney flatArea={cupWrapArea(printFacts)}>
         <ProductShowcase facts={printFacts} />
       </ImageJourney>
-      <script dangerouslySetInnerHTML={{ __html: JOURNEY_OPENING_SCRIPT }} />
+      <OpeningScript />
       <div aria-hidden className={css.edge} />
       <div className={css.sheet}>
         <PriceReference />
