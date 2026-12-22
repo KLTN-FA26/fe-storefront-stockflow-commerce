@@ -53,6 +53,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
+      // Between two pages the router turns the smooth scrolling off.
+      data-scroll-behavior="smooth"
       className={`${inter.variable} ${interTight.variable} ${jetbrainsMono.variable} h-full`}
       suppressHydrationWarning
     >

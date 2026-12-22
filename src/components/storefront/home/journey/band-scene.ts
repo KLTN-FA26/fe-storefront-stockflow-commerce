@@ -164,8 +164,8 @@ void main() {
   float along = vBand.x, down = vBand.y, opened = vBand.z;
   float widen = mix(size.z, size.w, down / size.y);
   float off = smoothstep(0.0, 0.5, opened);
-  // On the cup the two ends are glued: no edge there until the band opens.
-  float ends = min(along, size.x - along) * widen + (1.0 - off) * 40.0;
+  // On the cup the two ends are glued: they meet with a hair to spare, and no edge shows until the band opens.
+  float ends = min(along, size.x - along) * widen + (1.0 - off) * 1.6;
   float edge = min(ends, min(down, size.y - down));
   if (mode == 1) {
     float dark = smoothstep(-soft, soft * 0.9, edge);

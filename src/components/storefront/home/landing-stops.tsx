@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { gate } from "./journey/gate";
 import { NOTCH, PLACES, STOPS } from "./journey/reel";
@@ -55,6 +55,13 @@ const headerHeight = () =>
 
 export function LandingStops() {
   const dark = useRef<HTMLDivElement>(null);
+  // Another page opened from here starts at its top: the browser's smooth scrolling would still be on its way there.
+  useLayoutEffect(
+    () => () => {
+      if (performance.now() - backAt > 1000) window.scrollTo({ top: 0, behavior: "instant" });
+    },
+    [],
+  );
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (performance.now() - backAt < 5000 && left > 0)

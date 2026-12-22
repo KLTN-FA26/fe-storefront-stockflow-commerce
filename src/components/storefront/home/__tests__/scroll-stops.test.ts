@@ -127,6 +127,9 @@ describe("a page under a hand", () => {
     dark = 0;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((frame) => frames.push(frame));
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+      frames = frames.filter((_, index) => index !== id - 1);
+    });
     vi.spyOn(window, "scrollTo").mockImplementation(((options: ScrollToOptions) =>
       scroll(Math.round(options.top!))) as typeof window.scrollTo);
     scroll(0);
@@ -186,6 +189,19 @@ describe("a page under a hand", () => {
       if (same >= 384 && rests.at(-1) !== last) rests.push(last);
     }
     expect(rests.slice(0, 4)).toEqual([450, 950, 1700, 2332]);
+  });
+
+  it("asks for one frame at a time, and for none once the page is left in the middle of a travel", () => {
+    wheel(100);
+    run(400);
+    expect(frames).toHaveLength(1);
+    scroll(700);
+    run(400);
+    expect(frames).toHaveLength(1);
+    stops?.dispose();
+    const left = window.scrollY;
+    run(3000);
+    expect(window.scrollY).toBe(left);
   });
 
   it("turns round smoothly with the hand in the middle of a move", () => {

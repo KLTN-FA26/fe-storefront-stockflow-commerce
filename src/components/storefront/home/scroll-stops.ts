@@ -316,7 +316,8 @@ export function createScrollStops({
     // A frame that came late moves the page no further than one that came in time.
     step(Math.min(0.05, (now - last) / 1000));
     last = now;
-    if (!resting) frame = page.requestAnimationFrame(loop);
+    // A travel that has just begun has asked for the next frame itself; a second chain of them could not be stopped.
+    if (!resting && !frame) frame = page.requestAnimationFrame(loop);
   }
 
   const wheel = (event: WheelEvent) => {
@@ -438,6 +439,8 @@ export function createScrollStops({
     jump,
     dispose() {
       page.cancelAnimationFrame(frame);
+      resting = true;
+      frame = 0;
       cover(0);
       page.removeEventListener("wheel", wheel);
       page.removeEventListener("keydown", key);
