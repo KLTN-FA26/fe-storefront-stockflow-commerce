@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activateMockAdapter } from "@/lib/api/mock-adapter";
 import { signIn, signOut } from "@/test/render";
@@ -8,8 +8,14 @@ import { getReorderDraft } from "../reorder-draft";
 // The mock's reorder draft passes the FE schema, and an order the customer does not see is a 404 NOT_FOUND
 // (HOP-DONG-API-B §B6). Lives on the feature side: lib may not import features.
 activateMockAdapter();
-beforeEach(() => signIn());
-afterEach(() => signOut());
+beforeEach(() => {
+  vi.spyOn(Math, "random").mockReturnValue(0.5); // no simulated 5% error
+  signIn();
+});
+afterEach(() => {
+  signOut();
+  vi.restoreAllMocks();
+});
 
 describe("mock reorder draft", () => {
   it("reads a delivered order as the cups project's request", async () => {
