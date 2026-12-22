@@ -77,7 +77,7 @@ it("has one request CTA across the steps and section, and resets the dialog on r
   await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "42");
   await user.click(checkbox);
   expect(within(dialog).getByRole("button", { name: "Gửi yêu cầu" })).toBeDisabled();
-  await user.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+  await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
   await user.click(screen.getByRole("button", { name: "Yêu cầu báo giá" }));
   const reopened = await screen.findByRole("dialog");
   expect(await within(reopened).findByRole("checkbox", undefined, FIRST_READ)).toBeChecked();

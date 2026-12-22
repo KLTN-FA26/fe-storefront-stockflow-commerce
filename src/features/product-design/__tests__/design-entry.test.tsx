@@ -34,7 +34,7 @@ describe("DesignEntry", () => {
     expect(await screen.findByText("Quy cách này chưa nhận thiết kế")).toBeInTheDocument();
     // The variant's id is read by its slug; until then the chat opens without a context.
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
         "href",
         expect.stringMatching(/^\/chat\/new\?kind=VARIANT&id=[0-9a-f-]{36}$/),
       ),
@@ -46,7 +46,7 @@ describe("DesignEntry", () => {
     renderWithProviders(<DesignEntry variantSlug="bag-kraft-l" withSalesChat={false} />);
 
     expect(await screen.findByText("Quy cách này chưa nhận thiết kế")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Chat với Sale" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Chat tư vấn" })).not.toBeInTheDocument();
   });
 
   it("does the same for a variant that is no longer ACTIVE", async () => {

@@ -11,8 +11,8 @@ export const CHAT_THREAD_PANEL_TEXT = {
   /** The desktop panel's fold toggle (tooltip and accessible name). */
   collapse: "Thu gọn",
   expand: "Mở rộng",
-  afterSalesOne: "Yêu cầu huỷ / trả hàng cho đơn này",
-  afterSalesOf: (label: string) => `Yêu cầu huỷ / trả hàng cho đơn ${label}`,
+  afterSalesOne: "Yêu cầu hủy / trả hàng cho đơn này",
+  afterSalesOf: (label: string) => `Yêu cầu hủy / trả hàng cho đơn ${label}`,
 } as const;
 
 /** The inbox's entries for design projects that have no conversation yet. */

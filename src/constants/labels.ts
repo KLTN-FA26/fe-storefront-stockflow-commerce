@@ -3,7 +3,7 @@
  */
 
 /** The one name of the chat with Sales everywhere: the header, the phone menu, the floating button, the pages (SF-UX-4). */
-export const CHAT_WITH_SALES = "Chat với Sale";
+export const CHAT_WITH_SALES = "Chat tư vấn";
 
 /** The request for a business account (`/mo-tai-khoan`) in the header, the phone menu and the footer. */
 export const OPEN_ACCOUNT_LABEL = "Mở tài khoản";

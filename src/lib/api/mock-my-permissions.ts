@@ -42,7 +42,7 @@ export const MOCK_CUSTOMER_PERMISSIONS = [
   "chat-conversations:VIEW_PAGE",
   // BE baseline: the CUSTOMER role reads its own contract installments (GET /installments/me).
   "payment-installments:READ",
-  // Hoá đơn đã phát hành của khách (V20261120000600) và hoàn tiền của đơn mình (baseline)
+  // Hóa đơn đã phát hành của khách (V20261120000600) và hoàn tiền của đơn mình (baseline)
   "einvoices:READ",
   "payment-refunds:READ",
   // BE baseline: the CUSTOMER role reads and answers its print sample rounds (CustomerProductionSampleController).

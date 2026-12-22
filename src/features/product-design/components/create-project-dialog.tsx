@@ -104,7 +104,7 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
           onClick={onCancel}
           disabled={create.isPending}
         >
-          Huỷ
+          Hủy
         </Button>
         <Button
           type="submit"

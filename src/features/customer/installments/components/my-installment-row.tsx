@@ -166,7 +166,7 @@ export function MyInstallmentRow({
               )}
               href={invoiceHref}
             >
-              Hoá đơn
+              Hóa đơn
             </Link>
           ) : null}
         </div>

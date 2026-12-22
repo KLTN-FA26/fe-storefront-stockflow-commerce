@@ -70,7 +70,7 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
       : "Ảnh có độ phân giải thấp hơn mức tối thiểu của quy cách này.",
   ASSET_INVALID: "Ảnh không hợp lệ hoặc không tải được.",
   FONT_NOT_ALLOWED: "Phông chữ này không được phép in.",
-  ELEMENT_INVALID: "Có phần tử trong thiết kế không đọc được. Hãy xoá phần tử đó và thêm lại.",
+  ELEMENT_INVALID: "Có phần tử trong thiết kế không đọc được. Hãy xóa phần tử đó và thêm lại.",
   VARIANT_UNAVAILABLE: "Quy cách này hiện không còn nhận thiết kế.",
   CARTON_SPEC_MISSING: "Sản phẩm này chưa có quy cách đóng thùng nên chưa gửi duyệt được.",
   PRINT_FILE_INVALID:
@@ -112,7 +112,7 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
       : "File in thiếu phần tràn lề. Hãy xuất lại file rồi gửi lại.",
   PRINT_FILE_FONT_NOT_EMBEDDED:
     "File in có phông chữ chưa được nhúng. Hãy xuất lại file rồi gửi lại.",
-  PRINT_FILE_ENCRYPTED: "File in bị khoá mật khẩu. Hãy xuất lại file rồi gửi lại.",
+  PRINT_FILE_ENCRYPTED: "File in bị khóa mật khẩu. Hãy xuất lại file rồi gửi lại.",
 };
 
 const isBeRule = (rule: string): rule is BePreflightRule =>
@@ -123,7 +123,7 @@ export const wordedPreflightRules = () => Object.keys(MESSAGE_BY_RULE);
 
 /**
  * A rule this build has no sentence for (SF-UX-12): no raw code in the sentence, which the customer
- * cannot act on; the studio offers "Chat với Sale" under it instead (`needsSale`).
+ * cannot act on; the studio offers "Chat tư vấn" under it instead (`needsSale`).
  */
 export const UNKNOWN_RULE_SENTENCE = "Thiết kế chưa đạt một kiểm tra tự động.";
 

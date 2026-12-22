@@ -129,7 +129,7 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
   });
 
   it("gives every group a Vietnamese label, a semantic tone and a hint", () => {
-    expect(ORDER_STATUS_GROUP_META.CANCELLED).toMatchObject({ label: "Đã huỷ", tone: "danger" });
+    expect(ORDER_STATUS_GROUP_META.CANCELLED).toMatchObject({ label: "Đã hủy", tone: "danger" });
     expect(ORDER_STATUS_GROUP_META.RETURNED.tone).toBe("special");
     expect(ORDER_STATUS_GROUP_META.UNDER_REVIEW.tone).toBe("warning");
     for (const group of ORDER_STATUS_GROUPS) {

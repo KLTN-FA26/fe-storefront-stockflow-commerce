@@ -11,7 +11,7 @@ import { useMyInvoiceOrder } from "@/lib/einvoices";
 export const INVOICES_ANCHOR = "order-invoices-heading";
 
 /**
- * `/einvoices/{id}` — where the BE links the "hoá đơn đã phát hành" notification
+ * `/einvoices/{id}` — where the BE links the "hóa đơn đã phát hành" notification
  * (EInvoiceIssuedNotificationListener, EInvoiceErrorNoticeNotificationListener). The storefront
  * shows invoices on their order's page, so this reads the invoice by id (`GET /einvoices/me/{id}`,
  * BE-60 — an older BE: the newest page of the customer's invoices) and replaces the URL with that
@@ -32,7 +32,7 @@ export function EInvoiceLinkScreen({ id }: { id: string }) {
   return (
     <Skeleton
       role="status"
-      aria-label="Đang mở hoá đơn"
+      aria-label="Đang mở hóa đơn"
       className="h-40 w-full rounded-[var(--r-lg)]"
     />
   );

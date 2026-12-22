@@ -31,7 +31,7 @@ export function OrderCancellationCard({ request }: { request: CancellationReques
           id="order-cancellation-heading"
           className="font-display text-ink-primary text-base font-semibold"
         >
-          Yêu cầu huỷ đơn
+          Yêu cầu hủy đơn
         </h2>
         <Badge
           data-tone={meta.tone}

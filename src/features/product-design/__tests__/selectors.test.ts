@@ -112,7 +112,7 @@ describe("eventView (spec §3.3)", () => {
     ["SUBMITTED_FOR_REVIEW", "Gửi duyệt"],
     ["RETURNED", "Bị trả lại"],
     ["APPROVED", "Đã duyệt"],
-    ["ARCHIVED", "Xoá bản nháp"],
+    ["ARCHIVED", "Xóa bản nháp"],
   ])("labels %s as %s, with its time", (type, label) => {
     expect(eventView(event({ type }))).toMatchObject({
       label,

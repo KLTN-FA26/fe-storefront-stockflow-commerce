@@ -2,7 +2,7 @@ import type { SemanticTone } from "@/lib/domain/types";
 
 import type { CustomerEInvoice, CustomerEInvoiceErrorNotice } from "./schemas";
 
-/** "1C26TAA-0000042" — mẫu số + ký hiệu + số hoá đơn. */
+/** "1C26TAA-0000042" — mẫu số + ký hiệu + số hóa đơn. */
 export function invoiceNumberText(
   invoice: Pick<CustomerEInvoice, "templateCode" | "symbol" | "invoiceNumber">,
 ): string {
@@ -11,10 +11,10 @@ export function invoiceNumberText(
 }
 
 const TYPE_LABEL = {
-  ORIGINAL: "Hoá đơn",
-  ADJUSTMENT: "Hoá đơn điều chỉnh",
-  REPLACEMENT: "Hoá đơn thay thế",
-  UNKNOWN: "Hoá đơn",
+  ORIGINAL: "Hóa đơn",
+  ADJUSTMENT: "Hóa đơn điều chỉnh",
+  REPLACEMENT: "Hóa đơn thay thế",
+  UNKNOWN: "Hóa đơn",
 } as const;
 
 export const invoiceTypeLabel = (invoice: Pick<CustomerEInvoice, "type">) =>

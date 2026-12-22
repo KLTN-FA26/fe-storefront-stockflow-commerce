@@ -158,7 +158,7 @@ describe("OrderRefundCard — 4 số và lựa chọn của khách (P8)", () => 
     expect(screen.queryByText(/không còn phải trả cho bạn/)).toBeNull();
   });
 
-  it("GT-44: phí giao lại được huỷ mà khách đã trả là một số phải trả có nhãn riêng", async () => {
+  it("GT-44: phí giao lại được hủy mà khách đã trả là một số phải trả có nhãn riêng", async () => {
     backend({
       [`/refunds/me/orders/${orderId}`]: () =>
         refund({
@@ -174,6 +174,6 @@ describe("OrderRefundCard — 4 số và lựa chọn của khách (P8)", () => 
         }),
     });
     renderWithProviders(<OrderRefundCard order={order()} />);
-    expect(await screen.findByText("Phí giao lại được huỷ")).toBeInTheDocument();
+    expect(await screen.findByText("Phí giao lại được hủy")).toBeInTheDocument();
   });
 });

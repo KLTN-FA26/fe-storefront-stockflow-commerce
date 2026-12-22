@@ -33,7 +33,7 @@ export type ReorderProjectAction = {
 
 /**
  * `/account/orders/{id}/reorder`: an old order read as new quote requests (HOP-DONG-API-B §B6), one per design project,
- * sent one after the other. Lines that cannot be asked again stay listed with why, and are left out. "Chat với Sale"
+ * sent one after the other. Lines that cannot be asked again stay listed with why, and are left out. "Chat tư vấn"
  * stays for anything the form does not cover.
  */
 export function ReorderScreen({
@@ -74,7 +74,7 @@ export function ReorderScreen({
       <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
         <Link href={STORE_ROUTES.chat.about("ORDER", orderId)}>
           <MessageCircle aria-hidden className="mr-2 size-4" />
-          Chat với Sale
+          Chat tư vấn
         </Link>
       </Button>
     </div>
@@ -135,7 +135,7 @@ function ReorderBody({
     <div className="space-y-4">
       {askable.length === 0 ? (
         <Alert tone="info" title="Không có mặt hàng nào đặt lại được.">
-          Chat với Sale để được báo giá.
+          Chat tư vấn để được báo giá.
         </Alert>
       ) : null}
       {done ? (

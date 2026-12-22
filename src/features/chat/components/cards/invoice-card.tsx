@@ -16,8 +16,8 @@ import { useOpenLink } from "../use-open-link";
 import { CARD_LINK, CardFrame, Fact, Facts, cardMoney } from "./card-frame";
 
 const FILES: { kind: EInvoiceFileKind; label: string }[] = [
-  { kind: "PDF", label: "Tải hoá đơn (PDF)" },
-  { kind: "XML", label: "Tải hoá đơn (XML)" },
+  { kind: "PDF", label: "Tải hóa đơn (PDF)" },
+  { kind: "XML", label: "Tải hóa đơn (XML)" },
 ];
 
 /** INVOICE card (plan B.7.8): the issued e-invoice; each file opens through a short-lived link. */
@@ -26,7 +26,7 @@ export function InvoiceCard({ card, payload }: { card: ChatCard; payload: Invoic
   const available = FILES.filter(({ kind }) => (kind === "PDF" ? payload.hasPdf : payload.hasXml));
   return (
     <CardFrame
-      eyebrow="Hoá đơn điện tử"
+      eyebrow="Hóa đơn điện tử"
       title={invoiceNumberText(payload)}
       status={closedCardMeta(card.state) ?? { label: "Đã phát hành", tone: "positive" }}
       footer={
@@ -73,7 +73,7 @@ export function InvoiceCard({ card, payload }: { card: ChatCard; payload: Invoic
         ) : null}
       </Facts>
       {available.length === 0 ? (
-        <p className="text-ink-secondary">Tệp hoá đơn đang được cập nhật.</p>
+        <p className="text-ink-secondary">Tệp hóa đơn đang được cập nhật.</p>
       ) : null}
       {download.error ? (
         <p role="alert" className="text-danger">
@@ -82,7 +82,7 @@ export function InvoiceCard({ card, payload }: { card: ChatCard; payload: Invoic
       ) : null}
       {download.fallback ? (
         <a href={download.fallback} target="_blank" rel="noopener noreferrer" className={CARD_LINK}>
-          Mở file hoá đơn
+          Mở file hóa đơn
         </a>
       ) : null}
     </CardFrame>

@@ -112,7 +112,7 @@ describe("OrderContractCard (WF-02 D3)", () => {
     expect(within(plan).getByText("30 ngày sau khi giao hàng · đợt giao 2")).toBeInTheDocument();
 
     expect(screen.getByText("Tổng có VAT").nextElementSibling).toHaveTextContent(/76\.140\.000/);
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
       "href",
       `/chat/new?kind=CONTRACT&id=${contractId}`,
     );
@@ -300,7 +300,7 @@ describe("OrderContractCard — signing and terms (SF-UX-24, SF-UX-36, L-9)", ()
 
     expect(await screen.findByRole("button", { name: /Tải hợp đồng/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
       "href",
       `/chat/new?kind=CONTRACT&id=${contractId}`,
     );

@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { ACTION_BUTTON } from "./quote-request-parts";
 
 /**
- * "Chat với Sale" about one design or one project (plan E1; WF-02 audit, item 10): opens — or reuses — the
+ * "Chat tư vấn" about one design or one project (plan E1; WF-02 audit, item 10): opens — or reuses — the
  * conversation with that document as its context (BE C1, the only way a customer attaches one, BR-02). Only for a
  * customer who may open a conversation (`chat-conversations:CREATE`).
  */

@@ -222,7 +222,7 @@ describe("finishTextEdit", () => {
     finishTextEdit(services, code, id, "s1");
 
     expect(texts()).toEqual([]);
-    expect(announce).toHaveBeenLastCalledWith("Đã xoá phần tử");
+    expect(announce).toHaveBeenLastCalledWith("Đã xóa phần tử");
     editor.undo();
     expect(texts().map((t) => t.content)).toEqual(["Nhập chữ"]);
   });

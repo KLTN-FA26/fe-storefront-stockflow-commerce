@@ -61,7 +61,7 @@ function OrderCredits({ refund }: { refund: OrderRefund }) {
 }
 
 /**
- * Hoàn tiền của đơn (kltn-docs 15 §4.5): số phải hoàn do huỷ, đóng phần còn lại hay trả hàng, số đã
+ * Hoàn tiền của đơn (kltn-docs 15 §4.5): số phải hoàn do hủy, đóng phần còn lại hay trả hàng, số đã
  * hoàn và các lần Kế toán đã chuyển; phí vận chuyển được miễn (Q-19) và phí còn phải thanh toán. Hiện khi có một trong
  * các khoản đó (`hasRefundCard`) — không có tiền hoàn thì bỏ ba dòng tiền hoàn, vẫn hiện phí — hoặc khi không đọc được,
  * để khách biết thông tin hoàn tiền chưa tải được thay vì tưởng là không có (HT-1).

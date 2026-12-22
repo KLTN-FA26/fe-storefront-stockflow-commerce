@@ -113,7 +113,7 @@ export function CanvasStage() {
         </div>
       </div>
       <p id={hintId} className="sr-only">
-        Mũi tên: dịch phần tử 0,5 mm (giữ Shift: 5 mm). Delete: xoá. Ctrl+D: nhân bản. Ctrl+] và
+        Mũi tên: dịch phần tử 0,5 mm (giữ Shift: 5 mm). Delete: xóa. Ctrl+D: nhân bản. Ctrl+] và
         Ctrl+[: đưa lên, đưa xuống. Ctrl+Z: hoàn tác. Enter: sửa chữ đang chọn. Esc: bỏ chọn.
       </p>
       <StageZoomBar

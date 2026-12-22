@@ -103,7 +103,7 @@ export function QuoteInfoCard({ quote, status }: { quote: Quote; status: QuoteSt
       ) : null}
       {status === "CANCELLED" && quote.cancellationReason ? (
         <div>
-          <h3 className="text-ink-tertiary text-xs">Lý do huỷ</h3>
+          <h3 className="text-ink-tertiary text-xs">Lý do hủy</h3>
           <p className="text-ink-primary text-sm">{quote.cancellationReason}</p>
         </div>
       ) : null}

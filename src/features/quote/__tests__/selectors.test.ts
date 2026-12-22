@@ -52,7 +52,7 @@ describe("customerHistory", () => {
     ]);
   });
 
-  it("Sale bỏ bản sửa: dòng Đã huỷ không ghi bản sửa 2", () => {
+  it("Sale bỏ bản sửa: dòng Đã hủy không ghi bản sửa 2", () => {
     const history = quoteDtoSchema.parse({
       ...beSentQuote,
       history: [row(1, "DRAFT", "SENT"), row(2, "DRAFT", "CANCELLED")],

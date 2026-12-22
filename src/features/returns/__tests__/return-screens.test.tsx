@@ -315,7 +315,7 @@ describe("ReturnDetailScreen (kltn-docs 17 §4.10)", () => {
   // Audit r2 returns H1: the customer's choice for goods held for them, as Sales recorded it.
   it.each([
     ["SEND_BACK", /kho sẽ gửi trả hàng bạn đã gửi về, phí vận chuyển do bạn chịu/],
-    ["DESTROY_ON_BEHALF", /đồng ý để công ty huỷ hộ/],
+    ["DESTROY_ON_BEHALF", /đồng ý để công ty hủy hộ/],
     ["SOMETHING_NEW", /Sale đã ghi lựa chọn của bạn/],
   ])("shows the recorded custody choice %s", async (custodyChoice, text) => {
     vi.spyOn(api, "get").mockResolvedValue({

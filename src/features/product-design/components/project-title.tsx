@@ -101,7 +101,7 @@ function EditForm({ project, onDone }: { project: DesignProject; onDone: () => v
           onClick={onDone}
           disabled={update.isPending}
         >
-          Huỷ
+          Hủy
         </Button>
         <Button
           type="submit"

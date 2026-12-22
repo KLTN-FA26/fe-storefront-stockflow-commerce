@@ -24,7 +24,7 @@ interface DatePickerProps {
   min?: string | undefined;
   max?: string | undefined;
   placeholder?: string | undefined;
-  /** Offers "Xoá ngày" back to "" — for an optional field. */
+  /** Offers "Xóa ngày" back to "" — for an optional field. */
   clearable?: boolean | undefined;
   disabled?: boolean | undefined;
   onBlur?: () => void | undefined;
@@ -139,7 +139,7 @@ export function DatePicker({
               disabled={!selected}
               onClick={() => commit("")}
             >
-              Xoá ngày
+              Xóa ngày
             </Button>
           ) : null}
         </div>

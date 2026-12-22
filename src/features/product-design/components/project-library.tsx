@@ -76,10 +76,10 @@ export function ProjectLibrary({ project }: { project: DesignProject }) {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => (open ? undefined : setRemoving(null))}
-        title={removing?.kind === "TEXT" ? "Xoá mẫu chữ này?" : "Xoá ảnh này?"}
-        description={`"${removing?.name ?? ""}" sẽ bị xoá khỏi thư viện. Các bản đã dùng nó không bị ảnh hưởng, kể cả bản đã gửi duyệt.`}
-        confirmLabel="Xoá"
-        cancelLabel="Huỷ"
+        title={removing?.kind === "TEXT" ? "Xóa mẫu chữ này?" : "Xóa ảnh này?"}
+        description={`"${removing?.name ?? ""}" sẽ bị xóa khỏi thư viện. Các bản đã dùng nó không bị ảnh hưởng, kể cả bản đã gửi duyệt.`}
+        confirmLabel="Xóa"
+        cancelLabel="Hủy"
         onConfirm={() => removing && remove.mutate(removing)}
       />
     </section>

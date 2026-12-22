@@ -118,7 +118,7 @@ describe("the thread header stays one compact block", () => {
     const header = screen.getByRole("banner");
     expect(within(header).queryByRole("list")).not.toBeInTheDocument();
     expect(header).not.toHaveTextContent("QT-1");
-    expect(header).not.toHaveTextContent("Yêu cầu huỷ / trả hàng");
+    expect(header).not.toHaveTextContent("Yêu cầu hủy / trả hàng");
     expect(header).toHaveTextContent("Sale: Nguyễn Minh (Sale)");
   });
 
@@ -214,7 +214,7 @@ describe("the context panel", () => {
     const list = await screen.findByRole("list", { name: "Nội dung đang trao đổi" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Hoá đơnEINV-1Đã phát hành",
+      "Hóa đơnEINV-1Đã phát hành",
       "Đơn hàngSO-1Chờ thanh toán",
       "Hợp đồngHD-1Chờ bạn ký",
       "Báo giáQT-1Chờ bạn phản hồi",
@@ -226,7 +226,7 @@ describe("the context panel", () => {
     );
     expect(list).not.toHaveTextContent("PO-1");
     expect(
-      screen.getByRole("link", { name: "Yêu cầu huỷ / trả hàng cho đơn này" }),
+      screen.getByRole("link", { name: "Yêu cầu hủy / trả hàng cho đơn này" }),
     ).toBeInTheDocument();
   });
 
@@ -391,7 +391,7 @@ describe("on a phone the header keeps the actions in sight", () => {
       />,
     );
     expect(await screen.findByText("quote picker")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Yêu cầu huỷ / trả hàng cho đơn này" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Yêu cầu hủy / trả hàng cho đơn này" })).toBeVisible();
     const toggle = screen.getByRole("button", { name: "Nội dung đang trao đổi (5)" });
     expect(toggle).toHaveAttribute("aria-controls");
     expect(toggle).toHaveAttribute("aria-expanded", "false");

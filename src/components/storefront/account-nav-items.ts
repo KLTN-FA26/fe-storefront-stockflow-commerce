@@ -61,8 +61,8 @@ export const accountNavItems: readonly AccountNavItem[] = [
   },
   {
     href: STORE_ROUTES.account.invoices,
-    label: "Hoá đơn",
-    description: "Hoá đơn điện tử",
+    label: "Hóa đơn",
+    description: "Hóa đơn điện tử",
     icon: FileText,
   },
   {

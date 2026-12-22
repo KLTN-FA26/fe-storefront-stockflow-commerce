@@ -110,7 +110,7 @@ export const ORDER_STATUS_GROUP_META: Record<
     ...ORDER_STATUS.RETURN_REQUESTED,
     hint: "Yêu cầu trả hàng của đơn đang được xử lý. Theo dõi từng bước trong mục Trả hàng.",
   },
-  CANCELLED: { ...ORDER_STATUS.CANCELLED, hint: "Đơn đã bị huỷ và sẽ không được giao." },
+  CANCELLED: { ...ORDER_STATUS.CANCELLED, hint: "Đơn đã bị hủy và sẽ không được giao." },
   // Kept nothing: every delivered unit came back, returned by the customer or brought back by the
   // carrier (WF-05 F-2). Closed or not, the outcome is the same to the customer.
   RETURNED: {

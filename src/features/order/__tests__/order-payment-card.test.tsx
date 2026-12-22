@@ -156,7 +156,7 @@ describe("OrderPaymentCard on a cancelled order (audit item 26)", () => {
       ...over,
     });
 
-  it("đơn huỷ, mọi đợt huỷ: hiện Bạn đã thanh toán 10.000.000 ₫, không hiện Tổng theo hợp đồng / Còn phải thanh toán", async () => {
+  it("đơn hủy, mọi đợt hủy: hiện Bạn đã thanh toán 10.000.000 ₫, không hiện Tổng theo hợp đồng / Còn phải thanh toán", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: cancelledPlan() });
     renderWithProviders(<OrderPaymentCard order={cancelled()} />);
 
@@ -169,7 +169,7 @@ describe("OrderPaymentCard on a cancelled order (audit item 26)", () => {
     expect(screen.getByText(/Khoản hoàn \(nếu có\) ở mục Hoàn tiền/)).toBeInTheDocument();
   });
 
-  it("đơn huỷ, chưa trả đồng nào: không hiện dòng Bạn đã thanh toán 0 ₫", async () => {
+  it("đơn hủy, chưa trả đồng nào: không hiện dòng Bạn đã thanh toán 0 ₫", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: cancelledPlan({ paid: 0 }) });
     renderWithProviders(<OrderPaymentCard order={cancelled()} />);
 
@@ -178,7 +178,7 @@ describe("OrderPaymentCard on a cancelled order (audit item 26)", () => {
     expect(screen.queryByText("Tổng có VAT")).not.toBeInTheDocument();
   });
 
-  it("đơn huỷ còn phí huỷ chưa trả: vẫn hiện Còn phải thanh toán", async () => {
+  it("đơn hủy còn phí hủy chưa trả: vẫn hiện Còn phải thanh toán", async () => {
     vi.spyOn(api, "get").mockResolvedValue({
       data: beOrderInstallments({ paymentStatus: "PARTIALLY_PAID", outstanding: 500_000 }),
     });

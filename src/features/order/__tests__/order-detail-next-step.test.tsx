@@ -261,10 +261,10 @@ describe("order status hero — the next step (SF-UX-29)", () => {
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
 
     const hero = await screen.findByRole("region", { name: "Việc tiếp theo" });
-    expect(hero).toHaveTextContent(/Thanh toán phí huỷ đơn: 500\.000\s₫ trước 26\/11/);
+    expect(hero).toHaveTextContent(/Thanh toán phí hủy đơn: 500\.000\s₫ trước 26\/11/);
     await userEvent.setup().click(within(hero).getByRole("button", { name: "Chuyển khoản" }));
     const payment = screen.getByRole("region", { name: "Thanh toán" });
-    expect(await within(payment).findByText(/Phí huỷ đơn/)).toBeInTheDocument();
+    expect(await within(payment).findByText(/Phí hủy đơn/)).toBeInTheDocument();
     expect(within(payment).queryByText(/Đợt 21/)).not.toBeInTheDocument();
   });
 
@@ -308,7 +308,7 @@ describe("order page details (SF-UX-31..35)", () => {
       expect.stringContaining("Đơn hàng"),
       expect.stringContaining("Hợp đồng"),
       expect.stringContaining("Thanh toán"),
-      "Hoá đơnChưa có",
+      "Hóa đơnChưa có",
     ]);
     expect(chain.getByRole("link", { name: /QT-9/ })).toHaveAttribute(
       "href",
@@ -415,7 +415,7 @@ describe("order page details (SF-UX-31..35)", () => {
       />,
     );
     expect(
-      screen.getByRole("link", { name: `Chat với Sale về đơn ${beOrder.orderNumber}` }),
+      screen.getByRole("link", { name: `Chat tư vấn về đơn ${beOrder.orderNumber}` }),
     ).toHaveAttribute("href", `/chat/new?kind=ORDER&id=${orderId}`);
     expect(screen.getByText(/trong 10 ngày kể từ ngày giao/)).toBeInTheDocument();
   });

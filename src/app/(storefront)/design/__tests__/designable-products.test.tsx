@@ -136,7 +136,7 @@ describe("useDesignableCatalogue", () => {
     const dialog = await openDialog();
     expect(requests.map((r) => r.page)).toEqual([0]);
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     // Closed, the query is off: "Xem thêm" pages are not read on, nothing is re-read.
     expect(requests.map((r) => r.page)).toEqual([0]);

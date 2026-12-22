@@ -69,7 +69,7 @@ export function ConfirmBody({ src }: { src: string | null | undefined }) {
       </div>
       <p className="text-ink-primary flex items-start gap-2 text-sm">
         <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-        Bản sẽ bị khoá đến khi có kết quả duyệt.
+        Bản sẽ bị khóa đến khi có kết quả duyệt.
       </p>
       <p className="text-ink-tertiary text-xs">{COLOR_DISCLAIMER}</p>
     </div>

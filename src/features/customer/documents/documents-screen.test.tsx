@@ -107,7 +107,7 @@ describe("customer document indexes", () => {
     });
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     renderWithProviders(<InvoicesScreen />);
-    const list = await screen.findByRole("list", { name: "Hoá đơn của tôi" });
+    const list = await screen.findByRole("list", { name: "Hóa đơn của tôi" });
     expect(list).toHaveTextContent("547.560");
     expect(list).toHaveTextContent("10/11/2026");
     expect(within(list).getByRole("link", { name: /SO-20260907-000431/ })).toHaveAttribute(

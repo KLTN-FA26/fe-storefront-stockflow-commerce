@@ -44,7 +44,7 @@ export function customerTimeline(entries: readonly OrderTimelineEntry[] | null |
 }
 
 /**
- * Đã có lần giao thành công: hoá đơn của nó đang được phát hành (docs 21 §4.1–4.2). Gồm cả đơn giữ
+ * Đã có lần giao thành công: hóa đơn của nó đang được phát hành (docs 21 §4.1–4.2). Gồm cả đơn giữ
  * một phần hàng, phần còn lại về kho (`PARTIALLY_RETURNED`, WF-05 BE-35).
  */
 const DELIVERED_STATES: ReadonlySet<string> = new Set([
@@ -56,7 +56,7 @@ const DELIVERED_STATES: ReadonlySet<string> = new Set([
 /**
  * What the invoices card says while it lists no invoice (owner 04/12: a short label, no notes):
  * "Đang phát hành" once a delivery succeeded (its VAT invoice is issued that day, kltn-docs 21
- * §4.1–4.2), else "Chưa có hoá đơn".
+ * §4.1–4.2), else "Chưa có hóa đơn".
  */
 export function invoiceEmptyLabel(order: Pick<Order, "deliveryState" | "shipments">): string {
   const delivered =

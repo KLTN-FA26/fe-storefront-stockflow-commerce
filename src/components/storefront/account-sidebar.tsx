@@ -149,7 +149,7 @@ export function AccountSidebar() {
             className="text-ink-secondary hover:bg-bg-subtle hover:text-ink-primary focus-visible:ring-accent flex min-h-11 items-center gap-3 rounded-[var(--r-md)] px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <MessageCircle className="text-ink-tertiary size-4 shrink-0" aria-hidden="true" />
-            Chat với Sale
+            Chat tư vấn
           </Link>
           {/* The rules behind every screen here (how payment, delivery and returns work), in a new tab. */}
           <Link

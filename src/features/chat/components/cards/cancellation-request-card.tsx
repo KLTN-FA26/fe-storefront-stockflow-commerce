@@ -19,7 +19,7 @@ export function CancellationRequestCard({ payload }: { payload: CancellationRequ
   const retained = payload.retainedAmount ?? 0;
   return (
     <CardFrame
-      eyebrow="Yêu cầu huỷ đơn"
+      eyebrow="Yêu cầu hủy đơn"
       title={payload.orderNumber ?? "Đơn hàng"}
       status={status}
       footer={

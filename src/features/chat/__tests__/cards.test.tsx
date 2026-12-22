@@ -77,7 +77,7 @@ describe("TC-F13-02: card buttons are the customer's only", () => {
   });
 
   it("a project request closed without a quote still says 'Đã đóng'", () => {
-    renderCard(projectRequest({ status: "CLOSED", closeReason: "Khách huỷ dự án" }));
+    renderCard(projectRequest({ status: "CLOSED", closeReason: "Khách hủy dự án" }));
     expect(screen.getByText("Đã đóng")).toBeInTheDocument();
   });
 
@@ -443,7 +443,7 @@ describe("PAYMENT_INFO: the VietQR code (plan E1)", () => {
       cardMessageJson("PAYMENT_INFO", transferPayload({ seq: 21, name: "Cancellation fee" })),
     );
 
-    expect(screen.getByText("Phí huỷ đơn")).toBeInTheDocument();
+    expect(screen.getByText("Phí hủy đơn")).toBeInTheDocument();
     expect(screen.queryByText(/Đợt 21/)).not.toBeInTheDocument();
   });
 

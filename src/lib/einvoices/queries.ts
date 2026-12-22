@@ -9,7 +9,7 @@ import { beId } from "@/lib/validation/primitives";
 
 import { getMyEInvoice, listMyEInvoiceErrorNotices, listMyEInvoices } from "./api";
 
-/** Cỡ trang lớn nhất BE cho (`Pages` ≤ 200): đủ cho mọi hoá đơn của một đơn. */
+/** Cỡ trang lớn nhất BE cho (`Pages` ≤ 200): đủ cho mọi hóa đơn của một đơn. */
 export const MY_EINVOICES_SCAN_SIZE = 200;
 
 export const einvoiceKeys = {
@@ -29,7 +29,7 @@ export function useMyEInvoices(page = 0, enabled = true) {
 }
 
 /**
- * Hoá đơn đã phát hành của một đơn của khách — BE lọc theo `orderId` — cũ nhất trước (lần giao đầu
+ * Hóa đơn đã phát hành của một đơn của khách — BE lọc theo `orderId` — cũ nhất trước (lần giao đầu
  * trước; BE trả mới nhất trước).
  */
 export function useMyOrderEInvoices(orderId: string, enabled = true) {

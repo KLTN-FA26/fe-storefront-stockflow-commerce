@@ -5,15 +5,15 @@ import { beId, isoDate } from "@/lib/validation/primitives";
 import { tolerantEnum } from "@/lib/validation/tolerant-enum";
 
 /**
- * Hoá đơn điện tử của khách (kltn-docs 21 §4.3, §5.2; BE `CustomerEInvoiceController`). BE chỉ trả
- * hoá đơn đã phát hành cho khách: `ISSUED` (kèm cờ `adjusted`) hoặc `REPLACED`.
+ * Hóa đơn điện tử của khách (kltn-docs 21 §4.3, §5.2; BE `CustomerEInvoiceController`). BE chỉ trả
+ * hóa đơn đã phát hành cho khách: `ISSUED` (kèm cờ `adjusted`) hoặc `REPLACED`.
  */
 export const EINVOICE_TYPES = ["ORIGINAL", "ADJUSTMENT", "REPLACEMENT"] as const;
 export const CUSTOMER_EINVOICE_STATUSES = ["ISSUED", "REPLACED"] as const;
 export const EINVOICE_FILE_KINDS = ["PDF", "XML"] as const;
 export type EInvoiceFileKind = (typeof EINVOICE_FILE_KINDS)[number];
 
-/** Một hoá đơn khác của khách mà hoá đơn này nhắc tới (BE `CustomerEInvoiceReference`). */
+/** Một hóa đơn khác của khách mà hóa đơn này nhắc tới (BE `CustomerEInvoiceReference`). */
 export const einvoiceReferenceDtoSchema = z.object({ id: beId(), code: z.string() });
 
 /** BE `CustomerEInvoiceResponse`. */
@@ -33,11 +33,11 @@ export const customerEInvoiceDtoSchema = z.object({
   taxTotal: z.number(),
   grandTotal: z.number(),
   issuedAt: z.iso.datetime({ offset: true }).nullish(),
-  /** Trên hoá đơn thay thế: hoá đơn nó thay (TT 91 Điều 10). BE bỏ trường khi null. */
+  /** Trên hóa đơn thay thế: hóa đơn nó thay (TT 91 Điều 10). BE bỏ trường khi null. */
   replaces: einvoiceReferenceDtoSchema.nullish(),
   /**
-   * Trên hoá đơn "Đã bị thay thế": hoá đơn đã phát hành thay nó — có thể chính nó cũng đã bị thay,
-   * nên đi từng mắt xích. Null tới khi hoá đơn thay thế được phát hành.
+   * Trên hóa đơn "Đã bị thay thế": hóa đơn đã phát hành thay nó — có thể chính nó cũng đã bị thay,
+   * nên đi từng mắt xích. Null tới khi hóa đơn thay thế được phát hành.
    */
   replacedBy: einvoiceReferenceDtoSchema.nullish(),
 });
@@ -51,8 +51,8 @@ export const customerEInvoicePageDtoSchema = pageResponseSchema(customerEInvoice
 export const ERROR_NOTICE_STATUSES = ["DRAFT", "SENT", "ACCEPTED", "REJECTED"] as const;
 
 /**
- * Thông báo hoá đơn ghi sai tên / địa chỉ người mua, mã số thuế đúng (Mẫu 04/SS-HĐĐT, TT 91/2026
- * Điều 10 khoản 1a): hoá đơn giữ nguyên giá trị, đây là thông tin đúng (BE
+ * Thông báo hóa đơn ghi sai tên / địa chỉ người mua, mã số thuế đúng (Mẫu 04/SS-HĐĐT, TT 91/2026
+ * Điều 10 khoản 1a): hóa đơn giữ nguyên giá trị, đây là thông tin đúng (BE
  * `CustomerEInvoiceErrorNoticeResponse`). Không có ai ghi nhận hay mã của nhà cung cấp.
  */
 export const customerEInvoiceErrorNoticeDtoSchema = z.object({
@@ -62,9 +62,9 @@ export const customerEInvoiceErrorNoticeDtoSchema = z.object({
   /** Tên mẫu như luật in (`04/SS-HĐĐT`), để hiển thị. */
   formName: z.string().nullish(),
   reason: z.string().nullish(),
-  /** Tên hoá đơn đáng lẽ phải ghi; null khi tên đúng. */
+  /** Tên hóa đơn đáng lẽ phải ghi; null khi tên đúng. */
   correctBuyerName: z.string().nullish(),
-  /** Địa chỉ hoá đơn đáng lẽ phải ghi; null khi địa chỉ đúng. */
+  /** Địa chỉ hóa đơn đáng lẽ phải ghi; null khi địa chỉ đúng. */
   correctBuyerAddress: z.string().nullish(),
   status: tolerantEnum(ERROR_NOTICE_STATUSES),
   recordedAt: z.iso.datetime({ offset: true }).nullish(),

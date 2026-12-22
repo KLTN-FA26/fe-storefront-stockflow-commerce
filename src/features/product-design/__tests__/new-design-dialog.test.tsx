@@ -201,7 +201,7 @@ describe("NewDesignDialog", () => {
     await waitFor(() => expect(onSearch).toHaveBeenLastCalledWith("kraft"), WAIT);
     await userEvent.click(variant("BAG-KRAFT-M"));
 
-    await userEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Hủy" }));
     // Closing drops the search and tells the page to stop reading the catalogue.
     expect(onSearch).toHaveBeenLastCalledWith(null);
     await userEvent.click(screen.getByRole("button", { name: "Mở lại" }));

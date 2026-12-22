@@ -52,7 +52,7 @@ export const designSchema = z.object({
    */
   product: z.object({
     /**
-     * The product's id, as the BE always sends it. No screen reads it now: "Chat với Sale" is about the design itself
+     * The product's id, as the BE always sends it. No screen reads it now: "Chat tư vấn" is about the design itself
      * (`DESIGN` context, PO 2026-11-22 Q7), not its product.
      */
     id: beId().nullish(),

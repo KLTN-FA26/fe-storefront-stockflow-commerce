@@ -172,11 +172,11 @@ describe("LM-3: a closure's fee item", () => {
     const cancellation = installmentDtoSchema.parse(
       beInstallment({ milestone: "CANCELLATION_FEE", name: "Cancellation fee" }),
     );
-    expect(installmentMilestoneLabel(cancellation)).toBe("Phí huỷ đơn");
+    expect(installmentMilestoneLabel(cancellation)).toBe("Phí hủy đơn");
     const unknown = installmentDtoSchema.parse(
       beInstallment({ milestone: "CANCELLATION_FEE", name: "Khoản khác" }),
     );
-    expect(installmentMilestoneLabel(unknown)).toBe("Phí huỷ đơn / đóng phần còn lại");
+    expect(installmentMilestoneLabel(unknown)).toBe("Phí hủy đơn / đóng phần còn lại");
     expect(installmentTitle(unknown)).toMatch(/Khoản khác$/);
   });
 });

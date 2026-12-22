@@ -5,8 +5,8 @@
  * GET /identity/me/permissions). Never keyed on a role name. UI-only: the BE re-checks.
  *
  * @example
- *   <Can permission="sales-orders:UPDATE" fallback={<p>Liên hệ CSKH để huỷ đơn.</p>}>
- *     <Button onClick={cancel}>Huỷ đơn</Button>
+ *   <Can permission="sales-orders:UPDATE" fallback={<p>Liên hệ CSKH để hủy đơn.</p>}>
+ *     <Button onClick={cancel}>Hủy đơn</Button>
  *   </Can>
  */
 

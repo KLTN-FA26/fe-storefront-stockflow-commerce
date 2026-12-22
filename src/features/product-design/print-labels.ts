@@ -107,5 +107,5 @@ export const PRINT_CHOICE_LABELS = {
   noLongerOffered: "Cách in này không còn dùng cho quy cách. Hãy chọn cách in khác.",
   changed: "Đã đổi cách in. File cũ không dùng được nữa, cần xuất lại.",
   confirm: "Đổi",
-  cancel: "Huỷ",
+  cancel: "Hủy",
 } as const;

@@ -99,7 +99,7 @@ describe("INVOICE card", () => {
       }),
     );
     expect(screen.queryByRole("button", { name: /XML/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Tải hoá đơn (PDF)" }));
+    await user.click(screen.getByRole("button", { name: "Tải hóa đơn (PDF)" }));
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith("https://files.example.vn/invoice.pdf"),
     );
@@ -297,7 +297,7 @@ describe("CONTRACT card waiting for the signature", () => {
 });
 
 describe("WF-02 FE-8: a CANCELLED contract card", () => {
-  it("says 'Đã huỷ', offers no download, signing nor order link, and says it is cancelled", () => {
+  it("says 'Đã hủy', offers no download, signing nor order link, and says it is cancelled", () => {
     renderMessage(
       cardMessageJson("CONTRACT", {
         contractId: "66666666-6666-4666-8666-666666666666",
@@ -307,12 +307,12 @@ describe("WF-02 FE-8: a CANCELLED contract card", () => {
       }),
     );
     const card = screen.getByRole("region", { name: /Hợp đồng mua bán/ });
-    expect(within(card).getByText("Đã huỷ")).toBeInTheDocument();
+    expect(within(card).getByText("Đã hủy")).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: /Tải hợp đồng/ })).not.toBeInTheDocument();
     // Owner decision 15: the order may be back in DRAFT while Sale redraws it, and its page a 404.
     expect(within(card).queryByRole("link", { name: "Xem đơn hàng" })).not.toBeInTheDocument();
     expect(within(card).queryByText(/gửi bản scan hoặc PDF có chữ ký/)).not.toBeInTheDocument();
-    expect(within(card).getByText("Hợp đồng đã huỷ.")).toBeInTheDocument();
+    expect(within(card).getByText("Hợp đồng đã hủy.")).toBeInTheDocument();
   });
 
   it("downloads the contract through its short-lived link, opening no tab (no about:blank)", async () => {

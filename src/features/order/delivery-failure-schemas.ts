@@ -1,7 +1,7 @@
 /**
  * Ca giao thất bại trên chi tiết đơn của khách (P7 — 17 §4.15 bước 62; trước đó D58 §2.K, §3.6; BE
  * `CustomerOrderDeliveryFailure` trong `GET /orders/me/{orderId}`). Khách thấy trạng thái ca, cách giao lại, phí — KHÔNG
- * thấy nhóm lỗi, ghi chú căn cứ của Sale (16 BR-07): schema không đọc các ô đó. Khách KHÔNG thao tác gì trong hệ thống — chọn giao lại hay huỷ phần chưa giao là trao đổi
+ * thấy nhóm lỗi, ghi chú căn cứ của Sale (16 BR-07): schema không đọc các ô đó. Khách KHÔNG thao tác gì trong hệ thống — chọn giao lại hay hủy phần chưa giao là trao đổi
  * với Sale. Không có nguyên nhân, nhân viên, ghi chú hay số gợi ý phí (dữ liệu nội bộ). Phí chỉ có khi đã thu (`CHARGED`):
  * còn chờ, đã bỏ, hay phí 0 thì cả ba trường phí đều vắng.
  */

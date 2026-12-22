@@ -26,7 +26,7 @@ export const UPLOAD_MESSAGES = {
   tooLarge: (maxMb: number) => `Tệp lớn hơn ${maxMb} MB.`,
   tooManyPixels: "Ảnh vượt 40 megapixel.",
   unreadable: "Không đọc được kích thước ảnh.",
-  noRoom: "Mặt này đã đủ số phần tử tối đa, hãy xoá bớt để thêm ảnh.",
+  noRoom: "Mặt này đã đủ số phần tử tối đa, hãy xóa bớt để thêm ảnh.",
   uploading: "Đang tải ảnh lên…",
 } as const;
 

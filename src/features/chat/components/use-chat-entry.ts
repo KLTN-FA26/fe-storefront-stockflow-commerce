@@ -40,7 +40,7 @@ export interface ChatNewScreenProps {
 }
 
 /**
- * "Chat với Sale" (C1): opens — or reuses — a conversation, about one of the customer's documents
+ * "Chat tư vấn" (C1): opens — or reuses — a conversation, about one of the customer's documents
  * when the page linked here with one. This is the only way a customer attaches a document. A new
  * conversation on a topic of its own is `ChatNewTopicScreen` (`?fresh=1`, D2).
  */
@@ -67,7 +67,7 @@ export function useChatEntry({ kind, id, attach, open: openIntent }: ChatNewScre
       ...(first ? { text: first, clientMessageId } : {}),
     };
     open.mutate(input, {
-      // D2: "Chat với Sale" about nothing continued an open general conversation; the thread says which, once.
+      // D2: "Chat tư vấn" about nothing continued an open general conversation; the thread says which, once.
       onSuccess: (conversation) =>
         router.replace(
           conversation.reused === true && context === null

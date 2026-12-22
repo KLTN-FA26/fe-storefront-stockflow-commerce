@@ -71,7 +71,7 @@ const beNotice = (over: Record<string, unknown> = {}) => ({
   einvoiceId: beInvoice().id,
   formCode: "04/SS-HDDT",
   formName: "04/SS-HĐĐT",
-  reason: "Sai tên công ty trên hoá đơn",
+  reason: "Sai tên công ty trên hóa đơn",
   correctBuyerName: "Công ty TNHH Quán cà phê Mộc",
   status: "SENT",
   recordedAt: "2026-11-11T03:00:00Z",

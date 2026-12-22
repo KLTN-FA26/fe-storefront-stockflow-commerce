@@ -84,7 +84,7 @@ export function WithdrawButton({ design }: { design: Design }) {
               onClick={() => setOpen(false)}
               className="min-h-11 rounded-[var(--r-md)] px-5"
             >
-              Huỷ
+              Hủy
             </Button>
             <Button
               type="button"

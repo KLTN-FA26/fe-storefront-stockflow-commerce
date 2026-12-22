@@ -19,24 +19,24 @@ const CANCELLATION_REQUEST: Record<string, StatusMeta & { note: string }> = {
   APPROVED: {
     label: "Đã chấp nhận",
     tone: "positive",
-    note: "Sale đã chấp nhận yêu cầu huỷ của bạn.",
+    note: "Sale đã chấp nhận yêu cầu hủy của bạn.",
   },
   REJECTED: {
     label: "Không được chấp nhận",
     tone: "warning",
-    note: "Sale không chấp nhận yêu cầu huỷ nên đơn vẫn được xử lý bình thường.",
+    note: "Sale không chấp nhận yêu cầu hủy nên đơn vẫn được xử lý bình thường.",
   },
   EXPIRED: {
     label: "Đã đóng",
     tone: "muted",
-    note: "Đơn đã chuyển sang bước khác trước khi Sale kịp quyết định, nên yêu cầu huỷ đã được đóng.",
+    note: "Đơn đã chuyển sang bước khác trước khi Sale kịp quyết định, nên yêu cầu hủy đã được đóng.",
   },
 };
 export const cancellationRequestMeta = (status: string) =>
   CANCELLATION_REQUEST[status] ?? {
     label: "Đang cập nhật",
     tone: "neutral" as const,
-    note: "Hãy hỏi Sale ngay trong cuộc trò chuyện nếu bạn cần biết tình trạng yêu cầu huỷ.",
+    note: "Hãy hỏi Sale ngay trong cuộc trò chuyện nếu bạn cần biết tình trạng yêu cầu hủy.",
   };
 /** Sales' own answer is shown for a decision only: an expiry's note is system text. */
 export const showsDecisionNote = (status: string) => status === "APPROVED" || status === "REJECTED";
@@ -56,7 +56,7 @@ const DELIVERY_FAILURE: Record<string, StatusMeta> = {
   REDELIVERY: { label: "Sẽ giao lại", tone: "info" },
   AWAITING_CUSTOMER: { label: "Đang giữ hàng chờ bạn nhận", tone: "warning" },
   REDELIVERED: { label: "Đã giao lại", tone: "positive" },
-  CANCELLED: { label: "Đã huỷ phần chưa giao", tone: "muted" },
+  CANCELLED: { label: "Đã hủy phần chưa giao", tone: "muted" },
 };
 export const deliveryFailureMeta = (status: string) =>
   meta(DELIVERY_FAILURE, status, "Đang cập nhật");
@@ -67,7 +67,7 @@ export const DELIVERY_FAILURE_HELP: Record<string, string> = {
   REDELIVERY: "Sale đã xếp lịch giao lại phần hàng này.",
   AWAITING_CUSTOMER: "Hàng được giữ ở kho chờ bạn nhận. Hãy hẹn ngày nhận với Sale ngay tại đây.",
   REDELIVERED: "Phần hàng giao không thành công đã được giao lại.",
-  CANCELLED: "Phần hàng chưa giao đã được huỷ theo thoả thuận với Sale.",
+  CANCELLED: "Phần hàng chưa giao đã được hủy theo thỏa thuận với Sale.",
 };
 
 export const deliveryFailureHelp = (payload: {

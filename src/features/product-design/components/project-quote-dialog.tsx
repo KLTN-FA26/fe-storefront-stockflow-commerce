@@ -148,7 +148,7 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
           disabled={ask.isPending}
           onClick={onClose}
         >
-          {gone ? "Đóng" : "Huỷ"}
+          {gone ? "Đóng" : "Hủy"}
         </Button>
         {gone ? null : (
           <Button type="submit" className={ACTION_BUTTON} disabled={ask.isPending || state.blocked}>

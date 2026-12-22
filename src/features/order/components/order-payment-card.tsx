@@ -58,7 +58,7 @@ function Summary({ order, plan }: { order: Order; plan: OrderInstallments }) {
       </dl>
       {cancelledAndSettled ? (
         <p className="text-ink-secondary text-sm">
-          Đơn đã huỷ: các đợt chưa trả không còn phải thanh toán. Khoản hoàn (nếu có) ở mục Hoàn
+          Đơn đã hủy: các đợt chưa trả không còn phải thanh toán. Khoản hoàn (nếu có) ở mục Hoàn
           tiền bên dưới.
         </p>
       ) : null}

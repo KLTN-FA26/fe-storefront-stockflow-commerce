@@ -55,7 +55,7 @@ describe("TC-F13-01: opening a conversation about one of the customer's document
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat/c-new"));
   });
 
-  it("sends no context for 'Chat với Sale' about nothing in particular", async () => {
+  it("sends no context for 'Chat tư vấn' about nothing in particular", async () => {
     const user = userEvent.setup();
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: conversationJson() });
     renderWithProviders(<ChatNewScreen />);
@@ -74,7 +74,7 @@ describe("TC-F13-01: opening a conversation about one of the customer's document
     expect(
       await screen.findByText(/không tìm thấy nội dung này trong tài khoản của bạn/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat với Sale không gắn nội dung" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Chat tư vấn không gắn nội dung" })).toHaveAttribute(
       "href",
       "/chat/new",
     );

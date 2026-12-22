@@ -34,10 +34,10 @@ function hasGoneOut(order: Pick<Order, "deliveryState" | "shipments">): boolean 
 }
 
 /**
- * Hoá đơn điện tử của đơn (kltn-docs 21 §4.3 bước 9, §5.2): mỗi lần giao thành công một hoá đơn, kèm
- * hoá đơn điều chỉnh / thay thế; tải PDF (bản xem) và XML (bản có giá trị pháp lý). Đơn đã giao mà
- * chưa có hoá đơn: báo đang phát hành. Chỉ với tài khoản có `einvoices:READ`, và chỉ khi hàng đã
- * rời kho ít nhất một lần hoặc đơn đã có hoá đơn. Chưa có hoá đơn thì chỉ một nhãn ngắn (chủ dự án
+ * Hóa đơn điện tử của đơn (kltn-docs 21 §4.3 bước 9, §5.2): mỗi lần giao thành công một hóa đơn, kèm
+ * hóa đơn điều chỉnh / thay thế; tải PDF (bản xem) và XML (bản có giá trị pháp lý). Đơn đã giao mà
+ * chưa có hóa đơn: báo đang phát hành. Chỉ với tài khoản có `einvoices:READ`, và chỉ khi hàng đã
+ * rời kho ít nhất một lần hoặc đơn đã có hóa đơn. Chưa có hóa đơn thì chỉ một nhãn ngắn (chủ dự án
  * 04/12: không danh sách giải thích).
  */
 export function OrderInvoicesCard({ order }: { order: Order }) {
@@ -46,7 +46,7 @@ export function OrderInvoicesCard({ order }: { order: Order }) {
   const allowed = useHasPermission(EINVOICES_PERMISSION) && !permissions.isPending;
   const query = useMyOrderEInvoices(order.orderId, allowed);
   const invoices = query.data ?? [];
-  // Link "thay thế" hiện số hoá đơn khách thấy trên dòng kia, không phải mã nội bộ `code` của BE
+  // Link "thay thế" hiện số hóa đơn khách thấy trên dòng kia, không phải mã nội bộ `code` của BE
   const numbers = new Map(invoices.map((invoice) => [invoice.id, invoiceNumberText(invoice)]));
   const numberOf = (id: string) => numbers.get(id);
   if (!allowed || (invoices.length === 0 && !hasGoneOut(order))) return null;
@@ -57,7 +57,7 @@ export function OrderInvoicesCard({ order }: { order: Order }) {
         id="order-invoices-heading"
         className="font-display text-ink-primary text-base font-semibold"
       >
-        Hoá đơn
+        Hóa đơn
       </h2>
       {query.isPending ? (
         <p className="text-ink-tertiary text-sm">Đang tải…</p>
@@ -68,7 +68,7 @@ export function OrderInvoicesCard({ order }: { order: Order }) {
       ) : invoices.length === 0 ? (
         <p className="text-ink-secondary text-sm">{invoiceEmptyLabel(order)}</p>
       ) : (
-        <ul className="space-y-2" aria-label="Hoá đơn của đơn">
+        <ul className="space-y-2" aria-label="Hóa đơn của đơn">
           {invoices.map((invoice) => (
             <InvoiceRow key={invoice.id} invoice={invoice} numberOf={numberOf} />
           ))}

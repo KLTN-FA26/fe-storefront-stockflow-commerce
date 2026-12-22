@@ -22,7 +22,7 @@ function amount(line: Pick<ReturnableLine, "unitsPerCarton">, pieces: number) {
 /**
  * Một dòng đơn của lần giao đã chọn: đã giao bao nhiêu, còn trả được bao nhiêu (BE
  * `returnableQuantity`, đơn vị cái) và số muốn trả — theo thùng nguyên khi dòng đặt theo thùng.
- * Dòng không còn trả được thì khoá; phần lẻ không đủ thùng thì hướng khách chat với Sale.
+ * Dòng không còn trả được thì khóa; phần lẻ không đủ thùng thì hướng khách chat với Sale.
  */
 export function ReturnLineRow({
   line,

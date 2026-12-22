@@ -52,7 +52,7 @@ describe("OrderInvoicesCard (kltn-docs 21 §4.3)", () => {
       }),
     });
     renderWithProviders(<OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />);
-    const list = await screen.findByRole("list", { name: "Hoá đơn của đơn" });
+    const list = await screen.findByRole("list", { name: "Hóa đơn của đơn" });
     // BE CustomerEInvoiceController.list filters by orderId; the FE no longer scans every invoice.
     expect(get).toHaveBeenCalledWith(
       "/einvoices/me",
@@ -152,7 +152,7 @@ describe("OrderInvoicesCard — HT-1", () => {
     renderWithProviders(<OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />);
     expect(
       await screen.findByText(
-        "Hoá đơn này đã được thay thế; hoá đơn thay thế là hoá đơn có hiệu lực.",
+        "Hóa đơn này đã được thay thế; hóa đơn thay thế là hóa đơn có hiệu lực.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
@@ -170,9 +170,9 @@ describe("OrderInvoicesCard — HT-1", () => {
         })}
       />,
     );
-    expect(await screen.findByText("Chưa có hoá đơn")).toBeInTheDocument();
+    expect(await screen.findByText("Chưa có hóa đơn")).toBeInTheDocument();
     expect(screen.queryByRole("list")).toBeNull();
-    expect(container).not.toHaveTextContent(/lần giao|hoá đơn VAT|điều chỉnh/);
+    expect(container).not.toHaveTextContent(/lần giao|hóa đơn VAT|điều chỉnh/);
   });
 
   it("lists the invoices with no label or note when the order has some", async () => {
@@ -192,10 +192,10 @@ describe("OrderInvoicesCard — HT-1", () => {
         })}
       />,
     );
-    const list = await screen.findByRole("list", { name: "Hoá đơn của đơn" });
+    const list = await screen.findByRole("list", { name: "Hóa đơn của đơn" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.queryByText("Đang phát hành")).toBeNull();
-    expect(screen.queryByText("Chưa có hoá đơn")).toBeNull();
+    expect(screen.queryByText("Chưa có hóa đơn")).toBeNull();
     expect(container).not.toHaveTextContent(/Mỗi lần giao|Các lần giao còn lại/);
   });
 });

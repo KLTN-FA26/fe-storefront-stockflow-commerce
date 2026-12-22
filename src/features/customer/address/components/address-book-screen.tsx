@@ -30,7 +30,7 @@ export function AddressBookScreen() {
       {hasAddresses ? (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-ink-tertiary text-sm">
-            Sửa hoặc xoá địa chỉ không ảnh hưởng đến các đơn hàng đã đặt.
+            Sửa hoặc xóa địa chỉ không ảnh hưởng đến các đơn hàng đã đặt.
           </p>
           <Button asChild className="h-11 rounded-[var(--r-md)] px-4">
             <Link href={NEW_ADDRESS_HREF}>

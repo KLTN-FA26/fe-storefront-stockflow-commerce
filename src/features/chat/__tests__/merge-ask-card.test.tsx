@@ -84,7 +84,7 @@ describe("QUOTE_REQUEST card of a merge ask", () => {
 
   it("an ordinary request keeps its own status when the read fails", async () => {
     vi.spyOn(api, "get").mockRejectedValue(new Error("offline"));
-    const card = renderRequestCard({ status: "CLOSED", closeReason: "Khách huỷ" });
+    const card = renderRequestCard({ status: "CLOSED", closeReason: "Khách hủy" });
 
     expect(await within(card).findByText("Đã đóng")).toBeInTheDocument();
     expect(card.querySelector("[data-merge-state]")).toBeNull();

@@ -8,7 +8,7 @@ export const EXPORT_MESSAGES = {
   imageServer:
     "Máy chủ chưa gửi được ảnh gốc để tạo file in (kết nối của bạn vẫn bình thường). Hãy thử lại sau ít phút.",
   imageUnreadable:
-    "Có ảnh trong thiết kế không đọc được. Hãy xoá ảnh đó, tải lại ảnh rồi gửi duyệt.",
+    "Có ảnh trong thiết kế không đọc được. Hãy xóa ảnh đó, tải lại ảnh rồi gửi duyệt.",
   canvas: "Trình duyệt không vẽ được file in. Hãy thử lại hoặc dùng trình duyệt khác.",
   encode: "Không tạo được ảnh của file in. Hãy thử lại.",
   profile: "Không tải được hồ sơ màu để tạo file in. Hãy kiểm tra kết nối rồi thử lại.",

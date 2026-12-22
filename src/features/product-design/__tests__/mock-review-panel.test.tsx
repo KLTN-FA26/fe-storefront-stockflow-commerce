@@ -156,7 +156,7 @@ describe("MockReviewPanel in the studio", () => {
     expect(await within(panel).findByText(/không ở trạng thái chờ duyệt/)).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Duyệt" })).not.toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Trả lại" })).not.toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Xoá dữ liệu mock" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Xóa dữ liệu mock" })).toBeInTheDocument();
   });
 });
 
@@ -218,14 +218,14 @@ describe("MockReviewPanel on the launcher", () => {
     renderWithProviders(<MockReviewPanel />);
     const panel = await openPanel(user);
 
-    expect(within(panel).getByRole("button", { name: "Xoá dữ liệu mock" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Xóa dữ liệu mock" })).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Duyệt" })).not.toBeInTheDocument();
     expect(within(panel).queryByText("Không có thiết kế nào chờ duyệt")).not.toBeInTheDocument();
   });
 });
 
 describe("MockReviewPanel reset and storage", () => {
-  it("Xoá dữ liệu mock asks first, then reseeds the store and the list", async () => {
+  it("Xóa dữ liệu mock asks first, then reseeds the store and the list", async () => {
     const user = userEvent.setup();
     const { store } = await designBackend();
     renderWithProviders(<MockReviewPanel />);
@@ -238,10 +238,10 @@ describe("MockReviewPanel reset and storage", () => {
       expect((await designIn(store, MOCK_DESIGN_IDS.pending)).status).toBe("APPROVED"),
     );
 
-    await user.click(within(panel).getByRole("button", { name: "Xoá dữ liệu mock" }));
+    await user.click(within(panel).getByRole("button", { name: "Xóa dữ liệu mock" }));
     // Asked, nothing cleared yet.
     expect((await designIn(store, MOCK_DESIGN_IDS.pending)).status).toBe("APPROVED");
-    await user.click(await within(panel).findByRole("button", { name: "Xoá hết" }));
+    await user.click(await within(panel).findByRole("button", { name: "Xóa hết" }));
 
     await waitFor(async () =>
       expect((await designIn(store, MOCK_DESIGN_IDS.pending)).status).toBe("PENDING_REVIEW"),
@@ -249,17 +249,17 @@ describe("MockReviewPanel reset and storage", () => {
     expect(await within(panel).findByText("Trà sữa Mây", { exact: false })).toBeInTheDocument();
   });
 
-  it("Huỷ leaves the data alone", async () => {
+  it("Hủy leaves the data alone", async () => {
     const user = userEvent.setup();
     const { post } = await designBackend();
     renderWithProviders(<MockReviewPanel />);
     const panel = await openPanel(user);
 
-    await user.click(within(panel).getByRole("button", { name: "Xoá dữ liệu mock" }));
-    await user.click(await within(panel).findByRole("button", { name: "Huỷ" }));
+    await user.click(within(panel).getByRole("button", { name: "Xóa dữ liệu mock" }));
+    await user.click(await within(panel).findByRole("button", { name: "Hủy" }));
 
     expect(post.mock.calls.some(([url]) => url === "/__mock/reset")).toBe(false);
-    expect(within(panel).getByRole("button", { name: "Xoá dữ liệu mock" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Xóa dữ liệu mock" })).toBeInTheDocument();
   });
 
   it("says the data is lost on reload while the store is memory-only", async () => {

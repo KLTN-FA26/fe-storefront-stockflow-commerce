@@ -121,7 +121,7 @@ describe("CatalogScreen", () => {
     renderWithProviders(<CatalogScreen />, { searchParams: "?q=zzzz", onUrlUpdate });
 
     expect(await screen.findByText("Không tìm thấy sản phẩm phù hợp")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Xoá tìm kiếm" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xóa tìm kiếm" }));
     await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
     expect(onUrlUpdate.mock.calls.at(-1)?.[0].searchParams.get("q")).toBeNull();
   });
@@ -198,7 +198,7 @@ describe("CatalogScreen on /search (SCRUM-469)", () => {
 
   it("asks for a search text instead of listing the whole catalogue", async () => {
     renderWithProviders(<CatalogScreen scope="search" />);
-    expect(await screen.findByText("Nhập từ khoá để tìm sản phẩm")).toBeInTheDocument();
+    expect(await screen.findByText("Nhập từ khóa để tìm sản phẩm")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Xem tất cả sản phẩm" })).toHaveAttribute(
       "href",
       "/catalog",
@@ -254,7 +254,7 @@ describe("CatalogScreen on /search (SCRUM-469)", () => {
 
   it("treats a blank q as no search text", async () => {
     renderWithProviders(<CatalogScreen scope="search" />, { searchParams: "?q=%20%20" });
-    expect(await screen.findByText("Nhập từ khoá để tìm sản phẩm")).toBeInTheDocument();
+    expect(await screen.findByText("Nhập từ khóa để tìm sản phẩm")).toBeInTheDocument();
     expect(listCalls()).toHaveLength(0);
   });
 
@@ -267,8 +267,8 @@ describe("CatalogScreen on /search (SCRUM-469)", () => {
   it("explains an empty result, and clearing it goes back to the prompt", async () => {
     renderWithProviders(<CatalogScreen scope="search" />, { searchParams: "?q=zzzz" });
     expect(await screen.findByText("Không tìm thấy sản phẩm phù hợp")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Xoá tìm kiếm" }));
-    expect(await screen.findByText("Nhập từ khoá để tìm sản phẩm")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Xóa tìm kiếm" }));
+    expect(await screen.findByText("Nhập từ khóa để tìm sản phẩm")).toBeInTheDocument();
   });
 });
 

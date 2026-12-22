@@ -196,7 +196,7 @@ const STATUS_LABEL: Record<MockQuoteStatus, string> = {
   CHANGES_REQUESTED: "Yêu cầu sửa",
   ACCEPTED: "Đã chấp nhận",
   EXPIRED: "Hết hiệu lực",
-  CANCELLED: "Đã huỷ",
+  CANCELLED: "Đã hủy",
   CONVERTED: "Đã tạo đơn",
 };
 
@@ -498,7 +498,7 @@ export function createMockQuoteBook(
         refusal: fail(
           409,
           "INVALID_QUOTE_TRANSITION",
-          `Báo giá ${quote.quoteNumber} đã bị huỷ: ${quote.cancellationReason ?? ""}`,
+          `Báo giá ${quote.quoteNumber} đã bị hủy: ${quote.cancellationReason ?? ""}`,
         ),
       };
     }

@@ -13,7 +13,7 @@ import type { DesignFileRole, ReportedPreflightIssue } from "./types";
 const BE_MESSAGE_BY_CODE: Record<string, string> = {
   CONFLICT: "Thiết kế đã thay đổi, hãy tải lại.", // a stale version, or a state the call does not fit
   DESIGN_NOT_DRAFT: "Thiết kế đã chuyển trạng thái, hãy tải lại.",
-  DESIGN_DRAFT_LIMIT_REACHED: "Bạn đã có 50 bản nháp. Hãy xoá bớt trước khi tạo bản mới.",
+  DESIGN_DRAFT_LIMIT_REACHED: "Bạn đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
   PRINT_CONFIG_NOT_FOUND: "Quy cách này chưa nhận thiết kế.",
   PRODUCT_NOT_CUSTOMIZABLE: "Sản phẩm này hiện không nhận thiết kế.",
   CUSTOMER_NOT_ACTIVE: "Tài khoản của bạn hiện chưa thể bắt đầu thiết kế mới.",
@@ -151,7 +151,7 @@ const LAUNCHER_OWN_WORDS = ["CONFLICT", "NOT_FOUND", "FORBIDDEN", "MALFORMED_REQ
  * What the launcher says when a design could not be started. The customer cannot act on a lookup id or on "reload the
  * page", so neither is shown: a wait (429) says how long, a refusal the table knows says why, any other refusal (the
  * BE's generic 400/409/422) says what happened, and only a failure a retry can get past (network, 5xx) invites one.
- * `chat` is whether the screen offers "Chat với Sale": only then does the text send the customer there.
+ * `chat` is whether the screen offers "Chat tư vấn": only then does the text send the customer there.
  */
 export function describeLauncherError(error: unknown, { chat = false } = {}): string {
   const wait = describeWait(error);

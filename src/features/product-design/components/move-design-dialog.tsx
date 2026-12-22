@@ -75,7 +75,7 @@ function MoveBody({
           disabled={move.isPending}
           onClick={onDone}
         >
-          Huỷ
+          Hủy
         </Button>
         <Button
           type="button"

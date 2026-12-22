@@ -17,7 +17,7 @@ type Props = {
   /** The drafts chosen in the picker: fixed for the run. */
   designs: readonly Design[];
   fonts: FontRegistry;
-  /** Closes the dialog: on "Huỷ" (the run stopped first), "Đóng", or once the round is open. */
+  /** Closes the dialog: on "Hủy" (the run stopped first), "Đóng", or once the round is open. */
   onClose: () => void;
   /** Test seam: a renderer of the review files (jsdom has no canvas). */
   newRenderer?: (() => ExportRenderer) | undefined;

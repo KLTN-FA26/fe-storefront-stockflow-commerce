@@ -128,7 +128,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     expect(paths.filter((url) => /^\/designs\/[^/]+\/quote-requests/.test(String(url)))).toEqual(
       [],
     );
-    expect(within(dialog).getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
+    expect(within(dialog).getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
       "href",
       `/chat/new?kind=DESIGN_PROJECT&id=${id}`,
     );

@@ -21,7 +21,7 @@ import { useTextEditing } from "./text-editing";
 import type { LibraryText } from "../../types";
 
 const MESSAGES = {
-  full: "Mặt này đã đủ số phần tử tối đa, hãy xoá bớt để thêm chữ.",
+  full: "Mặt này đã đủ số phần tử tối đa, hãy xóa bớt để thêm chữ.",
   noFont: "Mẫu này chưa có phông chữ nào để dùng.",
 } as const;
 

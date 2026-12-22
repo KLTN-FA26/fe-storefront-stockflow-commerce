@@ -17,14 +17,14 @@ import {
 
 /** Vì sao bên bán phải trả khách số này — lời khách đọc. */
 const SOURCE_TEXT: Readonly<Record<string, string>> = {
-  ORDER_CANCELLED: "Huỷ đơn",
+  ORDER_CANCELLED: "Hủy đơn",
   REMAINDER_CLOSED: "Đóng phần còn lại của đơn",
   GOODS_RETURNED: "Trả hàng",
   SHIPMENT_RETURNED: "Hàng bị hoàn về kho",
   REDUCTION: "Bớt phần giao thiếu",
   FAILURE_TERMINATION: "Chấm dứt phần đơn sau giao không thành công",
-  // GT-44: rút quyết định giao lại huỷ phí giao lại; phần khách đã trả thành số phải trả.
-  FEE_CANCELLED: "Phí giao lại được huỷ",
+  // GT-44: rút quyết định giao lại hủy phí giao lại; phần khách đã trả thành số phải trả.
+  FEE_CANCELLED: "Phí giao lại được hủy",
 };
 /** Lời khách đọc cho nguồn đã biết; null khi nguồn không nói được gì (vd. khoản trừ ở danh sách chỉ có `SETTLEMENT`). */
 export const knownPayableSourceText = (source: {

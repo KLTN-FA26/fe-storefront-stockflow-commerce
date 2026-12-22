@@ -68,7 +68,7 @@ export function ProductPurchasePanel({
             Cần báo giá hoặc tư vấn?
           </span>
           <Button asChild variant="outline" className="min-h-10 rounded-[var(--r-md)]">
-            <Link href={chatHref}>Chat với Sale</Link>
+            <Link href={chatHref}>Chat tư vấn</Link>
           </Button>
         </div>
       </div>

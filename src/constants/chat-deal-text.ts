@@ -36,7 +36,7 @@ export const CHAT_DEAL_TEXT = {
     contract: "Hợp đồng",
     payment: "Thanh toán",
     shipping: "Giao hàng",
-    invoice: "Hoá đơn",
+    invoice: "Hóa đơn",
     open: "Xem",
   },
   installments: (paid: number, total: number) => `${paid}/${total} đợt`,

@@ -156,7 +156,7 @@ export function LoginScreen() {
         <p className="flex gap-2">
           <ShieldCheck aria-hidden className="text-positive mt-0.5 size-4 shrink-0" />
           <span>
-            Tài khoản khách hàng do Sale cấp. Tài khoản bị khoá hoặc đổi người dùng: liên hệ Sale
+            Tài khoản khách hàng do Sale cấp. Tài khoản bị khóa hoặc đổi người dùng: liên hệ Sale
             của StockFlow.
           </span>
         </p>

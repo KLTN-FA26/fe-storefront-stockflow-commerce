@@ -19,7 +19,7 @@ import { useCallback } from "react";
 import { useLocalStorage } from "usehooks-ts";
 
 /**
- * @param storageKey — khoá localStorage, vd "stockflow:admin:orders:config"
+ * @param storageKey — khóa localStorage, vd "stockflow:admin:orders:config"
  * @param defaultConfig — config mặc định khi chưa có gì lưu / parse lỗi
  * @param merge — gộp giá trị đã lưu (có thể thiếu field) với default
  */

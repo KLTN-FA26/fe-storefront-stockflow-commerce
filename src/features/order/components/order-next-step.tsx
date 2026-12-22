@@ -17,7 +17,7 @@ import { CONTRACT_SECTION_ID } from "../contract-labels";
 
 /**
  * "Thanh toán đợt 1: 28.620.000 ₫ trước 26/11", or "… (quá hạn)" once the day has passed. A fee item
- * goes by its name ("Thanh toán phí huỷ đơn: …"), never "đợt 21" (WF-02 FE-7).
+ * goes by its name ("Thanh toán phí hủy đơn: …"), never "đợt 21" (WF-02 FE-7).
  */
 export function payLabel(installment: Installment): string {
   const name = installmentShortName(installment);

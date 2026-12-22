@@ -60,7 +60,7 @@ function viewOf(state: SetState, count: number, on: Handlers, doneNote: string):
           body: (
             <span className="flex items-start gap-2">
               <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-              Các bản được gửi duyệt cùng lúc và bị khoá đến khi có kết quả duyệt.
+              Các bản được gửi duyệt cùng lúc và bị khóa đến khi có kết quả duyệt.
             </span>
           ),
         },
@@ -123,7 +123,7 @@ type PanelProps = Handlers & {
 };
 
 /**
- * What the customer can do at each point: cancel ("Huỷ", until the round is being opened),
+ * What the customer can do at each point: cancel ("Hủy", until the round is being opened),
  * confirm the set once every design passed, check again after a Fail, try again after a stop.
  * The main button keeps its place while the run works (it says what it is doing, `aria-disabled`
  * so it keeps the focus), and each stop takes the focus to what stopped it (WCAG 2.4.3).
@@ -164,11 +164,11 @@ export function SetPanel({ state, count, back, onBack, onCancel, ...on }: PanelP
       {phase === "confirm" ? (
         <ImageRightsConsent id={consentId} checked={rights} onChange={setRights} />
       ) : null}
-      {/* The main button on top, full width as the studio's side panel; "Huỷ" / "Về dự án" under it. */}
+      {/* The main button on top, full width as the studio's side panel; "Hủy" / "Về dự án" under it. */}
       <div className="flex flex-col-reverse gap-2 [&>*]:w-full">
         {secondary === "cancel" ? (
           <Button type="button" variant="outline" className={BUTTON} onClick={onCancel}>
-            Huỷ
+            Hủy
           </Button>
         ) : secondary === "back" && onBack ? (
           <Button type="button" variant="outline" className={BUTTON} onClick={onBack}>

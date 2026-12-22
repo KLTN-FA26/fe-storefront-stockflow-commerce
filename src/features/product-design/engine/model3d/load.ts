@@ -188,7 +188,7 @@ export async function loadGlb(
   source: string | ArrayBuffer,
   opts: { signal?: AbortSignal } = {},
 ): Promise<Group> {
-  const aborted = () => new Model3dError("ABORTED", "Việc nạp model 3D đã bị huỷ");
+  const aborted = () => new Model3dError("ABORTED", "Việc nạp model 3D đã bị hủy");
   if (opts.signal?.aborted) throw aborted();
 
   const work = new AbortController();

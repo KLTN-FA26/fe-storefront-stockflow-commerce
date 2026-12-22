@@ -156,7 +156,7 @@ function NewDesignForm({
             className="min-h-11 rounded-[var(--r-md)] px-4"
             onClick={onCancel}
           >
-            Huỷ
+            Hủy
           </Button>
           <Button
             type="button"

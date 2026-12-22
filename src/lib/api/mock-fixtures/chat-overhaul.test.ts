@@ -32,7 +32,7 @@ function store() {
 }
 
 describe("chat overhaul in the mock (CHAT-HOP-DONG D2, D3, D7)", () => {
-  it("D2: 'Chat với Sale' reuses the open general conversation, even after a card landed in it (F2)", () => {
+  it("D2: 'Chat tư vấn' reuses the open general conversation, even after a card landed in it (F2)", () => {
     const chat = store();
     chat.onEvent({
       type: "PROJECT_QUOTE_REQUESTED",

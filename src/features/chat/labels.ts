@@ -89,7 +89,7 @@ const CONTEXT_KIND: Record<string, string> = {
   CONTRACT: "Hợp đồng",
   // Staff document: its chip is hidden (SF-UX-26); "Lô in" wherever its name still shows.
   PRODUCTION_ORDER: "Lô in",
-  EINVOICE: "Hoá đơn",
+  EINVOICE: "Hóa đơn",
 };
 export const contextKindLabel = (kind: string) => CONTEXT_KIND[kind] ?? "Chứng từ";
 
@@ -99,7 +99,7 @@ const DESIGN_STATUS: Record<string, StatusMeta> = {
   PENDING_REVIEW: { label: "Chờ duyệt kỹ thuật", tone: "warning" },
   APPROVED: { label: "Đã duyệt", tone: "positive" },
   DRAFT: { label: "Bị trả lại", tone: "danger" },
-  ARCHIVED: { label: "Đã xoá", tone: "muted" },
+  ARCHIVED: { label: "Đã xóa", tone: "muted" },
 };
 /** A DRAFT design on a request card was returned (with `returnReason`); without one it is a draft. */
 export const designStatusMeta = (status: string, returned: boolean) =>
@@ -162,7 +162,7 @@ export const sampleStatusMeta = (status: string) => meta(SAMPLE_STATUS, status, 
 const CLOSED_CARD_STATE: Record<string, StatusMeta> = {
   SUPERSEDED: { label: "Đã thay bằng bản mới", tone: "muted" },
   EXPIRED: { label: "Hết hiệu lực", tone: "muted" },
-  CANCELLED: { label: "Đã huỷ", tone: "danger" },
+  CANCELLED: { label: "Đã hủy", tone: "danger" },
   // BE closes a card (e.g. a sample round whose production order stopped) without touching its payload.
   CLOSED: { label: "Đã đóng", tone: "muted" },
 };

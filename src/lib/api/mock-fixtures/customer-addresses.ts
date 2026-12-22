@@ -273,7 +273,7 @@ export function seedMockAddresses(customerId: string): MockAddress[] {
       recipientName: "Nguyễn Hoài Nam",
       phone: "+84908111222",
       line1: "12 Nguyễn Huệ",
-      line2: "Toà Saigon Centre, tầng 5",
+      line2: "Tòa Saigon Centre, tầng 5",
       wardCode: "26734",
       wardName: "Phường Sài Gòn",
       provinceCode: "79",

@@ -65,20 +65,20 @@ function helpText(
   }
   if (returnWindow) return returnWindowText(returnWindow.days, returnWindow.deliveredAt);
   if (mode === "cancel") {
-    return "Bạn có thể huỷ đơn khi đơn chưa chuyển cho kho hoặc sản xuất, hoặc chat với Sale nếu cần đổi thông tin.";
+    return "Bạn có thể hủy đơn khi đơn chưa chuyển cho kho hoặc sản xuất, hoặc chat với Sale nếu cần đổi thông tin.";
   }
   if (mode === "request") return requestReason(order.status, order.holdReasonPublic).help;
   if (possible !== null) {
     return mayCancel
       ? "Có thắc mắc về đơn này? Sale phụ trách đơn luôn sẵn sàng hỗ trợ qua chat."
-      : "Tài khoản của bạn hiện không thể tự huỷ đơn. Hãy chat với Sale để được hỗ trợ.";
+      : "Tài khoản của bạn hiện không thể tự hủy đơn. Hãy chat với Sale để được hỗ trợ.";
   }
   if (order.status === ORDER_STATUS_UNKNOWN) {
-    return "Nếu bạn cần huỷ hoặc thay đổi đơn này, hãy chat với Sale.";
+    return "Nếu bạn cần hủy hoặc thay đổi đơn này, hãy chat với Sale.";
   }
   return isOrderTerminal(order.status)
     ? "Có thắc mắc về đơn này? Sale phụ trách đơn luôn sẵn sàng hỗ trợ qua chat."
-    : "Đơn đã được đóng gói hoặc giao đi nên không thể huỷ. Nếu cần trả hàng, hãy chat với Sale.";
+    : "Đơn đã được đóng gói hoặc giao đi nên không thể hủy. Nếu cần trả hàng, hãy chat với Sale.";
 }
 
 /**
@@ -122,7 +122,7 @@ export function OrderHelpCard({
       </div>
       {requestPending && mode === "request" ? (
         <div role="status">
-          <Alert tone="info" title="Đã gửi yêu cầu huỷ.">
+          <Alert tone="info" title="Đã gửi yêu cầu hủy.">
             <Hourglass aria-hidden className="mr-1 inline size-3.5" />
             Sale đang xem xét. Đơn giữ nguyên trạng thái cho đến khi có quyết định, và chúng tôi sẽ
             liên hệ với bạn.
@@ -141,10 +141,10 @@ export function OrderHelpCard({
         <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
           <Link
             href={STORE_ROUTES.chat.about("ORDER", order.orderId)}
-            aria-label={`Chat với Sale về đơn ${order.orderNumber}`}
+            aria-label={`Chat tư vấn về đơn ${order.orderNumber}`}
           >
             <MessageCircle aria-hidden className="mr-2 size-4" />
-            Chat với Sale
+            Chat tư vấn
           </Link>
         </Button>
         {mode && !(requestPending && mode === "request") ? (
@@ -153,9 +153,9 @@ export function OrderHelpCard({
             variant="outline"
             className="border-border-strong text-danger-ink hover:bg-bg-subtle min-h-11 rounded-[var(--r-md)] px-5"
             onClick={() => onCancel(mode)}
-            aria-label={`${mode === "cancel" ? "Huỷ đơn hàng" : "Gửi yêu cầu huỷ đơn hàng"} ${order.orderNumber}`}
+            aria-label={`${mode === "cancel" ? "Hủy đơn hàng" : "Gửi yêu cầu hủy đơn hàng"} ${order.orderNumber}`}
           >
-            {mode === "cancel" ? "Huỷ đơn hàng" : "Gửi yêu cầu huỷ"}
+            {mode === "cancel" ? "Hủy đơn hàng" : "Gửi yêu cầu hủy"}
           </Button>
         ) : null}
       </div>

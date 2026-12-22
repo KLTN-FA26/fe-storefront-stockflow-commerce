@@ -19,7 +19,7 @@ describe("order error helpers", () => {
       "corr-409",
     );
     const message = describeCancelError(conflict);
-    expect(message).toContain("không thể huỷ nữa");
+    expect(message).toContain("không thể hủy nữa");
     expect(message).toContain("Mã tra cứu: corr-409");
     expect(message).not.toContain("SHIPPED");
   });
@@ -55,7 +55,7 @@ describe("order error helpers", () => {
   it.each([
     ["ORDER_NOT_CANCELLABLE", "Nếu cần trả hàng"],
     ["CANCELLATION_NEEDS_STAFF", "chỉ nhân viên mới quyết định"],
-    ["ORDER_CANCELLED", "đã được huỷ"],
+    ["ORDER_CANCELLED", "đã được hủy"],
     ["ORDER_CANCELLATION_REQUEST_PENDING", "đang chờ Sale xem xét"],
   ])(
     "explains the BE cancellation code %s in Vietnamese, never its English message",

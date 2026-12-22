@@ -16,13 +16,13 @@ export const DELIVERY_FAILURE_CARD = {
   title: "Giao hàng chưa thành công",
   lot: (index: number) => `Lô ${index}`,
   awaitingReply: (lastDay: string) =>
-    `Hàng đã về kho. Vui lòng trả lời Sale trước hết ngày ${lastDay}: giao lại hay huỷ phần chưa giao.`,
+    `Hàng đã về kho. Vui lòng trả lời Sale trước hết ngày ${lastDay}: giao lại hay hủy phần chưa giao.`,
   inTransit: "Hàng đang được hãng chở về kho.",
   ownTrip: "Sẽ giao lại bằng chuyến riêng.",
   withBatch: (seq: number) => `Sẽ giao lại cùng đợt ${seq}.`,
   scheduled: "Sẽ giao lại.",
   redelivered: "Đã giao lại.",
-  cancelled: "Phần chưa giao của đơn đã được huỷ.",
+  cancelled: "Phần chưa giao của đơn đã được hủy.",
   returned: "Hàng đã về kho; bạn không cần chọn gì.",
   // P7 (17 §4.15): Sale liên hệ khách rồi ghi quyết định; khách thấy cách giao lại, không thấy nhóm lỗi
   open: "Sale sẽ liên hệ bạn để thống nhất cách xử lý: giao lại, giao kèm đợt sau, giao tới địa chỉ mới, giữ hàng chờ bạn nhận, hoặc chấm dứt phần chưa giao.",
@@ -30,7 +30,7 @@ export const DELIVERY_FAILURE_CARD = {
   separate: "Sẽ giao lại bằng một chuyến riêng.",
   newAddress: "Sẽ giao lại tới địa chỉ mới theo phụ lục đổi địa chỉ.",
   holding: "Hàng đang được giữ ở kho chờ bạn nhận. Hãy hẹn ngày nhận với Sale.",
-  terminated: "Phần chưa giao của đơn đã được chấm dứt theo thoả thuận với Sale.",
+  terminated: "Phần chưa giao của đơn đã được chấm dứt theo thỏa thuận với Sale.",
   fee: (total: string, tax: string | null) =>
     tax === null
       ? `Phí giao lại ${total} (đã gồm VAT)`

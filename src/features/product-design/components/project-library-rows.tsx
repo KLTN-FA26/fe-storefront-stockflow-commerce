@@ -33,7 +33,7 @@ function RemoveButton({
   );
 }
 
-/** One library image on the project page: its picture, name and "Xoá". */
+/** One library image on the project page: its picture, name and "Xóa". */
 export function ImageTile({
   item,
   gate,
@@ -66,7 +66,7 @@ export function ImageTile({
         <span className="text-ink-primary min-w-0 flex-1 truncate text-sm" title={item.name}>
           {item.name}
         </span>
-        <RemoveButton label={`Xoá ảnh ${item.name}`} gate={gate} onClick={onRemove} />
+        <RemoveButton label={`Xóa ảnh ${item.name}`} gate={gate} onClick={onRemove} />
       </div>
     </li>
   );
@@ -100,7 +100,7 @@ export function TextRow({
           />
         </p>
       </div>
-      <RemoveButton label={`Xoá mẫu chữ ${item.name}`} gate={gate} onClick={onRemove} />
+      <RemoveButton label={`Xóa mẫu chữ ${item.name}`} gate={gate} onClick={onRemove} />
     </li>
   );
 }

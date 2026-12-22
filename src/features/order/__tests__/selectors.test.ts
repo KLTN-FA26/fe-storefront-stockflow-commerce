@@ -119,18 +119,18 @@ describe("invoiceEmptyLabel (owner 04/12: a short label, no notes)", () => {
   });
 
   it("says there is no invoice while no delivery succeeded", () => {
-    expect(invoiceEmptyLabel({ deliveryState: "NOT_SHIPPED" })).toBe("Chưa có hoá đơn");
+    expect(invoiceEmptyLabel({ deliveryState: "NOT_SHIPPED" })).toBe("Chưa có hóa đơn");
     expect(
       invoiceEmptyLabel({
         deliveryState: "DELIVERY_FAILED",
         shipments: [{ shipmentId: "a", status: "DELIVERY_FAILED" }],
       }),
-    ).toBe("Chưa có hoá đơn");
+    ).toBe("Chưa có hóa đơn");
     expect(
       invoiceEmptyLabel({
         deliveryState: "IN_TRANSIT",
         shipments: [{ shipmentId: "a", status: "HANDED_OVER" }],
       }),
-    ).toBe("Chưa có hoá đơn");
+    ).toBe("Chưa có hóa đơn");
   });
 });

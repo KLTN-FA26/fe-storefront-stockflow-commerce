@@ -53,7 +53,7 @@ function renderIssues(
   );
 }
 
-describe("Chat với Sale on a preflight failure only Sale can clear (item 19)", () => {
+describe("Chat tư vấn on a preflight failure only Sale can clear (item 19)", () => {
   // PO 2026-11-22 (Q7): as the BE — the conversation is about the design itself, whatever its
   // status; Sale sees its name and status, never a draft's content.
   it.each([
@@ -64,7 +64,7 @@ describe("Chat với Sale on a preflight failure only Sale can clear (item 19)",
   ])("%s offers the chat about the design", async (ruleId, line) => {
     renderIssues([fail(ruleId)], PRODUCT_ID);
     expect(await screen.findByText(line)).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /Chat với Sale/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /Chat tư vấn/ })).toHaveAttribute(
       "href",
       `/chat/new?kind=DESIGN&id=${ids.design}`,
     );
@@ -76,7 +76,7 @@ describe("Chat với Sale on a preflight failure only Sale can clear (item 19)",
     ["no product id", null, "PUBLISHED"],
   ])("opens the chat about the design whatever the product (%s)", async (_, productId, status) => {
     renderIssues([fail("NO_CARTON_SPEC")], productId, status);
-    expect(await screen.findByRole("link", { name: /Chat với Sale/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /Chat tư vấn/ })).toHaveAttribute(
       "href",
       `/chat/new?kind=DESIGN&id=${ids.design}`,
     );
@@ -95,7 +95,7 @@ describe("Chat với Sale on a preflight failure only Sale can clear (item 19)",
       expect(get).toHaveBeenCalledWith("/identity/me/permissions", expect.anything()),
     );
     await waitFor(() =>
-      expect(screen.queryByRole("link", { name: /Chat với Sale/ })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("link", { name: /Chat tư vấn/ })).not.toBeInTheDocument(),
     );
   });
 
@@ -103,7 +103,7 @@ describe("Chat với Sale on a preflight failure only Sale can clear (item 19)",
     renderIssues([fail("EMPTY_DESIGN")], PRODUCT_ID);
     expect(screen.getByText("Lỗi EMPTY_DESIGN")).toBeInTheDocument();
     expect(screen.queryByText(/^Sale sẽ/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Chat với Sale/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Chat tư vấn/ })).not.toBeInTheDocument();
   });
 });
 
@@ -190,7 +190,7 @@ describe("deleting a returned draft that is a line of its project's open request
     const dialog = await screen.findByRole("dialog");
     expect(
       await within(dialog).findByText(
-        "Xoá nháp sẽ bỏ bản này khỏi yêu cầu báo giá của dự án. Yêu cầu chỉ có bản này nên sẽ đóng.",
+        "Xóa nháp sẽ bỏ bản này khỏi yêu cầu báo giá của dự án. Yêu cầu chỉ có bản này nên sẽ đóng.",
         undefined,
         FIRST_READ,
       ),
@@ -205,7 +205,7 @@ describe("deleting a returned draft that is a line of its project's open request
     const dialog = await screen.findByRole("dialog");
     expect(
       await within(dialog).findByText(
-        "Xoá nháp sẽ bỏ bản này khỏi yêu cầu báo giá đang mở của dự án.",
+        "Xóa nháp sẽ bỏ bản này khỏi yêu cầu báo giá đang mở của dự án.",
         undefined,
         FIRST_READ,
       ),

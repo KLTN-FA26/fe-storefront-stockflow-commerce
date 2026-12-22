@@ -37,7 +37,7 @@ describe("nothing selected", () => {
     renderBar([textEl("t")], { selected: null });
     expect(screen.getByText(/Chọn một phần tử/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Vị trí" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Xoá" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Xóa" })).not.toBeInTheDocument();
   });
 
   it("offers copying a face where the template has another one", () => {
@@ -86,7 +86,7 @@ describe("a text", () => {
       "Lên lớp",
       "Xuống lớp",
       "Nhân bản",
-      "Xoá",
+      "Xóa",
     ]) {
       expect(screen.getByRole("button", { name }), name).toBeInTheDocument();
     }
@@ -188,7 +188,7 @@ describe("a text", () => {
     expect(screen.getByRole("spinbutton", { name: "Cỡ chữ (pt)" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "In đậm" })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "Căn trái" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Xoá" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xóa" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Nhân bản" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Độ mờ" })).toBeEnabled();
   });
@@ -251,7 +251,7 @@ describe("an image", () => {
 
   it("keeps a locked image as it is", () => {
     renderBar([imageEl("i", { locked: true })]);
-    for (const name of ["Lật ngang", "Lật dọc", "Vừa vùng in", "Thay ảnh", "Xoá"]) {
+    for (const name of ["Lật ngang", "Lật dọc", "Vừa vùng in", "Thay ảnh", "Xóa"]) {
       expect(screen.getByRole("button", { name }), name).toBeDisabled();
     }
     expect(screen.getByRole("switch", { name: "Uốn theo thân ly" })).toBeDisabled();
@@ -318,7 +318,7 @@ describe("the common controls", () => {
     expect(elementsOf(h).map((el) => el.id)).toEqual(["b", "a", "copy-1"]);
     expect(h.editor.store.getState().selectedId).toBe("copy-1");
 
-    await user.click(screen.getByRole("button", { name: "Xoá" }));
+    await user.click(screen.getByRole("button", { name: "Xóa" }));
     expect(elementsOf(h).map((el) => el.id)).toEqual(["b", "a"]);
   });
 

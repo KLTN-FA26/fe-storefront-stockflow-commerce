@@ -311,9 +311,9 @@ describe("ProjectScreen", () => {
     await userEvent.click(
       within(await cardOf(n.draft)).getByRole("button", { name: `Thao tác khác với ${n.draft}` }),
     );
-    await userEvent.click(await screen.findByRole("menuitem", { name: `Xoá ${n.draft}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: `Xóa ${n.draft}` }));
     expect(
-      await screen.findByRole("dialog", { name: "Xoá bản nháp này?" }, WAIT),
+      await screen.findByRole("dialog", { name: "Xóa bản nháp này?" }, WAIT),
     ).toBeInTheDocument();
   });
 
@@ -444,7 +444,7 @@ describe("OpenRoundBanner", () => {
 });
 
 describe("MockReviewPanel on the project page", () => {
-  it("Xoá dữ liệu mock empties the page it stands on: the project is gone, not kept cached", async () => {
+  it("Xóa dữ liệu mock empties the page it stands on: the project is gone, not kept cached", async () => {
     const user = userEvent.setup();
     const project = await createProject({ name: "Bộ sắp mất" });
     await addDesignToProject(project.id, draft);
@@ -454,8 +454,8 @@ describe("MockReviewPanel on the project page", () => {
     await user.click(
       await screen.findByRole("button", { name: "Giả lập người duyệt thiết kế" }, WAIT),
     );
-    await user.click(await screen.findByRole("button", { name: "Xoá dữ liệu mock" }));
-    await user.click(await screen.findByRole("button", { name: "Xoá hết" }));
+    await user.click(await screen.findByRole("button", { name: "Xóa dữ liệu mock" }));
+    await user.click(await screen.findByRole("button", { name: "Xóa hết" }));
 
     expect(await screen.findByText("Không tìm thấy dự án", undefined, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Bộ sắp mất" })).not.toBeInTheDocument();

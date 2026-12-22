@@ -33,7 +33,7 @@ const isStale = (error: unknown) =>
 
 /**
  * Confirms the deletion of a DRAFT (docs 12 BR-16); stays open and says why when it is refused.
- * Refused because the draft is out of date, "Xoá" stays off and "Đóng" closes the dialog.
+ * Refused because the draft is out of date, "Xóa" stays off and "Đóng" closes the dialog.
  */
 export function DeleteDesignDialog({
   design,
@@ -59,17 +59,17 @@ export function DeleteDesignDialog({
       <DialogContent className="bg-bg-surface border-border-default rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0">
         <DialogHeader>
           <DialogTitle className="text-ink-primary text-lg font-semibold">
-            Xoá bản nháp này?
+            Xóa bản nháp này?
           </DialogTitle>
           <DialogDescription className="text-ink-secondary text-sm">
-            {design ? `“${design.name}” sẽ bị xoá và không khôi phục được.` : null}
+            {design ? `“${design.name}” sẽ bị xóa và không khôi phục được.` : null}
           </DialogDescription>
         </DialogHeader>
         {asked ? (
           <Alert tone="warning">
             {openRequest?.lineCount === 1
-              ? "Xoá nháp sẽ bỏ bản này khỏi yêu cầu báo giá của dự án. Yêu cầu chỉ có bản này nên sẽ đóng."
-              : "Xoá nháp sẽ bỏ bản này khỏi yêu cầu báo giá đang mở của dự án."}
+              ? "Xóa nháp sẽ bỏ bản này khỏi yêu cầu báo giá của dự án. Yêu cầu chỉ có bản này nên sẽ đóng."
+              : "Xóa nháp sẽ bỏ bản này khỏi yêu cầu báo giá đang mở của dự án."}
           </Alert>
         ) : null}
         {remove.error ? <Alert tone="danger">{describeDesignError(remove.error)}</Alert> : null}
@@ -92,7 +92,7 @@ export function DeleteDesignDialog({
               remove.mutate({ id: design.id, version: design.version }, { onSuccess: close });
             }}
           >
-            {remove.isPending ? "Đang xoá..." : "Xoá bản nháp"}
+            {remove.isPending ? "Đang xóa..." : "Xóa bản nháp"}
           </Button>
         </DialogFooter>
       </DialogContent>

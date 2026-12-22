@@ -278,7 +278,7 @@ describe("invoice row: the correction agreement and the file errors (document 7c
     renderWithProviders(<InvoiceRow invoice={invoice} />);
     await userEvent.click(screen.getByRole("button", { name: /Tải PDF/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /Không tìm thấy hoá đơn này trong tài khoản của bạn/,
+      /Không tìm thấy hóa đơn này trong tài khoản của bạn/,
     );
   });
 });

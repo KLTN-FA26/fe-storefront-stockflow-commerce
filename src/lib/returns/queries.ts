@@ -6,7 +6,7 @@ import { retryTransient } from "@/lib/api/retry";
 
 import { getMyReturn, listMyReturns, type MyReturnsParams } from "./api";
 
-/** Dưới gốc `orders`: huỷ / đổi đơn làm mới luôn trả hàng của đơn, và ngược lại. */
+/** Dưới gốc `orders`: hủy / đổi đơn làm mới luôn trả hàng của đơn, và ngược lại. */
 export const returnKeys = {
   all: [...ORDERS_QUERY_ROOT, "returns"] as const,
   lists: () => [...returnKeys.all, "list"] as const,

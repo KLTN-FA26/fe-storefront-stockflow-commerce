@@ -226,7 +226,7 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
           disabled={add.isPending}
           onClick={onClose}
         >
-          Huỷ
+          Hủy
         </Button>
         <Button
           type="submit"
@@ -276,7 +276,7 @@ function AddToProjectQuoteBody({ design, onClose }: Pick<FormProps, "design" | "
 /**
  * "Thêm vào yêu cầu báo giá của dự án" on one design (owner decision 2026-12-01, BE PR #560): the
  * cartons wished for (a suggestion) and, if any, a delivery date, added to the project's open
- * request or opening one. Sent, it says so and offers "Chat với Sale"; a refusal is worded by the
+ * request or opening one. Sent, it says so and offers "Chat tư vấn"; a refusal is worded by the
  * BE, under its field when it names one. Only approved designs may be sent.
  */
 export function AddToProjectQuoteDialog({

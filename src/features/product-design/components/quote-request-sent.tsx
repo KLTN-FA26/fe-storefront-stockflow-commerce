@@ -17,7 +17,7 @@ import type { QuoteMergeAsk } from "@/lib/domain/quote-merge-ask";
 
 /**
  * The ask went through: a new request ("Đã gửi yêu cầu, Sale sẽ liên hệ qua chat"), or the open one
- * changed ("Đã cập nhật yêu cầu"); "Chat với Sale" opens the conversation about the project the
+ * changed ("Đã cập nhật yêu cầu"); "Chat tư vấn" opens the conversation about the project the
  * request is for, where the BE posts the request's card (16 §4.2) - offered only outside the chat: asked from a
  * conversation, the customer is already talking to Sales (UX round 3 K14).
  */

@@ -110,7 +110,7 @@ describe("selection, layers and properties", () => {
     await user.keyboard("{Delete}");
 
     expect(screen.queryByRole("option", { name: /Chữ: Cà phê/ })).not.toBeInTheDocument();
-    expect(screen.getByText("Đã xoá phần tử")).toBeInTheDocument();
+    expect(screen.getByText("Đã xóa phần tử")).toBeInTheDocument();
   });
 
   it("undoes a deletion with Ctrl+Z and redoes it with Ctrl+Shift+Z", async () => {
@@ -229,8 +229,8 @@ describe("selection, layers and properties", () => {
     await user.click(row().getByRole("button", { name: "Hiện" }));
     expect(elementOf(services, "text")!.hidden).toBe(false);
 
-    await user.click(row().getByRole("button", { name: "Khoá" }));
-    expect(row().getByRole("button", { name: "Mở khoá" })).toBeInTheDocument();
+    await user.click(row().getByRole("button", { name: "Khóa" }));
+    expect(row().getByRole("button", { name: "Mở khóa" })).toBeInTheDocument();
     await user.click(option(/Chữ: Cà phê/));
     await user.keyboard("{Delete}");
     act(() => stage().focus());
@@ -239,7 +239,7 @@ describe("selection, layers and properties", () => {
     expect(option(/Chữ: Cà phê/)).toBeInTheDocument();
     await openPosition(user);
     expect(screen.getByLabelText("Vị trí ngang (mm)")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Xoá" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xóa" })).toBeDisabled();
   });
 
   it("switches tools from the rail and with tool keys on the stage", async () => {
@@ -336,7 +336,7 @@ describe("read-only designs", () => {
     expect(option("Chữ: Nhà Mình")).toBeInTheDocument();
     const row = within(screen.getByRole("group", { name: "Chữ: Nhà Mình" }));
     expect(row.getByRole("button", { name: "Ẩn" })).toBeDisabled();
-    expect(row.getByRole("button", { name: "Khoá" })).toBeDisabled();
+    expect(row.getByRole("button", { name: "Khóa" })).toBeDisabled();
     expect(row.getByRole("button", { name: "Đưa xuống" })).toBeDisabled();
   });
 });

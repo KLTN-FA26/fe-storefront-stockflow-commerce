@@ -74,7 +74,7 @@ describe("CustomerCreditsCard", () => {
     );
   });
 
-  it("GT-44: khoản trừ giữ từ phí giao lại được huỷ có nhãn nguồn; nguồn chung không ghi", async () => {
+  it("GT-44: khoản trừ giữ từ phí giao lại được hủy có nhãn nguồn; nguồn chung không ghi", async () => {
     backend({
       "/customer-credits/me/summary": () => ({ currency: "VND", openCount: 2, remaining: 150_000 }),
       "/customer-credits/me": () =>
@@ -84,7 +84,7 @@ describe("CustomerCreditsCard", () => {
         ]),
     });
     renderWithProviders(<CustomerCreditsCard />);
-    expect(await screen.findByText("Phí giao lại được huỷ")).toBeInTheDocument();
+    expect(await screen.findByText("Phí giao lại được hủy")).toBeInTheDocument();
     expect(screen.getByText("KT-000124")).toBeInTheDocument();
     expect(screen.queryByText("Số tiền phải trả bạn")).toBeNull();
   });

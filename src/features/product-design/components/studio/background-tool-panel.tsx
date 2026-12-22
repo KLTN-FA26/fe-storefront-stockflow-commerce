@@ -23,7 +23,7 @@ import { useEditorState, useStudio } from "./studio-context";
 const KINDS: readonly { kind: BackgroundKind; label: string }[] = [
   { kind: "none", label: "Không nền" },
   { kind: "color", label: "Màu" },
-  { kind: "pattern", label: "Hoạ tiết" },
+  { kind: "pattern", label: "Họa tiết" },
 ];
 
 const NO_BACKGROUND_HINT =

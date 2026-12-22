@@ -142,7 +142,7 @@ function RequestForm({ onClose }: { onClose: () => void }) {
           disabled={submit.isPending}
           onClick={onClose}
         >
-          Huỷ
+          Hủy
         </Button>
         <Button type="submit" className={BUTTON} disabled={submit.isPending}>
           {submit.isPending ? "Đang gửi..." : "Gửi yêu cầu"}
