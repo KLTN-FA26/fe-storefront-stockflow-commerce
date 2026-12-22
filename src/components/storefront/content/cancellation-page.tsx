@@ -16,7 +16,7 @@ export function CancellationPage() {
   const [free, agreed, gone] = key?.items ?? [];
   if (!free || !agreed || !gone) return null;
   return (
-    <div data-tone="coffee" className="bg-bg-surface text-ink-primary">
+    <div data-ground="coffee" className="bg-bg-surface text-ink-primary">
       <header
         id={key?.id}
         aria-label={key?.title}

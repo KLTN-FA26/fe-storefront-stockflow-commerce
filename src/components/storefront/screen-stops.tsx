@@ -18,6 +18,14 @@ if (typeof window !== "undefined")
   window.addEventListener("popstate", () => {
     wentBack = performance.now();
   });
+/** The element an address or a link names; null too for a hash that is no proper text. */
+export function namedBy(hash: string): HTMLElement | null {
+  try {
+    return document.getElementById(decodeURIComponent(hash.slice(1)));
+  } catch {
+    return null;
+  }
+}
 export const isBack = () => performance.now() - wentBack < 5000;
 
 /** Only the page the browser itself opened: is it a new visit, or one it brings back? */
@@ -103,7 +111,7 @@ export function ScreenStops({
       const end = document.documentElement.scrollHeight - window.innerHeight;
       return some.length > 0 ? stopsUpTo(end, some) : [];
     };
-    const named = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    const named = namedBy(window.location.hash);
     const isNamed = isOpened() && named !== null;
     if (isNamed) window.scrollTo({ top: placeOf(named, all()), behavior: "instant" });
     const stops = createScrollStops({
@@ -127,10 +135,10 @@ export function ScreenStops({
       const link = (event.target as Element).closest<HTMLAnchorElement>("a[href*='#']");
       if (!link || link.pathname !== window.location.pathname) return;
       if (event.button || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      const target = namedBy(link.hash);
       if (!target) return;
+      // The link itself still hears the click: a table of contents marks the entry chosen.
       event.preventDefault();
-      event.stopPropagation();
       window.history.pushState(null, "", link.hash);
       stops.visit(placeOf(target, all()));
       // The next Tab goes on from there.

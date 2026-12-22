@@ -27,7 +27,7 @@ function Holes({ className }: { className: string }) {
 export function PaymentPage() {
   const { key, summary, title, updated } = PAYMENT;
   return (
-    <div data-tone="coffee" className="bg-bg-surface text-ink-primary">
+    <div data-ground="coffee" className="bg-bg-surface text-ink-primary">
       <Opening
         id={key?.id ?? "cac-dot"}
         ground="bg-stock-kraft text-stock-ink [--accent:var(--stock-ink)]"

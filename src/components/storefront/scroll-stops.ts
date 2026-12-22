@@ -614,6 +614,8 @@ export function createScrollStops({
       return wake();
     }
     if (event.ctrlKey || event.altKey || event.metaKey || typing) return;
+    // An open menu or a dialog has taken the key for itself.
+    if (event.defaultPrevented || page.document.body.hasAttribute("data-scroll-locked")) return;
     if (!glide && !stops().length) return;
     if (event.key === "Home" || event.key === "End") {
       const foot = page.document.documentElement.scrollHeight - page.innerHeight;

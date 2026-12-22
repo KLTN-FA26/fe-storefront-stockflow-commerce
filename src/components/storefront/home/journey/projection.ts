@@ -109,11 +109,14 @@ export function mountProjection({
   stage: HTMLElement;
   /** True while nothing on the page moves. */
   calm: () => boolean;
-  /** A picture is not to be had: there is no film without it. */
+  /** A picture is not to be had, or the film's canvas is lost: there is no film without them. */
   failed: () => void;
 }): Projection | null {
   const film: Film | null = openFilm(canvas);
   if (!film) return null;
+  // The graphics memory was taken away in the middle of a visit: the screens are stacked, as without WebGL.
+  const onLost = () => failed();
+  canvas.addEventListener("webglcontextlost", onLost);
   let photo: ImageBitmap | null = null;
   const bench = document.createElement("canvas");
   let look = { ink: "", name: "" };
@@ -264,6 +267,7 @@ export function mountProjection({
     },
     dispose() {
       gone = true;
+      canvas.removeEventListener("webglcontextlost", onLost);
       photo?.close();
       film.dispose();
     },

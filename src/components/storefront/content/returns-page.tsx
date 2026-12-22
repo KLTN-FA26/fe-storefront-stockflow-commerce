@@ -19,7 +19,7 @@ import { ShortfallFigure } from "./shortfall-figure";
 export function ReturnsPage() {
   const { lead, label, notes, action } = RETURN_OPENING;
   return (
-    <div data-tone="brick" className="bg-bg-surface text-ink-primary">
+    <div data-ground="brick" className="bg-bg-surface text-ink-primary">
       <span id="thoi-han" className="absolute scroll-mt-[var(--header-h)]" />
       <header data-stop="" className="bg-print-brick text-stock-paper overflow-clip">
         <div

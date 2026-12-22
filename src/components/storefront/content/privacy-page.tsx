@@ -8,7 +8,7 @@ import { ReadingBody } from "./reading-page";
 export function PrivacyPage() {
   const { title, summary, updated } = PRIVACY;
   return (
-    <div data-tone="indigo" className="bg-bg-surface text-ink-primary">
+    <div data-ground="indigo" className="bg-bg-surface text-ink-primary">
       <header data-stop="" className="bg-print-indigo overflow-clip">
         <div className="relative mx-auto h-[max(36rem,calc(100dvh-var(--header-h)))] w-[calc(72*var(--u))] max-w-full [--u:calc((var(--page-w)-2*var(--page-x))/80)]">
           {/* The envelope's back wall and its open flap, behind the letter. */}

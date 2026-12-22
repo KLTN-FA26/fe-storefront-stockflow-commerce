@@ -15,7 +15,7 @@ export function GroundPassage() {
 
   useLayoutEffect(() => {
     const before = left.current;
-    const opening = document.querySelector<HTMLElement>("main [data-tone] > header");
+    const opening = document.querySelector<HTMLElement>("main [data-ground] > header");
     const now = opening ? getComputedStyle(opening).backgroundColor : null;
     left.current = now;
     if (!opening || !before || !now || before === now || [before, now].includes(CLEAR)) return;

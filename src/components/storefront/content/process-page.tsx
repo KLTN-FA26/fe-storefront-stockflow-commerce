@@ -40,7 +40,7 @@ export function ProcessPage() {
   const { title, summary, phases, sections, related, updated } = ORDER_PROCESS;
   const steps = phases.flatMap((phase) => phase.steps);
   return (
-    <div data-tone="indigo" className="bg-bg-surface text-ink-primary">
+    <div data-ground="indigo" className="bg-bg-surface text-ink-primary">
       <div className="bg-print-indigo text-stock-paper [--accent:var(--stock-paper)]">
         <Opening ground="" className="flex flex-col justify-between">
           <div className="grid grid-cols-12 gap-x-6 pt-10">

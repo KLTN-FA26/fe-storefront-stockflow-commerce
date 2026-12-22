@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -5,6 +7,7 @@ import { FAQ } from "@/content/pages/faq";
 import { ORDER_PROCESS } from "@/content/pages/order-process";
 import { faqStructuredData } from "@/content/structured-data";
 
+import { namedBy } from "../../screen-stops";
 import { FaqPage } from "../faq-page";
 import { sectionBeingRead } from "../page-toc";
 import { ProcessPage } from "../process-page";
@@ -87,5 +90,20 @@ describe("FaqPage", () => {
     const questions = FAQ.groups.flatMap((group) => group.items);
     for (const item of questions) expect(screen.getByText(item.q)).toBeInTheDocument();
     expect(faqStructuredData(FAQ).mainEntity).toHaveLength(questions.length);
+  });
+});
+
+describe("the grounds of the public pages", () => {
+  it("never reach a status badge: those carry data-tone", () => {
+    expect(readFileSync("src/app/globals.css", "utf8")).not.toContain("[data-tone");
+  });
+});
+
+describe("namedBy", () => {
+  it("finds the element a hash names, and nothing for one that is no proper text", () => {
+    render(<p id="đổi-trả">Đổi trả</p>);
+    expect(namedBy(`#${encodeURIComponent("đổi-trả")}`)).toBe(screen.getByText("Đổi trả"));
+    expect(namedBy("#%E0%A4%A")).toBeNull();
+    expect(namedBy("")).toBeNull();
   });
 });

@@ -16,7 +16,7 @@ function parts(value: string): readonly [figure: string, unit: string] {
 export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRenderer>> }) {
   const { key, title, summary, updated } = TERMS;
   return (
-    <div data-tone="coffee" className="bg-bg-surface text-ink-primary">
+    <div data-ground="coffee" className="bg-bg-surface text-ink-primary">
       <Opening
         id={key?.id ?? "dieu-khoan-in-san"}
         ground="bg-print-coffee text-stock-paper [--accent:var(--stock-paper)]"

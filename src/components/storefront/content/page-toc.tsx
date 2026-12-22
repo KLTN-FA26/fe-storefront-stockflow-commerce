@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { namedBy } from "../screen-stops";
+
 import { Unbroken } from "./unbroken";
 
 export interface TocItem {
@@ -70,8 +72,8 @@ export function PageToc({
       chosen.current = null;
     };
     const byHash = () => {
-      const id = decodeURIComponent(window.location.hash.slice(1));
-      chosen.current = items.some((item) => item.id === id) ? id : null;
+      const id = namedBy(window.location.hash)?.id;
+      chosen.current = items.find((item) => item.id === id)?.id ?? null;
       onScroll();
     };
     byHash();

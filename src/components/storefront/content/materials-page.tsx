@@ -85,7 +85,7 @@ function Surface({ ground, index }: { ground: StockGround; index: number }) {
 /** The materials page: what a ground does to a print, shown at the size of the window, then the goods and methods. */
 export function MaterialsPage({ goods }: { goods: ReactNode }) {
   return (
-    <div data-tone="wine" className="bg-bg-surface text-ink-primary">
+    <div data-ground="wine" className="bg-bg-surface text-ink-primary">
       <header
         id={MATERIALS.inks.id}
         data-stop=""

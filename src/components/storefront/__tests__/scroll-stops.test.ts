@@ -302,6 +302,19 @@ describe("a page under a hand", () => {
     expect(window.scrollY).toBe(2332);
   });
 
+  it("leave a key alone that a menu has used, or that is meant for a dialog", () => {
+    const taken = new KeyboardEvent("keydown", { key: "ArrowDown", cancelable: true });
+    taken.preventDefault();
+    const seen = vi.spyOn(taken, "preventDefault");
+    window.dispatchEvent(taken);
+    expect(seen).not.toHaveBeenCalled();
+    document.body.setAttribute("data-scroll-locked", "1");
+    const locked = new KeyboardEvent("keydown", { key: "ArrowDown", cancelable: true });
+    window.dispatchEvent(locked);
+    document.body.removeAttribute("data-scroll-locked");
+    expect(locked.defaultPrevented).toBe(false);
+  });
+
   it("goes a stop on for a key, which the browser then leaves alone", () => {
     const event = new KeyboardEvent("keydown", { key: "PageDown", cancelable: true });
     window.dispatchEvent(event);

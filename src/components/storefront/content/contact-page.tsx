@@ -20,7 +20,7 @@ import type { ReactNode } from "react";
 export function ContactPage({ channels, company }: { channels: ReactNode; company: ReactNode }) {
   const { title, chat, noAccount, picture } = CONTACT;
   return (
-    <div data-tone="moss" className="bg-bg-surface text-ink-primary">
+    <div data-ground="moss" className="bg-bg-surface text-ink-primary">
       <Opening
         ground="bg-ground-moss text-stock-paper [--accent:var(--stock-paper)]"
         className="grid grid-cols-12 content-between gap-x-6 py-10"

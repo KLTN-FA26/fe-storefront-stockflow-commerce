@@ -148,7 +148,7 @@
  * on warm paper (light) or on a calm dark of the same hue. Set on a wrapper, the tokens inside follow, links included.
  * Text >= 7:1, notes and links >= 4.9:1 on every surface below.
  */
-[data-tone] {
+[data-ground] {
   --bg-surface: #fbf8f1;
   --bg-subtle: #f4eee1;
   --bg-muted: #ebe2d1;
@@ -159,33 +159,33 @@
   --ink-tertiary: #6a5a4f;
   --brand: var(--ink-primary);
 }
-[data-tone="moss"] {
+[data-ground="moss"] {
   --accent: var(--print-moss);
 }
-[data-tone="indigo"] {
+[data-ground="indigo"] {
   --accent: var(--print-indigo);
 }
-[data-tone="brick"] {
+[data-ground="brick"] {
   --accent: var(--print-brick);
 }
-[data-tone="coffee"] {
+[data-ground="coffee"] {
   --accent: #7a4a2f;
 }
-[data-tone="wine"] {
+[data-ground="wine"] {
   --accent: #7d1d32;
 }
-[data-tone="ochre"] {
+[data-ground="ochre"] {
   --accent: #7c5110;
 }
-[data-tone="slate"] {
+[data-ground="slate"] {
   --accent: #2c5567;
 }
-:root[data-theme="dark"] [data-tone] {
+:root[data-theme="dark"] [data-ground] {
   --ink-primary: #f6f1e7;
   --ink-secondary: #c2bbad;
   --ink-tertiary: #a69f92;
 }
-:root[data-theme="dark"] [data-tone="moss"] {
+:root[data-theme="dark"] [data-ground="moss"] {
   --bg-surface: #121a15;
   --bg-subtle: #19241d;
   --bg-muted: #223028;
@@ -193,7 +193,7 @@
   --border-strong: #415448;
   --accent: #a9d0b4;
 }
-:root[data-theme="dark"] [data-tone="indigo"] {
+:root[data-theme="dark"] [data-ground="indigo"] {
   --bg-surface: #10151f;
   --bg-subtle: #171f2d;
   --bg-muted: #202a3b;
@@ -201,7 +201,7 @@
   --border-strong: #3d4b66;
   --accent: #a9c4f0;
 }
-:root[data-theme="dark"] [data-tone="brick"] {
+:root[data-theme="dark"] [data-ground="brick"] {
   --bg-surface: #1c1310;
   --bg-subtle: #271a16;
   --bg-muted: #33231d;
@@ -209,7 +209,7 @@
   --border-strong: #5a4036;
   --accent: #f0a78f;
 }
-:root[data-theme="dark"] [data-tone="coffee"] {
+:root[data-theme="dark"] [data-ground="coffee"] {
   --bg-surface: #18120e;
   --bg-subtle: #221a15;
   --bg-muted: #2e241d;
@@ -217,7 +217,7 @@
   --border-strong: #56463b;
   --accent: #e6b78c;
 }
-:root[data-theme="dark"] [data-tone="wine"] {
+:root[data-theme="dark"] [data-ground="wine"] {
   --bg-surface: #1a1012;
   --bg-subtle: #25171a;
   --bg-muted: #322024;
@@ -225,7 +225,7 @@
   --border-strong: #5e3d44;
   --accent: #f0a6af;
 }
-:root[data-theme="dark"] [data-tone="ochre"] {
+:root[data-theme="dark"] [data-ground="ochre"] {
   --bg-surface: #17130b;
   --bg-subtle: #211b10;
   --bg-muted: #2d2516;
@@ -233,7 +233,7 @@
   --border-strong: #554731;
   --accent: #ecc374;
 }
-:root[data-theme="dark"] [data-tone="slate"] {
+:root[data-theme="dark"] [data-ground="slate"] {
   --bg-surface: #11171a;
   --bg-subtle: #182024;
   --bg-muted: #222c31;

@@ -14,7 +14,7 @@ import { Unbroken } from "./unbroken";
 export function AboutPage({ slots }: { slots: Readonly<Record<string, SlotRenderer>> }) {
   const { title, summary, updated } = ABOUT;
   return (
-    <div data-tone="slate" className="bg-bg-surface text-ink-primary">
+    <div data-ground="slate" className="bg-bg-surface text-ink-primary">
       <header
         data-stop=""
         className={cn(openingHeight, "bg-stock-ink text-stock-paper flex flex-col")}

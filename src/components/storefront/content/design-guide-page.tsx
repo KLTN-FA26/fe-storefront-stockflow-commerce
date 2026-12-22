@@ -9,7 +9,7 @@ import { TemplateKey, TemplateParts, TemplateSheet } from "./template-figure";
 export function DesignGuidePage() {
   const { title, summary, updated } = DESIGN_GUIDE;
   return (
-    <div data-tone="slate" className="bg-bg-surface text-ink-primary">
+    <div data-ground="slate" className="bg-bg-surface text-ink-primary">
       <Opening ground="bg-stock-clear text-stock-ink [--accent:var(--stock-ink)]">
         <TemplateSheet className="absolute top-1/2 left-[calc(20*var(--u))] w-[calc(65*var(--u))] -translate-y-1/2" />
         <TemplateKey className="absolute top-12" />

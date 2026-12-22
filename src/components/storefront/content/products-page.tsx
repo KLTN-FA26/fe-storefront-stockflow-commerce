@@ -25,7 +25,7 @@ const PAIRS = [0, 2, 4].map((start) => PRODUCTS.items.slice(start, start + 2));
 export function ProductsPage({ factsOf }: { factsOf: (code: ProductCode) => ReactNode }) {
   const { carton, price, models } = PRODUCTS;
   return (
-    <div data-tone="moss" className="bg-bg-surface text-ink-primary">
+    <div data-ground="moss" className="bg-bg-surface text-ink-primary">
       <ProductLineup />
       {PAIRS.map((pair) => (
         <ProductPair key={pair[0]?.code} products={pair} factsOf={factsOf} />

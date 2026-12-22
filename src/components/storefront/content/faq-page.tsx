@@ -13,7 +13,7 @@ import { ContentLink, RichText } from "./rich-text";
 export function FaqPage() {
   const { title, summary, groups, updated } = FAQ;
   return (
-    <div data-tone="ochre" className="bg-bg-surface text-ink-primary">
+    <div data-ground="ochre" className="bg-bg-surface text-ink-primary">
       <Opening
         ground="bg-print-pale text-stock-ink [--accent:var(--stock-ink)]"
         className="flex flex-col justify-between py-10"

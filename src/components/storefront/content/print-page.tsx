@@ -23,7 +23,7 @@ export function PrintMethodsPage({
 }) {
   const { compare, layouts, options, choice } = PRINT_METHODS;
   return (
-    <div data-tone="indigo" className="bg-bg-surface text-ink-primary">
+    <div data-ground="indigo" className="bg-bg-surface text-ink-primary">
       <PrintMarks />
       <div data-stop="" className="page-screen flex flex-col justify-center">
         <div className={cn(contentContainer, "py-6")}>

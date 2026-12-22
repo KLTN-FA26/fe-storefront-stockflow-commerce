@@ -36,7 +36,7 @@ export function DeliveryPage() {
   const { title, summary, key, updated } = DELIVERY;
   const { sign } = DELIVERY_OPENING;
   return (
-    <div data-tone="ochre" className="bg-bg-surface text-ink-primary">
+    <div data-ground="ochre" className="bg-bg-surface text-ink-primary">
       <Opening
         ground="bg-ground-ochre text-stock-ink [--accent:var(--stock-ink)]"
         className="[--sign:clamp(4.5rem,11.5svh,7.75rem)]"

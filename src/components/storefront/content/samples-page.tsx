@@ -32,7 +32,7 @@ const PULL = { "--m-wait": "300ms", "--m-pass": "1300ms" } as CSSProperties;
 export function PrintSamplesPage() {
   const { title, updated } = PRINT_SAMPLES;
   return (
-    <div data-tone="wine" className="bg-bg-surface text-ink-primary">
+    <div data-ground="wine" className="bg-bg-surface text-ink-primary">
       <Opening
         ground="bg-ground-wine text-stock-paper [--accent:var(--stock-paper)]"
         className="grid grid-cols-12 gap-x-6"
