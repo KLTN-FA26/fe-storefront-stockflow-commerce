@@ -1,4 +1,4 @@
-import { ARRIVES, FILM_LENGTH, JOURNEY_SPAN, leanAt, PLACES, placeFor, ZONES } from "./reel";
+import { ARRIVES, FILM_LENGTH, JOURNEY_SPAN, leanAt, PLACES, placeFor } from "./reel";
 
 /**
  * Plays the film to the place the scroll asks for. The film runs by the clock, at the pace it was cut to: a wheel's
@@ -58,7 +58,8 @@ export function createPlayer({
     /** Nothing moves and nothing is about to. */
     calm: () => calmFor > 0.25,
     tick(dt: number) {
-      const scroll = Math.min(JOURNEY_SPAN, Math.max(0, scrolled()));
+      const raw = scrolled();
+      const scroll = Math.min(JOURNEY_SPAN, Math.max(0, raw));
       asked = placeFor(scroll, asked);
       const goal = ARRIVES[asked]!;
       let cut = false;
@@ -107,10 +108,9 @@ export function createPlayer({
         leans[place] = settled;
       }
       calmFor = now === goal && !leaning && veil === 0 ? calmFor + dt : 0;
-      // Past the last place the picture goes down into the dark the next section opens on.
-      const last = ZONES.at(-1)!;
-      const dark = Math.min(1, (Math.max(0, scroll - last) / (JOURNEY_SPAN - last)) * 1.15);
-      show({ now, rate, leans, veil: Math.max(veil, dark * dark * (3 - 2 * dark)), cut });
+      // The dock dims only as it leaves the window, so no stop of the wheel lands on a black screen.
+      const dark = Math.min(1, Math.max(0, raw - JOURNEY_SPAN)) * 0.6;
+      show({ now, rate, leans, veil: Math.max(veil, dark), cut });
     },
   };
 }

@@ -35,6 +35,12 @@
   color: var(--ink);
 }
 
+/* The shell's header and footer line up with this page's column. */
+:global(body):has(.journey) {
+  --page-w: 85rem;
+  --page-x: 2.5rem;
+}
+
 /*
  * One unit of the timeline is one screen of scrolling, so a stage is about a screen and a half of it and a wheel's
  * notch moves the story a little; `--span` is the timeline's length (stages.ts).

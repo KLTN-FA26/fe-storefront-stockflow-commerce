@@ -24,7 +24,9 @@ import type { NavLink as NavLinkItem } from "./nav-config";
 const mainHrefs = mainLinks.map((link) => link.href);
 const visitorHrefs = [...visitorLinks, ...visitorTrailingLinks].map((link) => link.href);
 
-const container = "mx-auto flex h-full w-full max-w-7xl items-center px-4 sm:px-6 lg:px-8";
+/** The home page sets its pictures in a wider column (`--page-w`, `--page-x`); there the shell lines up with it. */
+const container =
+  "mx-auto flex h-full w-full max-w-[var(--page-w,80rem)] items-center px-4 sm:px-6 lg:px-[var(--page-x,2rem)]";
 const focusRing = "focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none";
 const actionLink = cn(
   "text-ink-secondary hover:bg-bg-subtle hover:text-ink-primary inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-[var(--r-md)] px-2.5 text-sm font-medium transition-colors",

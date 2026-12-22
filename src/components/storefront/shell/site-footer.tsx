@@ -10,7 +10,9 @@ import { CustomerOnly, VisitorOnly } from "./session-view";
 
 import type { NavLink } from "./nav-config";
 
-const container = "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
+/** The home page sets its pictures in a wider column (`--page-w`, `--page-x`); there the shell lines up with it. */
+const container =
+  "mx-auto w-full max-w-[var(--page-w,80rem)] px-4 sm:px-6 lg:px-[var(--page-x,2rem)]";
 const focusRing =
   "focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none";
 

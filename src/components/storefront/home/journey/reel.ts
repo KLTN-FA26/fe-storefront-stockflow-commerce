@@ -224,8 +224,8 @@ export const ZONES: readonly number[] = ROOM.reduce<number[]>(
   (starts, room) => [...starts, starts.at(-1)! + room],
   [0],
 );
-/** After the last place the dock sinks into the dark the next section opens on. */
-export const JOURNEY_EXIT = 0.4;
+/** The last place is held a moment longer before the page moves on. */
+export const JOURNEY_EXIT = 0.12;
 export const JOURNEY_SPAN = ZONES.at(-1)! + JOURNEY_EXIT;
 
 /** A little way back over a place's beginning before the camera turns round, so a trembling hand moves nothing. */
