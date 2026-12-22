@@ -57,7 +57,9 @@ export function usePrint(canvas: RefObject<HTMLCanvasElement | null>, print: Pri
     if (!target || !look || typeof window.matchMedia !== "function") return;
     const cup = look.shape === "CUP";
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const region = target.closest<HTMLElement>("[data-turns]") ?? target;
+    const region =
+      target.closest<HTMLElement>("[data-turns]") ?? target.closest<HTMLElement>("[data-product]");
+    if (!region) return;
     const section = target.closest("section");
     const pose = { turn: 0, lamp: 0, at: 0.5 };
     const goal = { pointed: 0, passing: 0, lamp: 0, at: 0.5 };
@@ -92,7 +94,7 @@ export function usePrint(canvas: RefObject<HTMLCanvasElement | null>, print: Pri
       wake();
     };
     const onPoint = (event: PointerEvent) => {
-      const box = target.getBoundingClientRect();
+      const box = region.getBoundingClientRect();
       const across = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
       if (cup) goal.pointed = -(across - 0.5) * POINTED;
       else [goal.at, goal.lamp] = [across, SHEEN];

@@ -1,5 +1,5 @@
 /** How long a followed value takes to cover two thirds of the way, in seconds: a wheel's notch is no jerk. */
-const FOLLOW = 0.16;
+const FOLLOW = 0.2;
 /** Nearer than this to where it is going, a value has arrived. */
 const NEAR = 0.0004;
 

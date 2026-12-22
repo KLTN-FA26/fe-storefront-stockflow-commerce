@@ -42,7 +42,7 @@ function Half({
       id={id}
       aria-labelledby={`${id}-title`}
       className={cn(
-        "row-span-4 grid scroll-mt-[var(--header-h)] grid-rows-subgrid gap-y-0",
+        "row-span-4 grid scroll-mt-[var(--header-h)] grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-y-0",
         right ? "justify-items-start" : "justify-items-end",
         ground,
       )}
@@ -54,7 +54,7 @@ function Half({
           right && "flex-row-reverse",
         )}
       >
-        <div className="w-[19rem] self-center">
+        <div className="w-[19rem] min-w-0 self-center">
           <h2 id={`${id}-title`} className="heading-serif text-[2.875rem] leading-[3.375rem]">
             {product.name}
           </h2>
@@ -70,11 +70,11 @@ function Half({
           scrolls
           className={cn(
             "shrink-0",
-            bag ? "h-[clamp(19rem,45svh,23.5rem)]" : "h-[clamp(17.5rem,42svh,21.5rem)]",
+            bag ? "h-[clamp(15.5rem,45svh,23.5rem)]" : "h-[clamp(14rem,40.5svh,21.5rem)]",
           )}
         />
       </div>
-      <div className={cn(column, "row-start-3 pt-[clamp(1.5rem,5svh,4rem)]")}>{facts}</div>
+      <div className={cn(column, "row-start-3 pt-[clamp(1rem,5svh,4rem)]")}>{facts}</div>
     </section>
   );
 }

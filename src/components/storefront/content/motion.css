@@ -77,6 +77,16 @@
   opacity: 0.75;
 }
 
+/* A name under a thing: its line is drawn when the thing is pointed at. */
+.m-underline {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  padding-bottom: 0.125rem;
+  transition: background-size 320ms var(--m-ease);
+}
+:is(a, button):is(:hover, :focus-visible) .m-underline {
+  background-size: 100% 1px;
+}
+
 .m-answer {
   transition:
     translate 420ms var(--m-ease),
@@ -99,27 +109,49 @@
 @media (prefers-reduced-motion: no-preference) {
   /* ------------------------------------------------------------- openings */
 
-  /* Lowered onto a surface: held, let down, and still on touching it. `--i` is its turn. */
-  .m-lower {
-    animation: m-lower var(--m-settle) var(--m-land) calc(var(--i, 0) * var(--m-step)) backwards;
+  /* A studio lamp is turned up beside a set that stands there already: the dark draws off along it, and the camera
+     comes to rest. The dark is twice as long as the set and clears toward its left end (`lamp-edge.webp`). */
+  .m-lamp-dark::before {
+    content: "";
+    position: absolute;
+    inset: -2% auto -2% 0;
+    width: 200%;
+    opacity: 0;
+    background:
+      url("/print/lamp-edge.webp") 0 0 / 45% 100% no-repeat,
+      linear-gradient(var(--lamp-off), var(--lamp-off)) 100% 0 / 55.05% 100% no-repeat;
+    animation: m-lamp-dark 1500ms cubic-bezier(0.35, 0, 0.35, 1) backwards;
   }
-  @keyframes m-lower {
+  .m-lamp-dark[data-lamp="none"]::before {
+    animation: none;
+  }
+  .m-lamp-dark[data-lamp="off"]::before {
+    animation-play-state: paused;
+  }
+  @keyframes m-lamp-dark {
     from {
-      translate: 0 -4rem;
+      transform: translateX(-45%);
+      opacity: var(--m-dark, 0.7);
+    }
+    to {
+      transform: translateX(50%);
+      opacity: var(--m-dark, 0.7);
+    }
+  }
+  .m-lamp-glow {
+    animation: m-lamp-glow 1500ms ease-out backwards;
+  }
+  @keyframes m-lamp-glow {
+    from {
       opacity: 0;
     }
-    45% {
-      opacity: 1;
-    }
   }
-  /* The shadow a lowered thing finds on the surface. */
-  .m-contact {
-    animation: m-contact var(--m-settle) var(--m-land) calc(var(--i, 0) * var(--m-step)) backwards;
+  .m-camera {
+    animation: m-camera 2200ms cubic-bezier(0.2, 0, 0.1, 1) backwards;
   }
-  @keyframes m-contact {
+  @keyframes m-camera {
     from {
-      scale: 1.5 1;
-      opacity: 0;
+      scale: 1.025;
     }
   }
 
@@ -203,40 +235,6 @@
     /* A figure whose parts move by the figure's own place on the screen, not by theirs. */
     .m-scene {
       view-timeline: --m-scene block;
-    }
-
-    /* Two sheets that meet at the seam. */
-    .m-from-left,
-    .m-from-right {
-      animation: m-meet linear backwards;
-      animation-timeline: view();
-      animation-range: entry 0% entry 72%;
-    }
-    .m-from-left {
-      --m-side: -60%;
-    }
-    .m-from-right {
-      --m-side: 60%;
-    }
-    @keyframes m-meet {
-      from {
-        translate: var(--m-side) 0;
-      }
-    }
-
-    /* The print of a round thing turning past its middle: it swings along the curve of the wall it lies on. */
-    .m-turn {
-      animation: m-turn linear both;
-      animation-timeline: --m-scene;
-      animation-range: cover 5% cover 95%;
-    }
-    @keyframes m-turn {
-      from {
-        transform: rotate(1.5deg);
-      }
-      to {
-        transform: rotate(-1.5deg);
-      }
     }
 
     /* A row printed as a bar of ink crosses it; the row is whole well before it is read. */
