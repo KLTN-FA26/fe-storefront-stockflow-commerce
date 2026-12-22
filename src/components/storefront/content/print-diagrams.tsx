@@ -1,3 +1,7 @@
+import { useId } from "react";
+
+import { cn } from "@/lib/cn";
+
 import type { LayoutEntry, MethodProcess } from "@/content/pages/print-methods";
 import type { ReactNode } from "react";
 
@@ -121,9 +125,22 @@ export function LayoutDiagram({
   code: LayoutEntry["code"];
   className?: string;
 }) {
+  const run = useId();
   return (
-    <svg viewBox="0 0 240 132" aria-hidden="true" className={className}>
-      {LAYOUT[code]}
+    <svg viewBox="0 0 240 132" aria-hidden="true" className={cn("m-scene", className)}>
+      {/* The ink runs along the sheet the way the press does, inside the shape the artwork has. */}
+      <mask id={run} maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="132">
+        <path
+          d="M-10 118Q120 28 250 118"
+          pathLength={1}
+          fill="none"
+          stroke="white"
+          strokeWidth={150}
+          strokeDasharray={1}
+          className="m-draw"
+        />
+      </mask>
+      <g mask={`url(#${run})`}>{LAYOUT[code]}</g>
       <path d={FAN} {...line} />
     </svg>
   );

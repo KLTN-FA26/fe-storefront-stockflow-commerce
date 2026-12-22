@@ -26,72 +26,76 @@ export function ProductsPage({ factsOf }: { factsOf: (code: ProductCode) => Reac
   return (
     <div data-tone="moss" className="bg-bg-surface text-ink-primary">
       <ProductLineup />
-      {PAIRS.map((pair) => (
-        <ProductPair key={pair[0]?.code} products={pair} factsOf={factsOf} />
-      ))}
+      <div className="m-over">
+        {PAIRS.map((pair, index) => (
+          <ProductPair key={pair[0]?.code} products={pair} first={index === 0} factsOf={factsOf} />
+        ))}
 
-      <section
-        id={carton.id}
-        aria-labelledby={`${carton.id}-title`}
-        className={cn(anchor, "bg-bg-subtle grid grid-cols-[7fr_5fr] items-stretch")}
-      >
-        <div className="relative min-h-[27rem]">
-          <Image
-            src={carton.picture.src}
-            alt={carton.picture.alt}
-            fill
-            sizes="60vw"
-            className="object-cover object-right"
-          />
-        </div>
-        <div className="flex max-w-[33rem] flex-col justify-center py-14 pl-16">
-          <h2
-            id={`${carton.id}-title`}
-            className="heading-serif text-[2.875rem] leading-[3.375rem]"
-          >
-            {carton.title}
-          </h2>
-          <div className="text-read mt-5 space-y-4">
-            {carton.text.map((text) => (
-              <p key={text}>{text}</p>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6 pt-20 pb-16")}>
         <section
-          id={price.id}
-          aria-labelledby={`${price.id}-title`}
-          className={cn(anchor, "col-span-7")}
+          id={carton.id}
+          aria-labelledby={`${carton.id}-title`}
+          className={cn(anchor, "bg-bg-subtle grid grid-cols-[7fr_5fr] items-stretch")}
         >
-          <h2 id={`${price.id}-title`} className={sectionTitle}>
-            {price.title}
-          </h2>
-          <div className="mt-4">
-            <ContentTable
-              caption={price.caption}
-              head={["Khoản", "Trên báo giá"]}
-              rows={price.rows}
+          <div className="relative min-h-[27rem]">
+            <Image
+              src={carton.picture.src}
+              alt={carton.picture.alt}
+              fill
+              sizes="60vw"
+              className="object-cover object-right"
             />
           </div>
-          <p className="text-ink-secondary mt-4 text-[0.9375rem]">{price.foot}</p>
+          <div className="flex max-w-[33rem] flex-col justify-center py-14 pl-16">
+            <h2
+              id={`${carton.id}-title`}
+              className="heading-serif text-[2.875rem] leading-[3.375rem]"
+            >
+              {carton.title}
+            </h2>
+            <div className="text-read mt-5 space-y-4">
+              {carton.text.map((text) => (
+                <p key={text}>{text}</p>
+              ))}
+            </div>
+          </div>
         </section>
-        <section
-          id={models.id}
-          aria-labelledby={`${models.id}-title`}
-          className={cn(anchor, "col-span-5 pl-10")}
-        >
-          <h2 id={`${models.id}-title`} className={sectionTitle}>
-            {models.title}
-          </h2>
-          <p className="text-read text-ink-primary mt-4">
-            <RichText text={models.text} />
-          </p>
-          <p className="text-ink-secondary text-note mt-8">{PRODUCTS.sampleNote}</p>
-        </section>
+
+        <div className="bg-bg-surface">
+          <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6 pt-20 pb-16")}>
+            <section
+              id={price.id}
+              aria-labelledby={`${price.id}-title`}
+              className={cn(anchor, "col-span-7")}
+            >
+              <h2 id={`${price.id}-title`} className={sectionTitle}>
+                {price.title}
+              </h2>
+              <div className="mt-4">
+                <ContentTable
+                  caption={price.caption}
+                  head={["Khoản", "Trên báo giá"]}
+                  rows={price.rows}
+                />
+              </div>
+              <p className="text-ink-secondary mt-4 text-[0.9375rem]">{price.foot}</p>
+            </section>
+            <section
+              id={models.id}
+              aria-labelledby={`${models.id}-title`}
+              className={cn(anchor, "col-span-5 pl-10")}
+            >
+              <h2 id={`${models.id}-title`} className={sectionTitle}>
+                {models.title}
+              </h2>
+              <p className="text-read text-ink-primary mt-4">
+                <RichText text={models.text} />
+              </p>
+              <p className="text-ink-secondary text-note mt-8">{PRODUCTS.sampleNote}</p>
+            </section>
+          </div>
+          <RelatedLinks links={PRODUCTS.related} />
+        </div>
       </div>
-      <RelatedLinks links={PRODUCTS.related} />
     </div>
   );
 }

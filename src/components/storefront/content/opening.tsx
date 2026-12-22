@@ -9,8 +9,8 @@ export const openingTitle = "heading-serif text-[4rem] leading-[4.625rem]";
 
 /** An action on a coloured ground: a piece of paper to press. */
 export const paperButton = cn(
-  "bg-stock-paper text-stock-ink hover:bg-stock-white inline-flex h-12 items-center rounded-[var(--r-sm)] px-6",
-  "text-base font-semibold transition-colors",
+  "m-press bg-stock-paper text-stock-ink hover:bg-stock-white inline-flex h-12 items-center rounded-[var(--r-sm)] px-6",
+  "text-base font-semibold",
   "focus-visible:ring-stock-paper focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
 );
 

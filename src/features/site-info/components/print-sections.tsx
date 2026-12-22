@@ -87,7 +87,7 @@ function FigureRows({
   return figures
     .filter((figure) => methods.some((method) => figure.value(method) !== null))
     .map((figure) => (
-      <tr key={figure.key} className="border-border-default border-t">
+      <tr key={figure.key} className="m-row border-border-default border-t">
         <th scope="row" className={label}>
           {figure.label}
         </th>
@@ -115,7 +115,7 @@ export function PrintComparison() {
   const methods = ready ? known : PRINT_METHODS.methods.map(({ code, name }) => ({ code, name }));
   const words = methods.map(({ code }) => profileOf(code));
   return (
-    <>
+    <div className="m-rows">
       <table className="w-full table-fixed border-collapse text-[0.9375rem] leading-6">
         <caption className="sr-only">So sánh các cách in</caption>
         <thead>
@@ -138,7 +138,7 @@ export function PrintComparison() {
           </tr>
         </thead>
         <tbody className="text-ink-primary">
-          <tr className="border-ink-primary border-t">
+          <tr className="m-row border-ink-primary border-t">
             <th scope="row" className={label}>
               Cách làm
             </th>
@@ -181,7 +181,7 @@ export function PrintComparison() {
           {PRINT_TERMS_NOTE}
         </p>
       ) : null}
-    </>
+    </div>
   );
 }
 

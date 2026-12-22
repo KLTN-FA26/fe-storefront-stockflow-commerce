@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -38,6 +38,16 @@ export function PageToc({
   const [current, setCurrent] = useState<string | null>(items[0]?.id ?? null);
   /** The entry just chosen: it stays marked until the page is scrolled by hand, wherever its section could land. */
   const chosen = useRef<string | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+
+  // One mark that travels to the section being read, rather than one per entry switched on and off.
+  useLayoutEffect(() => {
+    const entry = list.current?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!entry || !marker.current) return;
+    marker.current.style.translate = `0 ${entry.offsetTop}px`;
+    marker.current.style.height = `${entry.offsetHeight}px`;
+  }, [current]);
 
   useEffect(() => {
     let frame = 0;
@@ -84,7 +94,12 @@ export function PageToc({
   return (
     <nav aria-label={label} className="sticky top-[calc(var(--header-h)+1.5rem)]">
       <p className="text-ink-primary text-note mb-3 font-semibold">{label}</p>
-      <ol className="border-border-default border-l">
+      <ol ref={list} className="border-border-default relative border-l">
+        <span
+          ref={marker}
+          aria-hidden="true"
+          className="bg-ink-primary absolute top-0 -left-px w-0.5 transition-[translate,height] duration-300 ease-out"
+        />
         {items.map((item) => {
           const active = item.id === current;
           return (
@@ -97,11 +112,11 @@ export function PageToc({
                   setCurrent(item.id);
                 }}
                 className={cn(
-                  "text-note -ml-px block border-l-2 py-1.5 pl-4 transition-colors",
+                  "text-note block py-1.5 pl-4 transition-[color,padding] duration-200 active:opacity-75",
                   "focus-visible:ring-accent focus-visible:ring-2 focus-visible:outline-none",
                   active
-                    ? "border-ink-primary text-ink-primary font-medium"
-                    : "text-ink-secondary hover:text-ink-primary border-transparent",
+                    ? "text-ink-primary font-medium"
+                    : "text-ink-secondary hover:text-ink-primary hover:pl-5",
                 )}
               >
                 <Unbroken text={item.title} />

@@ -69,6 +69,7 @@ export function ProductFigure({
   priority = false,
   src,
   slipped,
+  turning,
 }: {
   code: ProductCode;
   /** Empty when words beside the picture already name it. */
@@ -80,17 +81,25 @@ export function ProductFigure({
   src?: string;
   /** A print out of its place: where it went, and the wall of the product, past which there is nothing to print on. */
   slipped?: { by: CSSProperties; wall: string };
+  /** The cup turns a little with the scroll: its print goes round, the photograph stays. */
+  turning?: boolean;
 }) {
   const shot = SHOTS[code];
   const [left, right, top, foot] = shot.edges;
   const width = right - left;
   const height = foot - top;
   const artwork = (
-    <ProductPrint code={code} name={SAMPLE_NAME} ink={shot.ink} size={shot.lettering} />
+    <ProductPrint
+      code={code}
+      name={SAMPLE_NAME}
+      ink={shot.ink}
+      size={shot.lettering}
+      turning={turning ?? false}
+    />
   );
   return (
     <span
-      className={cn("relative block", className)}
+      className={cn("relative block", turning && "m-scene", className)}
       style={{ aspectRatio: `${(width * 4).toFixed(3)} / ${(height * 5).toFixed(3)}` }}
     >
       <span
@@ -105,7 +114,7 @@ export function ProductFigure({
         <Image src={src ?? shot.src} alt={alt} fill priority={priority} sizes={sizes} />
         {slipped ? (
           <span className="absolute inset-0 mix-blend-multiply" style={{ clipPath: slipped.wall }}>
-            <span className="absolute inset-0" style={slipped.by}>
+            <span className="m-happen absolute inset-0" style={slipped.by}>
               {artwork}
             </span>
           </span>

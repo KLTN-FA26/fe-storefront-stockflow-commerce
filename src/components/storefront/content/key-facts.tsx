@@ -31,14 +31,14 @@ export function KeyFactRow({ facts }: { facts: KeyFacts }) {
             <li
               key={item.label}
               className={cn(
-                "relative border-t pt-5 pr-8",
+                "m-rule border-t pt-5 pr-8",
                 inOrder ? "border-ink-primary" : "border-border-strong",
               )}
             >
               {inOrder ? (
                 <span
                   aria-hidden="true"
-                  className="bg-ink-primary absolute -top-[0.34rem] left-0 size-[0.625rem] rounded-full"
+                  className="bg-ink-primary absolute -top-[0.34rem] left-0 z-1 size-[0.625rem] rounded-full"
                 />
               ) : null}
               <p className="text-ink-secondary text-note">{item.label}</p>

@@ -37,7 +37,11 @@ function Half({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className={cn("flex scroll-mt-[var(--header-h)]", right ? "" : "justify-end", ground)}
+      className={cn(
+        "group/half flex scroll-mt-[var(--header-h)]",
+        right ? "m-from-right" : "m-from-left justify-end",
+        ground,
+      )}
     >
       <div
         className={cn(
@@ -59,7 +63,11 @@ function Half({
           <ProductFigure
             code={product.code}
             alt={productAlt(product.name)}
-            className={cn("shrink-0", bag ? "h-[20.5rem]" : "h-[19rem]")}
+            turning
+            className={cn(
+              "m-answer shrink-0 origin-bottom group-hover/half:scale-[1.04]",
+              bag ? "h-[20.5rem]" : "h-[19rem]",
+            )}
           />
         </div>
         {facts}
@@ -72,12 +80,15 @@ function Half({
 export function ProductPair({
   products,
   factsOf,
+  first,
 }: {
   products: readonly ProductEntry[];
   factsOf: (code: ProductCode) => ReactNode;
+  /** The first pair closes over the shelf, which shows between the halves; the next over the shelf's dark. */
+  first: boolean;
 }) {
   return (
-    <div className="grid grid-cols-2">
+    <div className={cn("grid grid-cols-2 overflow-clip", !first && "bg-ground-moss-low")}>
       {products.map((product, index) => (
         <Half
           key={product.code}

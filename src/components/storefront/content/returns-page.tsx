@@ -6,6 +6,7 @@ import { RETURN_OPENING, RETURNS } from "@/content/pages/returns";
 
 import { DayLeaves } from "./day-leaves";
 import { KeyFactRow } from "./key-facts";
+import { paperButton } from "./opening";
 import { contentContainer, UpdatedLine } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { ReturnFaults } from "./return-faults";
@@ -19,7 +20,8 @@ export function ReturnsPage() {
   const { lead, label, notes, action } = RETURN_OPENING;
   return (
     <div data-tone="brick" className="bg-bg-surface text-ink-primary">
-      <header id="thoi-han" className="bg-print-brick text-stock-paper overflow-clip">
+      <span id="thoi-han" className="absolute scroll-mt-[var(--header-h)]" />
+      <header className="m-under bg-print-brick text-stock-paper overflow-clip">
         <div
           className={cn(
             contentContainer,
@@ -29,10 +31,7 @@ export function ReturnsPage() {
           <div>
             <h1 className="heading-serif text-[3.75rem] leading-[4.375rem]">{RETURNS.title}</h1>
             <p className="text-lead mt-5 text-pretty">{lead}</p>
-            <Link
-              href={action.href}
-              className="bg-stock-paper text-stock-ink hover:bg-stock-white focus-visible:ring-stock-paper mt-7 inline-flex h-11 items-center rounded-[var(--r-sm)] px-6 text-[0.9375rem] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-            >
+            <Link href={action.href} className={cn(paperButton, "mt-7 h-11 text-[0.9375rem]")}>
               {action.label}
             </Link>
             <div className="mt-8 space-y-2 text-[0.9375rem] leading-6">
@@ -46,10 +45,12 @@ export function ReturnsPage() {
           <DayLeaves days={FACTS.returnWindowDays} label={label} />
         </div>
       </header>
-      <ReturnFaults />
-      {RETURNS.key ? <KeyFactRow facts={RETURNS.key} /> : null}
-      <ReadingBody content={RETURNS} figures={{ "giao-thieu": <ShortfallFigure /> }} />
-      <UpdatedLine date={RETURNS.updated} className={cn(contentContainer, "pb-10")} />
+      <div className="m-over bg-bg-surface">
+        <ReturnFaults />
+        {RETURNS.key ? <KeyFactRow facts={RETURNS.key} /> : null}
+        <ReadingBody content={RETURNS} figures={{ "giao-thieu": <ShortfallFigure /> }} />
+        <UpdatedLine date={RETURNS.updated} className={cn(contentContainer, "pb-10")} />
+      </div>
     </div>
   );
 }

@@ -362,16 +362,6 @@
   text-wrap: balance;
 }
 
-/* The leaves of the returns page are dealt out from one pile, once; each keeps its own place and angle. */
-@keyframes leaf-deal {
-  from {
-    translate: var(--deal-from) 0;
-  }
-}
-@utility leaf-deal {
-  animation: leaf-deal 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 @layer base {
   * {
     @apply border-border-default outline-brand/50;
