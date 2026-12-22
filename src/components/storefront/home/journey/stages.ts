@@ -17,8 +17,12 @@ export interface Stage {
   /** A second picture the stage moves on to, over the first. */
   plateThen?: LandingAssetId;
   foreground?: LandingAssetId;
-  /** Where the words stand and the side they come in from. */
-  words: "left" | "right" | "low" | "top";
+  /**
+   * Where the words stand and the side they come in from. `split` puts the headline at the top left and the figure
+   * with its sentence at the bottom right, around a picture whose middle is the subject; `sky` keeps everything in
+   * the band of sky above the dock, clear of the truck.
+   */
+  words: "left" | "right" | "low" | "top" | "split" | "sky";
 }
 
 /** The five stages. Every figure comes from `LANDING_FACTS`; every sentence is the approved script's, cut short. */
@@ -45,12 +49,12 @@ export const STAGES: readonly Stage[] = [
   {
     id: "sample",
     rail: "In tại xưởng",
-    lines: ["In mẫu trước,", "bạn duyệt rồi", "mới in hàng loạt"],
+    lines: ["In mẫu trước, bạn duyệt", "rồi mới in hàng loạt"],
     body: "Bạn duyệt ảnh mẫu trong tài khoản. Trước khi in hàng loạt, bạn huỷ đơn không mất phí và được hoàn đủ tiền đã trả.",
     figure: { value: F.freeSampleRounds, unit: "vòng", label: "mẫu in miễn phí mỗi hợp đồng" },
     plate: "P7",
     plateThen: "P6",
-    words: "top",
+    words: "split",
   },
   {
     id: "cartons",
@@ -69,20 +73,82 @@ export const STAGES: readonly Stage[] = [
     id: "truck",
     rail: "Xe nguyên chuyến",
     lines: ["Mỗi đợt giao", "là một chuyến xe riêng"],
-    body: "Trả xong đợt thanh toán trước giao thì xe nhận hàng. Bạn thấy biển số và mã vận đơn trong tài khoản; sau mỗi lần giao có hoá đơn VAT điện tử.",
+    body: "Trả xong đợt thanh toán trước giao thì xe nhận hàng. Biển số và mã vận đơn hiện trong tài khoản, giao xong có hoá đơn VAT điện tử.",
     figure: { value: 1, unit: "chuyến xe", label: "cho mỗi đợt giao, đến địa chỉ trong hợp đồng" },
     plate: "P5",
     foreground: "F5",
-    words: "top",
+    words: "sky",
   },
 ];
 
-/** Where the cup stands on each screen: its middle in shares of the stage, its height in shares of the stage's. */
+/**
+ * When each screen is told, in the timeline's own units (one unit is one screen's worth of scrolling): the opening
+ * screen, the five stages, and the moment the last one is over. The papers and the print stage have several beats and
+ * get more room than the others.
+ */
+export const STARTS = [0, 1, 2.45, 4.6, 6.2, 7.5, 8.8] as const;
+/** After the last stage: the truck is gone, the dock sinks into the dark the next section opens on. */
+export const JOURNEY_EXIT = 0.4;
+export const JOURNEY_SPAN = STARTS[STARTS.length - 1]! + JOURNEY_EXIT;
+/** How long a stage takes to come in over the one before it, in the same units. */
+export const PASS = 0.56;
+
+/**
+ * The moments at which a screen is composed and everything on it has settled: where a scroll that stops nearby is
+ * eased to, so a mouse wheel lands on a finished picture. Offsets from each stage's start.
+ */
+export const BEATS = {
+  design: { words: 0.3, flat: 0.8 },
+  papers: { lines: 0.34, total: 0.7, signed: 1.14, plan: 1.5 },
+  sample: { proof: 0.4, plant: 0.96 },
+  cartons: { scanned: 0.62 },
+  truck: { lit: 0.56 },
+} as const;
+
+export const RESTS: readonly number[] = [
+  0,
+  ...STAGES.flatMap((stage, index) =>
+    Object.values(BEATS[stage.id]).map((offset) => STARTS[index + 1]! + offset),
+  ),
+  JOURNEY_SPAN,
+];
+
+/**
+ * Where a scroll that has stopped is eased to, given where it stopped and which way it was going (+1 down, -1 up);
+ * the same place when it should be left alone. A stage half way in is brought in, or let go again, so a wheel never
+ * rests on two pictures at once. Near a composed moment the scroll goes on to it, or settles back on one it has
+ * only just passed; anywhere else it stays where the hand left it.
+ */
+export function restFor(at: number, going: number): number {
+  for (let index = 1; index <= STAGES.length; index += 1) {
+    const from = STARTS[index]! - PASS;
+    const settled = STARTS[index]! + Object.values(BEATS[STAGES[index - 1]!.id])[0]!;
+    if (at > from && at < settled) {
+      // Going down, a pass two fifths done is finished; going back up, it is undone from the same distance.
+      if (at >= from + PASS * (going < 0 ? 0.6 : 0.4)) return settled;
+      const before = RESTS.filter((rest) => rest <= from).at(-1)!;
+      return from - before <= 0.3 ? before : at;
+    }
+  }
+  let nearest = at;
+  let gap = Infinity;
+  for (const rest of RESTS) {
+    const away = (rest - at) * going;
+    const within = away >= 0 ? away <= 0.46 : -away <= 0.13;
+    if (within && Math.abs(away) < gap) {
+      gap = Math.abs(away);
+      nearest = rest;
+    }
+  }
+  return nearest;
+}
+
+/**
+ * Where the cup stands on the opening screen and at the design stage: its middle across the composition's column and
+ * down the stage, and its size in the cup's own unit (journey.module.css: `--col`, `--cup-u`). After the design stage
+ * it leaves: the cups of the later stages are in their photographs.
+ */
 export const CUP_MARKS = [
-  { x: 0.72, y: 0.52, size: 0.78, opacity: 1, blur: 0 },
-  { x: 0.54, y: 0.54, size: 0.5, opacity: 1, blur: 0 },
-  { x: 0.5, y: 1.2, size: 0.4, opacity: 0, blur: 0 },
-  { x: 0.56, y: 0.61, size: 0.6, opacity: 1, blur: 0 },
-  { x: 0.64, y: 0.5, size: 0.12, opacity: 0, blur: 0 },
-  { x: 0.64, y: 0.5, size: 0.12, opacity: 0, blur: 0 },
+  { x: 0.73, y: 0.53, size: 0.74 },
+  { x: 0.455, y: 0.54, size: 0.44 },
 ] as const;

@@ -31,6 +31,12 @@ export type TruckState = {
   lights: number;
   /** 0 - 1: the truck pulls away from the dock. */
   away: number;
+  /**
+   * How far from the lens the truck stands, 1 being its place in the approved frame. On a wide, low window the
+   * photograph keeps less of its height, so the truck stands further back along the yard: smaller, wheels higher,
+   * still on the photograph's own ground.
+   */
+  back: number;
 };
 
 export type TruckSceneOptions = {
@@ -765,7 +771,7 @@ void main(){
     truckRoot.add(pool);
 
     // ---- drawing, only when something changed
-    let state: TruckState = { push: 0, lights: 0, away: 0 };
+    let state: TruckState = { push: 0, lights: 0, away: 0, back: 1 };
     let frame = 0;
     let disposed = false;
     const draw = () => {
@@ -777,7 +783,10 @@ void main(){
       poolMaterial.opacity = 0.16 * state.lights;
       // It pulls out slowly and gathers speed, turning a little toward the gate as it goes.
       const gone = state.away * state.away;
-      truckRoot.position.copy(HOME).addScaledVector(forward, 16 * gone);
+      truckRoot.position
+        .copy(HOME)
+        .multiplyScalar(state.back)
+        .addScaledVector(forward, 16 * gone);
       mirrorWrap.position.copy(truckRoot.position);
       camera.layers.set(REFLECTED);
       renderer.setRenderTarget(reflection);
@@ -814,7 +823,12 @@ void main(){
 
     return {
       set(next) {
-        if (next.push === state.push && next.lights === state.lights && next.away === state.away)
+        if (
+          next.push === state.push &&
+          next.lights === state.lights &&
+          next.away === state.away &&
+          next.back === state.back
+        )
           return;
         state = { ...next };
         invalidate();

@@ -1,7 +1,7 @@
 /**
- * The demo print of the home page's cup demo: the cup's unrolled print band drawn on a canvas. The same drawing is the
- * "2D" sheet and the texture wrapped on the "3D" cup, so a change shows on both. Colours come from theme tokens at run
- * time (`readToken`), never typed here.
+ * The demo print of the home page's cup: the cup's unrolled print band drawn on a canvas. The same drawing is bent
+ * round the cup, laid flat as the print template, pulled as a proof and carried by the cups of the plant, so a change
+ * shows on all of them. Colours come from theme tokens at run time (`readToken`), never typed here.
  */
 
 /** Width : height of the unrolled band of the 12oz sample cup (≈ 235 mm around × 96 mm high). */
@@ -28,44 +28,43 @@ export function readToken(token: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
 }
 
-/** One round badge with the shop's name, centred at (cx, cy); the text shrinks to stay inside. */
-function drawBadge(
+/** The page's display face, so the print on the cup is set in the same type as the page. */
+function displayFace(): string {
+  const face = readToken("--font-display");
+  return face ? `${face}, system-ui, sans-serif` : "system-ui, sans-serif";
+}
+
+/** The shop's name reversed out of the sleeve, centred at (cx, cy); the type shrinks to stay inside `room`. */
+function drawName(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  r: number,
-  ink: string,
+  size: number,
+  room: number,
   text: string,
 ) {
+  const face = displayFace();
+  const spaced = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
   ctx.fillStyle = PAPER;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = r * 0.04;
-  ctx.setLineDash([r * 0.04, r * 0.08]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let size = r * 0.5;
-  ctx.font = `800 ${Math.round(size)}px system-ui, sans-serif`;
-  const room = r * 1.5;
+  let fitted = size;
+  spaced.letterSpacing = `${Math.round(fitted * 0.05)}px`;
+  ctx.font = `800 ${Math.round(fitted)}px ${face}`;
   const width = ctx.measureText(text).width;
   if (width > room) {
-    size *= room / width;
-    ctx.font = `800 ${Math.round(size)}px system-ui, sans-serif`;
+    fitted *= room / width;
+    spaced.letterSpacing = `${Math.round(fitted * 0.05)}px`;
+    ctx.font = `800 ${Math.round(fitted)}px ${face}`;
   }
-  ctx.fillText(text, cx, cy + r * 0.02);
+  ctx.fillText(text, cx, cy + fitted * 0.04);
+  spaced.letterSpacing = "0px";
 }
 
 /**
- * Draws the band: white paper, a coloured sleeve across the middle and two badges, a quarter of the way round on each
- * side of the glue seam (as many shops print them), so a turning cup always shows one; the size under the sleeve.
+ * Draws the band: white paper and a coloured sleeve across the middle with the shop's name reversed out of it, set
+ * twice, a quarter of the way round on each side of the glue seam (as many shops print it), so a turning cup always
+ * shows one. A small ring sits between the two. Nothing else is printed: no size, no claim the page cannot stand by.
  */
 export function drawCupArtwork(canvas: HTMLCanvasElement, ink: string, text: string): void {
   const ctx = canvas.getContext("2d");
@@ -76,15 +75,25 @@ export function drawCupArtwork(canvas: HTMLCanvasElement, ink: string, text: str
   ctx.fillRect(0, 0, w, h);
 
   ctx.fillStyle = ink;
-  ctx.fillRect(0, h * 0.24, w, h * 0.52);
+  ctx.fillRect(0, h * 0.2, w, h * 0.6);
+  // Two hairlines of paper inside the sleeve's edges.
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, h * 0.255, w, h * 0.008);
+  ctx.fillRect(0, h * 0.737, w, h * 0.008);
 
   const cy = h * 0.5;
-  const r = h * 0.22;
-  drawBadge(ctx, w * 0.25, cy, r, ink, label);
-  drawBadge(ctx, w * 0.75, cy, r, ink, label);
+  drawName(ctx, w * 0.25, cy, h * 0.2, w * 0.3, label);
+  drawName(ctx, w * 0.75, cy, h * 0.2, w * 0.3, label);
 
-  ctx.fillStyle = ink;
-  ctx.font = `600 ${Math.round(h * 0.06)}px system-ui, sans-serif`;
-  ctx.fillText("12oz – 360 ml", w * 0.25, h * 0.87);
-  ctx.fillText("12oz – 360 ml", w * 0.75, h * 0.87);
+  ctx.strokeStyle = PAPER;
+  ctx.lineWidth = h * 0.012;
+  for (const x of [0, w * 0.5, w]) {
+    ctx.beginPath();
+    ctx.arc(x, cy, h * 0.05, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, cy, h * 0.012, 0, Math.PI * 2);
+    ctx.fillStyle = PAPER;
+    ctx.fill();
+  }
 }
