@@ -76,6 +76,7 @@ export function directJourney(
   const hero = one('[data-scene="hero"]');
   const desk = one('[data-scene="design"]');
   const deskTop = desk.querySelector<HTMLElement>("[data-frame]")!;
+  const deskWords = desk.querySelector<HTMLElement>("[data-copy]")!;
   const paper = one('[data-scene="papers"]');
   const paperTop = paper.querySelector<HTMLElement>("[data-frame]")!;
   const dock = one('[data-scene="truck"]');
@@ -209,7 +210,7 @@ export function directJourney(
     const dockAt = placeAt("dock");
 
     // ---- words. They come as the camera slows down and stand when it does; they are the first thing to go.
-    const words = (root: HTMLElement, at: number, leaves: number | null) => {
+    const words = (root: HTMLElement, at: number, leaves: number | null, takes = 0.24) => {
       const shade = all(root, "[data-shade]");
       if (shade.length)
         timeline.fromTo(
@@ -261,7 +262,7 @@ export function directJourney(
         timeline.fromTo(
           all(root, "[data-copy]"),
           { opacity: 1 },
-          { opacity: 0, duration: 0.24, ease: "power1.in", immediateRender: false },
+          { opacity: 0, duration: takes, ease: "power1.in", immediateRender: false },
           leaves,
         );
         if (shade.length)
@@ -306,17 +307,20 @@ export function directJourney(
     );
     // The table's edge stays on the line the way here kept it on.
     gsap.set(all(desk, "[data-plate]"), { yPercent: -EDGE_OFFSET * 115, scale: 1.15 });
-    words(desk, design.there - 0.06, quote.leaves);
-    // ---- at the desk: the template the print was made from comes off the cup, open at the back, and stands beside it;
-    // a light goes along it and leaves the safe area's line behind; its width and height are drawn. The cup makes room.
+    // They leave with the desk they are read over, not before it: whoever stops there has a picture with its words.
+    words(desk, design.there - 0.06, quote.leaves, (quote.there - quote.leaves) * 0.68);
+    // ---- at the desk: the template the print was made from comes out from behind the cup to its right, still rolled,
+    // and opens there, clear of it, while the cup makes a little room; its width and height are drawn. The page may be
+    // left standing anywhere on the way, so no moment of it is a thing half done.
     const peel = flat.leaves;
-    // It unrolls in one go, as it leaves: its second half takes up the first one's pace.
-    timeline.to(cup, { open: 0.3, duration: 0.42, ease: "sine.in" }, peel);
-    timeline.to(cup, { open: 1, duration: 0.95, ease: "sine.out" }, peel + 0.42);
-    timeline.to(cup, { place: 1, duration: 1.15, ease: "sine.inOut" }, peel + 0.1);
-    timeline.to(cup, { stand: 2, duration: 1.1, ease: "sine.inOut" }, peel + 0.05);
-    timeline.to(cup, { check: 1, duration: 0.5, ease: "sine.inOut" }, peel + 1.35);
-    timeline.to(cup, { dims: 1, duration: 0.42, ease: "sine.out" }, peel + 1.66);
+    const along = flat.arrives - peel;
+    timeline.to(cup, { stand: 2, duration: along * 0.9, ease: "sine.inOut" }, peel);
+    // It is on its way before it opens, so that nothing ever shows on the cup's left, and beside the cup soon.
+    timeline.to(cup, { place: 1, duration: along * 0.56, ease: "sine.inOut" }, peel);
+    timeline.to(cup, { open: 0.38, duration: along * 0.27, ease: "power2.in" }, peel);
+    timeline.to(cup, { open: 0.72, duration: along * 0.43, ease: "none" }, peel + along * 0.27);
+    timeline.to(cup, { open: 1, duration: along * 0.2, ease: "sine.out" }, peel + along * 0.7);
+    timeline.to(cup, { dims: 1, duration: along * 0.16, ease: "none" }, peel + along * 0.8);
     timeline.to(cup, { dims: 0, duration: 0.14, ease: "none" }, quote.leaves);
 
     // ---- second leg: the camera tilts down over the desk to its top. The cup and its template stay on that desk and go
@@ -485,7 +489,7 @@ export function directJourney(
     );
     const down = eased(tiltDown.at);
     const lifted = down > 0 ? `translate3d(0, ${-down * stage.clientHeight}px, 0)` : "";
-    for (const layer of [deskTop, cupLayer, sheet, dims]) layer.style.transform = lifted;
+    for (const layer of [deskTop, deskWords, cupLayer, sheet, dims]) layer.style.transform = lifted;
     paper.style.setProperty("--lap", String(Math.min(1, (1 - down) * 14)));
     paperTop.style.transform = `translate3d(0, ${(1 - down) * stage.clientHeight}px, 0)`;
     drawTravel();
@@ -605,7 +609,7 @@ export function directJourney(
           layer.style.removeProperty(name);
       }
       veil.style.opacity = "";
-      deskTop.style.transform = paperTop.style.transform = "";
+      deskTop.style.transform = deskWords.style.transform = paperTop.style.transform = "";
       for (const name of ["visibility", "opacity", "transform", "transform-origin"])
         truckLayer.style.removeProperty(name);
       for (const figure of all(host, "[data-count]")) figure.textContent = figure.dataset.count!;

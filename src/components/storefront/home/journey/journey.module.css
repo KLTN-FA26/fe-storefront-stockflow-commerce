@@ -13,13 +13,13 @@
   /* What is really seen: the window less the sticky header. Everything pinned is laid out for this height. */
   --stage-h: calc(100svh - var(--header-h, 0px));
   /*
-   * The column the composition is laid out in: the window up to 85rem, wider only as the stage gets taller, so on a
+   * The page's column (globals.css), with the header's edges: the window up to 85rem, wider only as the stage gets taller, so on a
    * wide and low window the words and the cup stay together in the middle instead of drifting to the edges.
    */
   /* The width there is, without the scrollbar (direct.ts and the page's opening script set it). */
   --window: var(--view-w, 100vw);
-  --col: min(var(--window), max(85rem, calc(var(--stage-h) * 1.9)));
-  --pad: calc((var(--window) - var(--col)) / 2 + 2.5rem);
+  --col: min(var(--window), var(--page-w));
+  --pad: calc((var(--window) - var(--col)) / 2 + var(--page-x));
   /* A photograph always covers the stage, edge to edge; only the words and the cup keep to the column. */
   --frame-w: max(var(--window), calc(var(--stage-h) * 16 / 9));
   /* The cup's unit: by the stage's height, held back by the column's width, so the cup and its band always fit. */

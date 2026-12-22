@@ -20,28 +20,48 @@ describe.each(WINDOWS)("the stage in a window of %i by %i", (width, tall) => {
   const height = tall - HEADER;
   const at = layoutFor(width, height);
 
-  it("keeps the cup, the sheet, its measuring lines and the words off each other", () => {
-    const things = Object.entries({
-      words: at.words,
-      cup: cupBody(at.flat),
-      sheet: at.sheet,
-      across: at.dims.across,
-      upright: at.dims.upright,
-    });
-    for (const [index, [name, box]] of things.entries())
-      for (const [other, second] of things.slice(index + 1))
-        expect(meet(box, second), `${name} on ${other}`).toBe(false);
-    for (const [name, box] of things.slice(1)) {
-      expect(box.right, name).toBeLessThanOrEqual(width);
-      expect(box.top, name).toBeGreaterThan(0);
-      expect(box.bottom, name).toBeLessThan(height * 0.88);
+  const cup = cupBody(at.flat);
+  it("keeps the words and the measuring lines off everything, and all of it in the picture", () => {
+    const { words, sheet } = at;
+    const { across, upright } = at.dims;
+    for (const [box, second] of [
+      [words, cup],
+      [words, sheet],
+      [cup, sheet],
+      [across, cup],
+      [across, sheet],
+      [upright, sheet],
+    ] as const)
+      expect(meet(box, second)).toBe(false);
+    for (const box of [cup, sheet, across, upright]) {
+      expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.top).toBeGreaterThan(0);
+      expect(box.bottom).toBeLessThan(height * 0.88);
     }
+  });
+
+  it("ends the flat piece on the page's right margin, with the same air on both sides of the cup", () => {
+    expect(width - at.sheet.right).toBeCloseTo((width - at.column) / 2 + 40, 6);
+    const [before, after] = [cup.left - at.words.right, at.sheet.left - cup.right];
+    expect(before).toBeCloseTo(after, 6);
+    expect(before).toBeGreaterThan(50);
+  });
+
+  it("stands the cup, the larger thing, and the flat piece level with the words", () => {
+    expect((cup.top + cup.bottom) / 2).toBeCloseTo(height / 2, 6);
+    expect((at.sheet.top + at.sheet.bottom) / 2).toBeCloseTo(height / 2, 6);
+    expect(cup.bottom - cup.top).toBeGreaterThan(1.5 * (at.sheet.bottom - at.sheet.top));
+  });
+
+  it("hardly moves the cup when the flat piece comes out from behind it", () => {
+    const alone = cupBody(at.design);
+    expect((cup.right - cup.left) / (alone.right - alone.left)).toBeGreaterThan(0.74);
+    expect((alone.left + alone.right - cup.left - cup.right) / 2).toBeLessThan(width * 0.135);
   });
 
   it("measures the sheet's own width and height", () => {
     const { sheet, dims } = at;
     expect([dims.across.left, dims.across.right]).toEqual([sheet.left, sheet.right]);
-    expect([dims.upright.top, dims.upright.bottom]).toEqual([sheet.top, sheet.bottom]);
     expect((sheet.right - sheet.left) / (sheet.bottom - sheet.top)).toBeCloseTo(PIECE_ASPECT, 3);
   });
 

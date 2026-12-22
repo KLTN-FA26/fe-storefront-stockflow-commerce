@@ -383,7 +383,7 @@ export function ImageJourney({
           <text data-dim-text="across" textAnchor="middle">
             {flatArea ? `${millimetres(flatArea.widthMm)} mm` : "Khuôn in trải phẳng"}
           </text>
-          <text data-dim-text="upright" textAnchor="middle" dominantBaseline="middle">
+          <text data-dim-text="upright" textAnchor="end">
             {flatArea ? `${millimetres(flatArea.heightMm)} mm` : ""}
           </text>
         </svg>
