@@ -19,22 +19,24 @@ export interface Place {
   /** How much scroll the way here takes, and how much the place is held for, in notches of a wheel. */
   moves: number;
   stands: number;
+  /** Seconds a gesture's travel here takes, by the clock. */
+  takes?: number;
   /** The picture the camera comes to rest in, when the film draws it; the others are pictures of their own. */
   shot?: LandingAssetId;
 }
 
 export const PLACES: readonly Place[] = [
-  { id: "counter", step: 0, way: 0, beat: 0, moves: 0, stands: 0.5 },
-  { id: "design", step: 1, way: 1.9, beat: 0.4, moves: 3.2, stands: 1.6 },
-  { id: "flat", step: 1, way: 0, beat: 2.1, moves: 3, stands: 1.6 },
-  { id: "quote", step: 2, way: 1.1, beat: 1.25, moves: 3.6, stands: 1.6 },
-  { id: "signed", step: 2, way: 0, beat: 1.5, moves: 2.4, stands: 1.6 },
-  { id: "print", step: 3, way: 1.95, beat: 0.3, moves: 3.4, stands: 1.6, shot: "S3" },
-  { id: "warehouse", step: 4, way: 2, beat: 0.3, moves: 3.4, stands: 1.6, shot: "S6" },
-  { id: "dock", step: 5, way: 2, beat: 0.35, moves: 4.2, stands: 1.6, shot: "P5" },
+  { id: "counter", step: 0, way: 0, beat: 0, moves: 0, stands: 0.3 },
+  { id: "design", step: 1, way: 1.9, beat: 0.4, moves: 3.2, stands: 0.6, takes: 2 },
+  { id: "flat", step: 1, way: 0, beat: 2.1, moves: 3, stands: 0.6, takes: 1.6 },
+  { id: "quote", step: 2, way: 1.1, beat: 1.25, moves: 3.6, stands: 0.6, takes: 2 },
+  { id: "signed", step: 2, way: 0, beat: 1.5, moves: 2.4, stands: 0.6, takes: 1.4 },
+  { id: "print", step: 3, way: 1.95, beat: 0.3, moves: 3.4, stands: 0.6, takes: 2.1, shot: "S3" },
+  { id: "warehouse", step: 4, way: 2, beat: 0.3, moves: 3.4, stands: 0.6, takes: 2.1, shot: "S6" },
+  { id: "dock", step: 5, way: 2, beat: 0.35, moves: 4.2, stands: 0.6, takes: 2.3, shot: "P5" },
   // The products: the truck has gone, the camera goes down to the ground it stood on. It is held until what follows the
   // hand a little late has caught up; only then does the page move on.
-  { id: "shelf", step: 5, way: 2, beat: 0.3, moves: 3.6, stands: 2.4 },
+  { id: "shelf", step: 5, way: 2, beat: 0.3, moves: 3.6, stands: 0.6, takes: 2.1 },
 ];
 
 /** The camera sets off a moment after the words of the place it leaves have begun to go. */
@@ -70,7 +72,7 @@ export const placeAt = (id: Place["id"]) => {
 export const NOTCH = 100;
 
 /** Notches a place stands for on the near side of its stop. */
-const BESIDE = 0.8;
+const BESIDE = 0.3;
 
 /** Where along the scroll each place begins to stand, and where it is left. */
 export const STARTS: readonly number[] = PLACES.reduce<number[]>(
@@ -119,12 +121,8 @@ export function stepAt(now: number): number {
   return PLACES[index]!.step;
 }
 
-/** Sets off like a camera on a head, comes to rest a good deal softer; both ends stand still. */
-export const eased = (p: number) => {
-  const soft = p * p * (3 - 2 * p);
-  const softer = p * p * p * (p * (p * 6 - 15) + 10);
-  return soft + (softer - soft) * p;
-};
+/** Hardly eased: the page itself sets off and comes to rest like a camera on a dolly (scroll-stops.ts). */
+export const eased = (p: number) => p + (p * p * (3 - 2 * p) - p) * 0.25;
 
 /** How fast that goes at `p`, for what the shutter takes in. */
 export const speedAt = (p: number) =>

@@ -79,13 +79,14 @@ describe("the journey's film", () => {
       expect(filmAt(ENDS[index]! - 0.01)).toBe(ARRIVES[index]);
       expect(placeFor(ENDS[index]!)).toBe(index);
     });
-    expect([leanAt(STARTS[4]!, 4), leanAt(ENDS[4]!, 4)]).toEqual([0, 1]);
+    expect(leanAt(STARTS[4]!, 4)).toBeCloseTo(0);
+    expect(leanAt(ENDS[4]!, 4)).toBeCloseTo(1);
   });
 
   it("rests the page in the middle of every place's room", () => {
     STOPS.forEach((stop, index) => {
       expect(filmAt(stop)).toBe(ARRIVES[index]);
-      expect(filmAt(stop + 0.4)).toBe(ARRIVES[index]);
+      expect(filmAt(stop + 0.25)).toBe(ARRIVES[index]);
       // One notch of a wheel sets the camera off.
       if (index < STOPS.length - 1) expect(filmAt(stop + 1)).toBeGreaterThan(ARRIVES[index]!);
       if (index > 0) expect(filmAt(stop - 1)).toBeLessThan(ARRIVES[index]!);
@@ -181,7 +182,7 @@ describe("the film under the hand", () => {
       seen.length = 0;
       hand.at = STARTS[place]! + 0.5;
       player.dissolve();
-      run(0.75);
+      run(1.3);
       // Only the two places are ever shown, and the change between them lies in full dark.
       expect(new Set(seen.map(({ now }) => now))).toEqual(new Set([from, ARRIVES[place]]));
       expect(seen.find(({ cut }) => cut)!.veil).toBe(1);
@@ -193,7 +194,7 @@ describe("the film under the hand", () => {
     run(0.05);
     hand.at = STARTS[3]! + 0.5;
     player.dissolve();
-    run(0.75);
+    run(1.3);
     expect(seen.at(-1)!.now).toBe(ARRIVES[3]);
   });
 

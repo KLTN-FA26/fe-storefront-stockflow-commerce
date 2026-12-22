@@ -7,6 +7,7 @@ import { LANDING_ASSETS } from "../data/landing-assets";
 import type { BandStage } from "./band-stage";
 import { downPage, PAPERS, QUOTE_LINES, SHOTS, type Shot } from "./papers";
 import { shelf } from "../shelf";
+import { gate } from "./gate";
 import { createPlayer, type Moment } from "./player";
 import { mountProjection, overYard, pastWall, WALL } from "./projection";
 import {
@@ -25,10 +26,13 @@ import {
 } from "./reel";
 import { EDGE_OFFSET, mountTravel, type Travel } from "./travel";
 import type { TruckScene, TruckState } from "./truck-scene";
+import { TRUCK_STILL } from "./truck-still";
 
 const TRUCK_MODEL_SRC = "/landing/3d/truck.glb";
 /** Down the dock's photograph: the horizon the truck's scene is set on, and where its wheels meet the yard. */
 const TRUCK_HORIZON = 0.47;
+/** Across it: the middle of the truck. */
+const TRUCK_ACROSS = 0.585;
 const TRUCK_WHEELS = 0.73;
 
 /** How long before the camera is down the products begin to show, in seconds. */
@@ -81,7 +85,7 @@ export function directJourney(
   const sheet = one("[data-sheet]");
   const dims = one<SVGSVGElement>("[data-dims]");
   const truckLayer = one("[data-truck-layer]");
-  const photo = one("[data-truck]");
+  const photo = one<HTMLImageElement>("[data-truck]") as unknown as HTMLImageElement;
   const slot = one("[data-truck-slot]");
   const goods = one('[data-scene="shelf"]');
   const veil = one("[data-veil]");
@@ -98,7 +102,9 @@ export function directJourney(
       return box.bottom > header() && box.top < window.innerHeight;
     },
     loaded: (place) =>
-      (film?.loaded(place) ?? false) && (PLACES[place]!.id !== "shelf" || shelf.stands()),
+      (film?.loaded(place) ?? false) &&
+      (PLACES[place]!.id !== "shelf" || shelf.stands()) &&
+      (PLACES[place]!.id !== "dock" || scene !== null || photo.complete),
     show: (moment) => show(moment),
   });
   film = mountProjection({
@@ -142,7 +148,7 @@ export function directJourney(
   );
 
   // ---- the truck, in three dimensions on the dock's photograph
-  const truck: TruckState = { eye: { x: 0, y: 1.45, z: 0, pitch: 0 }, away: 0, lights: 0, back: 1 };
+  const truck: TruckState = { eye: { x: 0, y: 1.45, z: 0, pitch: 0 }, away: 0, lights: 1, back: 1 };
   let scene: TruckScene | null = null;
   let truckAsked = false;
   const placeTruck = () => {
@@ -157,6 +163,11 @@ export function directJourney(
       Math.max(1, (TRUCK_WHEELS - TRUCK_HORIZON) / (floor - TRUCK_HORIZON)),
     );
     scene?.set(truck);
+    // Standing back is going smaller towards the horizon.
+    photo.style.scale = String(1 / truck.back);
+    const { width, height, left, top: above, share } = TRUCK_STILL;
+    const tall = (share * height * 16) / 9 / width;
+    photo.style.transformOrigin = `${((TRUCK_ACROSS - left) / share) * 100}% ${((TRUCK_HORIZON - above) / tall) * 100}%`;
   };
   const askForTruck = () => {
     if (truckAsked) return;
@@ -181,7 +192,7 @@ export function directJourney(
         scene.set(truck);
         last = -1;
       })
-      // Without the model the photograph of the truck stands in.
+      // Without the model its picture stands there.
       .catch(() => undefined);
   };
 
@@ -375,7 +386,7 @@ export function directJourney(
     words(one('[data-scene="print"]'), print.there - 0.5, placeAt("warehouse").leaves);
     words(one('[data-scene="warehouse"]'), placeAt("warehouse").there - 0.5, dockAt.leaves);
 
-    // ---- the dock: the lamps come on
+    // ---- the dock
     const shelfAt = placeAt("shelf");
     words(dock, dockAt.there - 0.5, shelfAt.leaves);
     // ---- the truck drives out of the picture and the camera goes down to the ground it stood on, where the products
@@ -399,18 +410,6 @@ export function directJourney(
       { opacity: 0 },
       { opacity: 1, duration: 0.5, ease: "sine.inOut" },
       shelfAt.there - 0.35,
-    );
-    timeline.fromTo(
-      truck,
-      { lights: 0 },
-      { lights: 1, duration: 0.4, ease: "power1.in" },
-      dockAt.there - 0.05,
-    );
-    timeline.fromTo(
-      all(dock, "[data-lamp]"),
-      { opacity: 0 },
-      { opacity: 1, duration: 0.4, ease: "power1.in" },
-      dockAt.there - 0.05,
     );
     timeline.fromTo(
       rail,
@@ -503,7 +502,7 @@ export function directJourney(
     if (eye.whole) scene?.set(truck);
     // It never takes the photograph's place before somebody's eyes.
     else if (scene) slot.dataset.ready = "";
-    // The photograph that stands in for it leaves the same way.
+    // The picture that stands in for it leaves the same way.
     photo.style.opacity = String(Math.min(1, Math.max(0, 2.6 - eye.y)));
     photo.style.transform = truck.away ? `translateX(${-150 * truck.away ** 2}%)` : "";
     shelf.come(over.ground);
@@ -519,10 +518,8 @@ export function directJourney(
     const dt = Math.min(0.25, delta / 1000);
     player.tick(dt);
     if (projection.complete()) shelf.fetch();
-    if (projection.complete() && player.calm()) {
-      // The model is a heavy file: it is asked for once somebody is on the way there.
-      if (last >= placeAt("design").arrives) askForTruck();
-    }
+    // The model is a heavy file: it comes after everything on the way to it, but long before anybody is there.
+    if (projection.complete() && player.calm()) askForTruck();
   };
   // The rail's names, and the way past all of it to the products, go there at once: no film is played on the way.
   const go = (event: Event) => {
@@ -533,6 +530,7 @@ export function directJourney(
     if (id === "shelf") shelf.fetch();
     if (id === "dock") askForTruck();
     window.scrollTo({ top: begins() + STOPS[place]! * NOTCH, behavior: "instant" });
+    gate.still?.();
     player.dissolve();
   };
   rail.addEventListener("click", go);
@@ -543,6 +541,10 @@ export function directJourney(
   });
   watcher.observe(stage);
   gsap.ticker.add(tick);
+  gate.reach = (way) => {
+    const far = player.reach(way);
+    return far <= 0 || far >= JOURNEY_SPAN ? null : begins() + far * NOTCH;
+  };
   // The sections below are measured once the journey has its height, and again when the pictures and fonts are in.
   ScrollTrigger.refresh();
   const settle = window.setTimeout(() => ScrollTrigger.refresh(), 600);
@@ -554,6 +556,7 @@ export function directJourney(
     print: (next, name) => projection.print(next, name),
     dispose() {
       gone = true;
+      gate.reach = null;
       gsap.ticker.remove(tick);
       window.clearTimeout(settle);
       rail.removeEventListener("click", go);

@@ -728,18 +728,14 @@
   filter: blur(0.4px);
 }
 
-.fill {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .truck {
   position: absolute;
-  will-change: transform;
+  max-width: none;
+  height: auto;
+  filter: blur(0.3px) saturate(0.94);
 }
 
-/* The 3D truck's layer covers the dock's box; the photograph of the truck gives way once something is in it. */
+/* The 3D truck's layer covers the dock's box; its picture gives way once something is in it. */
 .truckSlot {
   position: absolute;
   inset: 0;
@@ -759,108 +755,6 @@
 
 .truckSlot[data-ready] ~ .truck {
   display: none;
-}
-
-/* On the yard's wet concrete, wheels below the wall's foot. */
-.truck {
-  left: 34%;
-  top: 45%;
-  width: 42%;
-  container-type: inline-size;
-}
-
-/* The decal: flat on the box's side, multiplied into the paint so the photograph's light stays on top of it. */
-.livery {
-  position: absolute;
-  overflow: hidden;
-  mix-blend-mode: multiply;
-  filter: blur(0.35px);
-}
-
-.wordmark {
-  position: absolute;
-  left: 7%;
-  top: 16%;
-  display: flex;
-  align-items: center;
-  font-family: var(--font-display, inherit);
-  font-size: 7.2cqw;
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #20211e;
-  opacity: 0.92;
-}
-
-.wordmark img {
-  margin-right: 0.28em;
-  height: 1.55em;
-  width: auto;
-}
-
-.wordmark em {
-  font-style: normal;
-  color: #1565c0;
-}
-
-.stripe {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 13%;
-  height: 15%;
-  background: #1565c0;
-  opacity: 0.86;
-  clip-path: polygon(0 100%, 100% 100%, 100% 0, 38% 0, 30% 55%, 0 55%);
-}
-
-/* Panel seams and rivet rows, drawn back over the decal. */
-.seams {
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 24.6%,
-      rgb(0 0 0 / 16%) 24.6% 24.8%,
-      rgb(255 255 255 / 0%) 24.8% 25%
-    ),
-    radial-gradient(circle, rgb(0 0 0 / 28%) 0 0.9px, transparent 1.3px) 0 1.2% / 2.2% 3% repeat-x,
-    radial-gradient(circle, rgb(0 0 0 / 28%) 0 0.9px, transparent 1.3px) 0 98.8% / 2.2% 3% repeat-x;
-}
-
-.headlamp,
-.tailLamp {
-  position: absolute;
-  border-radius: 50%;
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-
-.headlamp {
-  left: -3.5%;
-  top: 46%;
-  width: 20%;
-  aspect-ratio: 1.6;
-  background: radial-gradient(
-    ellipse at 52% 50%,
-    rgb(255 236 190 / 95%) 0,
-    rgb(255 214 140 / 40%) 16%,
-    transparent 62%
-  );
-}
-
-.tailLamp {
-  left: 90.5%;
-  top: 56%;
-  width: 7%;
-  aspect-ratio: 1;
-  background: radial-gradient(
-    circle,
-    rgb(255 70 50 / 90%) 0,
-    rgb(255 40 30 / 35%) 22%,
-    transparent 64%
-  );
 }
 
 /* ---- light, grain, rail ---- */

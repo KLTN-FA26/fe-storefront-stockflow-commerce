@@ -48,6 +48,20 @@
   border-top: 1px solid var(--border-default);
 }
 
+/* What a jump over several screens goes through; the header stays. */
+.dark {
+  position: fixed;
+  inset: var(--header-h, 0px) 0 0;
+  z-index: 5;
+  opacity: 0;
+  background: #0d0d0c;
+  pointer-events: none;
+}
+
+.sheet section:focus {
+  outline: none;
+}
+
 /* The closing section's dark surface and its buttons. */
 .story {
   /* The light under the closing cup is wider than the window's edge. */

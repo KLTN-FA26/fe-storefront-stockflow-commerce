@@ -7,10 +7,12 @@ import { ENDS, filmAt, JOURNEY_SPAN, leanAt, PLACES, placeFor, STARTS, STOPS } f
  */
 
 /** How late the film follows, in seconds: after this long it has made good two thirds of the way. */
-const LATE = 0.16;
+const LATE = 0.09;
 /** Seconds into the dark and out of it, and the frames it is held for the new place to be painted. */
-const DOWN = 0.16;
-const UP = 0.32;
+const DOWN = 0.4;
+const UP = 0.7;
+/** Notches the page can only have been set to, not moved. */
+const FAR = 9;
 const HELD = 3;
 
 export interface Moment {
@@ -64,6 +66,8 @@ export function createPlayer({
   };
 
   return {
+    /** How far the film can go that way with the pictures that are here, in notches. */
+    reach: (way: number) => within(way > 0 ? JOURNEY_SPAN : 0),
     /** Nothing moves and nothing is about to. */
     calm: () => calmFor > 0.25,
     /** The point of the scroll the page has just been set to is dissolved to, however near it is. */
@@ -76,7 +80,8 @@ export function createPlayer({
       const before = at;
       let cut = false;
       let hold: number | null = null;
-      if (first || !seen()) {
+      const leapt = !dissolving && !hiding && Math.abs(goal - at) > FAR;
+      if (first || leapt || !seen()) {
         cut = first || at !== goal;
         first = false;
         at = goal;

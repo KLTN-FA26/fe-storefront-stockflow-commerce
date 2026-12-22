@@ -87,6 +87,7 @@ export function InkCard() {
         <button
           key={item.name}
           type="button"
+          data-ink=""
           aria-pressed={item.name === picked}
           // The season's own stand a little apart from those of every day.
           data-last-of-season={index === SEASONAL - 1 || undefined}

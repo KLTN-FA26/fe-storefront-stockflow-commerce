@@ -36,7 +36,6 @@ export const LANDING_ASSETS = {
   S6: slot("/landing/real/s6-aisle.webp", 2240, 1260, true),
   S8: slot("/landing/real/s8-aerial.webp", 2240, 1260, true),
   C1: slot("/landing/cut/c1-cup-front.webp", 1600, 2000, true),
-  T1: slot("/landing/cut/t1-truck-side.webp", 2800, 1400, true),
 } as const satisfies Record<string, LandingAsset>;
 
 export type LandingAssetId = keyof typeof LANDING_ASSETS;
@@ -64,6 +63,4 @@ export const PRINT_ZONES = {
   },
   /** P8: the blank sheet on the desk, seen from straight above. */
   sheet: { left: 0.3136, top: 0.0565, width: 0.37, height: 0.8918 },
-  /** T1: the flat side of the cargo box. */
-  truck: { left: 0.285, top: 0.145, width: 0.635, height: 0.455 },
 } as const;
