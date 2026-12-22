@@ -31,6 +31,11 @@ export const RETURN_FAULTS = {
   ] as const satisfies readonly ReturnFault[],
 } as const;
 
+export const SHORTFALL = {
+  example: (cartons: number, missing: number) =>
+    `Ví dụ một lần giao ${cartons} thùng: thiếu ${missing} thùng là đúng mức dung sai ${FACTS.tolerancePercent}%.`,
+} as const;
+
 export const RETURNS: ReadingPageContent = {
   title: "Trả hàng và khiếu nại",
   description:

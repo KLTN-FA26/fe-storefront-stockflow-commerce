@@ -2,6 +2,12 @@ import { FACTS } from "../facts";
 
 import type { ReadingPageContent } from "../types";
 
+/** The place itself; the owner puts the real photograph under the same name. */
+export const ABOUT_PICTURE = {
+  src: "/landing/real/s8a-aerial-roof.webp",
+  alt: "Nhà xưởng của công ty lúc chiều tối, xe tải đang rời cửa kho",
+} as const;
+
 export const ABOUT: ReadingPageContent = {
   title: "Về chúng tôi",
   description:

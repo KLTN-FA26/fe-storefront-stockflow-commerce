@@ -2,6 +2,11 @@ import { FACTS } from "../facts";
 
 import type { ReadingPageContent } from "../types";
 
+/** What the truck of the opening carries on its side. */
+export const DELIVERY_OPENING = {
+  sign: { label: "Phí vận chuyển", value: "đã gồm trong đơn giá" },
+} as const;
+
 export const DELIVERY: ReadingPageContent = {
   title: "Giao hàng",
   description:
@@ -12,9 +17,9 @@ export const DELIVERY: ReadingPageContent = {
     title: "Những điều chính",
     items: [
       {
-        label: "Phí vận chuyển",
-        value: "Đã gồm trong đơn giá",
-        note: "Đến địa điểm giao, theo lịch và số đợt giao đã thống nhất.",
+        label: "Đơn giá gồm chuyến xe",
+        value: "Đến địa điểm giao",
+        note: "Theo lịch và số đợt giao đã thống nhất.",
       },
       {
         label: "Rủi ro với hàng",

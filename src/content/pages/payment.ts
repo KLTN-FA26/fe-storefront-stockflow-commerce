@@ -2,6 +2,11 @@ import { FACTS } from "../facts";
 
 import type { ReadingPageContent } from "../types";
 
+/** The slip of the opening: what runs along its top, over its three parts. */
+export const PAYMENT_OPENING = {
+  strip: ["Tổng giá trị đơn, đã gồm VAT", "", "Khi có hạn mức công nợ"],
+} as const;
+
 export const PAYMENT: ReadingPageContent = {
   title: "Thanh toán",
   description:

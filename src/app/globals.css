@@ -67,6 +67,9 @@
   /* Moss as a wall behind products, and the shelf before it. */
   --ground-moss: #274034;
   --ground-moss-low: #1d3127;
+  /* The deep red of the sample print, and the ochre of a sunlit road. */
+  --ground-wine: #5c1424;
+  --ground-ochre: #dca545;
   /* Light enough to be lost on kraft. */
   --print-pale: #f0d9a0;
   /* Brick for words and thin lines on the page itself: lifted in the dark theme (6:1). */
@@ -155,6 +158,18 @@
 [data-tone="brick"] {
   --accent: var(--print-brick);
 }
+[data-tone="coffee"] {
+  --accent: #7a4a2f;
+}
+[data-tone="wine"] {
+  --accent: #7d1d32;
+}
+[data-tone="ochre"] {
+  --accent: #7c5110;
+}
+[data-tone="slate"] {
+  --accent: #2c5567;
+}
 :root[data-theme="dark"] [data-tone] {
   --ink-primary: #f6f1e7;
   --ink-secondary: #c2bbad;
@@ -183,6 +198,38 @@
   --border-default: #402c25;
   --border-strong: #5a4036;
   --accent: #f0a78f;
+}
+:root[data-theme="dark"] [data-tone="coffee"] {
+  --bg-surface: #18120e;
+  --bg-subtle: #221a15;
+  --bg-muted: #2e241d;
+  --border-default: #3b2f27;
+  --border-strong: #56463b;
+  --accent: #e6b78c;
+}
+:root[data-theme="dark"] [data-tone="wine"] {
+  --bg-surface: #1a1012;
+  --bg-subtle: #25171a;
+  --bg-muted: #322024;
+  --border-default: #422a2f;
+  --border-strong: #5e3d44;
+  --accent: #f0a6af;
+}
+:root[data-theme="dark"] [data-tone="ochre"] {
+  --bg-surface: #17130b;
+  --bg-subtle: #211b10;
+  --bg-muted: #2d2516;
+  --border-default: #3b3121;
+  --border-strong: #554731;
+  --accent: #ecc374;
+}
+:root[data-theme="dark"] [data-tone="slate"] {
+  --bg-surface: #11171a;
+  --bg-subtle: #182024;
+  --bg-muted: #222c31;
+  --border-default: #2c383e;
+  --border-strong: #43535a;
+  --accent: #a9cedb;
 }
 
 /* ============================================================================
@@ -226,8 +273,11 @@
   --color-print-indigo: var(--print-indigo);
   --color-print-moss: var(--print-moss);
   --color-print-coffee: var(--print-coffee);
+  --color-print-pale: var(--print-pale);
   --color-ground-moss: var(--ground-moss);
   --color-ground-moss-low: var(--ground-moss-low);
+  --color-ground-wine: var(--ground-wine);
+  --color-ground-ochre: var(--ground-ochre);
   --color-ink-mark: var(--ink-mark);
   --color-stock-ink: var(--stock-ink);
   --color-stock-white: var(--stock-white);

@@ -72,6 +72,9 @@ export interface ReadingPageContent {
   related: readonly PageLink[];
 }
 
+/** What the order is, to look at, once a step is done. */
+export type ProcessThing = "file" | "contract" | "sheet" | "cup" | "carton" | "truck";
+
 export interface ProcessStep {
   id: string;
   title: string;
@@ -80,13 +83,14 @@ export interface ProcessStep {
   who: Rich;
   when?: Rich;
   get?: Rich;
+  /** The steps shown in the opening: the thing, and the step's name in two or three words. */
+  thing?: ProcessThing;
+  short?: string;
 }
 
-/** A stretch of the order, with the picture of what happens in it. */
+/** A stretch of the order. */
 export interface ProcessPhase {
   title: string;
-  /** `cut`: a cut-out, shown whole on a paper ground instead of filling the frame. */
-  picture?: { src: string; alt: string; position?: string; cut?: boolean };
   steps: readonly ProcessStep[];
 }
 
