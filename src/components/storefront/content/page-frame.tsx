@@ -9,8 +9,11 @@ import type { PageLink } from "@/content/types";
 import type { ReactNode } from "react";
 
 /** The column of every public page; its edges are the header's (`--page-w`, `--page-x`, set by the site layout). */
-export const contentContainer =
-  "mx-auto w-full max-w-[var(--page-w,85rem)] px-4 sm:px-6 lg:px-[var(--page-x,2.5rem)]";
+export const contentContainer = cn(
+  "mx-auto w-full max-w-[var(--page-w,85rem)] px-4 sm:px-6 lg:px-[var(--page-x,2.5rem)]",
+  // What is drawn on the column is measured in this: an 80th of what lies between its edges, 1rem in the narrowest.
+  "[--u:calc((var(--page-w,85rem)-2*var(--page-x,2.5rem))/80)]",
+);
 
 /** "22/12/2026" from "2026-12-22": the day the text changed, written the Vietnamese way. */
 export function formatUpdated(isoDate: string): string {

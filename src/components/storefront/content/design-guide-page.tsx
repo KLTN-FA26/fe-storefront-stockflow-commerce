@@ -12,9 +12,9 @@ export function DesignGuidePage() {
   return (
     <div data-tone="slate" className="bg-bg-surface text-ink-primary">
       <Opening ground="bg-stock-clear text-stock-ink [--accent:var(--stock-ink)]">
-        <TemplateSheet className="big:top-[47%] big:left-[14rem] big:w-[80rem] absolute top-1/2 left-[20rem] w-[65rem] -translate-y-1/2" />
+        <TemplateSheet className="absolute top-1/2 left-[calc(20*var(--u))] w-[calc(65*var(--u))] -translate-y-1/2" />
         <TemplateKey className="absolute top-12" />
-        <div className="absolute bottom-10 w-[23rem]">
+        <div className="absolute bottom-10 w-[calc(23*var(--u))]">
           <h1 className={openingTitle}>{title}</h1>
           <div className="mt-4 space-y-3 text-lg leading-7">
             {summary.map((sentence) => (

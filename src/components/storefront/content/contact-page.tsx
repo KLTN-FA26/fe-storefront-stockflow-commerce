@@ -29,15 +29,15 @@ export function ContactPage({ channels, company }: { channels: ReactNode; compan
         <h1 className={cn(openingTitle, "col-span-3")}>{title}</h1>
         <section
           aria-labelledby="co-tai-khoan"
-          className="bg-stock-paper text-stock-ink big:px-16 big:pt-20 big:pb-16 relative col-span-9 rounded-[2.5rem] rounded-br-none px-14 pt-11 pb-10"
+          className="bg-stock-paper text-stock-ink relative col-span-9 rounded-[2.5rem] rounded-br-none px-[calc(3.5*var(--u))] pt-[calc(2.75*var(--u))] pb-[calc(2.5*var(--u))]"
         >
           <h2
             id="co-tai-khoan"
-            className="heading-serif big:max-w-none big:text-[5.75rem] big:leading-[6.5rem] max-w-[46rem] text-[4.25rem] leading-[4.875rem]"
+            className="heading-serif max-w-[calc(46*var(--u))] text-[length:calc(4.25*var(--u))] leading-[calc(4.875*var(--u))]"
           >
             {chat.title}
           </h2>
-          <div className="big:mt-20 mt-8 flex items-end justify-between gap-x-10">
+          <div className="mt-[calc(2*var(--u))] flex items-end justify-between gap-x-10">
             <div className="max-w-[32rem]">
               <p className="text-xl leading-8 font-semibold first-letter:uppercase">{chat.hours}</p>
               <p className="text-read mt-1 text-pretty">{withUnits(chat.goal)}</p>
@@ -60,7 +60,7 @@ export function ContactPage({ channels, company }: { channels: ReactNode; compan
         </section>
         <section
           aria-labelledby="chua-co-tai-khoan"
-          className="col-span-9 col-start-4 flex items-center justify-between gap-x-10 pt-12 pr-14 pl-14"
+          className="col-span-9 col-start-4 flex items-center justify-between gap-x-10 px-[calc(3.5*var(--u))] pt-12"
         >
           <div className="max-w-[34rem]">
             <h2 id="chua-co-tai-khoan" className="text-xl leading-8 font-semibold">

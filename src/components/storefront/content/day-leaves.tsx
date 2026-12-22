@@ -13,16 +13,16 @@ const TORN = `polygon(${Array.from({ length: 41 }, (_, index) => {
  */
 export function DayLeaves({ days, label }: { days: number; label: string }) {
   return (
-    <div className="big:translate-x-8 big:scale-[1.18] relative h-[29rem] origin-[20%_50%]">
+    <div className="relative h-[calc(29*var(--u))]">
       {Array.from({ length: days }, (_, index) => {
         const day = index + 1;
         const last = day === days;
-        const place = `calc((100% - 22rem) * ${index / (days - 1)})`;
+        const place = `calc((100% - 22 * var(--u)) * ${index / (days - 1)})`;
         return (
           <div
             key={day}
             aria-hidden={!last}
-            className="group/leaf absolute top-3 w-[22rem] origin-bottom perspective-[70rem] perspective-origin-top"
+            className="group/leaf absolute top-3 w-[calc(22*var(--u))] origin-bottom perspective-[calc(70*var(--u))] perspective-origin-top"
             style={{
               left: place,
               rotate: `${((index - days + 1) * 0.9).toFixed(1)}deg`,
@@ -33,23 +33,25 @@ export function DayLeaves({ days, label }: { days: number; label: string }) {
             <div className="m-leaf origin-top [filter:drop-shadow(var(--sh-leaf))] transition-transform duration-500 ease-out group-hover/leaf:[transform:rotateX(9deg)]">
               <div
                 className={cn(
-                  "text-stock-ink relative h-[27.5rem] px-5 pt-6",
+                  "text-stock-ink relative h-[calc(27.5*var(--u))] px-5 pt-[calc(1.5*var(--u))]",
                   last ? "bg-stock-white" : "bg-stock-paper",
                 )}
                 style={{ clipPath: TORN }}
               >
                 {last ? (
                   <p className="flex h-full flex-col items-center text-center">
-                    <span className="heading-serif text-print-brick text-[23rem] leading-[20.5rem] tabular-nums">
+                    <span className="heading-serif text-print-brick text-[length:calc(23*var(--u))] leading-[calc(20.5*var(--u))] tabular-nums">
                       {day}
                     </span>
-                    <span className="heading-serif mt-1 text-[2.25rem] leading-[2.75rem]">
+                    <span className="heading-serif mt-1 text-[length:calc(2.25*var(--u))] leading-[calc(2.75*var(--u))]">
                       {label}
                     </span>
                   </p>
                 ) : (
-                  <p className="border-stock-ink/20 absolute inset-y-0 left-0 w-[5.25rem] border-r pt-6 text-center">
-                    <span className="heading-serif block text-[2.75rem] leading-[3rem]">{day}</span>
+                  <p className="border-stock-ink/20 absolute inset-y-0 left-0 w-[calc(5.25*var(--u))] border-r pt-[calc(1.5*var(--u))] text-center">
+                    <span className="heading-serif block text-[length:calc(2.75*var(--u))] leading-[calc(3*var(--u))]">
+                      {day}
+                    </span>
                   </p>
                 )}
               </div>

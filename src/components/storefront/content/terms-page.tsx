@@ -21,7 +21,7 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
       <Opening
         id={key?.id ?? "dieu-khoan-in-san"}
         ground="bg-print-coffee text-stock-paper [--accent:var(--stock-paper)]"
-        className="big:pt-10 grid grid-cols-12 items-center gap-x-6 py-8"
+        className="grid grid-cols-12 items-center gap-x-6 py-8"
       >
         <div className="col-span-4 self-start pt-6 pr-6">
           <h1 className={openingTitle}>{title}</h1>
@@ -32,7 +32,10 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
             {key?.items.map((item, index) => {
               const [figure, unit] = parts(item.value);
               return (
-                <li key={item.label} className="relative grid grid-cols-[23rem_1fr] items-center">
+                <li
+                  key={item.label}
+                  className="relative grid grid-cols-[calc(23*var(--u))_1fr] items-center"
+                >
                   {index > 0 ? (
                     <span
                       aria-hidden="true"
@@ -41,10 +44,12 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
                     />
                   ) : null}
                   <p className="heading-serif text-print-pale whitespace-nowrap">
-                    <span className="big:text-[9.5rem] big:leading-[12rem] text-[7.5rem] leading-[8.5rem] tabular-nums">
+                    <span className="text-[length:calc(7.5*var(--u))] leading-[calc(8.5*var(--u))] tabular-nums">
                       {figure}
                     </span>
-                    {unit ? <span className="ml-3 text-[3rem]">{unit}</span> : null}
+                    {unit ? (
+                      <span className="ml-3 text-[length:calc(3*var(--u))]">{unit}</span>
+                    ) : null}
                   </p>
                   <div>
                     <p className="big:text-2xl big:leading-8 text-xl leading-7 font-semibold">

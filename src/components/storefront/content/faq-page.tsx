@@ -23,12 +23,12 @@ export function FaqPage() {
           <p className="text-lead">{summary[0]}</p>
         </div>
         <nav aria-label="Chủ đề">
-          <ul className="flex flex-wrap items-baseline gap-x-10">
+          <ul className="flex flex-wrap items-baseline gap-x-[calc(2.5*var(--u))]">
             {groups.map((group) => (
               <li key={group.id}>
                 <a
                   href={`#${group.id}`}
-                  className="heading-serif m-reink text-print-coffee focus-visible:ring-stock-ink big:text-[6.75rem] big:leading-[8.5rem] block rounded-[var(--r-sm)] text-[5.25rem] leading-[6.75rem] whitespace-nowrap [--m-ink:var(--print-brick)] focus-visible:ring-2 focus-visible:outline-none"
+                  className="heading-serif m-reink text-print-coffee focus-visible:ring-stock-ink block rounded-[var(--r-sm)] text-[length:calc(5.25*var(--u))] leading-[calc(6.75*var(--u))] whitespace-nowrap [--m-ink:var(--print-brick)] focus-visible:ring-2 focus-visible:outline-none"
                 >
                   {group.title}
                 </a>

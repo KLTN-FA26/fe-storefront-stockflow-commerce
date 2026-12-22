@@ -29,7 +29,7 @@ function Step({ step, number }: { step: ProcessStep; number: number }) {
         >
           {number}
         </span>
-        <div>
+        <div className="max-w-[48rem]">
           <div className="flex items-baseline gap-x-5">
             <h3 className="text-[1.375rem] leading-8 font-semibold">
               <span className="sr-only">Bước {number}:</span> {step.title}
@@ -51,11 +51,11 @@ function Step({ step, number }: { step: ProcessStep; number: number }) {
       </div>
       {step.thing ? (
         <div className="relative col-span-5 h-full">
-          {/* The line runs 12.5rem from the right edge of the page's column. */}
+          {/* The line runs 12.5 units from the right edge of the page's column. */}
           <Thing
             thing={step.thing}
             className={cn(
-              "absolute top-1/2 right-[12.5rem] translate-x-1/2 -translate-y-1/2",
+              "absolute top-1/2 right-[calc(12.5*var(--u))] translate-x-1/2 -translate-y-1/2",
               WIDTHS[step.thing],
             )}
           />
