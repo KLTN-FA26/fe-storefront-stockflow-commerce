@@ -71,10 +71,6 @@ const faceOf = (side: number) => {
   return { face, middle: 0.5 - face / 2 };
 };
 
-/** Where the print's front stands round the thing when it is printed on both sides or all round. */
-export const frontOf = (stock: Pick<Stock, "look" | "side">) =>
-  stock.look.shape === "BAG" ? faceOf(stock.side).middle : 0.25;
-
 /** The sheet of a product in a layout, as long as `long`. */
 export function sheetOf(
   { look, side }: Pick<Stock, "look" | "side">,

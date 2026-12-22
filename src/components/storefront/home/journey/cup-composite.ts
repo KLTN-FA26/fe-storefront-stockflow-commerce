@@ -2,68 +2,16 @@ import { ARTWORK_ASPECT, drawArtwork } from "../cup-demo-artwork";
 import { PRINT_ZONES } from "../data/landing-assets";
 
 /**
- * The cup with the visitor's print on it, as one flat picture: a photograph of a blank cup (or, until one is
- * supplied, a cup drawn here) with the print band bent round its wall. The band is laid on in thin vertical strips,
+ * The cup with the visitor's print on it, as one flat picture: a photograph of a blank cup with the
+ * print band bent round its wall. The band is laid on in thin vertical strips,
  * each taken from where that part of a cylinder shows the artwork and narrowed with the cup's taper, then multiplied
  * into the paper so the photograph's own light and fibre stay on top of the ink.
  */
 
 const STRIPS = 240;
-const PAPER_LIGHT = "#f7f5ef";
 
 let band: HTMLCanvasElement | null = null;
 let bent: HTMLCanvasElement | null = null;
-
-/** The stand-in cup: a tapered paper wall under one soft light, a rolled rim, a contact shadow. */
-function drawPaperCup(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  const zone = PRINT_ZONES.cup;
-  const cx = zone.centre * w;
-  const top = h * 0.11;
-  const bottom = h * 0.89;
-  // The wall continues the band's taper up to the rim and down to the base.
-  const slope = (zone.halfTop - zone.halfBottom) / (zone.top - zone.bottom);
-  const half = (y: number) => (zone.halfTop + slope * (y / h - zone.top)) * w;
-
-  const shadow = ctx.createRadialGradient(cx, bottom, 0, cx, bottom, half(bottom) * 1.7);
-  shadow.addColorStop(0, "rgba(0,0,0,0.5)");
-  shadow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.save();
-  ctx.translate(0, bottom);
-  ctx.scale(1, 0.13);
-  ctx.translate(0, -bottom);
-  ctx.fillStyle = shadow;
-  ctx.fillRect(0, bottom - h, w, h * 2);
-  ctx.restore();
-
-  const wall = ctx.createLinearGradient(cx - half(top), 0, cx + half(top), 0);
-  wall.addColorStop(0, "#b9b6ae");
-  wall.addColorStop(0.18, "#e6e3db");
-  wall.addColorStop(0.42, PAPER_LIGHT);
-  wall.addColorStop(0.7, "#dedbd3");
-  wall.addColorStop(1, "#98958e");
-  ctx.fillStyle = wall;
-  ctx.beginPath();
-  ctx.moveTo(cx - half(top), top);
-  ctx.lineTo(cx + half(top), top);
-  ctx.lineTo(cx + half(bottom), bottom - h * 0.006);
-  ctx.quadraticCurveTo(cx, bottom + h * 0.008, cx - half(bottom), bottom - h * 0.006);
-  ctx.closePath();
-  ctx.fill();
-
-  const rim = ctx.createLinearGradient(0, top - h * 0.012, 0, top + h * 0.014);
-  rim.addColorStop(0, "#ffffff");
-  rim.addColorStop(1, "#bdbab2");
-  ctx.fillStyle = rim;
-  ctx.beginPath();
-  ctx.roundRect(
-    cx - half(top) - w * 0.012,
-    top - h * 0.012,
-    half(top) * 2 + w * 0.024,
-    h * 0.026,
-    h * 0.013,
-  );
-  ctx.fill();
-}
 
 /** A cup's printable wall on a picture, in shares of the picture's width and height (see `PRINT_ZONES.cup`). */
 export interface CupWall {
@@ -153,8 +101,8 @@ export function bendBand(
 }
 
 export interface CupComposite {
-  /** The photograph of the blank cup, once loaded; without it the cup is drawn. */
-  photo: CanvasImageSource | null;
+  /** The photograph of the blank cup; nothing is drawn before it is here. */
+  photo: CanvasImageSource;
   ink: string;
   /** What the visitor typed, as typed. */
   text: string;
@@ -203,17 +151,12 @@ export function drawCupComposite(
   if (!ctx) return;
   const { width: w, height: h } = canvas;
   ctx.clearRect(0, 0, w, h);
-  if (photo) ctx.drawImage(photo, 0, 0, w, h);
-  else drawPaperCup(ctx, w, h);
+  ctx.drawImage(photo, 0, 0, w, h);
   if (!ink) {
-    if (photo && edge) inkSides(ctx, photo, edge);
+    if (edge) inkSides(ctx, photo, edge);
     return;
   }
 
-  const zone = PRINT_ZONES.cup;
-  const cx = zone.centre * w;
-  const top = zone.top * h;
-  const tall = (zone.bottom - zone.top) * h;
   // The bent band is built on a sheet of its own (strips may overlap there), then multiplied into the cup once.
   bent ??= document.createElement("canvas");
   bent.width = w;
@@ -222,28 +165,12 @@ export function drawCupComposite(
   if (!sheet) return;
   sheet.clearRect(0, 0, w, h);
   sheet.imageSmoothingQuality = "high";
-  bendBand(sheet, printBand(ink, text), zone, w, h, fed);
-  if (photo) {
-    // Ink only where the paper is: the print ends with the cup's own outline.
-    sheet.globalCompositeOperation = "destination-in";
-    sheet.drawImage(photo, 0, 0, w, h);
-    sheet.globalCompositeOperation = "source-over";
-  }
+  bendBand(sheet, printBand(ink, text), PRINT_ZONES.cup, w, h, fed);
+  // Ink only where the paper is: the print ends with the cup's own outline.
+  sheet.globalCompositeOperation = "destination-in";
+  sheet.drawImage(photo, 0, 0, w, h);
+  sheet.globalCompositeOperation = "source-over";
   ctx.globalCompositeOperation = "multiply";
   ctx.drawImage(bent, 0, 0);
   ctx.globalCompositeOperation = "source-over";
-
-  if (!photo) {
-    // The drawn cup has no light of its own on the ink: shade the band as the wall turns away.
-    const shade = ctx.createLinearGradient(cx - zone.halfTop * w, 0, cx + zone.halfTop * w, 0);
-    shade.addColorStop(0, "rgba(0,0,0,0.42)");
-    shade.addColorStop(0.2, "rgba(0,0,0,0.08)");
-    shade.addColorStop(0.42, "rgba(255,255,255,0.1)");
-    shade.addColorStop(0.72, "rgba(0,0,0,0.1)");
-    shade.addColorStop(1, "rgba(0,0,0,0.5)");
-    ctx.globalCompositeOperation = "source-atop";
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, top - h * 0.02, w, tall + h * 0.04);
-    ctx.globalCompositeOperation = "source-over";
-  }
 }

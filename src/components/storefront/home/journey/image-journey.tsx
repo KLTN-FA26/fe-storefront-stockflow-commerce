@@ -203,7 +203,6 @@ export function ImageJourney({
   const look = useRef({ photo, ink, name });
   const paint = useRef<() => void>(() => undefined);
   useEffect(() => {
-    if (!LANDING_ASSETS.C1.ready) return;
     const image = new window.Image();
     image.onload = () => setPhoto(image);
     image.src = LANDING_ASSETS.C1.src;
@@ -214,9 +213,9 @@ export function ImageJourney({
     look.current = { photo, ink, name };
     paint.current = () => {
       const now = look.current;
-      // Until the photograph is here nothing is drawn: no stand-in cup flashes up before it.
-      if (!now.photo && LANDING_ASSETS.C1.ready) return;
-      const onSheet = Boolean(now.photo && now.ink && band.current?.mount(now.photo));
+      // Until the photograph is here nothing is drawn: nothing else ever stands in for the cup.
+      if (!now.photo) return;
+      const onSheet = Boolean(now.ink && band.current?.mount(now.photo));
       // The sheet carries the print; the picture under it is then the bare cup.
       if (onSheet) band.current?.setLook(now.ink, now.name);
       if (printed.current)
