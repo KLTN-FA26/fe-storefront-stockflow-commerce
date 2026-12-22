@@ -27,10 +27,10 @@ export const PRINT_METHODS = {
   summary: [
     "Chọn theo thiết kế trước: mảng màu phẳng hay ảnh có chuyển sắc. Sau đó xem số màu và số lượng.",
   ],
-  picture: {
-    src: "/landing/real/s2-flexo-press.webp",
-    alt: "Máy in flexo, mỗi cụm trục in một màu mực lên cuộn giấy",
-    position: "38% 50%",
+  /** The opening: the same picture as each method prints it. */
+  marks: {
+    subject: "Quả cam vẽ phóng to",
+    note: "Cùng một hình, vẽ phóng to theo từng cách in. Hình minh hoạ, không phải bản in thật.",
   },
   compare: { id: "so-sanh", title: "So sánh các cách in" },
   /** The rows of quantity and time inside the comparison. */

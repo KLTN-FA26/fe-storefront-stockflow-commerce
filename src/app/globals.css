@@ -64,6 +64,9 @@
   --print-indigo: #213f78;
   --print-moss: #355540;
   --print-coffee: #523227;
+  /* Moss as a wall behind products, and the shelf before it. */
+  --ground-moss: #274034;
+  --ground-moss-low: #1d3127;
   /* Light enough to be lost on kraft. */
   --print-pale: #f0d9a0;
   /* Brick for words and thin lines on the page itself: lifted in the dark theme (6:1). */
@@ -80,6 +83,8 @@
   --r-lg: 12px;
   --r-xl: 16px;
   --r-full: 9999px;
+  /* a sheet of paper lying on a coloured ground */
+  --sh-leaf: 0 1rem 1.75rem rgba(32, 12, 6, 0.28);
   /* shadows */
   --sh-sm: 0 1px 2px rgba(26, 27, 24, 0.06), 0 1px 3px rgba(26, 27, 24, 0.08);
   --sh-md: 0 4px 12px rgba(26, 27, 24, 0.08);
@@ -125,6 +130,61 @@
   --special-ink: #b9a3ec;
 }
 
+/*
+ * A public page has a ground of its own, one of the inks: its opening stands on the ink itself, and what is read rests
+ * on warm paper (light) or on a calm dark of the same hue. Set on a wrapper, the tokens inside follow, links included.
+ * Text >= 7:1, notes and links >= 4.9:1 on every surface below.
+ */
+[data-tone] {
+  --bg-surface: #fbf8f1;
+  --bg-subtle: #f4eee1;
+  --bg-muted: #ebe2d1;
+  --border-default: #dfd5c3;
+  --border-strong: #c2b299;
+  --ink-primary: #20140f;
+  --ink-secondary: #574840;
+  --ink-tertiary: #6a5a4f;
+  --brand: var(--ink-primary);
+}
+[data-tone="moss"] {
+  --accent: var(--print-moss);
+}
+[data-tone="indigo"] {
+  --accent: var(--print-indigo);
+}
+[data-tone="brick"] {
+  --accent: var(--print-brick);
+}
+:root[data-theme="dark"] [data-tone] {
+  --ink-primary: #f6f1e7;
+  --ink-secondary: #c2bbad;
+  --ink-tertiary: #a69f92;
+}
+:root[data-theme="dark"] [data-tone="moss"] {
+  --bg-surface: #121a15;
+  --bg-subtle: #19241d;
+  --bg-muted: #223028;
+  --border-default: #2c3b32;
+  --border-strong: #415448;
+  --accent: #a9d0b4;
+}
+:root[data-theme="dark"] [data-tone="indigo"] {
+  --bg-surface: #10151f;
+  --bg-subtle: #171f2d;
+  --bg-muted: #202a3b;
+  --border-default: #29344a;
+  --border-strong: #3d4b66;
+  --accent: #a9c4f0;
+}
+:root[data-theme="dark"] [data-tone="brick"] {
+  --bg-surface: #1c1310;
+  --bg-subtle: #271a16;
+  --bg-muted: #33231d;
+  --border-default: #402c25;
+  --border-strong: #5a4036;
+  --accent: #f0a78f;
+}
+
 /* ============================================================================
    TAILWIND v4 @theme
    ==========================================================================*/
@@ -166,6 +226,8 @@
   --color-print-indigo: var(--print-indigo);
   --color-print-moss: var(--print-moss);
   --color-print-coffee: var(--print-coffee);
+  --color-ground-moss: var(--ground-moss);
+  --color-ground-moss-low: var(--ground-moss-low);
   --color-ink-mark: var(--ink-mark);
   --color-stock-ink: var(--stock-ink);
   --color-stock-white: var(--stock-white);
@@ -248,6 +310,16 @@
   font-stretch: 87.5%;
   font-weight: 650;
   text-wrap: balance;
+}
+
+/* The leaves of the returns page are dealt out from one pile, once; each keeps its own place and angle. */
+@keyframes leaf-deal {
+  from {
+    translate: var(--deal-from) 0;
+  }
+}
+@utility leaf-deal {
+  animation: leaf-deal 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @layer base {

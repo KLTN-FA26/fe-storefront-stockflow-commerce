@@ -148,16 +148,6 @@ export function PrintComparison() {
               </td>
             ))}
           </tr>
-          <tr className="border-border-default border-t">
-            <th scope="row" className={label}>
-              Hợp với
-            </th>
-            {words.map((profile, index) => (
-              <td key={methods[index]?.code} className={cell}>
-                {profile?.suits}
-              </td>
-            ))}
-          </tr>
           {ready ? <FigureRows figures={TONES} methods={known} /> : null}
         </tbody>
         <tbody
