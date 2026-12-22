@@ -123,14 +123,14 @@ export const BRIDGES: readonly Bridge[] = [
   // Up from the carton, over the floor where sealed cartons wait for their truck; far off, the open door.
   {
     id: "staging",
-    src: "/landing/extra/v5-goods-high-angle.png",
+    src: "/landing/extra/v5-goods-high-angle.webp",
     before: "truck",
     move: { kind: "travel", axis: "y", towards: -1 },
   },
   // Out through that door: the yard from high up, a truck at the door.
   {
     id: "yard",
-    src: "/landing/extra/v6-dock-crane.png",
+    src: "/landing/extra/v6-dock-crane.webp",
     before: "truck",
     move: { kind: "fly", x: 79, y: 23, from: 0.14 },
   },

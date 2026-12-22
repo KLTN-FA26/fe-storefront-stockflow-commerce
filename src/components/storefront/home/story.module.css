@@ -105,9 +105,9 @@
 .bookendCup {
   position: absolute;
   left: 73%;
-  bottom: 17%;
+  bottom: 18%;
   width: auto;
-  height: 62%;
+  height: 50%;
   translate: -50% 0;
 }
 
@@ -115,9 +115,9 @@
 .bookendShadow {
   position: absolute;
   left: 73%;
-  bottom: 15.2%;
-  width: 26vh;
-  height: 3.4vh;
+  bottom: 16.4%;
+  width: 21vh;
+  height: 2.8vh;
   translate: -50% 0;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgb(0 0 0 / 62%), transparent);
