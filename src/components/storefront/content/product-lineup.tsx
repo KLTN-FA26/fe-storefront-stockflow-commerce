@@ -46,7 +46,7 @@ export function ProductLineup() {
                     code={product.code}
                     alt=""
                     priority
-                    sizes="30rem"
+                    sizes="35rem"
                     className={
                       isBag(product.code)
                         ? "h-[clamp(16rem,53svh,calc(25.5*var(--u)))]"

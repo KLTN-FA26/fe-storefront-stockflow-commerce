@@ -77,14 +77,14 @@ function ring(inset: number): string {
 const seam = (side: -1 | 1) =>
   `M${at(345, side * 0.4275)}L${at(345, side * 0.4125)}L${at(219, side * 0.4125)}L${at(219, side * 0.4355)}Z`;
 
-/** The cup's wall laid flat, printed. A plotter's pen goes round it once and leaves its lines on it: the print area, the safe area and
- * the seam. */
+/** The cup's wall laid flat, printed. A plotter's pen goes round it once and leaves its lines on it: the print
+ * area, the safe area and the seam. */
 export function TemplateSheet({ className }: { className?: string }) {
   return (
     <figure
       role="img"
       aria-label="Khuôn in của thân ly trải phẳng: vùng in, vùng an toàn ở trong, đường nối ở hai mép"
-      className={cn("[filter:drop-shadow(var(--sh-leaf))]", className)}
+      className={className}
     >
       <Image
         src="/print/sheet-fan.webp"
@@ -92,8 +92,8 @@ export function TemplateSheet({ className }: { className?: string }) {
         width={WIDTH}
         height={HEIGHT}
         priority
-        sizes="66rem"
-        className="h-auto w-full"
+        sizes="90rem"
+        className="h-auto w-full [filter:drop-shadow(var(--sh-leaf))]"
       />
       <svg
         aria-hidden="true"

@@ -37,7 +37,7 @@ export function ProductFigure({
   code,
   alt,
   className,
-  sizes = "30rem",
+  sizes = "35rem",
   priority = false,
   damage,
 }: {
