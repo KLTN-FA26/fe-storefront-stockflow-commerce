@@ -41,11 +41,11 @@ function Colours({ count }: { count: number }) {
   return (
     <span className="flex items-center gap-3">
       <span className="text-2xl leading-8 font-semibold tabular-nums">{count}</span>
-      <span aria-hidden="true" className="flex -space-x-1">
+      <span aria-hidden="true" className="flex gap-1">
         {Array.from({ length: Math.min(count, INKS.length) }, (_, index) => (
           <span
             key={index}
-            className={cn("border-bg-surface size-4 rounded-full border", INKS[index])}
+            className={cn("border-ink-primary/45 size-3.5 rounded-full border", INKS[index])}
           />
         ))}
       </span>

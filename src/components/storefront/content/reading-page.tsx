@@ -42,7 +42,7 @@ export function ReadingPage({
         {...(picture ? { picture } : {})}
       />
       {cover ? (
-        <div className="relative h-[26rem]">
+        <div className="relative h-[24rem]">
           <Image
             src={cover.src}
             alt={cover.alt}
