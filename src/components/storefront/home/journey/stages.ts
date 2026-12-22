@@ -32,7 +32,7 @@ export const STAGES: readonly Stage[] = [
   {
     id: "papers",
     rail: "Báo giá, hợp đồng",
-    lines: ["Báo giá theo thùng,", "hợp đồng ký bằng mã OTP"],
+    lines: ["Báo giá theo thùng,", "hợp đồng ký qua OTP"],
     body: `Hợp đồng ghi rõ các đợt giao và các đợt thanh toán. Bạn có ${F.contractSigningDays}\u00a0ngày để ký.`,
     figure: { value: F.quoteValidDays, unit: "ngày", label: "hiệu lực của một báo giá" },
     plate: "P8",

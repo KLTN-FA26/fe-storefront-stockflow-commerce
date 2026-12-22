@@ -921,3 +921,32 @@
   color: var(--ink);
   font-weight: 600;
 }
+
+/* ---- without the film ---- */
+.deskCup {
+  position: absolute;
+  z-index: 1;
+  right: calc(var(--pad) + var(--col) * 0.08);
+  bottom: 3.5rem;
+  width: 26rem;
+}
+
+.deskCup canvas {
+  display: block;
+  width: 100%;
+  filter: brightness(0.94) sepia(0.12) saturate(1.06);
+}
+
+.deskCup::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 87.5% 16% 4%;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 80%), transparent);
+}
+
+/* The page's picture stands nearer to the words than in the film. */
+.journey:not([data-live="true"]) .scene[data-scene="papers"] .body {
+  max-width: 21rem;
+}

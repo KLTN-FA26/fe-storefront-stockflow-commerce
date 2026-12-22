@@ -5,6 +5,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { INKS } from "../cup-demo-artwork";
 import { NameHeadline } from "../hero-controls";
 import { ShopNameProvider, useShopName } from "../shop-name";
 import { tryPrint } from "../tried-print";
@@ -77,5 +78,17 @@ describe("the name in the headline", () => {
     expect(rule(".nameRead")).toMatch(/pointer-events: none/);
     expect(rule(".name input")).toMatch(/position: relative/);
     expect(rule(".name input")).toMatch(/z-index: 1/);
+  });
+});
+
+describe("the inks", () => {
+  // A canvas takes no CSS variable, so the values stand twice.
+  it("are the tokens the other pages use", () => {
+    const tokens = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+    expect(INKS.map((ink) => ink.colour)).toEqual(
+      ["brick", "indigo", "moss", "coffee"].map(
+        (token) => new RegExp(`--print-${token}: (#\\w{6})`).exec(tokens)?.[1],
+      ),
+    );
   });
 });

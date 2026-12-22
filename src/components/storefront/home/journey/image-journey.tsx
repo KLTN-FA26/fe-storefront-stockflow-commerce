@@ -18,6 +18,7 @@ import { drawCupComposite } from "./cup-composite";
 import { directJourney, type Direction } from "./direct";
 import css from "./journey.module.css";
 import type { FlatArea } from "./layout";
+import { NamedCup } from "./named-cup";
 import { Papers } from "./papers";
 import { PlatePrint } from "./plate-print";
 import { JOURNEY_SPAN } from "./reel";
@@ -160,6 +161,12 @@ function StageScreen({
           </div>
         ) : null}
       </Plate>
+      {/* Without the film the opening screen's cup stays up there; the desk gets one of its own. */}
+      {!live && stage.id === "design" ? (
+        <div className={css.deskCup}>
+          <NamedCup />
+        </div>
+      ) : null}
       <div data-shade className={css.shade} />
       <div data-copy className={css.words}>
         <div className={css.lead}>
