@@ -150,6 +150,7 @@ export function directJourney(
           wordmark: BRAND.wordmark,
           ink: ink(),
           fontFamily: getComputedStyle(host).fontFamily,
+          still: player.calm,
         }),
       )
       .then((made) => {

@@ -33,7 +33,7 @@ export const ABOUT: ReadingPageContent = {
       blocks: [
         {
           kind: "p",
-          text: "Ly và túi được in tại xưởng của công ty hoặc xưởng đối tác. Hàng in xong về kho trong thùng carton; mỗi thùng có nhãn ghi mã hàng, tên hàng, số lượng và mã thùng. Kho giữ và xuất hàng theo nguyên thùng.",
+          text: "Ly và túi được in tại xưởng của công ty. Hàng in xong về kho trong thùng carton; mỗi thùng có nhãn ghi mã hàng, tên hàng, số lượng và mã thùng. Kho giữ và xuất hàng theo nguyên thùng.",
         },
         {
           kind: "p",

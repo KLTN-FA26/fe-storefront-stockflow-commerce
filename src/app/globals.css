@@ -112,7 +112,8 @@
 @theme inline {
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
-  --font-public: var(--font-public);
+  /* The public pages' headings: the home page's own face. */
+  --font-public: var(--font-display);
   /* The public reading pages (landing script §3, type scale at 1440): body 17/28, notes 14/22. */
   --text-page-title: 3rem;
   --text-page-title--line-height: 3.375rem;

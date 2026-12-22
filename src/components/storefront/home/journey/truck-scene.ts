@@ -47,6 +47,8 @@ export type TruckSceneOptions = {
   wordmark: { primary: string; accent: string };
   ink: string;
   fontFamily: string;
+  /** Whether nothing on the page is moving. */
+  still: () => boolean;
 };
 
 export type TruckScene = {
@@ -878,7 +880,8 @@ void main(){
         await breathe();
         renderer.initTexture(texture);
       }
-    await breathe();
+    // The first frame costs the graphics card a long moment: it is drawn while the camera stands still.
+    for (let tries = 0; tries < 200 && !options.still(); tries += 1) await breathe();
     built = true;
     draw();
     slot.append(canvas);

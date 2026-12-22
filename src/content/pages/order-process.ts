@@ -9,7 +9,7 @@ export const ORDER_PROCESS: ProcessPageContent = {
   updated: "2026-12-22",
   summary: [
     "Không có giỏ hàng: bạn thiết kế, xin báo giá, ký hợp đồng rồi trả tiền theo các khoản thanh toán ghi trong hợp đồng.",
-    "Hàng in tại xưởng của công ty hoặc xưởng đối tác, về kho theo thùng và giao bằng xe nguyên chuyến theo từng đợt giao.",
+    "Hàng in tại xưởng của công ty, về kho theo thùng và giao bằng xe nguyên chuyến theo từng đợt giao.",
   ],
   steps: [
     {

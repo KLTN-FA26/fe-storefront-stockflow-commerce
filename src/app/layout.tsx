@@ -1,4 +1,4 @@
-import { Bricolage_Grotesque, Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 
 import { BRAND } from "@/constants";
 
@@ -22,17 +22,6 @@ const inter = Inter({
 
 const interTight = Inter_Tight({
   variable: "--font-display",
-  subsets: ["latin", "vietnamese"],
-  weight: ["600", "700"],
-  display: "swap",
-});
-
-/**
- * The headings of the public pages (landing script §3): set apart from Inter at large sizes, OFL, with a vietnamese
- * subset. The account area keeps Inter Tight.
- */
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-public",
   subsets: ["latin", "vietnamese"],
   weight: ["600", "700"],
   display: "swap",
@@ -64,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
-      className={`${inter.variable} ${interTight.variable} ${bricolage.variable} ${jetbrainsMono.variable} h-full`}
+      className={`${inter.variable} ${interTight.variable} ${jetbrainsMono.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
