@@ -25,8 +25,9 @@ import type { ReactNode } from "react";
 export const PRINT_TERMS_NOTE =
   "Số tham khảo của từng cách in: đơn ít hơn vẫn được nhận, ngày giao không tính từ đây. Số lượng và lịch giao của đơn ghi trong báo giá.";
 
-const label = "text-ink-secondary text-note w-[13%] py-3 pr-4 text-left align-top font-medium";
-const cell = "py-3 pr-6 align-top";
+const label =
+  "text-ink-secondary text-note w-[13%] py-[clamp(0.625rem,1.4svh,1.125rem)] pr-4 text-left align-top font-medium";
+const cell = "py-[clamp(0.625rem,1.4svh,1.125rem)] pr-6 align-top";
 
 /** One dot per colour a method can lay, so the difference shows before the number is read. */
 function Colours({ count }: { count: number }) {
@@ -87,7 +88,7 @@ function FigureRows({
   return figures
     .filter((figure) => methods.some((method) => figure.value(method) !== null))
     .map((figure) => (
-      <tr key={figure.key} className="m-row border-border-default border-t">
+      <tr key={figure.key} className="border-border-default border-t">
         <th scope="row" className={label}>
           {figure.label}
         </th>
@@ -115,7 +116,7 @@ export function PrintComparison() {
   const methods = ready ? known : PRINT_METHODS.methods.map(({ code, name }) => ({ code, name }));
   const words = methods.map(({ code }) => profileOf(code));
   return (
-    <div className="m-rows">
+    <div>
       <table className="w-full table-fixed border-collapse text-[0.9375rem] leading-6">
         <caption className="sr-only">So sánh các cách in</caption>
         <thead>
@@ -124,11 +125,11 @@ export function PrintComparison() {
             {methods.map(({ code, name }, index) => {
               const profile = words[index];
               return (
-                <th key={code} scope="col" className="pr-6 pb-5 text-left align-bottom">
+                <th key={code} scope="col" className="pr-6 pb-3 text-left align-bottom">
                   {profile ? (
                     <MethodDiagram
                       code={profile.code}
-                      className="text-ink-primary mb-5 w-full max-w-[13rem]"
+                      className="text-ink-primary mb-3 w-[clamp(9.5rem,24svh,14rem)]"
                     />
                   ) : null}
                   <span className="heading-serif-small">{name}</span>
@@ -138,7 +139,7 @@ export function PrintComparison() {
           </tr>
         </thead>
         <tbody className="text-ink-primary">
-          <tr className="m-row border-ink-primary border-t">
+          <tr className="border-ink-primary border-t">
             <th scope="row" className={label}>
               Cách làm
             </th>
@@ -177,7 +178,7 @@ export function PrintComparison() {
         </tbody>
       </table>
       {ready ? (
-        <p className="text-ink-secondary border-border-default border-t pt-4 text-[0.9375rem] leading-6">
+        <p className="text-ink-secondary border-border-default border-t pt-3 text-[0.9375rem] leading-6">
           {PRINT_TERMS_NOTE}
         </p>
       ) : null}

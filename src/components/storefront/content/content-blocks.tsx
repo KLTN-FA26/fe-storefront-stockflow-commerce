@@ -75,7 +75,7 @@ function Steps({ items }: { items: readonly string[] }) {
         <li key={item} className="grid grid-cols-[3.5rem_1fr] items-baseline py-3">
           <span
             aria-hidden="true"
-            className="m-lit heading-serif text-accent text-[2.25rem] leading-10 tabular-nums"
+            className="heading-serif text-accent text-[2.25rem] leading-10 tabular-nums"
           >
             {index + 1}
           </span>

@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { TERMS } from "@/content/pages/terms";
 
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
 import { ReadingBody, type SlotRenderer } from "./reading-page";
 import { RichText } from "./rich-text";
 
@@ -12,7 +12,8 @@ function parts(value: string): readonly [figure: string, unit: string] {
   return [figure, unit.join(" ")];
 }
 
-/** The terms: the four figures every contract carries, set as large as they matter, then the clauses in plain words. */
+/** The terms: the four figures every contract carries, set as large as they matter and ruled off as the page
+ * opens, then the clauses in plain words. */
 export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRenderer>> }) {
   const { key, title, summary, updated } = TERMS;
   return (
@@ -20,7 +21,7 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
       <Opening
         id={key?.id ?? "dieu-khoan-in-san"}
         ground="bg-print-coffee text-stock-paper [--accent:var(--stock-paper)]"
-        className="grid grid-cols-12 items-center gap-x-6 py-8"
+        className="big:pt-10 grid grid-cols-12 items-center gap-x-6 py-8"
       >
         <div className="col-span-4 self-start pt-6 pr-6">
           <h1 className={openingTitle}>{title}</h1>
@@ -28,19 +29,27 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
         </div>
         <section aria-label={key?.title} className="col-span-8">
           <ul>
-            {key?.items.map((item) => {
+            {key?.items.map((item, index) => {
               const [figure, unit] = parts(item.value);
               return (
-                <li
-                  key={item.label}
-                  className="border-stock-paper/30 grid grid-cols-[23rem_1fr] items-center border-t first:border-t-0"
-                >
+                <li key={item.label} className="relative grid grid-cols-[23rem_1fr] items-center">
+                  {index > 0 ? (
+                    <span
+                      aria-hidden="true"
+                      className="m-ruled bg-stock-paper/30 absolute inset-x-0 top-0 h-px"
+                      style={{ ["--m-wait" as string]: `${index * 200}ms` }}
+                    />
+                  ) : null}
                   <p className="heading-serif text-print-pale whitespace-nowrap">
-                    <span className="text-[7.5rem] leading-[8.5rem] tabular-nums">{figure}</span>
+                    <span className="big:text-[9.5rem] big:leading-[12rem] text-[7.5rem] leading-[8.5rem] tabular-nums">
+                      {figure}
+                    </span>
                     {unit ? <span className="ml-3 text-[3rem]">{unit}</span> : null}
                   </p>
                   <div>
-                    <p className="text-xl leading-7 font-semibold">{item.label}</p>
+                    <p className="big:text-2xl big:leading-8 text-xl leading-7 font-semibold">
+                      {item.label}
+                    </p>
                     {item.note ? (
                       <p className="mt-1 text-[0.9375rem] leading-6 text-pretty">
                         <RichText text={item.note} />
@@ -53,8 +62,10 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
           </ul>
         </section>
       </Opening>
-      <ReadingBody content={TERMS} slots={slots} />
-      <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      <ReadingStretch>
+        <ReadingBody content={TERMS} slots={slots} />
+        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      </ReadingStretch>
     </div>
   );
 }

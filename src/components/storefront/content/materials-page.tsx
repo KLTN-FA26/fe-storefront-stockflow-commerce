@@ -4,8 +4,8 @@ import { cn } from "@/lib/cn";
 import { MATERIALS, STOCK_GROUNDS, type StockGround } from "@/content/pages/materials";
 
 import { ContentSection } from "./content-section";
-import { openingTitle } from "./opening";
-import { contentContainer, RelatedLinks, UpdatedLine } from "./page-frame";
+import { openingHeight, openingTitle } from "./opening";
+import { ClosingLinks, contentContainer, UpdatedLine } from "./page-frame";
 import { RichText } from "./rich-text";
 
 import type { ReactNode } from "react";
@@ -14,20 +14,20 @@ import type { ReactNode } from "react";
 const SURFACES: Readonly<
   Record<
     StockGround["code"],
-    { className: string; texture?: string; print: string; film?: boolean }
+    { className: string; texture?: string; first: string; film?: boolean }
   >
 > = {
   WHITE: {
     className: "bg-stock-white",
     texture: "/print/stock-white.webp",
-    print: "/print/ground-print.webp",
+    first: "/print/ground-ink-1.webp",
   },
   KRAFT: {
     className: "bg-stock-kraft",
     texture: "/print/stock-kraft.webp",
-    print: "/print/ground-print.webp",
+    first: "/print/ground-ink-1.webp",
   },
-  CLEAR: { className: "bg-stock-clear", print: "/print/ground-print-white.webp", film: true },
+  CLEAR: { className: "bg-stock-clear", first: "/print/ground-ink-1-white.webp", film: true },
 };
 
 /** The left edge of the page's column, for a surface that starts at the window's. */
@@ -35,20 +35,34 @@ const pageEdge = "pl-[max(var(--page-x),calc((100vw-var(--page-w))/2+var(--page-
 
 const fill = { fill: true, priority: true, sizes: "34vw" } as const;
 
+/** The second ink runs over the three grounds in one pass of the roller, this long over each, in ms. */
+const PASS = 520;
+
 /**
- * One print running over the three grounds from edge to edge. Paper and kraft take the ink in, so what is bare shows
+ * One print running over the three grounds from edge to edge. The first ink is on; the second is laid as the page
+ * opens, the same green over each ground and a different one on each. Paper and kraft take the ink in, so what is bare shows
  * their own colour; on clear plastic the ink lies on top and the white has to be printed.
  */
-function Surface({ ground, first }: { ground: StockGround; first: boolean }) {
-  const { className, texture, print, film } = SURFACES[ground.code];
+function Surface({ ground, index }: { ground: StockGround; index: number }) {
+  const { className, texture, first, film } = SURFACES[ground.code];
   return (
     <li className={cn("text-stock-ink relative flex flex-col justify-end", className)}>
       {texture ? <Image src={texture} alt="" {...fill} className="object-cover" /> : null}
       <Image
-        src={print}
+        src={first}
         alt=""
         {...fill}
         className={cn("object-fill", !film && "mix-blend-multiply")}
+      />
+      <Image
+        src="/print/ground-ink-2.webp"
+        alt=""
+        {...fill}
+        className={cn("m-ink-across object-fill", !film && "mix-blend-multiply")}
+        style={{
+          ["--m-pass" as string]: `${PASS}ms`,
+          ["--m-wait" as string]: `${350 + index * PASS}ms`,
+        }}
       />
       {film ? (
         // Light lying across the plastic, over the ink and the bare film alike.
@@ -57,7 +71,7 @@ function Surface({ ground, first }: { ground: StockGround; first: boolean }) {
           className="bg-stock-white/12 absolute inset-0 [clip-path:polygon(62%_0,84%_0,58%_100%,36%_100%)]"
         />
       ) : null}
-      <div className={cn("relative h-[13rem] pr-8 pl-8", first && pageEdge)}>
+      <div className={cn("relative h-[13rem] pr-8 pl-8", index === 0 && pageEdge)}>
         <h2 className="heading-serif text-[2.25rem] leading-[2.75rem]">{ground.name}</h2>
         <p className="text-[0.9375rem] leading-6 font-semibold">{ground.goods}</p>
         <p className="mt-1.5 text-[0.9375rem] leading-6 text-pretty">
@@ -74,6 +88,7 @@ export function MaterialsPage({ goods }: { goods: ReactNode }) {
     <div data-tone="wine" className="bg-bg-surface text-ink-primary">
       <header
         id={MATERIALS.inks.id}
+        data-stop=""
         className="relative scroll-mt-[var(--header-h)] overflow-clip [--accent:var(--stock-ink)]"
       >
         <div className="text-stock-paper absolute inset-x-0 top-0 z-10 grid grid-cols-3 items-start pt-9">
@@ -82,23 +97,24 @@ export function MaterialsPage({ goods }: { goods: ReactNode }) {
             {MATERIALS.summary[0]}
           </p>
         </div>
-        <ul
-          aria-label={MATERIALS.inks.title}
-          className="grid min-h-[clamp(36rem,calc(100svh-var(--header-h)),46rem)] grid-cols-3"
-        >
+        <ul aria-label={MATERIALS.inks.title} className={cn(openingHeight, "grid grid-cols-3")}>
           {STOCK_GROUNDS.map((ground, index) => (
-            <Surface key={ground.code} ground={ground} first={index === 0} />
+            <Surface key={ground.code} ground={ground} index={index} />
           ))}
         </ul>
       </header>
-      <div className={cn(contentContainer, "pt-14 pb-16")}>
-        <p className="text-ink-tertiary text-note mb-10">{MATERIALS.inks.note}</p>
-        <ContentSection id={MATERIALS.goods.id} title={MATERIALS.goods.title} plain>
-          {goods}
-        </ContentSection>
+      <div data-stop="" className="page-screen flex flex-col justify-center">
+        <div className={cn(contentContainer, "py-10")}>
+          <ContentSection id={MATERIALS.goods.id} title={MATERIALS.goods.title} plain>
+            {goods}
+          </ContentSection>
+          <div className="mt-8 flex items-baseline justify-between gap-x-10">
+            <p className="text-ink-tertiary text-note">{MATERIALS.inks.note}</p>
+            <UpdatedLine date={MATERIALS.updated} />
+          </div>
+        </div>
       </div>
-      <RelatedLinks links={MATERIALS.related} />
-      <UpdatedLine date={MATERIALS.updated} className={cn(contentContainer, "pb-10")} />
+      <ClosingLinks links={MATERIALS.related} />
     </div>
   );
 }

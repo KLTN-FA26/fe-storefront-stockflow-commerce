@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { PRIVACY } from "@/content/pages/privacy";
 
 import { openingTitle } from "./opening";
-import { contentContainer, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 
 /** The privacy page: a letter drawn out of its envelope, and what it says is the page's answer. */
@@ -10,8 +10,8 @@ export function PrivacyPage() {
   const { title, summary, updated } = PRIVACY;
   return (
     <div data-tone="indigo" className="bg-bg-surface text-ink-primary">
-      <header className="bg-print-indigo overflow-clip">
-        <div className="relative mx-auto h-[clamp(36rem,calc(100svh-var(--header-h)),46rem)] w-[72rem] max-w-full">
+      <header data-stop="" className="bg-print-indigo overflow-clip">
+        <div className="relative mx-auto h-[max(36rem,calc(100dvh-var(--header-h)))] w-[72rem] max-w-full">
           {/* The envelope's back wall and its open flap, behind the letter. */}
           <svg
             aria-hidden="true"
@@ -22,9 +22,9 @@ export function PrivacyPage() {
             <path d="M0 330 L540 -34 Q576 -58 612 -34 L1152 330 Z" fill="var(--stock-kraft)" />
             <path d="M0 330 H1152 V760 H0 Z" fill="var(--print-coffee)" />
           </svg>
-          <div className="bg-stock-white text-stock-ink absolute inset-x-[7.5rem] top-12 bottom-0 px-16 pt-12 [filter:drop-shadow(var(--sh-leaf))]">
+          <div className="m-drawn-out bg-stock-white text-stock-ink absolute inset-x-[7.5rem] top-12 bottom-0 px-16 pt-12 [filter:drop-shadow(var(--sh-leaf))]">
             <h1 className={openingTitle}>{title}</h1>
-            <div className="mt-6 space-y-5 text-[1.375rem] leading-9">
+            <div className="big:mt-10 big:space-y-8 big:text-[1.75rem] big:leading-[2.75rem] mt-6 space-y-5 text-[1.375rem] leading-9">
               {summary.map((sentence) => (
                 <p key={sentence} className="text-pretty">
                   {sentence}
@@ -51,8 +51,10 @@ export function PrivacyPage() {
           </svg>
         </div>
       </header>
-      <ReadingBody content={PRIVACY} />
-      <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      <ReadingStretch>
+        <ReadingBody content={PRIVACY} />
+        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      </ReadingStretch>
     </div>
   );
 }

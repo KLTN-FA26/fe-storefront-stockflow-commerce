@@ -77,7 +77,8 @@ function ring(inset: number): string {
 const seam = (side: -1 | 1) =>
   `M${at(345, side * 0.4275)}L${at(345, side * 0.4125)}L${at(219, side * 0.4125)}L${at(219, side * 0.4355)}Z`;
 
-/** The cup's wall laid flat, printed, with its print area, safe area and seam marked on it. */
+/** The cup's wall laid flat, printed. A plotter's pen goes round it once and leaves its lines on it: the print area, the safe area and
+ * the seam. */
 export function TemplateSheet({ className }: { className?: string }) {
   return (
     <figure
@@ -99,17 +100,30 @@ export function TemplateSheet({ className }: { className?: string }) {
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="absolute inset-0 size-full overflow-visible"
       >
-        <path d={seam(-1) + seam(1)} fill="var(--print-indigo)" />
-        <path d={ring(0)} fill="none" stroke="var(--print-indigo)" strokeWidth="5" />
-        {/* White dashes between dark ones: one of the two shows on every colour of the print. */}
-        <path d={ring(4.5)} fill="none" stroke="var(--print-indigo)" strokeWidth="5" />
-        <path
-          d={ring(4.5)}
-          fill="none"
-          stroke="var(--stock-white)"
-          strokeWidth="5"
-          strokeDasharray="22 16"
-        />
+        <mask id="khuon-but" maskUnits="userSpaceOnUse" x="0" y="0" width={WIDTH} height={HEIGHT}>
+          <path
+            d={ring(1)}
+            pathLength={1}
+            fill="none"
+            stroke="white"
+            strokeWidth="150"
+            strokeDasharray="1"
+            className="m-draw"
+          />
+        </mask>
+        <g mask="url(#khuon-but)">
+          <path d={seam(-1) + seam(1)} fill="var(--print-indigo)" />
+          <path d={ring(0)} fill="none" stroke="var(--print-indigo)" strokeWidth="5" />
+          {/* White dashes between dark ones: one of the two shows on every colour of the print. */}
+          <path d={ring(4.5)} fill="none" stroke="var(--print-indigo)" strokeWidth="5" />
+          <path
+            d={ring(4.5)}
+            fill="none"
+            stroke="var(--stock-white)"
+            strokeWidth="5"
+            strokeDasharray="22 16"
+          />
+        </g>
       </svg>
     </figure>
   );

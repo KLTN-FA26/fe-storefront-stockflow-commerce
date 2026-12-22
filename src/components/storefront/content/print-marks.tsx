@@ -1,5 +1,7 @@
+import { cn } from "@/lib/cn";
 import { PRINT_METHODS } from "@/content/pages/print-methods";
 
+import { openingHeight } from "./opening";
 import { PrintMark } from "./print-mark";
 
 /**
@@ -10,8 +12,13 @@ import { PrintMark } from "./print-mark";
 export function PrintMarks() {
   const { title, summary, marks, methods } = PRINT_METHODS;
   return (
-    <header className="m-under bg-stock-paper text-stock-ink">
-      <div className="mx-auto flex min-h-[clamp(36rem,calc(100svh-var(--header-h)),50rem)] max-w-[100rem] flex-col justify-between px-10 pt-7 pb-5">
+    <header data-stop="" className="bg-stock-paper text-stock-ink">
+      <div
+        className={cn(
+          openingHeight,
+          "mx-auto flex max-w-[100rem] flex-col justify-between px-10 pt-[clamp(1.75rem,5svh,4rem)] pb-5",
+        )}
+      >
         <div className="text-center">
           <h1 className="heading-serif text-[4.5rem] leading-[5rem]">{title}</h1>
           <p className="text-read mx-auto mt-1 max-w-[52rem] text-pretty">{summary[0]}</p>

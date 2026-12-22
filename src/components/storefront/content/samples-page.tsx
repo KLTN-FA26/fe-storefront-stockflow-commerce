@@ -4,15 +4,30 @@ import { cn } from "@/lib/cn";
 import { PRINT_SAMPLES, SAMPLE_ROUNDS } from "@/content/pages/print-samples";
 
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 
+import type { CSSProperties } from "react";
+
 const SHEETS = [
-  { src: "/print/proof-1.webp", place: "left-0 top-14 w-[24.5rem] -rotate-[4deg]" },
-  { src: "/print/proof-2.webp", place: "right-0 top-8 w-[27rem] rotate-[2deg]" },
+  {
+    src: "/print/proof-1.webp",
+    place: "left-0 top-14 w-[24.5rem] big:top-24 big:w-[31rem] -rotate-[4deg]",
+  },
+  {
+    src: "/print/proof-2.webp",
+    place: "right-0 top-8 w-[27rem] big:-right-20 big:top-14 big:w-[34.5rem] rotate-[2deg]",
+  },
 ] as const;
 
-/** The sample page: the two free rounds as two sheets off the press, the first sent back, the second approved. */
+const SHEET = { width: 1240, height: 1600, priority: true, sizes: "35rem" } as const;
+const cast = "h-auto w-full [filter:drop-shadow(var(--sh-leaf))]";
+const PULL = { "--m-wait": "300ms", "--m-pass": "1300ms" } as CSSProperties;
+
+/**
+ * The sample page: the two free rounds as two sheets off the press, the first sent back, the second approved. The
+ * second one is printed as the page opens.
+ */
 export function PrintSamplesPage() {
   const { title, updated } = PRINT_SAMPLES;
   return (
@@ -31,14 +46,15 @@ export function PrintSamplesPage() {
         <ol className="relative col-span-8">
           {SAMPLE_ROUNDS.sheets.map((sheet, index) => (
             <li key={sheet.round} className={cn("absolute", SHEETS[index]?.place)}>
+              {index === 1 ? (
+                <Image src="/print/proof-2-paper.webp" alt="" {...SHEET} className={cast} />
+              ) : null}
               <Image
                 src={SHEETS[index]?.src ?? ""}
                 alt={sheet.alt}
-                width={1240}
-                height={1600}
-                priority
-                sizes="27rem"
-                className="h-auto w-full [filter:drop-shadow(var(--sh-leaf))]"
+                {...SHEET}
+                className={index === 1 ? "m-ink-down absolute inset-0 h-auto w-full" : cast}
+                style={PULL}
               />
               <p
                 className={cn(
@@ -57,8 +73,10 @@ export function PrintSamplesPage() {
           ))}
         </ol>
       </Opening>
-      <ReadingBody content={PRINT_SAMPLES} />
-      <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      <ReadingStretch>
+        <ReadingBody content={PRINT_SAMPLES} />
+        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      </ReadingStretch>
     </div>
   );
 }

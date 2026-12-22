@@ -31,7 +31,7 @@ export function KeyFactRow({ facts }: { facts: KeyFacts }) {
             <li
               key={item.label}
               className={cn(
-                "m-rule border-t pt-5 pr-8",
+                "relative border-t pt-5 pr-8",
                 inOrder ? "border-ink-primary" : "border-border-strong",
               )}
             >

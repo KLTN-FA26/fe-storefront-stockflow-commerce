@@ -4,7 +4,7 @@ import { ORDER_PROCESS } from "@/content/pages/order-process";
 import { ContentBlocks } from "./content-blocks";
 import { ContentSection } from "./content-section";
 import { Opening, openingTitle } from "./opening";
-import { contentContainer, RelatedLinks, UpdatedLine } from "./page-frame";
+import { contentContainer, ReadingStretch, RelatedLinks, UpdatedLine } from "./page-frame";
 import { ProcessPhase } from "./process-phase";
 import { Thing } from "./process-things";
 
@@ -26,7 +26,7 @@ const LINE =
 
 /**
  * The process page: one line runs from the title to the last step, and what hangs on it is the order itself, as a
- * file, a signed page, a sheet, a cup, a carton and a truck. The opening is the whole way at a glance; each thing
+ * file, a signed page, a sheet, a cup, a carton and a truck. The line is drawn through them as the page opens. The opening is the whole way at a glance; each thing
  * leads to its step.
  */
 export function ProcessPage() {
@@ -40,13 +40,24 @@ export function ProcessPage() {
             <h1 className={cn(openingTitle, "col-span-5")}>{title}</h1>
             <p className="text-lead col-span-6 pt-3 text-pretty">{summary[0]}</p>
           </div>
-          <nav aria-label="Các bước chính" className="relative h-[26rem]">
+          <nav
+            aria-label="Các bước chính"
+            className="big:scale-[1.2] relative h-[26rem] origin-[67.5rem_100%]"
+          >
             <svg
               aria-hidden="true"
               viewBox="0 0 1280 416"
               className="absolute top-0 left-0 h-[26rem] w-[80rem] overflow-visible"
             >
-              <path d={LINE} fill="none" stroke="var(--print-pale)" strokeWidth="10" />
+              <path
+                d={LINE}
+                pathLength={1}
+                strokeDasharray="1"
+                fill="none"
+                stroke="var(--print-pale)"
+                strokeWidth="10"
+                className="m-draw [--m-pass:2200ms] [--m-undrawn:0.8]"
+              />
             </svg>
             <ol>
               {steps.map((step) =>
@@ -67,7 +78,7 @@ export function ProcessPage() {
             </ol>
           </nav>
         </Opening>
-        <div className={cn(contentContainer, "relative pb-20")}>
+        <div className={cn(contentContainer, "relative")}>
           <span
             aria-hidden="true"
             className="bg-print-pale absolute top-0 bottom-32 left-[calc(var(--page-x)+67.5rem)] w-[0.625rem] -translate-x-1/2 rounded-b-full max-[85rem]:hidden"
@@ -84,20 +95,22 @@ export function ProcessPage() {
           ))}
         </div>
       </div>
-      <div className={cn(contentContainer, "pt-16 pb-20")}>
-        {sections.map((section, index) => (
-          <ContentSection
-            key={section.id}
-            id={section.id}
-            title={section.title}
-            plain={index === 0}
-          >
-            <ContentBlocks blocks={section.blocks} />
-          </ContentSection>
-        ))}
-      </div>
-      <RelatedLinks links={related} />
-      <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      <ReadingStretch>
+        <div className={cn(contentContainer, "pt-16 pb-20")}>
+          {sections.map((section, index) => (
+            <ContentSection
+              key={section.id}
+              id={section.id}
+              title={section.title}
+              plain={index === 0}
+            >
+              <ContentBlocks blocks={section.blocks} />
+            </ContentSection>
+          ))}
+        </div>
+        <RelatedLinks links={related} />
+        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      </ReadingStretch>
     </div>
   );
 }

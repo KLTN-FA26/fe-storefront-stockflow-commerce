@@ -70,6 +70,18 @@ export function ClosingLinks({ links }: { links: readonly PageLink[] }) {
   );
 }
 
+/**
+ * What follows the opening of a page to be read: one free stretch for the scroll, however long it is, and at least a
+ * window of it.
+ */
+export function ReadingStretch({ children }: { children: ReactNode }) {
+  return (
+    <div data-stop="" className="page-screen">
+      {children}
+    </div>
+  );
+}
+
 /** The reading page's body: the sections on nine columns, the table of contents on the last three. */
 export function ReadingGrid({ toc, children }: { toc: ReactNode; children: ReactNode }) {
   return (

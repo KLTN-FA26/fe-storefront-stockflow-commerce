@@ -8,11 +8,12 @@ const TORN = `polygon(${Array.from({ length: 41 }, (_, index) => {
 
 /**
  * The days a customer has, as leaves torn off a calendar: every day before the last shows its number at the edge, the
- * last one lies on top and is the answer. They are dealt in their order, the answer last. Drawn for the eye; `label` and the number on the last leaf are read out.
+ * last one lies on top and is the answer. As the page opens they are let go one day after another and lie flat; pointed
+ * at, a leaf is lifted on its binding. Drawn for the eye; `label` and the number on the last leaf are read out.
  */
 export function DayLeaves({ days, label }: { days: number; label: string }) {
   return (
-    <div className="relative h-[29rem]">
+    <div className="big:scale-[1.18] relative h-[29rem] origin-[20%_50%]">
       {Array.from({ length: days }, (_, index) => {
         const day = index + 1;
         const last = day === days;
@@ -21,38 +22,37 @@ export function DayLeaves({ days, label }: { days: number; label: string }) {
           <div
             key={day}
             aria-hidden={!last}
-            className="m-deal group/leaf absolute top-3 w-[22rem] origin-bottom [filter:drop-shadow(var(--sh-leaf))]"
+            className="group/leaf absolute top-3 w-[22rem] origin-bottom perspective-[70rem] perspective-origin-top"
             style={{
               left: place,
               rotate: `${((index - days + 1) * 0.9).toFixed(1)}deg`,
-              ["--i" as string]: index,
-              ["--from-y" as string]: "-34rem",
-              ["--from-turn" as string]: "5deg",
+              ["--m-wait" as string]: `${150 + index * 110}ms`,
+              ["--m-lift" as string]: `${last ? 30 : 20}deg`,
             }}
           >
-            <div
-              className={cn(
-                "m-answer text-stock-ink relative h-[27.5rem] origin-bottom-left px-5 pt-6",
-                last
-                  ? "bg-stock-white group-hover/leaf:-translate-y-1.5 group-hover/leaf:rotate-[0.8deg]"
-                  : "bg-stock-paper group-hover/leaf:-translate-y-3",
-              )}
-              style={{ clipPath: TORN }}
-            >
-              {last ? (
-                <p className="flex h-full flex-col items-center text-center">
-                  <span className="heading-serif text-print-brick text-[23rem] leading-[20.5rem] tabular-nums">
-                    {day}
-                  </span>
-                  <span className="heading-serif mt-1 text-[2.25rem] leading-[2.75rem]">
-                    {label}
-                  </span>
-                </p>
-              ) : (
-                <p className="border-stock-ink/20 absolute inset-y-0 left-0 w-[5.25rem] border-r pt-6 text-center">
-                  <span className="heading-serif block text-[2.75rem] leading-[3rem]">{day}</span>
-                </p>
-              )}
+            <div className="m-leaf origin-top [filter:drop-shadow(var(--sh-leaf))] transition-transform duration-500 ease-out group-hover/leaf:[transform:rotateX(9deg)]">
+              <div
+                className={cn(
+                  "text-stock-ink relative h-[27.5rem] px-5 pt-6",
+                  last ? "bg-stock-white" : "bg-stock-paper",
+                )}
+                style={{ clipPath: TORN }}
+              >
+                {last ? (
+                  <p className="flex h-full flex-col items-center text-center">
+                    <span className="heading-serif text-print-brick text-[23rem] leading-[20.5rem] tabular-nums">
+                      {day}
+                    </span>
+                    <span className="heading-serif mt-1 text-[2.25rem] leading-[2.75rem]">
+                      {label}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="border-stock-ink/20 absolute inset-y-0 left-0 w-[5.25rem] border-r pt-6 text-center">
+                    <span className="heading-serif block text-[2.75rem] leading-[3rem]">{day}</span>
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         );
