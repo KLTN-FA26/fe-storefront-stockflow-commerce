@@ -24,9 +24,9 @@ const SHOTS: Readonly<Record<ProductCode, Shot>> = {
 
 const percent = (share: number) => `${(share * 100).toFixed(3)}%`;
 
-/** The same product already printed, for the first frame, before the page's script draws it. */
-const printed = (code: ProductCode) =>
-  `/print/product-${code.toLowerCase().replaceAll("_", "-")}.webp`;
+/** The same product already printed: what stands there until the pointer comes to turn it. */
+const printed = (code: ProductCode, damage?: string) =>
+  `/print/product-${[code.toLowerCase().replaceAll("_", "-"), damage].filter(Boolean).join("-")}.webp`;
 
 /**
  * One product as it is delivered, printed with the sample name. The box is exactly the product, rim to foot and edge to
@@ -39,9 +39,7 @@ export function ProductFigure({
   className,
   sizes = "30rem",
   priority = false,
-  scrolls = false,
-  slip = 0,
-  dent = 0,
+  damage,
 }: {
   code: ProductCode;
   /** Empty when words beside the picture already name it. */
@@ -49,11 +47,8 @@ export function ProductFigure({
   className?: string;
   sizes?: string;
   priority?: boolean;
-  /** The cup turns slowly as its section passes. */
-  scrolls?: boolean;
-  /** What went wrong with it, 0 to 1: the print out of its place, the wall crushed. */
-  slip?: number;
-  dent?: number;
+  /** What went wrong with it: the print out of its place, or the wall crushed. Shown on the kraft cup. */
+  damage?: "slipped" | "dented";
 }) {
   const shot = SHOTS[code];
   const [left, right, top, foot] = shot.edges;
@@ -79,12 +74,12 @@ export function ProductFigure({
           src={shot.src}
           ink={shot.ink}
           shelf
-          scrolls={scrolls}
-          slip={slip}
-          dent={dent}
+          pictured
+          slip={damage === "slipped" ? 1 : 0}
+          dent={damage === "dented" ? 1 : 0}
         />
         <span className="absolute inset-x-0 top-0 block h-[115.556%] peer-data-drawn:opacity-0">
-          <Image src={printed(code)} alt={alt} fill priority={priority} sizes={sizes} />
+          <Image src={printed(code, damage)} alt={alt} fill priority={priority} sizes={sizes} />
         </span>
       </span>
     </span>

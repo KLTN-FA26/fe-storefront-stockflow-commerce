@@ -22,7 +22,7 @@ export function ProductPrint({
   src,
   ink,
   shelf = false,
-  scrolls = false,
+  pictured = false,
   slip = 0,
   dent = 0,
 }: {
@@ -33,8 +33,8 @@ export function ProductPrint({
   ink: 0 | 1;
   /** It stands on a shelf, with its shadow and its likeness there. */
   shelf?: boolean;
-  /** It turns slowly as its section passes. */
-  scrolls?: boolean;
+  /** The caller shows the same picture, with the sample's print, under it. */
+  pictured?: boolean;
   /** 0 to 1: how far the print is out of its place, and how far the wall has given. */
   slip?: number;
   dent?: number;
@@ -48,7 +48,7 @@ export function ProductPrint({
     name: own ? tried.name.trim() || SAMPLE_NAME : SAMPLE_NAME,
     colour: (own ? inkCalled(tried.ink) : INKS[ink]!).colour,
     shelf,
-    scrolls,
+    waits: pictured && !own,
     slip,
     dent,
   });

@@ -67,7 +67,6 @@ function Half({
         <ProductFigure
           code={product.code}
           alt={productAlt(product.name)}
-          scrolls
           className={cn(
             "shrink-0",
             bag ? "h-[clamp(15.5rem,45svh,23.5rem)]" : "h-[clamp(14rem,40.5svh,21.5rem)]",

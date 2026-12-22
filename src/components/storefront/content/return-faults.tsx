@@ -32,8 +32,14 @@ function Fault({ code }: { code: ReturnFault["code"] }) {
       </span>
     );
   }
-  const damage = code === "DAMAGED" ? { dent: 1 } : { slip: 1 };
-  return <ProductFigure code="CUP_KRAFT" alt="" className={HEIGHT} {...damage} />;
+  return (
+    <ProductFigure
+      code="CUP_KRAFT"
+      alt=""
+      className={HEIGHT}
+      damage={code === "DAMAGED" ? "dented" : "slipped"}
+    />
+  );
 }
 
 /** What may be returned, shown: a print that slipped, a crushed cup, another product, an empty place. */
