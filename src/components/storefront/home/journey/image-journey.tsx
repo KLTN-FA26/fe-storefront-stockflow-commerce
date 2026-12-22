@@ -4,7 +4,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { BRAND } from "@/constants/brand";
 import { cn } from "@/lib/cn";
@@ -22,10 +22,15 @@ import { drawCupComposite } from "./cup-composite";
 import css from "./journey.module.css";
 import {
   BEATS,
+  BRIDGE,
+  BRIDGES,
   CUP_MARKS,
+  JOURNEY_EXIT,
   JOURNEY_SPAN,
+  type Move,
   PASS,
   restFor,
+  STAGE_MOVES,
   STAGES,
   STARTS,
   type Stage,
@@ -393,7 +398,7 @@ export function ImageJourney({
       const frame = host.querySelector<HTMLElement>('[data-scene="truck"] [data-frame]');
       const rail = host.querySelector<HTMLElement>("[data-rail]");
       if (!frame || !rail || !frame.offsetHeight) return;
-      const top = frame.offsetTop - frame.offsetHeight / 2;
+      const top = frame.offsetTop;
       const floor = (rail.offsetTop - 30 - top) / frame.offsetHeight;
       truck.back = Math.min(
         1.45,
@@ -513,66 +518,175 @@ export function ImageJourney({
         { opacity: 1, y: 0, duration: 0.1 },
         DESIGN + BEATS.design.flat - 0.12,
       );
-      // The next stage's pass crosses the desk from the right; the cup and its print go the way it is going, ahead
-      // of it, so they are never seen through the page that comes.
+      // The camera tilts down to the desk's top: the cup and its flat print leave upwards with the desk.
       timeline.to(
         cup.current,
-        { opacity: 0, "--mx": CUP_MARKS[1].x - 0.05, duration: PASS * 0.44, ease: "sine.in" },
+        { "--my": CUP_MARKS[1].y - 1.1, duration: PASS * 0.8, ease: "power3.in" },
         PAPERS_AT - PASS,
       );
-      timeline.set(cup.current, { visibility: "hidden" }, PAPERS_AT - PASS * 0.5);
+      timeline.set(cup.current, { visibility: "hidden" }, PAPERS_AT - PASS * 0.2);
 
-      // ---- every stage: its pass in, its picture's drift, its words
+      // ---- every stage: the move that brings the camera to it, its picture's drift, its words.
+      // The journey is one camera going from place to place; no stage is laid over the one before it and no light
+      // is flashed between two. Each stage is reached by one move, made on the pictures' frames (the drift below
+      // is on the picture inside its frame, so the two never fight):
+      //   design   rack focus: the cup is held and the focus goes from the counter to the desk behind it
+      //   papers   tilt down: off the screen and the cup, over the desk's edge, onto the sheet lying on the desk
+      //   sample   track right, out of the office through its wall into the plant
+      //   cartons  crane up and over: the plant drops away below, the warehouse comes down from above
+      //   truck    fly through: down the warehouse's aisle, where the dock is first seen small, and out to it
+      // A wall, a floor or a desk's edge is the dark the two pictures are apart by; both are soft while they move.
+      const frameOf = (scene: HTMLElement) => within(scene, "[data-frame]");
+      const WALL = 0.26;
+      const travel = (
+        before: HTMLElement,
+        scene: HTMLElement,
+        axis: "x" | "y",
+        towards: 1 | -1,
+        from: number,
+      ) => {
+        const [leaving] = frameOf(before);
+        const [arriving] = frameOf(scene);
+        if (!leaving || !arriving) return;
+        const reach = () =>
+          (axis === "x" ? leaving.offsetWidth : leaving.offsetHeight) * (1 + WALL) * towards;
+        const move = { t: 0 };
+        const place = () => {
+          const soft = `blur(${(Math.sin(Math.PI * move.t) * 16).toFixed(2)}px)`;
+          const depth = 1 + Math.sin(Math.PI * move.t) * 0.05;
+          gsap.set(leaving, { [axis]: -move.t * reach(), scale: depth, filter: soft });
+          gsap.set(arriving, { [axis]: (1 - move.t) * reach(), scale: depth, filter: soft });
+        };
+        timeline.set(scene, { autoAlpha: 1 }, from);
+        timeline.fromTo(
+          move,
+          { t: 0 },
+          { t: 1, duration: PASS, ease: "power3.inOut", immediateRender: false, onUpdate: place },
+          from,
+        );
+      };
+      const flyThrough = (
+        before: HTMLElement,
+        scene: HTMLElement,
+        opening: { x: number; y: number; from: number },
+        from: number,
+      ) => {
+        const [leaving] = frameOf(before);
+        const [arriving] = frameOf(scene);
+        if (!leaving || !arriving) return;
+        const origin = `${opening.x}% ${opening.y}%`;
+        // Seen through the opening, the picture has a soft edge until it is the whole frame (the stylesheet).
+        arriving.dataset.portal = "";
+        const fly = { t: 0 };
+        const place = () => {
+          // One zoom for both pictures: the next place grows from the opening at the pace this one goes by.
+          const zoom = Math.pow(1 / opening.from, fly.t);
+          const soft = Math.sin(Math.PI * fly.t) * 9;
+          gsap.set(leaving, {
+            scale: zoom,
+            transformOrigin: origin,
+            filter: `blur(${soft.toFixed(2)}px)`,
+          });
+          gsap.set(arriving, {
+            scale: opening.from * zoom,
+            transformOrigin: origin,
+            filter: `blur(${(soft * 0.5).toFixed(2)}px)`,
+            "--open": Math.max(0, (fly.t - 0.84) / 0.16),
+            opacity: Math.min(1, fly.t / 0.22),
+          });
+        };
+        timeline.set(scene, { autoAlpha: 1 }, from);
+        timeline.fromTo(
+          fly,
+          { t: 0 },
+          { t: 1, duration: PASS, ease: "power2.inOut", immediateRender: false, onUpdate: place },
+          from,
+        );
+      };
+      const go = (before: HTMLElement, scene: HTMLElement, move: Move, from: number) => {
+        if (move.kind === "travel") travel(before, scene, move.axis, move.towards, from);
+        else if (move.kind === "fly") flyThrough(before, scene, move, from);
+        else {
+          timeline.fromTo(
+            frameOf(before),
+            { filter: "blur(0px)" },
+            { filter: "blur(14px)", duration: PASS * 0.6, ease: "sine.in", immediateRender: false },
+            from,
+          );
+          timeline.to(
+            scene,
+            { autoAlpha: 1, duration: PASS * 0.5, ease: "sine.inOut" },
+            from + PASS * 0.3,
+          );
+          timeline.fromTo(
+            frameOf(scene),
+            { filter: "blur(16px)" },
+            { filter: "blur(0px)", duration: PASS * 0.62, ease: "sine.out" },
+            from + PASS * 0.42,
+          );
+        }
+      };
       scenes.slice(1).forEach((scene, offset) => {
         const index = offset + 1;
+        const stage = STAGES[offset]!;
         const at = STARTS[index]!;
         const next = STARTS[index + 1]!;
         const length = next - at;
         const before = scenes[index - 1]!;
-        gsap.set(scene, { "--w": 0, visibility: "hidden" });
-        timeline.set(scene, { visibility: "visible" }, at - PASS);
-        timeline.to(scene, { "--w": 1, duration: PASS, ease: "sine.inOut" }, at - PASS);
-        // What is fully covered is not painted.
-        timeline.set(before, { visibility: "hidden" }, at + 0.01);
-        // One movement across the cut: the picture leaving goes down into the dark and a little to the left, the
-        // one arriving comes up out of the same dark from the right. Two pictures are never both bright at once,
-        // and a bright page does not flash in over a dark desk.
-        timeline.fromTo(
-          before,
-          { "--dim": 0 },
-          { "--dim": 0.62, duration: PASS * 0.62, ease: "sine.in", immediateRender: false },
-          at - PASS,
+        const from = at - PASS;
+        gsap.set(scene, { autoAlpha: 0 });
+        // The places passed on the way, each reached by its own move and left by the next.
+        const passed = BRIDGES.filter((bridge) => bridge.before === stage.id);
+        const first = from - passed.length * BRIDGE;
+        let leaving = before;
+        passed.forEach((bridge, row) => {
+          const shot = host.querySelector<HTMLElement>(`[data-bridge="${bridge.id}"]`);
+          if (!shot) return;
+          const settled = at - (passed.length - row) * BRIDGE;
+          gsap.set(shot, { autoAlpha: 0 });
+          go(leaving, shot, bridge.move, settled - PASS);
+          // What is fully covered is not painted.
+          timeline.set(leaving, { visibility: "hidden" }, settled + 0.01);
+          timeline.fromTo(
+            within(shot, "[data-plate]"),
+            { scale: 1.1 },
+            { scale: 1.03, duration: BRIDGE + PASS * 2, ease: "none" },
+            settled - PASS,
+          );
+          leaving = shot;
+        });
+        go(leaving, scene, STAGE_MOVES[stage.id], from);
+        timeline.set(leaving, { visibility: "hidden" }, at + 0.01);
+        // The words of the stage that ends leave as the camera starts to move, and their shade with them; the
+        // shade of the stage reached comes up as the camera settles, the words after it.
+        timeline.to(
+          within(before, "[data-copy]"),
+          { opacity: 0, duration: PASS * 0.24, ease: "power1.in" },
+          first,
+        );
+        timeline.to(
+          within(before, "[data-shade], [data-fg]"),
+          { opacity: 0, duration: PASS * 0.3, ease: "power1.in" },
+          first,
         );
         timeline.fromTo(
-          scene,
-          { "--dim": 0.62 },
-          { "--dim": 0, duration: PASS * 0.7, ease: "sine.out" },
-          at - PASS * 0.62,
-        );
-        timeline.fromTo(
-          within(before, "[data-plate]"),
-          { xPercent: 0 },
-          { xPercent: -1.6, duration: PASS, ease: "sine.in", immediateRender: false },
-          at - PASS,
-        );
-        timeline.fromTo(
-          within(scene, "[data-plate]"),
-          { xPercent: 2.4 },
-          { xPercent: 0, duration: PASS, ease: "sine.out" },
-          at - PASS,
+          within(scene, "[data-shade], [data-fg]"),
+          { opacity: 0 },
+          { opacity: 1, duration: PASS * 0.34, ease: "power1.out" },
+          at - PASS * 0.34,
         );
         // The picture's layers move at their own speeds for as long as the screen is up.
         timeline.fromTo(
           within(scene, "[data-plate]"),
           { scale: scene.dataset.scene === "truck" ? 1.07 : 1.13 },
           { scale: 1.04, duration: length + PASS, ease: "none" },
-          at - PASS,
+          from,
         );
         timeline.fromTo(
           within(scene, "[data-fg]"),
           { xPercent: 16, yPercent: 6 },
           { xPercent: -14, yPercent: -2, duration: length + PASS, ease: "none" },
-          at - PASS,
+          from,
         );
         // Words: the kicker, the headline line by line out of its mask, the figure, the sentence. All of it is
         // in place by the stage's first rest.
@@ -634,14 +748,6 @@ export function ImageJourney({
             at + 0.1 + row * 0.04,
           );
         });
-        // The words stay until the next stage's pass is over them.
-        if (index < scenes.length - 1) {
-          timeline.to(
-            within(scene, "[data-copy]"),
-            { opacity: 0, duration: 0.16, ease: "power1.in" },
-            next - PASS * 0.6,
-          );
-        }
       });
 
       // ---- the papers: the lens goes down the quote, the contract is laid over it and signed, then its plan
@@ -728,29 +834,28 @@ export function ImageJourney({
       const sample = scenes[3];
       if (sample) {
         const beat = BEATS.sample;
-        timeline.fromTo(
-          within(sample, "[data-plate]"),
-          { filter: "blur(7px)" },
-          { filter: "blur(0px)", duration: 0.4, ease: "power1.out" },
-          SAMPLE - PASS * 0.7,
-        );
-        timeline.to(
-          within(sample, "[data-figure], [data-body]"),
-          { opacity: 0, y: -12, duration: 0.1, ease: "power1.in", overwrite: false },
-          SAMPLE + beat.proof + 0.1,
-        );
-        timeline.fromTo(
-          "[data-plate-then]",
-          { opacity: 0 },
-          { opacity: 1, duration: 0.3, ease: "sine.inOut" },
-          SAMPLE + beat.proof + 0.14,
-        );
-        timeline.fromTo(
-          within(sample, "[data-shade]"),
-          { "--then": 0 },
-          { "--then": 1, duration: 0.3, ease: "sine.inOut" },
-          SAMPLE + beat.proof + 0.14,
-        );
+        // Only while the stage has a second picture (it has none since the press plate was withdrawn: it showed
+        // a machine that does not exist; the cup former and the flexo press are to come).
+        if (sample.querySelector("[data-plate-then]")) {
+          timeline.to(
+            within(sample, "[data-figure], [data-body]"),
+            { opacity: 0, y: -12, duration: 0.1, ease: "power1.in", overwrite: false },
+            SAMPLE + beat.proof + 0.1,
+          );
+          // Approved: the proof goes soft and the plant comes sharp out of it, one pull of the focus ring.
+          timeline.fromTo(
+            "[data-plate-then]",
+            { opacity: 0, filter: "blur(14px)" },
+            { opacity: 1, filter: "blur(0px)", duration: 0.34, ease: "sine.inOut" },
+            SAMPLE + beat.proof + 0.12,
+          );
+          timeline.fromTo(
+            within(sample, "[data-shade]"),
+            { "--then": 0 },
+            { "--then": 1, duration: 0.3, ease: "sine.inOut" },
+            SAMPLE + beat.proof + 0.14,
+          );
+        }
       }
       // ---- the warehouse stage: the scanner's line crosses the label and the carton's code is there
       const scanAt = CARTONS + 0.3;
@@ -820,10 +925,22 @@ export function ImageJourney({
           { opacity: 0, y: -24, duration: 0.16, ease: "power1.in" },
           END - 0.1,
         );
-        // The bollard in front goes down with the dock behind it.
+        // The truck gone, the camera goes on through the dock's open door into the dark of the building: the
+        // section after it opens in there. The bollard passes the lens on the way.
+        timeline.fromTo(
+          frameOf(last),
+          { scale: 1, transformOrigin: "88% 57%" },
+          { scale: 3.4, duration: JOURNEY_EXIT, ease: "power2.in", immediateRender: false },
+          END,
+        );
         timeline.to(
-          within(last, "[data-plate], [data-fg]"),
-          { opacity: 0.1, duration: 0.34, ease: "sine.inOut" },
+          within(last, "[data-plate]"),
+          { opacity: 0.05, duration: JOURNEY_EXIT * 0.42, ease: "sine.in" },
+          END + JOURNEY_EXIT * 0.58,
+        );
+        timeline.to(
+          within(last, "[data-fg]"),
+          { xPercent: -90, opacity: 0, duration: JOURNEY_EXIT * 0.6, ease: "power1.in" },
           END,
         );
       }
@@ -886,14 +1003,37 @@ export function ImageJourney({
           </div>
         </div>
         {STAGES.map((stage, index) => (
-          <StageScreen
-            key={stage.id}
-            stage={stage}
-            index={index}
-            ink={ink}
-            name={printedName}
-            methods={methods}
-          />
+          <Fragment key={stage.id}>
+            {/* The places the camera passes on its way to this stage: pictures only, and only in the live stage. */}
+            {BRIDGES.filter((bridge) => bridge.before === stage.id).map((bridge) => (
+              <div
+                key={bridge.id}
+                data-bridge={bridge.id}
+                aria-hidden
+                className={cn(css.scene, css.bridge)}
+              >
+                <div data-frame className={css.plateFrame}>
+                  <div data-plate className={css.plateBox}>
+                    <Image
+                      src={bridge.src}
+                      alt=""
+                      width={1672}
+                      height={941}
+                      sizes="100vw"
+                      className={css.plate}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+            <StageScreen
+              stage={stage}
+              index={index}
+              ink={ink}
+              name={printedName}
+              methods={methods}
+            />
+          </Fragment>
         ))}
         {/* The cup of the opening screen and the design stage; there its band comes off and lies flat beside it. */}
         <div ref={cup} className={css.cup}>
@@ -923,6 +1063,7 @@ export function ImageJourney({
             ) : null}
           </p>
         </div>
+        <div aria-hidden className={css.vignette} />
         <div className={css.grain} />
         <ol data-rail data-at="0" className={css.rail}>
           <li aria-hidden className={css.railLine}>

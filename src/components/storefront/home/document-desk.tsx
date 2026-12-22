@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -43,12 +45,31 @@ const REST = [
 ] as const;
 
 /**
- * Section 6, the proof: the papers the system draws up for one deal. Picking a name brings its sheet to the top
- * (320 ms slide; a 150 ms cross-fade for reduced motion). The sheets are stand-ins until captures of the real PDFs
+ * Section 6, the proof: the papers the system draws up for one deal. The sheets are dealt in the deal's own order
+ * as the desk is scrolled past - quote, contract, delivery note, invoice - until the visitor picks one; picking a
+ * name brings its sheet to the top (320 ms slide; a 150 ms cross-fade for reduced motion, which also deals nothing). The sheets are stand-ins until captures of the real PDFs
  * are supplied.
  */
 export function DocumentDesk() {
   const [top, setTop] = useState(0);
+  const desk = useRef<HTMLDivElement>(null);
+  const picked = useRef(false);
+  useEffect(() => {
+    const media = gsap.matchMedia();
+    media.add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.registerPlugin(ScrollTrigger);
+      ScrollTrigger.create({
+        trigger: desk.current,
+        start: "top 62%",
+        end: "bottom 46%",
+        onUpdate: (self) => {
+          if (picked.current) return;
+          setTop(Math.min(PAPERS.length - 1, Math.floor(self.progress * PAPERS.length)));
+        },
+      });
+    });
+    return () => media.revert();
+  }, []);
   return (
     <LandingSection labelledBy="desk-title">
       <div className="grid grid-cols-12 items-start gap-x-6">
@@ -63,7 +84,10 @@ export function DocumentDesk() {
                 <button
                   type="button"
                   aria-pressed={index === top}
-                  onClick={() => setTop(index)}
+                  onClick={() => {
+                    picked.current = true;
+                    setTop(index);
+                  }}
                   className="focus-visible:ring-accent group flex w-full flex-col items-start gap-1 py-4 text-left focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <span
@@ -94,6 +118,7 @@ export function DocumentDesk() {
         </div>
         <div className="col-span-7">
           <div
+            ref={desk}
             className="bg-bg-muted relative isolate h-[34rem] overflow-hidden"
             aria-hidden="true"
           >

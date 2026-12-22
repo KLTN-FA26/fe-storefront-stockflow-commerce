@@ -100,7 +100,7 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     disposables: { dispose(): void }[],
   ): Promise<TruckScene> {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.68;
+    renderer.toneMappingExposure = 0.75;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -536,10 +536,12 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
         new THREE.Vector3(-cab, 0, 0),
       );
       if (!hit) continue;
-      const at = hit.add(new THREE.Vector3(cab * 0.16, 0, side * 0.04));
-      glow(at.x, at.y, at.z, 0xfff1d8, 1.9, 0.9);
-      glow(at.x, at.y, at.z, 0xffffff, 0.5, 1);
-      glow(at.x, at.y, at.z, 0xffffff, 0.22, 1);
+      // On the lamp's glass, not ahead of it; a modest halo, so the lamp reads as lit and the cab's front is not
+      // lost in a white ball.
+      const at = hit.add(new THREE.Vector3(cab * 0.05, 0, side * 0.02));
+      glow(at.x, at.y, at.z, 0xfff1d8, 1.15, 0.5);
+      glow(at.x, at.y, at.z, 0xffffff, 0.36, 0.9);
+      glow(at.x, at.y, at.z, 0xffffff, 0.16, 1);
       const beam = new THREE.SpotLight(0xffe8c4, 60, 18, deg(28), 0.7, 1.6);
       beam.position.copy(at);
       beam.target.position.copy(at).add(new THREE.Vector3(cab * 8, -HEADLAMP_Y, side * 0.4));

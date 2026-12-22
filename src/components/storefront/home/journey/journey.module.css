@@ -40,7 +40,7 @@
  * notch moves the story a little; `--span` is the timeline's length (stages.ts).
  */
 .journey[data-live="true"] {
-  height: calc(var(--stage-h) + var(--span, 9.2) * 100svh);
+  height: calc(var(--stage-h) + var(--span, 9.4) * 100svh);
 }
 
 .stage {
@@ -73,33 +73,67 @@
   min-height: 0;
 }
 
-/* The dark a stage goes down into as it leaves and comes up out of as it arrives (`--dim`, 0 to 1). */
-.journey[data-live="true"] .scene::after {
-  content: "";
+/*
+ * The camera travels from one place to the next (see the timeline): two pictures are side by side with a wall's
+ * dark between them, so in the live stage a screen has no ground of its own - the stage's dark is the wall.
+ */
+.journey[data-live="true"] .stage {
+  background: #0a0a09;
+}
+
+.journey[data-live="true"] .scene {
+  background: transparent;
+}
+
+/* A place on the way between two stages: a picture with no words, only in the live stage. */
+.bridge {
+  display: none;
+}
+
+.journey[data-live="true"] .bridge {
+  display: block;
+}
+
+/* A place first seen through an opening of the one before: soft-edged, widening to the whole picture (`--open`). */
+.plateFrame {
+  --open: 1;
+}
+
+.journey[data-live="true"] .plateFrame[data-portal] {
+  -webkit-mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    #000 calc(34% + var(--open) * 170%),
+    transparent calc(92% + var(--open) * 170%)
+  );
+  mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    #000 calc(34% + var(--open) * 170%),
+    transparent calc(92% + var(--open) * 170%)
+  );
+}
+
+/* A hand-held camera is never quite still: at rest the picture breathes, a hundredth of its size over 13 seconds. */
+.journey[data-live="true"] .plate {
+  animation: breathe 13s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+
+  to {
+    transform: scale(1.012) translate(0.18%, -0.14%);
+  }
+}
+
+/* The lens's own falloff, the same over every picture. */
+.vignette {
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: #0b0b0a;
-  opacity: var(--dim, 0);
   pointer-events: none;
-}
-
-/*
- * A stage comes in through one soft-edged pass from the right (`--w` 0 to 1): the same move for every stage, so the
- * journey reads as one take going forward, not as slides wiped from every side.
- */
-.journey[data-live="true"] .scene:not(.hero) {
-  --w: 0;
-  -webkit-mask-image: linear-gradient(
-    270deg,
-    #000 calc(var(--w) * 170% - 70%),
-    transparent calc(var(--w) * 170%)
-  );
-  mask-image: linear-gradient(
-    270deg,
-    #000 calc(var(--w) * 170% - 70%),
-    transparent calc(var(--w) * 170%)
-  );
+  background: radial-gradient(ellipse 78% 82% at 50% 48%, transparent 58%, rgb(6 6 5 / 46%) 100%);
 }
 
 /* The frame centres the photograph's box over the screen; the box inside it is what the timeline moves. */
@@ -107,9 +141,11 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: max(100%, 78.3rem, calc(var(--stage-h) * 16 / 9));
+  /* Centred by its margins, not by a transform: the timeline's camera moves are this box's transform. */
+  --fw: max(100%, 78.3rem, calc(var(--stage-h) * 16 / 9));
+  width: var(--fw);
+  margin: calc(var(--fw) * -9 / 32) 0 0 calc(var(--fw) / -2);
   aspect-ratio: 16 / 9;
-  translate: -50% -50%;
   z-index: -3;
 }
 
@@ -123,7 +159,7 @@
 }
 
 .journey[data-live="true"] .plateFrame {
-  width: var(--frame-w);
+  --fw: var(--frame-w);
   top: calc(50% + (var(--frame-w) * 9 / 16 - var(--stage-h)) * (0.5 - var(--keep, 0.5)));
 }
 

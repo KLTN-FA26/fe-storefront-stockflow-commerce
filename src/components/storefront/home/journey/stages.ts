@@ -53,7 +53,6 @@ export const STAGES: readonly Stage[] = [
     body: "Bạn duyệt ảnh mẫu trong tài khoản. Trước khi in hàng loạt, bạn huỷ đơn không mất phí và được hoàn đủ tiền đã trả.",
     figure: { value: F.freeSampleRounds, unit: "vòng", label: "mẫu in miễn phí mỗi hợp đồng" },
     plate: "P7",
-    plateThen: "P6",
     words: "split",
   },
   {
@@ -86,9 +85,82 @@ export const STAGES: readonly Stage[] = [
  * screen, the five stages, and the moment the last one is over. The papers and the print stage have several beats and
  * get more room than the others.
  */
-export const STARTS = [0, 1, 2.45, 4.6, 6.2, 7.5, 8.8] as const;
+/**
+ * How the camera gets from one picture to the next. The journey is one camera going through real places, so a
+ * picture is never laid over another: the camera pulls its focus, travels (the two pictures side by side, a wall's
+ * dark between them, `towards` +1 right or down), or flies through an opening of the picture it is in, where the
+ * next is first seen small (`x`, `y` in percent of the picture, `from` its first size).
+ */
+export type Move =
+  | { kind: "focus" }
+  | { kind: "travel"; axis: "x" | "y"; towards: 1 | -1 }
+  | { kind: "fly"; x: number; y: number; from: number };
+
+/** The move that ends on each stage, from the picture before it (a bridge, when the stage has any). */
+export const STAGE_MOVES: Record<Stage["id"], Move> = {
+  // The cup is held; the counter goes soft and the desk comes sharp behind it.
+  design: { kind: "focus" },
+  // Tilt down, off the screen and the cup onto the sheet lying on the desk.
+  papers: { kind: "travel", axis: "y", towards: 1 },
+  // Down from the mezzanine to the proof on the light table.
+  sample: { kind: "travel", axis: "y", towards: 1 },
+  // Along the floor from the line to the warehouse.
+  cartons: { kind: "travel", axis: "x", towards: 1 },
+  // The crane comes down from over the yard to the truck, at eye level.
+  truck: { kind: "travel", axis: "y", towards: 1 },
+};
+
+/**
+ * Pictures the camera passes between two stages, with no words: the places on the way. `before` is the stage the
+ * camera is going to; a stage's bridges are passed in the order written. To add one, drop its file under
+ * `public/landing/` and add a row: the journey makes room for it (`BRIDGE` screens each). Only pictures the audit
+ * of the real process passed are here (QUY-TRINH-THAT.md): the two below as the staging floor and the yard. Its
+ * shots S1 to S10 (desk over the plant, flexo press, cup former, collecting table, rack aisle, racks from above,
+ * roof, staging, loading) are to be added as rows when their files arrive, in that order.
+ */
+export type Bridge = { id: string; src: string; before: Stage["id"]; move: Move };
+export const BRIDGES: readonly Bridge[] = [
+  // Up from the carton, over the floor where sealed cartons wait for their truck; far off, the open door.
+  {
+    id: "staging",
+    src: "/landing/extra/v5-goods-high-angle.png",
+    before: "truck",
+    move: { kind: "travel", axis: "y", towards: -1 },
+  },
+  // Out through that door: the yard from high up, a truck at the door.
+  {
+    id: "yard",
+    src: "/landing/extra/v6-dock-crane.png",
+    before: "truck",
+    move: { kind: "fly", x: 79, y: 23, from: 0.14 },
+  },
+];
+/** Scroll a bridge adds, in screens: the move that reaches it and a moment on it. */
+export const BRIDGE = 0.62;
+
+/** Screens of scroll from one stage's start to the next's, before bridges: the opening, then the five stages. */
+const LENGTHS = [1, 1.45, 2.15, 1.15, 1.3, 1.3] as const;
+const bridgesBefore = (index: number) =>
+  index >= 1 && index <= STAGES.length
+    ? BRIDGES.filter((bridge) => bridge.before === STAGES[index - 1]!.id)
+    : [];
+const starts = () => {
+  const out = [0];
+  LENGTHS.forEach((length, index) => {
+    const next = out[index]! + length + bridgesBefore(index + 1).length * BRIDGE;
+    out.push(Math.round(next * 100) / 100);
+  });
+  return out as unknown as readonly [number, number, number, number, number, number, number];
+};
+/** Where the opening and each stage start, and where the last ends, in screens of scroll. */
+export const STARTS = starts();
+/** When the camera has settled on each bridge. */
+export const BRIDGE_RESTS: readonly number[] = STAGES.flatMap((_, offset) => {
+  const waiting = bridgesBefore(offset + 1);
+  return waiting.map((_bridge, row) => STARTS[offset + 1]! - (waiting.length - row) * BRIDGE);
+});
 /** After the last stage: the truck is gone, the dock sinks into the dark the next section opens on. */
-export const JOURNEY_EXIT = 0.4;
+export const JOURNEY_EXIT = 0.6;
 export const JOURNEY_SPAN = STARTS[STARTS.length - 1]! + JOURNEY_EXIT;
 /** How long a stage takes to come in over the one before it, in the same units. */
 export const PASS = 0.56;
@@ -100,7 +172,7 @@ export const PASS = 0.56;
 export const BEATS = {
   design: { words: 0.3, flat: 0.8 },
   papers: { lines: 0.34, total: 0.7, signed: 1.14, plan: 1.5 },
-  sample: { proof: 0.4, plant: 0.96 },
+  sample: { proof: 0.4 },
   cartons: { scanned: 0.62 },
   truck: { lit: 0.56 },
 } as const;
@@ -110,8 +182,9 @@ export const RESTS: readonly number[] = [
   ...STAGES.flatMap((stage, index) =>
     Object.values(BEATS[stage.id]).map((offset) => STARTS[index + 1]! + offset),
   ),
+  ...BRIDGE_RESTS,
   JOURNEY_SPAN,
-];
+].sort((a, b) => a - b);
 
 /**
  * Where a scroll that has stopped is eased to, given where it stopped and which way it was going (+1 down, -1 up);
