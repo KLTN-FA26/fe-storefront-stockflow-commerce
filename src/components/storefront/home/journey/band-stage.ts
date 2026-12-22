@@ -1,22 +1,21 @@
 import gsap from "gsap";
 
 import { CUP_AXIS, FLAT, mountBand, type BandPose, type BandScene } from "./band-scene";
-import { CUP_PICTURE, layoutFor, type Box, type CupPose, type FlatArea } from "./layout";
+import { CUP_PICTURE, layoutFor, type CupPose, type FlatArea } from "./layout";
 
 /**
  * Directs the print band and the cup it comes off over the opening screen and the design stage; both stay with that
  * desk when the camera leaves it. The journey's timeline moves the figures of `show`; `render` works out from them, and
- * from the window's size (layout.ts), where the cup stands and where its template comes to stand beside it. The pointer
+ * from the window's size (layout.ts), where the cup stands and where its template comes to hang behind it. The pointer
  * turns the cup a little on the opening screen, and lets go again smoothly.
  */
 
 export interface Show {
-  /** Where the cup is: 0 the opening screen's place, 1 the design stage's, 2 its place beside the flat piece. */
+  /** Where the cup is: 0 the opening screen's place, 1 the design stage's, 2 its place before the flat piece. */
   stand: number;
   turn: number;
   open: number;
   place: number;
-  check: number;
   dims: number;
 }
 
@@ -45,7 +44,7 @@ export function createBandStage({
   dims: SVGSVGElement | null;
   flatArea: FlatArea | null;
 }): BandStage {
-  const show: Show = { stand: 0, turn: -0.25, open: 0, place: 0, check: 0, dims: 0 };
+  const show: Show = { stand: 0, turn: -0.25, open: 0, place: 0, dims: 0 };
   let scene: BandScene | null = null;
   let look = { ink: "", text: "" };
   let lost = false;
@@ -89,8 +88,6 @@ export function createBandStage({
       lean: 0,
       swing: -0.32 * Math.sin(Math.PI * Math.min(1, show.place)),
       tilt: 0,
-      floor: at.floor,
-      check: show.check,
       wipe: clock.wipe,
       opacity: 1,
     };
@@ -106,29 +103,24 @@ export function createBandStage({
   /** The piece's width and height as a drawing gives them: a fine line, a tick every centimetre, the figure. */
   const drawDims = () => {
     if (!dims || !across?.line || !upright?.line) return;
-    const grown = gsap.utils.clamp(0, 1, show.dims);
-    dims.style.opacity = String(grown);
-    if (grown <= 0) return;
+    dims.style.opacity = String(gsap.utils.clamp(0, 1, show.dims));
+    if (show.dims <= 0) return;
     const { sheet } = at;
-    const over: Box = at.dims.across;
-    const beside: Box = at.dims.upright;
-    const y = over.bottom - 5;
-    const x = beside.left + 5;
-    const wide = (sheet.right - sheet.left) * grown;
+    const y = at.dims.across.bottom - 5;
+    const x = at.dims.upright.left + 5;
+    const wide = sheet.right - sheet.left;
     // What is measured is the print area; the piece goes on under it by the strip a press leaves bare.
     const high = flatArea
-      ? ((sheet.right - sheet.left) * flatArea.heightMm) / flatArea.widthMm
+      ? (wide * flatArea.heightMm) / flatArea.widthMm
       : sheet.bottom - sheet.top;
     const foot = sheet.top + high;
-    const tall = high * grown;
-    const from = (sheet.left + sheet.right - wide) / 2;
-    let path = `M${from} ${y}h${wide}M${from} ${y - 5}v10M${from + wide} ${y - 5}v10`;
-    let rise = `M${x} ${foot}v${-tall}M${x - 5} ${foot}h10M${x - 5} ${foot - tall}h10`;
+    let path = `M${sheet.left} ${y}h${wide}M${sheet.left} ${y - 5}v10M${sheet.right} ${y - 5}v10`;
+    let rise = `M${x} ${foot}v${-high}M${x - 5} ${foot}h10M${x - 5} ${sheet.top}h10`;
     if (flatArea) {
-      const cm = ((sheet.right - sheet.left) / flatArea.widthMm) * 10;
-      for (let d = cm; d < wide; d += cm) path += `M${from + d} ${y}v-3`;
+      const cm = (wide / flatArea.widthMm) * 10;
+      for (let d = cm; d < wide; d += cm) path += `M${sheet.left + d} ${y}v-3`;
       const up = (high / flatArea.heightMm) * 10;
-      for (let d = up; d < tall; d += up) rise += `M${x} ${foot - d}h3`;
+      for (let d = up; d < high; d += up) rise += `M${x} ${foot - d}h3`;
     }
     across.line.setAttribute("d", path);
     // A height without its figure says nothing.

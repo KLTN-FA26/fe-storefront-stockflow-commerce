@@ -12,8 +12,8 @@ import { printBand } from "./cup-composite";
  * follow from the same figures.
  *
  * On the cup the ink is multiplied by the photograph's own light, sampled from the cup's picture, so the printed
- * cup is a printed photograph; off the cup the sheet is lit by the desk lamp. Plain WebGL: one grid of vertices
- * drawn twice (its shadow, itself) and nothing runs unless `draw` is called.
+ * cup is a printed photograph; off the cup the sheet is lit by the desk lamp. Plain WebGL: one grid of vertices,
+ * and nothing runs unless `draw` is called.
  */
 
 // ---- the band's figures, in the cup picture's own pixels (800 x 1000)
@@ -55,11 +55,11 @@ const EYE = -308;
 /** The lens the free sheet is seen with, in widths of the sheet: closer, so its turning reads. */
 const NEAR = 3.1;
 
-// ---- the grid: the band itself plus a margin round it for the shadow's soft edge
+// ---- the grid: the band itself plus a hair of margin round it, so that its cut edge is drawn smooth
 const COLUMNS = 168;
 const ROWS = 12;
-const MARGIN = 150;
-const MARGIN_COLUMNS = 6;
+const MARGIN = 12;
+const MARGIN_COLUMNS = 1;
 const TOTAL = COLUMNS + MARGIN_COLUMNS * 2;
 const STRIDE = 10;
 
@@ -81,10 +81,6 @@ export interface BandPose {
   lean: number;
   swing: number;
   tilt: number;
-  /** 0 to 1: how much of the safe area's line has been drawn; the light goes with its end. */
-  check: number;
-  /** Down the stage: the table the sheet comes to stand on. */
-  floor: number;
   /** 0 to 1: the new colour's way round the band. */
   wipe: number;
   opacity: number;
@@ -104,18 +100,12 @@ layout(location=2) in vec4 band; // along (units), down (units), opened, flat sh
 uniform vec2 stage;
 uniform vec2 eye;
 uniform float lens;
-uniform vec4 fall; // the shadow: the table's height on the stage, how far it falls aside and away, 1 when drawn
 out vec3 vNormal;
 out vec4 vBand;
 out vec2 vStage;
 void main() {
   float w = (lens - at.z) / lens;
   vec2 seen = eye + (at.xy - eye) / w;
-  if (fall.w > 0.5) {
-    // Laid on the table behind the sheet: each point falls from its height over it.
-    float up = max(0.0, fall.x - seen.y);
-    seen = vec2(seen.x + up * fall.y, fall.x - up * fall.z);
-  }
   vNormal = normal;
   vBand = band;
   vStage = seen;
@@ -127,17 +117,15 @@ precision highp float;
 in vec3 vNormal;
 in vec4 vBand;
 in vec2 vStage;
-uniform int mode;
+uniform float free_; // 1 for the sheet that has come off and hangs behind the cup, 0 for the print on it
 uniform sampler2D art;
 uniform sampler2D before;
 uniform sampler2D photo;
 uniform vec4 cupBox;
 uniform vec4 size; // band length at its middle, slant, outer over middle radius, inner over middle radius
-uniform float check;
 uniform float wipe;
 uniform float turn;
 uniform float opacity;
-uniform float soft;
 out vec4 colour;
 
 float hash(vec2 p) {
@@ -167,11 +155,6 @@ void main() {
   // On the cup the two ends are glued: they meet with a hair to spare, and no edge shows until the band opens.
   float ends = min(along, size.x - along) * widen + (1.0 - off) * 1.6;
   float edge = min(ends, min(down, size.y - down));
-  if (mode == 1) {
-    float dark = smoothstep(-soft, soft * 0.9, edge);
-    colour = vec4(0.0, 0.0, 0.0, dark * opacity);
-    return;
-  }
   float cover = clamp(edge / fwidth(edge) + 0.5, 0.0, 1.0);
   if (cover < 0.02) discard;
   vec2 uv = vec2(along / size.x, down / size.y);
@@ -197,7 +180,7 @@ void main() {
   float key = max(dot(n, lamp), 0.0);
   float room = max(dot(n, normalize(vec3(-0.8, 0.15, 0.55))), 0.0);
   vec3 light = vec3(1.0, 0.975, 0.93) * key * 0.9 + vec3(0.72, 0.78, 0.84) * room * 0.2 + 0.1;
-  if (!front_) light *= 0.62;
+  if (!front_) light = max(light * 0.62, vec3(0.42));
   float sheen = pow(max(dot(reflect(-lamp, n), vec3(0.0, 0.0, 1.0)), 0.0), 18.0) * covered;
   vec3 free = plate(ink * light * (1.0 + grain * 0.1)) + sheen * vec3(0.10, 0.095, 0.08);
   // The cut edge catches the light.
@@ -207,17 +190,21 @@ void main() {
   c += wet * covered * 0.22;
   float a = cover * mix(shot.a, 1.0, off);
 
-  if (check > 0.0) {
-    // The safe area's line is drawn behind a light that goes along the band.
-    float head = check * 1.16 - 0.08;
+  // The safe area's line is on the paper wherever it lies flat, at whatever point of the way it is looked at.
+  float flat_ = front_ ? free_ * smoothstep(0.8, 1.0, opened) : 0.0;
+  if (flat_ > 0.0) {
     float px = fwidth(edge);
     float line = 1.0 - smoothstep(0.7 * px, 1.7 * px, abs(edge - 26.0));
     float run = ends < min(down, size.y - down) + 0.5 ? down : along;
     line *= smoothstep(0.38, 0.42, abs(fract(run / 26.0) - 0.5) * 2.0);
     vec3 mark = covered > 0.5 ? vec3(0.98) : vec3(0.16);
-    c = mix(c, mark, line * 0.72 * step(uv.x, head));
-    float beam = exp(-pow((uv.x - head) / 0.011, 2.0)) + 0.34 * exp(-pow((uv.x - head + 0.035) / 0.045, 2.0));
-    c += beam * vec3(0.26, 0.24, 0.2) * step(0.001, 1.0 - check) * smoothstep(0.0, 0.06, check) * smoothstep(1.0, 0.94, check);
+    c = mix(c, mark, line * 0.72 * flat_);
+  }
+  if (free_ > 0.0) {
+    // The cup stands before it and keeps a little of the lamp off it.
+    a *= 1.0 - shot.a;
+    vec2 aside = (vStage - cupBox.xy) / cupBox.zw + vec2(-0.02, -0.01);
+    c *= 1.0 - 0.6 * textureLod(photo, aside, 5.0).a;
   }
   a *= opacity;
   colour = vec4(clamp(c, 0.0, 1.0) * a, a);
@@ -287,8 +274,7 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
   gl.useProgram(program);
 
   const names = [
-    "stage", "eye", "lens", "fall", "mode", "art", "before", "photo", "cupBox", "size", "check", "wipe", "turn",
-    "opacity", "soft",
+    "stage", "eye", "lens", "free_", "art", "before", "photo", "cupBox", "size", "wipe", "turn", "opacity",
   ] as const; // prettier-ignore
   const at = Object.fromEntries(
     names.map((name) => [name, gl.getUniformLocation(program, name)]),
@@ -450,13 +436,10 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
     ];
     const cupTop = pose.cupY - pose.cupHeight / 2;
     const now = [pose.cupX + heart[0] * k, cupTop - (TIP + heart[1]) * k, heart[2] * k] as const;
-    // Off the cup towards the lens first, open at the back as it is, and only then to its side.
-    const lift = Math.sin(Math.PI * Math.min(1, place)) * 0.34 * pose.cupHeight;
-    const aside = smooth((place - 0.12) / 0.88);
     const goal = [
-      mix(now[0], pose.x, aside),
-      mix(now[1], pose.y, aside) - lift * 0.12,
-      mix(now[2], 0, place) + lift,
+      mix(now[0], pose.x, place),
+      mix(now[1], pose.y, place),
+      mix(now[2], 0, place),
     ] as const;
 
     let o = 0;
@@ -540,13 +523,12 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
         gl.uniform1f(at.lens, eye.lens);
       };
       const paper = () => {
-        gl.uniform1i(at.mode, 0);
         gl.uniform1f(at.opacity, pose.opacity);
         gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
       };
 
       gl.uniform2f(at.stage, size.width, size.height);
-      gl.uniform4f(at.fall, 0, 0, 0, 0);
+      gl.uniform1f(at.free_, 0);
       gl.uniform1i(at.art, current);
       gl.uniform1i(at.before, 1 - current);
       gl.uniform1i(at.photo, 2);
@@ -580,6 +562,8 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
             block[o] = pose.cupX + Math.sin(angle) * radius * k;
             block[o + 1] = cupTop + down * k;
             block[o + 2] = Math.cos(angle) * radius * k;
+            // Well inside the band, where nothing is cut off.
+            block[o + 6] = block[o + 7] = SLANT / 2;
             o += STRIDE;
           }
         }
@@ -587,12 +571,10 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
         gl.bindBuffer(gl.ARRAY_BUFFER, solid.buffer);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, block);
         gl.colorMask(false, false, false, false);
-        gl.uniform1i(at.mode, 1);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, (CUP_SIDES + 1) * 2);
         gl.colorMask(true, true, true, true);
       }
 
-      gl.uniform1f(at.check, 0);
       if (pose.open <= 0 && pose.place <= 0) {
         set(pose);
         paper();
@@ -602,29 +584,10 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
       // them the print would sink into the cup and come out of it again in splinters.
       set({ ...pose, open: 0, place: 0, lean: 0, swing: 0, tilt: 0 });
       paper();
-      // From here on the sheet is in front of the cup or beside it.
+      // It comes out from behind the cup: whatever the moment, the cup stands whole and its print is seen once.
       gl.clear(gl.DEPTH_BUFFER_BIT);
       set(pose);
-      // Still rolled and in the air it has none: folded over itself, its outline is no shadow's.
-      const near =
-        smooth((pose.place - 0.55) / 0.45) * smooth((pose.open - 0.8) / 0.2) * pose.opacity;
-      if (near > 0) {
-        // One shadow on the table behind it, dense where it stands, gone a little way off.
-        gl.disable(gl.DEPTH_TEST);
-        gl.uniform1i(at.mode, 1);
-        for (const [aside, away, blur, dark] of [
-          [0.1, 0.17, 90, 0.5],
-          [0.02, 0.035, 30, 0.55],
-        ] as const) {
-          gl.uniform4f(at.fall, pose.floor, aside, away, 1);
-          gl.uniform1f(at.soft, blur);
-          gl.uniform1f(at.opacity, dark * near);
-          gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
-        }
-        gl.uniform4f(at.fall, 0, 0, 0, 0);
-        gl.enable(gl.DEPTH_TEST);
-      }
-      gl.uniform1f(at.check, pose.check);
+      gl.uniform1f(at.free_, 1);
       paper();
     },
     dispose() {

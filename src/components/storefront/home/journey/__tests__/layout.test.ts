@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { type Box, cupBody, layoutFor, PIECE_ASPECT } from "../layout";
+import { FLAT } from "../band-scene";
+import { type Box, CUP_PICTURE, cupBody, layoutFor, PIECE_ASPECT, PIECE_SPREAD } from "../layout";
 import measured from "../papers.measured.json";
 import { STAMPS, TOTAL } from "../papers";
 
@@ -20,22 +21,52 @@ describe.each(WINDOWS)("the stage in a window of %i by %i", (width, tall) => {
   const height = tall - HEADER;
   const at = layoutFor(width, height);
 
-  it("keeps the cup, the sheet, its measuring lines and the words off each other", () => {
-    const things = Object.entries({
-      words: at.words,
-      cup: cupBody(at.flat),
-      sheet: at.sheet,
-      across: at.dims.across,
-      upright: at.dims.upright,
-    });
-    for (const [index, [name, box]] of things.entries())
-      for (const [other, second] of things.slice(index + 1))
-        expect(meet(box, second), `${name} on ${other}`).toBe(false);
-    for (const [name, box] of things.slice(1)) {
-      expect(box.right, name).toBeLessThanOrEqual(width);
-      expect(box.top, name).toBeGreaterThan(0);
-      expect(box.bottom, name).toBeLessThan(height * 0.88);
+  const cup = cupBody(at.flat);
+  /** The cup and the flat piece with its line's name over it. */
+  const group: Box = {
+    left: cup.left,
+    right: at.sheet.right,
+    top: at.dims.across.top,
+    bottom: cup.bottom,
+  };
+
+  it("keeps the words and the measuring lines off everything, and all of it in the picture", () => {
+    const { words, sheet } = at;
+    const { across, upright } = at.dims;
+    for (const [box, second] of [
+      [words, cup],
+      [words, sheet],
+      [across, cup],
+      [across, sheet],
+      [upright, sheet],
+    ] as const)
+      expect(meet(box, second)).toBe(false);
+    for (const box of [cup, sheet, across, upright]) {
+      expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.top).toBeGreaterThan(0);
+      expect(box.bottom).toBeLessThan(height * 0.88);
     }
+  });
+
+  it("stands the cup before the flat piece's empty corner only", () => {
+    const across = at.sheet.right - at.sheet.left;
+    expect(cup.right).toBeGreaterThan(at.sheet.left);
+    expect((cup.right - at.sheet.left) / across).toBeLessThan(0.18);
+  });
+
+  it("draws the cup and the flat piece at one scale, the piece clear of the table", () => {
+    const across = at.sheet.right - at.sheet.left;
+    expect(across / (cup.right - cup.left)).toBeCloseTo(PIECE_SPREAD, 3);
+    expect(PIECE_SPREAD).toBeCloseTo(
+      FLAT.width / ((CUP_PICTURE.right - CUP_PICTURE.left) * 800),
+      2,
+    );
+    expect(cup.bottom - at.sheet.bottom).toBeGreaterThan(height * 0.08);
+  });
+
+  it("hangs the two of them in the middle of what the words leave free, level with the words", () => {
+    expect(group.left - at.words.right).toBeCloseTo(width - group.right, 0);
+    expect((group.top + group.bottom) / 2 / height).toBeCloseTo(0.476, 2);
   });
 
   it("measures the sheet's own width and height", () => {

@@ -1,6 +1,6 @@
 /**
  * Where things stand in the window, worked out from its size alone: the words' column, the cup on the opening screen
- * and at the design stage, the flat piece beside it with its measuring lines, the blanks at the press, the aisle. The
+ * and at the design stage, the flat piece behind it with its measuring lines, the blanks at the press, the aisle. The
  * scene, the film and the test that nothing lies on anything else (`layout.test.ts`) read the same figures, and the
  * stylesheet lays the column and the opening cup out with the same rules (journey.module.css).
  */
@@ -28,6 +28,10 @@ export const CUP_PICTURE = {
 } as const;
 /** Width over height of the wall laid flat (`FLAT` of band-scene.ts): the 12 oz template and the bare strip under it. */
 export const PIECE_ASPECT = 2.089;
+/** How much wider than the cup its wall is once laid flat, both at one scale. */
+export const PIECE_SPREAD = 2.897;
+/** How much of the cup stands out past the flat piece; the rest of it hides that piece's empty corner. */
+const CLEAR = 0.52;
 /** The cup's middle on the opening screen, in shares of the column and the stage; its size in its own unit. */
 export const HERO_CUP = { x: 0.7, y: 0.47, size: 0.78, most: 0.845 } as const;
 
@@ -37,8 +41,10 @@ export const DIMS = { gap: 18, label: 26 } as const;
 /** What the words take of the column, and the air kept between them and any object. */
 const WORDS = 0.335;
 const AIR = 0.03;
-/** Where the cup's foot and the sheet's lower corners stand on the table, down the stage. */
+/** Where the cup's foot stands on the table, down the stage. */
 const FLOOR = 0.82;
+/** The middle of the cup and its flat piece together: between the words' middle and that of the picture over the rail. */
+const LEVEL = 0.476;
 const EDGE = 40;
 
 /** The first stack's left edge, the front one's right and the last one's, in shares of the photograph of the blanks. */
@@ -100,17 +106,20 @@ export function layoutFor(width: number, height: number) {
   const alone = Math.min(0.8 * height * wide, (to - from) * 0.6);
   const design = standing((from + to) / 2 - alone / 2, alone);
 
-  // The cup, some air, the sheet and its height's line share the width: the air is a tenth of the sheet, the cup
-  // four tenths of it. On a tall window the sheet stops growing and the group stands in the middle.
-  const room = to - from - DIMS.gap - DIMS.label;
-  const across = Math.min(room / 1.5, height * 0.46 * PIECE_ASPECT);
-  const start = from + (room - across * 1.5) / 2;
-  const flat = standing(start, across * 0.4);
+  // The flat piece hangs in the air behind the cup, at the cup's own scale, with as much air left of the two as right of
+  // them. It is a drawing, not a thing on the table: it stops well over the cup's foot, and the group's middle is level
+  // with the words. A tall window gives the group more air, a low one bounds the piece.
+  const free = width - words.right;
+  const body = Math.min((free * 0.85) / (PIECE_SPREAD + CLEAR), height * 0.385);
+  const across = body * PIECE_SPREAD;
+  const start = words.right + (free - across - body * CLEAR) / 2;
+  const flat = standing(start, body);
+  const top = (2 * LEVEL - FLOOR) * height + DIMS.gap + DIMS.label;
   const sheet: Box = {
-    left: start + across * 0.5,
-    right: start + across * 1.5,
-    top: floor - across / PIECE_ASPECT,
-    bottom: floor,
+    left: start + body * CLEAR,
+    right: start + body * CLEAR + across,
+    top,
+    bottom: top + across / PIECE_ASPECT,
   };
   const dims = {
     across: {
@@ -156,7 +165,6 @@ export function layoutFor(width: number, height: number) {
     flat,
     sheet,
     dims,
-    floor,
     blanks,
     stacks,
     /** The far end of the aisle, in shares of the window: right of the words, a little under the middle. */
