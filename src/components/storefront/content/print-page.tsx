@@ -37,13 +37,13 @@ export function PrintMethodsPage({
         id={layouts.id}
         data-stop=""
         aria-labelledby={`${layouts.id}-title`}
-        className="page-screen bg-print-indigo text-stock-paper flex scroll-mt-[var(--header-h)] flex-col justify-center [--ink-mark:var(--print-pale)]"
+        className="page-screen bg-print-indigo text-stock-paper relative flex scroll-mt-[var(--header-h)] flex-col justify-center [--ink-mark:var(--print-pale)]"
       >
         <div className={cn(contentContainer, "grid grid-cols-12 items-center gap-x-6 py-10")}>
           <div className="col-span-8 pr-10">
             <h2
               id={`${layouts.id}-title`}
-              className="heading-serif mb-10 text-[2.875rem] leading-[3.375rem]"
+              className="heading-serif big:mb-16 big:text-[3.75rem] big:leading-[4.25rem] mb-10 text-[2.875rem] leading-[3.375rem]"
             >
               {layouts.title}
             </h2>
@@ -57,15 +57,15 @@ export function PrintMethodsPage({
               ))}
             </ul>
           </div>
-          <div className="relative col-span-4 aspect-[4/3]">
-            <Image
-              src={layouts.picture.src}
-              alt={layouts.picture.alt}
-              fill
-              sizes="33vw"
-              className="object-cover"
-            />
-          </div>
+        </div>
+        <div className="absolute inset-y-0 right-0 w-[34%]">
+          <Image
+            src={layouts.picture.src}
+            alt={layouts.picture.alt}
+            fill
+            sizes="60vw"
+            className="object-cover"
+          />
         </div>
       </section>
 

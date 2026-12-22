@@ -30,13 +30,17 @@ function Step({ step, number }: { step: ProcessStep; number: number }) {
           {number}
         </span>
         <div>
-          <h3 className="text-[1.375rem] leading-8 font-semibold">
-            <span className="sr-only">Bước {number}:</span> {step.title}
-          </h3>
-          <p className="text-read text-pretty">
+          <div className="flex items-baseline gap-x-5">
+            <h3 className="text-[1.375rem] leading-8 font-semibold">
+              <span className="sr-only">Bước {number}:</span> {step.title}
+            </h3>
             {step.yours ? (
-              <span className="text-print-pale font-semibold">Bạn cần làm. </span>
+              <p className="text-print-pale text-[0.9375rem] font-semibold whitespace-nowrap">
+                Bạn cần làm
+              </p>
             ) : null}
+          </div>
+          <p className="text-read text-pretty">
             <RichText text={step.who} />
           </p>
           <dl className="mt-1.5 text-[0.9375rem] leading-6">

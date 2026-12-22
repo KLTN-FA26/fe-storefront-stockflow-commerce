@@ -13,7 +13,7 @@ const TORN = `polygon(${Array.from({ length: 41 }, (_, index) => {
  */
 export function DayLeaves({ days, label }: { days: number; label: string }) {
   return (
-    <div className="big:scale-[1.18] relative h-[29rem] origin-[20%_50%]">
+    <div className="big:translate-x-8 big:scale-[1.18] relative h-[29rem] origin-[20%_50%]">
       {Array.from({ length: days }, (_, index) => {
         const day = index + 1;
         const last = day === days;
