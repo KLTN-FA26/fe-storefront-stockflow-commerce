@@ -85,16 +85,33 @@
   /* ------------------------------------------------------------- openings */
 
   /* A studio lamp is turned up beside a set that stands there already: the dark draws off along it, and the camera
-     comes to rest. The dark is twice as long as the set and clears toward its left end (`lamp-edge.webp`). */
+     comes to rest. The dark is twice as long as the set and clears toward its left end along
+     the curve of a real penumbra. It is drawn, not fetched, so it is whole from the first frame. */
   .m-lamp-dark::before {
     content: "";
     position: absolute;
     inset: -2% auto -2% 0;
     width: 200%;
     opacity: 0;
-    background:
-      url("/print/lamp-edge.webp") 0 0 / 45% 100% no-repeat,
-      linear-gradient(var(--lamp-off), var(--lamp-off)) 100% 0 / 55.05% 100% no-repeat;
+    background: linear-gradient(
+      to right,
+      transparent 0,
+      color-mix(in srgb, var(--lamp-off) 0.2%, transparent) 2.81%,
+      color-mix(in srgb, var(--lamp-off) 1.6%, transparent) 5.62%,
+      color-mix(in srgb, var(--lamp-off) 4.9%, transparent) 8.44%,
+      color-mix(in srgb, var(--lamp-off) 10.4%, transparent) 11.25%,
+      color-mix(in srgb, var(--lamp-off) 18%, transparent) 14.06%,
+      color-mix(in srgb, var(--lamp-off) 27.6%, transparent) 16.88%,
+      color-mix(in srgb, var(--lamp-off) 38.5%, transparent) 19.69%,
+      color-mix(in srgb, var(--lamp-off) 50%, transparent) 22.5%,
+      color-mix(in srgb, var(--lamp-off) 61.7%, transparent) 25.31%,
+      color-mix(in srgb, var(--lamp-off) 72.5%, transparent) 28.12%,
+      color-mix(in srgb, var(--lamp-off) 82%, transparent) 30.94%,
+      color-mix(in srgb, var(--lamp-off) 89.7%, transparent) 33.75%,
+      color-mix(in srgb, var(--lamp-off) 95.1%, transparent) 36.56%,
+      color-mix(in srgb, var(--lamp-off) 98.4%, transparent) 39.38%,
+      var(--lamp-off) 45%
+    );
     animation: m-lamp-dark 1500ms cubic-bezier(0.35, 0, 0.35, 1) backwards;
   }
   .m-lamp-dark[data-lamp="none"]::before {
