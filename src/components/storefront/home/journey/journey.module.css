@@ -74,34 +74,11 @@
 }
 
 /*
- * A stage comes in through one soft-edged pass from the right (`--w` 0 to 1): the same move for every stage, so the
- * journey reads as one take going forward, not as slides wiped from every side.
+ * The stages follow one another as the camera goes, not as edges crossing the screen. A picture that comes in on the
+ * same strip as the one before is lapped over it by a soft edge (`--lap`, from the side `--lap-to` starts at) that is
+ * only there while the strip runs.
  */
-.journey[data-live="true"] .scene:not(.hero) {
-  --w: 0;
-  -webkit-mask-image: linear-gradient(
-    270deg,
-    #000 calc(var(--w) * 170% - 70%),
-    transparent calc(var(--w) * 170%)
-  );
-  mask-image: linear-gradient(
-    270deg,
-    #000 calc(var(--w) * 170% - 70%),
-    transparent calc(var(--w) * 170%)
-  );
-}
-
-/*
- * The first three legs are the camera's own way, not an edge crossing the screen. A picture that comes in on the same
- * strip as the one before is lapped over it by a soft edge (`--lap`) that is only there while the strip runs.
- */
-.journey[data-live="true"] .scene[data-scene="design"] {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-.journey[data-live="true"] :is(.scene[data-scene="papers"], .scene[data-scene="sample"]),
-.journey[data-live="true"] .plate[data-plate-then] {
+.journey[data-live="true"] .scene:not(.hero, [data-scene="design"]) {
   --lap: 0;
   --lap-to: 90deg;
   -webkit-mask-image: linear-gradient(
@@ -112,8 +89,29 @@
   mask-image: linear-gradient(var(--lap-to), rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
 }
 
-.journey[data-live="true"] .scene[data-scene="papers"] {
-  --lap-to: 180deg;
+/* The way down the aisle is only there for the journey; without it the stages follow each other directly. */
+.aisle {
+  display: none;
+}
+
+.journey[data-live="true"] .aisle {
+  display: block;
+  visibility: hidden;
+}
+
+.aisle .shade {
+  background: linear-gradient(0deg, rgb(10 10 9 / 78%) 0%, rgb(10 10 9 / 30%) 22%, transparent 42%);
+}
+
+.placeName {
+  position: absolute;
+  left: var(--pad);
+  bottom: calc(var(--rail-h, 5rem) + 1rem);
+  margin: 0;
+  font-size: calc(var(--text) * 2);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
 /* A hand on the camera: the pictures behind the cup are never quite still. The same breath for all, in step. */
@@ -278,11 +276,9 @@
 
 /*
  * Around the proof: the top band under the headline and the bench at the bottom right under the figure; the sheet
- * and the sample cup between them stay as shot. `--then` (0 to 1) is the plant's picture coming in, brighter at the
- * top left, so the band deepens with it.
+ * and the sample cup between them stay as shot.
  */
 .scene[data-words="split"] .shade {
-  --then: 0;
   background:
     /* The headline's corner: the light falls off there, over the far corner of the sheet too. */
     radial-gradient(
@@ -292,16 +288,11 @@
       rgb(10 10 9 / 40%) 78%,
       transparent 100%
     ),
-    linear-gradient(
-      180deg,
-      rgb(10 10 9 / calc(70% + var(--then) * 20%)) 0%,
-      rgb(10 10 9 / calc(30% + var(--then) * 40%)) 14%,
-      transparent calc(26% + var(--then) * 14%)
-    ),
+    linear-gradient(180deg, rgb(10 10 9 / 70%) 0%, rgb(10 10 9 / 30%) 14%, transparent 26%),
     radial-gradient(
       ellipse 52% 66% at 88% 100%,
-      rgb(10 10 9 / calc(86% * (1 - var(--then)))) 0%,
-      rgb(10 10 9 / calc(62% * (1 - var(--then)))) 48%,
+      rgb(10 10 9 / 86%) 0%,
+      rgb(10 10 9 / 62%) 48%,
       transparent 100%
     ),
     linear-gradient(0deg, rgb(10 10 9 / 62%) 0%, transparent 20%);

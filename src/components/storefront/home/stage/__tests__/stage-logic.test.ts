@@ -4,6 +4,7 @@ import { APP_ROUTES, STORE_ROUTES } from "@/constants";
 
 import { LANDING_ASSETS } from "../../data/landing-assets";
 import {
+  AISLE_REST,
   CUP_MARKS,
   JOURNEY_SPAN,
   PASSES,
@@ -44,7 +45,10 @@ describe("the journey's stages", () => {
     expect([...RESTS]).toEqual([...RESTS].sort((a, b) => a - b));
     STAGES.forEach((_, index) => {
       const next = STARTS[index + 2]!;
-      const rests = RESTS.filter((rest) => rest >= STARTS[index + 1]! && rest < next);
+      // The stop between the racks is on the way to a stage, not one of its own moments.
+      const rests = RESTS.filter(
+        (rest) => rest >= STARTS[index + 1]! && rest < next && rest !== AISLE_REST,
+      );
       expect(rests.length).toBeGreaterThan(0);
       if (index < STAGES.length - 1)
         expect(rests.at(-1)!).toBeLessThanOrEqual(next - PASSES[index + 2]!);
@@ -65,7 +69,7 @@ describe("the journey's stages", () => {
     // Going back up, the pass is undone from the same distance.
     expect(restFor(papers! - PASSES[2] * 0.5, -1)).toBe(RESTS[2]);
     for (let at = 0; at <= JOURNEY_SPAN; at += 0.05) {
-      for (const going of [1, -1]) expect(Math.abs(restFor(at, going) - at)).toBeLessThan(1.3);
+      for (const going of [1, -1]) expect(Math.abs(restFor(at, going) - at)).toBeLessThan(1.5);
     }
   });
 });

@@ -14,8 +14,6 @@ export interface Stage {
   /** The figure that counts up, and what it counts. */
   figure: { value: number; unit: string; label: string };
   plate: LandingAssetId;
-  /** A second picture the stage moves on to, over the first. */
-  plateThen?: LandingAssetId;
   foreground?: LandingAssetId;
   /**
    * Where the words stand and the side they come in from. `split` puts the headline at the top left and the figure
@@ -53,7 +51,6 @@ export const STAGES: readonly Stage[] = [
     body: "Bạn duyệt ảnh mẫu trong tài khoản. Trước khi in hàng loạt, bạn huỷ đơn không mất phí và được hoàn đủ tiền đã trả.",
     figure: { value: F.freeSampleRounds, unit: "vòng", label: "mẫu in miễn phí mỗi hợp đồng" },
     plate: "P7",
-    plateThen: "P6",
     words: "split",
   },
   {
@@ -86,16 +83,16 @@ export const STAGES: readonly Stage[] = [
  * screen, the five stages, and the moment the last one is over. The papers and the print stage have several beats and
  * get more room than the others.
  */
-export const STARTS = [0, 1.2, 3.35, 5.9, 7.6, 8.9, 10.2] as const;
+export const STARTS = [0, 1.2, 3.35, 5.9, 8.9, 10.4, 11.7] as const;
 /** After the last stage: the truck is gone, the dock sinks into the dark the next section opens on. */
 export const JOURNEY_EXIT = 0.4;
 export const JOURNEY_SPAN = STARTS[STARTS.length - 1]! + JOURNEY_EXIT;
 /**
- * How long each cut takes to the stage it leads to, in the same units; the opening screen has none. The first
- * three are one way of the camera, with the cup and then the sheet that came off it kept in frame, and get the room
- * to be watched.
+ * How long each cut takes to the stage it leads to, in the same units; the opening screen has none. Each
+ * is a move of one camera on its way from the counter to the dock; the longest goes from the bench through the warehouse and
+ * stops there once (`AISLE_REST`).
  */
-export const PASSES = [0, 0.9, 1, 1, 0.56, 0.56] as const;
+export const PASSES = [0, 0.9, 1, 1, 2.35, 0.7] as const;
 
 /**
  * The moments at which a screen is composed and everything on it has settled: where a scroll that stops nearby is
@@ -104,37 +101,46 @@ export const PASSES = [0, 0.9, 1, 1, 0.56, 0.56] as const;
 export const BEATS = {
   design: { words: 0.4, flat: 1.12 },
   papers: { lines: 0.34, total: 0.7, signed: 1.14, plan: 1.5 },
-  sample: { proof: 0.4, plant: 1.1 },
+  sample: { proof: 0.4 },
   cartons: { scanned: 0.62 },
   truck: { lit: 0.56 },
 } as const;
 
+/** On the way to the carton the camera stands between the racks. */
+export const AISLE_REST = STARTS[4] - 0.95;
+
 export const RESTS: readonly number[] = [
   0,
-  ...STAGES.flatMap((stage, index) =>
-    Object.values(BEATS[stage.id]).map((offset) => STARTS[index + 1]! + offset),
-  ),
+  ...STAGES.flatMap((stage, index) => [
+    ...(stage.id === "cartons" ? [AISLE_REST] : []),
+    ...Object.values(BEATS[stage.id]).map((offset) => STARTS[index + 1]! + offset),
+  ]),
   JOURNEY_SPAN,
 ];
 
+/** Every move of the camera from one place to the next: where it sets off, and the rest it arrives at. */
+const LEGS: readonly (readonly [number, number])[] = STAGES.flatMap((stage, index) => {
+  const from = STARTS[index + 1]! - PASSES[index + 1]!;
+  const settled = STARTS[index + 1]! + Object.values(BEATS[stage.id])[0]!;
+  return stage.id === "cartons"
+    ? [[from, AISLE_REST] as const, [AISLE_REST + 0.06, settled] as const]
+    : [[from, settled] as const];
+});
+
 /**
  * Where a scroll that has stopped is eased to, given where it stopped and which way it was going (+1 down, -1 up);
- * the same place when it should be left alone. A stage half way in is brought in, or let go again, so a wheel never
- * rests on two pictures at once. Near a composed moment the scroll goes on to it, or settles back on one it has
- * only just passed; anywhere else it stays where the hand left it.
+ * the same place when it should be left alone. A leg that has begun is played to its end, or undone, so a wheel never
+ * rests between two places. Near a composed moment the scroll goes on to it, or settles back on one it has only just
+ * passed; anywhere else it stays where the hand left it.
  */
 export function restFor(at: number, going: number): number {
-  for (let index = 1; index <= STAGES.length; index += 1) {
-    const pass = PASSES[index]!;
-    const from = STARTS[index]! - pass;
-    const settled = STARTS[index]! + Object.values(BEATS[STAGES[index - 1]!.id])[0]!;
+  for (const [from, settled] of LEGS) {
     if (at > from && at < settled) {
-      // Going down, a leg that has begun is played to its end - the first three at once, for they are one move each
-      // and no frame inside them is a picture to stop on; going back up, it is undone from two fifths.
-      const begun = index <= 3 ? 0.12 : 0.34;
-      if (at >= from + pass * (going < 0 ? 0.6 : begun)) return settled;
       const before = RESTS.filter((rest) => rest <= from).at(-1)!;
-      return from - before <= (going < 0 ? 0.4 : 0.15) ? before : at;
+      if (going < 0)
+        return at >= from + (settled - from) * 0.8 ? settled : from - before <= 0.4 ? before : at;
+      if (at >= from + 0.11) return settled;
+      return from - before <= 0.15 ? before : at;
     }
   }
   let nearest = at;
