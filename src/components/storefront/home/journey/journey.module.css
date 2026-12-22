@@ -83,19 +83,36 @@
   min-height: 0;
 }
 
-/*
- * Two pictures of the page on one strip: the second is lapped over the first by a soft edge (`--lap`, from the side
- * `--lap-to` starts at) that is only there while the strip runs.
- */
+/* The desk's own top, going on under the picture of it: the camera looks down along it to the papers. */
+.below {
+  position: absolute;
+  inset: 99.8% 0 auto;
+  height: 100%;
+  background: url("/landing/plates/p1-below.webp") 0 0 / 100% 100%;
+}
+
+.journey:not([data-live="true"]) .below {
+  display: none;
+}
+
+/* The papers lie further down on it. While the lens is on its way there the wood only comes out bit by bit (`--lap`). */
 .journey[data-live="true"] .scene[data-scene="papers"] {
   --lap: 0;
-  --lap-to: 180deg;
-  -webkit-mask-image: linear-gradient(
-    var(--lap-to),
-    rgb(0 0 0 / calc(1 - var(--lap))) 0%,
-    #000 14%
-  );
-  mask-image: linear-gradient(var(--lap-to), rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
+  background: none;
+  /* Leant back, the desk reaches higher than the window. */
+  overflow: visible;
+}
+
+.journey[data-live="true"] .scene[data-scene="papers"] .plate {
+  --gone: rgb(0 0 0 / calc(1 - var(--lap)));
+  -webkit-mask-image:
+    linear-gradient(180deg, var(--gone) 0%, #000 calc(var(--lap) * 62%)),
+    linear-gradient(90deg, var(--gone), #000 20% 80%, var(--gone));
+  mask-image:
+    linear-gradient(180deg, var(--gone) 0%, #000 calc(var(--lap) * 62%)),
+    linear-gradient(90deg, var(--gone), #000 20% 80%, var(--gone));
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 /* ---- the film: one canvas for every place from the press to the dock */
@@ -113,41 +130,6 @@
 
 .journey[data-live="true"] .film {
   overflow: visible;
-}
-
-/*
- * What stands so close to the lens that it is only soft shapes: wider than the window at its middle, gone at its sides.
- * It is a part of the very room it stands in, looked at from a hand's breadth.
- */
-.pillar {
-  display: none;
-}
-
-.journey[data-live="true"] .pillar {
-  display: block;
-  position: absolute;
-  z-index: 3;
-  inset: -4rem calc(50% - 86vw);
-  visibility: hidden;
-  background-color: #1c1712;
-  background-repeat: no-repeat;
-  filter: blur(14px) brightness(0.85);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent);
-  mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent);
-  will-change: transform;
-  pointer-events: none;
-}
-
-.pillar[data-pillar="press"] {
-  background-image: url("/landing/real/s3-fan-blanks.webp");
-  background-size: 300% auto;
-  background-position: 72% 3%;
-}
-
-.pillar[data-pillar="rack"] {
-  background-image: url("/landing/real/s6-aisle.webp");
-  background-size: 480% auto;
-  background-position: 6% 42%;
 }
 
 .filmCanvas {
@@ -215,6 +197,12 @@
   aspect-ratio: 16 / 9;
   translate: -50% -50%;
   z-index: -3;
+}
+
+/* The blanks are shown in the picture that goes on behind the words: the stacks stay to the right of them. */
+.journey:not([data-live="true"]) .scene[data-scene="print"] .plateFrame {
+  width: max(100%, 92.8rem, calc(var(--stage-h) * 2867 / 1361));
+  aspect-ratio: 2867 / 1361;
 }
 
 /*
@@ -292,26 +280,28 @@
     linear-gradient(0deg, color-mix(in srgb, var(--bg) 70%, transparent) 0%, transparent 30%);
 }
 
-/* Two rooms lit from the right: the words' side falls off into the dark as far as they reach, no further. */
-.scene:is([data-scene="print"], [data-scene="warehouse"]) .shade {
+/* The table is lit from the right: under the words it is taken down a little further, no more. */
+.scene[data-scene="print"] .shade {
   background:
     linear-gradient(
       90deg,
-      rgb(10 9 7 / 90%) var(--pad),
-      rgb(10 9 7 / 78%) calc(var(--pad) + var(--col) * 0.26),
-      transparent calc(var(--pad) + var(--col) * 0.46)
+      rgb(10 9 7 / 40%) 0,
+      rgb(10 9 7 / 72%) calc(var(--pad) + var(--col) * 0.08),
+      rgb(10 9 7 / 62%) calc(var(--pad) + var(--col) * 0.26),
+      transparent calc(var(--pad) + var(--col) * 0.42)
     ),
     linear-gradient(0deg, rgb(10 9 7 / 60%) 0%, transparent 22%);
 }
 
-/* Cartons are bright and full of edges: the words get a dark of their own, as an unlit aisle in front of the racks. */
+/* Cartons are bright and full of edges: under the words they stand in the dark, but they stand there. */
 .scene[data-scene="warehouse"] .shade {
   background:
     linear-gradient(
       90deg,
-      rgb(12 11 9) calc(var(--pad) + var(--col) * 0.29),
-      rgb(12 11 9 / 93%) calc(var(--pad) + var(--col) * 0.36),
-      rgb(12 11 9 / 48%) calc(var(--pad) + var(--col) * 0.44),
+      rgb(12 11 9 / 82%) 0,
+      rgb(12 11 9 / 88%) calc(var(--pad) + var(--col) * 0.1),
+      rgb(12 11 9 / 84%) calc(var(--pad) + var(--col) * 0.32),
+      rgb(12 11 9 / 45%) calc(var(--pad) + var(--col) * 0.42),
       transparent calc(var(--pad) + var(--col) * 0.55)
     ),
     linear-gradient(0deg, rgb(10 9 7 / 60%) 0%, transparent 22%);
@@ -721,9 +711,10 @@
 /* ---- the proof: the print multiplied into the proof sheet's paper ---- */
 .proof {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  /* Where the photograph itself lies in the picture that goes on beyond it (BEYOND in layout.ts). */
+  inset: 0 0 auto auto;
+  width: calc(100% / 1.6);
+  height: calc(100% / 1.35);
   mix-blend-mode: multiply;
   filter: blur(0.4px);
 }
@@ -733,6 +724,12 @@
   max-width: none;
   height: auto;
   filter: blur(0.3px) saturate(0.94);
+}
+
+/* In the dock's picture, and drawn as close as that (direct.ts). */
+.truckLayer {
+  position: absolute;
+  inset: 0;
 }
 
 /* The 3D truck's layer covers the dock's box; its picture gives way once something is in it. */
@@ -784,7 +781,7 @@
   padding-top: 0.875rem;
   font-size: 0.875rem;
   line-height: 1.375rem;
-  color: var(--ink-soft);
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
 }
 
 /* The names of the stages stay readable over a white sheet or a lit floor. */
@@ -793,7 +790,7 @@
   position: absolute;
   z-index: -1;
   inset: -4.5rem -100vw -4rem;
-  background: linear-gradient(0deg, rgb(13 13 12 / 78%) 25%, transparent);
+  background: linear-gradient(0deg, rgb(13 13 12 / 94%) 30%, rgb(13 13 12 / 76%) 55%, transparent);
   pointer-events: none;
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { printBand } from "./cup-composite";
 import css from "./journey.module.css";
+import { BEYOND } from "./layout";
 
 /**
  * The visitor's print on the blanks off the die cutter: carried onto the edges measured on their photograph and
@@ -112,22 +113,23 @@ function printBlanks(ctx: Ctx, ink: string, name: string) {
   }
 }
 
-/** The photograph with its print in it, as one picture. */
+/** The extended photograph (scripts/extend-blanks.py) with its print in it, as one picture. */
 export function printPlate(
   canvas: HTMLCanvasElement,
-  photo: CanvasImageSource,
+  photo: ImageBitmap,
   ink: string,
   name: string,
 ) {
-  canvas.width = PLATE_WIDTH;
-  canvas.height = PLATE_HEIGHT;
+  canvas.width = photo.width;
+  canvas.height = photo.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  ctx.drawImage(photo, 0, 0, PLATE_WIDTH, PLATE_HEIGHT);
+  ctx.drawImage(photo, 0, 0);
   if (!ink) return;
+  const scale = photo.width / (PLATE_WIDTH * (1 + BEYOND.left));
+  ctx.setTransform(scale, 0, 0, scale, BEYOND.left * PLATE_WIDTH * scale, 0);
   ctx.globalCompositeOperation = "multiply";
   printBlanks(ctx, ink, name);
-  ctx.globalCompositeOperation = "source-over";
 }
 
 /** The print alone, over its photograph in the page. */

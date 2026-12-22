@@ -132,6 +132,8 @@ export const SHOTS = {
     tilt: 9,
     soft: 1,
   }),
+  /** Down into the empty paper under the signatures, until there is nothing else. */
+  white: shot(across, 703, { s: 4.7, cx: 0, cy: 0, tilt: 0, soft: 0 }),
 } as const;
 
 /** The quote's sharp lines while the lens reads its first item, before it goes down to the total. */

@@ -9,16 +9,13 @@ import { downPage, PAPERS, QUOTE_LINES, SHOTS, type Shot } from "./papers";
 import { shelf } from "../shelf";
 import { gate } from "./gate";
 import { createPlayer, type Moment } from "./player";
-import { mountProjection, overYard, pastWall, WALL } from "./projection";
+import { dockSeen, mountProjection, overYard, WHITE } from "./projection";
 import {
-  alongPrint,
   eased,
   FILM_LENGTH,
   JOURNEY_SPAN,
   NOTCH,
   placeAt,
-  PRINT_GAP,
-  PRINT_STRIP,
   speedAt,
   stepAt,
   PLACES,
@@ -78,7 +75,9 @@ export function directJourney(
     Array.from(root.querySelectorAll<HTMLElement>(selector));
   const hero = one('[data-scene="hero"]');
   const desk = one('[data-scene="design"]');
+  const deskTop = desk.querySelector<HTMLElement>("[data-frame]")!;
   const paper = one('[data-scene="papers"]');
+  const paperTop = paper.querySelector<HTMLElement>("[data-frame]")!;
   const dock = one('[data-scene="truck"]');
   const screen = one("[data-film]");
   const cupLayer = one("[data-cup-layer]");
@@ -382,13 +381,27 @@ export function directJourney(
         signed.leaves + 1.08 + row * 0.22,
       );
     });
+    // ---- down into the white of the signed page until it is all there is; that white is the paper of a stack at the press
+    move(SHOTS.white, print.from, print.way * WHITE.to, "sine.in");
+    timeline.fromTo(
+      paper,
+      { opacity: 1 },
+      {
+        opacity: 0,
+        duration: print.way * (WHITE.to - WHITE.from),
+        ease: "none",
+        immediateRender: false,
+      },
+      print.from + print.way * WHITE.from,
+    );
+
     // ---- the places the film draws: their words over it
     words(one('[data-scene="print"]'), print.there - 0.5, placeAt("warehouse").leaves);
     words(one('[data-scene="warehouse"]'), placeAt("warehouse").there - 0.5, dockAt.leaves);
 
     // ---- the dock
     const shelfAt = placeAt("shelf");
-    words(dock, dockAt.there - 0.5, shelfAt.leaves);
+    words(dock, dockAt.there - 0.32, shelfAt.leaves);
     // ---- the truck drives out of the picture and the camera goes down to the ground it stood on, where the products
     // are; the lens has them in focus and lets the yard behind them go. The rail goes with the journey.
     timeline.fromTo(
@@ -397,7 +410,7 @@ export function directJourney(
       { away: 1, duration: 1.3, ease: "none", immediateRender: false },
       shelfAt.leaves + 0.1,
     );
-    timeline.to(rail, { autoAlpha: 0, duration: 0.35, ease: "power1.in" }, shelfAt.leaves);
+    timeline.to(rail, { opacity: 0, duration: 0.35, ease: "power1.in" }, shelfAt.leaves);
     timeline.fromTo(
       goods.querySelector("[data-frame]"),
       { opacity: 0 },
@@ -413,8 +426,8 @@ export function directJourney(
     );
     timeline.fromTo(
       rail,
-      { autoAlpha: 0, y: 16 },
-      { autoAlpha: 1, y: 0, duration: 0.4 },
+      { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.4 },
       design.there - 0.3,
     );
     timeline.set({}, {}, FILM_LENGTH);
@@ -449,17 +462,6 @@ export function directJourney(
   });
   steps.push(placeAt("dock").arrives);
 
-  // ---- what stands close to the lens on its way past a wall: it comes and goes faster than the rooms behind it, and
-  // the joint between the two is never seen from beside it.
-  const pillars = all(host, "[data-pillar]");
-  const pass = (pillar: HTMLElement, joint: number, p: number) => {
-    const passing = p > 0 && p < 1;
-    pillar.style.visibility = passing ? "visible" : "hidden";
-    // Its middle is ahead of the joint on the way in and as far past it on the way out.
-    if (passing)
-      pillar.style.transform = `translate3d(${((joint - 0.5 + 0.62 * (1 - 2 * p)) * 100).toFixed(3)}vw, 0, 0)`;
-  };
-
   let last = -1;
   let shade = "";
   const show = ({ now, rate, leans, veil: dark, hold }: Moment) => {
@@ -482,28 +484,24 @@ export function directJourney(
       Math.min(1, Math.max(0, (now - placeAt("design").there + handed) / handed)),
     );
     const down = eased(tiltDown.at);
-    for (const layer of [desk, cupLayer, sheet, dims])
-      layer.style.transform = down > 0 ? `translate3d(0, ${-down * 100}%, 0)` : "";
-    paper.style.setProperty("--lap", down < 1 ? String(Math.min(1, (1 - down) * 16)) : "0");
-    // The top of the papers' desk is lapped over the end of the one it is reached from.
-    const lapped = 14 * Math.min(1, (1 - down) * 12, down * 12);
-    const along = alongPrint(now);
-    paper.style.transform = `translate3d(${-Math.min(1.01, along) * 100}%, ${(1 - down) * 101 - lapped}%, 0)`;
-    pass(pillars[0]!, 1 + PRINT_GAP / 2 - along, along / PRINT_STRIP);
-    const beyond = pastWall(now);
-    pass(pillars[1]!, 1 + WALL / 2 - beyond, beyond / (1 + WALL));
-    // Clear of the papers until the camera sets off from them; the wall's end between the two is the stage's own dark.
-    screen.style.transform = `translate3d(${Math.max(0, 1 + PRINT_GAP - along) * 100}%, 0, 0)`;
+    const lifted = down > 0 ? `translate3d(0, ${-down * stage.clientHeight}px, 0)` : "";
+    for (const layer of [deskTop, cupLayer, sheet, dims]) layer.style.transform = lifted;
+    paper.style.setProperty("--lap", String(Math.min(1, (1 - down) * 14)));
+    paperTop.style.transform = `translate3d(0, ${(1 - down) * stage.clientHeight}px, 0)`;
     drawTravel();
     if (now <= placeAt("quote").there) band.render();
     const eye = overYard(now);
+    const { seen, close, x, y } = dockSeen(now);
     truck.eye = eye;
-    truckLayer.style.visibility = eye.whole ? "" : "hidden";
-    if (eye.whole) scene?.set(truck);
-    // It never takes the photograph's place before somebody's eyes.
+    // The truck stands in the dock's picture and is drawn as close as that.
+    truckLayer.style.visibility = seen > 0 ? "" : "hidden";
+    truckLayer.style.opacity = seen < 1 ? String(seen) : "";
+    truckLayer.style.transform = close > 1.0001 ? `scale(${close})` : "";
+    truckLayer.style.transformOrigin = `${x * 100}% ${y * 100}%`;
+    if (seen > 0) scene?.set(truck);
+    // The model never takes its picture's place before somebody's eyes.
     else if (scene) slot.dataset.ready = "";
     // The picture that stands in for it leaves the same way.
-    photo.style.opacity = String(Math.min(1, Math.max(0, 2.6 - eye.y)));
     photo.style.transform = truck.away ? `translateX(${-150 * truck.away ** 2}%)` : "";
     shelf.come(over.ground);
     const step = String(stepAt(now));
@@ -511,19 +509,25 @@ export function directJourney(
     const told = Math.max(1, Number(step));
     const from = steps[told - 1]!;
     const part = Math.min(1, Math.max(0, (now - from) / (steps[told]! - from)));
+    // Unseen it is still there for the keyboard, not for the pointer.
+    rail.style.pointerEvents = now > placeAt("shelf").leaves + 0.1 || step === "0" ? "none" : "";
     fill.style.transform = `scaleX(${((told - 1 + part) / 5).toFixed(4)})`;
   };
 
   const tick = (_time: number, delta: number) => {
     const dt = Math.min(0.25, delta / 1000);
     player.tick(dt);
+    const next = awaited?.();
+    if (next) {
+      awaited = null;
+      next.focus({ preventScroll: true });
+    }
     if (projection.complete()) shelf.fetch();
     // The model is a heavy file: it comes after everything on the way to it, but long before anybody is there.
     if (projection.complete() && player.calm()) askForTruck();
   };
   // The rail's names, and the way past all of it to the products, go there at once: no film is played on the way.
-  const go = (event: Event) => {
-    const id = (event.target as Element).closest<HTMLElement>("[data-go]")?.dataset.go;
+  const goTo = (id?: string) => {
     const place = PLACES.findIndex((each) => each.id === id);
     if (place < 0) return;
     // What stands there is asked for now, not once the page is at rest.
@@ -533,7 +537,38 @@ export function directJourney(
     gate.still?.();
     player.dissolve();
   };
+  const go = (event: Event) =>
+    goTo((event.target as Element).closest<HTMLElement>("[data-go]")?.dataset.go);
   rail.addEventListener("click", go);
+  /*
+   * The keyboard goes through the journey in the page's order: the opening screen, the rail, the products. What is not on
+   * the screen cannot take the focus, so the picture goes there first; `awaited` takes it as soon as it is there.
+   */
+  let awaited: (() => HTMLElement | undefined) | null = null;
+  const reachable = (element: Element) =>
+    all(element, "a[href], button:not([disabled]), input").filter(
+      (each) => each.tabIndex >= 0 && each.checkVisibility({ visibilityProperty: true }),
+    );
+  const tab = (event: KeyboardEvent) => {
+    if (event.key !== "Tab") return;
+    const names = all(rail, "button");
+    if (event.shiftKey && event.target === names[0]) {
+      goTo("counter");
+      awaited = () => reachable(hero).at(-1);
+    } else if (!event.shiftKey && event.target === names.at(-1)) {
+      goTo("shelf");
+      awaited = () => reachable(goods)[0];
+    } else return;
+    event.preventDefault();
+  };
+  const railFocus = (event: FocusEvent) => {
+    if (!(event.target as Element).matches(":focus-visible")) return;
+    const now = Math.max(0, last);
+    if (now < placeAt("design").there - 0.1) goTo("design");
+    else if (now > placeAt("shelf").leaves + 0.1) goTo("dock");
+  };
+  rail.addEventListener("keydown", tab);
+  rail.addEventListener("focusin", railFocus);
   const watcher = new ResizeObserver(() => {
     measure();
     placeTruck();
@@ -560,6 +595,8 @@ export function directJourney(
       gsap.ticker.remove(tick);
       window.clearTimeout(settle);
       rail.removeEventListener("click", go);
+      rail.removeEventListener("keydown", tab);
+      rail.removeEventListener("focusin", railFocus);
       watcher.disconnect();
       timeline.kill();
       context.revert();
@@ -568,6 +605,9 @@ export function directJourney(
           layer.style.removeProperty(name);
       }
       veil.style.opacity = "";
+      deskTop.style.transform = paperTop.style.transform = "";
+      for (const name of ["visibility", "opacity", "transform", "transform-origin"])
+        truckLayer.style.removeProperty(name);
       for (const figure of all(host, "[data-count]")) figure.textContent = figure.dataset.count!;
       scene?.dispose();
       travel?.dispose();

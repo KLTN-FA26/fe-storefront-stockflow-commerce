@@ -32,9 +32,9 @@ export const LANDING_ASSETS = {
   P5: slot("/landing/plates/p5-dock-dusk.webp", 2880, 1620, true),
   P8: slot("/landing/plates/p8-desk-sheet.webp", 1672, 941, true),
   P10: slot("/landing/plates/p10-floor-dusk.webp", 2880, 1620, true),
-  S3: slot("/landing/real/s3-fan-blanks.webp", 2240, 1260, true),
+  // Drawn further to the left and below than the photograph s3-fan-blanks.webp goes (scripts/extend-blanks.py).
+  S3: slot("/landing/real/s3-round.webp", 2867, 1361, true),
   S6: slot("/landing/real/s6-aisle.webp", 2240, 1260, true),
-  S8: slot("/landing/real/s8-aerial.webp", 2240, 1260, true),
   C1: slot("/landing/cut/c1-cup-front.webp", 1600, 2000, true),
 } as const satisfies Record<string, LandingAsset>;
 

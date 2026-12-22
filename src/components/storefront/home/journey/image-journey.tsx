@@ -62,6 +62,7 @@ function Plate({
         className={css.plate}
         {...(id === "P0" ? { priority: true } : {})}
       />
+      {id === "P1" ? <span aria-hidden className={css.below} /> : null}
       {under}
       {children}
     </div>
@@ -126,7 +127,7 @@ function StageScreen({
       >
         {stage.id === "papers" ? <Papers name={name} /> : null}
         {stage.id === "truck" ? (
-          <div data-truck-layer>
+          <div data-truck-layer className={css.truckLayer}>
             {/* The 3D truck is mounted here; once it is, the stylesheet hides the picture of it. */}
             <div data-truck-slot className={css.truckSlot} />
             <Truck ink={ink} />
@@ -223,6 +224,7 @@ export function ImageJourney({
           photo: now.photo,
           ink: onSheet ? "" : now.ink,
           text: onSheet ? "" : now.name,
+          edge: now.ink,
         });
     };
     paint.current();
@@ -327,9 +329,6 @@ export function ImageJourney({
         <div data-film aria-hidden className={css.film}>
           <canvas data-film-canvas className={css.filmCanvas} />
         </div>
-        {/* What the camera passes close by, out of focus: the press's frame, the end of a rack. */}
-        <div data-pillar="press" aria-hidden className={css.pillar} />
-        <div data-pillar="rack" aria-hidden className={css.pillar} />
         {STAGES.map((stage, index) => (
           <StageScreen
             key={stage.id}
@@ -340,6 +339,24 @@ export function ImageJourney({
             live={live}
           />
         ))}
+        {/* Before the products: the keyboard comes by here on its way to them. */}
+        <ol data-rail data-at="0" className={css.rail}>
+          <li aria-hidden className={css.railLine}>
+            <span data-rail-fill />
+          </li>
+          {STAGES.map((stage, index) => (
+            <li key={stage.id} data-step={index + 1}>
+              <button type="button" data-go={RAIL_PLACES[index]}>
+                {stage.rail}
+              </button>
+            </li>
+          ))}
+          <li className={css.skip}>
+            <button type="button" data-go="shelf">
+              Xem sản phẩm
+            </button>
+          </li>
+        </ol>
         <div data-scene="shelf" className={css.scene}>
           <Plate id="P10" />
           <div data-shade className={css.shade} />
@@ -373,23 +390,6 @@ export function ImageJourney({
         </svg>
         <div className={css.grain} />
         <div data-veil aria-hidden className={css.veil} />
-        <ol data-rail data-at="0" className={css.rail}>
-          <li aria-hidden className={css.railLine}>
-            <span data-rail-fill />
-          </li>
-          {STAGES.map((stage, index) => (
-            <li key={stage.id} data-step={index + 1}>
-              <button type="button" data-go={RAIL_PLACES[index]}>
-                {stage.rail}
-              </button>
-            </li>
-          ))}
-          <li className={css.skip}>
-            <button type="button" data-go="shelf">
-              Xem sản phẩm
-            </button>
-          </li>
-        </ol>
       </div>
     </section>
   );

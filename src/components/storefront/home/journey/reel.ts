@@ -131,12 +131,3 @@ export const speedAt = (p: number) =>
 /** A move's own share of a longer one: 0 before `from`, 1 after `to`, eased between. */
 export const during = (p: number, from: number, to: number) =>
   eased(Math.min(1, Math.max(0, (p - from) / (to - from))));
-
-/** The way from the papers to the printed blanks, in windows, with a wall's end between them. */
-export const PRINT_GAP = 0.12;
-export const PRINT_STRIP = 1 + PRINT_GAP;
-/** How far along that strip the lens is; one move, so the page's own swing and the film read the same figure. */
-export const alongPrint = (now: number) => {
-  const { from, way } = placeAt("print");
-  return PRINT_STRIP * eased(Math.min(1, Math.max(0, (now - from) / way)));
-};
