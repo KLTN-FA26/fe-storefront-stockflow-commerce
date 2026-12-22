@@ -4,8 +4,12 @@ import { contentContainer } from "./page-frame";
 
 import type { ReactNode } from "react";
 
+/** As tall as the window under the header; what stands on it needs 36rem. */
+export const openingHeight = "min-h-[max(36rem,calc(100dvh-var(--header-h)))]";
+
 /** The title of a page on its own ground. */
-export const openingTitle = "heading-serif text-[4rem] leading-[4.625rem]";
+export const openingTitle =
+  "heading-serif text-[4rem] leading-[4.625rem] big:text-[4.75rem] big:leading-[5.375rem]";
 
 /** An action on a coloured ground: a piece of paper to press. */
 export const paperButton = cn(
@@ -22,24 +26,24 @@ export function Opening({
   id,
   ground,
   className,
+  behind,
   children,
 }: {
   id?: string;
   ground: string;
   className?: string;
+  /** Lies on the ground from edge to edge, under everything else. */
+  behind?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <header id={id} className={cn("relative scroll-mt-[var(--header-h)] overflow-clip", ground)}>
-      <div
-        className={cn(
-          contentContainer,
-          "relative min-h-[clamp(36rem,calc(100svh-var(--header-h)),46rem)]",
-          className,
-        )}
-      >
-        {children}
-      </div>
+    <header
+      id={id}
+      data-stop=""
+      className={cn("relative scroll-mt-[var(--header-h)] overflow-clip", ground)}
+    >
+      {behind}
+      <div className={cn(contentContainer, openingHeight, "relative", className)}>{children}</div>
     </header>
   );
 }

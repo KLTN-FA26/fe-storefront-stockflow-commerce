@@ -366,6 +366,9 @@
   text-wrap: balance;
 }
 
+/* A window with room to spare, a full screen of 1920 by 1080: the one thing of an opening is set larger in it. */
+@custom-variant big (@media (min-width: 112rem) and (min-height: 58rem));
+
 /* A section that fills the window under the sticky header, to scroll by one at a time. */
 @utility page-screen {
   min-height: max(30rem, calc(100dvh - var(--header-h)));

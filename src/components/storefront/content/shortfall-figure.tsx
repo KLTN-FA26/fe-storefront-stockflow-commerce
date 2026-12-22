@@ -9,14 +9,10 @@ export function ShortfallFigure() {
   const missing = Math.floor((CARTONS * FACTS.tolerancePercent) / 100);
   return (
     <figure className="mb-8">
-      <div aria-hidden="true" className="m-scene grid grid-cols-10 gap-2">
+      <div aria-hidden="true" className="grid grid-cols-10 gap-2">
         {Array.from({ length: CARTONS }, (_, index) =>
           index < CARTONS - missing ? (
-            <span
-              key={index}
-              className="m-rest bg-stock-kraft relative aspect-[5/4]"
-              style={{ ["--i" as string]: index }}
-            >
+            <span key={index} className="bg-stock-kraft relative aspect-[5/4]">
               <span className="bg-stock-white absolute right-[12%] bottom-[14%] h-[30%] w-[34%]" />
               <span className="bg-print-coffee/35 absolute inset-x-0 top-[22%] h-[7%]" />
             </span>

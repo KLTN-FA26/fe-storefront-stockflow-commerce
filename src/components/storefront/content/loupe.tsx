@@ -27,7 +27,7 @@ export function Loupe({ src, children }: { src: string; children: ReactNode }) {
       {near ? (
         <span
           aria-hidden="true"
-          className="border-stock-ink bg-stock-paper pointer-events-none absolute top-[calc(var(--y)*100%)] left-[calc(var(--x)*100%)] z-10 size-[11rem] -translate-x-1/2 -translate-y-1/2 scale-75 overflow-clip rounded-full border-[3px] opacity-0 [box-shadow:var(--sh-leaf)] transition-[opacity,scale] duration-200 group-hover/loupe:scale-100 group-hover/loupe:opacity-100"
+          className="border-stock-ink bg-stock-paper pointer-events-none absolute top-[calc(var(--y)*100%)] left-[calc(var(--x)*100%)] z-10 size-[11rem] -translate-x-1/2 -translate-y-1/2 overflow-clip rounded-full border-[3px] opacity-0 [box-shadow:var(--sh-leaf)] transition-opacity duration-150 group-hover/loupe:opacity-100"
         >
           <span className="absolute top-[calc(5.3rem-var(--y)*333.3cqw)] left-[calc(5.3rem-var(--x)*300cqw)] block h-[333.3cqw] w-[300cqw]">
             <Image src={src} alt="" fill sizes="900px" className="mix-blend-multiply" />

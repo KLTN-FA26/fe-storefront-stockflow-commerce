@@ -1,44 +1,17 @@
 /*
-  The movement of the public pages, in one place: one curve, three durations, and a few verbs every page uses for the
-  thing it shows.
+  The movement of the public pages, in one place. A thing stands where it stands from the first frame; what moves is
+  light, ink that is being printed, and what the thing itself can do: a leaf on its binding, a slip along its holes, a
+  truck on its wheels. One such movement a page, once, as the page opens. Nothing flies in, fades up or grows, and the
+  words are read at once.
 
-  - An opening plays once, by time, and is over in about 1.2 s. Its words never take part, so they are read at once.
-  - Everything below is bound to the scroll (`animation-timeline: view()`): it has no clock of its own, so it runs
-    backwards, cannot be missed by a steady scroll and is always finished when an anchor lands.
-  - A pointer gets a short transition.
-
-  A browser without scroll timelines, a visitor who asked for less motion, and paper all get the finished state, because
-  the finished state is the one the elements have without any of this.
+  A visitor who asked for less motion, and paper, get the finished state, because the finished state is the one the
+  elements have without any of this.
 */
 
 :root {
   --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --m-land: cubic-bezier(0.3, 0, 0.12, 1);
-  --m-pull: cubic-bezier(0.4, 0.05, 0.5, 1);
+  --m-pull: cubic-bezier(0.45, 0.05, 0.45, 1);
   --m-quick: 220ms;
-  --m-settle: 640ms;
-  --m-step: 90ms;
-}
-
-@property --m-dot {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 1;
-}
-
-/* ---------------------------------------------------------------- sheets */
-
-/* The opening stays where it is and the page is drawn over it like the next sheet. Only where all of it fits under the
-   header (36rem and the header), or its foot could never be read. */
-@media (min-height: 43rem) and (min-width: 64rem) {
-  .m-under {
-    position: sticky;
-    top: var(--header-h);
-  }
-}
-.m-over {
-  position: relative;
-  z-index: 1;
 }
 
 /* --------------------------------------------------------------- pointer */
@@ -87,13 +60,15 @@
   background-size: 100% 1px;
 }
 
-.m-answer {
-  transition:
-    translate 420ms var(--m-ease),
-    rotate 420ms var(--m-ease),
-    scale 420ms var(--m-ease),
-    opacity 420ms var(--m-ease),
-    filter 420ms var(--m-ease);
+/* Large words that lead somewhere: another ink runs through them from the left. */
+.m-reink {
+  background: linear-gradient(var(--m-ink), var(--m-ink)) 0 0 / 0 100% no-repeat currentColor;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transition: background-size 520ms var(--m-ease);
+}
+.m-reink:is(:hover, :focus-visible) {
+  background-size: 100% 100%;
 }
 
 @media (hover: hover) {
@@ -155,20 +130,9 @@
     }
   }
 
-  /* Dealt from outside the frame (`--from-x`, `--from-y`, `--from-turn`) to its place. */
-  .m-deal {
-    animation: m-deal 520ms var(--m-ease) calc(var(--i, 0) * var(--m-step)) backwards;
-  }
-  @keyframes m-deal {
-    from {
-      translate: var(--from-x, 0) var(--from-y, 0);
-      rotate: var(--from-turn, 0deg);
-    }
-  }
-
-  /* Ink laid on in one pass, downwards or to the right. */
+  /* Ink laid on in one pass, downwards or to the right, at the even speed of a press unless told otherwise. */
   .m-ink-down {
-    animation: m-ink-down var(--m-pass, 820ms) var(--m-pull) var(--m-wait, 0ms) backwards;
+    animation: m-ink-down var(--m-pass, 900ms) var(--m-pull) var(--m-wait, 0ms) backwards;
   }
   @keyframes m-ink-down {
     from {
@@ -179,7 +143,7 @@
     }
   }
   .m-ink-across {
-    animation: m-ink-across var(--m-pass, 360ms) var(--m-land) var(--m-wait, 0ms) backwards;
+    animation: m-ink-across var(--m-pass, 600ms) var(--m-pace, linear) var(--m-wait, 0ms) backwards;
   }
   @keyframes m-ink-across {
     from {
@@ -189,11 +153,11 @@
       clip-path: inset(0);
     }
   }
-  /* The tool that lays it, at rest at the foot of its way and unseen: it goes with the edge of the ink, then is lifted off. */
+  /* The squeegee: it goes with the edge of the ink and is lifted off at the foot. */
   .m-tool {
     animation:
-      m-tool-way var(--m-pass, 820ms) var(--m-pull) var(--m-wait, 0ms) backwards,
-      m-tool-seen calc(var(--m-pass, 820ms) + 180ms) linear var(--m-wait, 0ms) backwards;
+      m-tool-way var(--m-pass, 900ms) var(--m-pull) var(--m-wait, 0ms) backwards,
+      m-tool-seen calc(var(--m-pass, 900ms) + 240ms) linear var(--m-wait, 0ms) backwards;
   }
   @keyframes m-tool-way {
     from {
@@ -202,7 +166,7 @@
   }
   @keyframes m-tool-seen {
     0%,
-    80% {
+    78% {
       opacity: 1;
     }
     100% {
@@ -210,175 +174,73 @@
     }
   }
 
-  /* A halftone coming up: the picture seen through dots of its own screen (`--m-pitch`) that grow until they join. The
-     mask has hard edges and covers all of it once they have. */
-  .m-dots {
-    --m-hole: calc(var(--m-dot) * var(--m-pitch) * 0.74);
-    mask-image:
-      radial-gradient(circle, black var(--m-hole), transparent calc(var(--m-hole) + 0.4px)),
-      radial-gradient(circle, black var(--m-hole), transparent calc(var(--m-hole) + 0.4px));
-    mask-size: var(--m-pitch) var(--m-pitch);
-    mask-position:
-      0 0,
-      calc(var(--m-pitch) / 2) calc(var(--m-pitch) / 2);
-    animation: m-dots var(--m-pass, 820ms) cubic-bezier(0.4, 0, 0.7, 1) var(--m-wait, 0ms) backwards;
+  /* A line drawn by a pen along its path (`pathLength={1}` and a dash of 1), from the share of it not drawn yet. */
+  .m-draw {
+    animation: m-draw var(--m-pass, 1800ms) cubic-bezier(0.45, 0, 0.35, 1) var(--m-wait, 200ms)
+      backwards;
   }
-  @keyframes m-dots {
+  @keyframes m-draw {
     from {
-      --m-dot: 0;
+      stroke-dashoffset: var(--m-undrawn, 1);
+    }
+  }
+  /* A rule drawn with a ruler. */
+  .m-ruled {
+    transform-origin: left;
+    animation: m-ruled 1100ms cubic-bezier(0.45, 0, 0.25, 1) var(--m-wait, 0ms) backwards;
+  }
+  @keyframes m-ruled {
+    from {
+      scale: 0 1;
     }
   }
 
-  /* --------------------------------------------------------------- scroll */
+  /* A leaf that was held up a little on its binding and is let go: it swings down and lies flat. */
+  .m-leaf {
+    animation: m-leaf 1000ms cubic-bezier(0.35, 0, 0.25, 1) var(--m-wait, 0ms) backwards;
+  }
+  @keyframes m-leaf {
+    from {
+      transform: rotateX(var(--m-lift, 24deg));
+    }
+  }
 
-  @supports (animation-timeline: view()) {
-    /* A figure whose parts move by the figure's own place on the screen, not by theirs. */
-    .m-scene {
-      view-timeline: --m-scene block;
+  /* A slip torn along its holes, from the top down, and lying apart. */
+  .m-torn {
+    animation: m-torn 1100ms cubic-bezier(0.6, 0, 0.2, 1) 450ms backwards;
+  }
+  @keyframes m-torn {
+    from {
+      translate: -1rem 0;
+      rotate: 0deg;
     }
+  }
 
-    /* A row printed as a bar of ink crosses it; the row is whole well before it is read. */
-    .m-rows {
-      container-type: inline-size;
+  /* A letter drawn the last bit out of its envelope. */
+  .m-drawn-out {
+    animation: m-drawn-out 1300ms cubic-bezier(0.4, 0, 0.2, 1) 200ms backwards;
+  }
+  @keyframes m-drawn-out {
+    from {
+      translate: 0 2.75rem;
     }
-    .m-row {
-      position: relative;
-      animation: m-row linear backwards;
-      animation-timeline: view();
-      animation-range: entry 20% cover 22%;
-    }
-    .m-row::after {
-      content: "";
-      position: absolute;
-      inset-block: 0;
-      left: -0.25rem;
-      width: 0.25rem;
-      background: var(--accent);
-      opacity: 0;
-      animation: m-row-bar linear backwards;
-      animation-timeline: view();
-      animation-range: entry 20% cover 22%;
-    }
-    @keyframes m-row {
-      from {
-        clip-path: inset(-1px 100% -1px 0);
-      }
-      to {
-        clip-path: inset(-1px 0 -1px 0);
-      }
-    }
-    @keyframes m-row-bar {
-      0% {
-        translate: 0 0;
-        opacity: 1;
-      }
-      90% {
-        opacity: 1;
-      }
-      100% {
-        translate: 100cqw 0;
-        opacity: 0;
-      }
-    }
+  }
 
-    /* A rule drawn over the one that is there. */
-    .m-rule {
-      position: relative;
+  /* A truck coming to a stand: it brakes evenly, and its wheels turn as far as it rolls. */
+  .m-brake {
+    animation: m-brake 2100ms cubic-bezier(0.4, 0.8, 0.65, 1) backwards;
+  }
+  @keyframes m-brake {
+    from {
+      translate: var(--m-way) 0;
     }
-    .m-rule::before {
-      content: "";
-      position: absolute;
-      inset: -1px 0 auto;
-      height: 2px;
-      background: var(--accent);
-      transform-origin: left;
-      animation: m-rule linear backwards;
-      animation-timeline: view();
-      animation-range: cover 4% cover 34%;
-    }
-    @keyframes m-rule {
-      from {
-        scale: 0 1;
-      }
-    }
-
-    /* Something that comes to rest in its place (`--from-x`, `--from-y`, `--from-turn`), in turn (`--i`). */
-    .m-rest {
-      animation: m-rest linear backwards;
-      animation-timeline: --m-scene;
-      animation-range: cover calc(6% + var(--i, 0) * var(--m-apart, 1%)) cover
-        calc(18% + var(--i, 0) * var(--m-apart, 1%));
-    }
-    @keyframes m-rest {
-      from {
-        translate: var(--from-x, 0) var(--from-y, 1.5rem);
-        rotate: var(--from-turn, 0deg);
-        opacity: var(--from-seen, 0);
-      }
-    }
-
-    /* A step taking its ink as it comes up to be read. */
-    .m-lit {
-      animation: m-lit linear backwards;
-      animation-timeline: view();
-      animation-range: cover 14% cover 30%;
-    }
-    @keyframes m-lit {
-      from {
-        color: var(--ink-tertiary);
-        opacity: 0.55;
-      }
-    }
-
-    /* A line or a mask drawn along its path (`pathLength={1}` and a dash of 1). */
-    .m-draw {
-      animation: m-draw linear backwards;
-      animation-timeline: --m-scene;
-      animation-range: cover calc(16% + var(--i, 0) * 4%) cover calc(38% + var(--i, 0) * 4%);
-    }
-    @keyframes m-draw {
-      from {
-        stroke-dashoffset: 1;
-      }
-    }
-
-    /* What happens to one thing of a scene between two points of its way up (`--from` to its own state). */
-    .m-happen,
-    .m-happen-gone,
-    .m-happen-here {
-      animation: m-happen linear both;
-      animation-timeline: --m-scene;
-      animation-range: cover calc(24% + var(--i, 0) * 4%) cover calc(34% + var(--i, 0) * 4%);
-    }
-    @keyframes m-happen {
-      from {
-        translate: var(--from-x, 0) var(--from-y, 0);
-        rotate: var(--from-turn, 0deg);
-      }
-    }
-    .m-happen-gone {
-      animation-name: m-happen-gone;
-    }
-    @keyframes m-happen-gone {
-      from {
-        translate: 0 0;
-        opacity: 1;
-      }
-      65%,
-      to {
-        translate: var(--to-x, 0) var(--to-y, 0);
-        opacity: 0;
-      }
-    }
-    .m-happen-here {
-      animation-name: m-happen-here;
-    }
-    @keyframes m-happen-here {
-      from,
-      35% {
-        translate: var(--from-x, 0) var(--from-y, 0);
-        opacity: 0;
-      }
+  }
+  .m-wheel {
+    animation: m-wheel 2100ms cubic-bezier(0.4, 0.8, 0.65, 1) backwards;
+  }
+  @keyframes m-wheel {
+    from {
+      rotate: var(--m-roll);
     }
   }
 }

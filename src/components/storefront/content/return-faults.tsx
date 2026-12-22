@@ -5,26 +5,11 @@ import { contentContainer } from "./page-frame";
 import { ProductFigure } from "./product-figure";
 import { ContentLink } from "./rich-text";
 
-import type { CSSProperties } from "react";
+const HEIGHT = "h-[clamp(17rem,42svh,25rem)]";
 
-const HEIGHT = "h-[17rem]";
-
-const vars = (values: Record<`--${string}`, string | number>) => values as CSSProperties;
-
-/** The cup that was ordered, going as the fault happens. */
-function Ordered({ to = {} }: { to?: Record<`--${string}`, string | number> }) {
-  return (
-    <span aria-hidden="true" className="m-happen-gone absolute inset-0 opacity-0" style={vars(to)}>
-      <ProductFigure code="CUP_KRAFT" alt="" className={HEIGHT} />
-    </span>
-  );
-}
-
-/**
- * The same cup four times, each with the one thing that went wrong. All four stand there whole; as the row comes up,
- * one after another, the print slips, the wall gives, another product takes the place, the place is left empty.
- */
+/** The same cup four times, each with the one thing that went wrong: that is all that differs between them. */
 function Fault({ code }: { code: ReturnFault["code"] }) {
+  if (code === "WRONG_ITEM") return <ProductFigure code="CUP_PP" alt="" className={HEIGHT} />;
   if (code === "MISSING") {
     return (
       <span className="relative block">
@@ -33,7 +18,7 @@ function Fault({ code }: { code: ReturnFault["code"] }) {
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           aria-hidden="true"
-          className="m-happen-here absolute inset-0 size-full overflow-visible"
+          className="absolute inset-0 size-full overflow-visible"
         >
           <path
             d="M1 6 Q1 1 50 1 Q99 1 99 6 Q99 9 95 10 L83 97 Q50 101 17 97 L5 10 Q1 9 1 6 Z"
@@ -44,46 +29,32 @@ function Fault({ code }: { code: ReturnFault["code"] }) {
             vectorEffect="non-scaling-stroke"
           />
         </svg>
-        <Ordered to={{ "--to-y": "-5rem" }} />
       </span>
     );
   }
-  if (code === "WRONG_ITEM") {
-    return (
-      <span className="relative block">
-        <span className="m-happen-here block" style={vars({ "--from-x": "5rem" })}>
-          <ProductFigure code="CUP_PP" alt="" className={HEIGHT} />
-        </span>
-        <Ordered to={{ "--to-x": "-5rem" }} />
-      </span>
-    );
-  }
-  if (code === "DAMAGED") {
-    return (
-      <span className="relative block">
-        <ProductFigure code="CUP_KRAFT" alt="" className={HEIGHT} dent={1} />
-        <Ordered />
-      </span>
-    );
-  }
-  return <ProductFigure code="CUP_KRAFT" alt="" className={HEIGHT} slip={1} />;
+  const damage = code === "DAMAGED" ? { dent: 1 } : { slip: 1 };
+  return <ProductFigure code="CUP_KRAFT" alt="" className={HEIGHT} {...damage} />;
 }
 
 /** What may be returned, shown: a print that slipped, a crushed cup, another product, an empty place. */
 export function ReturnFaults() {
   const { title, note, items } = RETURN_FAULTS;
   return (
-    <section aria-labelledby="loi-duoc-tra" className="bg-stock-paper text-stock-ink">
-      <div className={cn(contentContainer, "pt-16 pb-14")}>
+    <section
+      data-stop=""
+      aria-labelledby="loi-duoc-tra"
+      className="page-screen bg-stock-paper text-stock-ink flex flex-col justify-center"
+    >
+      <div className={cn(contentContainer, "py-10")}>
         <div className="flex items-baseline justify-between gap-x-10">
           <h2 id="loi-duoc-tra" className="heading-serif text-[2.875rem] leading-[3.375rem]">
             {title}
           </h2>
           <p className="text-lead">{note}</p>
         </div>
-        <ul className="m-scene border-stock-ink/30 mt-12 grid grid-cols-4 border-b">
-          {items.map((fault, index) => (
-            <li key={fault.code} className="flex justify-center" style={vars({ "--i": index })}>
+        <ul className="border-stock-ink/30 mt-12 grid grid-cols-4 border-b">
+          {items.map((fault) => (
+            <li key={fault.code} className="flex justify-center">
               <Fault code={fault.code} />
             </li>
           ))}

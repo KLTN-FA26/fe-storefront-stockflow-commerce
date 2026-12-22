@@ -1,8 +1,8 @@
 import { cn } from "@/lib/cn";
 import { CANCELLATION, CANCELLATION_OPENING } from "@/content/pages/cancellation";
 
-import { openingTitle } from "./opening";
-import { contentContainer, UpdatedLine } from "./page-frame";
+import { openingHeight, openingTitle } from "./opening";
+import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { RichText } from "./rich-text";
 import { Unbroken } from "./unbroken";
@@ -20,9 +20,10 @@ export function CancellationPage() {
       <header
         id={key?.id}
         aria-label={key?.title}
+        data-stop=""
         className="bg-stock-paper text-stock-ink scroll-mt-[var(--header-h)] overflow-clip [--accent:var(--stock-ink)]"
       >
-        <div className="grid min-h-[clamp(36rem,calc(100svh-var(--header-h)),46rem)] grid-cols-[59%_23%_18%]">
+        <div className={cn(openingHeight, "grid grid-cols-[59%_23%_18%]")}>
           <div className="flex flex-col justify-between py-10 pr-10 pl-[max(var(--page-x),calc((100vw-var(--page-w))/2+var(--page-x)))]">
             <h1 className={openingTitle}>{title}</h1>
             <p className="heading-serif text-print-coffee -ml-3 text-[clamp(15.5rem,18.2vw,17.25rem)] leading-[1.15] whitespace-nowrap">
@@ -35,37 +36,33 @@ export function CancellationPage() {
               </p>
             </div>
           </div>
-          <Stage className="bg-print-coffee" {...agreed} foot={key?.foot} />
-          <Stage className="bg-stock-ink pr-10" {...gone} />
+          <Stage
+            className="bg-print-coffee"
+            pass={{ wait: 500, takes: 840 }}
+            {...agreed}
+            foot={key?.foot}
+          />
+          <Stage className="bg-stock-ink" pass={{ wait: 1340, takes: 660 }} {...gone} />
         </div>
       </header>
-      <ReadingBody content={CANCELLATION} />
-      <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      <ReadingStretch>
+        <ReadingBody content={CANCELLATION} />
+        <UpdatedLine date={updated} className={cn(contentContainer, "pb-10")} />
+      </ReadingStretch>
     </div>
   );
 }
 
-/** A stretch of the order after the sheet has taken ink. */
-function Stage({
-  label,
-  value,
-  note,
-  foot,
-  className,
-}: {
+interface StageWords {
   label: string;
   value: string;
-  note?: string;
+  note?: string | undefined;
   foot?: string | undefined;
-  className: string;
-}) {
+}
+
+function Words({ label, value, note, foot }: StageWords) {
   return (
-    <div
-      className={cn(
-        "text-stock-paper flex flex-col justify-between px-8 py-10 [--accent:var(--stock-paper)]",
-        className,
-      )}
-    >
+    <>
       <p className="text-[0.9375rem] leading-6 text-pretty">{foot}</p>
       <div>
         <p className="text-lg leading-7 font-semibold text-pretty">{label}</p>
@@ -77,6 +74,39 @@ function Stage({
             <RichText text={note} />
           </p>
         ) : null}
+      </div>
+    </>
+  );
+}
+
+const STAGE = "flex flex-col justify-between py-10 pr-8 pl-8";
+
+/**
+ * A stretch of the order after the sheet has taken ink. The ink runs over it as the page opens, at one speed from the
+ * first stretch into the next; the words are on the bare sheet in its own ink before that, so they can always be read.
+ */
+function Stage({
+  className,
+  pass,
+  ...words
+}: StageWords & { className: string; pass: { wait: number; takes: number } }) {
+  return (
+    <div className="relative grid">
+      <div aria-hidden="true" inert className={cn(STAGE, "absolute inset-0")}>
+        <Words {...words} />
+      </div>
+      <div
+        className={cn(
+          STAGE,
+          "m-ink-across text-stock-paper relative [--accent:var(--stock-paper)]",
+          className,
+        )}
+        style={{
+          ["--m-wait" as string]: `${pass.wait}ms`,
+          ["--m-pass" as string]: `${pass.takes}ms`,
+        }}
+      >
+        <Words {...words} />
       </div>
     </div>
   );

@@ -6,8 +6,8 @@ import { RETURN_OPENING, RETURNS } from "@/content/pages/returns";
 
 import { DayLeaves } from "./day-leaves";
 import { KeyFactRow } from "./key-facts";
-import { paperButton } from "./opening";
-import { contentContainer, UpdatedLine } from "./page-frame";
+import { openingHeight, paperButton } from "./opening";
+import { contentContainer, ReadingStretch, UpdatedLine } from "./page-frame";
 import { ReadingBody } from "./reading-page";
 import { ReturnFaults } from "./return-faults";
 import { ShortfallFigure } from "./shortfall-figure";
@@ -21,11 +21,12 @@ export function ReturnsPage() {
   return (
     <div data-tone="brick" className="bg-bg-surface text-ink-primary">
       <span id="thoi-han" className="absolute scroll-mt-[var(--header-h)]" />
-      <header className="m-under bg-print-brick text-stock-paper overflow-clip">
+      <header data-stop="" className="bg-print-brick text-stock-paper overflow-clip">
         <div
           className={cn(
             contentContainer,
-            "grid min-h-[clamp(36rem,calc(100svh-var(--header-h)),46rem)] grid-cols-[25rem_1fr] items-center gap-x-14 py-8",
+            openingHeight,
+            "grid grid-cols-[25rem_1fr] items-center gap-x-14 py-8",
           )}
         >
           <div>
@@ -45,12 +46,12 @@ export function ReturnsPage() {
           <DayLeaves days={FACTS.returnWindowDays} label={label} />
         </div>
       </header>
-      <div className="m-over bg-bg-surface">
-        <ReturnFaults />
+      <ReturnFaults />
+      <ReadingStretch>
         {RETURNS.key ? <KeyFactRow facts={RETURNS.key} /> : null}
         <ReadingBody content={RETURNS} figures={{ "giao-thieu": <ShortfallFigure /> }} />
         <UpdatedLine date={RETURNS.updated} className={cn(contentContainer, "pb-10")} />
-      </div>
+      </ReadingStretch>
     </div>
   );
 }
