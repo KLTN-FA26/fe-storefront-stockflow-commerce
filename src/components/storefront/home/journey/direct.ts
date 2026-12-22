@@ -256,8 +256,8 @@ export function directJourney(
     all(hero, "[data-line]").forEach((line, row) => {
       timeline.fromTo(
         line,
-        { yPercent: 0 },
-        { yPercent: -150, duration: 0.4, ease: "power2.in" },
+        { yPercent: 0, y: 0 },
+        { yPercent: -150, y: 0, duration: 0.4, ease: "power2.in" },
         row * 0.05,
       );
     });
