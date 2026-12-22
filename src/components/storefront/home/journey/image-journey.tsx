@@ -312,6 +312,8 @@ export function ImageJourney({
     const host = root.current;
     if (!host || window.matchMedia(REDUCED_MOTION).matches) return;
     gsap.registerPlugin(ScrollTrigger);
+    // A stage without a foreground or a note has nothing to tween there; that is not worth a warning.
+    gsap.config({ nullTargetWarn: false });
     setLive(true);
     // What the scroll asks of the 3D truck; kept here so the scene, which arrives late, starts from it.
     const truck: TruckState = { push: 0, lights: 0, away: 0 };
@@ -561,12 +563,11 @@ export function ImageJourney({
         1.78,
       );
 
-      // The print stage: first the proof - the visitor's print appears on the proof sheet; then the press, where
-      // the cup stands blank, the pass crosses it and leaves the print behind.
+      // The print stage: first the proof - the visitor's print appears on the proof sheet, the sample that is
+      // approved before the run; then the press, with a finished cup standing before it. How the ink meets the
+      // cup is not shown.
       timeline.set("[data-cup-body]", { opacity: 1 }, 0);
       timeline.set("[data-cup-body]", { opacity: 0 }, 2.5);
-      timeline.set("[data-print]", { clipPath: "inset(0% 0% 0% 0%)" }, 0);
-      timeline.set("[data-print]", { clipPath: "inset(0% 100% 0% 0%)" }, 2.5);
       timeline.fromTo(
         "[data-proof]",
         { opacity: 0, clipPath: "inset(0% 100% 0% 0%)" },
@@ -576,28 +577,10 @@ export function ImageJourney({
       timeline.fromTo(
         "[data-plate-then]",
         { opacity: 0 },
-        { opacity: 1, duration: 0.1, ease: "power1.inOut" },
-        3.3,
+        { opacity: 1, duration: 0.12, ease: "power1.inOut" },
+        3.36,
       );
-      timeline.to("[data-cup-body]", { opacity: 1, duration: 0.06, ease: "none" }, 3.36);
-      timeline.fromTo(
-        "[data-print]",
-        { clipPath: "inset(0% 100% 0% 0%)" },
-        {
-          clipPath: "inset(0% 0% 0% 0%)",
-          duration: 0.24,
-          ease: "none",
-          immediateRender: false,
-        },
-        3.44,
-      );
-      timeline.fromTo(
-        "[data-pass]",
-        { left: "12%", opacity: 1 },
-        { left: "88%", opacity: 1, duration: 0.24, ease: "none", immediateRender: false },
-        3.44,
-      );
-      timeline.to("[data-pass]", { opacity: 0, duration: 0.04 }, 3.68);
+      timeline.to("[data-cup-body]", { opacity: 1, duration: 0.1, ease: "none" }, 3.46);
       // The warehouse stage: the scanner's line crosses the label and the carton's code is there.
       timeline.fromTo(
         "[data-scan]",
@@ -734,7 +717,6 @@ export function ImageJourney({
               role="img"
               aria-label="Chiếc ly giấy mang tên quán bạn vừa gõ"
             />
-            <span data-pass className={css.pass} style={{ background: ink || undefined }} />
           </div>
         </div>
         <div className={css.grain} />

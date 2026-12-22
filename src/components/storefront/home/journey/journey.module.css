@@ -472,18 +472,6 @@
   height: 100%;
 }
 
-/* The print pass: a thin wet line of the visitor's ink at the edge of what has been printed. */
-.pass {
-  position: absolute;
-  top: 18%;
-  bottom: 16%;
-  left: 12%;
-  width: 0.35%;
-  min-width: 2px;
-  opacity: 0;
-  box-shadow: 0 0 14px 2px rgb(255 255 255 / 55%);
-}
-
 .journey[data-live="true"] .cup {
   right: auto;
   height: 100%;

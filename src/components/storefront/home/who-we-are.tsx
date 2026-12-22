@@ -3,6 +3,7 @@ import { BRAND } from "@/constants";
 import { LANDING_FACTS, LANDING_LINKS, type SellerProfile } from "./data/landing-facts";
 import { ParallaxFrame } from "./parallax-frame";
 import { SectionLead, SectionLink, SectionTitle } from "./section";
+import { Conveyor } from "./conveyor";
 import { AssetSlot } from "./standins";
 
 const note = "text-ink-tertiary mt-2 text-sm leading-[1.375rem]";
@@ -25,7 +26,7 @@ export function WhoWeAre({ seller }: { seller?: SellerProfile | null }) {
     <section aria-labelledby="who-title" className="bg-bg-surface text-ink-primary">
       <figure>
         <ParallaxFrame className="relative h-[32.5rem] overflow-hidden">
-          <AssetSlot id="A2" alt="Ly giấy trắng ra khỏi máy trên băng chuyền" />
+          <Conveyor alt="Ly giấy ra khỏi máy trên băng chuyền của xưởng" />
         </ParallaxFrame>
       </figure>
       <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 gap-x-6 px-10 pt-16 pb-20">

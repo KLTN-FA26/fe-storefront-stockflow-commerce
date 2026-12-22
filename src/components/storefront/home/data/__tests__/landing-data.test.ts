@@ -233,7 +233,7 @@ describe("landing assets", () => {
   it("serves every slot from /landing under the script's asset id", () => {
     for (const [id, asset] of Object.entries(LANDING_ASSETS)) {
       // Plates and cut-outs have folders of their own, named after the id in lower case.
-      const folder = /^P\d$/.test(id)
+      const folder = /^P\d+$/.test(id)
         ? "plates/"
         : /^[CTF]\d$/.test(id)
           ? "cut/"
