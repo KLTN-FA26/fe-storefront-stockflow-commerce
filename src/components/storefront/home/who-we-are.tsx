@@ -25,11 +25,8 @@ export function WhoWeAre({ seller }: { seller?: SellerProfile | null }) {
     <section aria-labelledby="who-title" className="bg-bg-surface text-ink-primary">
       <figure>
         <ParallaxFrame className="relative h-[32.5rem] overflow-hidden">
-          <AssetSlot id="A2" alt="Dây chuyền in ly giấy trong xưởng" />
+          <AssetSlot id="A2" alt="Ly giấy trắng ra khỏi máy trên băng chuyền" />
         </ParallaxFrame>
-        <figcaption className={`${note} mx-auto w-full max-w-[85rem] px-10`}>
-          Hình minh hoạ
-        </figcaption>
       </figure>
       <div className="mx-auto grid w-full max-w-[85rem] grid-cols-12 gap-x-6 px-10 pt-16 pb-20">
         <div className="col-span-5">
@@ -49,15 +46,15 @@ export function WhoWeAre({ seller }: { seller?: SellerProfile | null }) {
         </div>
         <figure className="col-span-3 col-start-7 mt-24">
           <div className="aspect-[3/2] overflow-hidden rounded-[var(--r-md)]">
-            <AssetSlot id="A3" alt="Kệ kho với các pallet thùng carton có nhãn" />
+            <AssetSlot id="P4" alt="Kệ kho với các pallet thùng carton" />
           </div>
-          <figcaption className={note}>Kho nhận hàng theo từng thùng. Hình minh hoạ</figcaption>
+          <figcaption className={note}>Kho nhận hàng theo từng thùng</figcaption>
         </figure>
         <figure className="col-span-3 col-start-10">
           <div className="aspect-[3/2] overflow-hidden rounded-[var(--r-md)]">
-            <AssetSlot id="A4" alt="Xe tải thùng kín ở cửa kho, pallet thùng carton chờ lên xe" />
+            <AssetSlot id="P5" alt="Bến xuất hàng của kho lúc chiều muộn" />
           </div>
-          <figcaption className={note}>Mỗi đợt giao đi một xe. Hình minh hoạ</figcaption>
+          <figcaption className={note}>Bến xuất hàng của kho</figcaption>
         </figure>
       </div>
     </section>

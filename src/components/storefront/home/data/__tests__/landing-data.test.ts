@@ -233,7 +233,13 @@ describe("landing assets", () => {
   it("serves every slot from /landing under the script's asset id", () => {
     for (const [id, asset] of Object.entries(LANDING_ASSETS)) {
       // Plates and cut-outs have folders of their own, named after the id in lower case.
-      const folder = /^P\d$/.test(id) ? "plates/" : /^[CTF]\d$/.test(id) ? "cut/" : "";
+      const folder = /^P\d$/.test(id)
+        ? "plates/"
+        : /^[CTF]\d$/.test(id)
+          ? "cut/"
+          : /^D\d$/.test(id)
+            ? "docs/"
+            : "";
       const stem = folder ? `/landing/${folder}${id.toLowerCase()}-` : `/landing/${id}.`;
       expect(asset.src.startsWith(stem)).toBe(true);
       expect(asset.width).toBeGreaterThan(0);

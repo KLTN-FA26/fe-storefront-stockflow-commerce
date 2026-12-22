@@ -113,7 +113,7 @@ export function DocumentDesk() {
             })}
           </div>
           <p className="text-ink-tertiary mt-2 text-sm leading-[1.375rem]">
-            Bản vẽ minh hoạ bố cục chứng từ
+            Chứng từ mẫu do hệ thống lập
           </p>
         </div>
       </div>
