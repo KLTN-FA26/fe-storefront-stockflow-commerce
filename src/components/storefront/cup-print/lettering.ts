@@ -127,7 +127,6 @@ export function drawName(
   y: number,
   stretch = 1,
   centred = false,
-  halo = 0,
 ): void {
   ctx.save();
   choose(ctx, set.face);
@@ -137,11 +136,6 @@ export function drawName(
   for (const line of set.lines) {
     const inset = centred ? (set.wide - line.wide) / 2 / scale : 0;
     const start = ctx.measureText(line.text).actualBoundingBoxLeft;
-    if (halo) {
-      ctx.lineJoin = "round";
-      ctx.lineWidth = (halo * 2) / scale;
-      ctx.strokeText(line.text, inset + start, line.y / scale);
-    }
     ctx.fillText(line.text, inset + start, line.y / scale);
   }
   ctx.restore();

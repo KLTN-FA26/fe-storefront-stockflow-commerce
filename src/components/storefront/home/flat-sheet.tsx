@@ -48,6 +48,15 @@ const LABELS: Record<PrintShape, Record<PrintLayout, readonly [string, string, s
   },
 };
 
+/** How far down the sheet's lower edge is at `x`, both from its middle. */
+function edgeUnder(sheet: Sheet, x: number): number {
+  if (sheet.bend * sheet.long < 1e-4) return sheet.high / 2;
+  const radius = 1 / sheet.bend;
+  const inner = radius - sheet.high / 2;
+  const [end, foot] = placeOn(sheet, 1 + sheet.flap, 1);
+  return Math.abs(x) >= end ? foot : radius - Math.sqrt(inner * inner - x * x);
+}
+
 /** Up in the first eighth of the way, down in the last. */
 const bump = (at: number) => Math.min(1, 8 * at, 8 * (1 - at));
 
@@ -121,7 +130,7 @@ export function FlatSheet({
     const turning = spinning.current();
     const along = cup ? (turning?.run?.progress() ?? 0) : 0;
     now.facing = sheet.front + (turning?.turn ?? 0);
-    now.dim = Math.max(cup && sheet.ground === 1 ? now.pickedBy : 0, bump(along));
+    now.dim = Math.max(cup && sheet.ground === 1 ? 0.38 * now.pickedBy : 0, bump(along));
     drawSheet(
       on,
       { ...now, pickedBy: sheet.ground === 1 ? 0 : now.pickedBy },
@@ -133,24 +142,37 @@ export function FlatSheet({
       },
     );
     const areas = areasOf(sheet);
-    const under = (u: number) => {
-      const [px, py] = placeOn(sheet, u, 1);
-      return [x + px, y + py + 5] as const;
-    };
     const middle = ([from, to]: readonly [number, number]) => (from + to) / 2;
     // One name goes under the middle of all that is printed, two each under its own.
     const two = Boolean(labels.current[1]?.firstChild);
-    const [seamX, seamY] = placeOn(sheet, 1 + sheet.flap, 0.85);
-    [
-      under(
-        !cup ? sheet.front : two ? middle(areas[0]!) : middle([areas[0]![0], areas.at(-1)![1]]),
-      ),
-      under(cup ? middle(areas.at(-1)!) : sheet.front + 0.5),
-      [x + seamX + 10, y + seamY - 10] as const,
-    ].forEach(([left, down], index) => {
-      const label = labels.current[index];
-      if (label) label.style.transform = `translate(${left.toFixed(1)}px, ${down.toFixed(1)}px)`;
+    const first = !cup
+      ? sheet.front
+      : two
+        ? middle(areas[0]!)
+        : middle([areas[0]![0], areas.at(-1)![1]]);
+    const second = cup ? middle(areas.at(-1)!) : sheet.front + 0.5;
+    // Clear of the sheet's edge along the whole of each word, however the edge runs there, and both on one line.
+    const names = [first, second].map((u, index) => {
+      const word = labels.current[index]?.firstElementChild;
+      const [px] = placeOn(sheet, u, 1);
+      const half = word instanceof HTMLElement ? word.offsetWidth / 2 : 0;
+      return { px, down: Math.max(edgeUnder(sheet, px - half), edgeUnder(sheet, px + half)) };
     });
+    const down = two ? Math.max(...names.map((each) => each.down)) : names[0]!.down;
+    names.forEach(({ px }, index) => {
+      const label = labels.current[index];
+      if (label)
+        label.style.transform = `translate(${(x + px).toFixed(1)}px, ${(y + down + 5).toFixed(1)}px)`;
+    });
+    const seam = labels.current[2];
+    if (seam?.firstChild) {
+      const [fromX, fromY] = placeOn(sheet, sheet.flap ? 1 : (areas.at(-1)![1] + 1) / 2, 1);
+      const [endX, endY] = placeOn(sheet, 1 + sheet.flap, 1);
+      const [left, top] = [endX + 12, endY + 2];
+      seam.style.transform = `translate(${(x + left).toFixed(1)}px, ${(y + top).toFixed(1)}px)`;
+      seam.style.setProperty("--along", `${(left - 5 - fromX).toFixed(1)}px`);
+      seam.style.setProperty("--down", `${(top + 10 - fromY - 3).toFixed(1)}px`);
+    }
   };
   /** One frame draws it once, whatever asked for it. */
   const ask = () => {
@@ -181,8 +203,8 @@ export function FlatSheet({
       const bag = product.shape === "BAG";
       // Beside a cup's sheet its seam is named, which takes a little more.
       const free = Math.min(WIDEST, reach - words.offsetLeft - CLEAR - (bag ? 0 : 14));
-      const top = title.offsetTop + title.offsetHeight + (bag ? 14 : 13);
-      const foot = about.offsetTop - spareRows * 24 - (bag ? 24 : 2);
+      const top = title.offsetTop + title.offsetHeight + 25;
+      const foot = about.offsetTop - spareRows * 24 - (bag ? 37 : 34);
       const [wide, high] = [free + 2 * BLEED, height - words.offsetTop + BLEED];
       const ratio = Math.min(2, window.devicePixelRatio || 1);
       const [across, down] = [Math.round(wide * ratio), Math.round(high * ratio)];
@@ -295,19 +317,15 @@ export function FlatSheet({
     if (pointed.current === key) return;
     pointed.current = key;
     let turn = 0;
-    let by = 0;
-    const lit = { by: 0 };
-    if (inside && area >= 0 && (cup || !round)) {
+    const by = inside && area >= 0 ? 1 : 0;
+    if (inside && by) {
       const [from, to] = areasOf(sheet)[area]!;
-      by = 1;
       now.picked = area;
       if (cup) turn = (round ? place.u : (from + to) / 2) - sheet.front;
-      if (!round) {
-        // On the cup the front has its middle a quarter of the way round, wherever it is on the sheet.
-        const shift = cup ? 0.25 - sheet.front : 0;
-        Object.assign(turning.lit, { from: from + shift, to: to + shift });
-        lit.by = 0.5;
-      }
+      // On the cup the front has its middle a quarter of the way round, wherever it is on the sheet.
+      const shift = cup ? 0.25 - sheet.front : 0;
+      const lit = round ? { from: 0, to: 1 } : { from: from + shift, to: to + shift };
+      if (lit.from !== turning.lit.from) Object.assign(turning.lit, lit, { by: 0 });
     }
     const both = () => {
       redraw();
@@ -316,14 +334,13 @@ export function FlatSheet({
     gsap.killTweensOf([turning, turning.lit, now]);
     if (still()) {
       turning.turn = turn;
-      turning.lit.by = lit.by;
+      turning.lit.by = by;
       now.pickedBy = by;
       return both();
     }
-    const glide = { duration: 0.5, ease: "power2.out" } as const;
-    gsap.to(turning.lit, { ...lit, ...glide });
-    gsap.to(now, { pickedBy: by, ...glide });
-    gsap.to(turning, { turn, ...glide, onUpdate: both, onComplete: both });
+    gsap.to(turning.lit, { by, duration: 0.15, ease: "none" });
+    gsap.to(now, { pickedBy: by, duration: 0.15, ease: "none" });
+    gsap.to(turning, { turn, duration: 0.5, ease: "power2.out", onUpdate: both, onComplete: both });
   };
 
   useImperativeHandle(ref, () => ({ ask, leave: () => pointAt(null) }));

@@ -376,33 +376,35 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
           {product.name}
         </p>
         <div data-part="about" className={css.about}>
-          <div className={css.turns}>
-            <button
-              type="button"
-              aria-label="Loại trước"
-              onClick={() => choose((chosen + count - 1) % count)}
-            >
-              <ArrowLeft aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label="Loại sau"
-              onClick={() => choose((chosen + 1) % count)}
-            >
-              <ArrowRight aria-hidden />
-            </button>
-          </div>
-          <div role="group" aria-label="Bố cục in" className={css.layouts}>
-            {product.layouts.map(({ layout }) => (
+          <div className={css.controls}>
+            <div role="group" aria-label="Bố cục in" className={css.layouts}>
+              {product.layouts.map(({ layout }) => (
+                <button
+                  key={layout}
+                  type="button"
+                  aria-pressed={layout === row.layout}
+                  onClick={() => lay(layout)}
+                >
+                  {LAYOUT_NAMES[layout]}
+                </button>
+              ))}
+            </div>
+            <div className={css.turns}>
               <button
-                key={layout}
                 type="button"
-                aria-pressed={layout === row.layout}
-                onClick={() => lay(layout)}
+                aria-label="Loại trước"
+                onClick={() => choose((chosen + count - 1) % count)}
               >
-                {LAYOUT_NAMES[layout]}
+                <ArrowLeft aria-hidden />
               </button>
-            ))}
+              <button
+                type="button"
+                aria-label="Loại sau"
+                onClick={() => choose((chosen + 1) % count)}
+              >
+                <ArrowRight aria-hidden />
+              </button>
+            </div>
           </div>
           <p className={css.methods}>
             Cách in: {row.methods.map((method) => method.name.toLocaleLowerCase("vi")).join(", ")}

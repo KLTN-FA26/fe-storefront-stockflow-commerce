@@ -1,6 +1,6 @@
 import type { PrintAreaFact, PrintLayout } from "./data/print-facts";
 import type { ProductLook } from "./data/product-looks";
-import { type Artwork, PICTURE } from "./showcase-print";
+import { type Artwork, DASH, PICTURE } from "./showcase-print";
 
 /**
  * The product's sheet laid flat beside it: a cup's wall unrolled into its fan, or a bag's strip of front, side, back
@@ -325,9 +325,6 @@ function bendOn(like: HTMLCanvasElement, sheet: Sheet, art: HTMLCanvasElement, f
   };
 }
 
-const LINE = "rgb(24 21 18 / 82%)";
-const LINE_CLEAR = "rgb(244 244 241 / 85%)";
-
 export interface Showing {
   sheet: Sheet;
   /** The product laid flat, and, while one gives way to another, the one before it. */
@@ -364,18 +361,19 @@ export function drawSheet(
     if (clear(each)) {
       const [left, right] = [placeOn(sheet, 0, 0.5)[0], placeOn(sheet, 1, 0.5)[0]];
       const sheen = ctx.createLinearGradient(left, -sheet.high / 2, right, sheet.high / 2);
+      // As pale as the cups themselves stand on this floor: that is the ground their ink is read against.
       for (const [stop, light] of [
-        [0, 20],
-        [0.28, 11],
-        [0.42, 24],
-        [0.5, 12],
-        [0.8, 10],
-        [1, 19],
+        [0, 86],
+        [0.26, 80],
+        [0.4, 92],
+        [0.5, 82],
+        [0.8, 80],
+        [1, 86],
       ] as const)
-        sheen.addColorStop(stop, `rgb(226 234 240 / ${light}%)`);
+        sheen.addColorStop(stop, `rgb(214 215 223 / ${light}%)`);
       ctx.fillStyle = sheen;
       ctx.fill(outline);
-      ctx.strokeStyle = "rgb(236 242 246 / 46%)";
+      ctx.strokeStyle = "rgb(240 244 248 / 60%)";
       ctx.lineWidth = 1;
       ctx.stroke(outline);
     } else {
@@ -416,7 +414,6 @@ export function drawSheet(
   ctx.fillStyle = fall;
   ctx.fill(outline);
 
-  const line = clear(stock) ? LINE_CLEAR : LINE;
   if (sheet.flap > 0.002) {
     // The flap goes under the other end and is glued there.
     ctx.fillStyle = "rgb(24 21 18 / 16%)";
@@ -430,7 +427,7 @@ export function drawSheet(
     }
   }
   if (sheet.flap > 0.002) folds.push([1, 0.95 * (sheet.flap / FLAP)]);
-  ctx.strokeStyle = line;
+  ctx.strokeStyle = DASH.colour;
   ctx.lineWidth = 1;
   for (const [u, seen] of folds) {
     ctx.globalAlpha = seen;
@@ -454,7 +451,7 @@ export function drawSheet(
       const dark = Math.max(0, Math.min(1, (away - 0.15) / 0.13));
       veil.addColorStop(
         Math.min(1, (span * i) / 64),
-        `rgb(10 8 6 / ${(0.62 * dim * dark * dark * (3 - 2 * dark)).toFixed(3)})`,
+        `rgb(10 8 6 / ${(0.26 * dim * dark * dark * (3 - 2 * dark)).toFixed(3)})`,
       );
     }
     ctx.fillStyle = veil;
@@ -465,16 +462,16 @@ export function drawSheet(
     const area = areas[picked] ?? areas[0]!;
     const rest = new Path2D(outline);
     rest.addPath(stretch(sheet, sheet.top, sheet.foot, (v) => edgeAt(sheet, area, v)));
-    ctx.fillStyle = `rgb(10 8 6 / ${(0.5 * pickedBy).toFixed(3)})`;
+    ctx.fillStyle = `rgb(10 8 6 / ${(0.1 * pickedBy).toFixed(3)})`;
     ctx.fill(rest, "evenodd");
   }
 
   // The area's line runs just outside the ink, on the bare material, where it can be seen.
   ctx.globalCompositeOperation = "source-over";
-  ctx.strokeStyle = line;
-  ctx.lineWidth = 1.25;
-  ctx.setLineDash([5, 3.5]);
-  const [du, dv] = [2.5 / sheet.long, 2.5 / sheet.high];
+  ctx.strokeStyle = DASH.colour;
+  ctx.lineWidth = DASH.width;
+  ctx.setLineDash(DASH.dash);
+  const [du, dv] = [DASH.off / sheet.long, DASH.off / sheet.high];
   for (const area of areas)
     ctx.stroke(
       stretch(sheet, sheet.top - dv, sheet.foot + dv, (v) => {
