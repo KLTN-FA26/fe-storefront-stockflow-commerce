@@ -1,192 +1,39 @@
 import type { LandingAssetId } from "../data/landing-assets";
 
 /**
- * The journey as a film: the places the camera stands at, in order, how it goes from each to the next, and how long
- * that takes. The scroll does not drag the film along; it only says at which place the camera should be. The way
- * there is then played at its own pace (player.ts), so whatever a wheel or a hand does, the film only ever
- * stops at a composed place, and what belongs to one place has left before the next one is named.
+ * The journey as a film: the places the camera stands at, in order, how long it takes from each to the next, and what
+ * then happens there. The scroll does not drag the film along; it only says at which place the camera should be. The
+ * way there is then played at its own pace (player.ts), so whatever a wheel or a hand does, the film only ever stops
+ * at a composed place, and what belongs to one place has left before the next one is named.
+ *
+ * After the contract there are three places and three moves, no more: along to the printed blanks, past the
+ * wall into the warehouse's aisle, up through its roof and down to the dock (projection.ts).
  *
  * Pure figures and rules, so the tests can read them.
  */
 
-/** What the camera does on its way into a place that the film draws (film.ts). */
-export type Move =
-  | { kind: "turn"; way: "left" | "right" | "up" | "down"; gap: number; settle?: number }
-  | { kind: "track"; way: "left" | "right" }
-  /** Goes up to one thing in the picture, which is the thing at `that` in the next one, `closer` times larger. */
-  | { kind: "push"; at: readonly [number, number]; that: readonly [number, number]; closer: number }
-  /** Over the cup on the sill and out through the window, up to the press behind it. */
-  | { kind: "through" }
-  /** Down from the sky in one go, by way of a second picture taken lower. */
-  | { kind: "descend" };
-
 export interface Place {
-  id: string;
+  id: "counter" | "design" | "flat" | "quote" | "signed" | "print" | "warehouse" | "dock" | "shelf";
   /** The stage of the order it belongs to, 1 to 5; 0 is the opening screen. */
   step: 0 | 1 | 2 | 3 | 4 | 5;
   /** Seconds the camera is on its way here, and how long what then happens here takes. */
   way: number;
   beat: number;
-  /** The picture, when the film draws it; the other places are pictures of their own in the page. */
+  /** The picture the camera comes to rest in, when the film draws it; the others are pictures of their own. */
   shot?: LandingAssetId;
-  move?: Move;
-  /** Which part of a picture taller than the window stays in it: 0 its top, 1 its foot. */
-  keep?: number;
-  /** A place that is no stage of its own says in a few words what is seen there. */
-  note?: {
-    /** In the lines it is set in. */
-    title: readonly string[];
-    text: string;
-    /** Where the picture is quiet: at the foot of its left side, or right of its middle. */
-    stands?: "right";
-  };
 }
 
 export const PLACES: readonly Place[] = [
   { id: "counter", step: 0, way: 0, beat: 0 },
-  { id: "design", step: 1, way: 1.9, beat: 0.55 },
-  { id: "flat", step: 1, way: 0, beat: 1.5 },
-  { id: "quote", step: 2, way: 1.4, beat: 1.25 },
+  { id: "design", step: 1, way: 1.9, beat: 0.4 },
+  { id: "flat", step: 1, way: 0, beat: 2.1 },
+  { id: "quote", step: 2, way: 1.5, beat: 1.25 },
   { id: "signed", step: 2, way: 0, beat: 1.5 },
-  { id: "plan", step: 2, way: 0, beat: 1.35 },
-  { id: "proof", step: 3, way: 1.4, beat: 0, shot: "P7", keep: 0.45 },
-  {
-    id: "window",
-    step: 3,
-    way: 1.5,
-    beat: 0,
-    shot: "S1",
-    keep: 0.66,
-    move: { kind: "turn", way: "up", gap: 0.05 },
-    note: {
-      title: ["Bạn duyệt mẫu, xưởng chạy máy"],
-      text: "Mẫu bạn đã duyệt là bản xưởng dùng để in cả đơn.",
-      stands: "right",
-    },
-  },
-  {
-    id: "press",
-    step: 3,
-    way: 2.5,
-    beat: 0,
-    shot: "S2",
-    keep: 0.42,
-    move: { kind: "through" },
-    note: {
-      title: ["In khi giấy còn phẳng"],
-      text: "Giấy chạy từ cuộn qua từng cụm in, mỗi cụm một màu.",
-    },
-  },
-  {
-    id: "blanks",
-    step: 3,
-    way: 1.6,
-    beat: 0,
-    shot: "S3",
-    move: { kind: "track", way: "right" },
-    note: {
-      title: ["Cắt thành", "phôi hình quạt"],
-      text: "Đây là thân ly trải phẳng, mang bản in của bạn.",
-    },
-  },
-  {
-    id: "former",
-    step: 3,
-    way: 1.5,
-    beat: 0,
-    shot: "S4",
-    keep: 0.24,
-    move: { kind: "turn", way: "up", gap: 0.04 },
-    note: {
-      title: ["Cuốn phôi thành ly"],
-      text: "Máy dán mép thân, gắn đáy rồi cuốn miệng ly.",
-    },
-  },
-  {
-    id: "packing",
-    step: 3,
-    way: 1.7,
-    beat: 0,
-    shot: "S5",
-    move: { kind: "track", way: "right" },
-    note: {
-      title: ["Xếp chồng, bọc túi, vào thùng"],
-      text: "Ly theo ống ra khay, thành chồng rồi mới đóng thùng.",
-    },
-  },
-  {
-    id: "cartons",
-    step: 4,
-    way: 1.9,
-    beat: 0.75,
-    shot: "P9",
-    move: { kind: "push", at: [0.855, 0.5], that: [0.44, 0.47], closer: 1.8 },
-  },
-  {
-    id: "aisle",
-    step: 4,
-    way: 1.6,
-    beat: 0,
-    shot: "S6",
-    move: { kind: "turn", way: "left", gap: 0.05 },
-    note: {
-      title: ["Cất lên kệ"],
-      text: "Mỗi thùng có một chỗ trên kệ, quét mã là biết ở đâu.",
-    },
-  },
-  {
-    id: "racks",
-    step: 4,
-    way: 1.7,
-    beat: 0,
-    shot: "S7",
-    move: { kind: "turn", way: "up", gap: 0.12, settle: 1.14 },
-    note: {
-      title: ["Kho nhìn từ trên xuống"],
-      text: "Hàng của bạn nằm trên kệ tới ngày giao.",
-    },
-  },
-  {
-    id: "staging",
-    step: 4,
-    way: 1.7,
-    beat: 0,
-    shot: "S9",
-    keep: 0.4,
-    move: { kind: "track", way: "left" },
-    note: {
-      title: ["Gom hàng theo đợt giao"],
-      text: "Thùng của một đợt được đưa về khu chờ xuất, cạnh cửa.",
-    },
-  },
-  {
-    id: "loading",
-    step: 5,
-    way: 1.8,
-    beat: 0,
-    shot: "S10",
-    move: { kind: "push", at: [0.537, 0.215], that: [0.56, 0.36], closer: 1.8 },
-    note: {
-      title: ["Bốc hàng lên xe"],
-      text: "Thùng lên xe còn nguyên niêm phong và nhãn.",
-    },
-  },
-  {
-    id: "sky",
-    step: 5,
-    way: 2.2,
-    beat: 0,
-    shot: "S8B",
-    keep: 0.6,
-    move: { kind: "turn", way: "up", gap: 0.16, settle: 1.25 },
-    note: {
-      title: ["Xe đi thẳng từ kho"],
-      text: "Tới địa chỉ ghi trong hợp đồng, theo từng đợt giao.",
-      stands: "right",
-    },
-  },
-  { id: "dock", step: 5, way: 3, beat: 0.9, shot: "P5", keep: 0.37, move: { kind: "descend" } },
-  { id: "away", step: 5, way: 0, beat: 2.6 },
+  { id: "print", step: 3, way: 2.4, beat: 0.3, shot: "S3" },
+  { id: "warehouse", step: 4, way: 3.1, beat: 0.3, shot: "S6" },
+  { id: "dock", step: 5, way: 5.6, beat: 0.9, shot: "P5" },
+  // The products: the truck has gone, the camera goes down to the ground it stood on.
+  { id: "shelf", step: 5, way: 3.4, beat: 0.35 },
 ];
 
 /** The camera sets off a moment after the words of the place it leaves have begun to go. */
@@ -202,13 +49,14 @@ export const ARRIVES: readonly number[] = PLACES.reduce<number[]>(
 );
 export const FILM_LENGTH = ARRIVES.at(-1)!;
 
-export const placeAt = (id: string) => {
+export const placeAt = (id: Place["id"]) => {
   const index = PLACES.findIndex((place) => place.id === id);
   const place = PLACES[index]!;
   const arrives = ARRIVES[index]!;
   const leaves = index === 0 ? 0 : ARRIVES[index - 1]!;
   return {
     index,
+    way: place.way,
     /** When the place before it is left, when the camera is there, and when all of it stands. */
     leaves,
     from: leaves + SETS_OFF,
@@ -242,15 +90,12 @@ export function placeFor(scrolled: number, last: number): number {
 export const leanAt = (scrolled: number, index: number) =>
   Math.min(1, Math.max(0, (scrolled - ZONES[index]!) / (ZONES[index + 1]! - ZONES[index]!)));
 
-/** The stage told at a moment of the film: it changes while the camera is fastest and the old picture leaves. */
+/** The place told at a moment of the film: it changes while the camera is fastest and the old picture leaves. */
 export function stepAt(now: number): number {
   let index = 0;
   while (index < PLACES.length - 1) {
-    const next = placeAt(PLACES[index + 1]!.id);
-    const changes = PLACES[index + 1]!.way
-      ? next.from + PLACES[index + 1]!.way * 0.56
-      : next.arrives;
-    if (now < changes) break;
+    const { from, arrives, way } = placeAt(PLACES[index + 1]!.id);
+    if (now < (way ? from + way * 0.56 : arrives)) break;
     index += 1;
   }
   return PLACES[index]!.step;
@@ -266,3 +111,16 @@ export const eased = (p: number) => {
 /** How fast that goes at `p`, for what the shutter takes in. */
 export const speedAt = (p: number) =>
   Math.max(0, (eased(Math.min(1, p + 0.004)) - eased(Math.max(0, p - 0.004))) / 0.008);
+
+/** A move's own share of a longer one: 0 before `from`, 1 after `to`, eased between. */
+export const during = (p: number, from: number, to: number) =>
+  eased(Math.min(1, Math.max(0, (p - from) / (to - from))));
+
+/** The way from the papers to the printed blanks, in windows, with a wall's end between them. */
+export const PRINT_GAP = 0.12;
+export const PRINT_STRIP = 1 + PRINT_GAP;
+/** How far along that strip the lens is; one move, so the page's own swing and the film read the same figure. */
+export const alongPrint = (now: number) => {
+  const { from, way } = placeAt("print");
+  return PRINT_STRIP * eased(Math.min(1, Math.max(0, (now - from) / way)));
+};

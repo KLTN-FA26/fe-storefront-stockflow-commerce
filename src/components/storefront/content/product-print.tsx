@@ -1,92 +1,64 @@
-import { useId } from "react";
+"use client";
 
-import { BRAND } from "@/constants/brand";
-import { cn } from "@/lib/cn";
+import { useRef } from "react";
+
+import { DEFAULT_NAME, inkCalled, INKS } from "@/components/storefront/home/cup-demo-artwork";
+import { isOwn, useTriedPrint } from "@/components/storefront/home/tried-print";
+
+import { usePrint } from "./product-gl/use-print";
 
 import type { ProductCode } from "@/content/pages/products";
 
-/** The name printed on every picture of these pages: the company's own. */
-export const SAMPLE_NAME = `${BRAND.wordmark.primary}${BRAND.wordmark.accent}`;
-
-/** Where the print lies on each photograph, in a 400 x 500 frame, measured on `public/landing/A1-*.webp`. */
-interface Surface {
-  /** Baseline of the name and how far its middle bows. */
-  y: number;
-  bow: number;
-  /** An all-round print: the wall of the cup in solid ink, the name left out of it. */
-  wrap?: string;
-  /** The wall of a round product: a print that turns with it goes out of sight past these edges. */
-  wall?: string;
-  /** Ink lies on plastic as a film; paper takes it in, so the paper's shading shows through. */
-  film?: boolean;
-}
-
-const SURFACES: Readonly<Record<ProductCode, Surface>> = {
-  CUP_PAPER_WHITE: {
-    y: 303,
-    bow: 9,
-    wall: "M76 100 H319 L281 420 H111 Z",
-    wrap: "M76 128 Q198 142 319 128 L281 404 Q198 418 111 404 Z",
-  },
-  CUP_KRAFT: { y: 292, bow: 9, wall: "M84 100 H312 L274 440 H118 Z" },
-  CUP_PET: { y: 300, bow: 8, wall: "M78 100 H322 L284 440 H116 Z", film: true },
-  CUP_PP: { y: 280, bow: 8, wall: "M86 100 H312 L274 440 H122 Z", film: true },
-  BAG_KRAFT_BROWN: { y: 330, bow: 0 },
-  BAG_KRAFT_WHITE: { y: 340, bow: 0 },
-};
+/** The name printed on every picture of these pages until the visitor tries one of their own. */
+export const SAMPLE_NAME = DEFAULT_NAME;
 
 /**
- * The print of a product, laid over its photograph. It is the one place that draws artwork: a design made elsewhere
- * replaces the body of this function and nothing else on the page changes.
- *
- * @param name what is printed
- * @param ink any CSS colour
- * @param turning the print goes round the cup as the page scrolls; a bag has one face and stays
- * @param size height of the lettering, in the 400 x 500 frame of the photograph
+ * A product with its print, drawn over its photograph with the home page's own artwork, so a cup looks the same
+ * wherever it stands. The cup turns about its axis after the pointer; a bag, which has one face, only catches the
+ * light. Without a script the picture under it remains.
  */
 export function ProductPrint({
   code,
-  name,
+  src,
   ink,
-  size,
-  turning = false,
+  shelf = false,
+  scrolls = false,
+  slip = 0,
+  dent = 0,
 }: {
   code: ProductCode;
-  name: string;
-  ink: string;
-  size: number;
-  turning?: boolean;
+  /** The product's photograph, bare. */
+  src: string;
+  /** Which of the inks on offer it shows until the visitor picks one on the home page. */
+  ink: 0 | 1;
+  /** It stands on a shelf, with its shadow and its likeness there. */
+  shelf?: boolean;
+  /** It turns slowly as its section passes. */
+  scrolls?: boolean;
+  /** 0 to 1: how far the print is out of its place, and how far the wall has given. */
+  slip?: number;
+  dent?: number;
 }) {
-  const { y, bow, wrap, wall, film } = SURFACES[code];
-  const line = useId();
-  const edge = useId();
+  const tried = useTriedPrint();
+  const own = isOwn(tried);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  usePrint(canvas, {
+    code,
+    src,
+    name: own ? tried.name.trim() || SAMPLE_NAME : SAMPLE_NAME,
+    colour: (own ? inkCalled(tried.ink) : INKS[ink]!).colour,
+    shelf,
+    scrolls,
+    slip,
+    dent,
+  });
   return (
-    <svg
-      viewBox="0 0 400 500"
+    <canvas
+      ref={canvas}
+      width={1}
+      height={1}
       aria-hidden="true"
-      className={cn("absolute inset-0 size-full", film ? "opacity-95" : "mix-blend-multiply")}
-    >
-      {wrap ? <path d={wrap} fill={ink} /> : null}
-      {wall ? (
-        <clipPath id={edge}>
-          <path d={wall} />
-        </clipPath>
-      ) : null}
-      <g clipPath={wall ? `url(#${edge})` : undefined}>
-        <g className={cn("[transform-origin:198px_-1087px]", turning && wall && "m-turn")}>
-          <path id={line} d={`M40 ${y} Q198 ${y + bow * 2} 356 ${y}`} fill="none" />
-          <text
-            fontSize={size}
-            fill={wrap ? "var(--stock-paper)" : ink}
-            textAnchor="middle"
-            className="[font-family:var(--font-public-serif)] font-semibold italic [font-stretch:75%]"
-          >
-            <textPath href={`#${line}`} startOffset="50%">
-              {name}
-            </textPath>
-          </text>
-        </g>
-      </g>
-    </svg>
+      className="peer absolute inset-x-0 top-0 h-[115.556%] w-full opacity-0 data-drawn:opacity-100"
+    />
   );
 }

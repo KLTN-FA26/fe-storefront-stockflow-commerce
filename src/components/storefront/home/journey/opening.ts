@@ -13,6 +13,7 @@ export const JOURNEY_OPENING_SCRIPT = `
     if (!host || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (!document.createElement('canvas').getContext('webgl2')) return;
     host.style.setProperty('--span', '${JOURNEY_SPAN}');
+    host.style.setProperty('--view-w', document.documentElement.clientWidth + 'px');
     host.dataset.opening = '';
     host.dataset.live = 'true';
     var further = function(){

@@ -1,182 +1,171 @@
-import { DEFAULT_BADGE_TEXT } from "./cup-demo-artwork";
+import { drawArtwork } from "./cup-demo-artwork";
 import type { PrintLayout } from "./data/print-facts";
 import type { ProductLook } from "./data/product-looks";
 
 /**
- * The print of the product showcase, drawn on the product's photograph and on its piece laid flat. One artwork per
- * layout - a mark on one side, the mark on both sides, a sleeve all the way round - is drawn once as a flat band
- * with a clear ground (where nothing is printed the material shows), then bent round a cup's wall in thin strips
- * or laid on a bag's panel, and taken into the material the way that material takes ink.
+ * The print of the product showcase, drawn on the product's photograph. A cup's print is worked out the way a printer
+ * lays it on: every point of the photographed wall is looked up on the wall unrolled, so the hills run round the cup's
+ * own surface, bend away with it at the sides and never pass its edge. A bag's lies flat on its panel. The ink is then
+ * taken into the material the way that material takes it, and the thing is stood on the floor: the dark under its foot
+ * and its likeness in the wet concrete.
  */
 
-const BAND_WIDTH = 1400;
-const BAND_HEIGHT = 572;
-const STRIPS = 150;
-const FONT = "800 100px system-ui, sans-serif";
+/** The photograph as drawn, and the strip of floor under it that is drawn with it, in canvas pixels. */
+export const PICTURE = { width: 720, height: 900, floor: 140 } as const;
 
-function fitText(ctx: CanvasRenderingContext2D, text: string, room: number, size: number) {
-  ctx.font = FONT.replace("100px", `${Math.round(size)}px`);
-  const width = ctx.measureText(text).width;
-  if (width > room) ctx.font = FONT.replace("100px", `${Math.round((size * room) / width)}px`);
+/** Every pixel of a cup's wall: where it is, how far round the wall, how far down it, and the wall's radius there. */
+interface Wall {
+  pixel: Int32Array;
+  round: Float32Array;
+  down: Float32Array;
+  radius: Float32Array;
+  /** 0 to 1 over the last pixel at either side. */
+  edge: Float32Array;
+  /** The wall's height. */
+  tall: number;
 }
+/** How far the print's rows sag toward the lens, at the wall's top and foot, in shares of the picture's height. */
+const SAG = [0.024, 0.018] as const;
 
-/** The mark: a disc of ink with the name and a dotted ring left clear in it. */
-function disc(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  ink: string,
-  text: string,
-) {
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.lineWidth = r * 0.045;
-  ctx.setLineDash([r * 0.045, r * 0.09]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  fitText(ctx, text, r * 1.42, r * 0.44);
-  ctx.fillText(text, cx, cy + r * 0.02);
-  ctx.globalCompositeOperation = "source-over";
-}
-
-/** The mark inside a field of ink: a clear round window with the ring and the name in ink. */
-function windowed(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  ink: string,
-  text: string,
-) {
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = "source-over";
-  ctx.strokeStyle = ink;
-  ctx.fillStyle = ink;
-  ctx.lineWidth = r * 0.045;
-  ctx.setLineDash([r * 0.045, r * 0.09]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  fitText(ctx, text, r * 1.42, r * 0.44);
-  ctx.fillText(text, cx, cy + r * 0.02);
-}
-
-/**
- * The print band of one cup's wall: its height for `BAND_WIDTH` round the wall (a short wall takes a low band), and
- * how the wall narrows from the band's top to its foot, each over the middle's width.
- */
-export function wallBand(wall: Extract<ProductLook, { shape: "CUP" }>["wall"]) {
-  const top = wall.rightTop - wall.leftTop;
-  const foot = wall.rightBottom - wall.leftBottom;
-  const middle = (top + foot) / 2;
-  // The picture is 4:5 and the band takes 0.8 of the wall. The last factor lets a mark that turns away from the lens
-  // at its sides still read as round.
-  const tall = (wall.bottom - wall.top) * 0.8 * 1.25;
+function unroll(wall: Extract<ProductLook, { shape: "CUP" }>["wall"]): Wall {
+  const { width: w, height: h } = PICTURE;
+  const top = wall.top * h;
+  const tall = (wall.bottom - wall.top) * h;
+  const pixel: number[] = [];
+  const round: number[] = [];
+  const down: number[] = [];
+  const radius: number[] = [];
+  const edge: number[] = [];
+  const at = (t: number) => ({
+    left: (wall.leftTop + (wall.leftBottom - wall.leftTop) * t) * w,
+    right: (wall.rightTop + (wall.rightBottom - wall.rightTop) * t) * w,
+  });
+  for (let y = Math.floor(top); y < top + tall + SAG[0] * h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      let t = (y - top) / tall;
+      let across = 0;
+      let half = 1;
+      // The row a point belongs to sags by how far it faces the lens, which depends on the row: two rounds settle it.
+      for (let pass = 0; pass < 3; pass += 1) {
+        const { left, right } = at(t);
+        half = (right - left) / 2;
+        across = (x + 0.5 - (left + right) / 2) / half;
+        if (Math.abs(across) >= 1) break;
+        const sag = (SAG[0] + (SAG[1] - SAG[0]) * t) * h * Math.sqrt(1 - across * across);
+        t = (y + 0.5 - top - sag) / tall;
+      }
+      if (Math.abs(across) >= 1 || t < 0 || t > 1) continue;
+      pixel.push(y * w + x);
+      round.push(Math.asin(across));
+      down.push(t * tall);
+      radius.push(half);
+      edge.push(Math.min(1, (1 - Math.abs(across)) * half));
+    }
   return {
-    height: Math.round((BAND_WIDTH * tall * 1.128) / (Math.PI * middle)),
-    taper: { top: (top * 0.9 + foot * 0.1) / middle, foot: (top * 0.1 + foot * 0.9) / middle },
+    pixel: Int32Array.from(pixel),
+    round: Float32Array.from(round),
+    down: Float32Array.from(down),
+    radius: Float32Array.from(radius),
+    edge: Float32Array.from(edge),
+    tall,
   };
 }
 
-const STRAIGHT = { top: 1, foot: 1 };
+/** How much of the thing each layout prints. */
+const SIDES = { ONE_SIDE: 1, TWO_SIDES: 2, FULL_WRAP: "ALL" } as const satisfies Record<
+  PrintLayout,
+  unknown
+>;
 
-/**
- * A cup's print band for a layout: once round the wall, the first mark a quarter of the way along. `height` sets the
- * band's shape, so that a round mark is round on what the band is laid on. The band goes round the wall by angle, and
- * the wall is wider at the rim than at the foot, so each row of a mark is narrowed by the wall's `taper` there:
- * without that a round mark comes out as an egg.
- */
-export function drawBand(
-  band: HTMLCanvasElement,
-  layout: PrintLayout,
-  ink: string,
-  name: string,
-  { height = BAND_HEIGHT, taper = STRAIGHT }: { height?: number; taper?: typeof STRAIGHT } = {},
-) {
-  band.width = BAND_WIDTH;
-  band.height = height;
-  const ctx = band.getContext("2d");
-  const mark = document.createElement("canvas");
-  const side = Math.round(height * 0.7);
-  mark.width = side;
-  mark.height = side;
-  const on = mark.getContext("2d");
-  if (!ctx || !on) return;
-  const text = name.trim().toUpperCase() || DEFAULT_BADGE_TEXT;
-  const wrapped = layout === "FULL_WRAP";
-  ctx.clearRect(0, 0, BAND_WIDTH, height);
-  if (wrapped) {
-    ctx.fillStyle = ink;
-    ctx.fillRect(0, height * 0.14, BAND_WIDTH, height * 0.72);
-    on.fillStyle = ink;
-    on.fillRect(0, 0, side, side);
-    windowed(on, side / 2, side / 2, height * 0.27, ink, text);
-  } else {
-    disc(on, side / 2, side / 2, height * 0.33, ink, text);
-  }
-  const from = Math.round((height - side) / 2);
-  for (const at of layout === "ONE_SIDE" ? [0.25] : [0.25, 0.75]) {
-    for (let row = 0; row < side; row += 1) {
-      const down = (from + row + 0.5) / height;
-      const wide = side / (taper.top + (taper.foot - taper.top) * down);
-      const x = BAND_WIDTH * at - wide / 2;
-      ctx.clearRect(x, from + row, wide, 1);
-      ctx.drawImage(mark, 0, row, side, 1, x, from + row, wide, 1);
-    }
-  }
+export interface Artwork {
+  /** The print laid straight: a cup's wall unrolled, or a bag's front. */
+  flat: HTMLCanvasElement;
+  /** Its pixels, for a cup, whose wall is looked up point by point. */
+  dots: Uint8ClampedArray | null;
 }
 
-/** A bag's face for a layout: the mark in the middle, or the whole face in ink with the mark left clear. */
-export function drawFace(
-  face: HTMLCanvasElement,
+export function artworkOf(
+  look: ProductLook,
   layout: PrintLayout,
   ink: string,
   name: string,
-  aspect: number,
-  mark = true,
-) {
-  face.width = 800;
-  face.height = Math.round(800 / aspect);
-  const ctx = face.getContext("2d");
-  if (!ctx) return;
-  const text = name.trim().toUpperCase() || DEFAULT_BADGE_TEXT;
-  const { width: w, height: h } = face;
-  ctx.clearRect(0, 0, w, h);
-  const r = Math.min(w, h) * 0.27;
-  if (layout === "FULL_WRAP") {
-    ctx.fillStyle = ink;
-    ctx.fillRect(0, 0, w, h);
-    if (mark) windowed(ctx, w / 2, h / 2, r, ink, text);
-  } else if (mark) {
-    disc(ctx, w / 2, h / 2, r, ink, text);
+): Artwork {
+  const { width: w, height: h } = PICTURE;
+  const flat = document.createElement("canvas");
+  const print = { sides: SIDES[layout], clear: look.surface === "plastic" };
+  if (look.shape === "BAG") {
+    const { left, right, top, bottom } = look.panel;
+    flat.width = Math.round((right - left) * w * 2);
+    flat.height = Math.round((bottom - top) * h * 2);
+    drawArtwork(flat, ink, name, print);
+    return { flat, dots: null };
   }
+  const { wall } = look;
+  const middle = (wall.rightTop - wall.leftTop + wall.rightBottom - wall.leftBottom) / 4;
+  flat.width = 1500;
+  flat.height = Math.round((1500 * (wall.bottom - wall.top) * h) / (2 * Math.PI * middle * w));
+  const ctx = flat.getContext("2d", { willReadFrequently: true });
+  drawArtwork(flat, ink, name, print);
+  return { flat, dots: ctx?.getImageData(0, 0, flat.width, flat.height).data ?? null };
 }
 
 let sheet: HTMLCanvasElement | null = null;
+let small: HTMLCanvasElement | null = null;
+const walls = new Map<string, Wall>();
 
-/** Takes what is on `sheet` into the photograph already drawn on `ctx`, as the product's material takes ink. */
+/** Lays the print round the cup, `turn` turns on, on a clear sheet the size of the photograph. */
+function wrap(on: CanvasRenderingContext2D, wall: Wall, { flat, dots }: Artwork, turn: number) {
+  const { width: w, height: h } = PICTURE;
+  const image = on.createImageData(w, h);
+  const out = image.data;
+  if (!dots) return;
+  const { width: aw, height: ah } = flat;
+  const TURN = Math.PI * 2;
+  for (let i = 0; i < wall.pixel.length; i += 1) {
+    const at = wall.pixel[i]! * 4;
+    const angle = wall.round[i]!;
+    const along = (0.25 + angle / TURN + turn) * aw - 0.5;
+    const v = Math.max(0, Math.min(ah - 1.001, (wall.down[i]! / wall.tall) * ah - 0.5));
+    const y = Math.floor(v);
+    const fy = v - y;
+    // Toward the sides one pixel of the picture covers several of the print: they are averaged.
+    const reach = Math.min(14, aw / (TURN * wall.radius[i]! * Math.max(0.05, Math.cos(angle))));
+    const taps = Math.max(1, Math.min(6, Math.round(reach)));
+    let alpha = 0;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (let k = 0; k < taps; k += 1) {
+      const u = (((along + ((k + 0.5) / taps - 0.5) * reach) % aw) + aw) % aw;
+      const x = Math.floor(u);
+      const fx = u - x;
+      const next = (x + 1) % aw;
+      for (let c = 0; c < 4; c += 1) {
+        const p = ((c < 2 ? y : y + 1) * aw + (c % 2 ? next : x)) * 4;
+        const share = (c % 2 ? fx : 1 - fx) * (c < 2 ? 1 - fy : fy) * dots[p + 3]!;
+        alpha += share;
+        r += share * dots[p]!;
+        g += share * dots[p + 1]!;
+        b += share * dots[p + 2]!;
+      }
+    }
+    if (alpha <= 0) continue;
+    out[at] = r / alpha;
+    out[at + 1] = g / alpha;
+    out[at + 2] = b / alpha;
+    out[at + 3] = (alpha / taps) * wall.edge[i]!;
+  }
+  on.putImageData(image, 0, 0);
+}
+
+/** Takes what is on `inked` into the photograph already drawn on `ctx`, as the product's material takes ink. */
 function soak(
   ctx: CanvasRenderingContext2D,
   inked: HTMLCanvasElement,
   photo: CanvasImageSource,
   surface: ProductLook["surface"],
-  w: number,
-  h: number,
 ) {
+  const { width: w, height: h } = PICTURE;
   const on = inked.getContext("2d");
   if (!on) return;
   if (surface === "paper") {
@@ -190,226 +179,97 @@ function soak(
     return;
   }
   // A film of ink on clear plastic: it covers what is behind, and the wall's own shine lies over it again.
-  ctx.globalAlpha = 0.92;
+  on.globalCompositeOperation = "source-atop";
+  on.globalAlpha = 0.07;
+  on.drawImage(photo, 0, 0, w, h);
+  on.globalAlpha = 1;
+  on.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 0.95;
   ctx.drawImage(inked, 0, 0);
-  ctx.globalAlpha = 0.34;
-  ctx.drawImage(photo, 0, 0, w, h);
   ctx.globalAlpha = 1;
 }
 
+/** Stands what is drawn on the floor: its likeness in the wet, then the dark where it touches the ground. */
+function stand(ctx: CanvasRenderingContext2D, look: ProductLook) {
+  const { width: w, height: h, floor } = PICTURE;
+  const foot = look.foot * h;
+  small ??= document.createElement("canvas");
+  // Drawn small and laid down large: the floor is not a mirror.
+  small.width = w / 5;
+  small.height = floor / 5;
+  const low = small.getContext("2d");
+  if (!low) return;
+  low.setTransform(0.2, 0, 0, -0.2, 0, 0);
+  low.drawImage(ctx.canvas, 0, foot - floor, w, floor, 0, -floor, w, floor);
+  low.setTransform(1, 0, 0, 1, 0, 0);
+  low.globalCompositeOperation = "destination-in";
+  const fade = low.createLinearGradient(0, 0, 0, floor / 5);
+  fade.addColorStop(0, "rgb(0 0 0 / 26%)");
+  fade.addColorStop(0.35, "rgb(0 0 0 / 13%)");
+  fade.addColorStop(1, "transparent");
+  low.fillStyle = fade;
+  low.fillRect(0, 0, w / 5, floor / 5);
+  low.globalCompositeOperation = "source-over";
+  ctx.globalCompositeOperation = "destination-over";
+  const [left, right] = look.base;
+  const middle = ((left + right) / 2) * w;
+  const half = ((right - left) / 2) * w;
+  // Close under it, and a wider, fainter one away from the lamp.
+  for (const [dx, wide, high, dark] of [
+    [0, 1.05, 0.013, 0.95],
+    [0.1, 1.5, 0.034, 0.62],
+  ] as const) {
+    ctx.save();
+    ctx.translate(middle + dx * half, foot - h * 0.004);
+    ctx.scale(half * wide, h * high);
+    const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    shadow.addColorStop(0, `rgb(0 0 0 / ${dark})`);
+    shadow.addColorStop(0.72, `rgb(0 0 0 / ${dark * 0.55})`);
+    shadow.addColorStop(1, "transparent");
+    ctx.fillStyle = shadow;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  ctx.drawImage(small, 0, foot, w, floor);
+  ctx.globalCompositeOperation = "source-over";
+}
+
 /**
- * Draws the product with its print. `turn` (in turns) carries a cup's band round its wall, so a slowly turning cup
- * shows one mark per turn, two, or the sleeve all the way; a bag ignores it.
+ * Draws the product with its print. `turn` (in turns) carries a cup's print round its wall, so a slowly turning cup
+ * shows one printed front per turn, two, or the hills all the way; a bag ignores it.
  */
 export function drawPrinted(
   canvas: HTMLCanvasElement,
   photo: CanvasImageSource,
   look: ProductLook,
-  art: HTMLCanvasElement,
+  art: Artwork,
   turn: number,
+  /** On a page of its own ground it stands on nothing: no dark under it, no likeness in the floor. */
+  onFloor = true,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const { width: w, height: h } = canvas;
-  ctx.clearRect(0, 0, w, h);
+  const { width: w, height: h } = PICTURE;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(photo, 0, 0, w, h);
   sheet ??= document.createElement("canvas");
-  if (sheet.width !== w || sheet.height !== h) {
+  if (sheet.width !== w) {
     sheet.width = w;
     sheet.height = h;
   }
   const on = sheet.getContext("2d");
   if (!on) return;
-  on.setTransform(1, 0, 0, 1, 0, 0);
-  on.clearRect(0, 0, w, h);
-
-  if (look.shape === "BAG") {
-    const { left, right, top, bottom } = look.panel;
-    on.drawImage(art, left * w, top * h, (right - left) * w, (bottom - top) * h);
-    soak(ctx, sheet, photo, look.surface, w, h);
-    return;
-  }
-
-  const wall = look.wall;
-  // The band takes the middle of the wall; the wall's edges lean in with the cup's taper.
-  const from = 0.1;
-  const to = 0.9;
-  const at = (t: number) => ({
-    y: (wall.top + (wall.bottom - wall.top) * t) * h,
-    centre:
-      ((wall.leftTop +
-        (wall.leftBottom - wall.leftTop) * t +
-        wall.rightTop +
-        (wall.rightBottom - wall.rightTop) * t) /
-        2) *
-      w,
-    half:
-      ((wall.rightTop +
-        (wall.rightBottom - wall.rightTop) * t -
-        wall.leftTop -
-        (wall.leftBottom - wall.leftTop) * t) /
-        2) *
-      w,
-  });
-  const a = at(from);
-  const b = at(to);
-  const tall = b.y - a.y;
-  const bow = 0.022 * h;
-  for (let i = 0; i < STRIPS; i += 1) {
-    const u0 = (i / STRIPS) * 2 - 1;
-    const u1 = ((i + 1) / STRIPS) * 2 - 1;
-    const angle0 = Math.asin(u0);
-    const angle1 = Math.asin(u1);
-    const along = 0.25 + turn + angle0 / (2 * Math.PI);
-    const sx = (along - Math.floor(along)) * art.width;
-    const sw = Math.max(1, ((angle1 - angle0) / (2 * Math.PI)) * art.width);
-    const facing = Math.sqrt(Math.max(0, 1 - ((u0 + u1) / 2) ** 2));
-    const x0 = a.centre + u0 * a.half;
-    const lean = (b.centre + u0 * b.half - x0) / tall;
-    on.setTransform(1, 0, lean, 1, x0 - lean * a.y, 0);
-    on.drawImage(
-      art,
-      Math.min(sx, art.width - sw),
-      0,
-      sw,
-      art.height,
-      0,
-      a.y + bow * facing,
-      (u1 - u0) * a.half + 1,
-      tall,
-    );
-  }
-  on.setTransform(1, 0, 0, 1, 0, 0);
-  soak(ctx, sheet, photo, look.surface, w, h);
-}
-
-const FLAT_WIDTH = 960;
-const FLAT_HEIGHT = 420;
-
-/**
- * The product's printable piece laid flat, with the same artwork: a slice of a ring for a tapered cup wall, one
- * rectangle per face for a bag (two narrow ones for the gussets when the print goes all the way round).
- */
-export function drawFlat(
-  canvas: HTMLCanvasElement,
-  look: ProductLook,
-  layout: PrintLayout,
-  ink: string,
-  name: string,
-  /** Width over height of each face, when the print configuration stores them. */
-  aspects: readonly number[] | null,
-) {
-  canvas.width = FLAT_WIDTH;
-  canvas.height = FLAT_HEIGHT;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.clearRect(0, 0, FLAT_WIDTH, FLAT_HEIGHT);
-  const blend = look.surface === "paper" ? "multiply" : "source-over";
-  const art = document.createElement("canvas");
-  // A clear sheet has no colour of its own: on the dark panel it is read by the light it catches, a sheen across
-  // it and a bright cut edge. Without them it is a grey slab.
-  const clear = look.flat.startsWith("rgba");
-  const sheen = () => {
-    if (!clear) return;
-    const light = ctx.createLinearGradient(0, 0, FLAT_WIDTH, FLAT_HEIGHT * 0.9);
-    light.addColorStop(0, "rgba(255,255,255,0.2)");
-    light.addColorStop(0.3, "rgba(255,255,255,0.03)");
-    light.addColorStop(0.46, "rgba(255,255,255,0.2)");
-    light.addColorStop(0.56, "rgba(255,255,255,0.02)");
-    light.addColorStop(1, "rgba(255,255,255,0.12)");
-    ctx.fillStyle = light;
-    ctx.fillRect(0, 0, FLAT_WIDTH, FLAT_HEIGHT);
-  };
-  const edge = clear ? "rgba(255,255,255,0.82)" : "rgba(255,255,255,0.5)";
-
   if (look.shape === "CUP") {
-    const half = 0.36;
-    const outer = (FLAT_WIDTH * 0.46) / Math.sin(half);
-    const inner = outer * 0.74;
-    const cx = FLAT_WIDTH / 2;
-    const apex = 16 + outer;
-    const deep = outer - inner;
-    // The printed band's own proportions once it lies flat: its arc half way down, over its depth.
-    const length = (outer - deep / 2) * half * 2;
-    drawBand(art, layout, ink, name, {
-      height: Math.round((BAND_WIDTH * deep * 0.8) / length),
-    });
-    const ring = (r1: number, r2: number, angle: number) => {
-      ctx.beginPath();
-      ctx.arc(cx, apex, r2, -Math.PI / 2 - angle, -Math.PI / 2 + angle);
-      ctx.arc(cx, apex, r1, -Math.PI / 2 + angle, -Math.PI / 2 - angle, true);
-      ctx.closePath();
-    };
-    ring(inner, outer, half);
-    ctx.fillStyle = look.flat;
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    sheen();
-    // The band is bent on a sheet of its own and taken into the paper once: strips that overlap in the paper itself
-    // would print their edges twice. It lies between the rim's and the foot's margins, as on the cup.
-    const bent = document.createElement("canvas");
-    bent.width = FLAT_WIDTH;
-    bent.height = FLAT_HEIGHT;
-    const on = bent.getContext("2d");
-    const step = (half * 2) / STRIPS;
-    for (let i = 0; on && i < STRIPS; i += 1) {
-      on.save();
-      on.translate(cx, apex);
-      on.rotate(-half + (i + 0.5) * step);
-      const wide = outer * step + 1.5;
-      on.drawImage(
-        art,
-        (i / STRIPS) * art.width,
-        0,
-        art.width / STRIPS,
-        art.height,
-        -wide / 2,
-        -outer + deep * 0.1,
-        wide,
-        deep * 0.8,
-      );
-      on.restore();
-    }
-    ctx.globalCompositeOperation = blend;
-    ctx.drawImage(bent, 0, 0);
-    ctx.restore();
-    ctx.strokeStyle = edge;
-    ctx.lineWidth = 1.5;
-    ring(inner, outer, half);
-    ctx.stroke();
-    return;
+    let wall = walls.get(look.picture);
+    if (!wall) walls.set(look.picture, (wall = unroll(look.wall)));
+    wrap(on, wall, art, turn);
+  } else {
+    on.clearRect(0, 0, w, h);
+    const { left, right, top, bottom } = look.panel;
+    on.imageSmoothingQuality = "high";
+    // A little past the paper's edge, which then cuts it.
+    on.drawImage(art.flat, left * w - 4, top * h, (right - left) * w + 8, (bottom - top) * h + 4);
   }
-
-  const faces = layout === "FULL_WRAP" ? 4 : layout === "TWO_SIDES" ? 2 : 1;
-  const shapes = Array.from({ length: faces }, (_, index) => {
-    const stored = aspects?.length === faces ? aspects[index] : undefined;
-    return stored ?? (faces === 4 && index % 2 === 1 ? 0.36 : 0.84);
-  });
-  const gap = 18;
-  const tall = Math.min(
-    FLAT_HEIGHT - 32,
-    (FLAT_WIDTH - 40 - gap * (faces - 1)) / shapes.reduce((sum, each) => sum + each, 0),
-  );
-  let x = (FLAT_WIDTH - shapes.reduce((sum, each) => sum + each * tall, 0) - gap * (faces - 1)) / 2;
-  const y = (FLAT_HEIGHT - tall) / 2;
-  shapes.forEach((aspect, index) => {
-    const wide = aspect * tall;
-    ctx.fillStyle = look.flat;
-    ctx.fillRect(x, y, wide, tall);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, wide, tall);
-    ctx.clip();
-    sheen();
-    ctx.restore();
-    drawFace(art, layout, ink, name, aspect, !(faces === 4 && index % 2 === 1));
-    ctx.globalCompositeOperation = blend;
-    ctx.drawImage(art, x, y, wide, tall);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.strokeStyle = edge;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x, y, wide, tall);
-    x += wide + gap;
-  });
+  soak(ctx, sheet, photo, look.surface);
+  if (onFloor) stand(ctx, look);
 }

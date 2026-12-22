@@ -1,62 +1,42 @@
 import { LANDING_FACTS, LANDING_LINKS } from "./data/landing-facts";
-import { hasEvery, type PrintFacts, type PrintMethodFact } from "./data/print-facts";
 import { LandingSection, SectionLink, SectionTitle } from "./section";
 
-const whole = new Intl.NumberFormat("vi-VN");
-const F = LANDING_FACTS;
+/** Questions the page has not answered above; the full list, with every rule, is the questions page's. */
+export const FAQ_ITEMS: readonly { question: string; answer: string }[] = [
+  {
+    question: "Tôi cần gửi tệp gì?",
+    answer:
+      "Ảnh PNG, JPEG hoặc WebP ở kích thước in thật. Nếu có tệp gốc AI, PDF, EPS, SVG hoặc CDR thì gửi kèm.",
+  },
+  {
+    question: "Ai duyệt thiết kế?",
+    answer:
+      "Nhân viên Sale xem trước, điều phối sản xuất duyệt kỹ thuật. Thiết kế bị trả về luôn kèm lý do.",
+  },
+  {
+    question: "Ai theo đơn của tôi?",
+    answer: `Một nhân viên Sale, từ báo giá đến chuyến giao cuối. Chat từ ${LANDING_FACTS.chatHours}, trả lời tin đầu trong khoảng ${LANDING_FACTS.firstReplyMinutes} phút.`,
+  },
+  {
+    question: "Làm sao kiểm một hợp đồng là thật?",
+    answer: "Quét mã QR trên trang chứng thực chữ ký của hợp đồng để mở trang xác minh.",
+  },
+  {
+    question: "Đổi địa chỉ giao được không?",
+    answer:
+      "Được, qua nhân viên Sale, tới trước khi xe đầu tiên của đơn nhận hàng. Thay đổi ghi vào phụ lục hợp đồng và có thể có phụ phí.",
+  },
+  {
+    question: "Khi nào có hoá đơn?",
+    answer:
+      "Sau mỗi lần giao thành công, theo số lượng thực giao. Hoá đơn gửi về email nhận hoá đơn.",
+  },
+];
 
-/** "In lụa từ 5.000 cái, in flexo từ 10.000 cái": every method with its own figure, in the configured order. */
-const listed = (rows: readonly PrintMethodFact[], each: (row: PrintMethodFact) => string) =>
-  rows
-    .map((row, index) => `${index === 0 ? row.name : row.name.toLowerCase()} ${each(row)}`)
-    .join(", ");
-
-/**
- * The quick questions. The two about minimum quantity and print days state configured figures, so they are asked only
- * when the print configuration is known and every method declares its figure (see `print-facts.ts`).
- */
-export function faqItems(facts: PrintFacts | null): { question: string; answer: string }[] {
-  const rows = facts?.methods ?? [];
-  const items: { question: string; answer: string }[] = [];
-  if (hasEvery(rows, "minQuantity")) {
-    items.push({
-      question: "Đặt ít nhất bao nhiêu?",
-      answer: `Tuỳ cách in: ${listed(rows, (row) => `thường từ ${whole.format(row.minQuantity ?? 0)} cái`)}. Hàng bán theo thùng nên số lượng được làm tròn theo thùng.`,
-    });
-  }
-  if (hasEvery(rows, "leadTimeDays")) {
-    items.push({
-      question: "In mất bao lâu?",
-      answer: `Riêng khâu in: ${listed(rows, (row) => `khoảng ${row.leadTimeDays} ngày làm việc`)}. Ngày giao của từng đợt được ghi trong hợp đồng.`,
-    });
-  }
-  items.push(
-    {
-      question: "Tôi cần gửi tệp gì?",
-      answer: `Ảnh PNG, JPEG hoặc WebP từ ${F.imageMinDpi} DPI ở kích thước in thật. Nếu có tệp gốc AI, PDF, EPS, SVG hoặc CDR thì gửi kèm.`,
-    },
-    {
-      question: "Có được xem mẫu trước khi in không?",
-      answer: `Có. Mỗi hợp đồng có ${F.freeSampleRounds} vòng mẫu in miễn phí, bạn duyệt mẫu rồi xưởng mới in hàng loạt.`,
-    },
-    {
-      question: "Trả tiền thế nào?",
-      answer:
-        "Chuyển khoản theo các đợt trong hợp đồng: khi ký, trước giao, và sau giao nếu bạn có hạn mức công nợ. Không thu tiền khi giao hàng.",
-    },
-    {
-      question: "Hàng lỗi thì sao?",
-      answer: `Báo trong ${F.defectReportDays} ngày kể từ ngày giao, kèm ảnh. Hàng lỗi sản xuất được xử lý theo yêu cầu trả hàng; tiền hoàn bằng chuyển khoản.`,
-    },
-  );
-  return items;
-}
-
-/** Section 9: native `details`, the first one open; the browser's own open and close. */
-export function QuickFaq({ facts }: { facts: PrintFacts | null }) {
-  const items = faqItems(facts);
+/** Native `details`; the browser's own open and close. */
+export function QuickFaq() {
   return (
-    <LandingSection labelledBy="faq-title" className="[&>div:last-child]:py-12">
+    <LandingSection labelledBy="faq-title">
       <div className="grid grid-cols-12 gap-x-6">
         <div className="col-span-4">
           <SectionTitle id="faq-title">Khách hay hỏi trước khi gửi yêu cầu</SectionTitle>
@@ -65,7 +45,7 @@ export function QuickFaq({ facts }: { facts: PrintFacts | null }) {
           </SectionLink>
         </div>
         <div className="border-border-default col-span-8 border-t">
-          {items.map((item) => (
+          {FAQ_ITEMS.map((item) => (
             <details key={item.question} className="border-border-default group border-b">
               <summary className="font-display focus-visible:ring-accent flex cursor-pointer list-none items-center justify-between gap-6 py-3.5 text-lg leading-7 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                 {item.question}

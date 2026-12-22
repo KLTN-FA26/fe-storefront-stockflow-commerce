@@ -1,8 +1,8 @@
 // Ported from stockflow-ui/src/constants/brand.ts
 
 export const BRAND = {
-  logoSrc: "/logo.png",
-  iconSrc: "/logo.png",
+  logoSrc: "/logo.webp",
+  iconSrc: "/logo-192.png",
   name: "StockFlowCommerce",
   wordmark: {
     primary: "Stock",

@@ -1,99 +1,36 @@
-/**
- * The demo print of the home page's cup: the cup's unrolled print band drawn on a canvas. The same drawing is bent
- * round the cup, laid flat as the print template, pulled as a proof and carried by the cups of the plant, so a change
- * shows on all of them. Colours come from theme tokens at run time (`readToken`), never typed here.
- */
+import { BRAND } from "@/constants/brand";
 
-/** Width : height of the unrolled band of the 12oz sample cup (≈ 235 mm around × 96 mm high). */
-export const ARTWORK_ASPECT = 2.45;
-
-/** What the badge says until the visitor types a name. */
-export const DEFAULT_BADGE_TEXT = "TÊN QUÁN";
-export const BADGE_TEXT_MAX = 14;
-
-/** Paper stays white in both themes: it is the cup's material, not a surface of the page. */
-const PAPER = "white";
-
-/** The print colours a visitor can try, each a theme token. */
-export const DEMO_SWATCHES = [
-  { name: "Xanh dương", token: "--accent" },
-  { name: "Xanh lá", token: "--positive-ink" },
-  { name: "Tím", token: "--special-ink" },
-  { name: "Cam đất", token: "--warning-ink" },
-] as const;
-
-/** A token's colour as the browser resolves it; empty on the server or when the token is missing. */
-export function readToken(token: string): string {
-  if (typeof window === "undefined") return "";
-  return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
-}
-
-/** The page's display face, so the print on the cup is set in the same type as the page. */
-function displayFace(): string {
-  const face = readToken("--font-display");
-  return face ? `${face}, system-ui, sans-serif` : "system-ui, sans-serif";
-}
-
-/** The shop's name reversed out of the sleeve, centred at (cx, cy); the type shrinks to stay inside `room`. */
-function drawName(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  size: number,
-  room: number,
-  text: string,
-) {
-  const face = displayFace();
-  const spaced = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
-  ctx.fillStyle = PAPER;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  let fitted = size;
-  spaced.letterSpacing = `${Math.round(fitted * 0.05)}px`;
-  ctx.font = `800 ${Math.round(fitted)}px ${face}`;
-  const width = ctx.measureText(text).width;
-  if (width > room) {
-    fitted *= room / width;
-    spaced.letterSpacing = `${Math.round(fitted * 0.05)}px`;
-    ctx.font = `800 ${Math.round(fitted)}px ${face}`;
-  }
-  ctx.fillText(text, cx, cy + fitted * 0.04);
-  spaced.letterSpacing = "0px";
-}
+import { CUP_INKS, drawCupArtwork, loadCupFace, type CupInk, type Edition } from "../cup-print";
+import type { Print } from "../cup-print/artwork";
 
 /**
- * Draws the band: white paper and a coloured sleeve across the middle with the shop's name reversed out of it, set
- * twice, a quarter of the way round on each side of the glue seam (as many shops print it), so a turning cup always
- * shows one. A small ring sits between the two. Nothing else is printed: no size, no claim the page cannot stand by.
+ * What is printed on everything these pages show: the cup, its flat piece, the blanks at the press, the products. The
+ * drawing itself is `cup-print`; here are the name, the inks on offer and the season.
  */
-export function drawCupArtwork(canvas: HTMLCanvasElement, ink: string, text: string): void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const label = text.trim().toUpperCase() || DEFAULT_BADGE_TEXT;
-  const { width: w, height: h } = canvas;
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, w, h);
 
-  ctx.fillStyle = ink;
-  ctx.fillRect(0, h * 0.2, w, h * 0.6);
-  // Two hairlines of paper inside the sleeve's edges.
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, h * 0.255, w, h * 0.008);
-  ctx.fillRect(0, h * 0.737, w, h * 0.008);
+/** The season's print comes first and is the one a visitor meets. After the holidays: `"thuong"`. */
+export const SEASON: Edition = "noel";
 
-  const cy = h * 0.5;
-  drawName(ctx, w * 0.25, cy, h * 0.2, w * 0.3, label);
-  drawName(ctx, w * 0.75, cy, h * 0.2, w * 0.3, label);
+export const INKS: readonly CupInk[] =
+  (SEASON as Edition) === "thuong" ? CUP_INKS.thuong : [...CUP_INKS[SEASON], ...CUP_INKS.thuong];
+/** How many of them, from the first, are the season's own; the others print the everyday edition. */
+export const SEASONAL = INKS.length - CUP_INKS.thuong.length;
 
-  ctx.strokeStyle = PAPER;
-  ctx.lineWidth = h * 0.012;
-  for (const x of [0, w * 0.5, w]) {
-    ctx.beginPath();
-    ctx.arc(x, cy, h * 0.05, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x, cy, h * 0.012, 0, Math.PI * 2);
-    ctx.fillStyle = PAPER;
-    ctx.fill();
-  }
+export const inkCalled = (name: string): CupInk =>
+  INKS.find((ink) => ink.name === name) ?? INKS[0]!;
+
+/** The name everything carries until the visitor types another, and again once the field is left empty. */
+export const DEFAULT_NAME = `${BRAND.wordmark.primary}${BRAND.wordmark.accent}`;
+export const NAME_MAX = 24;
+
+/** Width : height of the wall of the photographed cup, unrolled: its middle circumference by its slant. */
+export const ARTWORK_ASPECT = 2.106;
+
+/** The name is never drawn in a stand-in face: wait for this before the first drawing. */
+export const loadArtwork = loadCupFace;
+
+/** Draws the print of `ink` with the name into `canvas`, filling it; clear where the material shows. */
+export function drawArtwork(canvas: HTMLCanvasElement, ink: string, text: string, print?: Print) {
+  const everyday = CUP_INKS.thuong.some((each) => each.colour === ink);
+  drawCupArtwork(canvas, ink, text, everyday ? "thuong" : SEASON, print);
 }

@@ -1,0 +1,256 @@
+/*
+ * The opening screen: the visitor's name is the headline, beside the cup that carries it. It is laid out in the
+ * journey's own column (journey.module.css: `--stage-h`, `--col`, `--pad`, `--cup-u`), so the first move of the
+ * camera takes the cup over exactly where it stands.
+ */
+.words {
+  --settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --paper: #f4efe5;
+  position: absolute;
+  z-index: 3;
+  left: var(--pad);
+  top: 47%;
+  /* From the column's edge to the cup's own, less some air. */
+  width: calc(var(--col) * 0.7 - 2.5rem - var(--cup-h) * 0.318 - 2.75rem);
+  translate: 0 -50%;
+  color: var(--paper);
+}
+
+.lead {
+  display: block;
+  font-family: var(--font-public-serif);
+  font-size: clamp(2.5rem, calc(var(--stage-h) * 0.095), 4.75rem);
+  font-stretch: 75%;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+/* The field's line: the name, and beside it what to do with it. */
+.nameBox {
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+}
+
+.name {
+  display: inline-grid;
+  position: relative;
+  flex: none;
+  min-width: 1.6em;
+  font-family: var(--font-public-serif);
+  font-size: clamp(4.5rem, calc(var(--stage-h) * 0.162), 8.25rem);
+  font-stretch: 62.5%;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.26;
+  white-space: nowrap;
+  /* The field's own line, clear of the marks under a letter. */
+  border-bottom: 1px solid rgb(244 239 229 / 45%);
+  transition: border-color 0.2s;
+}
+
+.name:hover {
+  border-color: var(--paper);
+}
+
+.name:focus-within {
+  border-color: var(--paper);
+  box-shadow: 0 2px 0 var(--paper);
+}
+
+/* Room for the marks over a capital. */
+.nameBox[data-stacked="true"] .name {
+  margin-top: 0.1em;
+}
+
+.name > * {
+  grid-area: 1 / 1;
+  font: inherit;
+  font-stretch: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  white-space: pre;
+}
+
+/* Only read: every press goes to the field, which lies over it. */
+.nameRead {
+  position: relative;
+  pointer-events: none;
+  justify-self: start;
+  padding-right: 0.08em;
+}
+
+.name input {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: transparent;
+  caret-color: var(--paper);
+  cursor: text;
+  outline: none;
+}
+
+.name input::selection {
+  background: rgb(244 239 229 / 22%);
+}
+
+/* A steady caret where typing goes on, until the field has its own. */
+.nameRead::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 25%;
+  width: 2px;
+  height: 54%;
+  background: currentcolor;
+}
+
+.name:focus-within .nameRead::after {
+  content: none;
+}
+
+.hint {
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  opacity: 0.8;
+  cursor: text;
+  white-space: nowrap;
+}
+
+.lede {
+  max-width: 30em;
+  margin-block: calc(var(--stage-h) * 0.028) calc(var(--stage-h) * 0.04);
+  font-size: clamp(0.9375rem, calc(var(--stage-h) * 0.026), 1.1875rem);
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  white-space: nowrap;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  height: 3.25rem;
+  padding: 0 1.75rem;
+  border-radius: 2px;
+  background: var(--paper);
+  color: #1a1613;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+
+.primary:hover {
+  background: #fffdf8;
+}
+
+.quiet {
+  padding-block: 0.75rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.35em;
+}
+
+.quiet:hover {
+  text-decoration-thickness: 2px;
+}
+
+.inks {
+  display: flex;
+  gap: 1.25rem;
+  min-width: 0;
+  margin-top: calc(var(--stage-h) * 0.022);
+  font-size: 0.9375rem;
+}
+
+.inks button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.inks button[data-last-of-season] {
+  margin-right: 0.75rem;
+}
+
+.inks button > span {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(244 239 229 / 45%);
+}
+
+.inks button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+/* The picked one wears a ring; nothing changes its width. */
+.inks button[aria-pressed="true"] > span {
+  box-shadow:
+    0 0 0 3px #1b1917,
+    0 0 0 5px var(--paper);
+}
+
+.facts {
+  position: absolute;
+  z-index: 3;
+  left: var(--pad);
+  bottom: calc(var(--stage-h) * 0.035);
+  display: flex;
+  gap: 2.5rem;
+  color: #f4efe5;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.actions a:focus-visible,
+.inks button:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 4px;
+}
+
+/* The words come in with the page on `translate` alone: the film, which later takes them away, writes `transform`. */
+@media (prefers-reduced-motion: no-preference) {
+  .lead,
+  .name,
+  .inks,
+  .lede,
+  .actions,
+  .facts {
+    animation: settle 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .name {
+    animation-delay: 80ms;
+  }
+
+  :is(.inks, .lede, .actions) {
+    animation-delay: 260ms;
+  }
+
+  .facts {
+    animation-delay: 420ms;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 1.25rem;
+  }
+}

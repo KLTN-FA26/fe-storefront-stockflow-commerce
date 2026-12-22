@@ -9,9 +9,6 @@ import type { CSSProperties } from "react";
 
 const HEIGHT = "h-[17rem]";
 
-/** The wall of the kraft cup on its photograph: a print that slipped still ends where the paper does. */
-const WALL = "polygon(21% 26%, 78% 26%, 70% 87%, 29% 87%)";
-
 const vars = (values: Record<`--${string}`, string | number>) => values as CSSProperties;
 
 /** The cup that was ordered, going as the fault happens. */
@@ -64,24 +61,12 @@ function Fault({ code }: { code: ReturnFault["code"] }) {
   if (code === "DAMAGED") {
     return (
       <span className="relative block">
-        <ProductFigure
-          code="CUP_KRAFT"
-          alt=""
-          className={HEIGHT}
-          src="/print/cup-kraft-dented.webp"
-        />
+        <ProductFigure code="CUP_KRAFT" alt="" className={HEIGHT} dent={1} />
         <Ordered />
       </span>
     );
   }
-  return (
-    <ProductFigure
-      code="CUP_KRAFT"
-      alt=""
-      className={HEIGHT}
-      slipped={{ wall: WALL, by: { rotate: "-14deg", translate: "13% 6%" } }}
-    />
-  );
+  return <ProductFigure code="CUP_KRAFT" alt="" className={HEIGHT} slip={1} />;
 }
 
 /** What may be returned, shown: a print that slipped, a crushed cup, another product, an empty place. */

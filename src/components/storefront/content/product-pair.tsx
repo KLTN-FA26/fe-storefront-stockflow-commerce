@@ -33,62 +33,62 @@ function Half({
   const { ground, button } = GROUNDS[product.code];
   const id = productAnchor(product.code);
   const bag = product.code.startsWith("BAG_");
+  const column = cn(
+    "w-full max-w-[calc(var(--page-w)/2)]",
+    right ? "pr-[var(--page-x)] pl-12" : "pr-12 pl-[var(--page-x)]",
+  );
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
       className={cn(
-        "group/half flex scroll-mt-[var(--header-h)]",
-        right ? "m-from-right" : "m-from-left justify-end",
+        "row-span-4 grid scroll-mt-[var(--header-h)] grid-rows-subgrid gap-y-0",
+        right ? "justify-items-start" : "justify-items-end",
         ground,
       )}
     >
       <div
         className={cn(
-          "flex min-h-[clamp(35rem,calc(100svh-var(--header-h)),42rem)] w-full max-w-[calc(var(--page-w)/2)] flex-col gap-y-7 pt-[clamp(2.75rem,8svh,5.5rem)] pb-10",
-          right ? "pr-[var(--page-x)] pl-12" : "pr-12 pl-[var(--page-x)]",
+          column,
+          "row-start-2 flex items-end justify-between gap-x-8",
+          right && "flex-row-reverse",
         )}
       >
-        <div className={cn("flex items-end justify-between gap-x-8", right && "flex-row-reverse")}>
-          <div className="w-[19rem] self-center">
-            <h2 id={`${id}-title`} className="heading-serif text-[2.875rem] leading-[3.375rem]">
-              {product.name}
-            </h2>
-            <p className="text-read mt-3 text-pretty">{product.text}</p>
-            <QuoteLink
-              label={`${QUOTE_LABEL}: ${product.name.toLowerCase()}`}
-              className={cn("mt-6 h-11 px-6 text-[0.9375rem]", button)}
-            />
-          </div>
-          <ProductFigure
-            code={product.code}
-            alt={productAlt(product.name)}
-            turning
-            className={cn(
-              "m-answer shrink-0 origin-bottom group-hover/half:scale-[1.04]",
-              bag ? "h-[20.5rem]" : "h-[19rem]",
-            )}
+        <div className="w-[19rem] self-center">
+          <h2 id={`${id}-title`} className="heading-serif text-[2.875rem] leading-[3.375rem]">
+            {product.name}
+          </h2>
+          <p className="text-read mt-3 text-pretty">{product.text}</p>
+          <QuoteLink
+            label={`${QUOTE_LABEL}: ${product.name.toLowerCase()}`}
+            className={cn("mt-6 h-11 px-6 text-[0.9375rem]", button)}
           />
         </div>
-        {facts}
+        <ProductFigure
+          code={product.code}
+          alt={productAlt(product.name)}
+          scrolls
+          className={cn(
+            "shrink-0",
+            bag ? "h-[clamp(19rem,45svh,23.5rem)]" : "h-[clamp(17.5rem,42svh,21.5rem)]",
+          )}
+        />
       </div>
+      <div className={cn(column, "row-start-3 pt-[clamp(1.5rem,5svh,4rem)]")}>{facts}</div>
     </section>
   );
 }
 
-/** Two products that differ in one thing, the ground the print lies on, side by side across the window. */
+/** Two products that differ in one thing, the ground the print lies on, side by side: they stand on one line. */
 export function ProductPair({
   products,
   factsOf,
-  first,
 }: {
   products: readonly ProductEntry[];
   factsOf: (code: ProductCode) => ReactNode;
-  /** The first pair closes over the shelf, which shows between the halves; the next over the shelf's dark. */
-  first: boolean;
 }) {
   return (
-    <div className={cn("grid grid-cols-2 overflow-clip", !first && "bg-ground-moss-low")}>
+    <div data-stop="" className="page-screen grid grid-cols-2 grid-rows-[1fr_auto_auto_1fr]">
       {products.map((product, index) => (
         <Half
           key={product.code}

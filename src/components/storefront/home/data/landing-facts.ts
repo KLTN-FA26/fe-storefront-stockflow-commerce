@@ -46,7 +46,7 @@ export const LANDING_FACTS = {
   firstReplyMinutes: 15,
 } as const;
 
-/** The numbered terms of section 7, in the order a deal meets them. */
+/** The contract's figures no stage of the journey tells (stages.ts), in the order a deal meets them. */
 export const TERMS_LEDGER: readonly {
   figure: string;
   /** What it counts; empty where the figure carries its own sign. */
@@ -55,27 +55,6 @@ export const TERMS_LEDGER: readonly {
   href: string;
   linkLabel: string;
 }[] = [
-  {
-    figure: `${LANDING_FACTS.quoteValidDays}`,
-    unit: "ngày",
-    text: "Báo giá có hiệu lực kể từ ngày gửi.",
-    href: LANDING_LINKS.process,
-    linkLabel: "Quy trình",
-  },
-  {
-    figure: `${LANDING_FACTS.contractSigningDays}`,
-    unit: "ngày",
-    text: "Thời gian bạn có để ký hợp đồng, kể từ khi nhận.",
-    href: LANDING_LINKS.process,
-    linkLabel: "Quy trình",
-  },
-  {
-    figure: `${LANDING_FACTS.freeSampleRounds}`,
-    unit: "vòng",
-    text: "Hai vòng mẫu in đầu không tính phí.",
-    href: LANDING_LINKS.designGuide,
-    linkLabel: "Hướng dẫn thiết kế",
-  },
   {
     figure: `±${LANDING_FACTS.quantityTolerancePercent}%`,
     unit: "",
@@ -93,7 +72,7 @@ export const TERMS_LEDGER: readonly {
   {
     figure: "3",
     unit: "mốc",
-    text: "Tiền trả khi ký, trước giao, sau giao. Đợt sau giao cần hạn mức công nợ được duyệt. Chỉ nhận chuyển khoản.",
+    text: "Tiền trả khi ký, trước giao, sau giao. Đợt sau giao cần hạn mức công nợ được duyệt.",
     href: LANDING_LINKS.payment,
     linkLabel: "Thanh toán",
   },

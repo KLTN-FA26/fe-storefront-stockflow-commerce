@@ -16,7 +16,7 @@ import {
   ZONES,
 } from "../../journey/reel";
 import { createPlayer, type Moment } from "../../journey/player";
-import { CUP_MARKS, STAGES } from "../../journey/stages";
+import { STAGES } from "../../journey/stages";
 import { quoteTarget } from "../quote-target";
 
 describe("the journey's stages", () => {
@@ -24,37 +24,25 @@ describe("the journey's stages", () => {
     expect(STAGES.map((stage) => stage.id)).toEqual([
       "design",
       "papers",
-      "sample",
-      "cartons",
+      "print",
+      "warehouse",
       "truck",
     ]);
     for (const stage of STAGES) {
       expect(stage.lines.length).toBeGreaterThan(1);
-      expect(stage.figure.value).toBeGreaterThan(0);
+      expect(String(stage.figure.value)).not.toBe("");
       expect(LANDING_ASSETS[stage.plate].src).toMatch(/^\/landing\/(plates|real)\//);
     }
-  });
-
-  it("places the cup on the opening screen and at the design stage only", () => {
-    expect(CUP_MARKS).toHaveLength(2);
   });
 });
 
 describe("the journey's film", () => {
   it("goes through the plant and the warehouse in the order the goods do", () => {
     expect(PLACES.map((place) => place.id)).toEqual([
-      ...["counter", "design", "flat", "quote", "signed", "plan", "proof"],
-      ...["window", "press", "blanks", "former", "packing"],
-      ...["cartons", "aisle", "racks", "staging", "loading", "sky", "dock", "away"],
+      ...["counter", "design", "flat", "quote", "signed", "print", "warehouse", "dock", "shelf"],
     ]);
     const steps = PLACES.map((place) => place.step);
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
-  });
-
-  it("has words at every place: a stage's own, or a line of what is seen there", () => {
-    const told = ["counter", "design", "flat", "quote", "signed", "plan", "proof", "cartons"];
-    for (const place of PLACES)
-      if (!["dock", "away", ...told].includes(place.id)) expect(place.note?.title).toBeTruthy();
   });
 
   it("gives every place time to be reached and room on the scroll", () => {
@@ -68,7 +56,7 @@ describe("the journey's film", () => {
   });
 
   it("names a stage once its picture is taking over, never while the last one's still stands", () => {
-    for (const id of ["design", "quote", "proof", "cartons", "loading"]) {
+    for (const id of ["design", "quote", "print", "warehouse", "dock", "shelf"] as const) {
       const { index, from, there } = placeAt(id);
       expect(stepAt(from)).toBe(PLACES[index - 1]!.step);
       expect(stepAt(there)).toBe(PLACES[index]!.step);

@@ -1,4 +1,4 @@
-import { ARTWORK_ASPECT, drawCupArtwork } from "../cup-demo-artwork";
+import { ARTWORK_ASPECT, drawArtwork } from "../cup-demo-artwork";
 import { PRINT_ZONES } from "../data/landing-assets";
 
 /**
@@ -8,33 +8,11 @@ import { PRINT_ZONES } from "../data/landing-assets";
  * into the paper so the photograph's own light and fibre stay on top of the ink.
  */
 
-const STRIPS = 180;
+const STRIPS = 240;
 const PAPER_LIGHT = "#f7f5ef";
 
 let band: HTMLCanvasElement | null = null;
-let speckle: HTMLCanvasElement | null = null;
 let bent: HTMLCanvasElement | null = null;
-
-/** Tiny gaps in the ink, as paper shows through a real print. */
-function inkSpeckle(): HTMLCanvasElement {
-  if (speckle) return speckle;
-  speckle = document.createElement("canvas");
-  speckle.width = 256;
-  speckle.height = 256;
-  const ctx = speckle.getContext("2d");
-  if (ctx) {
-    const pixels = ctx.createImageData(256, 256);
-    let state = 7;
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      state = (state * 1664525 + 1013904223) >>> 0;
-      const value = state >>> 24;
-      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = 255;
-      pixels.data[i + 3] = value > 236 ? (value - 236) * 5 : 0;
-    }
-    ctx.putImageData(pixels, 0, 0);
-  }
-  return speckle;
-}
 
 /** The stand-in cup: a tapered paper wall under one soft light, a rolled rim, a contact shadow. */
 function drawPaperCup(ctx: CanvasRenderingContext2D, w: number, h: number): void {
@@ -90,6 +68,8 @@ function drawPaperCup(ctx: CanvasRenderingContext2D, w: number, h: number): void
 /** A cup's printable wall on a picture, in shares of the picture's width and height (see `PRINT_ZONES.cup`). */
 export interface CupWall {
   centre: number;
+  /** The middle at the band's foot, for a cup that leans on its photograph; `centre` when left out. */
+  footCentre?: number;
   top: number;
   bottom: number;
   halfTop: number;
@@ -100,21 +80,22 @@ export interface CupWall {
   rise?: number;
 }
 
-/** The artwork as a band with tiny gaps in the ink, drawn once per name and colour and shared by every cup. */
+/** The artwork as a band, drawn once per name and colour and shared by every cup. */
 export function printBand(ink: string, text: string): HTMLCanvasElement {
   band ??= document.createElement("canvas");
   const key = `${ink}|${text}`;
   if (band.dataset.key === key) return band;
   band.dataset.key = key;
-  band.width = 1400;
-  band.height = Math.round(1400 / ARTWORK_ASPECT);
-  drawCupArtwork(band, ink, text);
-  const art = band.getContext("2d");
-  if (art) {
-    art.globalCompositeOperation = "destination-out";
-    art.fillStyle = art.createPattern(inkSpeckle(), "repeat") ?? "transparent";
-    art.fillRect(0, 0, band.width, band.height);
-    art.globalCompositeOperation = "source-over";
+  band.width = 2940;
+  band.height = Math.round(2940 / ARTWORK_ASPECT);
+  drawArtwork(band, ink, text);
+  // It is multiplied into paper, and the sheet of the film is paper itself.
+  const ctx = band.getContext("2d");
+  if (ctx) {
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, band.width, band.height);
+    ctx.globalCompositeOperation = "source-over";
   }
   return band;
 }
@@ -153,7 +134,8 @@ export function bendBand(
     const x0 = cx + u0 * zone.halfTop * w;
     const dw = (u1 - u0) * zone.halfTop * w + 1;
     // The strip leans in with the cup's taper: a shear carries its foot towards the middle.
-    const lean = (u0 * (zone.halfBottom - zone.halfTop) * w) / tall;
+    const aside = (zone.footCentre ?? zone.centre) - zone.centre;
+    const lean = ((aside + u0 * (zone.halfBottom - zone.halfTop)) * w) / tall;
     sheet.setTransform(1, 0, lean, 1, x0 - lean * top, 0);
     sheet.drawImage(
       art,
@@ -204,7 +186,14 @@ export function drawCupComposite(
   const sheet = bent.getContext("2d");
   if (!sheet) return;
   sheet.clearRect(0, 0, w, h);
+  sheet.imageSmoothingQuality = "high";
   bendBand(sheet, printBand(ink, text), zone, w, h, fed);
+  if (photo) {
+    // Ink only where the paper is: the print ends with the cup's own outline.
+    sheet.globalCompositeOperation = "destination-in";
+    sheet.drawImage(photo, 0, 0, w, h);
+    sheet.globalCompositeOperation = "source-over";
+  }
   ctx.globalCompositeOperation = "multiply";
   ctx.drawImage(bent, 0, 0);
   ctx.globalCompositeOperation = "source-over";

@@ -31,7 +31,7 @@ describe("landing facts", () => {
 
   it("links every ledger row to a public page", () => {
     const pages = new Set<string>(Object.values(LANDING_LINKS));
-    expect(TERMS_LEDGER).toHaveLength(8);
+    expect(TERMS_LEDGER).toHaveLength(5);
     for (const row of TERMS_LEDGER) expect(pages.has(row.href)).toBe(true);
   });
 });
@@ -235,13 +235,11 @@ describe("landing assets", () => {
       // Plates and cut-outs have folders of their own, named after the id in lower case.
       const folder = /^P\d+$/.test(id)
         ? "plates/"
-        : /^[CTF]\d$/.test(id)
+        : /^[CT]\d$/.test(id)
           ? "cut/"
-          : /^D\d$/.test(id)
-            ? "docs/"
-            : /^S\d+[AB]?$/.test(id)
-              ? "real/"
-              : "";
+          : /^S\d+$/.test(id)
+            ? "real/"
+            : "";
       const stem = folder ? `/landing/${folder}${id.toLowerCase()}-` : `/landing/${id}.`;
       expect(asset.src.startsWith(stem)).toBe(true);
       expect(asset.width).toBeGreaterThan(0);

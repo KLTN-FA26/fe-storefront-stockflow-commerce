@@ -10,23 +10,22 @@
   --ink: var(--stage-ink, #f4f4f1);
   --ink-soft: color-mix(in srgb, var(--ink) 74%, var(--bg));
   --rule: color-mix(in srgb, var(--ink) 18%, transparent);
-  /* The names the shared field and swatch styles of story.module.css read. */
-  --stage-bg-color: var(--bg);
-  --stage-ink-color: var(--ink);
-  --stage-ink-soft: var(--ink-soft);
-  --stage-rule: var(--rule);
   /* What is really seen: the window less the sticky header. Everything pinned is laid out for this height. */
   --stage-h: calc(100svh - var(--header-h, 0px));
   /*
    * The column the composition is laid out in: the window up to 85rem, wider only as the stage gets taller, so on a
    * wide and low window the words and the cup stay together in the middle instead of drifting to the edges.
    */
-  --col: min(100vw, max(85rem, calc(var(--stage-h) * 1.9)));
-  --pad: calc((100vw - var(--col)) / 2 + 2.5rem);
+  /* The width there is, without the scrollbar (direct.ts and the page's opening script set it). */
+  --window: var(--view-w, 100vw);
+  --col: min(var(--window), max(85rem, calc(var(--stage-h) * 1.9)));
+  --pad: calc((var(--window) - var(--col)) / 2 + 2.5rem);
   /* A photograph always covers the stage, edge to edge; only the words and the cup keep to the column. */
-  --frame-w: max(100vw, calc(var(--stage-h) * 16 / 9));
+  --frame-w: max(var(--window), calc(var(--stage-h) * 16 / 9));
   /* The cup's unit: by the stage's height, held back by the column's width, so the cup and its band always fit. */
   --cup-u: min(calc(var(--stage-h) * 1.25), calc(var(--col) * 0.55));
+  /* The cup's picture on the opening screen (layout.ts: `HERO_CUP`). */
+  --cup-h: min(calc(var(--cup-u) * 0.78), calc(var(--stage-h) * 0.845));
   /* Type and gaps follow the height as well as the width: a low window gets a smaller page, not a clipped one. */
   --text: clamp(0.9375rem, 1.9svh, 1.25rem);
   --gap: clamp(0.75rem, 3svh, 2rem);
@@ -37,7 +36,7 @@
 
 /* The shell's header and footer line up with this page's column. */
 :global(body):has(.journey) {
-  --page-w: min(100vw, max(85rem, calc((100svh - var(--header-h, 0px)) * 1.9)));
+  --page-w: min(100%, max(85rem, calc((100svh - var(--header-h, 0px)) * 1.9)));
   --page-x: 2.5rem;
 }
 
@@ -75,8 +74,10 @@
   background: var(--bg);
 }
 
-.hero {
-  min-height: var(--stage-h);
+/* The opening screen is laid out for the window whether the film runs or not. */
+.journey .hero {
+  height: var(--stage-h);
+  min-height: 0;
 }
 
 .journey[data-live="true"] .scene {
@@ -89,9 +90,9 @@
  * Two pictures of the page on one strip: the second is lapped over the first by a soft edge (`--lap`, from the side
  * `--lap-to` starts at) that is only there while the strip runs.
  */
-.journey[data-live="true"] :is(.scene[data-scene="papers"], .film) {
+.journey[data-live="true"] .scene[data-scene="papers"] {
   --lap: 0;
-  --lap-to: 90deg;
+  --lap-to: 180deg;
   -webkit-mask-image: linear-gradient(
     var(--lap-to),
     rgb(0 0 0 / calc(1 - var(--lap))) 0%,
@@ -100,7 +101,7 @@
   mask-image: linear-gradient(var(--lap-to), rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
 }
 
-/* ---- the film: one canvas for every place from the light table to the dock */
+/* ---- the film: one canvas for every place from the press to the dock */
 .film {
   display: none;
 }
@@ -113,16 +114,17 @@
   background: #0d0c0a;
 }
 
-/* As large as covers the window; which part of its height is seen goes with the place (projection.ts). */
-.filmFrame {
+/* The end of the wall the lens passes on its way from the papers; the film has the same between its rooms. */
+.journey[data-live="true"] .film {
+  overflow: visible;
+}
+
+.journey[data-live="true"] .film::before {
+  content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--frame-w);
-  aspect-ratio: 16 / 9;
-  margin-left: calc(var(--frame-w) / -2);
-  margin-top: calc(var(--frame-w) * 9 / -32);
-  will-change: transform;
+  inset: 0 calc(100% - 1px) 0 auto;
+  width: 19vw;
+  background: linear-gradient(90deg, #0b0a08, #231d17 9%, #17130f 60%, #1d1813 90%, #0b0a08);
 }
 
 .filmCanvas {
@@ -131,12 +133,16 @@
   height: 100%;
 }
 
-.journey[data-live="true"] .scene[data-filmed] {
+/* Their pictures are in the film; only their words stand over it, and on the dock the truck. */
+.journey[data-live="true"]
+  .scene:is([data-scene="print"], [data-scene="warehouse"], [data-scene="truck"]) {
   background: none;
   pointer-events: none;
 }
 
-.journey[data-live="true"] .scene[data-filmed] .plateFrame {
+.journey[data-live="true"]
+  .scene:is([data-scene="print"], [data-scene="warehouse"], [data-scene="truck"])
+  .plate {
   display: none;
 }
 
@@ -153,116 +159,6 @@
   opacity: 0;
   background: #0d0d0c;
   pointer-events: none;
-}
-
-/* ---- the places passed on the way: a line and a sentence at the foot of the picture */
-.notes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2.5rem 1.5rem;
-  padding: 4rem var(--pad);
-}
-
-.journey[data-live="true"] .notes {
-  display: contents;
-}
-
-.note {
-  margin: 0;
-}
-
-.journey[data-live="true"] .note {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.notePicture {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-}
-
-.notePicture img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.noteShade {
-  display: none;
-}
-
-.journey[data-live="true"] .noteShade {
-  display: block;
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(
-      ellipse calc(var(--pad) + var(--col) * 0.5) 62% at 12% 100%,
-      rgb(10 9 7 / 90%) 0%,
-      rgb(10 9 7 / 66%) 42%,
-      transparent 100%
-    ),
-    linear-gradient(0deg, rgb(10 9 7 / 74%) 0%, rgb(10 9 7 / 34%) 16%, transparent 34%);
-}
-
-.journey[data-live="true"] .note[data-stands="right"] .noteShade {
-  background:
-    radial-gradient(
-      ellipse calc(var(--col) * 0.62) 58% at 68% 100%,
-      rgb(10 9 7 / 88%) 0%,
-      rgb(10 9 7 / 62%) 42%,
-      transparent 100%
-    ),
-    linear-gradient(0deg, rgb(10 9 7 / 74%) 0%, rgb(10 9 7 / 34%) 16%, transparent 34%);
-}
-
-.noteWords {
-  margin-top: 1rem;
-}
-
-.journey[data-live="true"] .noteWords {
-  position: absolute;
-  left: var(--pad);
-  bottom: clamp(5.25rem, 13svh, 7.5rem);
-  margin: 0;
-  max-width: calc(var(--col) * 0.52);
-}
-
-.noteTitle {
-  font-family: var(--font-display, inherit);
-  font-size: 1.25rem;
-  line-height: 1.3;
-  font-weight: 700;
-}
-
-.journey[data-live="true"] .noteTitle {
-  font-size: clamp(1.625rem, min(calc(var(--col) * 0.0285), 5.1svh), 4rem);
-  line-height: 1.2;
-}
-
-.noteText {
-  margin-top: 0.5rem;
-  max-width: 34em;
-  font-size: var(--text);
-  line-height: 1.6;
-  color: var(--ink-soft);
-  text-wrap: balance;
-}
-
-.journey[data-live="true"] .noteText {
-  color: color-mix(in srgb, var(--ink) 86%, var(--bg));
-}
-
-/* Its first column is the title's; a title of two lines keeps the sentence as narrow as itself. */
-.journey[data-live="true"] .note[data-stands="right"] .noteWords {
-  left: calc(var(--pad) + var(--col) * 0.42);
-}
-
-.journey[data-live="true"] .note[data-lines="2"] .noteText {
-  max-width: 15em;
 }
 
 /* A hand on the camera: the pictures behind the cup are never quite still. The same breath for all, in step. */
@@ -302,7 +198,7 @@
  * A 16:9 photograph over a wider stage loses its top and bottom. `--keep` says which part stays: 0.5 the middle,
  * less keeps more of the top.
  */
-.journey[data-live="true"] .scene[data-scene="truck"] {
+.journey .scene:is([data-scene="truck"], [data-scene="shelf"]) {
   /* The dock gives up ground before sky: the words stand in the sky. */
   --keep: 0.37;
 }
@@ -356,38 +252,6 @@
   object-fit: cover;
 }
 
-/* The design on the monitor: behind the lens's focus, lit by the screen itself. */
-.foreground {
-  position: absolute;
-  left: -4%;
-  bottom: -8%;
-  width: 46%;
-  height: auto;
-  z-index: 2;
-  filter: blur(6px);
-  pointer-events: none;
-  will-change: transform;
-}
-
-.fgF5 {
-  left: 1%;
-  bottom: -14%;
-  width: 11%;
-  filter: blur(5px);
-}
-
-.fgF3 {
-  left: -5%;
-  bottom: -12%;
-  width: 34%;
-}
-
-.fgF1 {
-  left: -5%;
-  bottom: -16%;
-  width: 36%;
-}
-
 /* The wash that keeps the words readable, on the side they stand. */
 .shade {
   position: absolute;
@@ -405,68 +269,58 @@
     linear-gradient(0deg, color-mix(in srgb, var(--bg) 70%, transparent) 0%, transparent 30%);
 }
 
-.scene[data-words="right"] .shade {
+/* Two rooms lit from the right: the words' side falls off into the dark as far as they reach, no further. */
+.scene:is([data-scene="print"], [data-scene="warehouse"]) .shade {
   background:
     linear-gradient(
-      270deg,
-      color-mix(in srgb, var(--bg) 94%, transparent) 0%,
-      color-mix(in srgb, var(--bg) 66%, transparent) 36%,
-      transparent 64%
+      90deg,
+      rgb(10 9 7 / 90%) var(--pad),
+      rgb(10 9 7 / 78%) calc(var(--pad) + var(--col) * 0.26),
+      transparent calc(var(--pad) + var(--col) * 0.46)
     ),
-    linear-gradient(0deg, color-mix(in srgb, var(--bg) 70%, transparent) 0%, transparent 30%);
+    linear-gradient(0deg, rgb(10 9 7 / 60%) 0%, transparent 22%);
 }
 
-.scene[data-words="low"] .shade {
-  background: linear-gradient(
-    0deg,
-    color-mix(in srgb, var(--bg) 96%, transparent) 0%,
-    color-mix(in srgb, var(--bg) 70%, transparent) 38%,
-    transparent 70%
-  );
-}
-
-/*
- * Around the proof: the top band under the headline and the bench at the bottom right under the figure; the sheet
- * and the sample cup between them stay as shot.
- */
-.scene[data-words="split"] .shade {
+/* Cartons are bright and full of edges: the words get a dark of their own, as an unlit aisle in front of the racks. */
+.scene[data-scene="warehouse"] .shade {
   background:
-    /* The headline's corner: the light falls off there, over the far corner of the sheet too. */
-    radial-gradient(
-      ellipse calc(var(--pad) + var(--col) * 0.52) 46% at 0% 0%,
-      rgb(10 10 9 / 92%) 0%,
-      rgb(10 10 9 / 84%) 46%,
-      rgb(10 10 9 / 40%) 78%,
-      transparent 100%
+    linear-gradient(
+      90deg,
+      rgb(12 11 9) calc(var(--pad) + var(--col) * 0.29),
+      rgb(12 11 9 / 93%) calc(var(--pad) + var(--col) * 0.36),
+      rgb(12 11 9 / 48%) calc(var(--pad) + var(--col) * 0.44),
+      transparent calc(var(--pad) + var(--col) * 0.55)
     ),
-    linear-gradient(180deg, rgb(10 10 9 / 70%) 0%, rgb(10 10 9 / 30%) 14%, transparent 26%),
-    radial-gradient(
-      ellipse 52% 66% at 88% 100%,
-      rgb(10 10 9 / 86%) 0%,
-      rgb(10 10 9 / 62%) 48%,
-      transparent 100%
-    ),
-    linear-gradient(0deg, rgb(10 10 9 / 62%) 0%, transparent 20%);
+    linear-gradient(0deg, rgb(10 9 7 / 60%) 0%, transparent 22%);
 }
 
 /* The dock keeps its own light: only the sky is taken down a little under the words, and the foot under the rail. */
-.scene[data-words="sky"] .shade {
+.scene[data-scene="truck"] .shade {
   background:
     linear-gradient(180deg, rgb(10 10 12 / 72%) 0%, rgb(10 10 12 / 44%) 17%, transparent 30%),
     linear-gradient(0deg, rgb(10 10 9 / 66%) 0%, transparent 17%);
 }
 
-/* The light stays on the label and the scanner between the words at the top and the rail at the foot. */
-.scene[data-words="top"] .shade {
+/* The products: the words' side of the yard is dark already; the ground goes down into the page under it. */
+.scene[data-scene="shelf"] .shade {
+  z-index: -2;
   background:
-    radial-gradient(
-      ellipse calc(var(--pad) + var(--col) * 0.4) 52% at 0% 0%,
-      rgb(10 9 7 / 90%) 0%,
-      rgb(10 9 7 / 74%) 50%,
-      transparent 100%
-    ),
-    linear-gradient(180deg, rgb(10 9 7 / 76%) 0%, rgb(10 9 7 / 46%) 17%, transparent 34%),
-    linear-gradient(0deg, rgb(10 9 7 / 68%) 0%, transparent 24%);
+    linear-gradient(0deg, #161412 0%, rgb(22 20 18 / 0%) 24%),
+    radial-gradient(46% 30% at 60% 86%, rgb(255 226 186 / 17%), transparent 72%),
+    linear-gradient(
+      90deg,
+      rgb(16 14 12 / 72%) var(--pad),
+      transparent calc(var(--pad) + var(--col) * 0.42)
+    );
+}
+
+.journey .scene[data-scene="shelf"] {
+  height: var(--stage-h);
+  min-height: 0;
+}
+
+.journey[data-live="true"] .scene[data-scene="shelf"] {
+  background: none;
 }
 
 /* ---- words ---- */
@@ -484,88 +338,6 @@
   display: block;
   white-space: nowrap;
   will-change: transform;
-}
-
-.opening {
-  position: relative;
-  z-index: 3;
-  box-sizing: content-box;
-  max-width: calc(var(--col) * 0.5);
-  padding: 5rem var(--pad) 6rem;
-}
-
-.journey[data-live="true"] .opening {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  translate: 0 -50%;
-  padding-block: 0;
-}
-
-.headline {
-  font-family: var(--font-display, inherit);
-  font-size: clamp(2.125rem, min(5.4vw, 8.4svh), 7.25rem);
-  line-height: 1.12;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-/*
- * The opening words come in with the page, on the individual `translate` property: the timeline that later takes
- * them away writes `transform`, so the two never meet.
- */
-@media (prefers-reduced-motion: no-preference) {
-  .hero [data-line] {
-    animation: rise 1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  }
-
-  .hero .mask:nth-child(2) [data-line] {
-    animation-delay: 90ms;
-  }
-
-  .hero .mask:nth-child(3) [data-line] {
-    animation-delay: 180ms;
-  }
-
-  .hero [data-body] {
-    animation: settle 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.45s backwards;
-  }
-}
-
-@keyframes rise {
-  from {
-    translate: 0 150%;
-  }
-}
-
-@keyframes settle {
-  from {
-    opacity: 0;
-    translate: 0 1rem;
-  }
-}
-
-.lede {
-  margin-top: calc(var(--gap) * 0.75);
-  max-width: 36em;
-  font-size: var(--text);
-  line-height: 1.65;
-  color: var(--ink-soft);
-  text-wrap: pretty;
-}
-
-.heroRow {
-  margin-top: var(--gap);
-  max-width: 34rem;
-}
-
-.small {
-  margin-top: calc(var(--gap) * 0.625);
-  max-width: 38em;
-  font-size: clamp(0.8125rem, 1.6svh, 0.9375rem);
-  line-height: 1.55;
-  color: var(--ink-soft);
-  text-wrap: pretty;
 }
 
 /* A stage's words are two blocks: what the stage is (its number and headline), and its figure with a sentence. */
@@ -586,22 +358,16 @@
   max-width: calc(var(--col) * 0.335);
 }
 
-.journey[data-live="true"] .scene[data-words="right"] .words {
-  left: auto;
-  right: var(--pad);
-}
-
-/* These three keep their places when the screens are stacked too: their pictures are framed for it. */
-.journey .scene:is([data-words="top"], [data-words="sky"], [data-words="split"]) .words {
+/*
+ * At the dock everything stands in the sky over the wall, clear of the truck: the headline at the left, the figure and
+ * its sentence at the right. The same when the screens are stacked: the picture is framed for it.
+ */
+.journey .scene[data-scene="truck"] .words {
   position: absolute;
   left: var(--pad);
-  padding: 0;
-}
-
-/* Across the top: the headline at the left, the figure and its sentence in a column at the right. */
-.journey .scene:is([data-words="top"], [data-words="sky"]) .words {
-  top: clamp(1.25rem, 5svh, 3rem);
   right: var(--pad);
+  top: clamp(0.875rem, 3.6svh, 2.5rem);
+  padding: 0;
   translate: none;
   max-width: none;
   display: flex;
@@ -610,86 +376,33 @@
   gap: 3rem;
 }
 
-.journey .scene:is([data-words="top"], [data-words="sky"]) .facts {
-  flex: none;
-  width: calc(var(--col) * 0.27);
+/* One line, so that nothing of it comes down on the wall. */
+.journey .scene[data-scene="truck"] .title {
+  display: flex;
+  gap: 0.26em;
+  white-space: nowrap;
 }
 
-.journey .scene[data-words="top"] .figure,
-.journey .scene[data-words="split"] .figure,
-.journey .scene[data-words="sky"] .figure {
+.journey .scene[data-scene="truck"] .facts {
+  flex: none;
+  width: calc(var(--col) * 0.37);
+}
+
+.journey .scene[data-scene="truck"] .figure {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
 }
 
-/*
- * At the dock everything stays in the band of sky above the wall, clear of the truck: a shorter figure and a
- * tighter sentence at the right, the link under the headline at the left.
- */
-.journey .scene[data-words="sky"] .words {
-  top: clamp(0.875rem, 3.6svh, 2.5rem);
-}
-
-.journey .scene[data-words="sky"] .facts {
-  width: calc(var(--col) * 0.37);
-}
-
-.journey .scene[data-words="sky"] .body {
-  max-width: none;
-  text-wrap: balance;
-}
-
-/* The headline's two phrases stand on one line while there is room, so the words keep to the sky. */
-.journey .scene[data-words="sky"] .title {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 0.26em;
-}
-
-.journey .scene[data-words="sky"] .figure strong {
+.journey .scene[data-scene="truck"] .figure strong {
   font-size: clamp(2.25rem, 6.2svh, 5rem);
 }
 
-.journey .scene:is([data-words="sky"], [data-words="split"]) .body {
+.journey .scene[data-scene="truck"] .body {
   margin-top: 0.75rem;
-  font-size: calc(var(--text) * 0.94);
-  line-height: 1.6;
+  max-width: none;
   color: color-mix(in srgb, var(--ink) 88%, var(--bg));
-}
-
-.journey .scene[data-words="sky"] .link {
-  margin-top: 0.75rem;
-}
-
-/*
- * Around a picture whose middle is the subject: the headline at the top left, the figure with its sentence at the
- * bottom right, above the rail.
- */
-.journey .scene[data-words="split"] .words {
-  inset: clamp(1.25rem, 5svh, 3rem) var(--pad) clamp(4.25rem, 10.5svh, 6rem);
-  translate: none;
-  max-width: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  pointer-events: none;
-}
-
-.journey .scene[data-words="split"] .facts {
-  align-self: flex-end;
-  width: calc(var(--col) * 0.228);
-}
-
-.journey .scene[data-words="split"] .figure small {
-  max-width: none;
-}
-
-.aside {
-  margin-top: 0.625rem;
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-  color: var(--ink-soft);
+  text-wrap: balance;
 }
 
 .kicker {
@@ -707,11 +420,11 @@
 
 .title {
   margin-top: 0.75rem;
-  font-family: var(--font-display, inherit);
-  font-size: clamp(1.625rem, min(calc(var(--col) * 0.0295), 5.3svh), 4.25rem);
+  font-family: var(--font-public-serif);
+  font-size: clamp(1.75rem, min(calc(var(--col) * 0.0335), 6svh), 3.5rem);
+  font-stretch: 75%;
   line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: 0;
+  font-weight: 500;
 }
 
 .figure {
@@ -726,7 +439,7 @@
 
 .figure strong {
   font-family: var(--font-display, inherit);
-  font-size: clamp(2.5rem, 8svh, 6.25rem);
+  font-size: clamp(2.5rem, 7.4svh, 4.5rem);
   line-height: 1;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -753,36 +466,6 @@
   line-height: 1.75;
   color: var(--ink-soft);
   text-wrap: pretty;
-}
-
-.link {
-  display: inline-block;
-  margin-top: 1.25rem;
-  font-weight: 600;
-  color: #6db6f5;
-  text-underline-offset: 0.3em;
-}
-
-.link:hover {
-  text-decoration: underline;
-}
-
-.primary {
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.primary:hover {
-  background: color-mix(in srgb, var(--ink) 88%, var(--bg));
-}
-
-.secondary {
-  border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
-  color: var(--ink);
-}
-
-.secondary:hover {
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 /* ---- the cup of the opening screen and the design stage ---- */
@@ -877,14 +560,15 @@
   filter: blur(6px);
 }
 
-/* Placed in the column, not the window: `--mx` across the column, `--my` down the stage (stages.ts). */
-.journey[data-live="true"] .cup {
-  --mx: 0.72;
-  --my: 0.52;
+/* Its place on the opening screen (layout.ts: `HERO_CUP`), whether the film runs or not; the film moves it from there. */
+.journey .cup {
   right: auto;
-  left: calc(50% + (var(--mx) - 0.5) * var(--col));
-  top: calc(var(--my) * 100%);
-  height: var(--cup-u);
+  left: calc(50% + 0.2 * var(--col) - var(--cup-h) * 0.4);
+  top: calc(var(--stage-h) * 0.47 - var(--cup-h) / 2);
+  height: var(--cup-h);
+}
+
+.journey[data-live="true"] .cup {
   will-change: transform;
 }
 
@@ -952,26 +636,21 @@
   height: 100%;
 }
 
-/* Out of focus: the page as the lens leaves everything it is not reading. */
+/* The same page as the lens leaves everything it is not reading, open between `--ft` and `--fb` with a soft edge. */
 .pageSoft {
-  filter: blur(calc(var(--soft, 0.6) * 2.8px)) contrast(0.92);
-}
-
-/* In focus: the same page, cut down to the lines between `--ft` and `--fb` with a soft edge. */
-.pageSharp {
+  --clear: transparent var(--ft), transparent var(--fb);
+  opacity: var(--soft, 1);
   -webkit-mask-image: linear-gradient(
     180deg,
-    transparent calc(var(--ft) - 1.4%),
-    #000 var(--ft),
-    #000 var(--fb),
-    transparent calc(var(--fb) + 0.9%)
+    #000 calc(var(--ft) - 1.4%),
+    var(--clear),
+    #000 calc(var(--fb) + 0.9%)
   );
   mask-image: linear-gradient(
     180deg,
-    transparent calc(var(--ft) - 1.4%),
-    #000 var(--ft),
-    #000 var(--fb),
-    transparent calc(var(--fb) + 0.9%)
+    #000 calc(var(--ft) - 1.4%),
+    var(--clear),
+    #000 calc(var(--fb) + 0.9%)
   );
 }
 
@@ -1031,15 +710,19 @@
   filter: blur(0.3px) saturate(0.94);
 }
 
-.truckSlot:not(:empty) ~ .truck {
+.truckSlot:not([data-ready]) {
+  visibility: hidden;
+}
+
+.truckSlot[data-ready] ~ .truck {
   display: none;
 }
 
 /* On the yard's wet concrete, wheels below the wall's foot. */
 .truck {
-  left: 30%;
-  top: 46%;
-  width: 53%;
+  left: 34%;
+  top: 45%;
+  width: 42%;
   container-type: inline-size;
 }
 
@@ -1198,6 +881,38 @@
   transition: color 200ms ease-out;
 }
 
+/* A name is taller to the pointer than it looks. */
+.rail button {
+  margin: -0.625rem -0.5rem;
+  padding: 0.625rem 0.5rem;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.rail button:hover {
+  color: var(--ink);
+}
+
+.rail button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.skip {
+  position: absolute;
+  right: 0;
+  top: 0.875rem;
+}
+
+.skip button {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent);
+  text-underline-offset: 0.3em;
+}
+
 .rail[data-at="1"] li[data-step="1"],
 .rail[data-at="2"] li[data-step="2"],
 .rail[data-at="3"] li[data-step="3"],
@@ -1205,4 +920,33 @@
 .rail[data-at="5"] li[data-step="5"] {
   color: var(--ink);
   font-weight: 600;
+}
+
+/* ---- without the film ---- */
+.deskCup {
+  position: absolute;
+  z-index: 1;
+  right: calc(var(--pad) + var(--col) * 0.08);
+  bottom: 3.5rem;
+  width: 26rem;
+}
+
+.deskCup canvas {
+  display: block;
+  width: 100%;
+  filter: brightness(0.94) sepia(0.12) saturate(1.06);
+}
+
+.deskCup::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 87.5% 16% 4%;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 80%), transparent);
+}
+
+/* The page's picture stands nearer to the words than in the film. */
+.journey:not([data-live="true"]) .scene[data-scene="papers"] .body {
+  max-width: 21rem;
 }
