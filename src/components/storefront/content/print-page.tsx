@@ -28,7 +28,7 @@ export function PrintMethodsPage({
         summary={PRINT_METHODS.summary}
         picture={PRINT_METHODS.picture}
       />
-      <div className={cn(contentContainer, "pt-16")}>
+      <div className={cn(contentContainer, "pt-5")}>
         <ContentSection id={compare.id} title={compare.title} wide plain>
           {comparison}
         </ContentSection>

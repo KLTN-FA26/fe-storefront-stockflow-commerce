@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { Unbroken } from "./unbroken";
+
 export interface TocItem {
   id: string;
   title: string;
@@ -102,7 +104,7 @@ export function PageToc({
                     : "text-ink-secondary hover:text-ink-primary border-transparent",
                 )}
               >
-                {item.title}
+                <Unbroken text={item.title} />
               </a>
             </li>
           );

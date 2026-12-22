@@ -42,7 +42,7 @@ export function FaqPage({ content }: { content: FaqPageContent }) {
                       {item.q}
                     </dt>
                     <dd className="col-span-6">
-                      <p className="text-read text-ink-primary">
+                      <p className="text-read text-ink-primary text-pretty">
                         <RichText text={item.a} />
                       </p>
                       <p className="mt-2 text-[0.9375rem]">

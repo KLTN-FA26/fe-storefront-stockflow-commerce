@@ -3,6 +3,7 @@ import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 import { ContentLink, RichText } from "./rich-text";
+import { Unbroken } from "./unbroken";
 
 import type { PageLink } from "@/content/types";
 import type { ReactNode } from "react";
@@ -50,7 +51,11 @@ export function PageHeading({
   compact?: boolean;
   children?: ReactNode;
 }) {
-  const heading = <h1 className="heading-serif text-page-title text-ink-primary">{title}</h1>;
+  const heading = (
+    <h1 className="heading-serif text-page-title text-ink-primary">
+      <Unbroken text={title} />
+    </h1>
+  );
   const answer = (
     <>
       <div className="max-w-[44rem] space-y-3">
@@ -84,7 +89,7 @@ export function PageHeading({
   return (
     <header className="relative">
       <div className={cn(contentContainer, "grid grid-cols-2")}>
-        <div className="flex min-h-[28rem] flex-col justify-center py-14 pr-16">
+        <div className="flex min-h-[21.5rem] flex-col justify-center py-10 pr-16">
           {heading}
           <div className="mt-5">{answer}</div>
         </div>

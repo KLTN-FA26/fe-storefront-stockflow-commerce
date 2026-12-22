@@ -46,7 +46,7 @@ export function KeyFactRow({ facts }: { facts: KeyFacts }) {
                 {item.value}
               </p>
               {item.note ? (
-                <p className="text-ink-secondary mt-2 max-w-[24rem] text-[0.9375rem] leading-6">
+                <p className="text-ink-secondary mt-2 max-w-[24rem] text-[0.9375rem] leading-6 text-pretty">
                   <RichText text={item.note} />
                 </p>
               ) : null}
@@ -54,7 +54,7 @@ export function KeyFactRow({ facts }: { facts: KeyFacts }) {
           ))}
         </List>
         {foot ? (
-          <p className="text-ink-secondary mt-8 max-w-[52rem] text-[0.9375rem] leading-6">
+          <p className="text-ink-secondary mt-8 max-w-[52rem] text-[0.9375rem] leading-6 text-pretty">
             <RichText text={foot} />
           </p>
         ) : null}

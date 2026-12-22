@@ -21,12 +21,12 @@ const GROUND: Readonly<Record<StockGround["code"], string>> = {
 /** The same inks on one ground: soaked in on paper and kraft, a film with its own white on plastic. */
 function Patches({ ground }: { ground: StockGround["code"] }) {
   return (
-    <div className={cn("border-border-default grid grid-cols-3 gap-4 border p-7", GROUND[ground])}>
+    <div className={cn("border-border-default grid grid-cols-3 gap-3 border p-5", GROUND[ground])}>
       {INKS.map((ink) => (
         <span
           key={ink.name}
           className={cn(
-            "aspect-square",
+            "aspect-[8/5]",
             ground !== "CLEAR" && "mix-blend-multiply",
             // White on paper is bare paper: only its outline can be shown.
             !ink.colour && ground !== "CLEAR" && "border-print-coffee/50 border border-dashed",
@@ -50,7 +50,7 @@ export function InkOnStock() {
             <Patches ground={ground.code} />
             <h3 className="text-ink-primary mt-4 text-lg font-semibold">{ground.name}</h3>
             <p className="text-ink-secondary text-note">{ground.goods}</p>
-            <p className="text-read text-ink-primary mt-2">
+            <p className="text-read text-ink-primary mt-2 text-pretty">
               <RichText text={ground.text} />
             </p>
           </li>

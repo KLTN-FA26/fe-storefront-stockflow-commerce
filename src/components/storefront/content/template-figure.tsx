@@ -8,12 +8,13 @@ const PARTS = [
     text: "Chi tiết nằm ngoài vùng này bị chặn.",
   },
   {
-    swatch: "border border-dashed border-print-indigo bg-stock-white",
+    swatch:
+      "border border-dashed border-print-indigo bg-[color-mix(in_srgb,var(--print-brick)_22%,var(--stock-white))]",
     name: "Vùng an toàn",
     text: "Chi tiết sát mép vùng này chỉ được nhắc.",
   },
   {
-    swatch: "bg-print-coffee",
+    swatch: "bg-stock-kraft",
     name: "Đường nối",
     text: "Khi in quấn quanh thân, chi tiết nằm trên đường nối bị chặn.",
   },
@@ -55,8 +56,8 @@ export function TemplateFigure() {
         <path
           d="M24 104L100 314M616 104L540 314"
           fill="none"
-          stroke="var(--print-coffee)"
-          strokeWidth="5"
+          stroke="var(--stock-kraft)"
+          strokeWidth="6"
         />
       </svg>
       <figcaption>

@@ -47,8 +47,8 @@ export default function ContactPage() {
   return (
     <div className="relative">
       <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6")}>
-        <div className="col-span-7 pt-14 pr-12 pb-16">
-          <h1 className="heading-serif text-page-title text-ink-primary mb-10">{CONTACT.title}</h1>
+        <div className="col-span-7 pt-10 pr-12 pb-16">
+          <h1 className="heading-serif text-page-title text-ink-primary mb-7">{CONTACT.title}</h1>
           <Way id="chua-co-tai-khoan" title="Bạn chưa có tài khoản">
             <p className="text-read text-ink-primary">
               Gửi yêu cầu mở tài khoản, Sale liên hệ lại và mở tài khoản cho bạn. Báo giá chỉ lập
@@ -66,9 +66,10 @@ export default function ContactPage() {
           </Way>
           <Way id="co-tai-khoan" title="Bạn đã có tài khoản">
             <p className="text-read text-ink-primary">
-              Chat với Sale phụ trách doanh nghiệp bạn, {FACTS.chatDays}, {FACTS.chatHours} giờ Việt
-              Nam. Mục tiêu của chúng tôi: trả lời tin đầu trong {FACTS.chatFirstReplyMinutes} phút
-              làm việc và giải quyết trong {FACTS.chatResolveWorkingDays} ngày làm việc.
+              Chat với Sale phụ trách doanh nghiệp bạn, {FACTS.chatDays},{" "}
+              <span className="whitespace-nowrap">{FACTS.chatHours}</span> giờ Việt Nam. Mục tiêu
+              của chúng tôi: trả lời tin đầu trong {FACTS.chatFirstReplyMinutes} phút làm việc và
+              giải quyết trong {FACTS.chatResolveWorkingDays} ngày làm việc.
             </p>
             <Link
               href={STORE_ROUTES.chat.list}
