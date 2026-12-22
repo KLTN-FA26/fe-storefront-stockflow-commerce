@@ -309,16 +309,14 @@ export function directJourney(
     gsap.set(all(desk, "[data-plate]"), { yPercent: -EDGE_OFFSET * 115, scale: 1.15 });
     // They leave with the desk they are read over, not before it: whoever stops there has a picture with its words.
     words(desk, design.there - 0.06, quote.leaves, (quote.there - quote.leaves) * 0.68);
-    // ---- at the desk: the template the print was made from comes out from behind the cup, opens to its right and hangs
-    // there while the cup makes room; its width and height are drawn. The page may be left standing anywhere on the way,
-    // so all of it goes at one pace from one place to the next, and no moment of it is a thing half done.
+    // ---- at the desk: the template the print was made from comes out from behind the cup to its right, still rolled,
+    // and opens there, clear of it, while the cup makes a little room; its width and height are drawn. The page may be
+    // left standing anywhere on the way, so no moment of it is a thing half done.
     const peel = flat.leaves;
     const along = flat.arrives - peel;
     timeline.to(cup, { stand: 2, duration: along * 0.9, ease: "sine.inOut" }, peel);
-    // Its free end comes round behind the cup and then out to the right: that is what is seen of it, and takes longest.
-    // The sheet goes to the right ahead of it, so that nothing ever shows on the cup's left.
-    timeline.to(cup, { place: 0.5, duration: along * 0.27, ease: "sine.in" }, peel);
-    timeline.to(cup, { place: 1, duration: along * 0.63, ease: "sine.out" }, peel + along * 0.27);
+    // It is on its way before it opens, so that nothing ever shows on the cup's left, and beside the cup soon.
+    timeline.to(cup, { place: 1, duration: along * 0.56, ease: "sine.inOut" }, peel);
     timeline.to(cup, { open: 0.38, duration: along * 0.27, ease: "power2.in" }, peel);
     timeline.to(cup, { open: 0.72, duration: along * 0.43, ease: "none" }, peel + along * 0.27);
     timeline.to(cup, { open: 1, duration: along * 0.2, ease: "sine.out" }, peel + along * 0.7);

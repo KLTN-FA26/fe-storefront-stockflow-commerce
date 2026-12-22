@@ -6,12 +6,12 @@ import { CUP_PICTURE, layoutFor, type CupPose, type FlatArea } from "./layout";
 /**
  * Directs the print band and the cup it comes off over the opening screen and the design stage; both stay with that
  * desk when the camera leaves it. The journey's timeline moves the figures of `show`; `render` works out from them, and
- * from the window's size (layout.ts), where the cup stands and where its template comes to hang behind it. The pointer
+ * from the window's size (layout.ts), where the cup stands and where its template comes to hang beside it. The pointer
  * turns the cup a little on the opening screen, and lets go again smoothly.
  */
 
 export interface Show {
-  /** Where the cup is: 0 the opening screen's place, 1 the design stage's, 2 its place before the flat piece. */
+  /** Where the cup is: 0 the opening screen's place, 1 the design stage's, 2 its place beside the flat piece. */
   stand: number;
   turn: number;
   open: number;
@@ -107,7 +107,7 @@ export function createBandStage({
     if (show.dims <= 0) return;
     const { sheet } = at;
     const y = at.dims.across.bottom - 5;
-    const x = at.dims.upright.left + 5;
+    const x = sheet.right;
     const wide = sheet.right - sheet.left;
     // What is measured is the print area; the piece goes on under it by the strip a press leaves bare.
     const high = flatArea
@@ -115,21 +115,20 @@ export function createBandStage({
       : sheet.bottom - sheet.top;
     const foot = sheet.top + high;
     let path = `M${sheet.left} ${y}h${wide}M${sheet.left} ${y - 5}v10M${sheet.right} ${y - 5}v10`;
-    let rise = `M${x} ${foot}v${-high}M${x - 5} ${foot}h10M${x - 5} ${sheet.top}h10`;
+    let rise = `M${x} ${foot}v${-high}M${x} ${foot}h-10M${x} ${sheet.top}h-10`;
     if (flatArea) {
       const cm = (wide / flatArea.widthMm) * 10;
       for (let d = cm; d < wide; d += cm) path += `M${sheet.left + d} ${y}v-3`;
       const up = (high / flatArea.heightMm) * 10;
-      for (let d = up; d < high; d += up) rise += `M${x} ${foot - d}h3`;
+      for (let d = up; d < high; d += up) rise += `M${x} ${foot - d}h-3`;
     }
     across.line.setAttribute("d", path);
     // A height without its figure says nothing.
     upright.line.setAttribute("d", flatArea ? rise : "");
     across.text?.setAttribute("x", String((sheet.left + sheet.right) / 2));
     across.text?.setAttribute("y", String(y - 11));
-    // Read along its line, as a drawing has it.
-    const middle = `${x + 17} ${(sheet.top + foot) / 2}`;
-    upright.text?.setAttribute("transform", `translate(${middle}) rotate(-90)`);
+    upright.text?.setAttribute("x", String(at.dims.upright.right));
+    upright.text?.setAttribute("y", String(at.dims.upright.bottom - 6));
   };
 
   const render = () => {

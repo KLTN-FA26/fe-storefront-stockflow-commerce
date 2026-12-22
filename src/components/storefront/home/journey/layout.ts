@@ -1,6 +1,6 @@
 /**
  * Where things stand in the window, worked out from its size alone: the words' column, the cup on the opening screen
- * and at the design stage, the flat piece behind it with its measuring lines, the blanks at the press, the aisle. The
+ * and at the design stage, the flat piece beside it with its measuring lines, the blanks at the press, the aisle. The
  * scene, the film and the test that nothing lies on anything else (`layout.test.ts`) read the same figures, and the
  * stylesheet lays the column and the opening cup out with the same rules (journey.module.css).
  */
@@ -28,14 +28,10 @@ export const CUP_PICTURE = {
 } as const;
 /** Width over height of the wall laid flat (`FLAT` of band-scene.ts): the 12 oz template and the bare strip under it. */
 export const PIECE_ASPECT = 2.089;
-/** How much wider than the cup its wall is once laid flat, both at one scale. */
-export const PIECE_SPREAD = 2.897;
-/** How much of the cup stands out past the flat piece; the rest of it hides that piece's empty corner. */
-const CLEAR = 0.52;
 /** The cup's middle on the opening screen, in shares of the column and the stage; its size in its own unit. */
 export const HERO_CUP = { x: 0.7, y: 0.47, size: 0.78, most: 0.845 } as const;
 
-/** Off the sheet's edge to a measuring line, and from the line to the far side of its figure, in pixels. */
+/** Off the sheet's top to its measuring line, and from a line to the far side of its figure, in pixels. */
 export const DIMS = { gap: 18, label: 26 } as const;
 
 /** What the words take of the column, and the air kept between them and any object. */
@@ -43,8 +39,15 @@ const WORDS = 0.335;
 const AIR = 0.03;
 /** Where the cup's foot stands on the table, down the stage. */
 const FLOOR = 0.82;
-/** The middle of the cup and its flat piece together: between the words' middle and that of the picture over the rail. */
-const LEVEL = 0.476;
+/** The middle the words, the cup and its flat piece have in common, down the stage. */
+const LEVEL = 0.5;
+/** The air between the words and the cup, and between the cup and its flat piece, in shares of the column. */
+const BETWEEN = 0.044;
+/** The cup's share of the width it has together with the flat piece: it stays the larger thing to look at. */
+const CUP_SHARE = 0.4;
+/** Where the cup stands alone, across what the words leave free: near where it stands beside the flat piece later. */
+const ALONE = 0.46;
+/** The page's own margin inside its column: `--page-x` of globals.css, as `column` below is its `--page-w`. */
 const EDGE = 40;
 
 /** The first stack's left edge, the front one's right and the last one's, in shares of the photograph of the blanks. */
@@ -86,38 +89,38 @@ export function layoutFor(width: number, height: number) {
     height: Math.min(HERO_CUP.size * unit, HERO_CUP.most * height),
   };
 
-  // The free part of the table, right of the words.
-  const from = words.right + column * AIR;
-  const to = width - EDGE;
-  const floor = FLOOR * height;
+  // What the words leave free, up to the line the header and the rail end on.
+  const edge = width - pad;
+  const free = edge - words.right;
   const wide = CUP_PICTURE.aspect * (CUP_PICTURE.right - CUP_PICTURE.left);
-  const standing = (left: number, body: number): CupPose => {
+  const deep = CUP_PICTURE.foot - CUP_PICTURE.top;
+  /** The cup of a width, from its left side and its foot. */
+  const standing = (left: number, foot: number, body: number): CupPose => {
     const tall = body / wide;
     return {
       x:
         left +
         body / 2 +
         (0.5 - (CUP_PICTURE.left + CUP_PICTURE.right) / 2) * tall * CUP_PICTURE.aspect,
-      y: floor - (CUP_PICTURE.foot - 0.5) * tall,
+      y: foot - (CUP_PICTURE.foot - 0.5) * tall,
       height: tall,
     };
   };
 
-  const alone = Math.min(0.8 * height * wide, (to - from) * 0.6);
-  const design = standing((from + to) / 2 - alone / 2, alone);
+  const alone = Math.min(0.8 * height * wide, free * 0.6);
+  const design = standing(words.right + free * ALONE - alone / 2, FLOOR * height, alone);
 
-  // The flat piece hangs in the air behind the cup, at the cup's own scale, with as much air left of the two as right of
-  // them. It is a drawing, not a thing on the table: it stops well over the cup's foot, and the group's middle is level
-  // with the words. A tall window gives the group more air, a low one bounds the piece.
-  const free = width - words.right;
-  const body = Math.min((free * 0.85) / (PIECE_SPREAD + CLEAR), height * 0.385);
-  const across = body * PIECE_SPREAD;
-  const start = words.right + (free - across - body * CLEAR) / 2;
-  const flat = standing(start, body);
-  const top = (2 * LEVEL - FLOOR) * height + DIMS.gap + DIMS.label;
+  // The cup steps back a little on the table, which brings its middle level with the words'; the flat piece hangs in the
+  // air beside it, whole, level with both, and ends where the page does. It is a drawing: it stands on nothing.
+  const between = column * BETWEEN;
+  const body = Math.min((free - 2 * between) * CUP_SHARE, height * 0.5);
+  const start = words.right + between;
+  const flat = standing(start, LEVEL * height + ((body / wide) * deep) / 2, body);
+  const across = edge - start - body - between;
+  const top = LEVEL * height - across / PIECE_ASPECT / 2;
   const sheet: Box = {
-    left: start + body * CLEAR,
-    right: start + body * CLEAR + across,
+    left: edge - across,
+    right: edge,
     top,
     bottom: top + across / PIECE_ASPECT,
   };
@@ -128,11 +131,12 @@ export function layoutFor(width: number, height: number) {
       top: sheet.top - DIMS.gap - DIMS.label,
       bottom: sheet.top - DIMS.gap + 5,
     } satisfies Box,
+    // The height stands on the page's edge too, where the piece leans in from it; this is its figure, at the line's foot.
     upright: {
-      left: sheet.right + DIMS.gap - 5,
-      right: sheet.right + DIMS.gap + DIMS.label,
-      top: sheet.top,
-      bottom: sheet.bottom,
+      left: sheet.right - 88,
+      right: sheet.right,
+      top: sheet.bottom + 4,
+      bottom: sheet.bottom + DIMS.label,
     } satisfies Box,
   };
 

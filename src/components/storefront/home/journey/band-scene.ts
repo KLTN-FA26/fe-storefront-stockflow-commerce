@@ -117,7 +117,7 @@ precision highp float;
 in vec3 vNormal;
 in vec4 vBand;
 in vec2 vStage;
-uniform float free_; // 1 for the sheet that has come off and hangs behind the cup, 0 for the print on it
+uniform float free_; // 1 for the sheet that has come off and leaves from behind the cup, 0 for the print on it
 uniform sampler2D art;
 uniform sampler2D before;
 uniform sampler2D photo;
