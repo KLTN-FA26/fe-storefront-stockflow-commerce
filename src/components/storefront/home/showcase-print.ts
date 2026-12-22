@@ -29,7 +29,7 @@ function nameIn(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: num
   const lines = linesOf(text);
   if (lines.length === 1) return drawName(ctx, text, cx, cy, r * 0.62, r * 1.4);
   lines.forEach((line, row) =>
-    drawName(ctx, line, cx, cy + (row - 0.5) * r * 0.52, r * 0.4, r * 1.24),
+    drawName(ctx, line, cx, cy + (row - 0.5) * r * 0.52, r * 0.38, r * 1.12),
   );
 }
 
