@@ -117,12 +117,12 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     const pmrem = new THREE.PMREMGenerator(renderer);
     const environment = pmrem.fromEquirectangular(plate);
     scene.environment = environment.texture;
-    scene.environmentIntensity = 0.6;
-    plate.dispose();
+    scene.environmentIntensity = 0.45;
+    disposables.push(plate);
     pmrem.dispose();
     disposables.push(environment);
 
-    scene.add(new THREE.HemisphereLight(0x8ea4c8, 0x3a3226, 0.22));
+    scene.add(new THREE.HemisphereLight(0x8ea4c8, 0x3a3226, 0.1));
     const lamp = (x: number, y: number, z: number) => {
       const spot = new THREE.SpotLight(0xffb866, 220, 40, 0.9, 0.8, 1.4);
       spot.position.set(x, y, z);
@@ -139,17 +139,15 @@ export async function mountTruckScene(options: TruckSceneOptions): Promise<Truck
     const door = new THREE.PointLight(0xffc27a, 160, 30, 1.6);
     door.position.set(12, 2.5, -17);
     scene.add(door);
-    const flood = new THREE.SpotLight(0xffc489, 300, 45, deg(22), 0.9, 1.5);
-    flood.position.set(1, 8.5, -1);
-    flood.target.position.set(1.5, 1.4, -12.5);
+    const flood = new THREE.SpotLight(0xffc489, 230, 45, deg(16), 1, 1.6);
+    flood.position.set(-4, 9.5, -2);
+    flood.target.position.set(-2, 2.4, -12.5);
     scene.add(flood, flood.target);
-    const key = new THREE.DirectionalLight(0xffd2a0, 0.12);
-    key.position.set(8, 6, 6);
     const rim = new THREE.DirectionalLight(0xff9a6a, 0.9);
     rim.position.set(6, 4, -20);
-    const sky = new THREE.DirectionalLight(0x86a6ff, 0.55);
+    const sky = new THREE.DirectionalLight(0x86a6ff, 0.9);
     sky.position.set(-4, 10, -16);
-    scene.add(key, rim, sky);
+    scene.add(rim, sky);
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(60, 60),
@@ -341,7 +339,7 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
     mesh.material = paint;
 
     // ---- stand it at the dock: three-quarter front, the cab toward the left of the frame
-    const HOME = new THREE.Vector3(1.3, 0, -14.5);
+    const HOME = new THREE.Vector3(1.3, 0, -14);
     truckRoot.rotation.y = (cabIsPlusX ? Math.PI : 0) + deg(23);
     truckRoot.position.copy(HOME);
     truckRoot.updateMatrixWorld(true);
@@ -597,6 +595,7 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
       ),
       new THREE.Vector3(0, 0, -facing).applyQuaternion(truckRoot.quaternion),
     );
+    let decalMesh: THREE.Mesh | null = null;
     if (decalHit) {
       const normal = new THREE.Vector3(0, 0, facing).applyQuaternion(truckRoot.quaternion);
       const orientation = new THREE.Euler().setFromRotationMatrix(
@@ -630,27 +629,34 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
       scene.add(decal);
       // Made in the world's space; from here it rides with the truck.
       truckRoot.attach(decal);
+      decalMesh = decal;
     }
 
-    // ---- a faint reflection in the wet concrete
-    const reflected = paint.clone();
-    reflected.transparent = true;
-    reflected.depthWrite = false;
-    reflected.premultipliedAlpha = true;
-    reflected.onBeforeCompile = (shader) => {
-      regions(shader);
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying float vWY;")
-        .replace(
-          "#include <worldpos_vertex>",
-          "#include <worldpos_vertex>\nvWY = (modelMatrix * vec4(transformed,1.0)).y;",
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vWY;")
-        .replace(
-          "#include <dithering_fragment>",
-          "#include <dithering_fragment>\n{ float k = smoothstep(-1.1, 0.0, vWY); gl_FragColor.a *= 0.22 * k * k; gl_FragColor.rgb *= gl_FragColor.a; }",
-        );
+    // ---- the reflection in the wet concrete: the truck mirrored, drawn small on a sheet of its own (layer 1),
+    // then streaked, rippled and let through only where the photographed floor is wet
+    const REFLECTED = 1;
+    const reflect = <M extends THREE.Material>(from: M, withRegions: boolean) => {
+      const material = from.clone();
+      material.transparent = true;
+      material.depthWrite = true;
+      material.side = THREE.DoubleSide;
+      material.premultipliedAlpha = true;
+      material.onBeforeCompile = (shader) => {
+        if (withRegions) regions(shader);
+        shader.vertexShader = shader.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying float vWY;")
+          .replace(
+            "#include <worldpos_vertex>",
+            "#include <worldpos_vertex>\nvWY = (modelMatrix * vec4(transformed,1.0)).y;",
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying float vWY;")
+          .replace(
+            "#include <dithering_fragment>",
+            "#include <dithering_fragment>\n{ float k = smoothstep(-3.4, 0.0, vWY); gl_FragColor.a = k * k; gl_FragColor.rgb *= gl_FragColor.a; }",
+          );
+      };
+      return material;
     };
     const mirror = new THREE.Group();
     mirror.scale.y = -1;
@@ -661,18 +667,88 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
     const mirrored = model.clone(true);
     mirrored.traverse((object) => {
       if (object instanceof THREE.Mesh) {
-        object.material = reflected;
+        object.material = reflect(paint, true);
         object.castShadow = false;
       }
     });
     mirror.add(mirrored);
+    const mirroredDress = dress.clone(true);
+    mirroredDress.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.material = reflect(object.material as THREE.Material, false);
+        object.castShadow = false;
+      }
+    });
+    mirror.add(mirroredDress);
     for (const sprite of glows) {
       const copy = sprite.clone();
       copy.material = sprite.material.clone();
-      copy.scale.multiplyScalar(1.4);
+      copy.scale.multiplyScalar(1.3);
       mirror.add(copy);
-      lit.push({ material: copy.material, full: sprite.material.opacity * 0.35 });
+      lit.push({ material: copy.material, full: sprite.material.opacity * 0.8 });
     }
+    if (decalMesh) {
+      const copy = decalMesh.clone();
+      copy.material = (decalMesh.material as THREE.Material).clone();
+      mirror.add(copy);
+    }
+    mirrorWrap.traverse((object) => object.layers.set(REFLECTED));
+    scene.traverse((object) => {
+      if (object instanceof THREE.Light) object.layers.enableAll();
+    });
+
+    const reflection = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    disposables.push(reflection);
+    const wet = new THREE.ShaderMaterial({
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      premultipliedAlpha: true,
+      toneMapped: true,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      uniforms: {
+        tRefl: { value: reflection.texture },
+        tPlate: { value: plate },
+        px: { value: new THREE.Vector2(1, 1) },
+        uRes: { value: new THREE.Vector2(1, 1) },
+      },
+      vertexShader:
+        "void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `
+uniform vec2 uRes; uniform sampler2D tRefl, tPlate; uniform vec2 px;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a * vn(p); p *= 2.03; a *= 0.5; } return s; }
+void main(){
+  vec2 vUv = gl_FragCoord.xy / uRes;
+  float rip = (fbm(vUv * vec2(6.0, 70.0)) - 0.5) * 6.0;
+  vec4 acc = vec4(0.0); float wsum = 0.0;
+  for (int i = -7; i <= 7; i++) for (int j = -2; j <= 2; j++) {
+    float w = exp(-float(i*i) / 30.0 - float(j*j) / 3.0);
+    acc += texture2D(tRefl, vUv + vec2((float(j) * 1.5 + rip) * px.x, float(i) * 2.2 * px.y)) * w; wsum += w;
+  }
+  acc /= wsum;
+  // The canvas covers the whole photograph, so a pixel of the one is the same place on the other.
+  vec3 pl = texture2D(tPlate, vUv).rgb;
+  float wet = smoothstep(0.18, 0.45, sqrt(dot(pl, vec3(0.299, 0.587, 0.114))));
+  float breakup = smoothstep(0.32, 0.68, fbm(vUv * vec2(9.0, 26.0) + 3.7));
+  float m = mix(0.4, 1.0, wet) * mix(0.35, 1.0, breakup);
+  vec3 col = acc.a > 1e-4 ? acc.rgb / acc.a : vec3(0.0);
+  gl_FragColor = vec4(col * 0.85, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  float a = acc.a * m;
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a);
+}`,
+    });
+    const wetFloor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), wet);
+    wetFloor.rotation.x = -Math.PI / 2;
+    wetFloor.position.y = 0.004;
+    wetFloor.renderOrder = 10;
+    scene.add(wetFloor);
 
     // ---- the pool the headlamps throw on the floor
     const poolMaterial = new THREE.MeshBasicMaterial({
@@ -703,6 +779,12 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
       const gone = state.away * state.away;
       truckRoot.position.copy(HOME).addScaledVector(forward, 16 * gone);
       mirrorWrap.position.copy(truckRoot.position);
+      camera.layers.set(REFLECTED);
+      renderer.setRenderTarget(reflection);
+      renderer.clear();
+      renderer.render(scene, camera);
+      camera.layers.set(0);
+      renderer.setRenderTarget(null);
       renderer.render(scene, camera);
     };
     const invalidate = () => {
@@ -714,6 +796,11 @@ material.clearcoat *= clamp(paint + glass, 0.0, 1.0);
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO, MAX_WIDTH / width);
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, (width * 9) / 16, false);
+      const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
+      const small = buffer.clone().divideScalar(3).round();
+      reflection.setSize(small.x, small.y);
+      wet.uniforms.uRes?.value.copy(buffer);
+      wet.uniforms.px?.value.set(1 / small.x, 1 / small.y);
       invalidate();
     };
     const observer = new ResizeObserver(resize);
