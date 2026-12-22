@@ -4,7 +4,7 @@ import { PageShell } from "@/components/storefront/layout";
 
 export default function CatalogLoading() {
   return (
-    <PageShell title="Sản phẩm">
+    <PageShell title="Danh mục đặt in">
       <CatalogGridSkeleton />
     </PageShell>
   );

@@ -25,8 +25,8 @@ describe("market prices", () => {
   it("answers one product and one quantity at a time", () => {
     render(<PriceReference />);
     expect(said()).toBe("Ly giấy trắng 12oz, 1.000 cái: 730 đến 1.400 đồng mỗi cái");
-    expect(screen.getByText(/Giá ly đã in của 6 nhà in khác/)).toHaveTextContent(
-      "đọc ngày 22/12/2026. Không phải giá của chúng tôi.",
+    expect(screen.getByText(/Giá ly đã in do 6 nhà in khác công bố/)).toHaveTextContent(
+      "khảo sát ngày 22/12/2026. Đây không phải giá của chúng tôi.",
     );
     fireEvent.click(screen.getByRole("radio", { name: "Ly nhựa PP" }));
     fireEvent.click(screen.getByRole("radio", { name: /^10\.000 cái/ }));
@@ -39,14 +39,14 @@ describe("market prices", () => {
     render(<PriceReference />);
     fireEvent.click(screen.getByRole("radio", { name: "Ly giấy kraft" }));
     expect(said()).toContain("chưa đủ hai nhà in công bố giá");
-    expect(screen.getByText("Chưa có giá để so")).toBeInTheDocument();
+    expect(screen.getByText("Chưa đủ dữ liệu")).toBeInTheDocument();
   });
 
   it("keeps the whole table and its pages one click away", () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<PriceReference />);
     expect(screen.queryByRole("table")).toBeNull();
-    const more = screen.getByRole("button", { name: "Xem cả bảng và các trang đã đọc" });
+    const more = screen.getByRole("button", { name: "Xem bảng giá đầy đủ và nguồn tham khảo" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
     const table = screen.getByRole("table");
@@ -68,7 +68,7 @@ describe("market prices", () => {
         "3.900 – 5.500",
       ),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Xem cả bảng và các trang đã đọc" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xem bảng giá đầy đủ và nguồn tham khảo" }));
     expect(screen.getByRole("row", { name: /^Ly giấy 12oz/ })).toHaveTextContent("730 – 1.400");
   });
 
@@ -95,23 +95,23 @@ const factsOf = (...methods: PrintMethodFact[]): PrintFacts => ({
 describe("print methods", () => {
   it("shows all four and no figure when the configuration was not read", () => {
     render(<MethodTable facts={null} />);
-    expect(screen.getByRole("heading")).toHaveTextContent("Một quả cam, bốn cách in");
+    expect(screen.getByRole("heading")).toHaveTextContent("Bốn công nghệ in");
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
     expect(screen.queryByText(/Tối đa/)).toBeNull();
   });
 
   it("leaves out a method the configuration no longer has, and quantities unless all declare one", () => {
     render(<MethodTable facts={factsOf(fact("SCREEN", { minQuantity: 1000 }), fact("OFFSET"))} />);
-    expect(screen.getByRole("heading")).toHaveTextContent("hai cách in");
+    expect(screen.getByRole("heading")).toHaveTextContent("Hai công nghệ in");
     expect(screen.getAllByText(/Tối đa 6 màu, không có mực trắng\./)).toHaveLength(2);
-    expect(screen.queryByText(/Thường từ/)).toBeNull();
+    expect(screen.queryByText(/Nên đặt từ/)).toBeNull();
   });
 
   it("gives quantity and days when every method declares them", () => {
     const more = { minQuantity: 5000, leadTimeDays: 7, whiteInk: true };
     render(<MethodTable facts={factsOf(fact("SCREEN", more), fact("FLEXO", more))} />);
     expect(
-      screen.getAllByText(/có mực trắng\.Thường từ 5\.000 cái, in khoảng 7 ngày\./),
+      screen.getAllByText(/có mực trắng\.Nên đặt từ 5\.000 cái, in khoảng 7 ngày\./),
     ).toHaveLength(2);
   });
 

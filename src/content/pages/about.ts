@@ -8,57 +8,66 @@ export const ABOUT_PICTURE = {
   alt: "Xe tải StockFlow đỗ trước cửa kho lúc chiều tối",
 } as const;
 
+/** What leaves the plant: a carton, and what its label says. */
+export const ABOUT_CARTON = {
+  text: "Hàng in xong được đóng thùng carton và nhập kho.",
+  label: "Nhãn thùng",
+  fields: ["Mã hàng", "Tên hàng", "Số lượng", "Mã thùng"],
+} as const;
+
 export const ABOUT: ReadingPageContent = {
-  title: "Về chúng tôi",
+  title: "Giới thiệu",
   description:
-    "Chúng tôi in ly giấy, ly nhựa và túi kraft theo thiết kế riêng của doanh nghiệp, bán theo thùng, chỉ bán cho doanh nghiệp.",
+    "StockFlow in ly giấy, ly nhựa và túi kraft theo thiết kế riêng, cung cấp cho khách hàng doanh nghiệp. Thông tin pháp nhân, sản xuất, giao hàng và đầu mối làm việc.",
   updated: "2026-12-22",
   summary: [
-    "Chúng tôi in ly giấy, ly nhựa và túi kraft theo thiết kế riêng của từng doanh nghiệp, bán theo thùng.",
+    "StockFlow in ly giấy, ly nhựa và túi kraft theo thiết kế riêng, cung cấp cho khách hàng doanh nghiệp.",
   ],
   sections: [
     {
       id: "lam-gi",
-      title: "Chúng tôi làm gì",
+      title: "Lĩnh vực hoạt động",
+      point: "Chúng tôi nhận in bốn loại ly và hai loại túi.",
       blocks: [
+        { kind: "figure", name: "products" },
         {
           kind: "p",
-          text: "Chúng tôi nhận in bốn loại ly và hai loại túi. Hàng in theo thiết kế bạn gửi và theo mẫu in bạn đã duyệt. Xem [Sản phẩm nhận in](/san-pham).",
+          text: "Hàng được sản xuất theo thiết kế do khách hàng cung cấp và mẫu in khách hàng đã duyệt. Xem [Sản phẩm](/san-pham).",
         },
         {
           kind: "p",
-          text: "Chúng tôi chỉ bán cho doanh nghiệp có mã số thuế, không bán lẻ. Tài khoản do Sale mở sau khi bạn gửi [yêu cầu mở tài khoản](/mo-tai-khoan).",
+          text: "Khách hàng là doanh nghiệp có mã số thuế; chúng tôi không bán lẻ. Nhân viên kinh doanh mở tài khoản sau khi tiếp nhận [yêu cầu mở tài khoản](/mo-tai-khoan).",
         },
       ],
     },
     { id: "phap-nhan", title: "Pháp nhân", slot: "seller" },
     {
       id: "lam-va-giao",
-      title: "Hàng được làm và giao thế nào",
+      title: "Sản xuất và giao hàng",
+      ground: true,
+      point: "Ly và túi được in tại cơ sở sản xuất của chúng tôi.",
       blocks: [
+        { kind: "figure", name: "carton" },
         {
           kind: "p",
-          text: "Ly và túi được in tại xưởng của công ty. Hàng in xong về kho trong thùng carton; mỗi thùng có nhãn ghi mã hàng, tên hàng, số lượng và mã thùng. Kho giữ và xuất hàng theo nguyên thùng.",
-        },
-        {
-          kind: "p",
-          text: "Mỗi đơn giao bằng xe của công ty, nguyên chuyến, theo các đợt giao ghi trong hợp đồng. Xem [Giao hàng](/giao-hang).",
+          text: "Hàng được lưu kho và xuất kho theo nguyên thùng, giao bằng xe của công ty theo các đợt giao hàng ghi trong hợp đồng. Xem [Giao hàng](/giao-hang).",
         },
       ],
     },
     {
       id: "lam-viec-voi-ai",
-      title: "Bạn làm việc với ai",
+      title: "Đầu mối làm việc",
+      point: "Mỗi khách hàng có một nhân viên kinh doanh phụ trách.",
       blocks: [
         {
           kind: "p",
-          text: `Mỗi doanh nghiệp có một Sale phụ trách. Bạn chat với Sale trong tài khoản, ${FACTS.chatDays}, ${FACTS.chatHours}. Thiết kế, báo giá, hợp đồng, thanh toán và theo dõi giao hàng đều nằm trong tài khoản đó.`,
+          text: `Khách hàng trao đổi với nhân viên kinh doanh qua chat, ${FACTS.chatDays}, ${FACTS.chatHours}. Thiết kế, báo giá, hợp đồng, thanh toán và theo dõi giao hàng được thực hiện trong tài khoản.`,
         },
       ],
     },
   ],
   related: [
-    { href: "/quy-trinh-dat-hang", label: "Quy trình đặt in" },
+    { href: "/quy-trinh-dat-hang", label: "Quy trình đặt hàng" },
     { href: "/lien-he", label: "Liên hệ" },
   ],
 };

@@ -20,53 +20,53 @@ export interface LayoutEntry {
 }
 
 export const PRINT_METHODS = {
-  title: "Cách in",
+  title: "Công nghệ in",
   description:
-    "So sánh các cách in: số màu tối đa, mực trắng, số lượng nên đặt, thời gian in, loại hàng in được.",
+    "So sánh các công nghệ in: số màu tối đa, mực trắng, số lượng nên đặt, thời gian in và loại sản phẩm phù hợp.",
   updated: "2026-12-22",
   summary: [
-    "Chọn theo thiết kế trước: mảng màu phẳng hay ảnh có chuyển sắc. Sau đó xem số màu và số lượng.",
+    "Quý khách chọn công nghệ in theo thiết kế: mảng màu phẳng hoặc ảnh có chuyển sắc; sau đó xét số màu và số lượng.",
   ],
   /** The opening: the same picture as each method prints it. */
   marks: {
-    subject: "Quả cam vẽ phóng to",
-    note: "Cùng một hình, vẽ phóng to theo từng cách in. Hình minh hoạ, không phải bản in thật.",
+    subject: "Hình quả cam phóng to",
+    note: "Cùng một hình, phóng to theo từng công nghệ in. Hình minh họa, không phải ảnh chụp bản in.",
   },
-  compare: { id: "so-sanh", title: "So sánh các cách in" },
+  compare: { id: "so-sanh", title: "So sánh các công nghệ in" },
   /** The rows of quantity and time inside the comparison. */
   minimums: { id: "so-luong", title: "Số lượng và thời gian in" },
   methods: [
     {
       code: "SCREEN",
       name: "In lụa",
-      how: "Gạt mực qua khuôn lưới, in thẳng lên ly đã thành hình.",
+      how: "Mực được gạt qua khuôn lưới, in trực tiếp lên ly đã thành hình.",
       suits: "Logo, chữ và mảng màu phẳng.",
     },
     {
       code: "DRY_OFFSET",
       name: "In offset khô",
-      how: "Trục cao su nhận đủ các màu rồi lăn một lần lên ly đã thành hình.",
+      how: "Trục cao su nhận đủ các màu, in một lượt lên ly đã thành hình.",
       suits: "Logo và hình nhiều mảng màu phẳng.",
     },
     {
       code: "OFFSET",
       name: "In offset",
-      how: "In lên giấy phẳng, sau đó mới cắt và cuốn thành ly.",
+      how: "In trên giấy phẳng, sau đó cắt và cuốn thành ly.",
       suits: "Ảnh và hình có chuyển sắc.",
     },
     {
       code: "FLEXO",
       name: "In flexo",
-      how: "Bản in mềm lăn trên giấy phẳng, mỗi trục một màu, rồi mới cuốn thành ly.",
+      how: "Bản in mềm lăn trên giấy phẳng, mỗi trục in một màu; giấy được cuốn thành ly sau khi in.",
       suits: "Ảnh, hình có chuyển sắc và mảng màu lớn.",
     },
   ] as const satisfies readonly MethodProfile[],
   layouts: {
     id: "bo-cuc",
-    title: "Hình in nằm ở đâu trên ly",
+    title: "Vị trí hình in trên ly",
     picture: {
       src: "/landing/real/s3-fan-blanks.webp",
-      alt: "Chồng giấy cắt hình rẻ quạt, thân ly trước khi cuốn",
+      alt: "Giấy cắt hình rẻ quạt, phần thân ly trước khi cuốn",
     },
     items: [
       { code: "ONE_SIDE", name: "Một mặt", text: "Một khung in ở mặt trước." },
@@ -74,21 +74,21 @@ export const PRINT_METHODS = {
       {
         code: "FULL_WRAP",
         name: "Quấn quanh thân",
-        text: "Hình chạy hết thân ly. Chi tiết không được nằm trên đường nối.",
+        text: "Hình in phủ quanh thân ly. Không đặt chi tiết trên đường nối.",
       },
     ] as const satisfies readonly LayoutEntry[],
   },
-  options: { id: "loai-hang", title: "Loại hàng nào in được cách nào" },
+  options: { id: "loai-hang", title: "Công nghệ in theo loại sản phẩm" },
   choice: {
     id: "ai-chon",
-    title: "Ai chọn cách in",
+    title: "Lựa chọn công nghệ in",
     text: [
-      "Bạn chọn cách in và bố cục trên từng thiết kế. Khi trả thiết kế về, người duyệt có thể gợi ý cách in khác; thiết kế vẫn giữ cách in bạn đã chọn.",
-      "Công cụ thiết kế đếm số màu và báo khi vượt số màu của cách in, hoặc khi thiết kế cần mực trắng mà cách in không có.",
+      "Quý khách chọn công nghệ in và vị trí hình in cho từng thiết kế. Khi trả lại thiết kế, chúng tôi có thể đề xuất công nghệ in khác; thiết kế vẫn giữ công nghệ Quý khách đã chọn.",
+      "Công cụ thiết kế đếm số màu của thiết kế. Thiết kế vượt số màu tối đa của công nghệ in, hoặc cần mực trắng mà công nghệ in không có, phải được sửa trước khi gửi duyệt.",
     ],
   },
   related: [
-    { href: "/huong-dan-thiet-ke", label: "Gửi thiết kế" },
-    { href: "/chat-lieu", label: "Màu in trên từng chất liệu" },
+    { href: "/huong-dan-thiet-ke", label: "Hướng dẫn thiết kế" },
+    { href: "/chat-lieu", label: "Chất liệu" },
   ],
 } as const;

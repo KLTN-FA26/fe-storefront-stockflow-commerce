@@ -179,7 +179,7 @@ describe("a page under a hand", () => {
     }
   });
 
-  it("is on the next screen in well under a second, without creeping in", () => {
+  it("is on the next screen within a second, unhurried and without creeping in", () => {
     wheel(100);
     let near = 0;
     const start = now;
@@ -187,9 +187,9 @@ describe("a page under a hand", () => {
       run(16);
       if (450 - path.at(-1)! > 450 * 0.05) near = now;
     }
-    expect(now - start).toBeGreaterThan(450);
-    expect(now - start).toBeLessThan(750);
-    expect(now - near).toBeLessThan(140);
+    expect(now - start).toBeGreaterThan(700);
+    expect(now - start).toBeLessThan(1000);
+    expect(now - near).toBeLessThan(220);
   });
 
   it("goes one stop for a throw, and one a push of a touchpad", () => {
@@ -257,22 +257,39 @@ describe("a page under a hand", () => {
     expect(jolt()).toBeLessThan(0.35);
   });
 
-  it("leaves a section longer than the window to the browser until its edge, and glides there", () => {
+  it("glides through a section longer than the window by what the wheel turned, and stands at its edge", () => {
     scroll(2332);
     run(1000);
-    expect(wheel(100)).toBe(false);
-    run(400);
-    expect(wheel(100)).toBe(false);
-    run(400);
     path = [window.scrollY];
     expect(wheel(100)).toBe(true);
-    run(16);
-    expect(window.scrollY).toBeLessThan(2600);
+    run(32);
+    // No jump by a whole notch.
+    expect(window.scrollY).toBeLessThan(2360);
+    run(1000);
+    expect(window.scrollY).toBe(2432);
+    wheel(100);
+    run(1000);
+    expect(window.scrollY).toBe(2532);
+    expect(jolt()).toBeLessThan(0.35);
+    wheel(100);
     run(1500);
     expect(window.scrollY).toBe(2632);
     wheel(100);
     run(1500);
     expect(window.scrollY).toBe(3264);
+  });
+
+  it("never runs away with a long section's text, however hard the wheel is thrown", () => {
+    scroll(1900);
+    run(1000);
+    path = [window.scrollY];
+    for (let notch = 0; notch < 6; notch += 1) {
+      wheel(400);
+      run(16);
+    }
+    run(200);
+    // No faster than it is there to be read.
+    expect(Math.max(...speeds())).toBeLessThan(1500 * 0.016 * 1.1);
   });
 
   it("is led through a long section by a hand that keeps turning without a stand at either edge", () => {

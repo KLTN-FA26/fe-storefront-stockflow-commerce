@@ -27,10 +27,7 @@ describe("order route error pages", () => {
     expect(screen.getByText("Chưa xem được đơn hàng này")).toBeInTheDocument();
     expect(screen.getByText(/Sale đang lập lại hợp đồng cho đơn này/)).toBeInTheDocument();
     expect(screen.queryByText(/không tồn tại/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
-      "href",
-      "/chat/new",
-    );
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute("href", "/chat/new");
     expect(screen.getByRole("link", { name: "Quay lại danh sách đơn hàng" })).toHaveAttribute(
       "href",
       "/account/orders",

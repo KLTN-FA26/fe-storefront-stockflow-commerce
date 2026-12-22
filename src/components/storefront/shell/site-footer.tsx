@@ -59,8 +59,8 @@ export function SiteFooter() {
             <span className="text-accent">{BRAND.wordmark.accent}</span>
           </Link>
           <p className="text-ink-secondary mt-3 max-w-[16rem] text-sm leading-6">
-            Ly và túi kraft in theo thiết kế của doanh nghiệp bạn. Thiết kế, nhận báo giá, ký hợp
-            đồng và theo dõi đơn hàng trong một tài khoản.
+            Ly và túi kraft in theo thiết kế riêng cho khách hàng doanh nghiệp. Thiết kế, nhận báo
+            giá, ký hợp đồng và theo dõi đơn hàng trong một tài khoản.
           </p>
         </div>
         {footerColumns.map((column) => (

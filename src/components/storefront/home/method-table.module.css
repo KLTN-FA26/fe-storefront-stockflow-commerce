@@ -141,9 +141,9 @@
 }
 
 .name {
-  font-size: clamp(2.25rem, calc(var(--stage) * 0.066), 3.75rem);
-  font-stretch: 75%;
-  font-weight: 500;
+  font-size: clamp(1.625rem, calc(var(--stage) * 0.048), 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
   line-height: 1.2;
   text-decoration: underline;
   text-decoration-thickness: 1px;

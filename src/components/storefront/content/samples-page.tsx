@@ -39,9 +39,7 @@ export function PrintSamplesPage() {
       >
         <div className="col-span-4 self-center py-10 pr-4">
           <h1 className={openingTitle}>{title}</h1>
-          <p className="heading-serif text-print-pale mt-6 text-[length:calc(2.5*var(--u))] leading-[calc(3*var(--u))]">
-            {SAMPLE_ROUNDS.free}
-          </p>
+          <p className="heading-page text-print-pale text-section mt-6">{SAMPLE_ROUNDS.free}</p>
           <p className="text-lead mt-4 text-pretty">{SAMPLE_ROUNDS.lead}</p>
         </div>
         <ol className="relative col-span-8">
@@ -65,8 +63,8 @@ export function PrintSamplesPage() {
                     : "bg-ground-moss top-[calc(2.75*var(--u))] right-[calc(-1.5*var(--u))]",
                 )}
               >
-                <span className="block text-[0.9375rem] leading-6">{sheet.round}</span>
-                <span className="heading-serif block text-[length:calc(2*var(--u))] leading-[calc(2.5*var(--u))]">
+                <span className="text-support block">{sheet.round}</span>
+                <span className="heading-page block text-[length:calc(1.64*var(--u))] leading-[calc(2.05*var(--u))]">
                   {sheet.answer}
                 </span>
               </p>

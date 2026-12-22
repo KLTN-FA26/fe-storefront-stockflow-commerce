@@ -15,15 +15,15 @@ export function ProductPrintTerms({ methodCodes }: { methodCodes: readonly strin
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="print-terms-title" className="space-y-3">
-      <h2 id="print-terms-title" className="text-ink-primary text-base font-semibold">
+      <h2 id="print-terms-title" className="text-ink-primary text-support font-semibold">
         Số lượng và thời gian in
       </h2>
       <table className="border-border-default w-full overflow-hidden rounded-[var(--r-lg)] border text-sm">
-        <caption className="sr-only">Số lượng nên đặt và thời gian in theo cách in</caption>
+        <caption className="sr-only">Số lượng nên đặt và thời gian in theo công nghệ in</caption>
         <thead className="bg-bg-subtle text-ink-secondary">
           <tr>
             <th scope="col" className="px-3 py-2.5 text-left font-medium">
-              Cách in
+              Công nghệ in
             </th>
             <th scope="col" className="px-3 py-2.5 text-left font-medium">
               Số lượng nên đặt

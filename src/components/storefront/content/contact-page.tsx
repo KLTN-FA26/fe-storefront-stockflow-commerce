@@ -31,20 +31,17 @@ export function ContactPage({ channels, company }: { channels: ReactNode; compan
           aria-labelledby="co-tai-khoan"
           className="bg-stock-paper text-stock-ink relative col-span-9 rounded-[2.5rem] rounded-br-none px-[calc(3.5*var(--u))] pt-[calc(2.75*var(--u))] pb-[calc(2.5*var(--u))]"
         >
-          <h2
-            id="co-tai-khoan"
-            className="heading-serif max-w-[calc(46*var(--u))] text-[length:calc(4.25*var(--u))] leading-[calc(4.875*var(--u))]"
-          >
+          <h2 id="co-tai-khoan" className="heading-page text-chapter max-w-[calc(46*var(--u))]">
             {chat.title}
           </h2>
           <div className="mt-[calc(2*var(--u))] flex items-end justify-between gap-x-10">
             <div className="max-w-[32rem]">
-              <p className="text-xl leading-8 font-semibold first-letter:uppercase">{chat.hours}</p>
+              <p className="text-sub font-semibold first-letter:uppercase">{chat.hours}</p>
               <p className="text-read mt-1 text-pretty">{withUnits(chat.goal)}</p>
             </div>
             <Link
               href={STORE_ROUTES.chat.list}
-              className="bg-ground-moss text-stock-paper hover:bg-ground-moss-low focus-visible:ring-stock-ink inline-flex h-14 shrink-0 items-center rounded-full px-8 text-lg font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+              className="bg-ground-moss text-stock-paper hover:bg-ground-moss-low focus-visible:ring-stock-ink text-support inline-flex h-14 shrink-0 items-center rounded-full px-8 font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             >
               {CHAT_WITH_SALES}
             </Link>
@@ -63,7 +60,7 @@ export function ContactPage({ channels, company }: { channels: ReactNode; compan
           className="col-span-9 col-start-4 flex items-center justify-between gap-x-10 px-[calc(3.5*var(--u))] pt-12"
         >
           <div className="max-w-[34rem]">
-            <h2 id="chua-co-tai-khoan" className="text-xl leading-8 font-semibold">
+            <h2 id="chua-co-tai-khoan" className="text-sub font-semibold">
               {noAccount.title}
             </h2>
             <p className="text-read text-pretty">{noAccount.text}</p>

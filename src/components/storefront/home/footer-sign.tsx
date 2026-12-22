@@ -1,7 +1,6 @@
 import { BRAND } from "@/constants";
 
 import css from "./story.module.css";
-import { serif } from "./type";
 
 /** The hills of the print, one behind another; they take whatever width and height is left. */
 const HILLS = [
@@ -37,7 +36,7 @@ export function FooterSign() {
         ))}
       </svg>
       <div className="relative mx-auto w-full max-w-[var(--page-w)] px-[var(--page-x)]">
-        <p className={serif.className}>
+        <p>
           {BRAND.wordmark.primary}
           {BRAND.wordmark.accent}
         </p>

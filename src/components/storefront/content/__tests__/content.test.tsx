@@ -37,7 +37,17 @@ const page: ReadingPageContent = {
   updated: "2026-12-22",
   summary: ["Câu trả lời ngắn."],
   sections: [
-    { id: "mot", title: "Phần một", blocks: [{ kind: "p", text: "Đoạn văn." }] },
+    {
+      id: "mot",
+      title: "Phần một",
+      point: "Quy định của phần một.",
+      ground: true,
+      blocks: [
+        { kind: "p", text: "Đoạn văn." },
+        { kind: "figure", name: "mot" },
+        { kind: "figure", name: "missing" },
+      ],
+    },
     { id: "hai", title: "Phần hai", slot: "seller" },
     { id: "ba", title: "Phần ba", slot: "missing" },
   ],
@@ -59,6 +69,18 @@ describe("ReadingBody", () => {
     expect(screen.getByText("Từ máy chủ")).toBeInTheDocument();
     expect(screen.queryByText(/Phần ba/)).not.toBeInTheDocument();
   });
+
+  it("says a section's rule between its heading and its detail, and marks a section on the page's ground", () => {
+    render(<ReadingBody content={page} figures={{ mot: <p>Hình của phần một</p> }} />);
+    const section = document.getElementById("mot");
+    expect(section).toHaveAttribute("data-band");
+    const said = section?.textContent ?? "";
+    const places = ["Phần một", "Quy định của phần một.", "Đoạn văn.", "Hình của phần một"].map(
+      (text) => said.indexOf(text),
+    );
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
 });
 
 describe("ProcessPage", () => {
@@ -70,7 +92,7 @@ describe("ProcessPage", () => {
         screen.getByRole("heading", { name: `Bước ${index + 1}: ${step.title}` }),
       ).toBeInTheDocument();
     });
-    expect(screen.getAllByText("Bạn cần làm")).toHaveLength(
+    expect(screen.getAllByText("Quý khách thực hiện")).toHaveLength(
       steps.filter((step) => step.yours).length,
     );
   });
@@ -89,7 +111,12 @@ describe("FaqPage", () => {
     render(<FaqPage />);
     const questions = FAQ.groups.flatMap((group) => group.items);
     for (const item of questions) expect(screen.getByText(item.q)).toBeInTheDocument();
-    expect(faqStructuredData(FAQ).mainEntity).toHaveLength(questions.length);
+    const told = faqStructuredData(FAQ).mainEntity;
+    expect(told).toHaveLength(questions.length);
+    // A search engine is told the whole answer, its first sentence too.
+    questions.forEach((item, index) => {
+      expect(told[index]?.acceptedAnswer.text).toContain(item.point);
+    });
   });
 });
 

@@ -20,8 +20,8 @@ export function PrintMarks() {
         )}
       >
         <div className="text-center">
-          <h1 className="heading-serif text-[4.5rem] leading-[5rem]">{title}</h1>
-          <p className="text-read mx-auto mt-1 max-w-[52rem] text-pretty">{summary[0]}</p>
+          <h1 className="heading-page text-page-title">{title}</h1>
+          <p className="text-lead mx-auto mt-1 max-w-[52rem] text-pretty">{summary[0]}</p>
         </div>
         <ul className="grid grid-cols-4 gap-x-6">
           {methods.map((method) => (
@@ -32,8 +32,8 @@ export function PrintMarks() {
                   alt={`${marks.subject}, ${method.name.toLowerCase()}`}
                 />
               </div>
-              <p className="heading-serif mt-2 text-[1.75rem] leading-9">{method.name}</p>
-              <p className="mx-auto mt-0.5 max-w-[21rem] text-[0.9375rem] leading-6 text-balance">
+              <p className="heading-page text-section mt-2">{method.name}</p>
+              <p className="text-support mx-auto mt-0.5 max-w-[21rem] text-balance">
                 {method.suits}
               </p>
             </li>

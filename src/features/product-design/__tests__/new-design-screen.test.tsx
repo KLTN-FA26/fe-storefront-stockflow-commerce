@@ -192,10 +192,7 @@ describe("NewDesignScreen", () => {
     expect(
       await screen.findByText("Quy cách này chưa nhận thiết kế.", undefined, WAIT),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toHaveAttribute(
-      "href",
-      "/chat/new",
-    );
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute("href", "/chat/new");
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -207,7 +204,7 @@ describe("NewDesignScreen", () => {
     expect(
       await screen.findByText("Quy cách này chưa nhận thiết kế.", undefined, WAIT),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat với Sale" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   });
 

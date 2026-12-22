@@ -3,8 +3,6 @@ import { ArrowRight } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
-import { serif } from "./type";
-
 import type { ReactNode } from "react";
 
 /**
@@ -58,8 +56,7 @@ export function SectionTitle({
     <h2
       id={id}
       className={cn(
-        serif.className,
-        "text-[clamp(2.5rem,6.2svh,4.25rem)] leading-[1.18] font-medium text-balance [font-stretch:75%]",
+        "text-[clamp(2rem,5svh,3.5rem)] leading-[1.2] font-semibold tracking-[-0.015em] text-balance",
         className,
       )}
     >

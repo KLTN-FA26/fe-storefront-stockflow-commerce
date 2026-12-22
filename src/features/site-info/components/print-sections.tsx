@@ -22,7 +22,7 @@ import type { ReactNode } from "react";
 
 /** The wording the product page and the print-method page share: indicative figures, the quote decides. */
 export const PRINT_TERMS_NOTE =
-  "Số tham khảo của từng cách in: đơn ít hơn vẫn được nhận, ngày giao không tính từ đây. Số lượng và lịch giao của đơn ghi trong báo giá.";
+  "Số liệu tham khảo của từng công nghệ in; chúng tôi vẫn nhận đơn hàng có số lượng ít hơn. Thời gian in không phải thời hạn giao hàng: lịch giao hàng được ghi trong hợp đồng.";
 
 const label =
   "text-ink-secondary text-note w-[13%] py-[clamp(0.625rem,1.4svh,1.125rem)] pr-4 text-left align-top font-medium";
@@ -32,7 +32,7 @@ const cell = "py-[clamp(0.625rem,1.4svh,1.125rem)] pr-6 align-top";
 function Colours({ count }: { count: number }) {
   return (
     <span className="flex items-center gap-3">
-      <span className="text-2xl leading-8 font-semibold tabular-nums">{count}</span>
+      <span className="text-section font-semibold tabular-nums">{count}</span>
       <span aria-hidden="true" className="flex gap-1">
         {INK_DOTS.slice(0, count).map((colour) => (
           <span
@@ -86,7 +86,7 @@ function FigureRows({
         </th>
         {methods.map((method) => (
           <td key={method.code} className={cell}>
-            {figure.value(method) ?? <span className="text-ink-tertiary">Chưa có số</span>}
+            {figure.value(method) ?? <span className="text-ink-tertiary">Chưa có số liệu</span>}
           </td>
         ))}
       </tr>
@@ -109,8 +109,8 @@ export function PrintComparison() {
   const words = methods.map(({ code }) => profileOf(code));
   return (
     <div>
-      <table className="w-full table-fixed border-collapse text-[0.9375rem] leading-6">
-        <caption className="sr-only">So sánh các cách in</caption>
+      <table className="text-support w-full table-fixed border-collapse">
+        <caption className="sr-only">So sánh các công nghệ in</caption>
         <thead>
           <tr>
             <td className="w-[13%]" />
@@ -124,7 +124,7 @@ export function PrintComparison() {
                       className="text-ink-primary mb-3 w-[clamp(9.5rem,24svh,14rem)]"
                     />
                   ) : null}
-                  <span className="heading-serif-small">{name}</span>
+                  <span className="heading-page-small">{name}</span>
                 </th>
               );
             })}
@@ -133,7 +133,7 @@ export function PrintComparison() {
         <tbody className="text-ink-primary">
           <tr className="border-ink-primary border-t">
             <th scope="row" className={label}>
-              Cách làm
+              Nguyên lý in
             </th>
             {words.map((profile, index) => (
               <td key={methods[index]?.code} className={cell}>
@@ -157,11 +157,11 @@ export function PrintComparison() {
               </th>
               <td colSpan={methods.length} className={cell}>
                 {isPending ? (
-                  <DataLoading label="Đang tải số liệu của từng cách in" />
+                  <DataLoading label="Đang tải số liệu của từng công nghệ in" />
                 ) : (
                   <DataUnavailable onRetry={() => void refetch()}>
-                    Chưa tải được số màu, số lượng nên đặt và thời gian in. Sale báo các số này khi
-                    lập báo giá.
+                    Chưa tải được số màu, số lượng nên đặt và thời gian in. Nhân viên kinh doanh
+                    cung cấp các thông tin này khi lập báo giá.
                   </DataUnavailable>
                 )}
               </td>
@@ -170,7 +170,7 @@ export function PrintComparison() {
         </tbody>
       </table>
       {ready ? (
-        <p className="text-ink-secondary border-border-default border-t pt-3 text-[0.9375rem] leading-6">
+        <p className="text-ink-secondary border-border-default text-support border-t pt-3">
           {PRINT_TERMS_NOTE}
         </p>
       ) : null}
@@ -185,21 +185,21 @@ export function PrintMatrix() {
   const methods = data?.methods ?? [];
   if (rows.length === 0 || methods.length === 0) {
     return isPending ? (
-      <DataLoading lines={4} label="Đang tải loại hàng và cách in" />
+      <DataLoading lines={4} label="Đang tải loại sản phẩm và công nghệ in" />
     ) : (
       <DataUnavailable onRetry={() => void refetch()}>
-        Chưa tải được bảng loại hàng và cách in. Công cụ thiết kế chỉ cho chọn cách in được với mẫu
-        bạn đang làm.
+        Chưa tải được bảng loại sản phẩm và công nghệ in. Công cụ thiết kế chỉ cho phép chọn công
+        nghệ in phù hợp với sản phẩm đang thiết kế.
       </DataUnavailable>
     );
   }
   return (
     <ContentTable
-      caption="Loại hàng và cách in, theo bố cục in được"
-      head={["Loại hàng", ...methods.map((method) => method.name)]}
+      caption="Loại sản phẩm và công nghệ in, theo vị trí hình in"
+      head={["Loại sản phẩm", ...methods.map((method) => method.name)]}
       rows={rows.map((row) => [
         row.name,
-        ...methods.map((method) => row.layouts[method.code] ?? "Không in"),
+        ...methods.map((method) => row.layouts[method.code] ?? "Không áp dụng"),
       ])}
     />
   );
@@ -217,20 +217,20 @@ export function ProductTypes() {
   const rows = productTypeRows(data);
   if (rows.length === 0) {
     return isPending ? (
-      <DataLoading lines={4} label="Đang tải loại hàng nhận in" />
+      <DataLoading lines={4} label="Đang tải loại sản phẩm nhận in" />
     ) : (
       <DataUnavailable onRetry={() => void refetch()}>
-        Chưa tải được danh sách cách in của từng loại hàng.
+        Chưa tải được danh sách công nghệ in của từng loại sản phẩm.
       </DataUnavailable>
     );
   }
   return (
     <ContentTable
-      caption="Loại hàng nhận in và cách in được"
-      head={["Loại hàng", "In được bằng"]}
+      caption="Loại sản phẩm nhận in và công nghệ in tương ứng"
+      head={["Loại sản phẩm", "Công nghệ in"]}
       rows={rows.map((row) => [
         row.name,
-        row.methods.length > 0 ? inSentence(row.methods) : "Chưa có cách in",
+        row.methods.length > 0 ? inSentence(row.methods) : "Chưa có công nghệ in",
       ])}
     />
   );

@@ -4,121 +4,172 @@ import type { ReadingPageContent } from "../types";
 
 /** The slip of the opening: what runs along its top, over its three parts. */
 export const PAYMENT_OPENING = {
-  strip: ["Tổng giá trị đơn, đã gồm VAT", "", "Khi có hạn mức công nợ"],
+  strip: ["Tổng giá trị đơn hàng, đã gồm thuế GTGT", "", "Khi có hạn mức công nợ"],
+} as const;
+
+/** One bank transfer as it is filled in, and what happens to it. */
+export const TRANSFER = {
+  title: "Lệnh chuyển khoản",
+  account: "Số tài khoản, mã VietQR",
+  accountFrom: "Hiển thị trên cổng khách hàng cho từng khoản thanh toán",
+  content: "Nội dung chuyển khoản",
+  parts: ["Số hợp đồng", "Mã khoản"],
+  results: [
+    {
+      when: "Khớp đúng một khoản, số tiền không vượt số còn phải trả",
+      then: "Hệ thống tự động ghi nhận.",
+    },
+    { when: "Trường hợp khác", then: "Bộ phận kế toán đối chiếu." },
+  ],
 } as const;
 
 export const PAYMENT: ReadingPageContent = {
   title: "Thanh toán",
   description:
-    "Trả bằng chuyển khoản theo các khoản thanh toán của hợp đồng: khi ký, trước giao, sau giao. Nhắc hạn, khoản phí, hoá đơn điện tử, hoàn tiền.",
+    "Thanh toán bằng chuyển khoản theo các đợt thanh toán của hợp đồng: khi ký, trước và sau khi giao hàng. Nhắc hạn, khoản phí, hóa đơn điện tử GTGT, hoàn tiền.",
   updated: "2026-12-22",
   summary: [
-    "Bạn trả bằng chuyển khoản ngân hàng, theo các khoản thanh toán ghi trong hợp đồng đã ký. Không thu tiền khi giao hàng.",
+    "Khách hàng thanh toán bằng chuyển khoản ngân hàng, theo các đợt thanh toán ghi trong hợp đồng. Chúng tôi không thu tiền khi giao hàng.",
   ],
   key: {
     id: "cac-dot",
-    title: "Khi nào phải trả",
+    title: "Các đợt thanh toán",
     inOrder: true,
     items: [
       {
-        label: "Khoản khi ký",
+        label: "Khi ký hợp đồng",
         value: `${FACTS.signingInstallmentDays} ngày kể từ ngày ký`,
-        note: "Mức mặc định. Trả đủ là điều kiện để đơn được xác nhận.",
+        note: "Mức mặc định. Đơn hàng được xác nhận sau khi khoản này được thanh toán đủ.",
       },
       {
-        label: "Khoản trước giao",
-        value: "Trước khi hàng lên xe",
-        note: "Tính theo từng đợt giao. Chưa trả đủ thì hàng của đợt giao đó chưa đi.",
+        label: "Trước khi giao hàng",
+        value: "Trước khi hàng rời kho",
+        note: "Tính theo từng đợt giao hàng. Hàng được giao sau khi khoản này được thanh toán đủ.",
       },
       {
-        label: "Khoản sau giao",
+        label: "Sau khi giao hàng",
         value: "Theo số ngày ghi trong hợp đồng",
-        note: "Chỉ dùng được khi kế toán đã duyệt [hạn mức công nợ](#han-muc) cho doanh nghiệp bạn, hoặc duyệt riêng hợp đồng đó.",
+        note: "Áp dụng khi bộ phận kế toán đã duyệt [hạn mức công nợ](#han-muc) của khách hàng, hoặc duyệt riêng hợp đồng đó.",
       },
     ],
-    foot: "Tổng các khoản bằng tổng giá trị đơn đã gồm VAT. Số ngày và tỷ lệ mỗi khoản ghi trong hợp đồng.",
+    foot: "Trường hợp hợp đồng có quy định khác, áp dụng theo hợp đồng.",
   },
   sections: [
     {
       id: "chuyen-khoan",
-      title: "Chuyển khoản thế nào",
+      title: "Hướng dẫn chuyển khoản",
+      point: "Khách hàng ghi đúng nội dung chuyển khoản hiển thị cho từng khoản thanh toán.",
       blocks: [
+        { kind: "figure", name: "transfer" },
         {
-          kind: "list",
-          items: [
-            "Số tài khoản và mã VietQR của từng khoản hiện trong tài khoản của bạn.",
-            "Ghi nội dung chuyển khoản đúng như tài khoản hiển thị cho khoản đó: số hợp đồng và mã khoản.",
-            "Khi nội dung khớp đúng một khoản, tiền được ghi nhận tự động; không khớp thì kế toán đối chiếu.",
-            "Phí chuyển tiền do bạn chịu. Đồng tiền thanh toán là Việt Nam Đồng.",
-          ],
+          kind: "p",
+          text: "Phí chuyển tiền do khách hàng chịu. Đồng tiền thanh toán là Việt Nam Đồng.",
         },
       ],
     },
     {
       id: "nhac-han",
-      title: "Nhắc hạn và chậm trả",
+      title: "Nhắc hạn và chậm thanh toán",
+      ground: true,
+      point: "Hệ thống gửi thông báo nhắc trước hạn, vào ngày đến hạn và khi quá hạn.",
       blocks: [
         {
-          kind: "p",
-          text: "Hệ thống nhắc mỗi khoản còn nợ: 3 ngày trước hạn, đúng ngày hạn, một lần khi trễ 1 ngày và một lần khi trễ 7 ngày.",
+          kind: "reminders",
+          day: "Ngày đến hạn",
+          marks: [
+            { at: -3, label: "Trước hạn" },
+            { at: 0, label: "Đến hạn" },
+            { at: 1, label: "Quá hạn" },
+            { at: 7, label: "Quá hạn" },
+          ],
         },
         {
           kind: "p",
-          text: "Khi bạn chậm trả khoản đã đến hạn, chúng tôi có quyền tạm ngừng giao hàng và yêu cầu trả lãi trên số tiền chậm trả theo hợp đồng.",
+          text: "Thông báo trước hạn áp dụng cho khoản có thời hạn thanh toán dài hơn 3 ngày.",
+        },
+        {
+          kind: "p",
+          text: "Khi khách hàng chậm thanh toán khoản đã đến hạn, chúng tôi có quyền tạm ngừng giao hàng và yêu cầu trả tiền lãi trên số tiền chậm trả theo hợp đồng.",
         },
       ],
     },
     {
       id: "han-muc",
       title: "Hạn mức công nợ",
+      point: "Bộ phận kế toán duyệt hạn mức công nợ theo đề nghị của khách hàng.",
       blocks: [
         {
           kind: "p",
-          text: "Bạn gửi đề nghị cấp hạn mức trong tài khoản. Sale ghi ý kiến, kế toán duyệt hoặc từ chối kèm lý do; mức duyệt không vượt mức bạn xin. Chưa có quyết định thì bạn rút lại được.",
+          text: "Khách hàng gửi đề nghị trên cổng khách hàng, nhân viên kinh doanh cho ý kiến. Bộ phận kế toán duyệt mức không vượt quá mức đề nghị, hoặc từ chối kèm lý do.",
+        },
+        {
+          kind: "p",
+          text: "Khách hàng được rút lại đề nghị khi chưa có quyết định.",
         },
       ],
     },
     {
       id: "khoan-phi",
       title: "Khoản phí phát sinh",
+      point: `Khoản phí phát sinh đến hạn sau ${FACTS.feeDueDays} ngày kể từ ngày được ghi nhận.`,
       blocks: [
         {
           kind: "p",
-          text: `Phí huỷ đơn, phụ phí đổi địa chỉ và phí giao lại được lập thành khoản riêng của hợp đồng, đến hạn sau ${FACTS.feeDueDays} ngày. Khi nào phát sinh: xem [Huỷ đơn](/huy-don#phi-huy) và [Giao hàng](/giao-hang#doi-dia-chi).`,
+          text: "Phí hủy đơn hàng, phụ phí đổi địa điểm giao hàng và phí giao lại được ghi nhận thành từng khoản riêng. Trường hợp áp dụng: xem [Hủy đơn hàng](/huy-don#phi-huy) và [Giao hàng](/giao-hang#doi-dia-chi).",
         },
       ],
     },
     {
       id: "hoa-don",
-      title: "Hoá đơn",
+      title: "Hóa đơn",
+      point: "Chúng tôi lập một hóa đơn điện tử GTGT cho mỗi lần giao hàng thành công.",
       blocks: [
         {
-          kind: "p",
-          text: "Mỗi lần giao thành công có một hoá đơn VAT điện tử theo số lượng thực giao; ngày hoá đơn thường là ngày giao (hoá đơn phát hành sau ngày giao mang ngày phát hành). Hoá đơn gửi về email nhận hoá đơn và hiện trong tài khoản.",
-        },
-        {
-          kind: "p",
-          text: "Hoá đơn đã phát hành không huỷ được, chỉ điều chỉnh hoặc thay thế.",
+          kind: "sheet",
+          sheet: {
+            title: "Hóa đơn điện tử GTGT",
+            rows: [
+              { label: "Số lượng", text: "Theo số lượng thực giao" },
+              {
+                label: "Ngày hóa đơn",
+                text: "Ngày giao hàng, hoặc ngày phát hành nếu hóa đơn được phát hành sau ngày giao",
+              },
+              { label: "Nơi nhận", text: "Email nhận hóa đơn và cổng khách hàng" },
+            ],
+            foot: "Hóa đơn đã phát hành không hủy được, chỉ được điều chỉnh hoặc thay thế.",
+          },
         },
       ],
     },
     {
       id: "hoan-tien",
       title: "Hoàn tiền",
+      point:
+        "Khách hàng chọn nhận chuyển khoản, hoặc cấn trừ vào khoản thanh toán của đơn hàng khác.",
       blocks: [
         {
           kind: "p",
-          text: "Tiền phải hoàn có thể đến từ huỷ đơn, trả hàng hay phần giao thiếu được bớt. Bạn chọn nhận lại bằng chuyển khoản, hoặc giữ làm khoản trừ cho khoản thanh toán khác; không chọn thì hoàn bằng chuyển khoản.",
+          text: "Khoản phải hoàn có thể phát sinh khi hủy đơn hàng, trả hàng hoặc giảm trừ phần giao thiếu.",
         },
         {
-          kind: "p",
-          text: "Kế toán chuyển khoản về tài khoản ngân hàng trong hồ sơ doanh nghiệp. Số hoàn không vượt số còn phải hoàn của đơn.",
+          kind: "choices",
+          joint: "hoặc",
+          items: [
+            {
+              title: "Hoàn tiền bằng chuyển khoản",
+              text: "Bộ phận kế toán chuyển vào tài khoản ngân hàng trong hồ sơ của khách hàng. Cách này được áp dụng khi khách hàng không chọn.",
+            },
+            {
+              title: "Cấn trừ vào đơn hàng khác",
+              text: "Số tiền được cấn trừ vào khoản thanh toán hoặc khoản phí của đơn hàng khác của khách hàng.",
+            },
+          ],
         },
       ],
     },
   ],
   related: [
-    { href: "/huy-don", label: "Huỷ đơn" },
+    { href: "/huy-don", label: "Hủy đơn hàng" },
     { href: "/account/payments", label: "Thanh toán của tôi" },
   ],
 };

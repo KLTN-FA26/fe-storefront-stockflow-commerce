@@ -17,7 +17,10 @@ export function faqStructuredData(content: FaqPageContent) {
       group.items.map((item) => ({
         "@type": "Question",
         name: item.q,
-        acceptedAnswer: { "@type": "Answer", text: plainText(item.a) },
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: plainText([item.point, item.a].filter(Boolean).join(" ")),
+        },
       })),
     ),
   };

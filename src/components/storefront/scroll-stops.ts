@@ -5,7 +5,7 @@
  *
  * A page with stops comes to rest on a whole screen once the hand lets go. One notch is one stop, and so is a throw of
  * many within a moment; a hand that turns on goes through the stops, easing at each but never standing. Within a section
- * longer than the window the browser scrolls. Keys, the scrollbar and anchors keep working and end on a stop too, except
+ * longer than the window the page follows the hand, with the same weight. Keys, the scrollbar and anchors keep working and end on a stop too, except
  * a link into such a section: the page stands where the link leads.
  *
  * A page that glides (`Glide`, the landing) has no stops: it goes where the wheel leads it, with weight, no faster than it
@@ -31,11 +31,11 @@ interface Pace {
   even: number;
   soft: number;
 }
-const PAGE: Pace = { takes: 0.75, passes: { slow: 0.55, fast: 0.42 }, even: 0.85, soft: 0.54 };
+const PAGE: Pace = { takes: 1.05, passes: { slow: 0.8, fast: 0.62 }, even: 0.85, soft: 0.6 };
 /** A travel's cruise and its braking, in whole ways a whole time, and what of that time it takes to answer. */
 const CRUISE = 1.5;
 const BRAKE = 3.7;
-const ANSWER = 0.09;
+const ANSWER = 0.13;
 /** Seconds in which the page at its fastest is brought to a stand by a hand that turns back. */
 const TURN = 0.07;
 /** Where on its way a travel takes a new turn of the wheel for the next stop: this much of its time after it set out. */
@@ -43,10 +43,12 @@ const EARLY = 0.28;
 /** Seconds a hand that turns on may pause without being taken to have let go. */
 const BREATH = 0.25;
 /** How closely the page follows a hand, 1/s: within a long section, and where it glides. */
-const FOLLOW = 16;
-const GLIDE = 12;
+const FOLLOW = 9;
+const GLIDE = 7.5;
 /** Pixels before its rest from which such a page brakes. */
 const LAST = 40;
+/** The most a long section's text goes, in pixels a second: it is there to be read. */
+const READ = 1500;
 /** Seconds a gliding page may be behind the hand at the most it goes: what it still runs when that has let go. */
 const LEAD = 0.5;
 /** Seconds without a turn of the wheel after which the hand has let go. */
@@ -529,6 +531,11 @@ export function createScrollStops({
           }
         }
       }
+      // However hard the wheel was thrown, the text stops soon after the hand does.
+      if (text && !glide) {
+        most = READ;
+        text.to = x + Math.max(-LEAD * most, Math.min(LEAD * most, text.to - x));
+      }
       let moves = true;
       for (let left = dt; left > 1e-6 && moves; left -= 0.002)
         moves = advance(Math.min(0.002, left), most);
@@ -593,12 +600,11 @@ export function createScrollStops({
     if (long) {
       if (spent && kind === "running out") return event.preventDefault();
       spent = false;
-      // The browser scrolls it, but not past its edge: what it still has in hand counts.
-      const left = ((way > 0 ? long.to : long.from) - page.scrollY) * way;
-      if (left > Math.abs(delta) + Math.max(0, speed * way) * 0.15) return;
+      // Its text is moved from here too, or it would jump by notches between screens that glide.
       event.preventDefault();
       x = page.scrollY;
-      return leave(way, kind);
+      text = { low: long.from, high: long.to, to: x };
+      return read(delta, way, kind);
     }
     // At the page's own ends the browser does what it does there.
     if (!travel && (way > 0 ? page.scrollY >= stops().at(-1)!.to - 1 : page.scrollY <= 1)) return;

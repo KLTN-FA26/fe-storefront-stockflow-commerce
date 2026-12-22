@@ -13,82 +13,82 @@ export interface ProductEntry {
 }
 
 export const PRODUCTS = {
-  title: "Sản phẩm nhận in",
+  title: "Sản phẩm",
   description:
-    "Sáu loại hàng nhận in theo thiết kế: ly giấy trắng, ly giấy kraft, ly nhựa PET, ly nhựa PP, túi kraft nâu, túi kraft trắng. Đặt theo thùng.",
+    "Sáu loại sản phẩm nhận in theo thiết kế: ly giấy trắng, ly giấy kraft, ly nhựa PET, ly nhựa PP, túi kraft nâu, túi kraft trắng. Đặt hàng theo thùng.",
   updated: "2026-12-22",
   summary: [
-    "Bốn loại ly và hai loại túi, in theo thiết kế của doanh nghiệp bạn. Chọn theo màu nền trước: nền quyết định màu in lên trông thế nào.",
+    "Bốn loại ly và hai loại túi, in theo thiết kế của doanh nghiệp. Màu nền ảnh hưởng đến màu in thành phẩm, Quý khách nên chọn nền trước.",
   ],
   items: [
     {
       code: "CUP_PAPER_WHITE",
       name: "Ly giấy trắng",
-      text: "Hợp với thiết kế có màu sáng. Phần màu trắng của thiết kế là màu giấy, không in mực trắng.",
+      text: "Phù hợp với thiết kế có màu sáng. Phần màu trắng của thiết kế là màu của giấy, không in mực trắng.",
     },
     {
       code: "CUP_KRAFT",
       name: "Ly giấy kraft",
-      text: "Hợp với logo màu đậm. Màu in tối và trầm hơn trên nền nâu; màu trắng hoặc rất nhạt có thể không lên rõ.",
+      text: "Phù hợp với logo màu đậm. Trên nền nâu, màu in tối và trầm hơn; màu trắng hoặc màu rất nhạt có thể không rõ.",
     },
     {
       code: "CUP_PET",
       name: "Ly nhựa PET",
-      text: "Thành ly trong, nhìn rõ đồ uống. Muốn có màu trắng thì phải in bằng mực trắng.",
+      text: "Thành ly trong, nhìn rõ đồ uống. Màu trắng trong thiết kế được in bằng mực trắng.",
     },
     {
       code: "CUP_PP",
       name: "Ly nhựa PP",
-      text: "Thành ly mờ hơn PET. Màu trắng cũng phải in bằng mực trắng.",
+      text: "Thành ly mờ hơn ly nhựa PET. Màu trắng cũng được in bằng mực trắng.",
     },
     {
       code: "BAG_KRAFT_BROWN",
       name: "Túi kraft nâu",
-      text: "Cùng nền nâu với ly kraft, nên dùng màu đậm.",
+      text: "Cùng nền nâu với ly giấy kraft, phù hợp với màu đậm.",
     },
     {
       code: "BAG_KRAFT_WHITE",
       name: "Túi kraft trắng",
-      text: "Nền trắng, dùng được cả màu sáng lẫn màu đậm.",
+      text: "Nền trắng, phù hợp với cả màu sáng và màu đậm.",
     },
   ] as const satisfies readonly ProductEntry[],
   /** Under the products: what the name on the pictures and the figures beside them are. */
   sampleNote:
-    "Tên in trên ảnh là mẫu minh hoạ. Số lượng và số ngày của từng cách in là số tham khảo: đơn ít hơn vẫn được nhận, lịch giao của đơn ghi trong báo giá.",
+    "Tên in trên ảnh chỉ để minh họa. Số lượng và số ngày của từng công nghệ in là số liệu tham khảo; chúng tôi vẫn nhận đơn hàng có số lượng ít hơn. Lịch giao hàng được ghi trong hợp đồng.",
   carton: {
     id: "theo-thung",
-    title: "Đặt theo thùng",
+    title: "Đặt hàng theo thùng",
     picture: {
       src: "/landing/real/s5-packing-topdown.webp",
-      alt: "Ly giấy xếp thành cây, luồn túi rồi đặt vào thùng carton",
+      alt: "Ly giấy xếp chồng, bọc túi và đặt trong thùng carton",
     },
     text: [
-      "Số lượng trên báo giá, đơn hàng và hợp đồng là số thùng, không đặt lẻ cái. Mỗi mặt hàng ghi số cái mỗi thùng; đơn giá ghi theo cái.",
-      "Mỗi mặt hàng trên báo giá có số thùng tối thiểu theo bậc giá thấp nhất.",
+      "Số lượng trên báo giá, đơn hàng và hợp đồng được tính theo nguyên thùng. Mỗi mặt hàng ghi rõ số cái trong một thùng; đơn giá được tính theo cái.",
+      "Đơn giá trên báo giá áp dụng cho đúng số thùng đã báo. Khi cần số lượng khác, Quý khách đề nghị báo giá lại.",
     ],
   },
   price: {
     id: "gia",
-    title: "Giá gồm những gì",
-    caption: "Các khoản trên báo giá",
+    title: "Cơ cấu giá",
+    caption: "Các khoản mục trên báo giá",
     rows: [
       [
         "Đơn giá",
-        "Theo cái, đã gồm vận chuyển đến địa điểm giao, theo lịch và số đợt giao đã thống nhất",
+        "Tính theo cái, chưa gồm thuế GTGT; đã gồm vận chuyển đến địa điểm giao hàng, theo lịch và số đợt giao hàng đã thống nhất",
       ],
-      ["Thuế VAT", "Ghi theo từng mặt hàng"],
-      ["Phí bản in", "Nếu có, là một dòng riêng"],
-      ["Phụ phí theo thùng", "Nếu có, là một dòng riêng"],
+      ["Thuế GTGT", "Ghi theo từng mặt hàng"],
+      ["Phí khuôn, bản in", "Nếu có, được ghi thành một dòng riêng"],
+      ["Phụ phí theo thùng", "Nếu có, được ghi thành một dòng riêng"],
     ],
-    foot: "Báo giá không có dòng phí vận chuyển riêng.",
+    foot: "Báo giá không ghi phí vận chuyển thành dòng riêng.",
   },
   models: {
     id: "xem-mau",
-    title: "Xem mẫu cụ thể",
-    text: "Dung tích, kích thước và quy cách thùng của từng mẫu nằm trong [danh mục](/catalog), mở được sau khi đăng nhập.",
+    title: "Thông số sản phẩm",
+    text: "Dung tích, kích thước và quy cách đóng thùng của từng mẫu có trong [Danh mục đặt in](/catalog), hiển thị sau khi đăng nhập.",
   },
   related: [
-    { href: "/phuong-phap-in", label: "Loại nào in được cách nào" },
-    { href: "/chat-lieu", label: "Màu in trên từng chất liệu" },
+    { href: "/phuong-phap-in", label: "Công nghệ in" },
+    { href: "/chat-lieu", label: "Chất liệu" },
   ],
 } as const;

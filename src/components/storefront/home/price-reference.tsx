@@ -21,7 +21,6 @@ import css from "./price-reference.module.css";
 import { PriceStand } from "./price-stand";
 import { PriceTable } from "./price-table";
 import { column, focusRing, LandingSection, SectionTitle } from "./section";
-import { serif } from "./type";
 
 const whole = new Intl.NumberFormat("vi-VN");
 const day = new Intl.DateTimeFormat("vi-VN", {
@@ -134,9 +133,9 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
         <PriceStand codes={PRODUCTS.map((each) => each.code)} chosen={code} />
 
         <div className={css.ask}>
-          <SectionTitle id="prices-title">Các nhà in khác báo giá bao nhiêu?</SectionTitle>
+          <SectionTitle id="prices-title">Giá tham khảo trên thị trường</SectionTitle>
           <fieldset className={css.products}>
-            <legend className="sr-only">Loại hàng</legend>
+            <legend className="sr-only">Loại sản phẩm</legend>
             {PRODUCTS.map((each) => (
               <Choice
                 key={each.code}
@@ -161,20 +160,20 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
           </p>
           <div className={css.line}>
             {shown ? (
-              <p aria-hidden="true" className={cn(serif.className, css.figure)}>
+              <p aria-hidden="true" className={css.figure}>
                 {whole.format(shown.low)}
                 <i> – </i>
                 {whole.format(shown.high)}
               </p>
             ) : (
-              <p aria-hidden="true" className={cn(serif.className, css.figure, css.none)}>
-                Chưa có giá để so
+              <p aria-hidden="true" className={cn(css.figure, css.none)}>
+                Chưa đủ dữ liệu
               </p>
             )}
             <div className={css.beside}>
               {own.length > 1 ? (
                 <fieldset>
-                  <legend className="sr-only">Cỡ</legend>
+                  <legend className="sr-only">Kích cỡ</legend>
                   {own.map((each) => (
                     <Choice
                       key={each.size}
@@ -194,19 +193,19 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
           <p className={css.whose}>
             {cell ? (
               <>
-                Giá {isCup(code) ? "ly" : "túi"} {own.length === 1 ? `${row?.size} ` : null}đã in
-                của {cell.sources.length} nhà in khác, đọc ngày {readOn}.{" "}
-                <strong>Không phải giá của chúng tôi.</strong>
+                Giá {isCup(code) ? "ly" : "túi"} {own.length === 1 ? `${row?.size} ` : null}đã in do{" "}
+                {cell.sources.length} nhà in khác công bố, khảo sát ngày {readOn}.{" "}
+                <strong>Đây không phải giá của chúng tôi.</strong>
               </>
             ) : (
-              "Chúng tôi chỉ ghi khi có ít nhất hai nhà in khác công bố giá cho mức này."
+              "Khoảng giá chỉ hiển thị khi có ít nhất hai nhà in khác công bố giá ở mức số lượng này."
             )}
           </p>
         </div>
 
         <div className={css.scale}>
           <fieldset className={css.quantities}>
-            <legend className="sr-only">Số lượng đặt</legend>
+            <legend className="sr-only">Số lượng đặt hàng</legend>
             {MARKET_QUANTITIES.map((each) => {
               const range = row ? shownRange(row, each) : null;
               return (
@@ -246,7 +245,7 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
         </div>
 
         <div className={css.foot}>
-          <p>Giá đơn của bạn do nhân viên Sale báo theo thiết kế và số lượng.</p>
+          <p>Nhân viên kinh doanh lập báo giá riêng theo thiết kế và số lượng.</p>
           <button
             type="button"
             aria-expanded={open}
@@ -254,7 +253,7 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
             onClick={toggle}
             className={cn(css.more, focusRing)}
           >
-            {open ? "Đóng bảng giá" : "Xem cả bảng và các trang đã đọc"}
+            {open ? "Đóng bảng giá" : "Xem bảng giá đầy đủ và nguồn tham khảo"}
           </button>
         </div>
       </div>

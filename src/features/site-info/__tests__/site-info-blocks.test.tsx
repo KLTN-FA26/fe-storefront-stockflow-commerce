@@ -83,7 +83,7 @@ describe("seller blocks", () => {
   it("say there is no phone or e-mail when the company has set none", () => {
     state.seller = sellerProfileDtoSchema.parse({ legalName: "Công ty A" });
     render(<SellerContacts />);
-    expect(screen.getByText(/^Hiện chưa có số điện thoại hay email chung/)).toBeInTheDocument();
+    expect(screen.getByText(/^Hiện chưa có số điện thoại và email chung/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
@@ -92,7 +92,7 @@ describe("print sections", () => {
   it("still tell the methods apart in words when the figures are missing", () => {
     render(<PrintComparison />);
     expect(screen.getByRole("columnheader", { name: "In lụa" })).toBeInTheDocument();
-    expect(screen.getByRole("rowheader", { name: "Cách làm" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "Nguyên lý in" })).toBeInTheDocument();
     expect(screen.queryByRole("rowheader", { name: "Mực trắng" })).not.toBeInTheDocument();
   });
 
@@ -152,15 +152,15 @@ describe("ProductTypeFacts (products page)", () => {
   it("leaves the sizes out when no template is published", () => {
     state.facts = facts([]);
     render(<ProductTypeFacts code="CUP_PP" />);
-    expect(screen.queryByText("Cỡ đã có khuôn")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kích cỡ đã có khuôn")).not.toBeInTheDocument();
   });
 
   it("says so when the call failed or does not know the product", () => {
     const { rerender } = render(<ProductTypeFacts code="CUP_PP" />);
-    expect(screen.getByText(/^Chưa tải được cách in của loại này/)).toBeInTheDocument();
+    expect(screen.getByText(/^Chưa tải được công nghệ in của sản phẩm này/)).toBeInTheDocument();
     state.facts = facts([]);
     rerender(<ProductTypeFacts code="NOPE" />);
-    expect(screen.getByText(/^Chưa tải được cách in của loại này/)).toBeInTheDocument();
+    expect(screen.getByText(/^Chưa tải được công nghệ in của sản phẩm này/)).toBeInTheDocument();
   });
 });
 
@@ -173,7 +173,7 @@ describe("ProductPrintTerms (product page)", () => {
       "In lụa",
       "In offset",
     ]);
-    expect(screen.getByText(/Số tham khảo của từng cách in/)).toBeInTheDocument();
+    expect(screen.getByText(/Số liệu tham khảo của từng công nghệ in/)).toBeInTheDocument();
     expect(screen.getAllByText(/^Từ .* cái$/).length).toBeGreaterThan(0);
   });
 

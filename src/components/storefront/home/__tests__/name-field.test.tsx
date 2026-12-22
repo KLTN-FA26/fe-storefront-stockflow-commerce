@@ -60,7 +60,7 @@ describe("the name in the headline", () => {
 
   it("is focused by its hint too", async () => {
     const field = show();
-    await userEvent.click(screen.getByText("Bấm để gõ tên quán"));
+    await userEvent.click(screen.getByText("Nhập tên thương hiệu"));
     expect(document.activeElement).toBe(field);
   });
 

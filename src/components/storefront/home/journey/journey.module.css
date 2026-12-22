@@ -27,7 +27,7 @@
   /* The cup's picture on the opening screen (layout.ts: `HERO_CUP`). */
   --cup-h: min(calc(var(--cup-u) * 0.78), calc(var(--stage-h) * 0.845));
   /* Type and gaps follow the height as well as the width: a low window gets a smaller page, not a clipped one. */
-  --text: clamp(0.9375rem, 1.9svh, 1.25rem);
+  --text: clamp(1rem, 1.9svh, 1.25rem);
   --gap: clamp(0.75rem, 3svh, 2rem);
   position: relative;
   background: var(--bg);
@@ -422,11 +422,10 @@
 
 .title {
   margin-top: 0.75rem;
-  font-family: var(--font-public-serif);
-  font-size: clamp(1.75rem, min(calc(var(--col) * 0.0335), 6svh), 3.5rem);
-  font-stretch: 75%;
-  line-height: 1.2;
-  font-weight: 500;
+  font-size: clamp(1.5rem, min(calc(var(--col) * 0.028), 5svh), 2.875rem);
+  line-height: 1.24;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .figure {
@@ -440,7 +439,6 @@
 }
 
 .figure strong {
-  font-family: var(--font-display, inherit);
   font-size: clamp(2.5rem, 7.4svh, 4.5rem);
   line-height: 1;
   font-weight: 700;
@@ -516,7 +514,7 @@
 
 .dims text {
   fill: color-mix(in srgb, var(--ink) 88%, transparent);
-  font-size: clamp(0.8125rem, 1.8svh, 1rem);
+  font-size: clamp(0.875rem, 1.8svh, 1rem);
   font-variant-numeric: tabular-nums;
 }
 

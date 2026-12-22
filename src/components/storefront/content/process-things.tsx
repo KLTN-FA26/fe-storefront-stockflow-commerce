@@ -42,7 +42,7 @@ function Contract() {
         textAnchor="middle"
         fontSize="19"
         fill="var(--stock-ink)"
-        className="[font-family:var(--font-public-serif)] font-semibold [font-stretch:75%]"
+        className="[font-family:var(--font-sans)] font-bold"
       >
         HỢP ĐỒNG
       </text>

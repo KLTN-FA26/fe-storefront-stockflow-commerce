@@ -41,8 +41,8 @@
 }
 
 .figures dt {
-  font-stretch: 68%;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1;
   white-space: nowrap;
   font-variant-numeric: lining-nums;
@@ -80,7 +80,7 @@
 }
 
 .figures div:first-child dt {
-  font-size: clamp(11rem, calc(var(--stage) * 0.36), 22rem);
+  font-size: clamp(8.5rem, calc(var(--stage) * 0.28), 17rem);
   line-height: 0.84;
 }
 
@@ -100,7 +100,7 @@
 .figures div:nth-child(2) dt,
 .figures div:nth-child(3) dt {
   margin-bottom: 0.375rem;
-  font-size: clamp(3.25rem, calc(var(--stage) * 0.1), 6.5rem);
+  font-size: clamp(2.5rem, calc(var(--stage) * 0.078), 5rem);
 }
 
 /* And the last two, in a line with their words. */
@@ -112,7 +112,7 @@
 }
 
 .figures div:nth-child(n + 4) dt {
-  font-size: clamp(2.25rem, calc(var(--stage) * 0.06), 3.75rem);
+  font-size: clamp(1.75rem, calc(var(--stage) * 0.046), 2.875rem);
 }
 
 .default {

@@ -41,18 +41,15 @@ export function PrintMethodsPage({
       >
         <div className={cn(contentContainer, "grid grid-cols-12 items-center gap-x-6 py-10")}>
           <div className="col-span-8 pr-10">
-            <h2
-              id={`${layouts.id}-title`}
-              className="heading-serif big:mb-16 big:text-[3.75rem] big:leading-[4.25rem] mb-10 text-[2.875rem] leading-[3.375rem]"
-            >
+            <h2 id={`${layouts.id}-title`} className="heading-page big:mb-16 text-chapter mb-10">
               {layouts.title}
             </h2>
             <ul className="grid grid-cols-3 gap-x-8">
               {layouts.items.map((layout) => (
                 <li key={layout.code}>
                   <LayoutDiagram code={layout.code} className="w-full" />
-                  <h3 className="mt-4 text-lg font-semibold">{layout.name}</h3>
-                  <p className="mt-1 text-[0.9375rem] leading-6 text-pretty">{layout.text}</p>
+                  <h3 className="text-sub mt-4 font-semibold">{layout.name}</h3>
+                  <p className="text-support mt-1 text-pretty">{layout.text}</p>
                 </li>
               ))}
             </ul>
@@ -77,14 +74,14 @@ export function PrintMethodsPage({
       >
         <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6 py-8")}>
           <div className="col-span-4 pr-8">
-            <h2 id={`${options.id}-title`} className="heading-serif text-section">
+            <h2 id={`${options.id}-title`} className="heading-page text-section">
               {options.title}
             </h2>
             <section id={choice.id} aria-labelledby={`${choice.id}-title`} className="mt-10">
-              <h3 id={`${choice.id}-title`} className="heading-serif-small">
+              <h3 id={`${choice.id}-title`} className="heading-page-small">
                 {choice.title}
               </h3>
-              <div className="mt-3 space-y-3 text-base leading-7">
+              <div className="text-support mt-3 space-y-3">
                 {choice.text.map((text) => (
                   <p key={text} className="text-pretty">
                     {text}

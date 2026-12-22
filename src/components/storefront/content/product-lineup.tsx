@@ -71,9 +71,7 @@ export function ProductLineup() {
           "pointer-events-none absolute inset-x-0 top-[clamp(1.5rem,6svh,4.5rem)] z-3",
         )}
       >
-        <h1 className="heading-serif text-[clamp(4rem,10.8svh,6.5rem)] leading-[1.1]">
-          {PRODUCTS.title}
-        </h1>
+        <h1 className="heading-page text-page-title">{PRODUCTS.title}</h1>
         <p className="text-lead mt-3 max-w-[36rem] text-pretty">{PRODUCTS.summary[0]}</p>
       </div>
       {first ? (

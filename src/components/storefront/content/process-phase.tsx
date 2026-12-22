@@ -25,27 +25,27 @@ function Step({ step, number }: { step: ProcessStep; number: number }) {
       <div className={cn("grid grid-cols-[4.5rem_1fr]", step.thing ? "col-span-7" : "col-span-9")}>
         <span
           aria-hidden="true"
-          className="heading-serif text-print-pale text-[3rem] leading-[2.5rem] tabular-nums"
+          className="heading-page text-print-pale text-chapter leading-none tabular-nums"
         >
           {number}
         </span>
         <div className="max-w-[48rem]">
           <div className="flex items-baseline gap-x-5">
-            <h3 className="text-[1.375rem] leading-8 font-semibold">
+            <h3 className="text-sub font-semibold">
               <span className="sr-only">Bước {number}:</span> {step.title}
             </h3>
             {step.yours ? (
-              <p className="text-print-pale text-[0.9375rem] font-semibold whitespace-nowrap">
-                Bạn cần làm
+              <p className="text-print-pale text-support font-semibold whitespace-nowrap">
+                Quý khách thực hiện
               </p>
             ) : null}
           </div>
           <p className="text-read text-pretty">
             <RichText text={step.who} />
           </p>
-          <dl className="mt-1.5 text-[0.9375rem] leading-6">
+          <dl className="text-support mt-1.5">
             <Fact label="Thời hạn" text={step.when} />
-            <Fact label="Bạn nhận được" text={step.get} />
+            <Fact label="Kết quả" text={step.get} />
           </dl>
         </div>
       </div>
@@ -86,7 +86,7 @@ export function ProcessPhase({ phase, id, from }: { phase: Phase; id: string; fr
       aria-labelledby={`${id}-title`}
       className="page-screen flex scroll-mt-[var(--header-h)] flex-col pt-[clamp(1.25rem,4svh,3.5rem)] pb-[clamp(0.75rem,3svh,2.5rem)]"
     >
-      <h2 id={`${id}-title`} className="heading-serif text-[2.875rem] leading-[3.375rem]">
+      <h2 id={`${id}-title`} className="heading-page text-chapter">
         {phase.title}
       </h2>
       <ol start={from} className="mt-1 flex flex-1 flex-col">

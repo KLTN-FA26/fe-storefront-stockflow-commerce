@@ -2,6 +2,7 @@ import { PRIVACY } from "@/content/pages/privacy";
 
 import { openingTitle } from "./opening";
 import { ReadingStretch, ClosingLinks } from "./page-frame";
+import { OutsideServices, VerificationFigure } from "./privacy-figures";
 import { ReadingBody } from "./reading-page";
 
 /** The privacy page: a letter drawn out of its envelope, and what it says is the page's answer. */
@@ -23,7 +24,7 @@ export function PrivacyPage() {
           </svg>
           <div className="m-drawn-out bg-stock-white text-stock-ink absolute inset-x-[calc(7.5*var(--u))] top-[calc(3*var(--u))] bottom-0 px-[calc(4*var(--u))] pt-[calc(3*var(--u))] [filter:drop-shadow(var(--sh-leaf))]">
             <h1 className={openingTitle}>{title}</h1>
-            <div className="mt-[calc(1.5*var(--u))] space-y-[calc(1.25*var(--u))] text-[length:calc(1.375*var(--u))] leading-[calc(2.25*var(--u))]">
+            <div className="text-lead mt-[calc(1.5*var(--u))] space-y-[calc(1.25*var(--u))]">
               {summary.map((sentence) => (
                 <p key={sentence} className="text-pretty">
                   {sentence}
@@ -51,7 +52,10 @@ export function PrivacyPage() {
         </div>
       </header>
       <ReadingStretch>
-        <ReadingBody content={PRIVACY} />
+        <ReadingBody
+          content={PRIVACY}
+          figures={{ services: <OutsideServices />, verification: <VerificationFigure /> }}
+        />
       </ReadingStretch>
       <ClosingLinks links={PRIVACY.related} updated={updated} />
     </div>

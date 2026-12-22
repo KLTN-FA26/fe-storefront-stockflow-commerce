@@ -42,7 +42,7 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
                       style={{ ["--m-wait" as string]: `${index * 200}ms` }}
                     />
                   ) : null}
-                  <p className="heading-serif text-print-pale whitespace-nowrap">
+                  <p className="heading-page text-print-pale whitespace-nowrap">
                     <span className="text-[length:calc(7.5*var(--u))] leading-[calc(8.5*var(--u))] tabular-nums">
                       {figure}
                     </span>
@@ -51,11 +51,9 @@ export function TermsPage({ slots }: { slots: Readonly<Record<string, SlotRender
                     ) : null}
                   </p>
                   <div>
-                    <p className="big:text-2xl big:leading-8 text-xl leading-7 font-semibold">
-                      {item.label}
-                    </p>
+                    <p className="text-sub font-semibold">{item.label}</p>
                     {item.note ? (
-                      <p className="mt-1 text-[0.9375rem] leading-6 text-pretty">
+                      <p className="text-support mt-1 text-pretty">
                         <RichText text={item.note} />
                       </p>
                     ) : null}

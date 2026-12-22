@@ -12,7 +12,6 @@ import { LANDING_ASSETS, type LandingAssetId } from "../data/landing-assets";
 import { InkCard, NameHeadline } from "../hero-controls";
 import heroCss from "../hero.module.css";
 import { useShopName } from "../shop-name";
-import { serif } from "../type";
 import { createBandStage, type BandStage } from "./band-stage";
 import { drawCupComposite } from "./cup-composite";
 import { directJourney, type Direction } from "./direct";
@@ -280,13 +279,13 @@ export function ImageJourney({
   return (
     <section
       ref={root}
-      className={cn(css.journey, serif.variable)}
+      className={css.journey}
       data-journey=""
       data-live={live}
       data-span={JOURNEY_SPAN}
       // The page's opening script (opening.ts) may have set it running already.
       suppressHydrationWarning
-      aria-label="Từ tệp thiết kế đến chuyến xe"
+      aria-label="Từ thiết kế đến giao hàng"
     >
       <div className={css.stage}>
         <div data-scene="hero" className={cn(css.scene, css.hero)}>
@@ -296,15 +295,15 @@ export function ImageJourney({
           <div className={css.shade} />
           <div className={heroCss.words}>
             <h1 data-body>
-              <span className={heroCss.lead}>Ly in tên</span>
+              <span className={heroCss.lead}>Ly in thương hiệu</span>
               <NameHeadline />
             </h1>
             <InkCard />
             <p data-body className={heroCss.lede}>
               <Link href={`${PRODUCTS}#cup-paper-white`}>Ly giấy</Link>,{" "}
               <Link href={`${PRODUCTS}#cup-pet`}>ly nhựa</Link> và{" "}
-              <Link href={`${PRODUCTS}#bag-kraft-brown`}>túi kraft</Link> in theo thiết kế của bạn,
-              bán theo thùng cho doanh nghiệp.
+              <Link href={`${PRODUCTS}#bag-kraft-brown`}>túi kraft</Link> in theo thiết kế riêng,
+              cung cấp cho khách hàng doanh nghiệp.
             </p>
             <div data-body className={heroCss.actions}>
               <QuoteLink className={heroCss.primary ?? ""} />
@@ -314,8 +313,8 @@ export function ImageJourney({
             </div>
           </div>
           <ul data-body className={heroCss.facts}>
-            <li>Mỗi đơn có hợp đồng và hoá đơn VAT</li>
-            <li>Hình để tham khảo, màu in thật có thể khác màn hình</li>
+            <li>Đặt hàng theo thùng, có hợp đồng và hóa đơn GTGT</li>
+            <li>Hình minh họa, màu in thực tế có thể khác màn hình</li>
           </ul>
         </div>
         {/* The film: the blanks, the warehouse and the dock, drawn by one projector (film.ts). */}
@@ -365,7 +364,7 @@ export function ImageJourney({
                 width={1200}
                 height={1500}
                 role="img"
-                aria-label="Chiếc ly giấy in tên quán bạn"
+                aria-label="Ly giấy in tên thương hiệu của Quý khách"
               />
             </div>
           </div>

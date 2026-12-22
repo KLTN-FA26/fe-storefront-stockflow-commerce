@@ -72,9 +72,9 @@ function Surface({ ground, index }: { ground: StockGround; index: number }) {
         />
       ) : null}
       <div className={cn("relative h-[13rem] pr-8 pl-8", index === 0 && pageEdge)}>
-        <h2 className="heading-serif text-[2.25rem] leading-[2.75rem]">{ground.name}</h2>
-        <p className="text-[0.9375rem] leading-6 font-semibold">{ground.goods}</p>
-        <p className="mt-1.5 text-[0.9375rem] leading-6 text-pretty">
+        <h2 className="heading-page text-section">{ground.name}</h2>
+        <p className="text-support font-semibold">{ground.goods}</p>
+        <p className="text-support mt-1.5 text-pretty">
           <RichText text={ground.text} />
         </p>
       </div>

@@ -55,21 +55,21 @@
   justify-content: center;
 }
 
-/* The lead upright, the visitor's name in italic on one line, as large as its length lets it be. */
+/* The lead, then the visitor's name on one line, as large as its length lets it be. */
 .close {
-  font-size: clamp(2rem, calc(var(--stage) * 0.066), 4rem);
-  font-stretch: 75%;
-  font-weight: 400;
+  font-size: clamp(1.75rem, calc(var(--stage) * 0.052), 3.25rem);
+  font-weight: 500;
+  letter-spacing: -0.015em;
   line-height: 1.2;
 }
 
 .close em {
   display: block;
   margin-left: -0.04em;
-  font-size: min(calc(var(--stage) * 0.3), calc(var(--width) / var(--ems)));
-  font-stretch: 62.5%;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: min(calc(var(--stage) * 0.24), calc(var(--width) / var(--ems)));
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   line-height: 1.22;
   white-space: nowrap;
 }
@@ -111,8 +111,7 @@
 }
 
 .sign p {
-  font-size: min(calc(var(--band) * 0.78), calc(var(--page-w) * 0.128));
-  font-stretch: 62.5%;
+  font-size: min(calc(var(--band) * 0.78), calc(var(--page-w) * 0.102));
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1;

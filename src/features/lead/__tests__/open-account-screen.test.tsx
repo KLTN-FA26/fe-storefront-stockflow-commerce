@@ -26,7 +26,7 @@ vi.mock("@/hooks/use-vietnam-addresses", () => ({
   }),
 }));
 
-const SENT = "Đã nhận yêu cầu, Sale sẽ liên hệ lại";
+const SENT = "Chúng tôi đã nhận được yêu cầu của Quý khách";
 
 beforeEach(() => {
   signOut();
@@ -36,7 +36,7 @@ afterEach(() => vi.restoreAllMocks());
 
 async function fill(over: Partial<Record<string, string>> = {}) {
   const values = {
-    "Tên công ty": "Công ty TNHH Cà Phê Sáng",
+    "Tên doanh nghiệp": "Công ty TNHH Cà Phê Sáng",
     "Mã số thuế": "0312345678",
     "Tỉnh/Thành phố": "TP. Hồ Chí Minh",
     "Họ và tên": "Nguyễn Văn An",
@@ -76,8 +76,8 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     expect(
       screen.getByRole("heading", { level: 1, name: "Mở tài khoản doanh nghiệp" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Yêu cầu tư vấn/)).toBeInTheDocument();
-    expect(screen.getByText(/email mời kích hoạt/)).toBeInTheDocument();
+    expect(screen.getByText(/liên hệ tư vấn và mở tài khoản cho doanh nghiệp/)).toBeInTheDocument();
+    expect(screen.getByText(/email kích hoạt tài khoản/)).toBeInTheDocument();
   });
 
   it("sends the lead with the tax code in its canonical form, then shows the success screen", async () => {
@@ -87,7 +87,7 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     await userEvent.type(screen.getByLabelText(/Chức vụ/), "Giám đốc");
     await userEvent.click(screen.getByRole("checkbox", { name: "Ly" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Túi kraft" }));
-    await userEvent.type(screen.getByLabelText(/Sản lượng dự kiến/), "20.000 ly");
+    await userEvent.type(screen.getByLabelText(/Số lượng dự kiến/), "20.000 ly");
     await consent();
     await send();
 
@@ -115,7 +115,7 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     await fill({ "Mã số thuế": "031234567" });
     await consent();
     await send();
-    expect(await screen.findByText(/Mã số thuế gồm 10 số, hoặc 13 số/)).toBeInTheDocument();
+    expect(await screen.findByText(/Mã số thuế gồm 10 chữ số, hoặc 13 chữ số/)).toBeInTheDocument();
     expect(screen.getByLabelText("Mã số thuế")).toHaveAttribute("aria-invalid", "true");
     expect(post).not.toHaveBeenCalled();
   });
@@ -159,9 +159,9 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     renderWithProviders(<OpenAccountScreen />);
     await send();
     for (const message of [
-      "Vui lòng nhập tên công ty",
+      "Vui lòng nhập tên doanh nghiệp",
       "Vui lòng nhập mã số thuế",
-      "Vui lòng nhập tên người liên hệ",
+      "Vui lòng nhập họ và tên người liên hệ",
       "Vui lòng nhập số điện thoại",
       "Vui lòng nhập email",
       "Vui lòng chọn tỉnh/thành phố",
@@ -195,7 +195,7 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     await send();
     expect(await screen.findByRole("alert")).toHaveTextContent("Vui lòng thử lại sau ít phút");
     expect(screen.getByRole("alert")).toHaveTextContent("gửi nhiều yêu cầu");
-    expect(screen.getByLabelText("Tên công ty")).toHaveValue("Công ty TNHH Cà Phê Sáng");
+    expect(screen.getByLabelText("Tên doanh nghiệp")).toHaveValue("Công ty TNHH Cà Phê Sáng");
     expect(screen.queryByRole("heading", { name: SENT })).not.toBeInTheDocument();
   });
 
