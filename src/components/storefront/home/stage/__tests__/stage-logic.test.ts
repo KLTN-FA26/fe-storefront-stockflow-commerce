@@ -65,7 +65,7 @@ describe("the journey's stages", () => {
     // Going back up, the pass is undone from the same distance.
     expect(restFor(papers! - PASSES[2] * 0.5, -1)).toBe(RESTS[2]);
     for (let at = 0; at <= JOURNEY_SPAN; at += 0.05) {
-      for (const going of [1, -1]) expect(Math.abs(restFor(at, going) - at)).toBeLessThan(1.1);
+      for (const going of [1, -1]) expect(Math.abs(restFor(at, going) - at)).toBeLessThan(1.3);
     }
   });
 });

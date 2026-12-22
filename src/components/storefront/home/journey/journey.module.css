@@ -92,18 +92,28 @@
 }
 
 /*
- * The first two cuts are made in the lens, not by an edge crossing the screen. The papers arrive on the same strip as
- * the desk before them, lapped over it by a soft top edge (`--lap`) that is only there while the strip runs.
+ * The first three legs are the camera's own way, not an edge crossing the screen. A picture that comes in on the same
+ * strip as the one before is lapped over it by a soft edge (`--lap`) that is only there while the strip runs.
  */
 .journey[data-live="true"] .scene[data-scene="design"] {
   -webkit-mask-image: none;
   mask-image: none;
 }
 
-.journey[data-live="true"] .scene[data-scene="papers"] {
+.journey[data-live="true"] :is(.scene[data-scene="papers"], .scene[data-scene="sample"]),
+.journey[data-live="true"] .plate[data-plate-then] {
   --lap: 0;
-  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
-  mask-image: linear-gradient(180deg, rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
+  --lap-to: 90deg;
+  -webkit-mask-image: linear-gradient(
+    var(--lap-to),
+    rgb(0 0 0 / calc(1 - var(--lap))) 0%,
+    #000 14%
+  );
+  mask-image: linear-gradient(var(--lap-to), rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
+}
+
+.journey[data-live="true"] .scene[data-scene="papers"] {
+  --lap-to: 180deg;
 }
 
 /* A hand on the camera: the pictures behind the cup are never quite still. The same breath for all, in step. */
@@ -289,7 +299,7 @@
       transparent calc(26% + var(--then) * 14%)
     ),
     radial-gradient(
-      ellipse 44% 56% at 100% 100%,
+      ellipse 52% 66% at 88% 100%,
       rgb(10 10 9 / calc(86% * (1 - var(--then)))) 0%,
       rgb(10 10 9 / calc(62% * (1 - var(--then)))) 48%,
       transparent 100%
@@ -695,8 +705,7 @@
   width: 100%;
   height: 100%;
   /* The cut-out was shot under a neutral light: a touch warmer and lower, it sits in the plates' evening. */
-  filter: brightness(calc(0.94 + var(--glow, 0) * 0.17)) sepia(calc(0.12 + var(--glow, 0) * 0.16))
-    saturate(1.06);
+  filter: brightness(0.94) sepia(0.12) saturate(1.06);
 }
 
 /* What the cup throws on the surface it stands on; the cut-out's own contact shadow is thin. */

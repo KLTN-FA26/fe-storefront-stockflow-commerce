@@ -60,7 +60,16 @@ export function ProofSheet({ ink, name }: { ink: string; name: string }) {
       }
     }
   }, [ink, name]);
-  return <canvas ref={canvas} aria-hidden width={WIDTH} height={HEIGHT} className={css.proof} />;
+  return (
+    <canvas
+      ref={canvas}
+      data-proof
+      aria-hidden
+      width={WIDTH}
+      height={HEIGHT}
+      className={css.proof}
+    />
+  );
 }
 
 /** A cup photographed in a plate: its wall, how far round its band is turned, and how soft the lens has it. */

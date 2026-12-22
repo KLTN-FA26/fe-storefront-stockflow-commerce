@@ -22,12 +22,14 @@ export interface Show {
   dims: number;
   /** 0 to 1: the lens swings down to the desk's top; the sheet it holds in frame rides the swing a little. */
   swing: number;
-  /** 0 to 1: the lamp flares, and the cup under it with it. */
-  glow: number;
   /** 0 to 1: the sheet goes down onto the desk of the next stage. */
   desk: number;
   /** 0 to 1: it is drawn aside from there, off the quote underneath. */
   off: number;
+  /** 0 to 1: the camera turns after it to the plant, and it comes down on the light table as the proof. */
+  bench: number;
+  /** 0 to 1: the proof in the plant's picture has taken over from it. */
+  left: number;
 }
 
 /**
@@ -37,6 +39,12 @@ export interface Show {
 const REST = { left: 0.482, y: 0.465, width: 0.57, clear: 78 } as const;
 /** How much larger the sheet looks for hanging nearer to the lens than the cup. */
 const NEARER = 1.1;
+
+/**
+ * The proof on the plant's light table as a pose of the sheet, in shares of that picture: worked out so that the sheet
+ * lands on the very corners the picture's own print is laid between (`PRINT_ZONES.proof`).
+ */
+const PROOF = { x: 0.2606, y: 0.4233, width: 0.4412, lean: 0.5039, swing: 0.8545, tilt: 0.1122 };
 
 const FIRST_SPIN = -0.7;
 
@@ -55,6 +63,7 @@ export function createBandStage({
   canvas,
   dims,
   flatArea,
+  bench,
   start,
 }: {
   stage: HTMLElement;
@@ -62,11 +71,13 @@ export function createBandStage({
   canvas: HTMLCanvasElement;
   dims: SVGSVGElement | null;
   flatArea: FlatArea | null;
+  /** The plant's picture, which the sheet lands on wherever the timeline has moved it to. */
+  bench: HTMLElement | null;
   start: { x: number; y: number; size: number };
 }): BandStage {
   const show: Show = {
     mx: start.x, my: start.y, size: start.size, turn: -0.25,
-    open: 0, place: 0, check: 0, dims: 0, swing: 0, glow: 0, desk: 0, off: 0,
+    open: 0, place: 0, check: 0, dims: 0, swing: 0, desk: 0, off: 0, bench: 0, left: 0,
   }; // prettier-ignore
   let scene: BandScene | null = null;
   let look = { ink: "", text: "" };
@@ -97,7 +108,7 @@ export function createBandStage({
     const ride = Math.sin(Math.PI * show.swing);
     // On the desk of the papers: over the sheet photographed there, in that picture's lean.
     const down = { x: box.width / 2 + frame * 0.125, y: box.height * 0.53, width: frame * 0.47 };
-    return {
+    const pose: BandPose = {
       cupX: across(show.mx),
       cupY: show.my * box.height,
       cupHeight: unit * show.size,
@@ -116,9 +127,22 @@ export function createBandStage({
       check: show.check,
       lying: show.desk * (1 - show.off),
       wipe: clock.wipe,
-      glow: show.glow,
-      opacity: show.off >= 1 ? 0 : 1,
+      near: 1.5 * (1 - show.bench),
+      marks: 1 - gsap.utils.clamp(0, 1, show.bench * 2.5),
+      opacity: show.off >= 1 && show.bench <= 0 ? 0 : 1 - show.left,
     };
+    if (show.bench > 0 && bench) {
+      const scale = Number(gsap.getProperty(bench, "scaleX")) || 1;
+      const to = (value: number, goal: number) => value + (goal - value) * show.bench;
+      pose.x = to(pose.x, box.width / 2 + (PROOF.x - 0.5) * frame * scale);
+      pose.y = to(pose.y, box.height / 2 + ((PROOF.y - 0.5) * frame * scale * 9) / 16);
+      pose.width = to(pose.width, PROOF.width * frame * scale);
+      pose.lean = to(pose.lean, PROOF.lean);
+      pose.swing = to(pose.swing, PROOF.swing);
+      pose.tilt = to(pose.tilt, PROOF.tilt);
+      pose.lying = to(pose.lying, 1);
+    }
+    return pose;
   };
 
   const [across, upright] = dims
@@ -185,7 +209,6 @@ export function createBandStage({
     const pose = poseNow();
     cup.style.setProperty("--mx", String(show.mx));
     cup.style.setProperty("--my", String(show.my));
-    cup.style.setProperty("--glow", show.glow.toFixed(3));
     cup.style.transform = `translate(-50%, -50%) scale(${show.size})`;
     const seen = Boolean(scene) && !lost && pose.opacity > 0;
     // Past the papers' first lines the sheet is gone: nothing to clear or draw again.

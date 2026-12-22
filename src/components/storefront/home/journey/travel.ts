@@ -1,10 +1,13 @@
 /**
- * The cut from the cafe to the design desk, made in the lens: the cafe goes out of focus until its lamps are discs of
- * light, the lamp over the counter flares, and when focus comes back it is the lamp over the desk. Both photographs
- * have a lamp and the edge of a table top in the same place, so the two are laid on each other and nothing has to be
- * wiped or slid; what is bright goes last, as it does on film.
+ * The first leg of the camera's way: along one long table top, out of the cafe, past the wall between the rooms and
+ * into the design office. Both photographs show a table edge at the same height, so the two tables are one.
  *
- * Drawn in plain WebGL on a canvas inside the cafe's picture, one frame per `draw`; nothing runs by itself.
+ * The pictures are not slid. The camera moves by one distance, and every line of the frame moves by what that distance
+ * is worth at its depth: the rooms behind the table least, the table's far edge a little more, the boards under the
+ * lens most. Each frame is gathered over the time a shutter is open, so what goes by fast is drawn out along the way
+ * it goes, and nothing is when the camera stands.
+ *
+ * Plain WebGL on a canvas inside the cafe's picture; one frame per `draw`, nothing runs by itself.
  */
 
 const VERTEX = `#version 300 es
@@ -17,70 +20,62 @@ precision highp float;
 in vec2 uv;
 uniform sampler2D from;
 uniform sampler2D to;
-uniform vec2 shift;     // the second picture's table edge brought onto the first one's
-uniform vec2 radius;    // how far each picture is out of focus, in shares of the width
-uniform float cut;      // 0 the first picture, 1 the second
-uniform float flare;
-uniform vec2 lamp;
+uniform float lower;   // how much lower the second picture has the table's edge
+uniform float way;     // how far the camera has gone, 0 to 1
+uniform float shutter; // how much of the way goes by while the shutter is open
 out vec4 colour;
-const float RATIO = 16.0 / 9.0;
-const int TAPS = 56;
+const float EDGE = 0.614;
+const float HORIZON = 0.36;
+const float ROOM = 1.2;  // the way between the two pictures, in their own widths, at the rooms' depth
+const float TABLE = 1.34; // the same at the table's far edge
+const int TAPS = 28;
 
 vec3 film(vec3 c) { return pow(c, vec3(2.2)); }
+float mirror(float x) { return 1.0 - abs(mod(x, 2.0) - 1.0); }
 
-// A round iris: every point spreads into a disc of even brightness, and lights outweigh what is around them.
-vec3 lens(sampler2D picture, vec2 p, float r) {
-  if (r < 0.0004) return film(texture(picture, p).rgb);
-  float level = log2(max(1.0, r * 1920.0 / 4.0));
-  vec3 sum = vec3(0.0);
-  float all = 0.0;
-  for (int i = 0; i < TAPS; i++) {
-    float a = float(i) * 2.39996;
-    vec2 q = p + vec2(cos(a), sin(a) * RATIO) * r * sqrt((float(i) + 0.5) / float(TAPS));
-    vec3 c = film(textureLod(picture, clamp(q, 0.001, 0.999), level).rgb);
-    // A photograph clips its lamps; out of focus they are as bright as they were in the room.
-    c *= 1.0 + 2.6 * smoothstep(0.22, 0.75, max(c.r, max(c.g, c.b))) * smoothstep(0.0, 0.012, r);
-    float weight = 1.0 + 9.0 * pow(max(c.r, max(c.g, c.b)), 1.6);
-    sum += c * weight;
-    all += weight;
+vec3 frame(float gone, float blur) {
+  float level = log2(max(1.0, blur * 1920.0 / float(TAPS) * 1.6));
+  // The rooms, and the wall between them, its near edge just catching the light.
+  float x = uv.x + gone * ROOM;
+  vec3 room;
+  if (x < 1.0) room = film(textureLod(from, vec2(x, uv.y), level).rgb);
+  else if (x > ROOM) room = film(textureLod(to, vec2(x - ROOM, uv.y + lower), level).rgb);
+  else {
+    float across = (x - 1.0) / (ROOM - 1.0);
+    room = vec3(0.0072, 0.0066, 0.0058) + vec3(0.05, 0.034, 0.02) * exp(-across * 16.0) * (1.0 - uv.y);
   }
-  return sum / all;
+  // The table: a plane going away to the horizon, so a line of it moves by its distance from there.
+  float deep = max(uv.y - HORIZON, 0.02) / (EDGE - HORIZON);
+  float all = TABLE * deep;
+  float t = uv.x + gone * all;
+  vec3 one = film(textureLod(from, vec2(mirror(t), uv.y), level).rgb);
+  vec3 two = film(textureLod(to, vec2(mirror(t - all), uv.y + lower), level).rgb);
+  float half_ = (all + 1.0) * 0.5;
+  vec3 table = mix(one, two, smoothstep(half_ - 0.34, half_ + 0.34, t));
+  return mix(room, table, smoothstep(EDGE - 0.0012, EDGE + 0.0012, uv.y));
 }
 
 void main() {
-  vec3 a = lens(from, uv, radius.x);
-  vec3 b = lens(to, uv + shift, radius.y);
-  float bright = clamp(dot(a, vec3(0.3, 0.59, 0.11)) * 1.8, 0.0, 1.0);
-  float over = smoothstep(0.0, 1.0, clamp(cut * 1.45 - bright * 0.45, 0.0, 1.0));
-  vec3 c = mix(a, b, over);
-  // The lamp: a warm bloom round it, and the faint streak a wide lens draws from it.
-  vec2 d = (uv - lamp) * vec2(1.0, 1.0 / RATIO);
-  float far = length(d);
-  float bloom = exp(-far * 16.0) * 0.85 + exp(-far * 4.6) * 0.17;
-  float streak = exp(-abs(d.y) * 240.0) * exp(-abs(d.x) * 5.0) * 0.12;
-  c += flare * (bloom * vec3(1.0, 0.72, 0.42) + streak * vec3(1.0, 0.8, 0.58));
-  c = pow(c / (1.0 + max(c - 0.8, 0.0) * 0.6), vec3(1.0 / 2.2));
+  vec3 c = vec3(0.0);
+  if (shutter < 0.0004) c = frame(way, 0.0);
+  else {
+    float deep = max(1.0, (uv.y - HORIZON) / (EDGE - HORIZON));
+    for (int i = 0; i < TAPS; i++) {
+      float open = (float(i) + 0.5) / float(TAPS) - 0.5;
+      c += frame(clamp(way + open * shutter, 0.0, 1.0), shutter * ROOM * deep);
+    }
+    c /= float(TAPS);
+  }
   float dust = fract(sin(dot(gl_FragCoord.xy, vec2(39.346, 11.135))) * 43758.5453) - 0.5;
-  colour = vec4(c + dust / 255.0, 1.0);
+  colour = vec4(pow(c, vec3(1.0 / 2.2)) + dust / 255.0, 1.0);
 }`;
-
-export interface FocusPose {
-  /** 0 to 1 through the cut. */
-  cut: number;
-  /** How far the first and the second picture are out of focus, 0 to 1. */
-  first: number;
-  second: number;
-  flare: number;
-}
 
 /** The second photograph's table edge stands this much lower than the first one's, in shares of the height. */
 export const EDGE_OFFSET = 0.011;
-/** The lamp both photographs have, in shares of the picture. */
-const LAMP = { x: 0.858, y: 0.13 } as const;
-const WIDEST = 0.024;
 
-export interface RackFocus {
-  draw(pose: FocusPose): void;
+export interface Travel {
+  /** `way`: 0 to 1 from the first place to the second; `shutter`: how much of it one frame takes in. */
+  draw(pose: { way: number; shutter: number }): void;
   dispose(): void;
 }
 
@@ -92,14 +87,14 @@ const picture = (src: string) =>
     image.src = src;
   });
 
-/** Null when WebGL 2 or one of the pictures is not to be had: the pictures then dissolve in the stylesheet's way. */
-export async function mountRackFocus(
+/** Null when WebGL 2 or one of the pictures is not to be had: the second picture then dissolves in. */
+export async function mountTravel(
   canvas: HTMLCanvasElement,
   from: string,
   to: string,
   /** Asked once the pictures are here: a journey taken down meanwhile must not touch the canvas of the next one. */
   gone: () => boolean,
-): Promise<RackFocus | null> {
+): Promise<Travel | null> {
   const images = await Promise.all([picture(from), picture(to)]).catch(() => null);
   if (gone()) return null;
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
@@ -147,23 +142,20 @@ export async function mountRackFocus(
     return texture;
   });
   const at = (name: string) => gl.getUniformLocation(program, name);
-  const [radius, cut, flare] = [at("radius"), at("cut"), at("flare")];
+  const [way, shutter] = [at("way"), at("shutter")];
   gl.uniform1i(at("from"), 0);
   gl.uniform1i(at("to"), 1);
-  gl.uniform2f(at("shift"), 0, EDGE_OFFSET);
-  gl.uniform2f(at("lamp"), LAMP.x, LAMP.y);
+  gl.uniform1f(at("lower"), EDGE_OFFSET);
   return {
     draw(pose) {
       const width = Math.min(1920, canvas.clientWidth);
-      const height = Math.round((width * 9) / 16);
       if (width && canvas.width !== width) {
         canvas.width = width;
-        canvas.height = height;
+        canvas.height = Math.round((width * 9) / 16);
       }
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform2f(radius, pose.first ** 1.5 * WIDEST, pose.second ** 1.5 * WIDEST);
-      gl.uniform1f(cut, pose.cut);
-      gl.uniform1f(flare, pose.flare);
+      gl.uniform1f(way, pose.way);
+      gl.uniform1f(shutter, pose.shutter);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     dispose() {

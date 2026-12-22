@@ -21,7 +21,7 @@ import { PlatePrint, PRESS_CUPS, PROOF_CUPS, ProofSheet } from "./proof-sheet";
 import { createBandStage, type BandStage } from "./band-stage";
 import { drawCupComposite } from "./cup-composite";
 import css from "./journey.module.css";
-import { EDGE_OFFSET, mountRackFocus, type RackFocus } from "./rack-focus";
+import { EDGE_OFFSET, mountTravel, type Travel } from "./travel";
 import {
   BEATS,
   CUP_MARKS,
@@ -336,7 +336,7 @@ export function ImageJourney({
   const sheet = useRef<HTMLCanvasElement>(null);
   const dims = useRef<SVGSVGElement>(null);
   const band = useRef<BandStage | null>(null);
-  /** Where the first cut is made (rack-focus.ts), and the blur of the second one's swing. */
+  /** Where the first leg is drawn (travel.ts), and the blur of the swings after it. */
   const optics = useRef<HTMLCanvasElement>(null);
   const whip = useRef<SVGFEGaussianBlurElement>(null);
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
@@ -428,6 +428,7 @@ export function ImageJourney({
     const watcher = new ResizeObserver(placeTruck);
     watcher.observe(host);
     let truckAsked = false;
+    let papersAsked = false;
     let gone = false;
     const askForTruck = () => {
       const slot = host.querySelector<HTMLElement>("[data-truck-slot]");
@@ -463,32 +464,38 @@ export function ImageJourney({
             canvas: sheet.current,
             dims: dims.current,
             flatArea,
+            bench: host.querySelector<HTMLElement>('[data-scene="sample"] [data-plate]'),
             start: CUP_MARKS[0],
           })
         : null;
     band.current = direct;
-    // The first cut's lens. Until its pictures are here (or without WebGL) the second picture simply dissolves in.
-    const focus = { cut: 0, first: 0, second: 1, flare: 0 };
-    let lens1: RackFocus | null = null;
-    const drawFocus = () => {
+    // The first leg. Until its pictures are here (or without WebGL) the second picture simply dissolves in.
+    const leg = { done: 0 };
+    let travel: Travel | null = null;
+    const drawTravel = () => {
       const canvas = optics.current;
-      if (!lens1 || !canvas) return;
-      const on = focus.first > 0 || focus.cut > 0;
-      canvas.style.visibility = on ? "visible" : "hidden";
-      if (on) lens1.draw(focus);
+      if (!travel || !canvas) return;
+      const p = leg.done;
+      canvas.style.visibility = p > 0 ? "visible" : "hidden";
+      // Sets off and arrives without a jerk; the shutter takes in what the camera's speed at that moment gives it.
+      if (p > 0)
+        travel.draw({
+          way: p * p * p * (p * (p * 6 - 15) + 10),
+          shutter: 30 * p * p * (1 - p) * (1 - p) * 0.05,
+        });
     };
     if (!drawn && optics.current)
-      void mountRackFocus(
+      void mountTravel(
         optics.current,
         LANDING_ASSETS.P0.src,
         LANDING_ASSETS.P1.src,
         () => gone,
       ).then((made) => {
         if (gone) return made?.dispose();
-        lens1 = made;
-        if (made) host.dataset.lens = "true";
-        drawFocus();
+        travel = made;
+        drawTravel();
       });
+    const moved: HTMLElement[] = [];
     const context = gsap.context(() => {
       const scenes = gsap.utils.toArray<HTMLElement>("[data-scene]");
       const within = (scene: HTMLElement, selector: string) =>
@@ -518,17 +525,15 @@ export function ImageJourney({
 
       // ---- the opening screen: its words come in by themselves, in the stylesheet; the scroll only takes them away
       const hero = scenes[0]!;
-      // ---- first cut, from the counter to the design desk: a match cut made in a rack focus. The cup holds its
-      // place, sharp; behind it the cafe goes out of focus, the lamp flares, and focus comes back on the desk's lamp
-      // over the same table line. Only then does the lens track on, and the cup glides to its place at the desk.
+      // ---- first leg, from the counter to the design desk: a tracking shot along one table top, out of the cafe,
+      // past the wall and into the office. The cup goes along in frame and is let fall back to its place at the desk.
       const cut = DESIGN - PASSES[1];
       within(hero, "[data-line]").forEach((line, row) => {
-        // The words clear the frame before the light goes: the cut itself is picture only.
         timeline.fromTo(
           line,
           { yPercent: 0 },
           { yPercent: -140, duration: 0.2, ease: "power2.in", immediateRender: false },
-          cut - 0.1 + row * 0.035,
+          cut + 0.04 + row * 0.03,
         );
       });
       timeline.fromTo(
@@ -542,7 +547,7 @@ export function ImageJourney({
           ease: "power1.in",
           immediateRender: false,
         },
-        cut - 0.08,
+        cut + 0.06,
       );
       // One dolly in, through the cut and out the other side.
       timeline.fromTo(
@@ -551,31 +556,23 @@ export function ImageJourney({
         { scale: 1.15, duration: DESIGN, ease: "sine.in" },
         0,
       );
-      const focusTo = (to: Partial<typeof focus>, at: number, duration: number, ease: string) =>
-        timeline.to(focus, { ...to, duration, ease }, at);
-      focusTo({ first: 1 }, cut, 0.5, "sine.inOut");
-      focusTo({ flare: 1 }, cut + 0.16, 0.3, "sine.in");
-      focusTo({ cut: 1 }, cut + 0.3, 0.36, "sine.inOut");
-      focusTo({ flare: 0 }, cut + 0.46, 0.4, "sine.out");
-      focusTo({ second: 0 }, cut + 0.42, 0.46, "sine.inOut");
+      timeline.to(leg, { done: 1, duration: PASSES[1] - 0.1, ease: "none" }, cut);
       if (direct) {
         const { show } = direct;
         gsap.set(cup.current, { opacity: 1 });
-        timeline.to(show, { glow: 1, duration: 0.3, ease: "sine.in" }, cut + 0.16);
-        timeline.to(show, { glow: 0, duration: 0.4, ease: "sine.out" }, cut + 0.46);
         timeline.to(
           show,
           {
             mx: CUP_MARKS[1].x,
             my: CUP_MARKS[1].y,
             size: drawn ? CUP_SIZE_DRAWN : CUP_MARKS[1].size,
-            duration: 0.56,
+            duration: 0.92,
             ease: "sine.inOut",
           },
-          DESIGN - 0.18,
+          cut + 0.22,
         );
         // Half a turn on the way: the name goes out of sight and the band's other name comes round to the front.
-        timeline.to(show, { turn: 0.25, duration: 0.8, ease: "sine.inOut" }, DESIGN - 0.42);
+        timeline.to(show, { turn: 0.25, duration: 1.05, ease: "sine.inOut" }, cut + 0.12);
 
         // ---- at the desk: the band opens from its seam, comes off the cup and hangs flat; a light goes along it
         // and leaves the safe area's line behind; its width and height are drawn
@@ -585,8 +582,8 @@ export function ImageJourney({
         timeline.to(show, { check: 1, duration: 0.28, ease: "sine.inOut" }, peel + 0.42);
         timeline.to(show, { dims: 1, duration: 0.18, ease: "sine.out" }, peel + 0.52);
 
-        // ---- second cut, from the desk to the papers: a whip tilt down, matched on the sheet. The lens swings from
-        // the desk's edge to its top; the room goes by as a vertical blur, and the cut is inside it. The sheet stays
+        // ---- second leg, from the desk to the papers: the camera tilts down over the desk to look straight at it. It swings from
+        // the desk's edge to its top; the room goes up past it. The sheet stays
         // in frame, sharp, comes down on the desk that arrives, and is drawn aside: the quote is what was under it.
         const swing = PAPERS_AT - PASSES[2];
         timeline.to(show, { swing: 1, duration: PASSES[2] * 0.86, ease: "power1.inOut" }, swing);
@@ -601,34 +598,82 @@ export function ImageJourney({
           );
         direct.render();
       }
-      const papers = scenes[2];
-      const world = [scenes[1]!, host.querySelector<HTMLElement>("[data-cup-layer]")!];
-      if (papers) {
-        const swing = PAPERS_AT - PASSES[2];
+      /**
+       * One swing of the camera between two pictures: they are one strip going past the lens, up or to the left, the
+       * second lapped over the first; the seam is out of the frame while the speed can still hide it. The blur is
+       * the swing's own speed: none at rest, most where it goes fastest.
+       */
+      const swingTo = (
+        from: readonly HTMLElement[],
+        into: readonly HTMLElement[],
+        axis: "X" | "Y",
+        at: number,
+        duration: number,
+      ) => {
         const reel = { at: 0 };
-        const layers = [...world, papers];
-        const place = () => {
-          const { at } = reel;
-          const moving = at > 0.002 && at < 0.998;
-          // The two pictures are one strip going up past the lens, the second lapped over the first; the seam is
-          // out of the frame while the blur can still hide it.
-          for (const layer of world)
-            layer.style.transform = moving ? `translateY(${-at * 100}%)` : "";
-          papers.style.transform = at < 0.998 ? `translateY(${(1 - at) ** 1.8 * 102}%)` : "";
-          papers.style.setProperty("--lap", String(Math.min(1, (1 - at) * 16)));
-          world[1]!.style.visibility = at > 0.9 ? "hidden" : "";
-          // The blur is the swing's own speed, not a decoration: none at rest, most where it goes fastest.
-          const speed = Math.sin(Math.PI * at) ** 1.4;
-          whip.current?.setAttribute("stdDeviation", `0 ${(speed * 62).toFixed(1)}`);
+        const place = (parked = false) => {
+          const moving = reel.at > 0.002 && reel.at < 0.998;
+          const rest = 1 - reel.at;
+          const speed = Math.sin(Math.PI * reel.at) ** 1.4;
           const filter = moving && speed > 0.01 ? "url(#journey-whip)" : "";
-          for (const layer of layers) layer.style.filter = filter;
+          if (moving)
+            whip.current?.setAttribute(
+              "stdDeviation",
+              axis === "X" ? `${(speed * 58).toFixed(1)} 0` : `0 ${(speed * 52).toFixed(1)}`,
+            );
+          // Parked before the start, only what is still to come is touched: the first may be the last swing's second.
+          for (const layer of parked ? [] : from) {
+            layer.style.transform = moving ? `translate${axis}(${-reel.at * 100}%)` : "";
+            layer.style.filter = filter;
+            if (!layer.dataset.scene) layer.style.visibility = reel.at > 0.92 ? "hidden" : "";
+          }
+          for (const layer of into) {
+            layer.style.transform = rest > 0.002 ? `translate${axis}(${rest ** 1.8 * 102}%)` : "";
+            layer.style.setProperty("--lap", String(Math.min(1, rest * 16)));
+            layer.style.filter = filter;
+          }
         };
+        moved.push(...from, ...into);
+        place(true);
         timeline.fromTo(
           reel,
           { at: 0 },
-          { at: 1, duration: PASSES[2] * 0.86, ease: "power2.inOut", onUpdate: place },
-          swing,
+          {
+            at: 1,
+            duration,
+            ease: "power2.inOut",
+            onUpdate: () => place(),
+            immediateRender: false,
+          },
+          at,
         );
+      };
+      const [, atDesk, onPaper, atPlant] = scenes;
+      const cupLayer = host.querySelector<HTMLElement>("[data-cup-layer]");
+      if (atDesk && onPaper && atPlant && cupLayer) {
+        swingTo([atDesk, cupLayer], [onPaper], "Y", PAPERS_AT - PASSES[2], PASSES[2] * 0.86);
+        // ---- third leg, from the papers to the plant: the camera turns right, after the sheet that was drawn aside
+        // there, finds it again and follows it down onto the light table, where it is the proof.
+        swingTo([onPaper], [atPlant], "X", SAMPLE - PASSES[3], PASSES[3] * 0.86);
+        if (direct) {
+          const { show } = direct;
+          timeline.to(
+            show,
+            { bench: 1, duration: PASSES[3] * 0.94, ease: "sine.inOut" },
+            SAMPLE - PASSES[3],
+          );
+          timeline.to(show, { left: 1, duration: 0.1, ease: "none" }, SAMPLE - 0.03);
+          timeline.fromTo(
+            within(atPlant, "[data-proof]"),
+            { opacity: 0 },
+            { opacity: 1, duration: 0.08, ease: "none" },
+            SAMPLE - 0.05,
+          );
+        }
+        // ---- and along the bench to the machine the cups come off: past the sample cup, to the right again
+        const thenAll = within(atPlant, "[data-plate-then]");
+        const first = within(atPlant, "[data-plate] > *").filter((each) => !thenAll.includes(each));
+        swingTo(first, thenAll, "X", SAMPLE + BEATS.sample.proof + 0.08, 0.6);
       }
 
       // ---- every stage: its pass in, its picture's drift, its words
@@ -639,7 +684,7 @@ export function ImageJourney({
         const pass = PASSES[index]!;
         const length = next - at;
         const design = scene.dataset.scene === "design";
-        const cutIn = design || scene.dataset.scene === "papers";
+        const cutIn = index <= 3;
         const before = scenes[index - 1]!;
         gsap.set(scene, { "--w": cutIn ? 1 : 0, visibility: "hidden" });
         if (design) {
@@ -652,7 +697,9 @@ export function ImageJourney({
             at - 0.1,
           );
         } else {
-          timeline.set(scene, { visibility: "visible" }, at - pass);
+          // What a swing brings in waits outside the frame from a while before, so the swing starts with its pictures
+          // already in the graphics memory.
+          timeline.set(scene, { visibility: "visible" }, cutIn ? at - pass - 0.5 : at - pass);
         }
         if (!cutIn) timeline.to(scene, { "--w": 1, duration: pass, ease: "sine.inOut" }, at - pass);
         // What is fully covered is not painted.
@@ -665,13 +712,8 @@ export function ImageJourney({
           design ? at : at - pass,
         );
         if (design)
-          // The table's edge stays on the line the cut matched it to; the lens tracks right with the cup.
-          timeline.fromTo(
-            within(scene, "[data-plate]"),
-            { xPercent: 0, yPercent: -EDGE_OFFSET * 115 },
-            { xPercent: -4.5, duration: 0.7, ease: "sine.inOut" },
-            at - 0.12,
-          );
+          // The table's edge stays on the line the way here kept it on.
+          gsap.set(within(scene, "[data-plate]"), { yPercent: -EDGE_OFFSET * 115 });
         timeline.fromTo(
           within(scene, "[data-fg]"),
           { xPercent: 16, yPercent: 6 },
@@ -751,7 +793,7 @@ export function ImageJourney({
           timeline.to(
             within(scene, "[data-copy]"),
             { opacity: 0, duration: 0.16, ease: "power1.in" },
-            design ? next - over + 0.02 : next - over * 0.6,
+            index <= 2 ? next - over + 0.02 : next - over * 0.6,
           );
         }
       });
@@ -837,27 +879,15 @@ export function ImageJourney({
         stroke(plan, P + beat.plan - 0.14);
       }
 
-      // ---- the print stage: the proof and its sample cup come into focus; after approval, the plant, where the
+      // ---- the print stage: the proof and its sample cup; after approval, the machine, where the
       // cups arrive printed. How ink meets paper is not shown.
       const sample = scenes[3];
       if (sample) {
         const beat = BEATS.sample;
-        timeline.fromTo(
-          within(sample, "[data-plate]"),
-          { filter: "blur(7px)" },
-          { filter: "blur(0px)", duration: 0.4, ease: "power1.out" },
-          SAMPLE - PASSES[3] * 0.7,
-        );
         timeline.to(
           within(sample, "[data-figure], [data-body]"),
           { opacity: 0, y: -12, duration: 0.1, ease: "power1.in", overwrite: false },
           SAMPLE + beat.proof + 0.1,
-        );
-        timeline.fromTo(
-          "[data-plate-then]",
-          { opacity: 0 },
-          { opacity: 1, duration: 0.3, ease: "sine.inOut" },
-          SAMPLE + beat.proof + 0.14,
         );
         timeline.fromTo(
           within(sample, "[data-shade]"),
@@ -913,14 +943,23 @@ export function ImageJourney({
       );
       timeline.eventCallback("onUpdate", () => {
         const now = timeline.time();
-        if (now <= DESIGN) drawFocus();
-        if (direct && now < PAPERS_AT + 0.5) {
+        if (now <= DESIGN) drawTravel();
+        if (direct && now < SAMPLE + 0.3) {
           fed.current = direct.show.open;
           direct.render();
           if (drawn) paint.current();
         }
         // Two stages before the dock, the model is fetched.
         if (now > SAMPLE) askForTruck();
+        if (now > 0.02 && !papersAsked) {
+          papersAsked = true;
+          for (const image of host.querySelectorAll<HTMLImageElement>(
+            '[data-scene="papers"] img, [data-scene="sample"] img',
+          )) {
+            image.loading = "eager";
+            image.decode().catch(() => undefined);
+          }
+        }
         let stage = 0;
         while (stage < STAGES.length && now >= STARTS[stage + 1]! - PASSES[stage + 1]! / 2)
           stage += 1;
@@ -961,16 +1000,15 @@ export function ImageJourney({
       truckScene.current?.dispose();
       truckScene.current = null;
       context.revert();
-      for (const layer of host.querySelectorAll<HTMLElement>("[data-scene], [data-cup-layer]")) {
+      for (const layer of moved) {
         layer.style.transform = "";
         layer.style.filter = "";
         layer.style.visibility = "";
       }
       band.current = null;
       direct?.dispose();
-      lens1?.dispose();
+      travel?.dispose();
       delete host.dataset.band;
-      delete host.dataset.lens;
       delete host.dataset.live;
       fed.current = 0;
       paint.current();
@@ -1063,9 +1101,9 @@ export function ImageJourney({
           <defs>
             <filter
               id="journey-whip"
-              x="0"
+              x="-10%"
               y="-12%"
-              width="100%"
+              width="120%"
               height="124%"
               colorInterpolationFilters="sRGB"
             >

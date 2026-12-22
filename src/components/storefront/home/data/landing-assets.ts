@@ -75,10 +75,10 @@ export const PRINT_ZONES = {
   sheet: { left: 0.3136, top: 0.0565, width: 0.37, height: 0.8918 },
   /** P7: where the print lies on the proof sheet - its four corners, clockwise from the top left. */
   proof: [
-    [0.075, 0.31],
-    [0.365, 0.245],
-    [0.5, 0.545],
-    [0.14, 0.68],
+    [0.0416, 0.3083],
+    [0.3711, 0.2599],
+    [0.4559, 0.5435],
+    [0.1427, 0.696],
   ],
   /** T1: the flat side of the cargo box. */
   truck: { left: 0.285, top: 0.145, width: 0.635, height: 0.455 },
