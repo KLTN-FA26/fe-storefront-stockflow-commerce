@@ -44,7 +44,7 @@
   );
 }
 
-.sheet > section + section > div > div {
+.sheet > section + section {
   border-top: 1px solid var(--border-default);
 }
 
@@ -52,12 +52,23 @@
 .story {
   /* The light under the closing cup is wider than the window's edge. */
   overflow: clip;
+  display: flex;
+  align-items: center;
+  min-height: calc(100svh - var(--header-h, 0px));
+  scroll-margin-top: var(--header-h, 0px);
   --stage-bg-color: var(--stage-bg, #1a1b18);
   --stage-ink-color: var(--stage-ink, #f4f4f1);
   --stage-ink-soft: color-mix(in srgb, var(--stage-ink-color) 72%, var(--stage-bg-color));
   position: relative;
   background: var(--stage-bg-color);
   color: var(--stage-ink-color);
+}
+
+/* Where the window has the room the last screen holds the footer too. */
+@media (min-height: 1060px) {
+  .story {
+    min-height: calc(100svh - var(--header-h, 0px) - 26.625rem);
+  }
 }
 
 .soft {

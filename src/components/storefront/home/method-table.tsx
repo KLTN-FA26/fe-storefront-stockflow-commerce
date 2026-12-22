@@ -13,7 +13,7 @@ const day = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 const th = "text-ink-secondary py-4 pr-6 text-left text-sm font-medium";
-const td = "py-5 pr-6 align-top text-[1.0625rem] tabular-nums";
+const td = "py-[clamp(1rem,2.4svh,1.75rem)] pr-6 align-top text-[1.0625rem] tabular-nums";
 
 /**
  * What each print method is and suits - the words of the methods' own page - and beside them what the system's print

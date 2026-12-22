@@ -598,13 +598,16 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
         paper();
         return;
       }
-      // The cup keeps its print: what comes off is the template it was printed from.
-      set({ ...pose, open: 0, place: 0 });
+      // The cup keeps its print: what comes off is the template it was printed from. The turns are the free sheet's; with
+      // them the print would sink into the cup and come out of it again in splinters.
+      set({ ...pose, open: 0, place: 0, lean: 0, swing: 0, tilt: 0 });
       paper();
       // From here on the sheet is in front of the cup or beside it.
       gl.clear(gl.DEPTH_BUFFER_BIT);
       set(pose);
-      const near = smooth((pose.place - 0.55) / 0.45) * pose.opacity;
+      // Still rolled and in the air it has none: folded over itself, its outline is no shadow's.
+      const near =
+        smooth((pose.place - 0.55) / 0.45) * smooth((pose.open - 0.8) / 0.2) * pose.opacity;
       if (near > 0) {
         // One shadow on the table behind it, dense where it stands, gone a little way off.
         gl.disable(gl.DEPTH_TEST);

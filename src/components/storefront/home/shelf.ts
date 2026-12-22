@@ -8,6 +8,7 @@ const listeners = new Set<Listener>();
 const waiting = new Set<() => void>();
 let over = 0;
 let asked = false;
+let stood = false;
 
 export const shelf = {
   over: () => over,
@@ -15,6 +16,11 @@ export const shelf = {
     if (next === over) return;
     over = next;
     for (const listener of listeners) listener(next);
+  },
+  /** Whether every photograph that is to come is there and printed. */
+  stands: () => stood,
+  stand() {
+    stood = true;
   },
   fetch() {
     if (asked) return;

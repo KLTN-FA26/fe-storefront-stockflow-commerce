@@ -172,18 +172,19 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
   useEffect(() => {
     if (!near) return;
     let gone = false;
-    for (const { code, look } of products) {
+    const fetched = products.map(async ({ code, look }) => {
       const asset = LANDING_ASSETS[look.picture];
-      if (!asset.ready) continue;
+      if (!asset.ready) return;
       const image = new Image();
       image.src = asset.src;
-      image
+      await image
         .decode()
         .then(() => {
           if (!gone) setPhotos((held) => ({ ...held, [code]: image }));
         })
         .catch(() => undefined);
-    }
+    });
+    void Promise.all(fetched).then(shelf.stand);
     return () => {
       gone = true;
     };

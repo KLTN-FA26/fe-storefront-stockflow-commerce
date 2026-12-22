@@ -6,14 +6,16 @@ import { LANDING_ASSETS } from "../../data/landing-assets";
 import {
   ARRIVES,
   eased,
-  FILM_LENGTH,
+  ENDS,
+  filmAt,
   JOURNEY_SPAN,
   leanAt,
   PLACES,
   placeAt,
   placeFor,
+  STARTS,
+  STOPS,
   stepAt,
-  ZONES,
 } from "../../journey/reel";
 import { createPlayer, type Moment } from "../../journey/player";
 import { STAGES } from "../../journey/stages";
@@ -45,13 +47,14 @@ describe("the journey's film", () => {
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
   });
 
-  it("gives every place time to be reached and room on the scroll", () => {
-    expect(ARRIVES).toHaveLength(PLACES.length);
+  it("gives every place and every way a stretch of the scroll of its own", () => {
     for (let index = 1; index < PLACES.length; index += 1) {
       expect(ARRIVES[index]!).toBeGreaterThan(ARRIVES[index - 1]!);
-      expect(ZONES[index]!).toBeGreaterThan(ZONES[index - 1]!);
+      expect(ENDS[index]!).toBeGreaterThan(STARTS[index]!);
+      const ways = STARTS[index]! - ENDS[index - 1]!;
+      expect(ways).toBeGreaterThanOrEqual(2);
+      expect(ways).toBeLessThanOrEqual(4.5);
     }
-    expect(JOURNEY_SPAN).toBeGreaterThan(ZONES.at(-1)!);
     expect([eased(0), eased(1)]).toEqual([0, 1]);
   });
 
@@ -63,58 +66,151 @@ describe("the journey's film", () => {
     }
   });
 
-  it("asks for one place a zone and holds on to it against a trembling hand", () => {
-    expect(placeFor(0, 0)).toBe(0);
-    expect(placeFor(ZONES[4]! + 0.01, 3)).toBe(4);
-    expect(placeFor(ZONES[4]! - 0.02, 4)).toBe(4);
-    expect(placeFor(ZONES[4]! - 0.2, 4)).toBe(3);
-    expect(placeFor(JOURNEY_SPAN, 0)).toBe(PLACES.length - 1);
-    expect(leanAt(ZONES[4]!, 4)).toBe(0);
-    expect(leanAt(ZONES[5]!, 4)).toBe(1);
+  it("shows one moment of the film for a point of the scroll, and stands still on every place", () => {
+    expect(filmAt(0)).toBe(0);
+    expect(filmAt(JOURNEY_SPAN)).toBe(ARRIVES.at(-1));
+    let last = 0;
+    for (let at = 0; at <= JOURNEY_SPAN; at += 0.05) {
+      expect(filmAt(at)).toBeGreaterThanOrEqual(last);
+      last = filmAt(at);
+    }
+    PLACES.forEach((_, index) => {
+      expect(filmAt(STARTS[index]! + 0.01)).toBe(ARRIVES[index]);
+      expect(filmAt(ENDS[index]! - 0.01)).toBe(ARRIVES[index]);
+      expect(placeFor(ENDS[index]!)).toBe(index);
+    });
+    expect([leanAt(STARTS[4]!, 4), leanAt(ENDS[4]!, 4)]).toEqual([0, 1]);
   });
 
-  it("always comes to rest at a place, wherever the scroll stops and whichever way it came", () => {
-    let scroll = 0;
-    let moment: Moment | null = null;
-    const player = createPlayer({
-      scrolled: () => scroll,
-      seen: () => true,
-      loaded: () => true,
-      show: (next) => {
-        moment = next;
-      },
+  it("rests the page in the middle of every place's room", () => {
+    STOPS.forEach((stop, index) => {
+      expect(filmAt(stop)).toBe(ARRIVES[index]);
+      expect(filmAt(stop + 0.4)).toBe(ARRIVES[index]);
+      // One notch of a wheel sets the camera off.
+      if (index < STOPS.length - 1) expect(filmAt(stop + 1)).toBeGreaterThan(ARRIVES[index]!);
+      if (index > 0) expect(filmAt(stop - 1)).toBeLessThan(ARRIVES[index]!);
     });
-    player.tick(0.016);
-    const stops = Array.from({ length: 60 }, (_, index) => (index * 0.137) % JOURNEY_SPAN);
-    for (const stop of [...stops, ...stops.reverse(), JOURNEY_SPAN, 0]) {
-      scroll = stop;
-      for (let frame = 0; frame < 60 * 12; frame += 1) player.tick(0.016);
-      expect(ARRIVES).toContain(moment!.now);
-      expect(moment!.now).toBeLessThanOrEqual(FILM_LENGTH);
+  });
+});
+
+/** A hand on the page: the scroll in notches, and what the player shows for it, sixty times a second. */
+function watch({ loaded = () => true }: { loaded?: (place: number) => boolean } = {}) {
+  const hand = { at: 0 };
+  const seen: Moment[] = [];
+  const player = createPlayer({
+    scrolled: () => hand.at,
+    // The stage's foot leaves the window one screen after the film's end.
+    seen: () => hand.at < JOURNEY_SPAN + 7,
+    loaded,
+    show: (moment) => {
+      if (moment.hold !== null) hand.at = moment.hold;
+      seen.push(moment);
+    },
+  });
+  const run = (seconds: number, fps = 60) => {
+    for (let frame = 0; frame < seconds * fps; frame += 1) player.tick(1 / fps);
+  };
+  run(0.1);
+  return { hand, seen, player, run };
+}
+
+/** The nearest the film came to each place, as a share of the way there. */
+const settled = (seen: readonly Moment[]) =>
+  PLACES.map((place, index) => {
+    const way = index === 0 ? 1 : ARRIVES[index]! - ARRIVES[index - 1]!;
+    return 1 - Math.min(...seen.map(({ now }) => Math.abs(now - ARRIVES[index]!))) / way;
+  });
+
+describe("the film under the hand", () => {
+  it.each([
+    [60, 60],
+    [120, 60],
+    [250, 60],
+    [60, 15],
+  ])("shows every place to a wheel turned every %i ms, at %i frames a second", (every, fps) => {
+    for (const way of [1, -1]) {
+      const { hand, seen, run } = watch();
+      if (way < 0) {
+        hand.at = JOURNEY_SPAN + 5;
+        run(4);
+        seen.length = 0;
+      }
+      while (way > 0 ? hand.at < JOURNEY_SPAN + 6 : hand.at > 0) {
+        hand.at += way;
+        run(every / 1000, fps);
+        // The stage only leaves the window with the film at its end.
+        if (hand.at > JOURNEY_SPAN) expect(seen.at(-1)!.now).toBe(ARRIVES.at(-1));
+      }
+      run(1, fps);
+      for (const share of settled(seen)) expect(share).toBeGreaterThan(0.8);
+      const films = seen.map(({ now }) => now * way);
+      expect(films).toEqual([...films].sort((a, b) => a - b));
+      expect(Math.max(...seen.map(({ veil }) => veil))).toBe(0);
     }
   });
 
-  it("does not set off for a picture that is not here yet", () => {
+  it("follows a touchpad's small steps through every place", () => {
+    const { hand, seen, run } = watch();
+    for (let push = 0; hand.at < JOURNEY_SPAN + 3; push += 1)
+      for (let speed = 0.42; speed > 0.01; speed *= 0.93) {
+        hand.at += speed;
+        run(1 / 60);
+      }
+    for (const share of settled(seen)) expect(share).toBeGreaterThan(0.8);
+  });
+
+  it("is never left unfinished above the products, however hard the page was thrown", () => {
+    const { hand, seen, run } = watch();
+    for (let frame = 0; frame < 12; frame += 1) {
+      hand.at += 4.5;
+      run(1 / 60);
+      if (hand.at > JOURNEY_SPAN) expect(seen.at(-1)!.now).toBe(ARRIVES.at(-1));
+    }
+    hand.at = 0;
+    run(2);
+    expect(seen.at(-1)!.now).toBe(0);
+    expect(Math.max(...seen.map(({ veil }) => veil))).toBe(0);
+  });
+
+  it("goes to a picked place through the dark, both ways, and takes up what is asked meanwhile", () => {
+    const { hand, seen, player, run } = watch();
+    hand.at = STARTS[1]! + 0.5;
+    run(3);
+    for (const place of [5, 8, 1, 2]) {
+      const from = seen.at(-1)!.now;
+      seen.length = 0;
+      hand.at = STARTS[place]! + 0.5;
+      player.dissolve();
+      run(0.75);
+      // Only the two places are ever shown, and the change between them lies in full dark.
+      expect(new Set(seen.map(({ now }) => now))).toEqual(new Set([from, ARRIVES[place]]));
+      expect(seen.find(({ cut }) => cut)!.veil).toBe(1);
+      expect(seen.at(-1)!.veil).toBe(0);
+    }
+    // Another name is picked while the picture is still going down.
+    hand.at = STARTS[7]! + 0.5;
+    player.dissolve();
+    run(0.05);
+    hand.at = STARTS[3]! + 0.5;
+    player.dissolve();
+    run(0.75);
+    expect(seen.at(-1)!.now).toBe(ARRIVES[3]);
+  });
+
+  it("stands, and keeps the page, at the last picture that is here", () => {
     let here = false;
-    let scroll = 0;
-    let now = 0;
-    const player = createPlayer({
-      scrolled: () => scroll,
-      seen: () => true,
-      loaded: (place) => here || place < 6,
-      show: (next) => {
-        now = next.now;
-      },
-    });
-    player.tick(0.016);
-    for (let place = 1; place <= 6; place += 1) {
-      scroll = ZONES[place]! + 0.05;
-      for (let frame = 0; frame < 300; frame += 1) player.tick(0.016);
+    const { hand, seen, run } = watch({ loaded: (place) => here || place < 6 });
+    for (let notch = 0; notch < 60; notch += 1) {
+      hand.at += 1;
+      run(0.06);
     }
-    expect(now).toBe(ARRIVES[5]);
+    expect(seen.at(-1)!.now).toBe(ARRIVES[5]);
+    expect(hand.at).toBeLessThanOrEqual(STOPS[6]!);
+    expect(Math.max(...seen.map(({ veil }) => veil))).toBe(0);
     here = true;
-    for (let frame = 0; frame < 300; frame += 1) player.tick(0.016);
-    expect(now).toBe(ARRIVES[6]);
+    hand.at = STARTS[6]! + 0.1;
+    run(2);
+    expect(seen.at(-1)!.now).toBe(ARRIVES[6]);
   });
 });
 

@@ -11,7 +11,7 @@ export const FAQ_ITEMS: readonly { question: string; answer: string }[] = [
   {
     question: "Ai duyệt thiết kế?",
     answer:
-      "Nhân viên Sale xem trước, điều phối sản xuất duyệt kỹ thuật. Thiết kế bị trả về luôn kèm lý do.",
+      "Nhân viên Sale xem trước, điều phối sản xuất duyệt kỹ thuật. Thiết kế bị trả lại luôn có ghi lý do.",
   },
   {
     question: "Ai theo đơn của tôi?",
@@ -47,7 +47,7 @@ export function QuickFaq() {
         <div className="border-border-default col-span-8 border-t">
           {FAQ_ITEMS.map((item) => (
             <details key={item.question} className="border-border-default group border-b">
-              <summary className="font-display focus-visible:ring-accent flex cursor-pointer list-none items-center justify-between gap-6 py-3.5 text-lg leading-7 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+              <summary className="font-display focus-visible:ring-accent flex cursor-pointer list-none items-center justify-between gap-6 py-[clamp(0.875rem,2.2svh,1.5rem)] text-lg leading-7 font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                 {item.question}
                 <span
                   aria-hidden="true"

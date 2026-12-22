@@ -19,7 +19,13 @@ const day = new Intl.DateTimeFormat("vi-VN", {
   year: "numeric",
   timeZone: "Asia/Ho_Chi_Minh",
 });
-const th = "text-ink-secondary px-5 py-4 text-sm font-medium";
+const th = "text-ink-secondary px-5 py-3 text-sm font-medium";
+
+/** Two pages of one printer are two sources: named by more than their site. */
+const pageName = (source: string) =>
+  decodeURI(source)
+    .replace(/^https?:\/\/(www\.)?/, "")
+    .replace(/\/$/, "");
 
 /**
  * Section 8: what other printers publish, so a buyer can place a quote. Not this company's prices, and said so. A
@@ -31,12 +37,10 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
   const sources = marketSources(rows);
   return (
     <LandingSection id="gia-thi-truong" labelledBy="prices-title">
-      <SectionTitle id="prices-title" large>
-        Giá thị trường để bạn so
-      </SectionTitle>
-      <div className="mt-10 grid grid-cols-12 gap-x-6">
+      <div className="grid grid-cols-12 gap-x-6">
         <div className="col-span-4">
-          <SectionLead>
+          <SectionTitle id="prices-title">Giá thị trường để bạn so</SectionTitle>
+          <SectionLead className="mt-5">
             Khoảng giá các nhà in khác công bố trên trang của họ, đọc ngày{" "}
             {day.format(new Date(MARKET_PRICES_READ_ON))}. Đây không phải giá của chúng tôi.
           </SectionLead>
@@ -64,7 +68,10 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
             <tbody>
               {shown.map((row) => (
                 <tr key={row.product} className="border-border-default border-b last:border-b-0">
-                  <th scope="row" className="px-5 py-4 text-left text-[1.0625rem] font-medium">
+                  <th
+                    scope="row"
+                    className="px-5 py-[clamp(0.6rem,1.5svh,1.25rem)] text-left text-[1.0625rem] font-medium"
+                  >
                     {row.product}
                   </th>
                   {MARKET_QUANTITIES.map((quantity) => {
@@ -72,7 +79,7 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
                     return (
                       <td
                         key={quantity}
-                        className="px-5 py-4 text-right text-[1.0625rem] tabular-nums"
+                        className="px-5 py-[clamp(0.6rem,1.5svh,1.25rem)] text-right text-[1.0625rem] tabular-nums"
                       >
                         {cell ? (
                           formatRange(cell)
@@ -105,7 +112,7 @@ export function PriceReference({ rows = MARKET_PRICES }: { rows?: readonly Marke
                     target="_blank"
                     className="hover:text-accent underline-offset-2 hover:underline"
                   >
-                    {new URL(source).hostname.replace(/^www\./, "")}
+                    {pageName(source)}
                   </a>
                 </li>
               ))}

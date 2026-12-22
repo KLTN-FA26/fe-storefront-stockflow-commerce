@@ -8,18 +8,20 @@ import type { BandStage } from "./band-stage";
 import { downPage, PAPERS, QUOTE_LINES, SHOTS, type Shot } from "./papers";
 import { shelf } from "../shelf";
 import { createPlayer, type Moment } from "./player";
-import { mountProjection, overYard } from "./projection";
+import { mountProjection, overYard, pastWall, WALL } from "./projection";
 import {
   alongPrint,
   eased,
   FILM_LENGTH,
   JOURNEY_SPAN,
+  NOTCH,
   placeAt,
   PRINT_GAP,
+  PRINT_STRIP,
   speedAt,
   stepAt,
   PLACES,
-  ZONES,
+  STOPS,
 } from "./reel";
 import { EDGE_OFFSET, mountTravel, type Travel } from "./travel";
 import type { TruckScene, TruckState } from "./truck-scene";
@@ -28,6 +30,9 @@ const TRUCK_MODEL_SRC = "/landing/3d/truck.glb";
 /** Down the dock's photograph: the horizon the truck's scene is set on, and where its wheels meet the yard. */
 const TRUCK_HORIZON = 0.47;
 const TRUCK_WHEELS = 0.73;
+
+/** How long before the camera is down the products begin to show, in seconds. */
+const GOODS = 1.2;
 
 /** The lens's position as the style properties the stylesheet builds the picture's transform from. */
 const lensAt = (to: Shot) => ({
@@ -47,7 +52,7 @@ export interface Direction {
 
 /**
  * Directs the journey: one timeline in seconds of film holds what every place does - its words, the band coming off
- * the cup, the papers laid on the desk, the truck - and the player (player.ts) moves it to where the scroll asks.
+ * the cup, the papers laid on the desk, the truck - and the player (player.ts) sets it to where the scroll is.
  * Null when the browser cannot draw the film; the page then stays as served, every screen complete and stacked.
  */
 export function directJourney(
@@ -55,9 +60,12 @@ export function directJourney(
   {
     band,
     ink,
+    failed,
   }: {
     band: BandStage;
     ink: () => string;
+    /** The film cannot be shown after all: the page goes back to its stacked screens. */
+    failed: () => void;
   },
 ): Direction | null {
   const one = <T extends Element = HTMLElement>(selector: string) =>
@@ -84,24 +92,27 @@ export function directJourney(
   let gone = false;
   let film: ReturnType<typeof mountProjection> = null;
   const player = createPlayer({
-    scrolled: () => -(host.getBoundingClientRect().top - header()) / window.innerHeight,
+    scrolled: () => -(host.getBoundingClientRect().top - header()) / NOTCH,
     seen: () => {
       const box = host.getBoundingClientRect();
-      return box.bottom > 0 && box.top < window.innerHeight;
+      return box.bottom > header() && box.top < window.innerHeight;
     },
-    loaded: (place) => film?.loaded(place) ?? false,
+    loaded: (place) =>
+      (film?.loaded(place) ?? false) && (PLACES[place]!.id !== "shelf" || shelf.stands()),
     show: (moment) => show(moment),
   });
   film = mountProjection({
     canvas: one<HTMLCanvasElement>("[data-film-canvas]") as unknown as HTMLCanvasElement,
     stage,
     calm: player.calm,
+    failed: () => !gone && failed(),
   });
   if (!film) return null;
   const projection = film;
 
   let headerHeight = 0;
   const header = () => headerHeight;
+  const begins = () => host.getBoundingClientRect().top + window.scrollY - header();
   const measure = () => {
     headerHeight = parseFloat(getComputedStyle(host).getPropertyValue("--header-h")) || 0;
     host.style.setProperty("--view-w", `${document.documentElement.clientWidth}px`);
@@ -113,13 +124,15 @@ export function directJourney(
 
   // ---- the first leg: along the counter to the design desk
   const leg = { done: 0 };
+  /** How fast the film goes, in seconds of it a second. */
+  let speed = 0;
   const optics = one<HTMLCanvasElement>("[data-optics]") as unknown as HTMLCanvasElement;
   let travel: Travel | null = null;
   const drawTravel = () => {
     const p = leg.done;
     optics.style.visibility = travel && p > 0 && p < 1 ? "visible" : "hidden";
     if (!travel || p <= 0 || p >= 1) return;
-    travel.draw({ way: eased(p), shutter: (speedAt(p) / 1.9) * (1 / 40) });
+    travel.draw({ way: eased(p), shutter: (speedAt(p) / 1.9) * (1 / 40) * Math.min(1, speed) });
   };
   void mountTravel(optics, LANDING_ASSETS.P0.src, LANDING_ASSETS.P1.src, () => gone).then(
     (made) => {
@@ -215,28 +228,22 @@ export function directJourney(
           at + 0.16 + row * 0.06,
         );
       });
-      // A figure runs up to its value by the clock, not with the film: wherever the film stands it is the real one.
+      // A figure runs up to its value.
       for (const figure of all(root, "[data-count]")) {
         const target = Number(figure.dataset.count);
         if (!(target >= 10)) continue;
-        const counter = { value: target };
-        timeline.call(
-          () => {
-            gsap.fromTo(
-              counter,
-              { value: Math.round(target * 0.35) },
-              {
-                value: target,
-                duration: 0.8,
-                ease: "power2.out",
-                overwrite: true,
-                onUpdate: () => {
-                  figure.textContent = String(Math.round(counter.value));
-                },
-              },
-            );
+        const from = Math.round(target * 0.35);
+        const counter = { value: from };
+        timeline.fromTo(
+          counter,
+          { value: from },
+          {
+            value: target,
+            duration: 0.35,
+            onUpdate: () => {
+              figure.textContent = String(Math.round(counter.value));
+            },
           },
-          [],
           at + 0.1,
         );
       }
@@ -293,10 +300,11 @@ export function directJourney(
     // ---- at the desk: the template the print was made from comes off the cup, open at the back, and stands beside it;
     // a light goes along it and leaves the safe area's line behind; its width and height are drawn. The cup makes room.
     const peel = flat.leaves;
-    timeline.to(cup, { open: 0.42, duration: 0.55, ease: "sine.inOut" }, peel);
+    // It unrolls in one go, as it leaves: its second half takes up the first one's pace.
+    timeline.to(cup, { open: 0.3, duration: 0.42, ease: "sine.in" }, peel);
+    timeline.to(cup, { open: 1, duration: 0.95, ease: "sine.out" }, peel + 0.42);
     timeline.to(cup, { place: 1, duration: 1.15, ease: "sine.inOut" }, peel + 0.1);
     timeline.to(cup, { stand: 2, duration: 1.1, ease: "sine.inOut" }, peel + 0.05);
-    timeline.to(cup, { open: 1, duration: 0.75, ease: "sine.inOut" }, peel + 0.72);
     timeline.to(cup, { check: 1, duration: 0.5, ease: "sine.inOut" }, peel + 1.35);
     timeline.to(cup, { dims: 1, duration: 0.42, ease: "sine.out" }, peel + 1.66);
     timeline.to(cup, { dims: 0, duration: 0.14, ease: "none" }, quote.leaves);
@@ -328,7 +336,7 @@ export function directJourney(
     gsap.set(page("signed"), { xPercent: 132, yPercent: 6, rotate: 7 });
     // The lens is still turning down when the desk comes into frame; then in to the quote's lines, down the page to
     // what is to pay, and the highlighter crosses the total.
-    move(SHOTS.desk, quote.from + 0.35, 0.75);
+    move(SHOTS.desk, quote.from + 0.3, quote.way - 0.6);
     move(SHOTS.quoteLines, quote.there - 0.3, 0.7);
     move(SHOTS.quoteTotal, quote.there + 0.5, 0.5);
     timeline.fromTo(
@@ -369,23 +377,23 @@ export function directJourney(
 
     // ---- the dock: the lamps come on
     const shelfAt = placeAt("shelf");
-    words(dock, dockAt.there, shelfAt.leaves);
+    words(dock, dockAt.there - 0.5, shelfAt.leaves);
     // ---- the truck drives out of the picture and the camera goes down to the ground it stood on, where the products
     // are; the lens has them in focus and lets the yard behind them go. The rail goes with the journey.
     timeline.fromTo(
       truck,
       { away: 0 },
-      { away: 1, duration: 1.75, ease: "none", immediateRender: false },
+      { away: 1, duration: 1.3, ease: "none", immediateRender: false },
       shelfAt.leaves + 0.1,
     );
     timeline.to(rail, { autoAlpha: 0, duration: 0.35, ease: "power1.in" }, shelfAt.leaves);
     timeline.fromTo(
       goods.querySelector("[data-frame]"),
       { opacity: 0 },
-      { opacity: 1, duration: 0.8, ease: "sine.inOut" },
-      shelfAt.there - 1.75,
+      { opacity: 1, duration: 0.6, ease: "sine.inOut" },
+      shelfAt.there - GOODS,
     );
-    timeline.to(over, { ground: 0, duration: 1.35, ease: "power3.out" }, shelfAt.there - 1.1);
+    timeline.to(over, { ground: 0, duration: 1.1, ease: "power3.out" }, shelfAt.there - 0.9);
     timeline.fromTo(
       all(goods, "[data-copy], [data-shade]"),
       { opacity: 0 },
@@ -396,13 +404,13 @@ export function directJourney(
       truck,
       { lights: 0 },
       { lights: 1, duration: 0.4, ease: "power1.in" },
-      dockAt.there + 0.35,
+      dockAt.there - 0.05,
     );
     timeline.fromTo(
       all(dock, "[data-lamp]"),
       { opacity: 0 },
       { opacity: 1, duration: 0.4, ease: "power1.in" },
-      dockAt.there + 0.35,
+      dockAt.there - 0.05,
     );
     timeline.fromTo(
       rail,
@@ -432,7 +440,7 @@ export function directJourney(
       placeAt("dock").leaves + 0.45,
     ],
     [dock, placeAt("dock").leaves, placeAt("shelf").there],
-    [goods, placeAt("shelf").there - 1.75, FILM_LENGTH + 1],
+    [goods, placeAt("shelf").there - GOODS, FILM_LENGTH + 1],
   ];
   /** The moment each stage begins to be told, for the rail's line. */
   const steps = [1, 2, 3, 4, 5].map((step) => {
@@ -442,15 +450,29 @@ export function directJourney(
   });
   steps.push(placeAt("dock").arrives);
 
+  // ---- what stands close to the lens on its way past a wall: it comes and goes faster than the rooms behind it, and
+  // the joint between the two is never seen from beside it.
+  const pillars = all(host, "[data-pillar]");
+  const pass = (pillar: HTMLElement, joint: number, p: number) => {
+    const passing = p > 0 && p < 1;
+    pillar.style.visibility = passing ? "visible" : "hidden";
+    // Its middle is ahead of the joint on the way in and as far past it on the way out.
+    if (passing)
+      pillar.style.transform = `translate3d(${((joint - 0.5 + 0.62 * (1 - 2 * p)) * 100).toFixed(3)}vw, 0, 0)`;
+  };
+
   let last = -1;
   let shade = "";
-  const show = ({ now, rate, leans, veil: dark, cut }: Moment) => {
+  const show = ({ now, rate, leans, veil: dark, hold }: Moment) => {
+    speed = Math.abs(rate);
+    if (hold !== null) {
+      window.scrollTo({ top: begins() + hold * NOTCH, behavior: "instant" });
+    }
     const deep = dark.toFixed(3);
     if (deep !== shade) veil.style.opacity = shade = deep;
     projection.show(now, leans, rate);
     if (now === last) return;
-    // Seeks do not start the figures running; playing does.
-    timeline.time(now, cut);
+    timeline.time(now);
     last = now;
     for (const [layer, from, to] of on) {
       const seen = now >= from && now <= to ? "visible" : "hidden";
@@ -468,6 +490,9 @@ export function directJourney(
     const lapped = 14 * Math.min(1, (1 - down) * 12, down * 12);
     const along = alongPrint(now);
     paper.style.transform = `translate3d(${-Math.min(1.01, along) * 100}%, ${(1 - down) * 101 - lapped}%, 0)`;
+    pass(pillars[0]!, 1 + PRINT_GAP / 2 - along, along / PRINT_STRIP);
+    const beyond = pastWall(now);
+    pass(pillars[1]!, 1 + WALL / 2 - beyond, beyond / (1 + WALL));
     // Clear of the papers until the camera sets off from them; the wall's end between the two is the stage's own dark.
     screen.style.transform = `translate3d(${Math.max(0, 1 + PRINT_GAP - along) * 100}%, 0, 0)`;
     drawTravel();
@@ -491,24 +516,24 @@ export function directJourney(
   };
 
   const tick = (_time: number, delta: number) => {
-    // A frame that came very late does not throw the film forward.
-    player.tick(Math.min(0.05, delta / 1000));
+    const dt = Math.min(0.25, delta / 1000);
+    player.tick(dt);
+    if (projection.complete()) shelf.fetch();
     if (projection.complete() && player.calm()) {
       // The model is a heavy file: it is asked for once somebody is on the way there.
       if (last >= placeAt("design").arrives) askForTruck();
-      shelf.fetch();
     }
   };
-  // The rail's names, and the way past all of it to the products, take the camera there.
+  // The rail's names, and the way past all of it to the products, go there at once: no film is played on the way.
   const go = (event: Event) => {
     const id = (event.target as Element).closest<HTMLElement>("[data-go]")?.dataset.go;
     const place = PLACES.findIndex((each) => each.id === id);
     if (place < 0) return;
-    const top = host.getBoundingClientRect().top + window.scrollY - header();
-    window.scrollTo({
-      top: top + (ZONES[place]! + 0.14) * window.innerHeight,
-      behavior: "instant",
-    });
+    // What stands there is asked for now, not once the page is at rest.
+    if (id === "shelf") shelf.fetch();
+    if (id === "dock") askForTruck();
+    window.scrollTo({ top: begins() + STOPS[place]! * NOTCH, behavior: "instant" });
+    player.dissolve();
   };
   rail.addEventListener("click", go);
   const watcher = new ResizeObserver(() => {
@@ -540,6 +565,7 @@ export function directJourney(
           layer.style.removeProperty(name);
       }
       veil.style.opacity = "";
+      for (const figure of all(host, "[data-count]")) figure.textContent = figure.dataset.count!;
       scene?.dispose();
       travel?.dispose();
       projection.dispose();

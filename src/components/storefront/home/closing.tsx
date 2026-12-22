@@ -36,8 +36,8 @@ export function Closing() {
   const content = closingFor(useSignedIn());
   const { printedName } = useShopName();
   return (
-    <section aria-labelledby="closing-title" className={css.story}>
-      <div className="mx-auto grid w-full max-w-[var(--page-w,85rem)] grid-cols-12 items-center gap-x-6 px-10 py-16">
+    <section data-stop aria-labelledby="closing-title" className={css.story}>
+      <div className="mx-auto grid w-full max-w-[var(--page-w,85rem)] grid-cols-12 items-center gap-x-6 px-10 py-10">
         <div className="col-span-8">
           <h2 id="closing-title" className={cn(serif.className, css.close)}>
             Ly in tên <em>{printedName}</em>
