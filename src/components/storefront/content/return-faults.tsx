@@ -49,7 +49,7 @@ export function ReturnFaults() {
     <section
       data-stop=""
       aria-labelledby="loi-duoc-tra"
-      className="page-screen bg-stock-paper text-stock-ink flex flex-col justify-center"
+      className="page-screen bg-stock-paper text-stock-ink flex flex-col justify-center overflow-x-clip"
     >
       <div className={cn(contentContainer, "py-10")}>
         <div className="flex items-baseline justify-between gap-x-10">
