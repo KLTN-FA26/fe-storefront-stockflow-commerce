@@ -33,14 +33,20 @@ interface BagPanel {
   bottom: number;
 }
 
-export type ProductLook = { picture: LandingAssetId } & (
-  { shape: "CUP"; wall: CupWall } | { shape: "BAG"; panel: BagPanel }
-);
+export type ProductLook = {
+  picture: LandingAssetId;
+  /** Paper takes the ink into itself; on plastic the ink lies on the wall as a film. */
+  surface: "paper" | "plastic";
+  /** The material's own colour, taken from the photograph, for the piece laid flat. */
+  flat: string;
+} & ({ shape: "CUP"; wall: CupWall } | { shape: "BAG"; panel: BagPanel });
 
 /** Measured on the supplied photographs (the opaque outline of each, row by row). */
 export const PRODUCT_LOOKS: Record<string, ProductLook> = {
   CUP_PAPER_WHITE: {
     picture: "A1-1",
+    surface: "paper",
+    flat: "#f1efe9",
     shape: "CUP",
     wall: {
       top: 0.3,
@@ -53,6 +59,8 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
   },
   CUP_KRAFT: {
     picture: "A1-2",
+    surface: "paper",
+    flat: "#b98958",
     shape: "CUP",
     wall: {
       top: 0.3,
@@ -65,6 +73,8 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
   },
   CUP_PET: {
     picture: "A1-3",
+    surface: "plastic",
+    flat: "rgba(255,255,255,0.16)",
     shape: "CUP",
     wall: {
       top: 0.4,
@@ -77,6 +87,8 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
   },
   CUP_PP: {
     picture: "A1-4",
+    surface: "plastic",
+    flat: "rgba(255,255,255,0.34)",
     shape: "CUP",
     wall: {
       top: 0.3,
@@ -89,11 +101,15 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
   },
   BAG_KRAFT_BROWN: {
     picture: "A1-5",
+    surface: "paper",
+    flat: "#b78a5c",
     shape: "BAG",
     panel: { left: 0.142, right: 0.85, top: 0.3, bottom: 0.92 },
   },
   BAG_KRAFT_WHITE: {
     picture: "A1-6",
+    surface: "paper",
+    flat: "#efede7",
     shape: "BAG",
     panel: { left: 0.17, right: 0.83, top: 0.36, bottom: 0.918 },
   },
