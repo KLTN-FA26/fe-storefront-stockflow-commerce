@@ -40,7 +40,7 @@ def box(rect):
 def lines(page):
     for block in page.get_text("dict")["blocks"]:
         for line in block.get("lines", []):
-            yield "".join(span["text"] for span in line["spans"]).strip(), fitz.Rect(line["bbox"])
+            yield " ".join("".join(span["text"] for span in line["spans"]).split()), fitz.Rect(line["bbox"])
 
 
 def line(page, text):

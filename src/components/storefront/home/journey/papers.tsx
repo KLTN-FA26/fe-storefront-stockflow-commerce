@@ -4,7 +4,8 @@ import measured from "./papers.measured.json";
 
 /**
  * The two papers of a sale, laid one after the other on the sheet of paper photographed on the desk: pages of PDFs the
- * system's own document code drew from its sample sale, with the company as the seller. Nothing on them is typed here,
+ * system's own document code drew from its sample sale, with the company as the seller. On those PDFs the buyer's name was
+ * then made neutral and the freight line taken out (a unit price includes delivery). Nothing on them is typed here,
  * and nothing about where it stands either: the script that draws the pages (scripts/measure-papers.py) also measures
  * the lines that are marked, and every place below is worked out from that. Everything outside the sharp lines stays out
  * of focus, so a page is never a wall of small print and nothing like an account number can be read.
