@@ -86,19 +86,22 @@ export const STAGES: readonly Stage[] = [
  * screen, the five stages, and the moment the last one is over. The papers and the print stage have several beats and
  * get more room than the others.
  */
-export const STARTS = [0, 1, 2.45, 4.6, 6.2, 7.5, 8.8] as const;
+export const STARTS = [0, 1.2, 3.35, 5.5, 7.1, 8.4, 9.7] as const;
 /** After the last stage: the truck is gone, the dock sinks into the dark the next section opens on. */
 export const JOURNEY_EXIT = 0.4;
 export const JOURNEY_SPAN = STARTS[STARTS.length - 1]! + JOURNEY_EXIT;
-/** How long a stage takes to come in over the one before it, in the same units. */
-export const PASS = 0.56;
+/**
+ * How long each cut takes to the stage it leads to, in the same units; the opening screen has none. The first two
+ * hold something still across the cut - the cup, then the sheet that came off it - and get the room to be watched.
+ */
+export const PASSES = [0, 0.9, 1, 0.56, 0.56, 0.56] as const;
 
 /**
  * The moments at which a screen is composed and everything on it has settled: where a scroll that stops nearby is
  * eased to, so a mouse wheel lands on a finished picture. Offsets from each stage's start.
  */
 export const BEATS = {
-  design: { words: 0.3, flat: 0.8 },
+  design: { words: 0.4, flat: 1.12 },
   papers: { lines: 0.34, total: 0.7, signed: 1.14, plan: 1.5 },
   sample: { proof: 0.4, plant: 0.96 },
   cartons: { scanned: 0.62 },
@@ -121,13 +124,14 @@ export const RESTS: readonly number[] = [
  */
 export function restFor(at: number, going: number): number {
   for (let index = 1; index <= STAGES.length; index += 1) {
-    const from = STARTS[index]! - PASS;
+    const pass = PASSES[index]!;
+    const from = STARTS[index]! - pass;
     const settled = STARTS[index]! + Object.values(BEATS[STAGES[index - 1]!.id])[0]!;
     if (at > from && at < settled) {
-      // Going down, a pass two fifths done is finished; going back up, it is undone from the same distance.
-      if (at >= from + PASS * (going < 0 ? 0.6 : 0.4)) return settled;
+      // Going down, a cut a third done is played to its end; going back up, it is undone from two fifths.
+      if (at >= from + pass * (going < 0 ? 0.6 : 0.34)) return settled;
       const before = RESTS.filter((rest) => rest <= from).at(-1)!;
-      return from - before <= 0.3 ? before : at;
+      return from - before <= (going < 0 ? 0.4 : 0.15) ? before : at;
     }
   }
   let nearest = at;
@@ -150,5 +154,7 @@ export function restFor(at: number, going: number): number {
  */
 export const CUP_MARKS = [
   { x: 0.73, y: 0.53, size: 0.74 },
-  { x: 0.455, y: 0.54, size: 0.44 },
+  { x: 0.462, y: 0.56, size: 0.5 },
 ] as const;
+/** Its size at the design stage without WebGL, where the band is drawn beside it at the cup's own scale. */
+export const CUP_SIZE_DRAWN = 0.42;

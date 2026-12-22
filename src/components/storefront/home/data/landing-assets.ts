@@ -55,8 +55,20 @@ export type LandingAssetId = keyof typeof LANDING_ASSETS;
  * ANH-CAN-TAO.md orders them; a supplied picture that differs is corrected here, nowhere else.
  */
 export const PRINT_ZONES = {
-  /** C1: the cup's printable wall - its half-widths at the top and the bottom of the band, and how far its middle sags towards the lens (the cup is seen from a little above). */
-  cup: { centre: 0.4945, top: 0.2, bottom: 0.83, halfTop: 0.359, halfBottom: 0.27, bow: 0.026 },
+  /**
+   * C1: the cup's printable wall - its half-widths at the top and the bottom of the band, measured on the cut-out,
+   * and how far its middle bows. The lens stood a third of the way down the cup: the band's foot bows down, its top
+   * a little up. Its height gives the flat piece the 12 oz template's own proportions (269.39 x 117.43 mm).
+   */
+  cup: {
+    centre: 0.4955,
+    top: 0.175,
+    bottom: 0.845,
+    halfTop: 0.3705,
+    halfBottom: 0.2735,
+    bow: 0.021,
+    rise: -0.007,
+  },
   /** P9: the blank label on the carton the scanner points at. */
   carton: { left: 0.392, top: 0.326, width: 0.136, height: 0.238 },
   /** P8: the blank sheet on the desk, seen from straight above. */

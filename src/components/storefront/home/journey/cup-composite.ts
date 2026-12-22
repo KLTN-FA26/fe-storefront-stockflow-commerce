@@ -96,6 +96,8 @@ export interface CupWall {
   halfBottom: number;
   /** How far the band's middle hangs below its ends, for a cup seen from a little above. */
   bow: number;
+  /** The same at the band's top edge, where the lens stood level with it (less, even upwards); `bow` when left out. */
+  rise?: number;
 }
 
 /** The artwork as a band with tiny gaps in the ink, drawn once per name and colour and shared by every cup. */
@@ -147,12 +149,23 @@ export function bendBand(
     const facing = Math.sqrt(Math.max(0, 1 - ((u0 + u1) / 2) ** 2));
     // Seen from a little above, the band's middle hangs lower than its ends.
     const sag = zone.bow * h * facing;
+    const sagTop = (zone.rise ?? zone.bow) * h * facing;
     const x0 = cx + u0 * zone.halfTop * w;
     const dw = (u1 - u0) * zone.halfTop * w + 1;
     // The strip leans in with the cup's taper: a shear carries its foot towards the middle.
     const lean = (u0 * (zone.halfBottom - zone.halfTop) * w) / tall;
     sheet.setTransform(1, 0, lean, 1, x0 - lean * top, 0);
-    sheet.drawImage(art, sx, 0, Math.min(sw, art.width - sx), art.height, 0, top + sag, dw, tall);
+    sheet.drawImage(
+      art,
+      sx,
+      0,
+      Math.min(sw, art.width - sx),
+      art.height,
+      0,
+      top + sagTop,
+      dw,
+      tall + sag - sagTop,
+    );
   }
   sheet.setTransform(1, 0, 0, 1, 0, 0);
 }

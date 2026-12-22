@@ -91,6 +91,43 @@
   );
 }
 
+/*
+ * The first two cuts are made in the lens, not by an edge crossing the screen. The papers arrive on the same strip as
+ * the desk before them, lapped over it by a soft top edge (`--lap`) that is only there while the strip runs.
+ */
+.journey[data-live="true"] .scene[data-scene="design"] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.journey[data-live="true"] .scene[data-scene="papers"] {
+  --lap: 0;
+  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / calc(1 - var(--lap))) 0%, #000 14%);
+}
+
+/* A hand on the camera: the pictures behind the cup are never quite still. The same breath for all, in step. */
+@keyframes breath {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.014;
+  }
+}
+
+.journey[data-live="true"] .scene:is([data-scene="hero"], [data-scene="design"]) .plateFrame {
+  animation: breath 7s ease-in-out infinite alternate;
+}
+
+.optics {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+
 /* The frame centres the photograph's box over the screen; the box inside it is what the timeline moves. */
 .plateFrame {
   position: absolute;
@@ -316,6 +353,41 @@
   line-height: 1.12;
   font-weight: 700;
   letter-spacing: 0;
+}
+
+/*
+ * The opening words come in with the page, on the individual `translate` property: the timeline that later takes
+ * them away writes `transform`, so the two never meet.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .hero [data-line] {
+    animation: rise 1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .hero .mask:nth-child(2) [data-line] {
+    animation-delay: 90ms;
+  }
+
+  .hero .mask:nth-child(3) [data-line] {
+    animation-delay: 180ms;
+  }
+
+  .hero [data-body] {
+    animation: settle 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.45s backwards;
+  }
+}
+
+@keyframes rise {
+  from {
+    translate: 0 112%;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
 }
 
 .lede {
@@ -552,6 +624,55 @@
 }
 
 /* ---- the cup of the opening screen and the design stage ---- */
+.cupLayer {
+  display: contents;
+}
+
+.journey[data-live="true"] .cupLayer {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* The band as a sheet of paper (band-scene.ts), and the drawing's lines round it: over every picture. */
+.sheet {
+  display: none;
+}
+
+.dims {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.journey[data-live="true"][data-band="sheet"] .sheet {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dims path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 66%, transparent);
+  stroke-width: 1;
+}
+
+.dims text {
+  fill: color-mix(in srgb, var(--ink) 88%, transparent);
+  font-size: clamp(0.8125rem, 1.8svh, 1rem);
+  font-variant-numeric: tabular-nums;
+}
+
 .cup {
   position: absolute;
   z-index: 1;
@@ -574,7 +695,8 @@
   width: 100%;
   height: 100%;
   /* The cut-out was shot under a neutral light: a touch warmer and lower, it sits in the plates' evening. */
-  filter: brightness(0.94) sepia(0.12) saturate(1.06);
+  filter: brightness(calc(0.94 + var(--glow, 0) * 0.17)) sepia(calc(0.12 + var(--glow, 0) * 0.16))
+    saturate(1.06);
 }
 
 /* What the cup throws on the surface it stands on; the cut-out's own contact shadow is thin. */
@@ -636,6 +758,10 @@
   letter-spacing: 0.04em;
   white-space: nowrap;
   color: color-mix(in srgb, var(--ink) 74%, transparent);
+}
+
+.journey[data-live="true"][data-band="sheet"] :is(.unrolled, .flatNote) {
+  display: none;
 }
 
 .flatNote span {

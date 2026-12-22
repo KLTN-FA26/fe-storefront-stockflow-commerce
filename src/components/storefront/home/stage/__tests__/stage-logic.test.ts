@@ -6,7 +6,7 @@ import { LANDING_ASSETS } from "../../data/landing-assets";
 import {
   CUP_MARKS,
   JOURNEY_SPAN,
-  PASS,
+  PASSES,
   RESTS,
   restFor,
   STAGES,
@@ -46,7 +46,8 @@ describe("the journey's stages", () => {
       const next = STARTS[index + 2]!;
       const rests = RESTS.filter((rest) => rest >= STARTS[index + 1]! && rest < next);
       expect(rests.length).toBeGreaterThan(0);
-      if (index < STAGES.length - 1) expect(rests.at(-1)!).toBeLessThanOrEqual(next - PASS);
+      if (index < STAGES.length - 1)
+        expect(rests.at(-1)!).toBeLessThanOrEqual(next - PASSES[index + 2]!);
     });
   });
 
@@ -59,12 +60,12 @@ describe("the journey's stages", () => {
     // A little way down the opening screen is nobody's moment: the scroll stays where it was left.
     expect(restFor(0.3, 1)).toBe(0.3);
     // A stage half way in is brought in; one that has barely started is let go again.
-    expect(restFor(papers! - PASS * 0.4, 1)).toBe(settled);
-    expect(restFor(papers! - PASS * 0.9, 1)).toBe(RESTS[2]);
+    expect(restFor(papers! - PASSES[2] * 0.4, 1)).toBe(settled);
+    expect(restFor(papers! - PASSES[2] * 0.9, 1)).toBe(RESTS[2]);
     // Going back up, the pass is undone from the same distance.
-    expect(restFor(papers! - PASS * 0.5, -1)).toBe(RESTS[2]);
+    expect(restFor(papers! - PASSES[2] * 0.5, -1)).toBe(RESTS[2]);
     for (let at = 0; at <= JOURNEY_SPAN; at += 0.05) {
-      for (const going of [1, -1]) expect(Math.abs(restFor(at, going) - at)).toBeLessThan(1);
+      for (const going of [1, -1]) expect(Math.abs(restFor(at, going) - at)).toBeLessThan(1.1);
     }
   });
 });

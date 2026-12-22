@@ -95,6 +95,8 @@ const shot = (x: number, y: number, rest: Omit<Shot, "fx" | "fy">): Shot => ({
 
 /** The lens's positions over the desk, in the order the stage visits them. */
 export const SHOTS = {
+  /** Still turning down to the desk: leant further back, not yet as close. */
+  arrive: shot(298, 440, { s: 1.08, cx: 11.5, cy: 4, tilt: 34, soft: 0.5 }),
   /** The sheet on the desk, whole, with the pen beside it. */
   desk: shot(298, 440, { s: 1.14, cx: 11.5, cy: 1, tilt: 21, soft: 0.3 }),
   /** The quote's first line: product, cartons, price a carton. */

@@ -18,13 +18,16 @@ import { downPage, Papers, PAPERS, QUOTE_LINES, SHOTS, type Shot } from "./paper
 import type { TruckScene, TruckState } from "./truck-scene";
 import { PlatePrint, PRESS_CUPS, PROOF_CUPS, ProofSheet } from "./proof-sheet";
 
+import { createBandStage, type BandStage } from "./band-stage";
 import { drawCupComposite } from "./cup-composite";
 import css from "./journey.module.css";
+import { EDGE_OFFSET, mountRackFocus, type RackFocus } from "./rack-focus";
 import {
   BEATS,
   CUP_MARKS,
+  CUP_SIZE_DRAWN,
   JOURNEY_SPAN,
-  PASS,
+  PASSES,
   restFor,
   STAGES,
   STARTS,
@@ -32,7 +35,13 @@ import {
 } from "./stages";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+/** Whether the browser can draw the band as a sheet and the cut in the lens; asked once. */
+let sheetable: boolean | null = null;
+const canDrawSheet = () =>
+  (sheetable ??= Boolean(document.createElement("canvas").getContext("webgl2")));
 const share = (value: number) => `${value * 100}%`;
+
+const millimetres = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
 const button =
   "inline-flex h-12 items-center justify-center rounded-[var(--r-md)] px-6 text-base font-semibold transition-colors";
@@ -323,6 +332,13 @@ export function ImageJourney({
   const cup = useRef<HTMLDivElement>(null);
   const printed = useRef<HTMLCanvasElement>(null);
   const unrolled = useRef<HTMLCanvasElement>(null);
+  /** The band as a sheet of paper over the cup's photograph, once the journey runs and WebGL is there. */
+  const sheet = useRef<HTMLCanvasElement>(null);
+  const dims = useRef<SVGSVGElement>(null);
+  const band = useRef<BandStage | null>(null);
+  /** Where the first cut is made (rack-focus.ts), and the blur of the second one's swing. */
+  const optics = useRef<HTMLCanvasElement>(null);
+  const whip = useRef<SVGFEGaussianBlurElement>(null);
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
   const [live, setLive] = useState(false);
   /** How much of the band is off the cup right now, and what the scroll redraws the cup with. */
@@ -344,6 +360,13 @@ export function ImageJourney({
       const now = look.current;
       // Until the photograph is here nothing is drawn: no stand-in cup flashes up before it.
       if (!now.photo && LANDING_ASSETS.C1.ready) return;
+      if (now.photo && now.ink && band.current?.mount(now.photo)) {
+        // The sheet carries the print; the picture under it is the bare cup.
+        band.current.setLook(now.ink, now.name);
+        if (printed.current)
+          drawCupComposite(printed.current, { photo: now.photo, ink: "", text: "" });
+        return;
+      }
       if (printed.current)
         drawCupComposite(printed.current, {
           photo: now.photo,
@@ -430,6 +453,42 @@ export function ImageJourney({
         })
         .catch(() => undefined);
     };
+    const drawn = !canDrawSheet();
+    host.dataset.band = drawn ? "drawn" : "sheet";
+    const direct =
+      cup.current && sheet.current
+        ? createBandStage({
+            stage: host.firstElementChild as HTMLElement,
+            cup: cup.current,
+            canvas: sheet.current,
+            dims: dims.current,
+            flatArea,
+            start: CUP_MARKS[0],
+          })
+        : null;
+    band.current = direct;
+    // The first cut's lens. Until its pictures are here (or without WebGL) the second picture simply dissolves in.
+    const focus = { cut: 0, first: 0, second: 1, flare: 0 };
+    let lens1: RackFocus | null = null;
+    const drawFocus = () => {
+      const canvas = optics.current;
+      if (!lens1 || !canvas) return;
+      const on = focus.first > 0 || focus.cut > 0;
+      canvas.style.visibility = on ? "visible" : "hidden";
+      if (on) lens1.draw(focus);
+    };
+    if (!drawn && optics.current)
+      void mountRackFocus(
+        optics.current,
+        LANDING_ASSETS.P0.src,
+        LANDING_ASSETS.P1.src,
+        () => gone,
+      ).then((made) => {
+        if (gone) return made?.dispose();
+        lens1 = made;
+        if (made) host.dataset.lens = "true";
+        drawFocus();
+      });
     const context = gsap.context(() => {
       const scenes = gsap.utils.toArray<HTMLElement>("[data-scene]");
       const within = (scene: HTMLElement, selector: string) =>
@@ -448,7 +507,7 @@ export function ImageJourney({
             // Where a stopped scroll is eased to (stages.ts): on to a composed moment, never far against the hand.
             snapTo: (progress, self) =>
               restFor(progress * JOURNEY_SPAN, self?.direction ?? 1) / JOURNEY_SPAN,
-            duration: { min: 0.4, max: 1.1 },
+            duration: { min: 0.4, max: 1.8 },
             delay: 0.14,
             ease: "power2.inOut",
             inertia: false,
@@ -457,95 +516,175 @@ export function ImageJourney({
       });
       const [, DESIGN, PAPERS_AT, SAMPLE, CARTONS, TRUCK, END] = STARTS;
 
-      // ---- the opening screen plays once on arrival; the scroll only takes it away
+      // ---- the opening screen: its words come in by themselves, in the stylesheet; the scroll only takes them away
       const hero = scenes[0]!;
-      gsap.from(within(hero, "[data-line]"), {
-        yPercent: 110,
-        duration: 1,
-        stagger: 0.1,
-        ease: "power4.out",
+      // ---- first cut, from the counter to the design desk: a match cut made in a rack focus. The cup holds its
+      // place, sharp; behind it the cafe goes out of focus, the lamp flares, and focus comes back on the desk's lamp
+      // over the same table line. Only then does the lens track on, and the cup glides to its place at the desk.
+      const cut = DESIGN - PASSES[1];
+      within(hero, "[data-line]").forEach((line, row) => {
+        // The words clear the frame before the light goes: the cut itself is picture only.
+        timeline.fromTo(
+          line,
+          { yPercent: 0 },
+          { yPercent: -140, duration: 0.2, ease: "power2.in", immediateRender: false },
+          cut - 0.1 + row * 0.035,
+        );
       });
-      gsap.from(within(hero, "[data-body]"), {
-        opacity: 0,
-        y: 18,
-        duration: 0.8,
-        delay: 0.4,
-        stagger: 0.09,
-        ease: "power2.out",
-      });
-      timeline.to(
-        within(hero, "[data-copy]"),
-        { opacity: 0, y: -40, duration: 0.3, ease: "power1.in" },
-        0.3,
+      timeline.fromTo(
+        within(hero, "[data-body]"),
+        { opacity: 1, y: 0 },
+        {
+          opacity: 0,
+          y: -18,
+          duration: 0.18,
+          stagger: 0.025,
+          ease: "power1.in",
+          immediateRender: false,
+        },
+        cut - 0.08,
       );
+      // One dolly in, through the cut and out the other side.
       timeline.fromTo(
         within(hero, "[data-plate]"),
-        { scale: 1.04 },
-        { scale: 1.14, duration: 1, ease: "none" },
+        { scale: 1.03 },
+        { scale: 1.15, duration: DESIGN, ease: "sine.in" },
         0,
       );
-
-      // ---- the cup: on the counter, then on the designer's desk, then it leaves with its print laid flat
-      const mark = (index: 0 | 1) => {
-        const at = CUP_MARKS[index];
-        return { "--mx": at.x, "--my": at.y, scale: at.size };
-      };
-      gsap.set(cup.current, { ...mark(0), xPercent: -50, yPercent: -50, opacity: 1 });
-      gsap.from(cup.current, { yPercent: -46, duration: 1.1, ease: "power3.out" });
-      timeline.to(cup.current, { ...mark(1), duration: 0.56, ease: "sine.inOut" }, DESIGN - 0.5);
-      const peel = { fed: 0 };
-      timeline.to(
-        peel,
-        {
-          fed: 1,
-          duration: 0.4,
-          ease: "sine.inOut",
-          onUpdate: () => {
-            fed.current = peel.fed;
-            paint.current();
+      const focusTo = (to: Partial<typeof focus>, at: number, duration: number, ease: string) =>
+        timeline.to(focus, { ...to, duration, ease }, at);
+      focusTo({ first: 1 }, cut, 0.5, "sine.inOut");
+      focusTo({ flare: 1 }, cut + 0.16, 0.3, "sine.in");
+      focusTo({ cut: 1 }, cut + 0.3, 0.36, "sine.inOut");
+      focusTo({ flare: 0 }, cut + 0.46, 0.4, "sine.out");
+      focusTo({ second: 0 }, cut + 0.42, 0.46, "sine.inOut");
+      if (direct) {
+        const { show } = direct;
+        gsap.set(cup.current, { opacity: 1 });
+        timeline.to(show, { glow: 1, duration: 0.3, ease: "sine.in" }, cut + 0.16);
+        timeline.to(show, { glow: 0, duration: 0.4, ease: "sine.out" }, cut + 0.46);
+        timeline.to(
+          show,
+          {
+            mx: CUP_MARKS[1].x,
+            my: CUP_MARKS[1].y,
+            size: drawn ? CUP_SIZE_DRAWN : CUP_MARKS[1].size,
+            duration: 0.56,
+            ease: "sine.inOut",
           },
-        },
-        DESIGN + BEATS.design.words + 0.06,
-      );
-      timeline.fromTo(
-        "[data-flat-note]",
-        { opacity: 0, y: 14 },
-        { opacity: 1, y: 0, duration: 0.1 },
-        DESIGN + BEATS.design.flat - 0.12,
-      );
-      // The next stage's pass crosses the desk from the right; the cup and its print go as it reaches them.
-      timeline.to(
-        cup.current,
-        { opacity: 0, "--my": CUP_MARKS[1].y - 0.03, duration: 0.16, ease: "power1.in" },
-        PAPERS_AT - PASS * 0.62,
-      );
-      timeline.set(cup.current, { visibility: "hidden" }, PAPERS_AT - PASS * 0.2);
+          DESIGN - 0.18,
+        );
+        // Half a turn on the way: the name goes out of sight and the band's other name comes round to the front.
+        timeline.to(show, { turn: 0.25, duration: 0.8, ease: "sine.inOut" }, DESIGN - 0.42);
+
+        // ---- at the desk: the band opens from its seam, comes off the cup and hangs flat; a light goes along it
+        // and leaves the safe area's line behind; its width and height are drawn
+        const peel = DESIGN + BEATS.design.words + 0.02;
+        timeline.to(show, { open: 1, duration: 0.52, ease: "sine.inOut" }, peel);
+        timeline.to(show, { place: 1, duration: 0.48, ease: "sine.inOut" }, peel + 0.08);
+        timeline.to(show, { check: 1, duration: 0.28, ease: "sine.inOut" }, peel + 0.42);
+        timeline.to(show, { dims: 1, duration: 0.18, ease: "sine.out" }, peel + 0.52);
+
+        // ---- second cut, from the desk to the papers: a whip tilt down, matched on the sheet. The lens swings from
+        // the desk's edge to its top; the room goes by as a vertical blur, and the cut is inside it. The sheet stays
+        // in frame, sharp, comes down on the desk that arrives, and is drawn aside: the quote is what was under it.
+        const swing = PAPERS_AT - PASSES[2];
+        timeline.to(show, { swing: 1, duration: PASSES[2] * 0.86, ease: "power1.inOut" }, swing);
+        timeline.to(show, { desk: 1, duration: 0.56, ease: "sine.inOut" }, swing + 0.26);
+        timeline.to(show, { off: 1, duration: 0.46, ease: "sine.in" }, PAPERS_AT - 0.16);
+        if (drawn)
+          timeline.fromTo(
+            "[data-flat-note]",
+            { opacity: 0, y: 14 },
+            { opacity: 1, y: 0, duration: 0.1 },
+            peel + 0.52,
+          );
+        direct.render();
+      }
+      const papers = scenes[2];
+      const world = [scenes[1]!, host.querySelector<HTMLElement>("[data-cup-layer]")!];
+      if (papers) {
+        const swing = PAPERS_AT - PASSES[2];
+        const reel = { at: 0 };
+        const layers = [...world, papers];
+        const place = () => {
+          const { at } = reel;
+          const moving = at > 0.002 && at < 0.998;
+          // The two pictures are one strip going up past the lens, the second lapped over the first; the seam is
+          // out of the frame while the blur can still hide it.
+          for (const layer of world)
+            layer.style.transform = moving ? `translateY(${-at * 100}%)` : "";
+          papers.style.transform = at < 0.998 ? `translateY(${(1 - at) ** 1.8 * 102}%)` : "";
+          papers.style.setProperty("--lap", String(Math.min(1, (1 - at) * 16)));
+          world[1]!.style.visibility = at > 0.9 ? "hidden" : "";
+          // The blur is the swing's own speed, not a decoration: none at rest, most where it goes fastest.
+          const speed = Math.sin(Math.PI * at) ** 1.4;
+          whip.current?.setAttribute("stdDeviation", `0 ${(speed * 62).toFixed(1)}`);
+          const filter = moving && speed > 0.01 ? "url(#journey-whip)" : "";
+          for (const layer of layers) layer.style.filter = filter;
+        };
+        timeline.fromTo(
+          reel,
+          { at: 0 },
+          { at: 1, duration: PASSES[2] * 0.86, ease: "power2.inOut", onUpdate: place },
+          swing,
+        );
+      }
 
       // ---- every stage: its pass in, its picture's drift, its words
       scenes.slice(1).forEach((scene, offset) => {
         const index = offset + 1;
         const at = STARTS[index]!;
         const next = STARTS[index + 1]!;
+        const pass = PASSES[index]!;
         const length = next - at;
+        const design = scene.dataset.scene === "design";
+        const cutIn = design || scene.dataset.scene === "papers";
         const before = scenes[index - 1]!;
-        gsap.set(scene, { "--w": 0, visibility: "hidden" });
-        timeline.set(scene, { visibility: "visible" }, at - PASS);
-        timeline.to(scene, { "--w": 1, duration: PASS, ease: "sine.inOut" }, at - PASS);
+        gsap.set(scene, { "--w": cutIn ? 1 : 0, visibility: "hidden" });
+        if (design) {
+          // The lens has already made the cut on the picture before; this one takes over from an identical frame.
+          timeline.set(scene, { visibility: "visible" }, at - 0.1);
+          timeline.fromTo(
+            scene,
+            { opacity: 0 },
+            { opacity: 1, duration: 0.08, ease: "none" },
+            at - 0.1,
+          );
+        } else {
+          timeline.set(scene, { visibility: "visible" }, at - pass);
+        }
+        if (!cutIn) timeline.to(scene, { "--w": 1, duration: pass, ease: "sine.inOut" }, at - pass);
         // What is fully covered is not painted.
         timeline.set(before, { visibility: "hidden" }, at + 0.01);
         // The picture's layers move at their own speeds for as long as the screen is up.
         timeline.fromTo(
           within(scene, "[data-plate]"),
-          { scale: scene.dataset.scene === "truck" ? 1.06 : 1.12 },
-          { scale: 1.01, duration: length + PASS, ease: "none" },
-          at - PASS,
+          { scale: design ? 1.15 : scene.dataset.scene === "truck" ? 1.06 : 1.12 },
+          { scale: design ? 1.12 : 1.01, duration: length + pass, ease: "none" },
+          design ? at : at - pass,
         );
+        if (design)
+          // The table's edge stays on the line the cut matched it to; the lens tracks right with the cup.
+          timeline.fromTo(
+            within(scene, "[data-plate]"),
+            { xPercent: 0, yPercent: -EDGE_OFFSET * 115 },
+            { xPercent: -4.5, duration: 0.7, ease: "sine.inOut" },
+            at - 0.12,
+          );
         timeline.fromTo(
           within(scene, "[data-fg]"),
           { xPercent: 16, yPercent: 6 },
-          { xPercent: -14, yPercent: -2, duration: length + PASS, ease: "none" },
-          at - PASS,
+          { xPercent: -14, yPercent: -2, duration: length + pass, ease: "none" },
+          at - pass,
         );
+        if (design)
+          timeline.fromTo(
+            within(scene, "[data-fg]"),
+            { opacity: 0 },
+            { opacity: 0.6, duration: 0.3, ease: "sine.inOut" },
+            at,
+          );
         // Words: the kicker, the headline line by line out of its mask, the figure, the sentence. All of it is
         // in place by the stage's first rest.
         timeline.fromTo(
@@ -608,10 +747,11 @@ export function ImageJourney({
         });
         // The words stay until the next stage's pass is over them.
         if (index < scenes.length - 1) {
+          const over = PASSES[index + 1]!;
           timeline.to(
             within(scene, "[data-copy]"),
             { opacity: 0, duration: 0.16, ease: "power1.in" },
-            next - PASS * 0.6,
+            design ? next - over + 0.02 : next - over * 0.6,
           );
         }
       });
@@ -628,8 +768,10 @@ export function ImageJourney({
       if (lens && tilt) {
         const P = PAPERS_AT;
         const beat = BEATS.papers;
-        gsap.set(lens, lensAt(SHOTS.desk));
-        gsap.set(tilt, { "--tilt": SHOTS.desk.tilt });
+        // The lens is still turning down when the desk comes into frame.
+        gsap.set(lens, lensAt(SHOTS.arrive));
+        gsap.set(tilt, { "--tilt": SHOTS.arrive.tilt });
+        move(SHOTS.desk, P - PASSES[2] * 0.6, PASSES[2] * 0.42);
         const quote = paper("quote");
         const signed = paper("signed");
         const plan = paper("plan");
@@ -640,11 +782,11 @@ export function ImageJourney({
           page(quote),
           { "--ft": downPage(PAPERS[0]!.sharp[0]), "--fb": downPage(PAPERS[0]!.sharp[1]) },
           { "--ft": downPage(QUOTE_LINES[0]), "--fb": downPage(QUOTE_LINES[1]), duration: 0.02 },
-          P - PASS,
+          P - PASSES[2],
         );
         // In to the quote's lines as the stage arrives; then down the page to what is to pay, and the highlighter
         // crosses the total.
-        move(SHOTS.quoteLines, P - 0.16, 0.44);
+        move(SHOTS.quoteLines, P - 0.16, 0.4);
         move(SHOTS.quoteTotal, P + beat.lines + 0.06, 0.24);
         timeline.fromTo(
           page(quote),
@@ -704,7 +846,7 @@ export function ImageJourney({
           within(sample, "[data-plate]"),
           { filter: "blur(7px)" },
           { filter: "blur(0px)", duration: 0.4, ease: "power1.out" },
-          SAMPLE - PASS * 0.7,
+          SAMPLE - PASSES[3] * 0.7,
         );
         timeline.to(
           within(sample, "[data-figure], [data-body]"),
@@ -771,10 +913,17 @@ export function ImageJourney({
       );
       timeline.eventCallback("onUpdate", () => {
         const now = timeline.time();
+        if (now <= DESIGN) drawFocus();
+        if (direct && now < PAPERS_AT + 0.5) {
+          fed.current = direct.show.open;
+          direct.render();
+          if (drawn) paint.current();
+        }
         // Two stages before the dock, the model is fetched.
         if (now > SAMPLE) askForTruck();
         let stage = 0;
-        while (stage < STAGES.length && now >= STARTS[stage + 1]! - PASS / 2) stage += 1;
+        while (stage < STAGES.length && now >= STARTS[stage + 1]! - PASSES[stage + 1]! / 2)
+          stage += 1;
         if (rail && rail.dataset.at !== String(stage)) rail.dataset.at = String(stage);
         if (fill) {
           const told = Math.max(1, Math.min(STAGES.length, stage));
@@ -801,6 +950,8 @@ export function ImageJourney({
       timeline.to("[data-rail]", { opacity: 0, y: 16, duration: 0.16, ease: "power1.in" }, END);
       timeline.set({}, {}, JOURNEY_SPAN);
     }, host);
+    // The photograph may have arrived before the journey was set up.
+    paint.current();
     // Pictures and fonts arriving change heights above and below: measure again once the page has settled.
     const settle = window.setTimeout(() => ScrollTrigger.refresh(), 600);
     return () => {
@@ -810,12 +961,22 @@ export function ImageJourney({
       truckScene.current?.dispose();
       truckScene.current = null;
       context.revert();
+      for (const layer of host.querySelectorAll<HTMLElement>("[data-scene], [data-cup-layer]")) {
+        layer.style.transform = "";
+        layer.style.filter = "";
+        layer.style.visibility = "";
+      }
+      band.current = null;
+      direct?.dispose();
+      lens1?.dispose();
+      delete host.dataset.band;
+      delete host.dataset.lens;
       delete host.dataset.live;
       fed.current = 0;
       paint.current();
       setLive(false);
     };
-  }, []);
+  }, [flatArea]);
 
   return (
     <section
@@ -827,7 +988,9 @@ export function ImageJourney({
     >
       <div className={css.stage}>
         <div data-scene="hero" className={cn(css.scene, css.hero)}>
-          <Plate id="P0" />
+          <Plate id="P0">
+            <canvas ref={optics} aria-hidden className={css.optics} />
+          </Plate>
           <div className={css.shade} />
           <div data-copy className={css.opening}>
             <h1 className={css.headline}>
@@ -866,34 +1029,58 @@ export function ImageJourney({
             methods={methods}
           />
         ))}
-        {/* The cup of the opening screen and the design stage; there its band comes off and lies flat beside it. */}
-        <div ref={cup} className={css.cup}>
-          <span className={css.cupShadow} />
-          <div className={css.cupBody}>
+        {/* The cup of the opening screen and the design stage; there its band comes off and hangs flat beside it. */}
+        <div data-cup-layer className={css.cupLayer}>
+          <div ref={cup} className={css.cup}>
+            <span className={css.cupShadow} />
+            <div className={css.cupBody}>
+              <canvas
+                ref={printed}
+                width={800}
+                height={1000}
+                role="img"
+                aria-label="Chiếc ly giấy mang tên quán bạn vừa gõ"
+              />
+            </div>
             <canvas
-              ref={printed}
-              width={800}
-              height={1000}
-              role="img"
-              aria-label="Chiếc ly giấy mang tên quán bạn vừa gõ"
+              ref={unrolled}
+              aria-hidden
+              className={css.unrolled}
+              style={{ width: share(UNROLL_REACH.width), height: share(UNROLL_REACH.height) }}
             />
+            <p data-flat-note className={css.flatNote}>
+              Khuôn in trải phẳng
+              {flatArea ? (
+                <span>
+                  {millimetres(flatArea.widthMm)} × {millimetres(flatArea.heightMm)} mm
+                </span>
+              ) : null}
+            </p>
           </div>
-          <canvas
-            ref={unrolled}
-            aria-hidden
-            className={css.unrolled}
-            style={{ width: share(UNROLL_REACH.width), height: share(UNROLL_REACH.height) }}
-          />
-          <p data-flat-note className={css.flatNote}>
-            Khuôn in trải phẳng
-            {flatArea ? (
-              <span>
-                {flatArea.widthMm.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ×{" "}
-                {flatArea.heightMm.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} mm
-              </span>
-            ) : null}
-          </p>
         </div>
+        <canvas ref={sheet} aria-hidden className={css.sheet} />
+        <svg ref={dims} aria-hidden className={css.dims}>
+          <defs>
+            <filter
+              id="journey-whip"
+              x="0"
+              y="-12%"
+              width="100%"
+              height="124%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feGaussianBlur ref={whip} stdDeviation="0 0" />
+            </filter>
+          </defs>
+          <path data-dim="across" />
+          <path data-dim="upright" />
+          <text data-dim-text="across" textAnchor="middle">
+            {flatArea ? `${millimetres(flatArea.widthMm)} mm` : "Khuôn in trải phẳng"}
+          </text>
+          <text data-dim-text="upright" textAnchor="middle" dominantBaseline="middle">
+            {flatArea ? `${millimetres(flatArea.heightMm)} mm` : ""}
+          </text>
+        </svg>
         <div className={css.grain} />
         <ol data-rail data-at="0" className={css.rail}>
           <li aria-hidden className={css.railLine}>
