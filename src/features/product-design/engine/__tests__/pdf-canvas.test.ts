@@ -191,6 +191,7 @@ describe("print layers", () => {
   const ops = compose({
     surface: cupBody,
     content,
+    library: {},
     target: "print",
     sizer,
     fonts: FONTS,

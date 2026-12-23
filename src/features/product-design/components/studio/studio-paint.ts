@@ -204,14 +204,14 @@ export function paintSurface(
   const surface = services.surfaces.byCode[code];
   if (surface === undefined || !(pxPerMm > 0)) return;
   const frames = target === "print" ? null : choiceFrames(services, surface);
+  const shown = services.livePreview.document ?? services.editor.store.getState().document;
   const ops = compose({
     frames: target === "editor" && frames ? frameGuides(surface, frames) : null,
     printed: target !== "editor" && frames ? printedClip(surface, frames) : null,
     paper,
     surface,
-    content:
-      (services.livePreview.document ?? services.editor.store.getState().document).surfaces[code] ??
-      NO_CONTENT,
+    content: shown.surfaces[code] ?? NO_CONTENT,
+    library: shown.library ?? {},
     target,
     sizer: services.sizer,
     fonts: services.fonts,

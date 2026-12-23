@@ -106,6 +106,7 @@ function isTooThin(el: DesignElement): boolean {
     case "drawing":
       return el.strokes.some((s) => s.mode === "draw" && s.sizeMm * scale < MIN_LINE_MM);
     case "image":
+    case "shape":
       return false;
   }
 }

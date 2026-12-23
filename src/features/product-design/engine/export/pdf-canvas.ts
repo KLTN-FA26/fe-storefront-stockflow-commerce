@@ -290,6 +290,10 @@ export function createPdfCanvas(
     },
     moveTo,
     lineTo,
+    bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number) {
+      if (current === null) moveTo(x1, y1);
+      curveTo(x1, y1, x2, y2, x, y);
+    },
     closePath() {
       if (current === null) return;
       path.push("h");

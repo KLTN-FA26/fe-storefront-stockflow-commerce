@@ -4,6 +4,7 @@ import { drawFrames, drawGuides } from "./guides";
 import type { DrawOp } from "./ops";
 import { paintImage, paintText, placed, tracePath } from "./paint";
 import { drawPattern } from "./patterns";
+import { drawShape } from "./shape";
 import { drawWarpedImage } from "./warped-image";
 
 /** The slice of the canvas 2D API the executor uses, so a recording fake (or a PDF shim) can stand in. */
@@ -16,6 +17,7 @@ export type Ctx2D = Pick<
   | "beginPath"
   | "moveTo"
   | "lineTo"
+  | "bezierCurveTo"
   | "arc"
   | "closePath"
   | "clip"
@@ -145,6 +147,9 @@ function run(op: DrawOp, ctx: Ctx2D, env: RenderEnv): void {
       break;
     case "drawing":
       drawDrawing(ctx, op, env);
+      break;
+    case "shape":
+      drawShape(ctx, op, env);
       break;
     case "arcText":
       drawArcText(ctx, op, env);

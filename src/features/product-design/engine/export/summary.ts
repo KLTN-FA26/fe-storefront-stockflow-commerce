@@ -28,7 +28,7 @@ function formatMm(mm: number): string {
   return String(Math.round(mm * 100) / 100);
 }
 
-/** Colours printed by one surface: its background plus every visible text, outline and drawn stroke. */
+/** Colours printed by one surface: its background plus every visible text, outline, drawn stroke and shape. */
 function surfaceColors(content: SurfaceContent): string[] {
   const { background } = content;
   const colors: string[] = [];
@@ -39,6 +39,10 @@ function surfaceColors(content: SurfaceContent): string[] {
     if (element.type === "text") {
       colors.push(element.color);
       if (element.outline) colors.push(element.outline.color);
+    }
+    if (element.type === "shape") {
+      colors.push(...element.colors);
+      if (element.base) colors.push(element.base.color);
     }
     // An erase stroke removes ink; its colour is never printed.
     if (element.type === "drawing") {

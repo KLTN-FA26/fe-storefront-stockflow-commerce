@@ -1,5 +1,6 @@
 import type {
   DesignElement,
+  DesignLibrary,
   Hex,
   ImageElement,
   SurfaceContent,
@@ -12,12 +13,15 @@ import type { PrintSurface } from "../surfaces/types";
 import { arcGlyphs } from "./arc-text";
 import type { FontRegistry, TextMeasurer } from "./fonts";
 import type { ComposeTarget, DrawOp, ImageOp, TextOp } from "./ops";
+import { shapeOp } from "./shape";
 import { layoutText } from "./text-layout";
 import type { FrameGuides } from "../surfaces/print-frames";
 
 export type ComposeInput = {
   surface: PrintSurface;
   content: SurfaceContent;
+  /** The document's library drawings (`{}` when it has none). */
+  library: DesignLibrary;
   target: ComposeTarget;
   sizer: ElementSizer;
   fonts: FontRegistry;
@@ -80,6 +84,8 @@ function drawElement(el: DesignElement, input: ComposeInput): DrawOp {
       return wrappedOrRigidImage(el, input);
     case "text":
       return wrappedOrRigidText(el, input);
+    case "shape":
+      return shapeOp(el, input);
     case "drawing":
       return {
         op: "drawing",

@@ -536,6 +536,7 @@ describe("execute: text along the arc", () => {
           }),
         ],
       },
+      library: {},
       target: "print",
       sizer,
       fonts: FONTS,

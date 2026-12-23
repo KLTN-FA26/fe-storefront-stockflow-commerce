@@ -83,7 +83,7 @@ describe("design document schema", () => {
     expect(parsedText).toMatchObject({ type: "text", outline: { color: "#FFFFFF" }, wrap: true });
     expect(elementSchema.parse(imageEl("i")).type).toBe("image");
     expect(elementSchema.parse(drawingEl("d", { strokes: [stroke] })).type).toBe("drawing");
-    expect(elementSchema.safeParse({ ...textEl("x"), type: "shape" }).success).toBe(false);
+    expect(elementSchema.safeParse({ ...textEl("x"), type: "sticker" }).success).toBe(false);
     expect(elementSchema.safeParse({ ...imageEl("x"), type: "text" }).success).toBe(false);
     expect(elementSchema.safeParse(textEl("x", { opacity: 1.5 })).success).toBe(false);
     expect(elementSchema.safeParse(imageEl("x", { widthMm: 0 })).success).toBe(false);

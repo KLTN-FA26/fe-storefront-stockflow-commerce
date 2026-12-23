@@ -1,5 +1,5 @@
 import type { DesignElement } from "../../document/schema";
-import { containmentPoints, elementOutline } from "../../geometry/element";
+import { containmentPoints, elementOutline, paintedBox } from "../../geometry/element";
 import { alongEdges, pointInPolygon } from "../../geometry/polygon";
 import type { PointMm } from "../../geometry/types";
 import type { PrintFrames } from "../../surfaces/print-frames";
@@ -61,7 +61,7 @@ export function areaIssues(
   frames: PrintFrames | null,
 ): PreflightIssue[] {
   const { input, surface, code } = scope;
-  const outline = pulledIn(elementOutline(el, surface, input.sizer(el)));
+  const outline = pulledIn(elementOutline(el, surface, paintedBox(el, input.sizer)));
   const at = { surfaceCode: code, elementId: el.id };
   const outside: PreflightIssue = {
     ruleId: "OUTSIDE_PRINT_AREA",

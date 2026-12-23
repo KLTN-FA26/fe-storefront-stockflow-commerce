@@ -55,6 +55,16 @@ export function parseArtPath(d: string): readonly ArtCmd[] {
   return path;
 }
 
+/** Whether `d` is canonical, for the document's schema. */
+export function isArtPath(d: string): boolean {
+  try {
+    parseArtPath(d);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Starts a path on `ctx` and lays `path` in it, ready to fill. */
 export function traceArt(
   ctx: Pick<

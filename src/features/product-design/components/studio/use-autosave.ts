@@ -19,7 +19,7 @@ import { designDocumentQuery, designQuery } from "../../queries";
 import type { Design, DesignDocumentRecord } from "../../types";
 import type { AutosaveControls } from "./studio-context";
 import { createDraftKeeper, type DraftKeeper } from "./unsaved-draft";
-import { normalizeInks } from "../../engine/document/inks";
+import { documentForSave } from "../../engine/document/library";
 
 /** The latest edit is not stored yet in these states: leaving the page would lose it. */
 const UNSAVED: ReadonlySet<AutosaveState> = new Set(["pending", "saving", "offline", "error"]);
@@ -93,8 +93,9 @@ export function useAutosave(
 
   const save = useEffectEvent(async (document: DesignDocument, version: number) => {
     const send = async (at: number) => {
-      // FE-02 §A4: a v2 document lists every colour it sets as an ink, and every image its tone and inks.
-      const record = await mutateAsync({ version: at, document: normalizeInks(document) });
+      // FE-02 §A4: a v2 document lists every colour it sets as an ink, and every image its tone and inks; drawings no
+      // element uses are left out (the editor keeps them for an undo).
+      const record = await mutateAsync({ version: at, document: documentForSave(document) });
       knownRef.current = Math.max(knownRef.current, record.version);
       storedRef.current = record.checksum;
       return { version: record.version, savedAt: record.updatedAt };

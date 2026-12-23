@@ -1,7 +1,12 @@
 import type { DesignElement, SurfaceContent } from "../document/schema";
 
-/** How long a text's own words may run in its layer name. */
+/** How long a text's own words, or a shape's name, may run in its layer name. */
 const TEXT_IN_NAME = 28;
+
+function shortened(text: string): string {
+  const words = text.replace(/\s+/g, " ").trim();
+  return words.length > TEXT_IN_NAME ? `${words.slice(0, TEXT_IN_NAME - 1)}…` : words;
+}
 
 /** The layer name of an element: its number on the page (as the design brief counts) and what it is. */
 export function elementLayerName(el: DesignElement, number: number): string {
@@ -10,11 +15,10 @@ export function elementLayerName(el: DesignElement, number: number): string {
       return `${number} · Ảnh / logo`;
     case "drawing":
       return `${number} · Nét vẽ tay`;
-    case "text": {
-      const words = el.content.replace(/\s+/g, " ").trim();
-      const shown = words.length > TEXT_IN_NAME ? `${words.slice(0, TEXT_IN_NAME - 1)}…` : words;
-      return `${number} · Chữ “${shown}”`;
-    }
+    case "shape":
+      return `${number} · Hình “${shortened(el.name)}”`;
+    case "text":
+      return `${number} · Chữ “${shortened(el.content)}”`;
   }
 }
 

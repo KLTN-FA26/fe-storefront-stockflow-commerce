@@ -50,14 +50,17 @@ export {
   type Background,
   type DesignDocument,
   type DesignElement,
+  type DesignLibrary,
   type DrawingElement,
   type Hex,
   type ImageElement,
   type ImageTone,
   type Ink,
+  type LibraryDrawing,
   type PatternId,
   type PrintBlock,
   type Placement,
+  type ShapeElement,
   type Stroke,
   type SurfaceContent,
   type TextElement,
@@ -74,6 +77,13 @@ export {
   setBackgroundAll,
   updateElement,
 } from "./document/commands";
+export {
+  addToLibrary,
+  documentForSave,
+  newShapeElement,
+  pruneLibrary,
+  slotCount,
+} from "./document/library";
 export { DocumentHistory } from "./document/history";
 export {
   countColours,
@@ -116,6 +126,7 @@ export {
   elementOutline,
   hitTest,
   isWrapped,
+  paintedBox,
   wrapColumnMatrix,
   type ElementSizer,
   type Flip,

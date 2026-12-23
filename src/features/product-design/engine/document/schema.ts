@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { BASE_SHAPES } from "../artwork/base-shape";
+import { isArtPath } from "../artwork/path";
 import { printAreaCodeSchema } from "../template/schema";
 
 /**
@@ -97,10 +99,60 @@ export const drawingElementSchema = z.object({
   strokes: z.array(strokeSchema),
 });
 
+/** Most colours a library drawing has, and the longest its paths may be together (docs 12 §4.13, BE `LibraryGeometry`). */
+export const MAX_DRAWING_COLOURS = 4;
+const MAX_DRAWING_PATH_CHARS = 60_000;
+
+const libraryKeySchema = z.string().regex(/^[0-9a-f]{64}$/, "Expected a library key");
+const drawingColoursSchema = z.array(hexSchema).min(1).max(MAX_DRAWING_COLOURS);
+
+/**
+ * One drawing of the design library as the document keeps it (docs 12 §4.13): a copy of its outlines, so the design
+ * never changes when the library does. `width × height` is its box in its own units; a shape is filled with the colour
+ * at `slot` by its fill rule; `d` is the backend's canonical path (`parseArtPath`).
+ */
+export const libraryDrawingSchema = z.object({
+  name: z.string(),
+  width: positive,
+  height: positive,
+  shapes: z
+    .array(
+      z.object({
+        slot: z
+          .number()
+          .int()
+          .min(0)
+          .max(MAX_DRAWING_COLOURS - 1),
+        rule: z.enum(["nonzero", "evenodd"]),
+        d: z.string().refine(isArtPath, "Expected a library path"),
+      }),
+    )
+    .min(1)
+    .refine(
+      (shapes) => shapes.reduce((sum, { d }) => sum + d.length, 0) <= MAX_DRAWING_PATH_CHARS,
+      "The drawing is too detailed",
+    ),
+});
+
+/** A drawing of the design library, recoloured (`colors[i]` fills slot `i`), on a plain base when `base` is set. */
+export const shapeElementSchema = z.object({
+  ...elementBaseShape,
+  type: z.literal("shape"),
+  /** Key in the document's `library`. */
+  drawing: libraryKeySchema,
+  colors: drawingColoursSchema,
+  widthMm: positive,
+  heightMm: positive,
+  flipX: z.boolean(),
+  flipY: z.boolean(),
+  base: z.object({ shape: z.enum(BASE_SHAPES), color: hexSchema }).optional(),
+});
+
 export const elementSchema = z.discriminatedUnion("type", [
   imageElementSchema,
   textElementSchema,
   drawingElementSchema,
+  shapeElementSchema,
 ]);
 
 export const backgroundSchema = z.discriminatedUnion("kind", [
@@ -147,23 +199,46 @@ export const printBlockSchema = z.object({
   inks: z.array(inkSchema).max(MAX_INKS),
 });
 
+/** How many colours a drawing takes: its slots run from 0 without a gap. */
+export const slotCount = (drawing: LibraryDrawing): number =>
+  1 + Math.max(...drawing.shapes.map((shape) => shape.slot));
+
 /**
  * v1: no print method chosen, no `print` block, colours free (saved, never submitted). v2 (FE-02 §A4): a `print`
  * block, every colour one of its inks. The BE refuses a v1 with a block and a v2 without one.
  */
-export const designDocumentSchema = z.object({
-  schemaVersion: z.union([z.literal(1), z.literal(2)]),
-  templateCode: z.string().min(1),
-  sku: z.string().min(1),
-  print: printBlockSchema.optional(),
-  surfaces: z.partialRecord(printAreaCodeSchema, surfaceContentSchema),
-});
+export const designDocumentSchema = z
+  .object({
+    schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    templateCode: z.string().min(1),
+    sku: z.string().min(1),
+    print: printBlockSchema.optional(),
+    /** The library drawings the design uses, by their key (BE: SHA-256 of the outlines). */
+    library: z.record(libraryKeySchema, libraryDrawingSchema).optional(),
+    surfaces: z.partialRecord(printAreaCodeSchema, surfaceContentSchema),
+  })
+  .superRefine((doc, ctx) => {
+    // As the BE: every use names a drawing the document holds, with one colour per slot, hidden or not, v1 or v2.
+    const check = (use: { drawing: string; colors: readonly string[] }, path: PropertyKey[]) => {
+      const drawing = doc.library?.[use.drawing];
+      if (!drawing) ctx.addIssue({ code: "custom", path, message: "Unknown library drawing" });
+      else if (use.colors.length !== slotCount(drawing))
+        ctx.addIssue({ code: "custom", path, message: "Expected one colour per slot" });
+    };
+    for (const [code, surface] of Object.entries(doc.surfaces))
+      surface?.elements.forEach((el, i) => {
+        if (el.type === "shape") check(el, ["surfaces", code, "elements", i]);
+      });
+  });
 
 export type Placement = z.infer<typeof placementSchema>;
 export type ImageElement = z.infer<typeof imageElementSchema>;
 export type TextElement = z.infer<typeof textElementSchema>;
 export type Stroke = z.infer<typeof strokeSchema>;
 export type DrawingElement = z.infer<typeof drawingElementSchema>;
+export type ShapeElement = z.infer<typeof shapeElementSchema>;
+export type LibraryDrawing = z.infer<typeof libraryDrawingSchema>;
+export type DesignLibrary = Record<string, LibraryDrawing>;
 export type DesignElement = z.infer<typeof elementSchema>;
 export type Background = z.infer<typeof backgroundSchema>;
 export type SurfaceContent = z.infer<typeof surfaceContentSchema>;

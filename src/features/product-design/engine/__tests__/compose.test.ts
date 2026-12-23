@@ -32,6 +32,7 @@ const content: SurfaceContent = {
 const input = {
   surface: cupBody,
   content,
+  library: {},
   target: "print" as ComposeTarget,
   sizer,
   fonts: FONTS,
@@ -100,6 +101,7 @@ describe("compose", () => {
     const ops = compose({
       ...input,
       content: { ...content, elements: [{ ...imageEl("x"), hidden: true }] },
+      library: {},
       target: "print",
     });
     expect(ops.some((o) => o.op === "image")).toBe(false);
