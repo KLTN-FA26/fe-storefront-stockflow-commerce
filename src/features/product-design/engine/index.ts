@@ -77,6 +77,12 @@ export {
   updateElement,
 } from "./document/commands";
 export {
+  assignColours,
+  fitsLimit,
+  freeColour,
+  type ColourContext,
+} from "./document/assign-colours";
+export {
   addToLibrary,
   documentForSave,
   newShapeElement,
@@ -87,6 +93,7 @@ export { DocumentHistory } from "./document/history";
 export {
   countColours,
   hasContinuousImage,
+  inksOfBackground,
   isWhiteInk,
   MOST_COLOURS,
   inksOfElement,
