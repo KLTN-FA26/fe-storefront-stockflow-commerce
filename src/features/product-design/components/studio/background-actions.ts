@@ -11,6 +11,7 @@ import {
   type ColourContext,
   type DesignDocument,
   type EditorController,
+  type EditorState,
   type Hex,
   type PrintAreaCode,
 } from "../../engine";
@@ -90,8 +91,11 @@ export function applyBackgroundToAll(editor: EditorController, background: Backg
 export function colourContext(
   { editor, template, printConfig }: Pick<StudioServices, "editor" | "template" | "printConfig">,
   replacing: "none" | "background" | "all-backgrounds",
+  {
+    document,
+    activeSurface,
+  }: Pick<EditorState, "document" | "activeSurface"> = editor.store.getState(),
 ): ColourContext {
-  const { document, activeSurface } = editor.store.getState();
   const left =
     replacing === "none"
       ? document

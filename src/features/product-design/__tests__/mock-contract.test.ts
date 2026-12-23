@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { artworkOf } from "@/lib/api/mock-fixtures/design-artwork";
 import { MOCK_PRINT_CONFIGS } from "@/lib/api/mock-fixtures/design-print-configs";
 import type { MockResult } from "@/lib/api/mock-fixtures/design-rows";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
@@ -21,6 +22,7 @@ import {
   preflightIssueSchema,
   printConfigSchema,
 } from "../schemas";
+import { artworkListDtoSchema } from "../schemas-artwork";
 
 // The mock must answer what the feature's schemas parse: a contract drift between the design mock
 // (src/lib/api/mock-fixtures/design-*) and schemas.ts fails here, not in a screen. The store's own
@@ -47,6 +49,17 @@ function body(result: MockResult): unknown {
 }
 const parse = <S extends z.ZodType>(schema: S, result: MockResult): z.infer<S> =>
   schema.parse(body(result));
+
+describe("the design library", () => {
+  it.each(["BACKGROUND", "ELEMENT"] as const)("every %s of the mock reads", (kind) => {
+    const sent = artworkOf(kind);
+    const { groups, items } = artworkListDtoSchema.parse(sent);
+    expect(items).toHaveLength(sent.items.length);
+    expect(items.map((item) => item.colours.length).sort()).toEqual([1, 2, 3, 4]);
+    for (const { groupId } of items) expect(groups.map((g) => g.id)).toContain(groupId);
+    expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
+  });
+});
 
 describe("reads", () => {
   it("every listed design, its history, document, images and files parse", async () => {

@@ -12,6 +12,8 @@
 
 import type { AxiosRequestConfig } from "axios";
 
+import { artworkKindSchema } from "@/features/product-design/schemas-artwork";
+
 import { registerMockRoute } from "./mock-adapter";
 import { registerProjectRoutes, cloneAnswer } from "./mock-design-projects";
 import {
@@ -23,6 +25,7 @@ import {
   queryParams,
   respond,
 } from "./mock-design-request";
+import { artworkOf } from "./mock-fixtures/design-artwork";
 import {
   beDecision,
   beDraft,
@@ -171,6 +174,12 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
       ].map(([code, label]) => ({ code, label })),
     ),
   );
+  route("GET", "/design-library-items/studio", async (_, config) => {
+    const kind = artworkKindSchema.safeParse(queryParams(config).kind);
+    return kind.success
+      ? ok(artworkOf(kind.data))
+      : invalid("kind", "kind must be one of [BACKGROUND, ELEMENT]");
+  });
   route("GET", "/designs/:id", async (s, config) => viaBe(await s.get(id(config)), draft));
   route("POST", "/designs/:id/withdrawal", async (s, config) =>
     viaBe(await s.withdraw(id(config), bodyOf(config)), draft),
