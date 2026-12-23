@@ -70,6 +70,7 @@ export const ROW_TEXT = {
   noTemplate: "Bản này không gắn với khuôn in nào nên không gửi duyệt được. Hãy liên hệ cửa hàng.",
   noLayout: "Bản này chưa có bố cục đã lưu nên không gửi duyệt được. Hãy liên hệ cửa hàng.",
   notInProject: "Bản này không còn thuộc dự án.",
+  legacyPattern: "Thiết kế này dùng họa tiết đã ngừng. Hãy mở thiết kế, xem lại rồi gửi.",
   outdated: "File của bản này chưa khớp với thiết kế nên chưa gửi được. Hãy thử lại.",
 } as const;
 
@@ -78,11 +79,13 @@ const FINAL_CODES = ["DESIGN_PROJECT_ARCHIVED", "VALIDATION_FAILED"];
 
 /**
  * A stop the run words itself (the round's refusal says more than its code): its `message` is
- * what the customer reads.
+ * what the customer reads. `reopen`: the design it stopped on is to be opened in the studio.
  */
 export class SetStopError extends Error {
-  constructor(message: string) {
+  readonly reopen: boolean;
+  constructor(message: string, { reopen = false } = {}) {
     super(message);
+    this.reopen = reopen;
     this.name = "SetStopError";
   }
 }

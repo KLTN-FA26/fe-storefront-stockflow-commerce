@@ -24,6 +24,9 @@ export const STUDIO_LOAD_MESSAGES = {
   /** The design is the caller's but has no stored layout (`GET …/document` 404): nothing to open. */
   noLayout:
     "Bản này chưa có bố cục đã lưu nên không mở được trong trình thiết kế. Hãy liên hệ cửa hàng.",
+  /** The stored layout does not read: this page may be older than the one that saved it. */
+  unreadable:
+    "Trang này chưa đọc được bản thiết kế đã lưu. Hãy tải lại trang; nếu vẫn vậy, hãy liên hệ cửa hàng.",
 } as const;
 
 /**

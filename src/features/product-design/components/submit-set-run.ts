@@ -159,7 +159,14 @@ export function createSetRun(deps: SetRunDeps) {
     try {
       return await work();
     } catch (error) {
-      if (!signal.aborted) setRow(signal, id, { kind: "stopped", message: describeStop(error) });
+      if (!signal.aborted) {
+        const reopen = error instanceof SetStopError && error.reopen;
+        setRow(signal, id, {
+          kind: "stopped",
+          message: describeStop(error),
+          ...(reopen ? { reopen: true as const } : {}),
+        });
+      }
       throw error;
     }
   }

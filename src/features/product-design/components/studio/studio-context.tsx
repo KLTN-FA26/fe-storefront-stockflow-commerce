@@ -102,6 +102,11 @@ export type AutosaveControls = {
   storedChecksum(): string;
   /** The latest version the BE confirmed: a write outside autosave (the print choice, FE-02 §A3) sends it. */
   knownVersion(): number;
+  /**
+   * Saves the document shown when the stored one still names a removed pattern (it was read without it), unless this
+   * browser holds edits still to be offered back.
+   */
+  storeShown(): void;
 };
 
 /** The 3D view while one is shown (`Viewer3D` sets it): the preview export and the preflight panel use it. */

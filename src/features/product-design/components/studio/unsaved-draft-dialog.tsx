@@ -43,7 +43,7 @@ const offerOf = (draft: UnsavedDraft | null, because: KeptBecause): Offer | null
  * into the editor, and autosave stores them; "Bỏ qua" drops them and keeps the stored document.
  */
 export function UnsavedDraftDialog({ record }: { record: DesignDocumentRecord }) {
-  const { design, editor, readOnly } = useStudio();
+  const { design, editor, readOnly, autosave } = useStudio();
   const client = useQueryClient();
   // Read when the studio opens on the stored document, and again when it turns editable.
   const [offer, setOffer] = useState(() => offerOf(restorableDraft(design.id, record), "left"));
@@ -73,6 +73,7 @@ export function UnsavedDraftDialog({ record }: { record: DesignDocumentRecord })
   const skip = () => {
     forgetUnsavedDraft(design.id);
     setOffer(null);
+    autosave.storeShown();
   };
 
   return (
