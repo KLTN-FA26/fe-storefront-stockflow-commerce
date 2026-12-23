@@ -3,6 +3,7 @@ import {
   inksOfBackground,
   isWhiteStock,
   normalizeInks,
+  PATTERN_TILE_MM,
   releaseInks,
   setBackground,
   setBackgroundAll,
@@ -16,7 +17,9 @@ import {
   type PrintAreaCode,
 } from "../../engine";
 import { optionOf } from "../../print-option-schema";
+import { isTooLarge, withDrawing } from "./add-drawing";
 import type { StudioServices } from "./studio-context";
+import type { ArtworkChoice } from "./use-artwork-library";
 
 export type BackgroundKind = Background["kind"];
 
@@ -77,6 +80,30 @@ export function applyBackground(
     (doc) => withBackground(doc, code, background),
     session === undefined ? undefined : { gestureId: session },
   );
+}
+
+/**
+ * The picked library drawing as the open face's background, repeated at the size and angle of the pattern it replaces;
+ * the design keeps its own copy of the outlines. `"too-large"`: the design could not be stored with it, nothing changed.
+ */
+export function pickPattern(
+  { editor }: Pick<StudioServices, "editor">,
+  { item, colors }: ArtworkChoice,
+): "ok" | "too-large" {
+  const { document, activeSurface: code } = editor.store.getState();
+  const current = document.surfaces[code]?.background;
+  const { scale, rotationDeg } =
+    current?.kind === "pattern" ? current : { scale: PATTERN_TILE_MM.default, rotationDeg: 0 };
+  const next = withBackground(withDrawing(document, item), code, {
+    kind: "pattern",
+    drawing: item.key,
+    colors,
+    scale,
+    rotationDeg,
+  });
+  if (isTooLarge(next)) return "too-large";
+  editor.apply(() => next);
+  return "ok";
 }
 
 /** One background on every face, as one undo step. */
