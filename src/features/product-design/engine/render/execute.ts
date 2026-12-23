@@ -1,3 +1,5 @@
+import type { Mat2D } from "../geometry/affine";
+import type { RectMm } from "../geometry/types";
 import { drawArcText } from "./arc-text";
 import { drawDrawing } from "./drawing-layer";
 import { drawFrames, drawGuides } from "./guides";
@@ -35,6 +37,17 @@ export type Ctx2D = Pick<
   | "putImageData"
   | "createImageData"
 > & {
+  /**
+   * Draws `draw` once, in the units of the current transform and kept within `cell`, and repeats it at each of `places`
+   * at `opacity`; as one block when `group` (what overlaps inside does not show through). `key` names the drawing: the
+   * same key is the same drawing. Only a PDF context has it; without it the caller draws every place.
+   */
+  form?: (
+    spec: { key: string; cell: RectMm; group: boolean },
+    draw: (ctx: Ctx2D) => void,
+    places: readonly Mat2D[],
+    opacity: number,
+  ) => void;
   /** SF-7's dashed lines; absent on a context without it (they are then drawn solid). */
   setLineDash?: (segments: number[]) => void;
   fillStyle: unknown;

@@ -1,16 +1,18 @@
 import type { PDFDict, PDFDocument, PDFPage, PDFRef } from "pdf-lib";
 
+import type { VectorForm } from "./pdf-canvas";
 import { tagSrgb } from "./pdfx";
 
 /**
  * A page's artwork as vectors (`createPdfCanvas`'s `VectorArt`), its images already encoded as PNG:
- * content in page space naming `/VCs`, `/VGs<i>`, `/VIm<i>` and `/VL<i>`.
+ * content in page space naming `/VCs`, `/VGs<i>`, `/VIm<i>`, `/VFm<i>` and `/VL<i>`.
  */
 export type VectorPage = {
   content: string;
   images: Uint8Array[];
   alphas: number[];
   layers: string[];
+  forms: VectorForm[];
 };
 
 type PdfLib = typeof import("pdf-lib");
@@ -27,7 +29,7 @@ export function resourceDict(pdf: PDFDocument, lib: PdfLib, page: PDFPage, key: 
 
 /**
  * Puts `art` on `page` as a content stream of its own (so it comes before anything drawn after
- * it): its images (tagged sRGB), its alphas, the sRGB colour space and one optional-content group
+ * it): its images (tagged sRGB), its forms, its alphas, the sRGB colour space and one optional-content group
  * per layer, on by default. Returns the layers' groups, in order, for the catalog's `/OCProperties`.
  */
 export async function addVectorArt(
@@ -53,6 +55,18 @@ export async function addVectorArt(
     );
   });
   resourceDict(pdf, lib, page, "ColorSpace").set(PDFName.of("VCs"), srgb);
+  // PDF/X wants a form to name its own resources, not to read the page's.
+  const formResources = context.obj({ ExtGState: states, ColorSpace: { VCs: srgb } });
+  art.forms.forEach(({ content, bbox, group }, i) => {
+    const form = context.flateStream(content, {
+      Type: "XObject",
+      Subtype: "Form",
+      BBox: bbox,
+      Resources: formResources,
+      ...(group ? { Group: { Type: "Group", S: "Transparency", I: true } } : {}),
+    });
+    xObjects.set(PDFName.of(`VFm${i}`), context.register(form));
+  });
   const properties = resourceDict(pdf, lib, page, "Properties");
   const layers = art.layers.map((name, i) => {
     const ref = context.register(context.obj({ Type: "OCG", Name: PDFHexString.fromText(name) }));

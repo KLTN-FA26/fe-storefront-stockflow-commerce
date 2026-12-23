@@ -89,6 +89,12 @@ export function drawShape(ctx: Ctx2D, op: ShapeOp, env: RenderEnv): void {
     placed(ctx, matrix, opacity, () => fillPaths(ctx, paths));
     return;
   }
+  if (ctx.form) {
+    // The print file stays vector: the outlines in one transparency group.
+    const spec = { key: `shape:${op.id}`, cell: box, group: true };
+    ctx.form(spec, (form) => fillPaths(form, paths), [matrix], opacity);
+    return;
+  }
   const k = rasterScale(env.pxPerMm, Math.hypot(matrix[0], matrix[1]), box);
   if (k === undefined) return;
   const [w, h] = [layerPx(box.width, k), layerPx(box.height, k)];

@@ -745,6 +745,7 @@ describe("design file PDF/X-4", () => {
       content: "/OC /VL0 BDC\nq\n/VGs0 gs\n/VIm0 Do\nQ\nEMC",
       images: [PNG_1x1],
       alphas: [0.5],
+      forms: [],
       layers: ["1 · Ảnh / logo"],
     };
     const { pdf } = await load([cupPage({ bands: [], vector })]);

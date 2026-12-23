@@ -1,10 +1,11 @@
+import { transformArt, type ArtCmd } from "../artwork/path";
 import type { Background, DesignLibrary, LibraryDrawing } from "../document/schema";
 import { applyToPoint, invert, multiply, rotate, translate, type Mat2D } from "../geometry/affine";
 import type { PointMm, RectMm } from "../geometry/types";
 import type { PrintSurface } from "../surfaces/types";
 import type { Ctx2D, RenderEnv } from "./execute";
 import { keptLayers, recallLayer, rememberLayer } from "./layer-cache";
-import type { DrawOp } from "./ops";
+import type { DrawOp, ShapePath } from "./ops";
 import { drawingPaths, fillPaths } from "./shape";
 
 type PatternOp = Extract<DrawOp, { op: "pattern" }>;
@@ -12,10 +13,74 @@ type TileMm = PatternOp["tileMm"];
 /** What a tile needs of the env: its resolution, its layers and where they are kept. */
 type TileEnv = Pick<RenderEnv, "pxPerMm" | "createLayer" | "layerCache" | "transientResolution">;
 
-/** How far a tile drawn cell by cell reaches past its edges, so no hairline shows between two. */
+/** How far a tile is drawn past its edges, so no hairline shows between two. */
 export const TILE_BLEED_MM = 0.3;
 /** Largest tile (px) repeated by the canvas; a bigger one has few repeats and is drawn cell by cell. */
 const MAX_TILE_PIXELS = 2048 * 2048;
+
+/** The box a tile is drawn in: its own and the bleed. */
+export const tileBox = ({ w, h }: TileMm): RectMm => ({
+  x: -w / 2 - TILE_BLEED_MM,
+  y: -h / 2 - TILE_BLEED_MM,
+  width: w + 2 * TILE_BLEED_MM,
+  height: h + 2 * TILE_BLEED_MM,
+});
+
+/** The closed runs of a path, each from its own move. */
+function subpaths(path: readonly ArtCmd[]): ArtCmd[][] {
+  const runs: ArtCmd[][] = [];
+  for (const cmd of path) {
+    if (cmd.c === "M") runs.push([cmd]);
+    else runs.at(-1)?.push(cmd);
+  }
+  return runs;
+}
+
+/** A box that holds `run`: its points and control points. */
+function runBounds(run: readonly ArtCmd[]): RectMm {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const cmd of run) {
+    if (cmd.c === "Z") continue;
+    xs.push(cmd.x);
+    ys.push(cmd.y);
+    if (cmd.c === "C") {
+      xs.push(cmd.x1, cmd.x2);
+      ys.push(cmd.y1, cmd.y2);
+    }
+  }
+  const [x0, x1] = [xs.reduce((a, b) => Math.min(a, b)), xs.reduce((a, b) => Math.max(a, b))];
+  const [y0, y1] = [ys.reduce((a, b) => Math.min(a, b)), ys.reduce((a, b) => Math.max(a, b))];
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/**
+ * What shows inside `tileBox` once the tile is repeated: its own outlines and what its eight neighbours reach into the
+ * box, so a motif that stops at an edge runs on past it and no hairline is left between two tiles. Of a path only the
+ * runs near the box are taken: one that does not reach it changes nothing there, by either fill rule.
+ */
+export function tilePaths(paths: readonly ShapePath[], tile: TileMm): ShapePath[] {
+  const box = tileBox(tile);
+  const steps = [0, -1, 1];
+  return paths.flatMap((source) => {
+    const runs = subpaths(source.path).map((run) => ({ run, bounds: runBounds(run) }));
+    return steps.flatMap((j) =>
+      steps.flatMap((i) => {
+        const [dx, dy] = [i * tile.w, j * tile.h];
+        const near = runs.filter(
+          ({ bounds: b }) =>
+            b.x + dx < box.x + box.width &&
+            b.x + b.width + dx > box.x &&
+            b.y + dy < box.y + box.height &&
+            b.y + b.height + dy > box.y,
+        );
+        if (near.length === 0) return [];
+        const path = near.flatMap(({ run }) => run);
+        return [{ ...source, path: i || j ? transformArt(path, translate(dx, dy)) : path }];
+      }),
+    );
+  });
+}
 
 type PatternBackground = Extract<Background, { kind: "pattern" }>;
 
@@ -46,7 +111,7 @@ export function patternOp(
     origin: { x: x + width / 2, y: y + height / 2 },
     key,
     colors,
-    paths: drawing ? drawingPaths(drawing, colors, w, h) : [],
+    paths: drawing ? tilePaths(drawingPaths(drawing, colors, w, h), { w, h }) : [],
     tileMm: { w, h },
     rotationDeg,
   };
@@ -114,14 +179,6 @@ export function tileCells(
   return cells;
 }
 
-/** The box a tile is drawn in when it is placed cell by cell: its own and the bleed. */
-export const tileBox = ({ w, h }: TileMm): RectMm => ({
-  x: -w / 2 - TILE_BLEED_MM,
-  y: -h / 2 - TILE_BLEED_MM,
-  width: w + 2 * TILE_BLEED_MM,
-  height: h + 2 * TILE_BLEED_MM,
-});
-
 function clipTo(ctx: Ctx2D, rect: RectMm): void {
   ctx.beginPath();
   corners(rect).forEach(({ x, y }, i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
@@ -175,7 +232,7 @@ function tiledFill(ctx: Ctx2D, op: PatternOp, env: TileEnv | undefined): boolean
 /**
  * Paints a pattern background: its library drawing repeated over `op.bounds`, nothing under it (the stock shows between
  * the motifs). With an `env` and a context that makes patterns the tile is rastered once and repeated by the canvas;
- * otherwise every cell is drawn as outlines.
+ * otherwise the tile stays outlines, written once where the context has forms (a PDF), else in every cell.
  */
 export function drawPattern(ctx: Ctx2D, op: PatternOp, env?: TileEnv): void {
   if (op.paths.length === 0) return;
@@ -183,7 +240,15 @@ export function drawPattern(ctx: Ctx2D, op: PatternOp, env?: TileEnv): void {
   clipTo(ctx, op.bounds);
   if (!tiledFill(ctx, op, env)) {
     const box = tileBox(op.tileMm);
-    for (const cell of tileCells(op.bounds, op.origin, op.tileMm, op.rotationDeg)) {
+    const cells = tileCells(op.bounds, op.origin, op.tileMm, op.rotationDeg);
+    // A PDF writes the tile once and places it; without `form` every cell is written out.
+    ctx.form?.(
+      { key: `pattern:${op.key}`, cell: box, group: false },
+      (form) => fillPaths(form, op.paths),
+      cells,
+      1,
+    );
+    for (const cell of ctx.form ? [] : cells) {
       ctx.save();
       ctx.transform(...cell);
       clipTo(ctx, box);

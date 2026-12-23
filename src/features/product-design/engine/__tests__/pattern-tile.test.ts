@@ -9,7 +9,7 @@ import { applyToPoint, invert } from "../geometry/affine";
 import type { RectMm } from "../geometry/types";
 import { compose } from "../render/compose";
 import type { DrawOp } from "../render/ops";
-import { drawPattern, tileCells } from "../render/tile";
+import { drawPattern, tileCells, tilePaths } from "../render/tile";
 import { areaFramed } from "../surfaces/area-frame";
 import { createSurfaces } from "../surfaces";
 import {
@@ -128,6 +128,41 @@ describe("the cells of a pattern", () => {
   });
 });
 
+describe("the outlines of a tile", () => {
+  const rect = (x: number, y: number, w: number, h: number) => [
+    { c: "M" as const, x, y },
+    { c: "L" as const, x: x + w, y },
+    { c: "L" as const, x: x + w, y: y + h },
+    { c: "L" as const, x, y: y + h },
+    { c: "Z" as const },
+  ];
+  const tile = { w: 40, h: 30 };
+  const starts = (path: ReturnType<typeof rect>) =>
+    tilePaths([{ path, rule: "evenodd", color: "#1F4D3A" }], tile).map(({ path: p }) =>
+      p.flatMap((cmd) => (cmd.c === "M" ? [[cmd.x, cmd.y]] : [])),
+    );
+
+  it("run on into the next tile where they stop at an edge", () => {
+    // A stripe from the left edge to the right one.
+    expect(starts(rect(-20, -2, 40, 4))).toEqual([[[-20, -2]], [[-60, -2]], [[20, -2]]]);
+    // What pokes out on the right comes in on the left.
+    expect(starts(rect(15, 0, 10, 4))).toEqual([[[15, 0]], [[-25, 0]]]);
+  });
+
+  it("take no copy of what stays inside, even in one path with what does not", () => {
+    expect(starts(rect(-5, -5, 10, 10))).toEqual([[[-5, -5]]]);
+    const both = [...rect(-5, -5, 10, 10), ...rect(-20, -2, 40, 4)];
+    expect(starts(both)).toEqual([
+      [
+        [-5, -5],
+        [-20, -2],
+      ],
+      [[-60, -2]],
+      [[20, -2]],
+    ]);
+  });
+});
+
 describe("painting a pattern", () => {
   /** A context that makes patterns (the recording fake has none), and the patterns it made. */
   function patterning() {
@@ -221,7 +256,7 @@ describe("painting a pattern", () => {
     const cells = tileCells(op.bounds, op.origin, op.tileMm, op.rotationDeg);
     expect(of(rec, "transform")).toHaveLength(cells.length);
     expect(of(rec, "clip")).toHaveLength(cells.length + 1);
-    expect(of(rec, "fill")).toHaveLength(2 * cells.length);
+    expect(of(rec, "fill")).toHaveLength(op.paths.length * cells.length);
     // The first cell's clip: the 40 × 30 mm tile and 0.3 mm on every side.
     const corners = of(rec, "moveTo").map(([, x, y]) => [x, y]);
     expect(corners).toContainEqual([-20.3, -15.3]);
