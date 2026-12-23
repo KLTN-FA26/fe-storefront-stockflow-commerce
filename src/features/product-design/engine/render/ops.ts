@@ -1,8 +1,8 @@
-import type { Hex, PatternId, Stroke } from "../document/schema";
+import type { Hex, Stroke } from "../document/schema";
 import type { ArtCmd } from "../artwork/path";
 import type { Mat2D } from "../geometry/affine";
 import type { PolarWarp } from "../geometry/polar-warp";
-import type { PathCmd, RectMm } from "../geometry/types";
+import type { PathCmd, PointMm, RectMm } from "../geometry/types";
 import type { Guide } from "../surfaces/types";
 import type { ArcGlyph } from "./arc-text";
 import type { TextLayout } from "./text-layout";
@@ -35,12 +35,18 @@ export type DrawOp =
   | { op: "restore" }
   | { op: "clip"; path: PathCmd[] }
   | { op: "fill"; path: PathCmd[]; color: Hex }
+  /**
+   * A library drawing repeated over `bounds`: one tile of `tileMm`, its `paths` centred on its middle, has that middle
+   * at `origin`; the lattice turns about it. `key` and `colors` name what the paths are, for a cache.
+   */
   | {
       op: "pattern";
       bounds: RectMm;
-      patternId: PatternId;
-      colors: [Hex, Hex];
-      scale: number;
+      origin: PointMm;
+      key: string;
+      colors: Hex[];
+      paths: ShapePath[];
+      tileMm: { w: number; h: number };
       rotationDeg: number;
     }
   | { op: "image"; matrix: Mat2D; box: RectMm; assetId: string; opacity: number }

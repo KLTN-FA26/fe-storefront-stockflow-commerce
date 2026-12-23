@@ -1,5 +1,5 @@
 import type { BaseShape } from "../../artwork/base-shape";
-import type { DesignElement, SurfaceContent } from "../../document/schema";
+import type { DesignElement, DesignLibrary, SurfaceContent } from "../../document/schema";
 import type { FontRegistry } from "../../render/fonts";
 import { mm } from "./facts";
 
@@ -59,9 +59,15 @@ export function describe(el: DesignElement, fonts: FontRegistry) {
   }
 }
 
-export function backgroundOf(content: SurfaceContent | undefined): string {
+export function backgroundOf(
+  content: SurfaceContent | undefined,
+  library: DesignLibrary = {},
+): string {
   const background = content?.background;
   if (!background || background.kind === "none") return "Không có nền (để màu vật liệu)";
   if (background.kind === "color") return `Màu trơn ${background.color} phủ toàn vùng in`;
-  return `Họa tiết ${background.patternId}, màu ${background.colors.join(" và ")}`;
+  const { drawing, colors, scale, rotationDeg } = background;
+  const name = library[drawing]?.name;
+  const turned = rotationDeg === 0 ? "" : `, xoay ${mm(rotationDeg)}°`;
+  return `Họa tiết${name ? ` “${name}”` : ""}, ô ${mm(scale)} mm${turned}, màu ${colors.join(" và ")}`;
 }

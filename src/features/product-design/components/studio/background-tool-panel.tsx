@@ -15,15 +15,13 @@ import {
   type BackgroundKind,
 } from "./background-actions";
 import { ColorField } from "./color-field";
-import { PatternOptions } from "./pattern-options";
 import { RadioCard } from "./radio-card";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import { useEditorState, useStudio } from "./studio-context";
 
-const KINDS: readonly { kind: BackgroundKind; label: string }[] = [
+const KINDS: readonly { kind: Exclude<BackgroundKind, "pattern">; label: string }[] = [
   { kind: "none", label: "Không nền" },
   { kind: "color", label: "Màu" },
-  { kind: "pattern", label: "Họa tiết" },
 ];
 
 const NO_BACKGROUND_HINT =
@@ -34,8 +32,7 @@ const activeBackground = (s: EditorState): Background =>
   s.document.surfaces[s.activeSurface]?.background ?? NO_BACKGROUND;
 
 /**
- * The Nền tool's options for the active surface: none, one colour, or a pattern (its own options,
- * `PatternOptions`). A bag, with several faces, can copy the background to all of them ("Áp dụng
+ * The Nền tool's options for the active surface: none, or one colour. A bag, with several faces, can copy the background to all of them ("Áp dụng
  * cho mọi mặt", one undo step). On kraft stock a near-white colour is warned about.
  */
 export function BackgroundToolPanel() {
@@ -56,7 +53,7 @@ export function BackgroundToolPanel() {
         value={background.kind}
         disabled={readOnly}
         onValueChange={(kind) => {
-          if (!isBackgroundKind(kind)) return;
+          if (!isBackgroundKind(kind) || kind === "pattern") return;
           set(backgroundOfKind(kind, background));
         }}
         className="gap-2"
@@ -81,9 +78,6 @@ export function BackgroundToolPanel() {
           onChange={(color) => set({ kind: "color", color })}
           warnOnKraft={kraft}
         />
-      ) : null}
-      {background.kind === "pattern" ? (
-        <PatternOptions background={background} kraft={kraft} readOnly={readOnly} onChange={set} />
       ) : null}
       {surfaces.order.length > 1 ? (
         <Button

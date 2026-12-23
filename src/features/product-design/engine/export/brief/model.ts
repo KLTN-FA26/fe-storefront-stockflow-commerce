@@ -154,7 +154,7 @@ export function buildDesignBrief(input: {
         areaMm: { width: box.width, height: box.height },
         topLabel: cup ? "miệng ly" : "mép trên vùng in",
         centreLabel: cup ? "giữa mặt trước" : `giữa ${area.name.toLocaleLowerCase("vi")}`,
-        background: backgroundOf(content),
+        background: backgroundOf(content, document.library),
         elements,
       },
     ];

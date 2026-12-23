@@ -46,7 +46,7 @@ export {
   MAX_DOCUMENT_BYTES,
   MAX_INKS,
   MAX_ELEMENTS_PER_SURFACE,
-  PATTERN_IDS,
+  PATTERN_TILE_MM,
   type Background,
   type DesignDocument,
   type DesignElement,
@@ -57,7 +57,6 @@ export {
   type ImageTone,
   type Ink,
   type LibraryDrawing,
-  type PatternId,
   type PrintBlock,
   type Placement,
   type ShapeElement,
@@ -167,7 +166,6 @@ export {
   type Ctx2D,
   type RenderEnv,
 } from "./render/execute";
-export { drawPattern } from "./render/patterns";
 export { strokePolygon } from "./render/brush";
 export {
   browserDecode,

@@ -67,31 +67,6 @@ describe("compose", () => {
     });
   });
 
-  it("paints a pattern background over the flat bounds", () => {
-    const ops = compose({
-      ...input,
-      content: {
-        ...content,
-        background: {
-          kind: "pattern",
-          patternId: "stripes",
-          colors: ["#112233", "#445566"],
-          scale: 2,
-          rotationDeg: 30,
-        },
-      },
-    });
-    expect(opOf(ops, "pattern")).toEqual({
-      op: "pattern",
-      bounds: cupBody.flatBounds,
-      patternId: "stripes",
-      colors: ["#112233", "#445566"],
-      scale: 2,
-      rotationDeg: 30,
-    });
-    expect(ops.some((o) => o.op === "fill")).toBe(false);
-  });
-
   it("paints no background for kind none", () => {
     const ops = compose({ ...input, content: { ...content, background: { kind: "none" } } });
     expect(ops.map((o) => o.op)).toEqual(["save", "clip", "image", "text", "restore"]);

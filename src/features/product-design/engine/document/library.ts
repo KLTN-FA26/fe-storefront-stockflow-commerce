@@ -15,11 +15,13 @@ export function addToLibrary(
   return { ...doc, library: { ...doc.library, [key]: drawing } };
 }
 
-/** The keys the document uses, hidden elements included (they may be shown again). */
+/** The keys the document's backgrounds and elements use, hidden elements included (they may be shown again). */
 function usedDrawings(doc: DesignDocument): Set<string> {
   const used = new Set<string>();
-  for (const surface of Object.values(doc.surfaces))
+  for (const surface of Object.values(doc.surfaces)) {
+    if (surface?.background.kind === "pattern") used.add(surface.background.drawing);
     for (const el of surface?.elements ?? []) if (el.type === "shape") used.add(el.drawing);
+  }
   return used;
 }
 

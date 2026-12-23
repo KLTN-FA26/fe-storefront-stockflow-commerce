@@ -3,8 +3,8 @@ import { drawDrawing } from "./drawing-layer";
 import { drawFrames, drawGuides } from "./guides";
 import type { DrawOp } from "./ops";
 import { paintImage, paintText, placed, tracePath } from "./paint";
-import { drawPattern } from "./patterns";
 import { drawShape } from "./shape";
+import { drawPattern } from "./tile";
 import { drawWarpedImage } from "./warped-image";
 
 /** The slice of the canvas 2D API the executor uses, so a recording fake (or a PDF shim) can stand in. */

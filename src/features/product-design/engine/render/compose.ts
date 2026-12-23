@@ -15,6 +15,7 @@ import type { FontRegistry, TextMeasurer } from "./fonts";
 import type { ComposeTarget, DrawOp, ImageOp, TextOp } from "./ops";
 import { shapeOp } from "./shape";
 import { layoutText } from "./text-layout";
+import { patternOp } from "./tile";
 import type { FrameGuides } from "../surfaces/print-frames";
 
 export type ComposeInput = {
@@ -98,7 +99,7 @@ function drawElement(el: DesignElement, input: ComposeInput): DrawOp {
   }
 }
 
-function backgroundOps({ content, surface }: ComposeInput): DrawOp[] {
+function backgroundOps({ content, surface, library }: ComposeInput): DrawOp[] {
   const { background } = content;
   switch (background.kind) {
     case "none":
@@ -106,16 +107,7 @@ function backgroundOps({ content, surface }: ComposeInput): DrawOp[] {
     case "color":
       return [{ op: "fill", path: surface.productOutline(), color: background.color }];
     case "pattern":
-      return [
-        {
-          op: "pattern",
-          bounds: surface.flatBounds,
-          patternId: background.patternId,
-          colors: background.colors,
-          scale: background.scale,
-          rotationDeg: background.rotationDeg,
-        },
-      ];
+      return [patternOp(background, surface, library)];
   }
 }
 

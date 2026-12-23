@@ -21,14 +21,7 @@ import {
   type DrawingElement,
   type PrintAreaCode,
 } from "../engine";
-import {
-  bagM,
-  cup12oz,
-  drawingEl,
-  imageEl,
-  recordingCtx,
-  type RecordingCtx,
-} from "../engine/__tests__/fixtures";
+import { bagM, cup12oz, drawingEl, imageEl, recordingCtx } from "../engine/__tests__/fixtures";
 import { designBackend, draftIn, STUDIO_PRODUCTS, type StudioProduct } from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
 
@@ -796,7 +789,7 @@ describe("the background", () => {
     stateOf(seen).document.surfaces[code]?.background;
   const radio = (name: string) => screen.getByRole("radio", { name });
 
-  it("is none, a colour or a pattern, one face at a time", async () => {
+  it("is none or a colour, one face at a time", async () => {
     const user = userEvent.setup();
     const seen = await openBag();
     await pickTool(user, "Nền (G)");
@@ -808,23 +801,16 @@ describe("the background", () => {
     await user.click(within(colours).getByRole("button", { name: "Xanh dương #2563EB" }));
     expect(backgroundOf(seen, "FRONT")).toEqual({ kind: "color", color: "#2563EB" });
 
-    await user.click(radio("Họa tiết"));
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({
-      kind: "pattern",
-      patternId: "dots",
-      colors: ["#2563EB", expect.any(String)],
-    });
-
     await user.click(screen.getByRole("radio", { name: "Mặt sau (không in)" }));
     expect(radio("Không nền")).toBeChecked();
     expect(backgroundOf(seen, "BACK")).toEqual({ kind: "none" });
     await user.click(screen.getByRole("radio", { name: "Mặt trước" }));
-    expect(radio("Họa tiết")).toBeChecked();
+    expect(radio("Màu")).toBeChecked();
 
     await user.click(radio("Không nền"));
     expect(backgroundOf(seen, "FRONT")).toEqual({ kind: "none" });
     await undo(user);
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({ kind: "pattern" });
+    expect(backgroundOf(seen, "FRONT")).toEqual({ kind: "color", color: "#2563EB" });
   });
 
   it("warns that kraft cannot print a white background", async () => {
@@ -839,62 +825,11 @@ describe("the background", () => {
     expect(screen.getByText("Chất liệu này khó lên màu trắng hoặc rất nhạt.")).toBeInTheDocument();
   });
 
-  it("picks a pattern from previews drawn by the engine, with two colours, a scale and a rotation", async () => {
-    const user = userEvent.setup();
-    const seen = await openBag();
-    const painted = new Map<HTMLCanvasElement, RecordingCtx>();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (
-      this: HTMLCanvasElement,
-    ) {
-      const rec = painted.get(this) ?? recordingCtx();
-      painted.set(this, rec);
-      return rec.ctx as unknown as CanvasRenderingContext2D;
-    } as never);
-    await pickTool(user, "Nền (G)");
-    await user.click(radio("Họa tiết"));
-
-    const previews = [
-      ...screen.getByRole("radiogroup", { name: "Họa tiết" }).querySelectorAll("canvas"),
-    ];
-    expect(previews).toHaveLength(6);
-    for (const canvas of previews) {
-      const rec = painted.get(canvas)!;
-      expect(rec.sets.fillStyle?.[0]).toBe("#9CA3AF"); // the ground first, then the motif
-      expect(rec.sets.fillStyle).toContain("#374151");
-    }
-
-    await user.click(radio("Kẻ sọc"));
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({ patternId: "stripes" });
-    await user.click(radio("Chấm bi"));
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({ patternId: "dots" });
-
-    const motif = screen.getByRole("group", { name: "Màu họa tiết" });
-    await user.click(within(motif).getByRole("button", { name: "Đỏ #DC2626" }));
-    const ground = screen.getByRole("group", { name: "Màu nền họa tiết" });
-    await user.click(within(ground).getByRole("button", { name: "Vàng #FACC15" }));
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({ colors: ["#FACC15", "#DC2626"] });
-
-    const scale = slider("Cỡ họa tiết");
-    expect(scale).toHaveAttribute("aria-valuetext", "10 mm");
-    act(() => scale.focus());
-    await user.keyboard("{ArrowRight}{ArrowRight}");
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({ scale: 12 });
-    act(() => slider("Góc xoay họa tiết").focus());
-    await user.keyboard("{End}");
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({ rotationDeg: 180 });
-    await user.keyboard("{Home}");
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({ rotationDeg: 0 });
-
-    await undo(user); // the rotation went from 180 to 0 as one step of its own
-    expect(backgroundOf(seen, "FRONT")).toMatchObject({ rotationDeg: 180 });
-  });
-
-  it("sets a pattern background on every bag face in one undo step", async () => {
+  it("sets a background on every bag face in one undo step", async () => {
     const user = userEvent.setup();
     const seen = await openBag();
     await pickTool(user, "Nền (G)");
-    await user.click(radio("Họa tiết"));
-    await user.click(radio("Chấm bi"));
+    await user.click(radio("Màu"));
     const front = backgroundOf(seen, "FRONT");
 
     await user.click(screen.getByRole("button", { name: "Áp dụng cho mọi mặt" }));
@@ -909,8 +844,7 @@ describe("the background", () => {
     ] as const) {
       expect(backgroundOf(seen, code)).toEqual(front);
       await user.click(screen.getByRole("radio", { name: tab }));
-      expect(radio("Họa tiết")).toBeChecked();
-      expect(radio("Chấm bi")).toBeChecked();
+      expect(radio("Màu")).toBeChecked();
     }
 
     await undo(user);
