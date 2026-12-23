@@ -35,7 +35,7 @@ import type { ArtworkChoice } from "./use-artwork-library";
 const KINDS: readonly { kind: BackgroundKind; label: string }[] = [
   { kind: "none", label: "Không nền" },
   { kind: "color", label: "Màu" },
-  { kind: "pattern", label: "Hoạ tiết" },
+  { kind: "pattern", label: "Họa tiết" },
 ];
 
 const NO_BACKGROUND_HINT =
@@ -47,7 +47,7 @@ const activeBackground = (s: EditorState): Background =>
 
 /**
  * The Nền tool's options for the active surface: none, one colour, or a pattern of the design library with its own
- * colours, size and angle. "Hoạ tiết" opens the library and changes nothing until a pattern is picked. A bag, with
+ * colours, size and angle. "Họa tiết" opens the library and changes nothing until a pattern is picked. A bag, with
  * several faces, can copy the background to all of them ("Áp dụng cho mọi mặt", one undo step). On kraft stock a
  * near-white colour is warned about.
  */

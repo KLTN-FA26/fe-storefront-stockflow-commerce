@@ -40,11 +40,11 @@ const stripes: Background = {
 };
 
 describe("the Nền panel", () => {
-  it("offers the library under Hoạ tiết and changes nothing until a pattern is picked", async () => {
+  it("offers the library under Họa tiết and changes nothing until a pattern is picked", async () => {
     const panel = open();
     expect(screen.queryByRole("region", { name: "Hình học" })).not.toBeInTheDocument();
-    await userEvent.click(radio("Hoạ tiết"));
-    expect(radio("Hoạ tiết")).toBeChecked();
+    await userEvent.click(radio("Họa tiết"));
+    expect(radio("Họa tiết")).toBeChecked();
     expect(await screen.findByRole("region", { name: "Hình học" })).toBeInTheDocument();
     expect(backgroundOf(panel)).toEqual({ kind: "none" });
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
@@ -52,7 +52,7 @@ describe("the Nền panel", () => {
 
   it("puts the picked pattern on at once, as its thumbnail showed it, with its own copy of the drawing", async () => {
     const panel = open();
-    await userEvent.click(radio("Hoạ tiết"));
+    await userEvent.click(radio("Họa tiết"));
     const button = await tile("Hạt cà phê");
     const shown = new Set(fillsOf("Hạt cà phê"));
     await userEvent.click(button);
@@ -65,7 +65,7 @@ describe("the Nền panel", () => {
     });
     expect(Object.keys(stateOf(panel).document.library!)).toEqual([beans.key]);
     expect(button).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByText("Màu nền hoạ tiết")).not.toBeInTheDocument();
+    expect(screen.queryByText("Màu nền họa tiết")).not.toBeInTheDocument();
     act(() => panel.editor.undo());
     expect(backgroundOf(panel)).toEqual({ kind: "none" });
     expect(radio("Không nền")).toBeChecked();
@@ -73,7 +73,7 @@ describe("the Nền panel", () => {
 
   it("recolours one slot and lets the old colour go", async () => {
     const panel = open();
-    await userEvent.click(radio("Hoạ tiết"));
+    await userEvent.click(radio("Họa tiết"));
     await userEvent.click(await tile("Kẻ sọc đôi"));
     const before = inksOf(panel);
     await userEvent.click(screen.getByRole("button", { name: /^Màu 2/ }));
@@ -84,9 +84,9 @@ describe("the Nền panel", () => {
 
   it("sizes it from 15 to 120 mm and turns it from 0 to 180 degrees", async () => {
     const panel = open();
-    await userEvent.click(radio("Hoạ tiết"));
+    await userEvent.click(radio("Họa tiết"));
     await userEvent.click(await tile("Chấm bi"));
-    const size = screen.getByRole("slider", { name: "Cỡ hoạ tiết" });
+    const size = screen.getByRole("slider", { name: "Cỡ họa tiết" });
     expect(size).toHaveAttribute("aria-valuemin", "15");
     expect(size).toHaveAttribute("aria-valuemax", "120");
     fireEvent.keyDown(size, { key: "End" });
@@ -115,14 +115,14 @@ describe("the Nền panel", () => {
 
   it("offers no pattern on a cup printed in frames", () => {
     open({ template: cup12oz, option: { ...SCREEN_3, printLayout: "ONE_SIDE" } });
-    expect(radio("Hoạ tiết")).toBeDisabled();
+    expect(radio("Họa tiết")).toBeDisabled();
     expect(radio("Màu")).toBeDisabled();
     expect(radio("Không nền")).toBeEnabled();
   });
 
   it("is closed while the design cannot be edited", async () => {
     const panel = open({ readOnly: true });
-    for (const name of ["Không nền", "Màu", "Hoạ tiết"]) expect(radio(name)).toBeDisabled();
+    for (const name of ["Không nền", "Màu", "Họa tiết"]) expect(radio(name)).toBeDisabled();
     expect(pickPattern(panel.services, { item: dots, colors: dots.colours })).toBe("ok");
     expect(backgroundOf(panel)).toEqual({ kind: "none" });
   });
@@ -165,7 +165,7 @@ describe("the Nền panel", () => {
       })),
     );
     const before = stateOf(panel).document;
-    await userEvent.click(radio("Hoạ tiết"));
+    await userEvent.click(radio("Họa tiết"));
     await userEvent.click(await tile("Chấm bi"));
     expect(
       within(screen.getByRole("alert")).getByText(/quá nhiều mẫu khác nhau/),

@@ -22,7 +22,7 @@ export function PatternControls({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <span className="text-ink-secondary text-xs">Màu hoạ tiết</span>
+        <span className="text-ink-secondary text-xs">Màu họa tiết</span>
         <SlotColours
           colors={pattern.colors}
           warnOnKraft={warnOnKraft}
@@ -36,7 +36,7 @@ export function PatternControls({
         />
       </div>
       <SliderField
-        label="Cỡ hoạ tiết"
+        label="Cỡ họa tiết"
         value={pattern.scale}
         min={PATTERN_TILE_MM.min}
         max={PATTERN_TILE_MM.max}

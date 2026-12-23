@@ -21,6 +21,7 @@ const TOOL_KEYS: ReadonlyMap<string, ToolId> = new Map([
   ["v", "select"],
   ["u", "image"],
   ["t", "text"],
+  ["h", "shape"],
   ["b", "brush"],
   ["e", "eraser"],
   ["g", "background"],

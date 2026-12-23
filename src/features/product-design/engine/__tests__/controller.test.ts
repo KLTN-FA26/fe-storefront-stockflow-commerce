@@ -367,7 +367,15 @@ describe("shortcuts", () => {
   });
 
   it("selects tools by letter, in either case", () => {
-    const tools = { v: "select", u: "image", t: "text", b: "brush", e: "eraser", g: "background" };
+    const tools = {
+      v: "select",
+      u: "image",
+      t: "text",
+      h: "shape",
+      b: "brush",
+      e: "eraser",
+      g: "background",
+    };
     for (const [key, tool] of Object.entries(tools)) {
       expect(resolveShortcut(k(key))).toEqual({ action: "tool", tool });
       expect(resolveShortcut(k(key.toUpperCase()))).toEqual({ action: "tool", tool });

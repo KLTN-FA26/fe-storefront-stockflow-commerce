@@ -18,6 +18,7 @@ import {
 import { ImageBar } from "./image-bar";
 import { layerLabels, selectedElement, surfaceElements } from "./layer-labels";
 import { TypeSection, type PropertySections } from "./property-sections";
+import { ShapeBar } from "./shape-bar";
 import { SliderField } from "./slider-field";
 import { useEditorState, useStudio } from "./studio-context";
 import { TextBar } from "./text-bar";
@@ -28,6 +29,7 @@ import { BarOverflowContext, useBarOverflow } from "./use-bar-overflow";
 export const BAR_SECTIONS: PropertySections = {
   image: ImageBar,
   text: TextBar,
+  shape: ShapeBar,
   drawing: DrawingBar,
 };
 

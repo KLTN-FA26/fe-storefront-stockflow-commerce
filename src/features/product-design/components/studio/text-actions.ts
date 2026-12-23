@@ -15,7 +15,7 @@ import {
 import type { LibraryText } from "../../types";
 import { SCALE_RANGE } from "./element-actions";
 import { bendOnSurface } from "./image-actions";
-import { largestScaleInSafe, safeBox } from "./safe-fit";
+import { largestScaleInSafe, openFrameBox } from "./safe-fit";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import type { StudioServices } from "./studio-context";
 
@@ -86,26 +86,25 @@ export function allowedFonts(
 type PlaceServices = Pick<
   StudioServices,
   "editor" | "surfaces" | "sizer" | "fonts" | "servedFontCodes" | "template" | "announce"
->;
+> &
+  Partial<Pick<StudioServices, "printConfig">>;
 
 /**
  * Adds a text to the active surface: the defaults, in the template's first allowed font, centred
- * on the safe area and selected, as one undo step. Its size is then shrunk (to 0.1 pt, at least
+ * on the open print frame (`openFrameBox`) and selected, as one undo step. Its size is then shrunk (to 0.1 pt, at least
  * `MIN_TEXT_SIZE_PT`) until its whole outline is inside the safe area, and the pointer goes back
  * to the select tool (only it moves and resizes). Returns the new element's id, or `null` when
  * nothing was added: the design is read-only, the surface is full, or no font is allowed.
  */
-export function placeText(
-  { editor, surfaces, sizer, fonts, servedFontCodes, template, announce }: PlaceServices,
-  preset: TextPreset,
-): string | null {
+export function placeText(services: PlaceServices, preset: TextPreset): string | null {
+  const { editor, surfaces, sizer, fonts, servedFontCodes, template, announce } = services;
   const { activeSurface: code, readOnly, document } = editor.store.getState();
   const surface = surfaces.byCode[code];
   const font = allowedFonts(template, fonts, servedFontCodes)[0];
   if (!surface || !font || readOnly) return null;
   if ((document.surfaces[code]?.elements.length ?? 0) >= MAX_ELEMENTS_PER_SURFACE) return null;
 
-  const safe = safeBox(surface);
+  const safe = openFrameBox(services, surface);
   const sized: TextElement = {
     id: editor.newId(),
     type: "text",
@@ -132,6 +131,7 @@ export function placeText(
     surface,
     Math.min(1, MIN_TEXT_SIZE_PT / sized.sizePt),
     1,
+    safe,
   );
   const fitted = Math.max(MIN_TEXT_SIZE_PT, Math.floor(sized.sizePt * shrink * 10) / 10);
   const element: TextElement = shrink === 1 ? sized : { ...sized, sizePt: fitted };
@@ -152,9 +152,10 @@ export function placeText(
  * element's id, or `null` when nothing was added, as `placeText` does.
  */
 export function placeTextStyle(
-  { editor, surfaces, sizer, fonts, servedFontCodes, template, announce }: PlaceServices,
+  services: PlaceServices,
   item: Pick<LibraryText, "text" | "style">,
 ): string | null {
+  const { editor, surfaces, sizer, fonts, servedFontCodes, template, announce } = services;
   const { activeSurface: code, readOnly, document } = editor.store.getState();
   const surface = surfaces.byCode[code];
   const allowed = allowedFonts(template, fonts, servedFontCodes);
@@ -163,7 +164,7 @@ export function placeTextStyle(
   if ((document.surfaces[code]?.elements.length ?? 0) >= MAX_ELEMENTS_PER_SURFACE) return null;
 
   const { style } = item;
-  const safe = safeBox(surface);
+  const safe = openFrameBox(services, surface);
   const sized: TextElement = {
     id: editor.newId(),
     type: "text",
@@ -184,7 +185,7 @@ export function placeTextStyle(
     ...(style.outline ? { outline: style.outline } : {}),
     ...bendOnSurface(surface),
   };
-  const scale = largestScaleInSafe(sized, sizer(sized), surface, SCALE_RANGE.min, 1);
+  const scale = largestScaleInSafe(sized, sizer(sized), surface, SCALE_RANGE.min, 1, safe);
   const element: TextElement =
     scale === 1 ? sized : { ...sized, placement: { ...sized.placement, scale } };
 
