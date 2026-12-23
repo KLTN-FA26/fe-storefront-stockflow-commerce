@@ -133,6 +133,9 @@ export { simplifyRdp } from "./geometry/simplify";
 export type { PathCmd, PointMm, RectMm } from "./geometry/types";
 export { effectiveDpi, MM_PER_INCH, mmToPt, mmToPx, ptToMm, pxToMm } from "./geometry/units";
 
+// Library artwork (docs 12 §4.13)
+export { BASE_SHAPES, baseSize, type BaseShape } from "./artwork/base-shape";
+
 // Rendering
 export {
   createCanvasMeasurer,
