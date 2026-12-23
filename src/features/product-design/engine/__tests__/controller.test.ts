@@ -65,11 +65,22 @@ describe("editor controller", () => {
       selectedId: null,
       tool: "select",
       zoom: 1,
+      frameSide: 0,
       readOnly: false,
       revision: 0,
       canUndo: false,
       canRedo: false,
     });
+  });
+
+  it("turns the stage to another frame, keeping the selection; a bad index is ignored", () => {
+    const ed = createEditor({ template: bagM, document: docWith("a") });
+    ed.select("a");
+    ed.setFrameSide(1);
+    expect(ed.store.getState()).toMatchObject({ frameSide: 1, selectedId: "a" });
+    ed.setFrameSide(-1);
+    ed.setFrameSide(0.5);
+    expect(ed.store.getState().frameSide).toBe(1);
   });
 
   describe("no-op commands", () => {

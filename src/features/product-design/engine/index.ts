@@ -184,7 +184,7 @@ export {
 // Preflight
 export { runPreflight } from "./preflight/run";
 export { facePrinted } from "./surfaces/print-frames";
-export { FRAME_VIEW_MARGIN_MM, frameView } from "./surfaces/frame-view";
+export { FRAME_VIEW_MARGIN_MM, frameSides, frameView } from "./surfaces/frame-view";
 export {
   BACKGROUND_IN_FRAMES_MESSAGE,
   SURFACE_NOT_IN_LAYOUT_MESSAGE,

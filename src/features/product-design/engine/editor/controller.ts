@@ -14,6 +14,11 @@ export type EditorState = {
   selectedId: string | null;
   tool: ToolId;
   zoom: number;
+  /**
+   * Which frame of the print choice the stage shows when it shows one frame (owner decision 2026-12-21: a cup printed
+   * on two sides is a "Mặt trước" / "Mặt sau" tab each): its index in the frames, 0 the front.
+   */
+  frameSide: number;
   readOnly: boolean;
   brush: { sizeMm: number; color: Hex; opacity: number };
   eraser: { sizeMm: number };
@@ -37,6 +42,8 @@ export type EditorController = {
   /** Ignored for a code the template has no print area for. Drops the selection. */
   setActiveSurface(code: PrintAreaCode): void;
   setZoom(zoom: number): void;
+  /** Ignored for a negative or fractional index; the selection stays (it may be what the stage turns to). */
+  setFrameSide(index: number): void;
   /** While read-only, commands, undo and redo do nothing; `replaceDocument` still loads. */
   setReadOnly(readOnly: boolean): void;
   setBrush(patch: Partial<EditorState["brush"]>): void;
@@ -73,6 +80,7 @@ export function createEditor(opts: {
     selectedId: null,
     tool: "select",
     zoom: 1,
+    frameSide: 0,
     readOnly: false,
     brush: DEFAULT_BRUSH,
     eraser: DEFAULT_ERASER,
@@ -149,6 +157,11 @@ export function createEditor(opts: {
       if (Number.isNaN(zoom)) return;
       const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
       if (store.getState().zoom !== clamped) store.setState({ zoom: clamped });
+    },
+
+    setFrameSide(index) {
+      if (!Number.isInteger(index) || index < 0 || store.getState().frameSide === index) return;
+      store.setState({ frameSide: index });
     },
 
     setReadOnly(readOnly) {

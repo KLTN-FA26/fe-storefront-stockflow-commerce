@@ -4,7 +4,7 @@ import type { CupModel } from "../template/schema";
 import { renderSurface } from "../render/render-surface";
 import type { RenderEnv } from "../render/execute";
 import { createCupSurface } from "../surfaces/cup";
-import { FRAME_VIEW_MARGIN_MM, frameView } from "../surfaces/frame-view";
+import { FRAME_VIEW_MARGIN_MM, frameSides, frameView } from "../surfaces/frame-view";
 import { printFrames } from "../surfaces/print-frames";
 import { cup12oz } from "./fixtures";
 
@@ -32,11 +32,8 @@ describe("frameView", () => {
     expect((view?.y ?? 0) + (view?.height ?? 0)).toBeLessThanOrEqual(rect.flatBounds.height + 1e-9);
   });
 
-  it("all round, two sides, a frame as wide as the band: the whole surface (null)", () => {
+  it("all round, a frame as wide as the band: the whole surface (null)", () => {
     expect(frameView(rect, printFrames({ printLayout: "FULL_WRAP" }, rect, true))).toBeNull();
-    expect(
-      frameView(rect, printFrames({ printLayout: "TWO_SIDES", frameWidthMm: 60 }, rect, true)),
-    ).toBeNull();
     expect(frameView(rect, printFrames({ printLayout: "ONE_SIDE" }, rect, true))).toBeNull();
   });
 });
@@ -55,5 +52,27 @@ describe("renderSurface from a view's corner", () => {
     renderSurface(canvas, [], env, { x: 50, y: 10, width: 76, height: 100 });
     expect([canvas.width, canvas.height]).toEqual([152, 200]);
     expect(ctx.setTransform).toHaveBeenLastCalledWith(1, 0, 0, 1, -100, -20);
+  });
+});
+
+describe("frameView, two sides", () => {
+  const frames = printFrames({ printLayout: "TWO_SIDES", frameWidthMm: 60 }, rect, true);
+  const middleOf = (i: number) => {
+    const w = frames.windows[i];
+    if (!w) throw new Error("two sides has two frames");
+    return rect.toFlat((w.u0 + w.u1) / 2, w.v0).x;
+  };
+
+  it("one frame at a time: Mặt trước is frame 0, Mặt sau frame 1, each centred on its frame", () => {
+    expect(frameSides(rect, frames)).toBe(2);
+    for (const side of [0, 1]) {
+      const view = frameView(rect, frames, { side });
+      expect((view?.x ?? 0) + (view?.width ?? 0) / 2).toBeCloseTo(middleOf(side), 6);
+    }
+  });
+
+  it("a side past the last is the last; all round has no sides", () => {
+    expect(frameView(rect, frames, { side: 5 })).toEqual(frameView(rect, frames, { side: 1 }));
+    expect(frameSides(rect, printFrames({ printLayout: "FULL_WRAP" }, rect, true))).toBe(0);
   });
 });
