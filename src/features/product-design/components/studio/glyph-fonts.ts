@@ -1,5 +1,7 @@
 import type { Font } from "fontkit";
 
+import { woff2AtWeight } from "./variable-woff2";
+
 import type { GlyphCmd, GlyphOutliner } from "../../engine";
 
 /** A text style the print draws: the registry's family list, and the weight and slant it asks for. */
@@ -147,15 +149,18 @@ function outlineRun(
 export async function createGlyphOutliner(styles: GlyphStyle[]): Promise<GlyphOutliner> {
   const fontkit = await import("fontkit");
   const faces = pageFontFaces();
-  const files = new Map<string, Promise<Font | null>>();
+  const files = new Map<string, Promise<(() => Font) | null>>();
+  /** The file's opener: a variable font is opened anew for each weight, on the bytes fetched once. */
   const fetchFont = (url: string) => {
     let pending = files.get(url);
     if (pending === undefined) {
       pending = fetch(url)
         .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(res.statusText))))
         // fontkit's browser build reads any byte array; its types name node's Buffer.
-        .then((bytes) => fontkit.create(new Uint8Array(bytes) as unknown as Buffer))
-        .then((font) => ("unitsPerEm" in font ? font : null));
+        .then((bytes) => {
+          const open = () => fontkit.create(new Uint8Array(bytes) as unknown as Buffer);
+          return "unitsPerEm" in open() ? () => open() as Font : null;
+        });
       files.set(url, pending);
     }
     return pending;
@@ -178,10 +183,11 @@ export async function createGlyphOutliner(styles: GlyphStyle[]): Promise<GlyphOu
     );
     const loaded = await Promise.all(
       matching.map(async (face): Promise<Loaded | null> => {
-        const font = await fetchFont(face.url);
-        if (font === null) return null;
+        const open = await fetchFont(face.url);
+        if (open === null) return null;
+        const font = open();
         const variable = font.variationAxes.wght !== undefined;
-        return { ranges: face.ranges, font: variable ? font.getVariation({ wght: weight }) : font };
+        return { ranges: face.ranges, font: variable ? woff2AtWeight(open, weight) : font };
       }),
     );
     sets.set(
