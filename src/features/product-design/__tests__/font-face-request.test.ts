@@ -7,6 +7,7 @@ const FONTS = {
     label: "Be Vietnam Pro",
     // what next/font returns: the real face, then a fallback built on local("Arial")
     family: "'Be Vietnam Pro', 'Be Vietnam Pro Fallback'",
+    bold: true,
     italic: true,
   },
 };
@@ -19,7 +20,7 @@ describe("faceOf — the face the studio waits for", () => {
   });
 
   it("keeps a single family as it is, and knows no unknown code", () => {
-    const single = { lobster: { label: "Lobster", family: "Lobster", italic: false } };
+    const single = { lobster: { label: "Lobster", family: "Lobster", bold: false, italic: false } };
     expect(faceOf(single, "lobster", { bold: false, italic: false })?.css).toBe(
       '400 16px "Lobster"',
     );

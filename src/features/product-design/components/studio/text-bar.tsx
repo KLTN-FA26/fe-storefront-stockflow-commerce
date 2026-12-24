@@ -31,6 +31,7 @@ const ALIGNMENTS = [
   { value: "right", label: "Căn phải", icon: AlignRight },
 ] as const;
 
+const NO_BOLD = "Phông này không có kiểu đậm.";
 const NO_ITALIC = "Phông này không có kiểu nghiêng.";
 const FULL_NOTE = `Chữ đã đạt tối đa ${MAX_TEXT_CHARS} ký tự: phần gõ thêm sẽ không được nhận.`;
 
@@ -38,17 +39,20 @@ const TOGGLE = `h-9 min-w-11 rounded-[var(--r-md)] ${BAR_HIT_Y}`;
 
 /**
  * The text's controls in the context bar: font (only the template's allowed ones), size in pt,
- * colour (popover), bold, italic (only where the font has one), alignment and bending around the
+ * colour (popover), bold and italic (only where the font has one; a text saved bold can still be un-bolded), alignment and bending around the
  * cup ("Uốn theo thân ly", a cup body's sector only), with outline, letter spacing and line height
  * behind "Thêm" (`TextMoreFields`; the bar moves its groups there when it is narrow, the note of a
  * full text first). A locked text keeps all of it as it is.
  */
 export function TextBar({ element, code, readOnly }: PropertySectionProps<TextElement>) {
   const { editor, surfaces, template, fonts, servedFontCodes } = useStudio();
+  const boldHintId = useId();
   const italicHintId = useId();
   const surface = surfaces.byCode[code];
   if (!surface) return null;
 
+  // The browser would thicken a single-weight font itself, and its print page would lose its outlines.
+  const canBold = (fonts[element.fontCode]?.bold ?? true) || element.bold;
   const hasItalic = fonts[element.fontCode]?.italic ?? false;
   const kraft = isDarkStock(template);
   const { locked } = element;
@@ -65,8 +69,12 @@ export function TextBar({ element, code, readOnly }: PropertySectionProps<TextEl
           value={element.fontCode}
           options={allowedFonts(template, fonts, servedFontCodes)}
           onChange={(fontCode) =>
-            // A face without italics cannot show the flag, so it is not kept.
-            patch({ fontCode, italic: fonts[fontCode]?.italic ? element.italic : false })
+            // A font without a bold or an italic face cannot show the flag, so it is not kept.
+            patch({
+              fontCode,
+              bold: fonts[fontCode]?.bold ? element.bold : false,
+              italic: fonts[fontCode]?.italic ? element.italic : false,
+            })
           }
         />
         <NumberField
@@ -87,16 +95,25 @@ export function TextBar({ element, code, readOnly }: PropertySectionProps<TextEl
       </fieldset>
       <BarDivider />
       <BarGroup id="text-style" rank={1} disabled={locked}>
-        <Toggle
-          variant="outline"
-          aria-label="In đậm"
-          pressed={element.bold}
-          onPressedChange={(bold) => patch({ bold })}
-          className={TOGGLE}
-        >
-          <Bold aria-hidden />
-        </Toggle>
         {/* A disabled button takes no pointer: the reason is on its wrapper. */}
+        <span title={canBold ? undefined : NO_BOLD} className="shrink-0">
+          <Toggle
+            variant="outline"
+            aria-label="In đậm"
+            aria-describedby={canBold ? undefined : boldHintId}
+            pressed={element.bold}
+            disabled={!canBold}
+            onPressedChange={(bold) => patch({ bold })}
+            className={TOGGLE}
+          >
+            <Bold aria-hidden />
+          </Toggle>
+        </span>
+        {canBold ? null : (
+          <span id={boldHintId} className="sr-only">
+            {NO_BOLD}
+          </span>
+        )}
         <span title={hasItalic ? undefined : NO_ITALIC} className="shrink-0">
           <Toggle
             variant="outline"

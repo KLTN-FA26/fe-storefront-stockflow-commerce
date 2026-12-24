@@ -159,7 +159,7 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
       },
     );
   });
-  // BE-18: the codes of the BE's `PrintFont`, in its order: the same eight the studio ships.
+  // BE-18: the codes of the BE's `PrintFont`, in its order: the same fourteen the studio ships.
   route("GET", "/design-fonts", async () =>
     ok(
       [
@@ -171,6 +171,12 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
         ["dancing-script", "Dancing Script"],
         ["lobster", "Lobster"],
         ["pacifico", "Pacifico"],
+        ["amatic-sc", "Amatic SC"],
+        ["yeseva-one", "Yeseva One"],
+        ["mali", "Mali"],
+        ["great-vibes", "Great Vibes"],
+        ["alfa-slab-one", "Alfa Slab One"],
+        ["bungee", "Bungee"],
       ].map(([code, label]) => ({ code, label })),
     ),
   );
