@@ -14,10 +14,11 @@ import {
   emptyDocument,
   type CustomizationTemplate,
   type DesignDocument,
+  type FontRegistry,
   type PrintAreaCode,
   type SurfaceContent,
 } from "../engine";
-import { bagM, FONTS, sizer } from "../engine/__tests__/fixtures";
+import { bagM, fakeMeasure, FONTS, sizer } from "../engine/__tests__/fixtures";
 import type { PrintOption } from "../print-option-schema";
 import { artworkListDtoSchema, type ArtworkKind } from "../schemas-artwork";
 
@@ -47,6 +48,8 @@ export function renderArtworkPanel(
     underbase = false,
     content,
     readOnly = false,
+    fonts = FONTS,
+    servedFontCodes = null,
   }: {
     template?: CustomizationTemplate;
     /** The chosen print option; none: a design with no print method yet. */
@@ -54,6 +57,8 @@ export function renderArtworkPanel(
     underbase?: boolean;
     content?: Partial<SurfaceContent>;
     readOnly?: boolean;
+    fonts?: FontRegistry;
+    servedFontCodes?: string[] | null;
   } = {},
 ) {
   const code: PrintAreaCode = template.printAreas[0]!.code;
@@ -80,7 +85,10 @@ export function renderArtworkPanel(
     template,
     surfaces: createSurfaces(template),
     sizer,
-    fonts: FONTS,
+    measure: fakeMeasure,
+    fonts,
+    servedFontCodes,
+    design: { id: "design-1" },
     announce,
     printConfig: { printOptions: option ? [option] : [] },
   } as unknown as StudioServices;

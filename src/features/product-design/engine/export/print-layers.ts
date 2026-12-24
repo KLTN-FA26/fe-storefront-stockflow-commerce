@@ -8,7 +8,10 @@ function shortened(text: string): string {
   return words.length > TEXT_IN_NAME ? `${words.slice(0, TEXT_IN_NAME - 1)}…` : words;
 }
 
-/** The layer name of an element: its number on the page (as the design brief counts) and what it is. */
+/**
+ * The layer name of an element: its number on the page (as the design brief counts) and what it is; a text of a group
+ * names the template it came with.
+ */
 export function elementLayerName(el: DesignElement, number: number): string {
   switch (el.type) {
     case "image":
@@ -18,7 +21,9 @@ export function elementLayerName(el: DesignElement, number: number): string {
     case "shape":
       return `${number} · Hình “${shortened(el.name)}”`;
     case "text":
-      return `${number} · Chữ “${shortened(el.content)}”`;
+      return el.groupId === undefined
+        ? `${number} · Chữ “${shortened(el.content)}”`
+        : `${number} · ${shortened(el.name)}: “${shortened(el.content)}”`;
   }
 }
 

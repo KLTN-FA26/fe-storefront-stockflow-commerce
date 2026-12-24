@@ -5,7 +5,7 @@ import { hexSchema, libraryDrawingSchema, MAX_DRAWING_COLOURS } from "./engine/d
 /** What a drawing of the design library is for (docs 12 §4.13): a repeated background, or an element. */
 export const artworkKindSchema = z.enum(["BACKGROUND", "ELEMENT"]);
 
-const artworkGroupSchema = z.object({ id: z.string().min(1), name: z.string() });
+export const artworkGroupSchema = z.object({ id: z.string().min(1), name: z.string() });
 
 /** One drawing as the studio reads it: its outlines, and `colours[i]`, the colour slot `i` was drawn in. */
 const artworkItemSchema = libraryDrawingSchema
@@ -21,18 +21,19 @@ const artworkItemSchema = libraryDrawingSchema
     "A shape names a colour the drawing does not have",
   );
 
-/**
- * `GET /design-library-items/studio?kind=`: the shown drawings in order, and their groups. A drawing this studio cannot
- * read is left out, so one bad file does not cost the customer the whole library.
- */
-export const artworkListDtoSchema = z.object({
-  groups: z.array(artworkGroupSchema),
-  items: z.array(z.unknown()).transform((items) =>
+/** A list without the entries this studio cannot read, so one bad entry does not cost the customer the whole library. */
+export const readable = <T extends z.ZodType>(entry: T) =>
+  z.array(z.unknown()).transform((items) =>
     items.flatMap((item) => {
-      const parsed = artworkItemSchema.safeParse(item);
+      const parsed = entry.safeParse(item);
       return parsed.success ? [parsed.data] : [];
     }),
-  ),
+  );
+
+/** `GET /design-library-items/studio?kind=`: the shown drawings in order, and their groups. */
+export const artworkListDtoSchema = z.object({
+  groups: z.array(artworkGroupSchema),
+  items: readable(artworkItemSchema),
 });
 
 export type ArtworkKind = z.infer<typeof artworkKindSchema>;

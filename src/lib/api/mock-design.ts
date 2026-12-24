@@ -26,6 +26,7 @@ import {
   respond,
 } from "./mock-design-request";
 import { artworkOf } from "./mock-fixtures/design-artwork";
+import { MOCK_TEXT_TEMPLATES } from "./mock-fixtures/design-text-templates";
 import {
   beDecision,
   beDraft,
@@ -186,6 +187,7 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
       ? ok(artworkOf(kind.data))
       : invalid("kind", "kind must be one of [BACKGROUND, ELEMENT]");
   });
+  route("GET", "/design-library-texts/studio", async () => ok(MOCK_TEXT_TEMPLATES));
   route("GET", "/designs/:id", async (s, config) => viaBe(await s.get(id(config)), draft));
   route("POST", "/designs/:id/withdrawal", async (s, config) =>
     viaBe(await s.withdraw(id(config), bodyOf(config)), draft),

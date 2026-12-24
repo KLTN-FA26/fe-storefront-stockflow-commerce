@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/api/error";
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
 
-import { listArtwork } from "./api-artwork";
+import { listArtwork, listTextTemplates } from "./api-artwork";
 import { listDesignFontCodes } from "./api-fonts";
 import {
   getAssetDownloadUrl,
@@ -85,6 +85,14 @@ export const artworkQuery = (kind: ArtworkKind) =>
     retry: retryTransient,
     ...QUERY_TIMES.detail,
   });
+
+/** The text templates of the design library, as `artworkQuery` reads the drawings. */
+export const textTemplatesQuery = queryOptions({
+  queryKey: ["design-text-templates"] as const,
+  queryFn: ({ signal }) => listTextTemplates(signal),
+  retry: retryTransient,
+  ...QUERY_TIMES.detail,
+});
 
 export const printConfigKeys = {
   all: ["print-configs"] as const,

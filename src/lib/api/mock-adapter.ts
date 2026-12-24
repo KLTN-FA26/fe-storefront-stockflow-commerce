@@ -77,7 +77,7 @@ export function paginate<T>(
  * quote requests, e.g. the merge withdrawal, flow audit §4.5), as a path of the route table.
  */
 const DESIGN_PATH =
-  /^(?:\/designs(?:\/.*)?|\/design-projects(?:\/.*)?|\/design-project-quote-requests(?:\/.*)?|\/design-fonts|\/design-library-items\/studio|\/catalog\/products\/[^/]+\/customization|\/__mock(?:\/.*)?)$/;
+  /^(?:\/designs(?:\/.*)?|\/design-projects(?:\/.*)?|\/design-project-quote-requests(?:\/.*)?|\/design-fonts|\/design-library-(?:items|texts)\/studio|\/catalog\/products\/[^/]+\/customization|\/__mock(?:\/.*)?)$/;
 
 /**
  * A design URL as the route table knows it, null for any other: without an origin

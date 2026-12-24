@@ -13,7 +13,17 @@ import { elementColorIssues } from "../preflight/rules/color";
 import { elementContentIssues } from "../preflight/rules/content";
 import { VARIANT_OK } from "../preflight/rules/variant";
 import { createSurfaces } from "../surfaces";
-import { bagFront, bagM, cupBody, FONTS, imageEl, LIBRARY, shapeEl, sizer } from "./fixtures";
+import {
+  bagFront,
+  bagM,
+  cupBody,
+  FONTS,
+  imageEl,
+  LIBRARY,
+  shapeEl,
+  textEl,
+  sizer,
+} from "./fixtures";
 
 const base = { shape: "circle", color: "#D9D9D9" } as const;
 const scope = (el: DesignElement) => ({
@@ -117,6 +127,15 @@ describe("what people read of a shape", () => {
       undefined,
       "1 · Hình “Vòng lá”",
       "2 · Ảnh / logo",
+    ]);
+  });
+
+  it("names a text of a group with the template it came from", () => {
+    const part = textEl("t", { groupId: "g", name: "Cảm ơn bạn", content: "Cảm ơn" });
+    const content = { background: { kind: "none" as const }, elements: [part, textEl("u")] };
+    expect(printLayerNames(content).slice(2)).toEqual([
+      "1 · Cảm ơn bạn: “Cảm ơn”",
+      "2 · Chữ “Xin chào”",
     ]);
   });
 
