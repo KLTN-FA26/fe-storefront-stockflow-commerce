@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { renderWithProviders } from "@/test/render";
 
 import { BAR_SECTIONS, ContextBar } from "../components/studio/context-bar";
+import { RemoveBackgroundProvider } from "../components/studio/remove-background";
 import { StudioProvider, type StudioServices } from "../components/studio/studio-context";
 import {
   addElement,
@@ -66,7 +67,9 @@ export function renderBar(
   renderWithProviders(
     <StudioProvider value={services}>
       <TooltipProvider>
-        <ContextBar sections={BAR_SECTIONS} {...(opts.end ? { end: opts.end } : {})} />
+        <RemoveBackgroundProvider>
+          <ContextBar sections={BAR_SECTIONS} {...(opts.end ? { end: opts.end } : {})} />
+        </RemoveBackgroundProvider>
       </TooltipProvider>
     </StudioProvider>,
   );

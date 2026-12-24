@@ -1,17 +1,19 @@
 "use client";
 
-import { FlipHorizontal2, FlipVertical2, Fullscreen, ImageUp } from "lucide-react";
+import { FlipHorizontal2, FlipVertical2, Fullscreen, ImageMinus, ImageUp } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { inksOfElement, releaseInks, updateElement, type ImageElement } from "../../engine";
+import type { ImageElement } from "../../engine";
+import { REMOVE_BACKGROUND_LABELS } from "../../remove-background-labels";
 import { BarDivider, BarIconButton, WrapSwitch } from "./bar-controls";
 import { BarGroup, BarMore } from "./bar-overflow";
 import { DpiBadge } from "./dpi-badge";
 import { ImageColours } from "./image-colours";
 import { patchElement } from "./element-actions";
-import { replacementPatch } from "./image-actions";
+import { replaceImage } from "./image-actions";
 import { SaveImageToProject } from "./project-save-items";
 import type { PropertySectionProps } from "./property-sections";
+import { useRemoveBackground } from "./remove-background";
 import { fitPlacement } from "./safe-fit";
 import { useStudio } from "./studio-context";
 import { acceptedFormats, firstFile, UPLOAD_MESSAGES, useAssetPicker } from "./use-asset-upload";
@@ -21,7 +23,7 @@ import { useInkList } from "./use-ink-list";
  * The image's controls in the context bar: the resolution it reaches where it sits (DPI badge), the
  * colours the system read in it,
  * flipping, fitting the print area, replacing the file ("Thay ảnh": the new image keeps the place and
- * fills as much of the old frame as its ratio lets it) and bending around the cup ("Uốn theo thân
+ * fills as much of the old frame as its ratio lets it), taking its plain ground out ("Xóa nền ảnh") and bending around the cup ("Uốn theo thân
  * ly", a cup body's sector only). When the bar is narrow, the upload's progress or error moves into
  * "Thêm" first, then the flips and the wrap switch; the error is also said in the studio's live
  * region (assertively), so it is heard wherever it is drawn. A locked image keeps all of it as
@@ -31,6 +33,7 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
   const { editor, surfaces, template, announce, design } = useStudio();
   const { pick, busy, error } = useAssetPicker();
   const inkList = useInkList();
+  const removal = useRemoveBackground();
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (error) announce(error, { urgent: true });
@@ -43,14 +46,7 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
   const patch = (changes: Partial<ImageElement>) => patchElement(editor, target, changes);
   const replace = async (file: File) => {
     const asset = await pick(file);
-    if (!asset) return;
-    // The old image's inks go with it, in the same step; the new one is read afresh.
-    editor.apply((doc) =>
-      releaseInks(
-        updateElement(doc, code, element.id, replacementPatch(element, asset)),
-        inksOfElement(element),
-      ),
-    );
+    if (asset) replaceImage(editor, code, element, asset);
   };
 
   return (
@@ -99,6 +95,15 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
       >
         <ImageUp aria-hidden />
       </BarIconButton>
+      {removal.available ? (
+        <BarIconButton
+          label={REMOVE_BACKGROUND_LABELS.title}
+          disabled={locked || busy}
+          onClick={() => removal.open(code, element)}
+        >
+          <ImageMinus aria-hidden />
+        </BarIconButton>
+      ) : null}
       <input
         ref={fileInput}
         type="file"
