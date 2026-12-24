@@ -481,15 +481,26 @@ describe("imageAnalysisDtoSchema — the BE's colour reading of a design image",
     colourCount: 2,
     dominantColours: ["#c2abbd", "#6B4272"],
     tone: "FLAT",
-    nearWhite: false,
+    nearWhite: true,
+    whiteBackground: true,
   };
 
-  it("keeps the outcome, the tone, the count and the colours (hex upper-cased)", () => {
+  it("keeps the outcome, the tone, the colours (hex upper-cased) and what it says of white", () => {
     expect(imageAnalysisDtoSchema.parse(reading)).toEqual({
       outcome: "ANALYSED",
       tone: "FLAT",
       colourCount: 2,
       dominantColours: ["#C2ABBD", "#6B4272"],
+      nearWhite: true,
+      whiteBackground: true,
+    });
+  });
+
+  it("reads one of a server that does not say what is white as not white", () => {
+    const { nearWhite: _n, whiteBackground: _w, ...older } = reading;
+    expect(imageAnalysisDtoSchema.parse(older)).toMatchObject({
+      nearWhite: false,
+      whiteBackground: false,
     });
   });
 
