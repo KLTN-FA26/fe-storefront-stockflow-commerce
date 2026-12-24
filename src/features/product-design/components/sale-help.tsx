@@ -8,7 +8,7 @@ import { ChatAboutButton } from "./chat-about-button";
 export type SaleIssue = Pick<ReportedPreflightIssue, "ruleId" | "level">;
 
 const COLOURS_LINE =
-  "Nếu bạn thấy hệ thống đọc sai màu của ảnh, nhắn Sale: Sale sẽ xem lại và giúp bạn chọn cách in phù hợp.";
+  "Nếu hệ thống đọc sai màu, hoặc bạn cần in nhiều màu hơn, nhắn Sale: Sale sẽ xem lại và giúp bạn chọn cách in phù hợp.";
 
 /**
  * The failures the customer cannot clear by editing the design (SF-UX-12, docs 12 §4.8: "khách liên

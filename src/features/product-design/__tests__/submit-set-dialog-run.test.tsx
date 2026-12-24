@@ -1038,7 +1038,7 @@ describe("Gửi duyệt — máy chủ kiểm tra ở bước 1", () => {
 
     const row = await rowOf("Ly A");
     await within(row).findByText("Không đạt", {}, SLOW);
-    expect(within(row).getByText(/đọc sai màu của ảnh, nhắn Sale/)).toBeInTheDocument();
+    expect(within(row).getByText(/đọc sai màu, .* nhắn Sale/)).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "Chat tư vấn về Ly A" })).toBeInTheDocument();
   });
 
