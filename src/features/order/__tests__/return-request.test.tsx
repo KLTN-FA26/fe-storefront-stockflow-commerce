@@ -715,21 +715,19 @@ describe("ReturnRequestScreen — an order delivered in several shipments (WF-05
   });
 });
 
-describe("OrderHelpCard return button", () => {
-  it("links to the return form when the order may be returned", () => {
+describe("OrderHelpCard on an order that may be returned", () => {
+  it("says how to return, and leaves the button to the page title", () => {
     renderWithProviders(
       <OrderHelpCard
         order={orderDtoSchema.parse(delivered())}
         onCancel={() => undefined}
         mayCancel
         requestPending={false}
-        returnHref={`/account/orders/${orderId}/return`}
+        returnable
       />,
     );
-    expect(screen.getByRole("link", { name: "Yêu cầu trả hàng" })).toHaveAttribute(
-      "href",
-      `/account/orders/${orderId}/return`,
-    );
+    expect(screen.getByText(/Gửi yêu cầu trả hàng kèm ảnh/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Yêu cầu trả hàng/ })).toBeNull();
   });
 });
 

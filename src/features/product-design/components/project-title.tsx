@@ -71,7 +71,7 @@ function EditForm({ project, onDone }: { project: DesignProject; onDone: () => v
           {...register("name")}
         />
         {errors.name ? (
-          <p id="project-rename-error" role="alert" className="text-danger text-sm">
+          <p id="project-rename-error" role="alert" className="text-danger-ink text-sm">
             {errors.name.message}
           </p>
         ) : null}
@@ -87,7 +87,7 @@ function EditForm({ project, onDone }: { project: DesignProject; onDone: () => v
           {...register("description")}
         />
         {errors.description ? (
-          <p id="project-description-error" role="alert" className="text-danger text-sm">
+          <p id="project-description-error" role="alert" className="text-danger-ink text-sm">
             {errors.description.message}
           </p>
         ) : null}

@@ -129,7 +129,7 @@ function ResetPasswordForm({
           {...register("password")}
         />
         {errors.password ? (
-          <p id="reset-password-error" role="alert" className="text-danger text-sm">
+          <p id="reset-password-error" role="alert" className="text-danger-ink text-sm">
             {errors.password.message}
           </p>
         ) : (
@@ -148,7 +148,7 @@ function ResetPasswordForm({
           {...register("confirmPassword")}
         />
         {errors.confirmPassword ? (
-          <p id="reset-confirm-error" role="alert" className="text-danger text-sm">
+          <p id="reset-confirm-error" role="alert" className="text-danger-ink text-sm">
             {errors.confirmPassword.message}
           </p>
         ) : null}

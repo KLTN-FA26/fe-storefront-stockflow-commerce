@@ -92,7 +92,7 @@ export function ReturnDetailScreen({ returnId: raw }: { returnId: string }) {
             <Button
               type="button"
               variant="outline"
-              className="border-border-strong text-danger hover:bg-bg-subtle min-h-11 w-full rounded-[var(--r-md)]"
+              className="border-border-strong text-danger-ink hover:bg-bg-subtle min-h-11 w-full rounded-[var(--r-md)]"
               disabled={withdraw.isPending}
               onClick={() => setConfirming(true)}
             >
@@ -101,7 +101,7 @@ export function ReturnDetailScreen({ returnId: raw }: { returnId: string }) {
           ) : withdrawHeldByCount(request) ? (
             // WF-05 BE-23: the warehouse is counting a parcel on a draft receipt.
             <p className="text-ink-secondary text-sm">
-              Kho đang kiểm đếm một kiện hàng trả của yêu cầu này nên tạm thời chưa rút được yêu
+              Kho đang kiểm đếm một thùng hàng trả của yêu cầu này nên tạm thời chưa rút được yêu
               cầu. Khi kho xác nhận hoặc hủy lần kiểm đếm, trang sẽ cập nhật.
             </p>
           ) : isWithdrawable(request.status) ? (

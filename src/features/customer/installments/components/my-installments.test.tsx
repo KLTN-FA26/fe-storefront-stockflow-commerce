@@ -79,7 +79,7 @@ describe("MyInstallments (account page, kltn-docs 15 §4.3)", () => {
     renderWithProviders(<MyInstallments />, { searchParams: "?dotTrang=1", onUrlUpdate });
 
     await screen.findByRole("list", { name: "Các đợt thanh toán" });
-    await user.click(screen.getByRole("button", { name: "Đến hạn" }));
+    await user.click(screen.getByRole("button", { name: "Chờ thanh toán" }));
 
     await vi.waitFor(() =>
       expect(get).toHaveBeenCalledWith("/installments/me", {
@@ -87,7 +87,10 @@ describe("MyInstallments (account page, kltn-docs 15 §4.3)", () => {
         signal: expect.anything(),
       }),
     );
-    expect(screen.getByRole("button", { name: "Đến hạn" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Chờ thanh toán" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(onUrlUpdate).toHaveBeenLastCalledWith(
       expect.objectContaining({ queryString: expect.stringContaining("dotTT=DUE") }),
     );

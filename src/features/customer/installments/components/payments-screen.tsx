@@ -53,7 +53,7 @@ function PaymentsSummary({ installments }: { installments: readonly Installment[
       label="Tổng cần thanh toán"
       figures={[
         {
-          label: "Cần thanh toán ngay",
+          label: "Chờ thanh toán",
           value: formatMoney(totals.dueNow.amount, currency),
           note: dots(totals.dueNow.count),
         },

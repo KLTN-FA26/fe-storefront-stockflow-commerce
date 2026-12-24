@@ -162,6 +162,19 @@ describe("order progress overview", () => {
     expect(screen.queryByRole("list", { name: "Tiến trình đơn hàng" })).not.toBeInTheDocument();
   });
 
+  it("leaves the status box out beside the batches, unless it adds a reason", async () => {
+    answer(() => twoBatches);
+    const { unmount } = renderWithProviders(<OrderProgressOverview {...hero} group="SHIPPING" />);
+    await screen.findByRole("region", { name: "Tiến độ theo đợt" });
+    expect(screen.queryByRole("heading", { name: "Đang giao hàng" })).toBeNull();
+    unmount();
+    renderWithProviders(
+      <OrderProgressOverview {...hero} group="SHIPPING" waitingHint="Chờ báo giá bổ sung" />,
+    );
+    await screen.findByRole("region", { name: "Tiến độ theo đợt" });
+    expect(screen.getByText("Chờ báo giá bổ sung")).toBeInTheDocument();
+  });
+
   it("holds the card's place while the batches are read, with no stepper to vanish", async () => {
     answer(() => twoBatches);
     renderWithProviders(<OrderProgressOverview {...hero} />);

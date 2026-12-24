@@ -51,9 +51,9 @@ describe("customer document indexes", () => {
     const list = await screen.findByRole("list", { name: "Hợp đồng của tôi" });
     const rows = within(list).getAllByRole("listitem");
     expect(within(rows[0]!).getByText("Đã trả 1/3 đợt")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText("Hạn 15/12")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("Hạn 15/12/2026")).toBeInTheDocument();
     expect(within(rows[1]!).queryByText(/đợt|Hạn /)).not.toBeInTheDocument();
-    expect(within(rows[1]!).getByText("—")).toBeInTheDocument();
+    expect(within(rows[1]!).queryByText("—")).not.toBeInTheDocument();
   });
 
   it("renders contracts from the shared book, filters and searches through the API", async () => {

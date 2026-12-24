@@ -7,6 +7,7 @@ import {
   QUOTE_DELIVERY_ADDRESS_LABEL,
   type QuoteDeliveryAddress,
 } from "@/lib/domain/quote-delivery-address";
+import { formatPhone } from "@/lib/format/phone";
 
 type ShownAddress = Pick<
   QuoteDeliveryAddress,
@@ -35,7 +36,7 @@ export function DeliveryAddress({
         {phone ? (
           <span className="text-ink-secondary tabular-nums">
             {recipient ? " · " : null}
-            {phone}
+            {formatPhone(phone)}
           </span>
         ) : null}
         {line ? <span className="text-ink-secondary block">{line}</span> : null}

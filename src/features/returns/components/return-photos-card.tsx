@@ -42,6 +42,8 @@ export function ReturnPhotosCard({ request }: { request: CustomerReturn }) {
   const photos = request.evidence ?? [];
   const [picked, setPicked] = useState<File[]>([]);
   const [opening, setOpening] = useState<string | null>(null);
+  // A thumbnail whose file does not load falls back to the icon, never to the browser's broken picture.
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
   const uploads = useEvidenceUploads();
   // Photos still on their way or failed hold a place too: the BE counts what is attached.
   const unsettled = uploads.items.filter((item) => item.status !== "done");
@@ -92,7 +94,7 @@ export function ReturnPhotosCard({ request }: { request: CustomerReturn }) {
                 aria-label={`Xem ảnh ${photo.originalName ?? ""}`.trim()}
                 onClick={() => void open(photo.id)}
               >
-                {photo.thumbnailUrl ? (
+                {photo.thumbnailUrl && !broken.has(photo.id) ? (
                   <Image
                     src={photo.thumbnailUrl}
                     alt={photo.originalName ?? "Ảnh vấn đề"}
@@ -100,6 +102,7 @@ export function ReturnPhotosCard({ request }: { request: CustomerReturn }) {
                     unoptimized
                     sizes="8rem"
                     className="object-cover"
+                    onError={() => setBroken((now) => new Set([...now, photo.id]))}
                   />
                 ) : (
                   <ImageIcon aria-hidden className="text-ink-tertiary size-6" />
@@ -121,7 +124,9 @@ export function ReturnPhotosCard({ request }: { request: CustomerReturn }) {
               ...picked.map((file) => ({ key: keyOf(file), file, status: "ready" as const })),
             ]}
             onAdd={
-              acceptsPhotos(request.status) ? (added) => setPicked([...picked, ...added]) : undefined
+              acceptsPhotos(request.status)
+                ? (added) => setPicked([...picked, ...added])
+                : undefined
             }
             onRemove={(key) => {
               setPicked(picked.filter((file) => keyOf(file) !== key));

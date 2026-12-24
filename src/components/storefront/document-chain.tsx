@@ -8,6 +8,8 @@ export interface DocumentChainStep {
   label: string;
   /** The document's number or a short summary; absent while the document does not exist yet. */
   detail?: ReactNode;
+  /** The detail is a document number: the mono face every number has on these pages. */
+  code?: boolean;
   /** A status chip shown on its own line under the detail, so a long number and a chip never share one line. */
   status?: ReactNode;
   href?: string | undefined;
@@ -61,6 +63,7 @@ export function DocumentChain({ steps }: { steps: readonly DocumentChainStep[] }
                 className={cn(
                   "mt-0.5 block truncate text-sm tabular-nums",
                   !reached && "text-ink-tertiary",
+                  reached && step.code && "font-mono",
                   reached && (linked ? "text-accent" : "text-ink-primary font-medium"),
                 )}
               >
@@ -82,7 +85,7 @@ export function DocumentChain({ steps }: { steps: readonly DocumentChainStep[] }
                   aria-hidden
                   className={cn(
                     "absolute top-3 right-[calc(-50%+1rem)] left-[calc(50%+1rem)] h-0.5 -translate-y-1/2 rounded-full",
-                    nextState === "todo" ? "bg-border-default" : "bg-accent",
+                    nextState === "todo" ? "bg-border-default" : "bg-positive",
                   )}
                 />
               )}
@@ -90,7 +93,7 @@ export function DocumentChain({ steps }: { steps: readonly DocumentChainStep[] }
                 aria-hidden
                 className={cn(
                   "relative mx-auto flex size-6 items-center justify-center rounded-full border-2",
-                  state === "done" && "border-accent bg-accent text-bg-surface",
+                  state === "done" && "border-positive bg-positive text-ink-inverse",
                   state === "active" && "border-accent bg-bg-surface",
                   state === "todo" && "border-border-strong bg-bg-surface",
                 )}

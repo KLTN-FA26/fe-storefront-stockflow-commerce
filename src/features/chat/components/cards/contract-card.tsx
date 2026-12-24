@@ -133,7 +133,7 @@ export function ContractCard({ payload, signedCopyAt }: ContractCardProps) {
         <p className="text-ink-secondary">{FLOW_TEXT.contractCardText17}</p>
       ) : null}
       {download.error ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="text-danger-ink">
           {download.error}
         </p>
       ) : null}

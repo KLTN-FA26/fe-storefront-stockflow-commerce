@@ -1,5 +1,6 @@
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
+import { formatNumber } from "@/lib/format/number";
 import {
   RETURN_NOT_REFUNDED_META,
   RETURN_STATUSES,
@@ -13,7 +14,7 @@ import {
 export const CARD =
   "rounded-[var(--r-lg)] border border-border-default bg-bg-surface p-[var(--card-pad)] shadow-[var(--card-shadow)]";
 
-const qty = (value: number | null | undefined) => (value == null ? "—" : String(value));
+const qty = (value: number | null | undefined) => (value == null ? "—" : formatNumber(value));
 
 /** Mỗi dòng: yêu cầu → được duyệt → kho đã nhận → được hoàn (đơn vị cái). */
 export function ReturnLinesCard({ request }: { request: CustomerReturn }) {
@@ -67,7 +68,7 @@ export function ReturnLinesCard({ request }: { request: CustomerReturn }) {
         <p className="text-ink-secondary text-sm">
           Kho ghi nhận chênh lệch:{" "}
           {(request.discrepancies ?? [])
-            .map((d) => `${d.sku} ${discrepancyKindText(d.kind)} ${d.quantity}`)
+            .map((d) => `${d.sku} ${discrepancyKindText(d.kind)} ${formatNumber(d.quantity)}`)
             .join(", ")}
           .
         </p>

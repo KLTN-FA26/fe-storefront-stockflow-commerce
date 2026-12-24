@@ -72,7 +72,7 @@ function RequestForm({ onClose }: { onClose: () => void }) {
       <DialogHeader>
         <DialogTitle>Yêu cầu đổi người hỗ trợ</DialogTitle>
         <DialogDescription>
-          Quản lý bán hàng sẽ xem xét yêu cầu và báo kết quả cho bạn. Sale hiện tại không thấy yêu
+          Quản lý kinh doanh sẽ xem xét yêu cầu và báo kết quả cho bạn. Sale hiện tại không thấy yêu
           cầu này trước khi có quyết định.
         </DialogDescription>
       </DialogHeader>
@@ -124,7 +124,9 @@ function RequestForm({ onClose }: { onClose: () => void }) {
               preferred.field.onChange(option.value === NO_PREFERENCE.value ? "" : option.value)
             }
           />
-          <p className="text-ink-tertiary text-xs">Không bắt buộc. Quản lý bán hàng sẽ cân nhắc.</p>
+          <p className="text-ink-tertiary text-xs">
+            Không bắt buộc. Quản lý kinh doanh sẽ cân nhắc.
+          </p>
         </div>
       ) : null}
 

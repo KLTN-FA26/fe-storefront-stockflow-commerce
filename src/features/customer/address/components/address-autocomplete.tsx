@@ -97,7 +97,7 @@ export function AddressAutocomplete({
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
     >
-      <Label htmlFor={id} className={cn(error && "text-danger")}>
+      <Label htmlFor={id} className={cn(error && "text-danger-ink")}>
         {label}
       </Label>
       <Input
@@ -146,7 +146,7 @@ export function AddressAutocomplete({
         ))}
       </ul>
       {error && (
-        <p id={errorId} className="text-danger text-xs">
+        <p id={errorId} className="text-danger-ink text-xs">
           {error}
         </p>
       )}

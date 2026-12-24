@@ -42,34 +42,40 @@ export function ContractOtpStep({
       <p className="text-ink-secondary text-sm">
         Mã xác thực đã gửi đến {otp.sentTo ?? "email của bạn"}.
       </p>
-      <Label htmlFor="contract-otp">Mã xác thực gồm 6 chữ số</Label>
-      <Input
-        {...field}
-        ref={ref}
-        id="contract-otp"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={6}
-        pattern="[0-9]{6}"
-        className="text-lg tracking-widest tabular-nums"
-        aria-invalid={Boolean(form.formState.errors.otp)}
-        onChange={(event) =>
-          form.setValue("otp", event.target.value.replace(/\D/g, "").slice(0, 6), {
-            shouldValidate: true,
-          })
-        }
-        onPaste={(event) => {
-          event.preventDefault();
-          form.setValue("otp", event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6), {
-            shouldValidate: true,
-          });
-        }}
-      />
-      {form.formState.errors.otp && (
-        <p role="alert" className="text-danger-ink text-sm">
-          {form.formState.errors.otp.message}
-        </p>
-      )}
+      <div className="space-y-1.5">
+        <Label htmlFor="contract-otp">Mã xác thực gồm 6 chữ số</Label>
+        <Input
+          {...field}
+          ref={ref}
+          id="contract-otp"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          pattern="[0-9]{6}"
+          className="min-h-11 text-lg tracking-widest tabular-nums md:text-lg"
+          aria-invalid={Boolean(form.formState.errors.otp)}
+          onChange={(event) =>
+            form.setValue("otp", event.target.value.replace(/\D/g, "").slice(0, 6), {
+              shouldValidate: true,
+            })
+          }
+          onPaste={(event) => {
+            event.preventDefault();
+            form.setValue(
+              "otp",
+              event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6),
+              {
+                shouldValidate: true,
+              },
+            );
+          }}
+        />
+        {form.formState.errors.otp && (
+          <p role="alert" className="text-danger-ink text-sm">
+            {form.formState.errors.otp.message}
+          </p>
+        )}
+      </div>
       {attemptsLeft !== undefined && (
         <p role="status" className="text-ink-secondary text-sm">
           Còn {attemptsLeft} lần nhập mã.

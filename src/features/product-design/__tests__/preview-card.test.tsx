@@ -202,20 +202,24 @@ describe("the 3D corner card", () => {
     expect(screen.getByRole("button", { name: "Vừa khung" })).toBeInTheDocument();
   });
 
-  it("in card mode the 3D view has no title bar, and keeps its own controls", async () => {
+  it("in card mode the 3D view's controls are in the card's one title bar, nothing over the model", async () => {
     await open(MOCK_DESIGN_IDS.draft);
     const card = viewer();
 
-    expect(within(card).queryByRole("heading", { name: "Xem trước 3D" })).toBeNull();
     expect(within(card).getAllByRole("heading")).toHaveLength(1);
-    for (const name of ["Tự xoay", "Nhìn thẳng", "Toàn màn hình"]) {
-      expect(within(card).getByRole("button", { name })).toBeInTheDocument();
-    }
-    // Floating over the model, not in a title bar.
-    const tools = within(card).getByRole("button", { name: "Nhìn thẳng" });
-    expect(tools.closest(".absolute")).toContainElement(
-      screen.getByRole("img", { name: /Mô hình 3D/ }).nextElementSibling as HTMLElement,
-    );
+    const bar = within(card).getByRole("heading", { name: "Xem 3D" }).parentElement!;
+    const names = within(bar)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Tự xoay",
+      "Nhìn thẳng",
+      "Toàn màn hình",
+      "Đổi chỗ 2D và 3D",
+      "Thu nhỏ bản xem trước",
+    ]);
+    const model = within(card).getByRole("img", { name: /Mô hình 3D/ });
+    expect(within(model.parentElement!).queryByRole("button")).toBeNull();
   });
 
   it("leaves full screen before Thu nhỏ or Đổi chỗ changes the card", async () => {

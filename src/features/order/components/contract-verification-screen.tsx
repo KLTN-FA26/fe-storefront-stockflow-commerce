@@ -40,23 +40,26 @@ function CheckFile({ code }: { code: string }) {
       <p className="text-ink-secondary text-sm">
         Chọn PDF để đối chiếu SHA-256 với bản hợp đồng đã ký lưu trong hệ thống.
       </p>
-      <Label htmlFor="verification-file">File PDF (tối đa 20 MB)</Label>
-      <Input
-        id="verification-file"
-        type="file"
-        accept="application/pdf,.pdf"
-        disabled={mutation.isPending}
-        {...field}
-        onChange={(event) => {
-          mutation.reset();
-          void field.onChange(event);
-        }}
-      />
-      {form.formState.errors.file && (
-        <p role="alert" className="text-danger-ink text-sm">
-          {form.formState.errors.file.message}
-        </p>
-      )}
+      <div className="space-y-1.5">
+        <Label htmlFor="verification-file">File PDF (tối đa 20 MB)</Label>
+        <Input
+          id="verification-file"
+          type="file"
+          className="min-h-11 py-2"
+          accept="application/pdf,.pdf"
+          disabled={mutation.isPending}
+          {...field}
+          onChange={(event) => {
+            mutation.reset();
+            void field.onChange(event);
+          }}
+        />
+        {form.formState.errors.file && (
+          <p role="alert" className="text-danger-ink text-sm">
+            {form.formState.errors.file.message}
+          </p>
+        )}
+      </div>
       <Button type="submit" className="min-h-11" disabled={mutation.isPending}>
         {mutation.isPending ? "Đang kiểm tra..." : "Kiểm tra file"}
       </Button>

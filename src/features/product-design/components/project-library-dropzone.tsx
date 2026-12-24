@@ -104,11 +104,7 @@ export function LibraryDropzone({
         disabled={off}
         onFile={(file) => void send(file)}
         large={empty}
-        note={
-          empty
-            ? "Thư viện chưa có ảnh. Ảnh ở đây dùng chung cho mọi bản trong dự án; cũng lưu được ảnh từ một bản trong studio."
-            : undefined
-        }
+        note={empty ? "Chưa có ảnh. Ảnh ở đây dùng chung cho mọi bản trong dự án." : undefined}
         className={empty ? "bg-bg-surface min-h-64 p-8" : "h-full min-h-40"}
       />
       {gate.allowed ? null : <p className="text-ink-secondary text-sm">{gate.reason}</p>}

@@ -57,12 +57,12 @@ export function ReviewActions({ designId, name }: { designId: string; name?: str
         {...form.register("reason")}
       />
       {reasonError ? (
-        <p role="alert" className="text-danger text-xs">
+        <p role="alert" className="text-danger-ink text-xs">
           {reasonError.message}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-danger text-xs">
+        <p role="alert" className="text-danger-ink text-xs">
           {describeDesignError(error)}
         </p>
       ) : null}

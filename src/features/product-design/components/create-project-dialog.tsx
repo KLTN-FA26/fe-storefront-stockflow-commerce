@@ -27,7 +27,7 @@ import { projectCreateInputSchema } from "../project-schemas";
 import type { CreateProjectInput } from "../types";
 import { DIALOG_FIXED_FOOTER, REQUIRED_MARK } from "./quote-request-parts";
 
-const FIELD_ERROR = "text-danger text-sm";
+const FIELD_ERROR = "text-danger-ink text-sm";
 
 function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
   const router = useRouter();

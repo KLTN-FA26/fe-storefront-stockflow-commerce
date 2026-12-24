@@ -27,7 +27,7 @@ const RETURN_MESSAGES: Record<string, string> = {
     "Lần giao bạn chọn chưa giao thành công nên chưa thể trả hàng của lần giao đó. Hãy chọn lần giao đã nhận hàng.",
   // WF-05 BE-23: a parcel of it is being counted at the warehouse; that is goods back already.
   RETURN_RECEIPT_DRAFT_OPEN:
-    "Kho đang kiểm đếm một kiện hàng trả của yêu cầu này nên chưa rút được yêu cầu. Hãy đợi kho xác nhận, hoặc chat với Sale nếu bạn cần hỗ trợ.",
+    "Kho đang kiểm đếm một thùng hàng trả của yêu cầu này nên chưa rút được yêu cầu. Hãy đợi kho xác nhận, hoặc chat với Sale nếu bạn cần hỗ trợ.",
   RETURN_GOODS_PARTLY_RECEIVED:
     "Kho đã nhận một phần hàng trả về nên không thể rút yêu cầu nữa. Sale sẽ hoàn tiền theo số hàng đã nhận — hãy chat với Sale nếu cần.",
   RETURN_LINE_ALREADY_OPEN:
@@ -51,7 +51,7 @@ const RETURN_MESSAGES: Record<string, string> = {
     "Yêu cầu cần ít nhất một ảnh chụp vấn đề trước khi được duyệt. Hãy thêm ảnh ở trang yêu cầu.",
   // 17 BR-18: hàng của yêu cầu đã duyệt phải gửi về kho trước khi hoàn tiền.
   RETURN_GOODS_REQUIRED:
-    "Hàng của yêu cầu này cần được gửi về kho trước khi hoàn tiền. Hãy gửi hàng kèm số RMA trên kiện.",
+    "Hàng của yêu cầu này cần được gửi về kho trước khi hoàn tiền. Hãy gửi hàng kèm số RMA trên thùng.",
   RATE_LIMITED: "Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.",
   CONFLICT:
     "Yêu cầu vừa thay đổi ở nơi khác nên chưa thực hiện được. Hãy tải lại trang và thử lại.",

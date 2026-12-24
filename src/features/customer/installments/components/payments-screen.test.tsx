@@ -170,7 +170,7 @@ describe("PaymentsScreen (SF-UX-39)", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Quá hạn");
-    expect(rows[1]).toHaveTextContent("Đến hạn");
+    expect(rows[1]).toHaveTextContent("Chờ thanh toán");
     expect(get).toHaveBeenCalledWith(
       "/installments/me",
       expect.objectContaining({ params: { page: 0, size: 200 } }),
@@ -207,7 +207,7 @@ describe("PaymentsScreen (SF-UX-39)", () => {
 
     const summary = await screen.findByLabelText("Tổng cần thanh toán");
     // Due now: the DUE one (300.000) and the overdue one (254.900); the NOT_DUE and PAID ones are not.
-    expect(within(summary).getByText("Cần thanh toán ngay").nextElementSibling).toHaveTextContent(
+    expect(within(summary).getByText("Chờ thanh toán").nextElementSibling).toHaveTextContent(
       /554\.900/,
     );
     expect(within(summary).getByText("Quá hạn").nextElementSibling).toHaveTextContent(/254\.900/);

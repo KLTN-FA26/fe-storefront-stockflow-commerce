@@ -52,10 +52,7 @@ export function BrushToolPanel({ mode }: { mode: "brush" | "eraser" }) {
         {eraserTarget(elements, selectedId) ? null : (
           <Alert tone="info">{MESSAGES.nothingToErase}</Alert>
         )}
-        <p className="text-ink-tertiary text-xs">
-          Tẩy chỉ xóa nét vẽ của lớp đang chọn (hoặc lớp nét vẽ trên cùng), không chạm vào ảnh, chữ
-          hay nền.
-        </p>
+        <p className="text-ink-tertiary text-xs">Chỉ xóa nét vẽ của lớp đang chọn.</p>
       </div>
     );
   }
@@ -109,10 +106,7 @@ export function BrushToolPanel({ mode }: { mode: "brush" | "eraser" }) {
           Tạo lớp vẽ mới
         </Button>
       ) : null}
-      <p className="text-ink-tertiary text-xs">
-        Nét vẽ được thêm vào lớp đang chọn; chưa chọn lớp nét vẽ nào thì tạo lớp mới. Với bút cảm
-        ứng lực, nét đậm hay nhạt theo lực nhấn.
-      </p>
+      <p className="text-ink-tertiary text-xs">Vẽ thêm vào lớp đang chọn.</p>
     </div>
   );
 }

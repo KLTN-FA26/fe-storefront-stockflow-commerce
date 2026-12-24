@@ -192,7 +192,7 @@ describe("Gửi duyệt", () => {
     const failing = await rowOf("Ly trống");
     await within(failing).findByText("Không đạt", {}, SLOW);
     expect(within(failing).getByText("Thiết kế chưa có nội dung.")).toBeInTheDocument();
-    expect(within(failing).getByRole("link", { name: "Mở studio để sửa" })).toHaveAttribute(
+    expect(within(failing).getByRole("link", { name: "Mở để sửa" })).toHaveAttribute(
       "href",
       STORE_ROUTES.design.detail(empty),
     );

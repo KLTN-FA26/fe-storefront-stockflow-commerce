@@ -71,6 +71,20 @@ describe("Trao đổi chung shows one row, the older ones folded", () => {
     expect(hrefs(scope)).toEqual(["/chat/g2", "/chat/g1", "/chat/g3"]);
   });
 
+  it("says how many messages wait unread inside the fold, until it is opened", async () => {
+    serve([
+      general("g1", "CLOSED", { unread: 11 }),
+      general("g2", "ACTIVE", { unread: 2 }),
+      general("g3", "RESOLVED", { unread: 3 }),
+    ]);
+    renderWithProviders(<ChatListScreen />);
+    const scope = await screen.findByRole("list", { name: "Trao đổi chung" });
+    const fold = within(scope).getByRole("button", { name: /^Cũ \(2\)/ });
+    expect(within(fold).getByLabelText("14 tin chưa đọc")).toHaveTextContent("14");
+    await userEvent.setup().click(fold);
+    expect(within(fold).queryByLabelText(/tin chưa đọc/)).toBeNull();
+  });
+
   it("shows the newest when none is open", async () => {
     serve([general("g1", "RESOLVED"), general("g2", "CLOSED")]);
     renderWithProviders(<ChatListScreen />);
