@@ -9,18 +9,21 @@ import { optionOf } from "./print-option";
 /** Images named in the colour count's message; more only make it unreadable. */
 const IMAGES_NAMED = 2;
 
-const visibleImages = (document: DesignDocument) =>
+/** Hidden ones too: their inks stay in the list, so they count, and the customer must learn which to delete. */
+const imagesOf = (document: DesignDocument) =>
   Object.values(document.surfaces)
     .flatMap((surface) => surface?.elements ?? [])
-    .filter((el): el is ImageElement => el.type === "image" && !el.hidden);
+    .filter((el): el is ImageElement => el.type === "image");
+
+const called = ({ name, hidden }: ImageElement) => `Ảnh “${name}”${hidden ? " (đang ẩn)" : ""}`;
 
 /** "Ảnh “logo.png” có 3 màu (#…)": the images with the most colours, or "" when no image brings one. */
 export function coloursOfImages(document: DesignDocument): string {
-  return visibleImages(document)
-    .flatMap(({ name, inks = [] }) => (inks.length > 0 ? [{ name, inks }] : []))
+  return imagesOf(document)
+    .flatMap((image) => (image.inks?.length ? [{ name: called(image), inks: image.inks }] : []))
     .toSorted((a, b) => b.inks.length - a.inks.length)
     .slice(0, IMAGES_NAMED)
-    .map(({ name, inks }) => `Ảnh “${name}” có ${inks.length} màu (${inks.join(", ")}).`)
+    .map(({ name, inks }) => `${name} có ${inks.length} màu (${inks.join(", ")}).`)
     .join(" ");
 }
 
@@ -28,13 +31,13 @@ export function coloursOfImages(document: DesignDocument): string {
 export function whiteIssues(document: DesignDocument): PreflightIssue[] {
   const whites = (document.print?.inks ?? []).filter(isWhiteInk).map((ink) => ink.hex);
   if (whites.length === 0) return [];
-  const image = visibleImages(document).find((el) => el.inks?.some((hex) => whites.includes(hex)));
+  const image = imagesOf(document).find((el) => el.inks?.some((hex) => whites.includes(hex)));
   return [
     {
       ruleId: "WHITE_NOT_AVAILABLE",
       level: "fail",
       message: image
-        ? `Ảnh “${image.name}” có màu trắng, cách in này không in được mực trắng trên chất liệu này. Hãy dùng ảnh nền trong suốt hoặc đổi cách in.`
+        ? `${called(image)} có màu trắng, cách in này không in được mực trắng trên chất liệu này. Hãy dùng ảnh không có màu trắng (nền trong suốt) hoặc đổi cách in.`
         : "Cách in này không in được mực trắng trên chất liệu này. Bỏ màu trắng hoặc đổi cách in.",
     },
   ];
@@ -57,7 +60,7 @@ export function imageIssues(scope: SurfaceScope, el: DesignElement): PreflightIs
       {
         ruleId: "TONE_NOT_ALLOWED",
         level: review ? "note" : "fail",
-        message: `Ảnh “${el.name}” là ảnh chụp hoặc có chuyển màu, cách in này chỉ in màu đặc. ${
+        message: `${called(el)} là ảnh chụp hoặc có chuyển màu, cách in này chỉ in màu đặc. ${
           review
             ? "Điều phối sẽ xem lại."
             : "Hãy dùng ảnh màu đặc (logo, hình phẳng) hoặc đổi cách in."

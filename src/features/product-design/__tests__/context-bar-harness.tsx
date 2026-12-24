@@ -12,6 +12,7 @@ import {
   createSurfaces,
   emptyDocument,
   type CustomizationTemplate,
+  type DesignDocument,
   type DesignElement,
   type EditorController,
   type ImageElement,
@@ -36,16 +37,18 @@ export function renderBar(
   opts: {
     template?: CustomizationTemplate;
     readOnly?: boolean;
+    /** The chosen print method (a v2 document); without it the ink controls stay hidden. */
+    print?: DesignDocument["print"];
     end?: ReactNode;
     selected?: string | null;
   } = {},
 ): Harness {
   const template = opts.template ?? cup12oz;
   const code = template.printAreas[0]!.code;
-  const document = elements.reduce(
-    (doc, element) => addElement(doc, code, element),
-    emptyDocument(template),
-  );
+  const document = elements.reduce((doc, element) => addElement(doc, code, element), {
+    ...emptyDocument(template),
+    ...(opts.print ? { schemaVersion: 2 as const, print: opts.print } : {}),
+  });
   const editor = createEditor({ template, document, newId: () => "copy-1" });
   editor.setActiveSurface(code);
   if (opts.selected !== null) editor.select(opts.selected ?? elements[0]!.id);
@@ -60,7 +63,7 @@ export function renderBar(
     sizer,
     announce,
     design: { id: "design-1" },
-    // A v1 document (no print method): the ink controls stay hidden; their own tests set one.
+    // No print options: the ink controls' own tests set them.
     printConfig: { printOptions: [] },
   } as unknown as StudioServices;
   renderWithProviders(

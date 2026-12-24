@@ -1,10 +1,11 @@
 "use client";
 
 import { isWhiteStock, type ImageElement } from "../../engine";
+import { hexReadsWhite } from "../../engine/document/inks";
 import { useImageAnalysis } from "../../image-analysis-queries";
 import { IMAGE_COLOUR_LABELS as L } from "../../ink-labels";
 import { BarGroup } from "./bar-overflow";
-import { useStudio } from "./studio-context";
+import { useEditorState, useStudio } from "./studio-context";
 
 /** Dots drawn in the bar; the rest are a "+3". */
 const DOTS_SHOWN = 6;
@@ -41,9 +42,16 @@ export function ImageColours({
   toneMode: string | undefined;
 }) {
   const { template } = useStudio();
+  const readOnly = useEditorState((state) => state.readOnly);
+  const whiteStock = isWhiteStock(template);
   const { data, isPending } = useImageAnalysis(designId, element.assetId);
-  const inks = element.inks ?? [];
   const read = data?.outcome === "ANALYSED";
+  // A design that can no longer be changed is not written to (`useImageInks`): one sent before 2026-12-24 may say
+  // nothing of its images, so the reading itself is shown.
+  const inks =
+    readOnly && read
+      ? data.dominantColours.filter((hex) => !(whiteStock && hexReadsWhite(hex)))
+      : (element.inks ?? []);
   const words = isPending
     ? L.reading
     : !read
@@ -63,7 +71,7 @@ export function ImageColours({
     >
       {dots.length > 0 ? <Dots colours={dots} /> : null}
       {words}
-      {read && data.whiteBackground && !isWhiteStock(template) ? L.whiteBackground : null}
+      {read && data.whiteBackground && !whiteStock ? L.whiteBackground : null}
     </p>
   );
   return (

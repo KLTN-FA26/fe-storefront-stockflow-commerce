@@ -10,7 +10,8 @@ import { DesignStudio } from "../components/studio/design-studio";
 import { removeSelection } from "../components/studio/element-actions";
 import type { StudioServices } from "../components/studio/studio-context";
 import { emptyDocument, updateElement, type ImageElement } from "../engine";
-import { cup12oz, pngBytes } from "../engine/__tests__/fixtures";
+import { cup12oz, imageEl, pngBytes } from "../engine/__tests__/fixtures";
+import { renderBar } from "./context-bar-harness";
 import { designBackend, draftIn, STUDIO_PRODUCTS } from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
 
@@ -261,4 +262,32 @@ describe("a draft of the studio that asked the customer", () => {
     await settle();
     expect(imageOf(services)).toMatchObject({ tone: "flat", inks: ["#1F8A4C"] });
   });
+});
+
+describe("a design that can no longer be changed", () => {
+  const WITH_WHITE = ["#FFFFFF", ...LOGO];
+  const stocked = (tone: "WHITE" | "DARK") => ({
+    ...cup12oz,
+    stock: { code: "paper", name: "Giấy", tone },
+  });
+
+  it.each([
+    ["WHITE", "Ảnh này dùng 2 màu"],
+    ["DARK", "Ảnh này dùng 3 màu"],
+  ] as const)(
+    "on a %s stock, says what was read: nothing is written to it",
+    async (tone, words) => {
+      await designBackend();
+      registerMockRoute("GET", ANALYSIS, () =>
+        answer(reading("FLAT", WITH_WHITE, { nearWhite: true })),
+      );
+      const { editor } = renderBar([imageEl("i", { inks: [] })], {
+        template: stocked(tone),
+        readOnly: true,
+        print: { methodCode: "SCREEN", layout: "ONE_SIDE", underbase: false, inks: [] },
+      });
+      expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
+      expect(editor.store.getState().canUndo).toBe(false);
+    },
+  );
 });

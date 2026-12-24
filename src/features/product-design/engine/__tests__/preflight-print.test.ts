@@ -128,7 +128,7 @@ describe("the colours read in the images (docs 12 BR-05, settled 2026-12-24)", (
     });
   });
 
-  it("with three images, the two with the most colours are named; a hidden one is not", () => {
+  it("with three images, the two with the most colours are named; a hidden one counts, so it is named as hidden", () => {
     const all = ["#D82C35", "#1B2A6B", "#1F8A4C"] as `#${string}`[];
     const report = run(
       doc(
@@ -136,7 +136,6 @@ describe("the colours read in the images (docs 12 BR-05, settled 2026-12-24)", (
           logo(all.slice(0, 1), { id: "a", name: "a.png" }),
           logo(all, { id: "b", name: "b.png" }),
           logo(all.slice(0, 2), { id: "c", name: "c.png" }),
-          logo(all, { id: "d", name: "an.png", hidden: true }),
         ],
         withInks(all),
       ),
@@ -145,7 +144,13 @@ describe("the colours read in the images (docs 12 BR-05, settled 2026-12-24)", (
     const [{ message = "" } = {}] = find(report, "COLOR_COUNT_EXCEEDED");
     expect(message.indexOf("b.png")).toBeGreaterThan(0);
     expect(message.indexOf("c.png")).toBeGreaterThan(message.indexOf("b.png"));
-    expect(message).not.toMatch(/a\.png|an\.png/);
+    expect(message).not.toMatch(/a\.png/);
+
+    // What still blocks a customer who hid the logo instead of deleting it.
+    const hidden = run(doc([logo(all, { hidden: true })], withInks(all)), [OPTION]);
+    expect(find(hidden, "COLOR_COUNT_EXCEEDED")[0]?.message).toContain(
+      "Ảnh “logo.png” (đang ẩn) có 3 màu",
+    );
   });
 
   it("a photo under solid inks fails at the image; under a REVIEW method it is the coordinator's; a photo method prints it", () => {
