@@ -7,8 +7,9 @@ import { Switch } from "@/components/ui/switch";
 
 import { type Hex, type TextElement } from "../../engine";
 import { ColorField } from "./color-field";
-import { patchElement, type Selection } from "./element-actions";
+import { patchText } from "./element-actions";
 import { NumberField } from "./number-field";
+import type { Selection } from "./selection";
 import { useStudio } from "./studio-context";
 import { DEFAULT_OUTLINE, TEXT_LIMITS } from "./text-actions";
 
@@ -23,12 +24,12 @@ export function TextMoreFields({
   target: Selection & { element: TextElement };
   warnOnKraft: boolean;
 }) {
-  const { editor } = useStudio();
+  const services = useStudio();
   const outlineId = useId();
   const { element } = target;
   const { outline } = element;
   const patch = (changes: Partial<TextElement>, session?: string) =>
-    patchElement(editor, target, changes, session);
+    patchText(services, target, changes, session);
   const patchOutline = (changes: Partial<NonNullable<typeof outline>>, session?: string) =>
     outline && patch({ outline: { ...outline, ...changes } }, session);
 

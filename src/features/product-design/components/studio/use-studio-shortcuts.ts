@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, type RefObject } from "react";
 
-import { resolveShortcut, type ShortcutKeyEvent } from "../../engine";
+import { groupIdOf, resolveShortcut, type ShortcutKeyEvent } from "../../engine";
 import {
   duplicateSelection,
   nudgeSelection,
@@ -46,7 +46,7 @@ const isPlainEnter = (event: KeyboardEvent) =>
 
 /**
  * Runs the studio shortcut a key press stands for (undo/redo, delete, duplicate, raise/lower,
- * nudge, tool keys, Escape to drop the selection) and says whether it did, so the caller can
+ * nudge, tool keys, Escape from a text to its group and then to nothing) and says whether it did, so the caller can
  * `preventDefault`. While read-only only the select tool and the selection respond.
  */
 export function useShortcutRunner(): (event: StudioKeyEvent) => boolean {
@@ -55,8 +55,14 @@ export function useShortcutRunner(): (event: StudioKeyEvent) => boolean {
     (event) => {
       const { editor } = services;
       if (event.key === "Escape" && !event.ctrlKey && !event.metaKey) {
-        if (editor.store.getState().selectedId === null) return false;
-        editor.select(null);
+        const { document, activeSurface, selectedId, groupSelected } = editor.store.getState();
+        if (selectedId === null) return false;
+        const element = document.surfaces[activeSurface]?.elements.find(
+          (el) => el.id === selectedId,
+        );
+        // From a text of a group to the group, then to nothing.
+        const inGroup = !groupSelected && groupIdOf(element) !== undefined;
+        editor.select(inGroup ? selectedId : null, { group: true });
         return true;
       }
       const shortcut = event.altKey ? null : resolveShortcut(event);

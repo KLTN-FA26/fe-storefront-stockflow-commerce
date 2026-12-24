@@ -7,7 +7,7 @@ import {
   copySurface,
   duplicateElement,
   removeElement,
-  reorderElement,
+  restackElement,
   setBackground,
   setBackgroundAll,
   updateElement,
@@ -170,7 +170,7 @@ describe("document commands", () => {
     expect(doc.surfaces.FRONT!.elements.find((e) => e.id === "c")!.placement.u).toBe(
       textEl("a").placement.u + 5,
     );
-    doc = reorderElement(doc, "FRONT", "b", 0);
+    doc = restackElement(restackElement(doc, "FRONT", "b", -1), "FRONT", "b", -1);
     expect(doc.surfaces.FRONT!.elements[0]!.id).toBe("b");
     let n = 0;
     doc = copySurface(doc, "FRONT", "BACK", () => `n${++n}`);
@@ -231,22 +231,22 @@ describe("document commands", () => {
     expect(updateElement(doc, "FRONT", "missing", { opacity: 0.1 })).toBe(doc);
     expect(updateElement(doc, "BACK", "a", { opacity: 0.1 })).toBe(doc);
     expect(removeElement(doc, "FRONT", "missing")).toBe(doc);
-    expect(reorderElement(doc, "FRONT", "missing", 0)).toBe(doc);
-    expect(reorderElement(doc, "FRONT", "a", 0)).toBe(doc);
+    expect(restackElement(doc, "FRONT", "missing", 1)).toBe(doc);
+    expect(restackElement(doc, "FRONT", "a", -1)).toBe(doc);
     expect(duplicateElement(doc, "FRONT", "missing", "x")).toBe(doc);
     expect(appendStroke(doc, "FRONT", "missing", stroke)).toBe(doc);
     expect(appendStroke(doc, "FRONT", "a", stroke)).toBe(doc); // "a" is text, not a drawing
     expect(copySurface(doc, "FRONT", "FRONT", () => "x")).toBe(doc);
   });
 
-  it("removes an element and clamps reorder indexes", () => {
+  it("removes an element and moves one a layer at a time", () => {
     let doc = ["a", "b", "c"].reduce(
       (acc, id) => addElement(acc, "FRONT", textEl(id)),
       emptyDocument(bagM),
     );
-    doc = reorderElement(doc, "FRONT", "a", 99);
-    expect(doc.surfaces.FRONT!.elements.map((e) => e.id)).toEqual(["b", "c", "a"]);
-    doc = reorderElement(doc, "FRONT", "a", -5);
+    doc = restackElement(doc, "FRONT", "a", 1);
+    expect(doc.surfaces.FRONT!.elements.map((e) => e.id)).toEqual(["b", "a", "c"]);
+    doc = restackElement(doc, "FRONT", "a", -1);
     expect(doc.surfaces.FRONT!.elements.map((e) => e.id)).toEqual(["a", "b", "c"]);
     doc = removeElement(doc, "FRONT", "b");
     expect(doc.surfaces.FRONT!.elements.map((e) => e.id)).toEqual(["a", "c"]);
@@ -319,7 +319,7 @@ describe("document commands", () => {
       addElement(base, "FRONT", textEl("n")),
       updateElement(base, "FRONT", "a", { hidden: true }),
       removeElement(base, "FRONT", "a"),
-      reorderElement(base, "FRONT", "d", 0),
+      restackElement(base, "FRONT", "d", -1),
       duplicateElement(base, "FRONT", "a", "n"),
       setBackground(base, "FRONT", { kind: "color", color: "#FFFFFF" }),
       appendStroke(base, "FRONT", "d", stroke),

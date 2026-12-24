@@ -1,6 +1,7 @@
 import { shallow } from "zustand/shallow";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import { groupIdOf } from "../document/groups";
 import { DocumentHistory } from "../document/history";
 import type { DesignDocument, Hex } from "../document/schema";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
@@ -12,6 +13,8 @@ export type EditorState = {
   activeSurface: PrintAreaCode;
   /** An element of the active surface, or `null`. */
   selectedId: string | null;
+  /** The selected text stands for the whole group it is in (docs 12 BR-28); only ever true while it is in one. */
+  groupSelected: boolean;
   tool: ToolId;
   zoom: number;
   /**
@@ -37,7 +40,8 @@ export type EditorController = {
   apply(command: (doc: DesignDocument) => DesignDocument, opts?: { gestureId?: string }): void;
   undo(): void;
   redo(): void;
-  select(id: string | null): void;
+  /** With `group`, the whole group the element is in; an element of no group is selected alone. */
+  select(id: string | null, options?: { group?: boolean }): void;
   setTool(tool: ToolId): void;
   /** Ignored for a code the template has no print area for. Drops the selection. */
   setActiveSurface(code: PrintAreaCode): void;
@@ -78,6 +82,7 @@ export function createEditor(opts: {
     document: opts.document,
     activeSurface: firstSurface,
     selectedId: null,
+    groupSelected: false,
     tool: "select",
     zoom: 1,
     frameSide: 0,
@@ -98,12 +103,18 @@ export function createEditor(opts: {
   const changedSurfaces = (before: DesignDocument, after: DesignDocument) =>
     codes.filter((code) => before.surfaces[code] !== after.surfaces[code]);
 
-  /** The selection survives only while its element is still on the active surface. */
-  const keepSelection = (doc: DesignDocument, state: EditorState) => {
-    const onSurface = doc.surfaces[state.activeSurface]?.elements.some(
-      (element) => element.id === state.selectedId,
-    );
-    return onSurface ? state.selectedId : null;
+  /** `id` selected on the active surface, if it is there; its group only while it is in one. */
+  const selectionOn = (
+    doc: DesignDocument,
+    activeSurface: PrintAreaCode,
+    id: string | null,
+    group: boolean,
+  ) => {
+    const element = doc.surfaces[activeSurface]?.elements.find((el) => el.id === id);
+    return {
+      selectedId: element?.id ?? null,
+      groupSelected: group && groupIdOf(element) !== undefined,
+    };
   };
 
   /** Store the new document, then tell the listeners, so they can read a consistent state. */
@@ -111,7 +122,7 @@ export function createEditor(opts: {
     const state = store.getState();
     store.setState({
       document: doc,
-      selectedId: keepSelection(doc, state),
+      ...selectionOn(doc, state.activeSurface, state.selectedId, state.groupSelected),
       revision: state.revision + 1,
       ...historyFlags(state.readOnly),
     });
@@ -140,8 +151,16 @@ export function createEditor(opts: {
     undo: () => travel((current) => history.undo(current)),
     redo: () => travel((current) => history.redo(current)),
 
-    select(id) {
-      if (store.getState().selectedId !== id) store.setState({ selectedId: id });
+    select(id, options) {
+      const state = store.getState();
+      const { groupSelected } = selectionOn(
+        state.document,
+        state.activeSurface,
+        id,
+        options?.group ?? false,
+      );
+      if (state.selectedId !== id || state.groupSelected !== groupSelected)
+        store.setState({ selectedId: id, groupSelected });
     },
 
     setTool(tool) {
@@ -150,7 +169,7 @@ export function createEditor(opts: {
 
     setActiveSurface(code) {
       if (!codes.includes(code) || store.getState().activeSurface === code) return;
-      store.setState({ activeSurface: code, selectedId: null });
+      store.setState({ activeSurface: code, selectedId: null, groupSelected: false });
     },
 
     setZoom(zoom) {

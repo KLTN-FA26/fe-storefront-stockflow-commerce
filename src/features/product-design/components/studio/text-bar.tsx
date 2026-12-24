@@ -1,19 +1,20 @@
 "use client";
 
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Fullscreen, Group, Italic } from "lucide-react";
 import { useId } from "react";
 
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { isDarkStock, type Hex, type TextElement } from "../../engine";
-import { BAR_HIT_Y, BarDivider, WrapSwitch } from "./bar-controls";
+import { BAR_HIT_Y, BarDivider, BarIconButton, WrapSwitch } from "./bar-controls";
 import { BarGroup, BarMore } from "./bar-overflow";
 import { ColorPopover } from "./bar-popovers";
-import { patchElement } from "./element-actions";
+import { patchElement, patchText } from "./element-actions";
 import { FontCombobox } from "./font-combobox";
 import { NumberField } from "./number-field";
 import type { PropertySectionProps } from "./property-sections";
+import { shrinkPlacement } from "./safe-fit";
 import { useStudio } from "./studio-context";
 import {
   allowedFonts,
@@ -45,7 +46,8 @@ const TOGGLE = `h-9 min-w-11 rounded-[var(--r-md)] ${BAR_HIT_Y}`;
  * full text first). A locked text keeps all of it as it is.
  */
 export function TextBar({ element, code, readOnly }: PropertySectionProps<TextElement>) {
-  const { editor, surfaces, template, fonts, servedFontCodes } = useStudio();
+  const services = useStudio();
+  const { editor, surfaces, template, fonts, servedFontCodes } = services;
   const boldHintId = useId();
   const italicHintId = useId();
   const surface = surfaces.byCode[code];
@@ -58,10 +60,18 @@ export function TextBar({ element, code, readOnly }: PropertySectionProps<TextEl
   const { locked } = element;
   const target = { code, surface, element };
   const patch = (changes: Partial<TextElement>, session?: string) =>
-    patchElement(editor, target, changes, session);
+    patchText(services, target, changes, session);
 
   return (
     <>
+      {element.groupId === undefined ? null : (
+        <BarIconButton
+          label="Chọn cả nhóm"
+          onClick={() => editor.select(element.id, { group: true })}
+        >
+          <Group aria-hidden />
+        </BarIconButton>
+      )}
       <fieldset disabled={locked} className="m-0 flex shrink-0 items-center gap-2 border-0 p-0">
         <FontCombobox
           inline
@@ -173,6 +183,18 @@ export function TextBar({ element, code, readOnly }: PropertySectionProps<TextEl
           />
         </BarGroup>
       ) : null}
+      <BarGroup id="fit" rank={3} disabled={locked}>
+        <BarIconButton
+          label="Vừa vùng in"
+          onClick={() =>
+            patchElement(editor, target, {
+              placement: shrinkPlacement(services, element, surface),
+            })
+          }
+        >
+          <Fullscreen aria-hidden />
+        </BarIconButton>
+      </BarGroup>
       <BarMore disabled={locked}>
         <TextMoreFields target={target} warnOnKraft={kraft} />
         <SaveTextToProject element={element} />

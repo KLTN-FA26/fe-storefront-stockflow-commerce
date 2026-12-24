@@ -1,7 +1,9 @@
 import { clampPlacement } from "../geometry/element";
+import { moveGroup } from "../geometry/group";
 import { createSurfaces, type PrintSurface } from "../surfaces";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
 import { emptySurface } from "./factory";
+import { groupIdOf, groupParts, layerUnits } from "./groups";
 import type { DesignDocument, DesignElement, Placement, SurfaceContent } from "./schema";
 
 /**
@@ -13,7 +15,7 @@ import type { DesignDocument, DesignElement, Placement, SurfaceContent } from ".
  * `s = min(Δu to / Δu from, Δv to / Δv from)`. On a sector `u` is arc length at the mid radius, so
  * the `u` fraction is the angular fraction and `v` is the radial fraction. `scale` multiplies the
  * whole element (text, image, drawing), so `sizePt`, image sizes and stroke points stay as they
- * are. Branching is by what a surface is, never by model kind: a near-cylindrical cup is `rect`.
+ * are. A group of texts keeps its relative position as one, so its parts keep their distances. Branching is by what a surface is, never by model kind: a near-cylindrical cup is `rect`.
  * Elements in an area the target lacks are dropped and counted; the result is clamped into the
  * target's print range; backgrounds are copied as they are.
  */
@@ -70,19 +72,38 @@ function refit(
     };
   }
   const s = Math.min(scaleBetween(from.uRange, to.uRange), scaleBetween(from.vRange, to.vRange));
-  return {
-    ...copy,
-    elements: copy.elements.map((el) => {
-      const p = el.placement;
-      const moved: Placement = {
+  const refitted = (p: Placement): Placement =>
+    clampPlacement(
+      {
         ...p,
         u: to.uRange[0] + fraction(p.u, from.uRange) * lengthOf(to.uRange),
         v: to.vRange[0] + fraction(p.v, from.vRange) * lengthOf(to.vRange),
         scale: p.scale * s,
-      };
-      return place(el, clampPlacement(moved, to));
+      },
+      to,
+    );
+  return {
+    ...copy,
+    elements: layerUnits(copy.elements).flatMap((unit): DesignElement[] => {
+      const groupId = groupIdOf(unit[0]);
+      if (groupId === undefined) return unit.map((el) => place(el, refitted(el.placement)));
+      const parts = groupParts(unit, groupId);
+      const middle = middleOf(parts.map((part) => part.placement));
+      const placements = moveGroup(parts, middle, refitted(middle), from, to);
+      return parts.map((part) => place(part, placements.get(part.id) ?? part.placement));
     }),
   };
 }
+
+/** The middle of the parts of a group, by their own centres. */
+const middleOf = (placements: readonly Placement[]): Placement => {
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  return {
+    u: mean(placements.map((p) => p.u)),
+    v: mean(placements.map((p) => p.v)),
+    rotationDeg: 0,
+    scale: 1,
+  };
+};
 
 const place = (el: DesignElement, placement: Placement): DesignElement => ({ ...el, placement });

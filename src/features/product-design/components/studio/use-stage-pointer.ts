@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
-import { hitTest, type PointMm, type PrintAreaCode } from "../../engine";
+import { hitTest, type PointMm } from "../../engine";
 import { canTransform, patchElement } from "./element-actions";
+import { selectionAt } from "./selection";
 import { showsHandles } from "./selection-frame";
 import {
   dragEdit,
@@ -15,11 +16,20 @@ import {
 } from "./stage-gesture";
 import { useStudio } from "./studio-context";
 
-type Gesture = DragFrom & { pointerId: number; gestureId: string; code: PrintAreaCode };
+/** How far the pointer goes, in CSS px, before a press on a text of a group drags the group rather than picks the text. */
+const DRAG_START_PX = 3;
+
+type Gesture = DragFrom & {
+  pointerId: number;
+  gestureId: string;
+  /** The text of a group the press is on, while it may still be a click on that text. */
+  tap?: { id: string; x: number; y: number } | undefined;
+};
 
 /**
  * Pointer gestures of the select tool on the stage overlay (`stage-gesture.ts`): a press selects
- * the topmost element under it and drags it; a press on a corner handle scales (ratio kept; Shift
+ * the topmost element under it and drags it, and a text of a group drags the whole group while a click selects the text
+ * alone; a press on a corner handle scales (ratio kept; Shift
  * resizes an image freely) and on the rotate handle turns (Shift: 15° steps). The pointer is
  * captured, edits are applied at most once per animation frame (the last one on release), and one
  * gesture is one undo step. Nothing moves while read-only or for a locked element. A double click
@@ -63,44 +73,54 @@ export function useStagePointer({
     pendingRef.current = null;
     if (!gesture || !pointer) return;
     const { patch, guides: next } = dragEdit(gesture, pointer);
-    patchElement(editor, { ...gesture, element: gesture.start }, patch, gesture.gestureId);
+    patchElement(editor, gesture, patch, gesture.gestureId);
     setGuides((prev) => (prev.u === next.u && prev.v === next.v ? prev : next));
   };
 
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
     const state = editor.store.getState();
-    const code = state.activeSurface;
-    const surface = surfaces.byCode[code];
-    const content = state.document.surfaces[code];
-    if (event.button !== 0 || state.tool !== "select" || gestureRef.current || !surface) return;
+    if (event.button !== 0 || state.tool !== "select" || gestureRef.current) return;
+    if (!surfaces.byCode[state.activeSurface]) return;
     event.preventDefault();
     onActivate();
+    const content = state.document.surfaces[state.activeSurface];
     if (!content) return;
 
-    const selected = content.elements.find((element) => element.id === state.selectedId);
+    const selected = selectionAt({ surfaces, sizer }, state, state.selectedId, state.groupSelected);
     const { select, drag } = press({
       p: toFlat(event.clientX, event.clientY),
-      withHandles: selected && showsHandles(selected, state) ? selected : undefined,
-      content,
-      surface,
+      withHandles: selected && showsHandles(selected.element, state) ? selected : undefined,
+      state,
+      surfaces,
       sizer,
       pxPerMm,
       hitRadiusPx,
     });
-    if (select !== undefined) editor.select(select);
-    if (!drag || !canTransform(editor, drag.start)) return;
+    const moves = drag !== null && canTransform(editor, drag.element);
+    // A press on the selected group keeps it selected until it proves to be a click on one of its texts.
+    const inGroup =
+      moves && state.groupSelected && selected?.element.id === drag.element.id && drag.parts;
+    if (select !== undefined && !inGroup) editor.select(select);
+    if (!moves) return;
     gestureRef.current = {
       ...drag,
       pointerId: event.pointerId,
       gestureId: editor.newId(),
-      code,
+      tap: drag.parts && select ? { id: select, x: event.clientX, y: event.clientY } : undefined,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    if (gestureRef.current?.pointerId !== event.pointerId) return;
+    const gesture = gestureRef.current;
+    if (gesture?.pointerId !== event.pointerId) return;
     if (event.pointerType === "mouse" && event.buttons === 0) return onPointerEnd(event);
+    const { tap } = gesture;
+    if (tap) {
+      if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < DRAG_START_PX) return;
+      gesture.tap = undefined;
+      editor.select(tap.id, { group: true });
+    }
     pendingRef.current = { ...toFlat(event.clientX, event.clientY), shift: event.shiftKey };
     frameRef.current ??= requestAnimationFrame(() => {
       frameRef.current = null;
@@ -114,6 +134,8 @@ export function useStagePointer({
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     frameRef.current = null;
     step();
+    const { tap } = gestureRef.current;
+    if (tap) editor.select(tap.id);
     gestureRef.current = null;
     setGuides(NO_GUIDES);
   };

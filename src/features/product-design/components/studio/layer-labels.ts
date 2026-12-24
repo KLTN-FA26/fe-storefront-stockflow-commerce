@@ -3,10 +3,6 @@ import type { DesignElement, EditorState } from "../../engine";
 /** Characters of a text's content shown in its layer name before it is cut with "…". */
 const TEXT_LABEL_CHARS = 24;
 
-/** The selected element of the active surface (a stable reference for `useEditorState`). */
-export const selectedElement = (s: EditorState): DesignElement | undefined =>
-  s.document.surfaces[s.activeSurface]?.elements.find((element) => element.id === s.selectedId);
-
 const NO_ELEMENTS: readonly DesignElement[] = [];
 
 /** The active surface's elements, bottom first (a stable reference for `useEditorState`). */
@@ -22,6 +18,9 @@ function textLabel(content: string) {
       : line.join("");
   return `Chữ: ${shown}`;
 }
+
+/** The layer name of a group of texts: the template it came from. */
+export const groupLabel = (name: string) => `Nhóm chữ: ${name}`;
 
 /**
  * The layer names of a surface's elements, index for index: "Ảnh", "Hình: {name}", "Chữ: {content}" (on one line,
