@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { migrateDocument } from "../document/factory";
 import { applyImageMeasurement as apply, type MeasuredImage } from "../document/image-inks";
+import { normalizeInks } from "../document/inks";
 import { MAX_INKS, type DesignDocument, type ImageElement } from "../document/schema";
 
 // docs 12 BR-05 (settled 2026-12-24): the BE's colour reading of a placed image is its tone and inks, whatever the
@@ -81,6 +82,30 @@ describe("applyImageMeasurement", () => {
     });
     expect(imageOf(next)?.inks).toEqual(["#C2ABBD", "#6B4272"]);
     expect(next.print?.inks.map((ink) => ink.hex)).toEqual(["#6B4272", "#C2ABBD"]);
+  });
+
+  it("is the ink of a text of nearly its colour, listed yet or not, whichever came first", () => {
+    const black: MeasuredImage = { tone: "FLAT", colours: ["#000000"], nearWhite: false };
+    const logo = applyImageMeasurement(v2([image()]), "BODY", "img-1", black);
+    expect(inksOf(logo)).toEqual(["#000000"]);
+
+    // The studio's own black, typed after the logo: a text's colour is listed when the design is saved, not before.
+    const typed: DesignDocument = {
+      ...logo,
+      surfaces: v2([text("txt-1", "#111111"), imageOf(logo)], [{ hex: "#000000" }]).surfaces,
+    };
+    const next = applyImageMeasurement(typed, "BODY", "img-1", black);
+    expect(inksOf(normalizeInks(next))).toEqual(["#111111"]);
+    expect(imageOf(next)?.inks).toEqual(["#111111"]);
+    expect(applyImageMeasurement(next, "BODY", "img-1", black)).toBe(next);
+
+    // The text first, not listed yet either.
+    const unlisted: DesignDocument = {
+      ...v2([text("txt-1", "#111111"), image()], [{ hex: "#111111" }]),
+      print: { methodCode: "SCREEN", layout: "ONE_SIDE", underbase: false, inks: [] },
+    };
+    const placed = applyImageMeasurement(unlisted, "BODY", "img-1", black);
+    expect(inksOf(normalizeInks(placed))).toEqual(["#111111"]);
   });
 
   it("a photo → tone continuous and no inks: its clusters are not spot inks", () => {

@@ -1,6 +1,6 @@
 import type { PrintAreaCode } from "../template/schema";
 import { updateElement } from "./commands";
-import { hexReadsWhite, inksOfElement, isWhiteInk, releaseInks } from "./inks";
+import { hexReadsWhite, inksOfElement, isWhiteInk, releaseInks, usedColours } from "./inks";
 import { MAX_INKS, type DesignDocument, type Hex, type ImageElement, type Ink } from "./schema";
 
 // docs 12 BR-05 (settled 2026-12-24): the customer declares nothing about an image. The BE's colour reading of it
@@ -44,10 +44,10 @@ const sameList = (a: readonly string[], b: readonly string[]) =>
 
 /**
  * The document with `measured` written into the image `elementId` of `code`: its tone, and as its inks the colours
- * read (an ink already listed that is the same colour is reused, the rest are added while the list has room); a photo
- * takes no ink but white, where it has white areas. White is left out on a white stock, which prints none. The inks the
- * image had before and nothing uses go. The same document when it says so already, on a v1 document (no print method
- * yet), and when the image is gone.
+ * read (the colour of a text or a drawing that is nearly the same is its ink, whichever was placed first; then an ink
+ * already listed; the rest are added while the list has room); a photo takes no ink but white, where it has white
+ * areas. White is left out on a white stock, which prints none. The inks the image had before and nothing uses go. The
+ * same document when it says so already, on a v1 document (no print method yet), and when the image is gone.
  */
 export function applyImageMeasurement(
   doc: DesignDocument,
@@ -68,10 +68,15 @@ export function applyImageMeasurement(
   const inks: Ink[] = [...print.inks];
   let relisted = false;
   const chosen: Hex[] = [];
+  const listing = (hex: string) => inks.find((ink) => ink.hex.toUpperCase() === hex.toUpperCase());
+  // A colour painted since the last save is not listed yet (`normalizeInks`).
+  const paints = usedColours(doc).map((hex): Ink => listing(hex) ?? { hex });
   for (const colour of read) {
     if (whiteStock && hexReadsWhite(colour)) continue;
     const own = asHex(colour);
-    let near = inks.find((ink) => isSame(ink, colour));
+    const paint = paints.find((ink) => isSame(ink, colour));
+    if (paint && !listing(paint.hex) && inks.length < MAX_INKS) inks.push(paint);
+    let near = paint && listing(paint.hex) ? paint : inks.find((ink) => isSame(ink, colour));
     if (!near) {
       // The same colour ticked as white (a red one): a list names a colour once, and the image shows it is no white.
       const at = inks.findIndex((ink) => ink.hex.toUpperCase() === own);
