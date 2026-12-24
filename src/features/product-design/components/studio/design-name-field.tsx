@@ -96,7 +96,7 @@ function NameForm({ onDone }: { onDone: () => void }) {
         <p
           id={errorId}
           role="alert"
-          className="bg-bg-surface border-border-default text-danger absolute top-full left-0 z-10 mt-1 w-max max-w-72 rounded-[var(--r-md)] border px-2 py-1 text-xs shadow-[var(--sh-md)]"
+          className="bg-bg-surface border-border-default text-danger-ink absolute top-full left-0 z-10 mt-1 w-max max-w-72 rounded-[var(--r-md)] border px-2 py-1 text-xs shadow-[var(--sh-md)]"
         >
           {message}
         </p>

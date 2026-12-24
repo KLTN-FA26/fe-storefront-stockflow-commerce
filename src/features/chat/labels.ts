@@ -135,8 +135,11 @@ export const contractStatusMeta = (status: string) => meta(CONTRACT_STATUS, stat
 /** A SENT contract whose signed copy the customer already sent in the chat: Sales have to record it (SF-UX-24). */
 export const SIGNED_COPY_SENT: StatusMeta = { label: "Chờ Sale xác nhận", tone: "info" };
 
-export const installmentStatusMeta = (status: string | null | undefined, overdue: boolean) =>
-  installmentStatusOf(status, overdue);
+export const installmentStatusMeta = (
+  status: string | null | undefined,
+  overdue: boolean,
+  dueDate?: string | null | undefined,
+) => installmentStatusOf(status, overdue, dueDate);
 
 export const milestoneLabel = (milestone: string) => milestoneLabelOf(milestone);
 

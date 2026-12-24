@@ -144,7 +144,7 @@ describe("ReturnDetailScreen (kltn-docs 17 §4.10)", () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: beReturn({ receiptDraftOpen: true }) });
     renderWithProviders(<ReturnDetailScreen returnId={RETURN_ID} />);
     expect(
-      await screen.findByText(/Kho đang kiểm đếm một kiện hàng trả của yêu cầu này nên tạm thời/),
+      await screen.findByText(/Kho đang kiểm đếm một thùng hàng trả của yêu cầu này nên tạm thời/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Rút yêu cầu trả hàng" })).toBeNull();
   });
@@ -158,7 +158,7 @@ describe("ReturnDetailScreen (kltn-docs 17 §4.10)", () => {
     renderWithProviders(<ReturnDetailScreen returnId={RETURN_ID} />);
     await userEvent.click(await screen.findByRole("button", { name: "Rút yêu cầu trả hàng" }));
     await userEvent.click(screen.getByRole("button", { name: "Rút yêu cầu" }));
-    expect(await screen.findByText(/Kho đang kiểm đếm một kiện hàng trả/)).toBeInTheDocument();
+    expect(await screen.findByText(/Kho đang kiểm đếm một thùng hàng trả/)).toBeInTheDocument();
     expect(screen.queryByText(/still being counted/)).toBeNull();
   });
 

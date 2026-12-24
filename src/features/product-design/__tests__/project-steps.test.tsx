@@ -43,7 +43,7 @@ describe("ProjectSteps", () => {
   it("starts at Thiết kế and points at the header's buttons while there is no draft", () => {
     renderWithProviders(<ProjectSteps {...base} stage="design" designs={[]} />);
     expect(current()).toMatch(/Thiết kế/);
-    expect(screen.getByText(/rồi gửi duyệt từ studio/)).toBeInTheDocument();
+    expect(screen.getByText(/Tạo bản thiết kế rồi gửi duyệt/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -62,9 +62,7 @@ describe("ProjectSteps", () => {
 
   it("tells how to send once there is a draft, one alone included (BR-19, 2026-12-01)", () => {
     renderWithProviders(<ProjectSteps {...base} stage="design" designs={drafts(1)} />);
-    expect(
-      screen.getByText(/Mở một bản nháp trong studio rồi bấm “Gửi duyệt”/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Mở một bản nháp rồi bấm “Gửi duyệt”/)).toBeInTheDocument();
   });
 
   it("marks Thiết kế done while the shop reviews", () => {
@@ -128,6 +126,8 @@ describe("ProjectSteps", () => {
     );
     expect(screen.getByText("Dự án đang chờ báo giá")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Yêu cầu thêm" })).toBeInTheDocument();
+    // The request shows its own progress bar: the project's three steps are not repeated above it.
+    expect(screen.queryByRole("listitem")).toBeNull();
   });
 
   it("leads to the quote once Sale answered with one", () => {

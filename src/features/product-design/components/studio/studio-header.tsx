@@ -1,15 +1,13 @@
 "use client";
 
-import { Redo2, Save, Undo2 } from "lucide-react";
+import { Redo2, Undo2 } from "lucide-react";
 import { useEffect, useEffectEvent, type ReactNode } from "react";
-
-import { Button } from "@/components/ui/button";
 
 import { allowedActions, isReturned } from "../../lifecycle";
 import { DesignStatusBadge } from "../design-status-badge";
 import { CheckChip } from "./check-chip";
 import { DesignNameField } from "./design-name-field";
-import { SaveState } from "./save-state";
+import { SaveButton } from "./save-button";
 import { StudioBackLink } from "./studio-back-link";
 import { StudioProjectCrumb } from "./studio-project-crumb";
 import { useEditorState, useStudio } from "./studio-context";
@@ -40,9 +38,9 @@ function useSaveShortcut(save: () => void, enabled: boolean) {
  * The studio's compact header: back to the design list, or to the project page for a design in a
  * project (asking first while an edit is unsaved), the project's name as a link to that page
  * before the design's name ("Dự án X › name"), the name (renamed in place while the design may be
- * renamed), the save state, "Lưu" (Ctrl+S) while it may be saved, undo/redo, the status badge
- * (with "Bị trả lại" for a returned draft) and `action`, the slot for the primary lifecycle
- * action.
+ * renamed), "Lưu" (Ctrl+S) while it may be saved, which also says how the design is saved,
+ * undo/redo, the status badge (with "Bị trả lại" for a returned draft) and `action`, the slot for
+ * the primary lifecycle action.
  */
 export function StudioHeader({
   autosave,
@@ -68,28 +66,15 @@ export function StudioHeader({
         editable={actions.includes("rename")}
         unsaved={canSave && isUnsaved(autosave.state)}
       />
-      {canSave ? (
-        <SaveState
-          state={autosave.state}
-          savedAt={autosave.savedAt}
-          error={autosave.error}
-          onRetry={autosave.retry}
-        />
-      ) : null}
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {canSave ? (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-keyshortcuts="Control+S"
-            title="Lưu (Ctrl+S)"
-            disabled={autosave.state === "conflict"}
-            onClick={save}
-            className="min-h-11 rounded-[var(--r-md)] px-3"
-          >
-            <Save aria-hidden className="size-4" />
-            <span className="ml-1.5">Lưu</span>
-          </Button>
+          <SaveButton
+            state={autosave.state}
+            savedAt={autosave.savedAt}
+            error={autosave.error}
+            onSave={save}
+            onRetry={autosave.retry}
+          />
         ) : null}
         <StudioIconButton
           label="Hoàn tác (Ctrl+Z)"

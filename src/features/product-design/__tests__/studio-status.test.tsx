@@ -80,7 +80,8 @@ const storedDraft = (id: string) => {
   return raw === null ? null : (JSON.parse(raw) as { document: unknown });
 };
 
-const SAVED = /^Đã lưu lúc \d{2}:\d{2}$/;
+/** "Lưu" once the design is stored. */
+const SAVED = { name: "Đã lưu" } as const;
 const RED = { surfaces: { BODY: { background: { kind: "color", color: "#FF0000" } } } };
 
 /** Every way an unsaved edit would otherwise be sent again: the tab hidden, the network back. */
@@ -313,22 +314,22 @@ describe("saving and renaming in the header", () => {
 
     // Well before autosave's 1.5 s wait is over.
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1), { timeout: 1000 });
-    expect(await screen.findByText(SAVED, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 3000 })).toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: "s", ctrlKey: true }); // nothing left to save
     await act(() => new Promise((resolve) => setTimeout(resolve, 1700)));
     expect(put).toHaveBeenCalledTimes(1);
   });
 
-  it("saves at once on Lưu", async () => {
+  it("saves at once on the button, which reads Đang lưu… while the edit waits", async () => {
     const user = userEvent.setup();
     const { store, put } = await designBackend();
     const seen = await openStudio(await draftIn(store, STUDIO_PRODUCTS.cup));
 
     paintBody(seen.current!, "#00FF00");
-    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await user.click(screen.getByRole("button", { name: "Đang lưu…" }));
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1), { timeout: 1000 });
-    expect(await screen.findByText(SAVED, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it("refuses a name over 200 characters, renames on Enter, and saves on with the new version", async () => {
@@ -358,7 +359,7 @@ describe("saving and renaming in the header", () => {
 
     // The rename moved the version on: the next save sends it, without a conflict.
     paintBody(seen.current!, "#FF0000");
-    expect(await screen.findByText(SAVED, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 4000 })).toBeInTheDocument();
     expect(saves()).toHaveLength(1);
     expect(saves()[0]?.[1]).toMatchObject({ version: 1 });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -449,7 +450,7 @@ describe("a design that moves on elsewhere", () => {
 
     await user.click(retry);
 
-    expect(await screen.findByText(SAVED, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 4000 })).toBeInTheDocument();
     expect(designReads()).toBeGreaterThan(before);
     expect(put).toHaveBeenCalledTimes(2);
     expect(settle(await store.getDocument(id)).data).toMatchObject({ document: RED });
@@ -532,7 +533,7 @@ describe("a design that moves on elsewhere", () => {
     });
     // Saving goes on from the reloaded version.
     paintBody(seen.current!, "#0000FF");
-    expect(await screen.findByText(SAVED, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 4000 })).toBeInTheDocument();
     expect(put.mock.lastCall?.[1]).toMatchObject({ version: 2 });
   });
 
@@ -564,7 +565,7 @@ describe("a design that moves on elsewhere", () => {
     expect(within(offer).queryByText(/rời trang/)).not.toBeInTheDocument();
     await user.click(within(offer).getByRole("button", { name: "Khôi phục bản chưa lưu" }));
     expect(seen.current!.editor.store.getState().document).toMatchObject(RED);
-    expect(await screen.findByText(SAVED, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 5000 })).toBeInTheDocument();
     expect(settle(await store.getDocument(id)).data).toMatchObject({ document: RED });
     expect(storedDraft(id)).toBeNull();
   });

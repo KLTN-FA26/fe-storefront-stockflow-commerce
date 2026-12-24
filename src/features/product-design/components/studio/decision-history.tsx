@@ -20,7 +20,7 @@ export function DecisionHistory({ designId }: { designId: string }) {
       {history.isPending ? (
         <Skeleton className="h-16 rounded-[var(--r-md)]" />
       ) : history.error ? (
-        <p className="text-danger text-sm">{describeDesignError(history.error)}</p>
+        <p className="text-danger-ink text-sm">{describeDesignError(history.error)}</p>
       ) : events.length === 0 ? (
         <p className="text-ink-secondary text-sm">Chưa có bước nào.</p>
       ) : (

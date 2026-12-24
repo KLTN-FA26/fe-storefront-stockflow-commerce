@@ -9,6 +9,8 @@ import { displayGroup, isOrderTerminal } from "../lifecycle";
 import { TRACKED_GROUPS, hasGoodsOnTheRoad } from "../order-tracking-rules";
 import { payLabel } from "./order-next-step";
 
+const ACTION = "min-h-11 rounded-[var(--r-md)] px-4";
+
 export function OrderActionBanner({
   order,
   contract,
@@ -35,7 +37,7 @@ export function OrderActionBanner({
   ) {
     label = "Báo giá bổ sung";
     button = (
-      <Button asChild>
+      <Button asChild className={ACTION}>
         <Link href={STORE_ROUTES.account.quotes.detail(supplement.quoteId)}>
           Xem báo giá bổ sung
         </Link>
@@ -50,13 +52,25 @@ export function OrderActionBanner({
     !supplement
   ) {
     label = "Hợp đồng chờ ký";
-    button = <Button onClick={onContract}>Ký hợp đồng</Button>;
+    button = (
+      <Button className={ACTION} onClick={onContract}>
+        Ký hợp đồng
+      </Button>
+    );
   } else if (payable) {
     label = payLabel(payable);
-    button = <Button onClick={() => onPay(payable.installmentId)}>Chuyển khoản</Button>;
+    button = (
+      <Button className={ACTION} onClick={() => onPay(payable.installmentId)}>
+        Chuyển khoản
+      </Button>
+    );
   } else if (TRACKED_GROUPS.has(group) || hasGoodsOnTheRoad(order)) {
     label = "Theo dõi giao hàng";
-    button = <Button onClick={onShipping}>Xem giao hàng</Button>;
+    button = (
+      <Button className={ACTION} onClick={onShipping}>
+        Xem giao hàng
+      </Button>
+    );
   } else return null;
   return (
     <section

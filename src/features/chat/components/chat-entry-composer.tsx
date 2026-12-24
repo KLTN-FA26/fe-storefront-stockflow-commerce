@@ -50,7 +50,7 @@ export function ChatEntryComposer({ state }: { state: ReturnType<typeof useChatE
         </Button>
       </div>
       {textError ? (
-        <p id="chat-first-message-error" role="alert" className="text-danger mt-1.5 text-sm">
+        <p id="chat-first-message-error" role="alert" className="text-danger-ink mt-1.5 text-sm">
           {textError}
         </p>
       ) : null}

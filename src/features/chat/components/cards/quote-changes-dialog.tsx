@@ -63,7 +63,7 @@ export function RequestChangesDialog({
           {...register("note")}
         />
         {noteError ? (
-          <p id="quote-change-note-error" role="alert" className="text-danger text-sm">
+          <p id="quote-change-note-error" role="alert" className="text-danger-ink text-sm">
             {noteError}
           </p>
         ) : null}

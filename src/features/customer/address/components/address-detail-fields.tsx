@@ -69,7 +69,7 @@ function TextField({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={name} className={cn(error && "text-danger")}>
+      <Label htmlFor={name} className={cn(error && "text-danger-ink")}>
         {label}
       </Label>
       <Input
@@ -82,7 +82,7 @@ function TextField({
         {...form.register(name)}
       />
       {error && (
-        <p id={errorId} className="text-danger text-xs">
+        <p id={errorId} className="text-danger-ink text-xs">
           {error}
         </p>
       )}

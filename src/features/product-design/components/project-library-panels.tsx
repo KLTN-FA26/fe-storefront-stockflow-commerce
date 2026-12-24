@@ -106,7 +106,7 @@ export function LibraryTextsPanel(panel: PanelProps) {
       ) : (
         <EmptyState
           title="Chưa có mẫu chữ nào"
-          description="Mở một bản trong studio, chọn chữ rồi chọn Thêm, Lưu thành mẫu chữ của dự án."
+          description="Mở một bản thiết kế, chọn chữ rồi bấm Thêm, Lưu thành mẫu chữ của dự án."
         />
       )}
     </Loaded>

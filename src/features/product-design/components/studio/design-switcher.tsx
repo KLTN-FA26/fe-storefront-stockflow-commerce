@@ -34,7 +34,7 @@ export function DesignSwitcher({ projectId, unsaved }: { projectId: string; unsa
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
-        <h1 className="min-w-0">
+        <h1 className="max-w-80 min-w-0">
           <PopoverTrigger asChild>
             <button
               type="button"
@@ -43,7 +43,7 @@ export function DesignSwitcher({ projectId, unsaved }: { projectId: string; unsa
               aria-controls={listId}
               aria-label={`Thiết kế: ${design.name}. Chọn thiết kế khác trong dự án`}
               title={design.name}
-              className="text-ink-primary hover:bg-bg-subtle focus-visible:ring-accent inline-flex min-h-11 max-w-80 min-w-0 items-center gap-1 rounded-[var(--r-md)] px-2 text-base font-semibold outline-none focus-visible:ring-2"
+              className="text-ink-primary hover:bg-bg-subtle focus-visible:ring-accent inline-flex min-h-11 max-w-full min-w-0 items-center gap-1 rounded-[var(--r-md)] px-2 text-base font-semibold outline-none focus-visible:ring-2"
             >
               <span className="truncate">{design.name}</span>
               <ChevronsUpDown aria-hidden className="text-ink-tertiary size-4 shrink-0" />

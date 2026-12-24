@@ -342,10 +342,7 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     await openStudio(MOCK_DESIGN_IDS.approved);
 
     await user.click(railItem("Lớp"));
-    const row = within(screen.getByRole("group", { name: "Chữ: Nhà Mình" }));
-    for (const name of ["Ẩn", "Khóa", "Đưa xuống"]) {
-      expect(row.getByRole("button", { name })).toBeDisabled();
-    }
+    expect(screen.getByRole("button", { name: "Thao tác với Chữ: Nhà Mình" })).toBeDisabled();
     await user.click(railItem("Kiểm tra"));
     expect(screen.getByRole("region", { name: "Kiểm tra trước khi in" })).toBeInTheDocument();
     await user.click(await within(rail()).findByRole("button", { name: "Lịch sử" }, OPENED));

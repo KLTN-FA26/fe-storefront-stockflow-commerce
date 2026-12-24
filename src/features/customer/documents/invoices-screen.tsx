@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { parseAsInteger, useQueryState } from "nuqs";
-import { PageHeader } from "@/components/shared";
+import { EmptyState, PageHeader, Skeleton } from "@/components/shared";
 import { SurfaceCard } from "@/components/storefront/layout";
 import { ListPagination } from "@/components/storefront/list-pagination";
 import { ToneBadge } from "@/components/storefront/tone-badge";
@@ -41,6 +41,7 @@ function InvoiceDownloads({ invoice }: { invoice: CustomerEInvoice }) {
         <Button
           key={kind}
           variant="outline"
+          className="min-h-11 rounded-[var(--r-md)] px-4"
           disabled={busy}
           aria-label={`Tải ${kind} hóa đơn ${invoiceNumberText(invoice)}`}
           onClick={() => void download(kind)}
@@ -59,63 +60,82 @@ export function InvoicesScreen() {
   const allowed = useHasPermission("einvoices:READ") && !permissions.isPending;
   const query = useMyEInvoices(Math.max(0, page - 1), allowed);
   return (
-    <div className="space-y-4">
+    <>
       <PageHeader title="Hóa đơn" titleHidden />
-      {permissions.isPending ? (
-        <p role="status">Đang tải…</p>
-      ) : !allowed ? (
-        <p>Chưa có quyền xem</p>
-      ) : query.isPending ? (
-        <p role="status">Đang tải…</p>
-      ) : query.isError ? (
-        <div role="alert">
-          Không tải được{" "}
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            Thử lại
-          </Button>
-        </div>
-      ) : (
-        <>
-          {!query.data.items.length ? (
-            <p>Chưa có hóa đơn</p>
-          ) : (
-            <ul aria-label="Hóa đơn của tôi" className="space-y-3">
-              {query.data.items.map((invoice) => (
-                <li key={invoice.id}>
-                  <SurfaceCard className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]">
-                    <div className="min-w-0 space-y-2">
-                      <p className="font-mono font-semibold">{invoiceNumberText(invoice)}</p>
-                      <Link
-                        className="text-accent text-sm hover:underline"
-                        href={`${STORE_ROUTES.account.orders.detail(invoice.orderId)}?tab=invoices`}
-                      >
-                        Đơn {invoice.orderNumber ?? invoice.orderId}
-                      </Link>
-                      <p className="text-ink-secondary text-sm">{formatDate(invoice.issueDate)}</p>
-                    </div>
-                    <span className="font-semibold tabular-nums sm:text-right">
-                      {formatMoney(invoice.grandTotal)}
-                    </span>
-                    <span className="sm:justify-self-center">
-                      <ToneBadge {...invoiceStatusMeta(invoice)} />
-                    </span>
-                    <InvoiceDownloads invoice={invoice} />
-                  </SurfaceCard>
-                </li>
-              ))}
-            </ul>
-          )}
-          <ListPagination
-            label="Phân trang hóa đơn"
-            page={query.data.page + 1}
-            totalPages={query.data.totalPages}
-            hasPrevious={query.data.hasPrevious}
-            hasNext={query.data.hasNext}
-            busy={query.isFetching}
-            onPageChange={(next) => void setPage(next)}
+      <div className="space-y-4">
+        {permissions.isPending ? (
+          <Skeleton
+            role="status"
+            aria-label="Đang tải"
+            className="h-40 w-full rounded-[var(--r-lg)]"
           />
-        </>
-      )}
-    </div>
+        ) : !allowed ? (
+          <EmptyState title="Chưa có quyền xem" />
+        ) : query.isPending ? (
+          <Skeleton
+            role="status"
+            aria-label="Đang tải"
+            className="h-40 w-full rounded-[var(--r-lg)]"
+          />
+        ) : query.isError ? (
+          <div role="alert">
+            Không tải được{" "}
+            <Button
+              variant="outline"
+              className="min-h-11 rounded-[var(--r-md)] px-4"
+              onClick={() => void query.refetch()}
+            >
+              Thử lại
+            </Button>
+          </div>
+        ) : (
+          <>
+            {!query.data.items.length ? (
+              <EmptyState title="Chưa có hóa đơn" />
+            ) : (
+              <ul aria-label="Hóa đơn của tôi" className="space-y-3">
+                {query.data.items.map((invoice) => (
+                  <li key={invoice.id}>
+                    <SurfaceCard className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]">
+                      <div className="min-w-0 space-y-2">
+                        <p className="font-mono font-semibold">{invoiceNumberText(invoice)}</p>
+                        <Link
+                          className="text-accent text-sm hover:underline"
+                          href={`${STORE_ROUTES.account.orders.detail(invoice.orderId)}?tab=invoices`}
+                        >
+                          Đơn{" "}
+                          <span className="font-mono">
+                            {invoice.orderNumber ?? invoice.orderId}
+                          </span>
+                        </Link>
+                        <p className="text-ink-secondary text-sm">
+                          {formatDate(invoice.issueDate)}
+                        </p>
+                      </div>
+                      <span className="font-semibold tabular-nums sm:text-right">
+                        {formatMoney(invoice.grandTotal)}
+                      </span>
+                      <span className="sm:justify-self-center">
+                        <ToneBadge {...invoiceStatusMeta(invoice)} />
+                      </span>
+                      <InvoiceDownloads invoice={invoice} />
+                    </SurfaceCard>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ListPagination
+              label="Phân trang hóa đơn"
+              page={query.data.page + 1}
+              totalPages={query.data.totalPages}
+              hasPrevious={query.data.hasPrevious}
+              hasNext={query.data.hasNext}
+              busy={query.isFetching}
+              onPageChange={(next) => void setPage(next)}
+            />
+          </>
+        )}
+      </div>
+    </>
   );
 }

@@ -140,9 +140,9 @@ export function TextBar({ element, code, readOnly }: PropertySectionProps<TextEl
         <BarGroup
           id="text-full"
           rank={7}
-          more={<p className="text-warning text-xs">{FULL_NOTE}</p>}
+          more={<p className="text-warning-ink text-xs">{FULL_NOTE}</p>}
         >
-          <span role="status" title={FULL_NOTE} className="text-warning shrink-0 text-xs">
+          <span role="status" title={FULL_NOTE} className="text-warning-ink shrink-0 text-xs">
             Chữ đã đạt tối đa {MAX_TEXT_CHARS} ký tự.
             <span className="sr-only"> Phần gõ thêm sẽ không được nhận.</span>
           </span>

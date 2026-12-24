@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   contractStatusMeta,
@@ -60,6 +60,19 @@ describe("one status map per domain (SF-UX-2)", () => {
     expect(installmentStatusOf("PAID", true)).toEqual(INSTALLMENT_STATUS.PAID);
     expect(installmentStatusOf("CANCELLED", true)).toEqual(INSTALLMENT_STATUS.CANCELLED);
     expect(installmentStatusOf("PARTIALLY_PAID", true).label).toBe("Quá hạn");
+  });
+
+  it("reads a due installment as waiting, and as due only in its last three days", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-23T03:00:00Z") });
+    try {
+      expect(installmentStatusOf("DUE", false, "2027-01-19").label).toBe("Chờ thanh toán");
+      expect(installmentStatusOf("DUE", false, "2026-12-27").label).toBe("Chờ thanh toán");
+      expect(installmentStatusOf("DUE", false, "2026-12-26").label).toBe("Đến hạn");
+      expect(installmentStatusOf("DUE", false, null).label).toBe("Chờ thanh toán");
+      expect(installmentStatusOf("NOT_DUE", false, "2026-12-24").label).toBe("Chưa đến hạn");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("falls back to neutral wording for a value newer than this FE", () => {
