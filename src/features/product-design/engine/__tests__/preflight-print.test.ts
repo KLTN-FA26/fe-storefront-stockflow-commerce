@@ -171,17 +171,16 @@ describe("the colours read in the images (docs 12 BR-05, settled 2026-12-24)", (
     expect(ids(report)).not.toContain("COLOR_COUNT_EXCEEDED");
   });
 
-  it("white without white ink is refused off white stock, naming the image or the colour", () => {
+  it("white of the design's own (a text) without white ink is refused off white stock", () => {
     const noWhite = { ...OPTION, whiteInk: false };
-    const image = doc([logo(["#FFFFFF"])], withInks(["#FFFFFF"]));
-    expect(find(run(image, [noWhite]), "WHITE_NOT_AVAILABLE")).toEqual([
-      expect.objectContaining({ level: "fail", message: expect.stringContaining("logo.png") }),
-    ]);
     const words = doc([textEl("t", { color: "#FFFFFF" })], SCREEN);
     expect(find(run(words, [noWhite]), "WHITE_NOT_AVAILABLE")).toEqual([
-      expect.objectContaining({ message: expect.stringContaining("Bỏ màu trắng") }),
+      expect.objectContaining({
+        level: "fail",
+        message: expect.stringContaining("Bỏ màu trắng"),
+      }),
     ]);
-    expect(ids(run(image, [OPTION]))).not.toContain("WHITE_NOT_AVAILABLE");
+    expect(ids(run(words, [OPTION]))).not.toContain("WHITE_NOT_AVAILABLE");
     expect(ids(run(words, [noWhite], { template: paper }))).not.toContain("WHITE_NOT_AVAILABLE");
   });
 
@@ -207,9 +206,62 @@ describe("the colours read in the images (docs 12 BR-05, settled 2026-12-24)", (
       "WHITE_BACKGROUND",
     );
     expect(ids(run(image, [OPTION]))).not.toContain("WHITE_BACKGROUND");
-    // Without white ink the white is refused: one message is enough.
+    // Without white ink the ground is left bare, not printed as a box.
     expect(ids(run(image, [{ ...OPTION, whiteInk: false }], { assets }))).not.toContain(
       "WHITE_BACKGROUND",
     );
+  });
+
+  it("an image's white areas are a reminder where the method has no white ink, off white stock only", () => {
+    const offset = { ...OPTION, whiteInk: false, toneMode: "PHOTO", inkMode: "PROCESS_SPOT" };
+    const photo = doc([logo([], { name: "ly.jpg", tone: "continuous" })], SCREEN);
+    const { assetId } = imageEl("logo");
+    const assets = {
+      [assetId]: {
+        status: "ready" as const,
+        contentType: "image/jpeg",
+        sizeBytes: 100,
+        whiteBackground: true,
+        whiteAreas: true,
+      },
+    };
+    const roomy = { ...offset, maxColours: 6 };
+    const report = run(photo, [roomy], { assets });
+    expect(find(report, "WHITE_AREAS_BARE")).toEqual([
+      {
+        ruleId: "WHITE_AREAS_BARE",
+        level: "note",
+        surfaceCode: "FRONT",
+        elementId: "logo",
+        message:
+          "Ảnh “ly.jpg” có vùng trắng. Cách in này không có mực trắng nên vùng đó sẽ lộ màu của Kraft nâu. " +
+          "Nếu bạn cần màu trắng thật, hãy đổi cách in.",
+      },
+    ]);
+    expect(ids(report)).not.toContain("WHITE_BACKGROUND");
+    expect(ids(report)).not.toContain("WHITE_NOT_AVAILABLE");
+    expect(report.issues.filter(({ level }) => level === "fail")).toEqual([]);
+
+    const bare = (...args: Parameters<typeof run>) =>
+      ids(run(...args)).includes("WHITE_AREAS_BARE");
+    // White paper is white already; white ink prints it; no white areas, or not known; a photo refused has one message.
+    expect(bare(photo, [roomy], { assets, template: paper })).toBe(false);
+    expect(bare(photo, [{ ...roomy, whiteInk: true }], { assets })).toBe(false);
+    expect(bare(photo, [roomy])).toBe(false);
+    expect(bare(photo, [{ ...roomy, toneMode: "SOLID" }], { assets })).toBe(false);
+    // Left to the coordinator, both are worth knowing.
+    const review = { ...roomy, toneMode: "SOLID", overLimitPolicy: "REVIEW" };
+    expect(ids(run(photo, [review], { assets }))).toEqual(
+      expect.arrayContaining(["TONE_NOT_ALLOWED", "WHITE_AREAS_BARE"]),
+    );
+    // A logo as well; one that is all white is told that nothing of it prints.
+    const says = (document: DesignDocument) =>
+      find(run(document, [roomy], { assets }), "WHITE_AREAS_BARE").map(({ message }) => message);
+    expect(says(doc([logo(["#D82C35"])], withInks(["#D82C35"])))).toEqual([
+      expect.stringContaining("Ảnh “logo.png” có vùng trắng"),
+    ]);
+    expect(says(doc([logo([])], SCREEN))).toEqual([
+      expect.stringContaining("Ảnh “logo.png” chỉ có màu trắng"),
+    ]);
   });
 });

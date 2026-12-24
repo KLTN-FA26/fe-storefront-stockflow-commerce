@@ -28,7 +28,8 @@ function Dots({ colours }: { colours: readonly string[] }) {
 
 /**
  * How the image prints, as the system read it (docs 12 §4.2 step 10, settled 2026-12-24): a line to read, nothing to
- * choose. The dots are the inks the image has in the design, so white is not among them on a white stock.
+ * choose. The dots are the inks the image has in the design, so white is not among them where it
+ * is not printed.
  */
 export function ImageColours({
   designId,

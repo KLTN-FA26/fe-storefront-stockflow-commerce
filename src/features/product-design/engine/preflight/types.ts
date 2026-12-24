@@ -25,6 +25,7 @@ export type PreflightRuleId =
   | "TONE_NOT_ALLOWED"
   | "WHITE_NOT_AVAILABLE"
   | "WHITE_BACKGROUND"
+  | "WHITE_AREAS_BARE"
   | "SURFACE_NOT_IN_LAYOUT"
   | "BACKGROUND_IN_FRAMES";
 
@@ -57,6 +58,8 @@ export type PreflightAsset = {
   inkTones?: InkTones | null;
   /** It lies on a white ground of its own (the BE's reading); absent when not known. */
   whiteBackground?: boolean;
+  /** It has white areas (the BE's reading); absent when not known. */
+  whiteAreas?: boolean;
 };
 
 /** What the engine knows about the chosen variant's print configuration (docs 12 BR-05, B25). */

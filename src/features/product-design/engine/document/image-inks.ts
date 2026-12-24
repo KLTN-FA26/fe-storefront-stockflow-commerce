@@ -13,9 +13,12 @@ export type MeasuredImage = {
   tone: "FLAT" | "CONTINUOUS" | "UNSURE";
   /** The inks measured, `#RRGGBB`, largest share first. */
   colours: readonly string[];
-  /** Whether a photo has white areas: a white ink where the stock is not white. */
+  /** Whether it has white areas: a photo's are a white ink, where white is one (`WhiteRules`). */
   nearWhite: boolean;
 };
+
+/** What decides whether an image's white is an ink: white stock is white already, a method may have no white ink. */
+export type WhiteRules = { whiteStock: boolean; whiteInk: boolean };
 
 /** Two colours this close (RGB distance) are one ink - BE `RasterAnalysis.TOLERANCE`, which merges them the same way. */
 export const INK_MERGE_DISTANCE = 32;
@@ -46,15 +49,16 @@ const sameList = (a: readonly string[], b: readonly string[]) =>
  * The document with `measured` written into the image `elementId` of `code`: its tone, and as its inks the colours
  * read (the colour of a text or a drawing that is nearly the same is its ink, whichever was placed first; then an ink
  * already listed; the rest are added while the list has room); a photo takes no ink but white, where it has white
- * areas. White is left out on a white stock, which prints none. The inks the image had before and nothing uses go. The
- * same document when it says so already, on a v1 document (no print method yet), and when the image is gone.
+ * areas. White is left out on a white stock, which prints none, and under a method without white ink, which leaves it
+ * bare (`WHITE_AREAS_BARE`). The inks the image had before and nothing uses go. The same document when it says so
+ * already, on a v1 document (no print method yet), and when the image is gone.
  */
 export function applyImageMeasurement(
   doc: DesignDocument,
   code: PrintAreaCode,
   elementId: string,
   measured: MeasuredImage,
-  whiteStock: boolean,
+  { whiteStock, whiteInk }: WhiteRules,
 ): DesignDocument {
   const { print } = doc;
   if (!print) return doc;
@@ -72,7 +76,7 @@ export function applyImageMeasurement(
   // A colour painted since the last save is not listed yet (`normalizeInks`).
   const paints = usedColours(doc).map((hex): Ink => listing(hex) ?? { hex });
   for (const colour of read) {
-    if (whiteStock && hexReadsWhite(colour)) continue;
+    if ((whiteStock || !whiteInk) && hexReadsWhite(colour)) continue;
     const own = asHex(colour);
     const paint = paints.find((ink) => isSame(ink, colour));
     if (paint && !listing(paint.hex) && inks.length < MAX_INKS) inks.push(paint);

@@ -102,7 +102,10 @@ describe("the colours of a design's images, counted as the server counts them", 
       row.images.forEach((image, i) => {
         if (!image.read) return;
         const measured = { ...image, tone: image.tone as MeasuredImage["tone"] };
-        document = applyImageMeasurement(document, "FRONT", `image-${i}`, measured, whiteStock);
+        document = applyImageMeasurement(document, "FRONT", `image-${i}`, measured, {
+          whiteStock,
+          whiteInk: method.whiteInk,
+        });
       });
       if (_round === 2) expect(document).toBe(before);
     }

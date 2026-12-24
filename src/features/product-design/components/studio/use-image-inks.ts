@@ -13,7 +13,9 @@ import {
   type PreflightAsset,
   type PrintAreaCode,
 } from "../../engine";
+import type { WhiteRules } from "../../engine/document/image-inks";
 import { hexReadsWhite } from "../../engine/document/inks";
+import { optionOf, type PreflightPrintOption } from "../../engine/preflight/rules/print-option";
 import { imageAnalysisQuery } from "../../image-analysis-queries";
 import type { ImageColourAnalysis } from "../../types";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
@@ -32,25 +34,41 @@ function placedAssets(document: DesignDocument): string {
   return [...ids].sort().join(" ");
 }
 
+/** What decides whether an image's white is printed: the stock, and the white ink of the method chosen. */
+type WhitesPrinted = {
+  whiteStock: boolean;
+  printOptions: readonly PreflightPrintOption[] | undefined;
+};
+
+/** Asked of the document each time: a change of print method takes the white of the images away or brings it back. */
+const whiteRulesOf = (
+  doc: DesignDocument,
+  { whiteStock, printOptions }: WhitesPrinted,
+): WhiteRules => ({
+  whiteStock,
+  whiteInk: (doc.print && optionOf(printOptions, doc.print)?.whiteInk) ?? true,
+});
+
 /** The document with every reading known written into its images; the same document when it says so already. */
 export function withReadings(
   doc: DesignDocument,
   readings: ImageReadings,
-  whiteStock: boolean,
+  printed: WhitesPrinted,
 ): DesignDocument {
+  const white = whiteRulesOf(doc, printed);
   let next = doc;
   for (const [code, surface] of Object.entries(doc.surfaces) as Surfaces) {
     for (const el of surface?.elements ?? []) {
       const reading = el.type === "image" ? readings[el.assetId] : undefined;
       if (reading?.outcome !== "ANALYSED") continue;
       const { tone, dominantColours: colours, nearWhite } = reading;
-      next = applyImageMeasurement(next, code, el.id, { tone, colours, nearWhite }, whiteStock);
+      next = applyImageMeasurement(next, code, el.id, { tone, colours, nearWhite }, white);
     }
   }
   return next;
 }
 
-/** The load states, with what the images' readings add for the checks: which lie on a white ground of their own. */
+/** The load states, with what the images' readings add for the checks: the white in them. */
 export function withWhiteGrounds(
   status: Readonly<Record<string, PreflightAsset>>,
   readings: ImageReadings,
@@ -58,7 +76,13 @@ export function withWhiteGrounds(
   return Object.fromEntries(
     Object.entries(status).map(([id, asset]) => [
       id,
-      { ...asset, whiteBackground: readings[id]?.whiteBackground === true },
+      {
+        ...asset,
+        whiteBackground: readings[id]?.whiteBackground === true,
+        whiteAreas:
+          readings[id]?.nearWhite === true ||
+          readings[id]?.dominantColours.some(hexReadsWhite) === true,
+      },
     ]),
   );
 }
@@ -73,12 +97,14 @@ export function useImageInks({
   designId,
   editor,
   template,
+  printOptions,
   readOnly,
   announce,
 }: {
   designId: string;
   editor: EditorController;
   template: CustomizationTemplate;
+  printOptions: readonly PreflightPrintOption[] | undefined;
   readOnly: boolean;
   announce: (message: string) => void;
 }): ImageReadings {
@@ -96,23 +122,26 @@ export function useImageInks({
 
   useEffect(() => {
     if (readOnly) return;
-    const write = () => editor.derive((doc) => withReadings(doc, readings, whiteStock));
+    const write = () =>
+      editor.derive((doc) => withReadings(doc, readings, { whiteStock, printOptions }));
     write();
     // An undo or a redo may bring back an image as it was before its reading came.
     return editor.store.subscribe((state, previous) => {
       if (state.document !== previous.document) queueMicrotask(write);
     });
-  }, [editor, readings, whiteStock, readOnly]);
+  }, [editor, readings, whiteStock, printOptions, readOnly]);
 
   // The images the design opened with are not news.
   const told = useRef(new Set(assetIds));
   const tell = useEffectEvent((assetId: string, reading: ImageColourAnalysis) => {
     if (reading.outcome !== "ANALYSED" || readOnly) return;
+    const white = whiteRulesOf(editor.store.getState().document, { whiteStock, printOptions });
+    const printsWhite = !white.whiteStock && white.whiteInk;
     announce(
       reading.tone === "CONTINUOUS"
         ? STUDIO_ANNOUNCEMENTS.photoDetected
         : STUDIO_ANNOUNCEMENTS.inksDetected(
-            reading.dominantColours.filter((hex) => !(whiteStock && hexReadsWhite(hex))).length,
+            reading.dominantColours.filter((hex) => printsWhite || !hexReadsWhite(hex)).length,
           ),
     );
   });

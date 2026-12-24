@@ -54,14 +54,15 @@ const v2 = (elements: unknown[], inks: { hex: string }[] = []): DesignDocument =
   });
 
 const FLAT: MeasuredImage = { tone: "FLAT", colours: ["#C2ABBD", "#6B4272"], nearWhite: false };
-/** On a stock that is not white, unless said. */
+/** On a stock that is not white, under a method with white ink, unless said. */
 const applyImageMeasurement = (
   doc: DesignDocument,
   code: "BODY",
   id: string,
   measured: MeasuredImage,
   whiteStock = false,
-) => apply(doc, code, id, measured, whiteStock);
+  whiteInk = true,
+) => apply(doc, code, id, measured, { whiteStock, whiteInk });
 const inksOf = (doc: DesignDocument) => doc.print?.inks.map((ink) => ink.hex);
 const imageOf = (doc: DesignDocument) =>
   doc.surfaces.BODY?.elements.find((el): el is ImageElement => el.type === "image");
@@ -163,6 +164,21 @@ describe("applyImageMeasurement", () => {
     expect(imageOf(shared)?.inks).toEqual(["#FDFDFD"]);
     const paper = applyImageMeasurement(v2([image()]), "BODY", "img-1", photo, true);
     expect(imageOf(paper)?.inks).toEqual([]);
+  });
+
+  it("an image's white takes no ink under a method without white ink, a photo's or a logo's", () => {
+    const photo: MeasuredImage = { tone: "CONTINUOUS", colours: ["#C2ABBD"], nearWhite: true };
+    const printed = applyImageMeasurement(v2([image()]), "BODY", "img-1", photo);
+    expect(inksOf(printed)).toEqual(["#FFFFFF"]);
+    // The method changed to one without white ink: the white the photo had goes, and comes back with it.
+    const bare = applyImageMeasurement(printed, "BODY", "img-1", photo, false, false);
+    expect(imageOf(bare)?.inks).toEqual([]);
+    expect(inksOf(bare)).toEqual([]);
+    expect(inksOf(applyImageMeasurement(bare, "BODY", "img-1", photo))).toEqual(["#FFFFFF"]);
+    const logo: MeasuredImage = { tone: "FLAT", colours: ["#FEFEFE", "#6B4272"], nearWhite: true };
+    const flat = applyImageMeasurement(v2([image()]), "BODY", "img-1", logo, false, false);
+    expect(imageOf(flat)?.inks).toEqual(["#6B4272"]);
+    expect(inksOf(flat)).toEqual(["#6B4272"]);
   });
 
   it("a colour of the image ticked as white in the list is not hidden by the tick", () => {

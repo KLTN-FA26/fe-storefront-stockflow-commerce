@@ -92,7 +92,14 @@ export function useStudioServices(props: StudioWorkspaceProps) {
   } = autosave;
   const textEditing = useTextEditingState(editor);
   const client = useQueryClient();
-  const readings = useImageInks({ designId: design.id, editor, template, readOnly, announce });
+  const readings = useImageInks({
+    designId: design.id,
+    editor,
+    template,
+    printOptions: printConfig.printOptions,
+    readOnly,
+    announce,
+  });
   const assetStatus = useMemo(() => withWhiteGrounds(loadStatus, readings), [loadStatus, readings]);
   // The review files are drawn on real canvases unless a test hands its own renderer in.
   const exportRenderer = useMemo(

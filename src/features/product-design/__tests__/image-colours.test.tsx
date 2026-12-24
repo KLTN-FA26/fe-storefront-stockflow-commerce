@@ -3,6 +3,8 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerMockRoute } from "@/lib/api/mock-adapter";
+import { MOCK_PRINT_OPTIONS } from "@/lib/api/mock-fixtures/design-print-options";
+import { printConfigFor } from "@/lib/api/mock-fixtures/design-print-configs";
 import type { DesignMockStore } from "@/lib/api/mock-fixtures/design-store";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
@@ -153,6 +155,62 @@ describe("the colours of an image just placed", () => {
 
     await waitFor(() => expect(imageOf(services)).toMatchObject({ tone: "continuous", inks: [] }));
     expect(await screen.findByText(/cách in này không in được/)).toBeInTheDocument();
+  });
+});
+
+describe("a photo with white areas on kraft (settled 2026-12-24)", () => {
+  const SCREEN = MOCK_PRINT_OPTIONS[0]!;
+  const OFFSET = {
+    ...SCREEN,
+    methodCode: "OFFSET",
+    methodName: "In offset",
+    inkMode: "PROCESS_SPOT",
+    maxColours: 6,
+    whiteInk: false,
+    whiteCounts: false,
+    whiteUnderbase: false,
+    toneMode: "PHOTO",
+  };
+  const kraft = { code: "kraft", name: "Giấy kraft", tone: "DARK" as const };
+
+  it("takes no white ink from a method without one: a reminder, not a failure; white comes back with the method", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend({
+      printConfigFor: (slug, sku) => {
+        const config = printConfigFor(slug, sku);
+        return config
+          ? {
+              ...config,
+              template: { ...config.template, stock: kraft },
+              printOptions: [SCREEN, OFFSET],
+            }
+          : config;
+      },
+    });
+    registerMockRoute("GET", ANALYSIS, () =>
+      answer(reading("CONTINUOUS", LOGO, { nearWhite: true })),
+    );
+    const services = await openStudio(await cupDraft(store));
+    const printBy = (methodCode: string) =>
+      act(() =>
+        services.current!.editor.apply((doc) => ({ ...doc, print: { ...doc.print!, methodCode } })),
+      );
+    const reminder = /Ảnh “logo.png” có vùng trắng.*lộ màu của Giấy kraft/;
+
+    await uploadLogo(user);
+    await waitFor(() => expect(imageOf(services)?.inks).toEqual(["#FFFFFF"]));
+
+    printBy("OFFSET");
+    await waitFor(() => expect(imageOf(services)?.inks).toEqual([]));
+    expect(inkList(services)).toEqual([]);
+    await user.click(await screen.findByRole("button", { name: /^Kiểm tra: / }));
+    expect(await screen.findByText(reminder)).toBeInTheDocument();
+    expect(screen.queryByText(/không in được mực trắng/)).not.toBeInTheDocument();
+
+    printBy("SCREEN");
+    await waitFor(() => expect(imageOf(services)?.inks).toEqual(["#FFFFFF"]));
+    expect(inkList(services)).toEqual(["#FFFFFF"]);
+    await waitFor(() => expect(screen.queryByText(reminder)).not.toBeInTheDocument());
   });
 });
 

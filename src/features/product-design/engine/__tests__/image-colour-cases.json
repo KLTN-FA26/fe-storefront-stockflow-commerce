@@ -588,7 +588,7 @@
     "rules": []
   },
   {
-    "name": "white where the method has no white ink",
+    "name": "a logo's white where the method has no white ink is left bare",
     "material": "pet-clear",
     "method": {
       "inkMode": "PROCESS_SPOT",
@@ -611,7 +611,7 @@
       }
     ],
     "colours": 1,
-    "rules": ["WHITE_NOT_AVAILABLE"]
+    "rules": []
   },
   {
     "name": "seven solid inks print as four process colours",
@@ -872,5 +872,143 @@
     ],
     "colours": 2,
     "rules": ["COLOR_COUNT_EXCEEDED"]
+  },
+  {
+    "name": "a photo with white areas where the method has no white ink leaves them bare",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "PROCESS_SPOT",
+      "maxColours": 6,
+      "whiteInk": false,
+      "whiteCounts": false,
+      "toneMode": "PHOTO",
+      "policy": "BLOCK"
+    },
+    "listed": [],
+    "texts": [],
+    "images": [
+      {
+        "read": true,
+        "tone": "CONTINUOUS",
+        "colours": ["#D82C35", "#1B2A6B"],
+        "nearWhite": true,
+        "declaredTone": "unsure",
+        "declaredInks": []
+      }
+    ],
+    "colours": 4,
+    "rules": []
+  },
+  {
+    "name": "the white a photo was given before, where the method has no white ink, goes",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "PROCESS_SPOT",
+      "maxColours": 6,
+      "whiteInk": false,
+      "whiteCounts": false,
+      "toneMode": "PHOTO",
+      "policy": "BLOCK"
+    },
+    "listed": ["#FFFFFF"],
+    "texts": [],
+    "images": [
+      {
+        "read": true,
+        "tone": "CONTINUOUS",
+        "colours": ["#D82C35", "#1B2A6B"],
+        "nearWhite": true,
+        "declaredTone": "continuous",
+        "declaredInks": ["#FFFFFF"]
+      }
+    ],
+    "colours": 4,
+    "rules": []
+  },
+  {
+    "name": "white text beside a photo is still refused where the method has no white ink",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "PROCESS_SPOT",
+      "maxColours": 6,
+      "whiteInk": false,
+      "whiteCounts": false,
+      "toneMode": "PHOTO",
+      "policy": "BLOCK"
+    },
+    "listed": [],
+    "texts": ["#FFFFFF"],
+    "images": [
+      {
+        "read": true,
+        "tone": "CONTINUOUS",
+        "colours": ["#D82C35", "#1B2A6B"],
+        "nearWhite": true,
+        "declaredTone": "unsure",
+        "declaredInks": []
+      }
+    ],
+    "colours": 4,
+    "rules": ["WHITE_NOT_AVAILABLE"]
+  },
+  {
+    "name": "a logo with white beside a photo where the method has no white ink",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "PROCESS_SPOT",
+      "maxColours": 6,
+      "whiteInk": false,
+      "whiteCounts": false,
+      "toneMode": "PHOTO",
+      "policy": "BLOCK"
+    },
+    "listed": [],
+    "texts": [],
+    "images": [
+      {
+        "read": true,
+        "tone": "CONTINUOUS",
+        "colours": ["#D82C35", "#1B2A6B"],
+        "nearWhite": true,
+        "declaredTone": "unsure",
+        "declaredInks": []
+      },
+      {
+        "read": true,
+        "tone": "FLAT",
+        "colours": ["#FFFFFF", "#D82C35"],
+        "nearWhite": true,
+        "declaredTone": "unsure",
+        "declaredInks": []
+      }
+    ],
+    "colours": 4,
+    "rules": []
+  },
+  {
+    "name": "an all-white logo where the method has no white ink prints nothing",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "PROCESS_SPOT",
+      "maxColours": 6,
+      "whiteInk": false,
+      "whiteCounts": false,
+      "toneMode": "PHOTO",
+      "policy": "BLOCK"
+    },
+    "listed": ["#FFFFFF"],
+    "texts": [],
+    "images": [
+      {
+        "read": true,
+        "tone": "FLAT",
+        "colours": ["#FFFFFF"],
+        "nearWhite": true,
+        "declaredTone": "flat",
+        "declaredInks": ["#FFFFFF"]
+      }
+    ],
+    "colours": 0,
+    "rules": []
   }
 ]

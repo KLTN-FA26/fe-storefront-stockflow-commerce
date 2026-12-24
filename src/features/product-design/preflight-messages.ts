@@ -101,7 +101,7 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
       : `${inkOf(v)} là mực pha, cách in này chỉ in 4 màu CMYK.`,
   SPECIAL_INK: (v) => `${inkOf(v)} là mực đặc biệt: Điều phối sản xuất sẽ kiểm tra.`,
   WHITE_NOT_AVAILABLE:
-    "Cách in này không in được mực trắng trên chất liệu này. Hãy dùng ảnh nền trong suốt, bỏ màu trắng hoặc đổi cách in.",
+    "Cách in này không in được mực trắng trên chất liệu này. Bỏ màu trắng hoặc đổi cách in.",
   UNDERBASE_NOT_AVAILABLE: "Cách in này không lót trắng: hãy tắt lót trắng.",
   PRINT_METHOD_REQUIRED: "Chọn cách in trước khi gửi duyệt.",
   PRINT_METHOD_UNAVAILABLE:
