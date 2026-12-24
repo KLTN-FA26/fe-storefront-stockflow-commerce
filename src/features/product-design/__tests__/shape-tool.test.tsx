@@ -6,11 +6,16 @@ import { signIn, signOut } from "@/test/render";
 
 import { placeImage } from "../components/studio/image-actions";
 import { frameOf, openFrameBox } from "../components/studio/safe-fit";
-import { placeShape } from "../components/studio/shape-actions";
+import { placeShape, setShapeBase } from "../components/studio/shape-actions";
 import { ShapeToolPanel } from "../components/studio/shape-tool-panel";
 import { choiceFrames } from "../components/studio/studio-paint";
 import { DEFAULT_PRESET, placeText, placeTextStyle } from "../components/studio/text-actions";
-import { MAX_ELEMENTS_PER_SURFACE, resolveShortcut, type ShapeElement } from "../engine";
+import {
+  BASE_SHAPES,
+  MAX_ELEMENTS_PER_SURFACE,
+  resolveShortcut,
+  type ShapeElement,
+} from "../engine";
 import { cup12oz, shapeEl, sizer } from "../engine/__tests__/fixtures";
 import { areaIssues } from "../engine/preflight/rules/area";
 import type { SurfaceScope } from "../engine/preflight/types";
@@ -160,6 +165,17 @@ describe("where new content goes on a cup", () => {
     expect(shape.wrap).toBe(true);
     expect(shape.heightMm / shape.widthMm).toBeCloseTo(1000 / 467.4, 6);
     expect(frameOf(shape).width).toBeLessThanOrEqual((window.u1 - window.u0) / 3 + 1e-9);
+  });
+
+  it.each(cases)("%s: a new shape leaves room for any base under it", (_, option, side) => {
+    const panel = cup(option);
+    panel.editor.setFrameSide(side);
+    placeShape(panel.services, { item: tall, colors: ["#1F4D3A"] });
+    const [shape] = elementsOf(panel) as [ShapeElement];
+    for (const form of BASE_SHAPES) {
+      setShapeBase(panel.editor, shape.id, { shape: form, color: "#FFFFFF" });
+      expect([form, issuesOf(panel)]).toEqual([form, []]);
+    }
   });
 
   it("a dropped image goes to the frame it is dropped on, whichever is open", () => {

@@ -140,6 +140,7 @@ export function colourContext(
     whiteStock: isWhiteStock(template),
     continuousImage: hasContinuousImage(saved),
     ground: replacing === "none" && ground?.kind === "color" ? [ground.color] : [],
+    patterned: replacing === "none" && ground?.kind === "pattern",
     used: usedColours(saved),
   };
 }

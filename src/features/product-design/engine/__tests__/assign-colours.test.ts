@@ -170,6 +170,13 @@ describe("freeColour, a new base's", () => {
     expect(freeColour(contextOf(inks(A, B), { whiteStock: true, ground: [B] }), [A])).toBe(W);
   });
 
+  it("is white over a pattern, where white costs nothing", () => {
+    const free = { whiteStock: true, patterned: true, rules: { whiteCounts: false } };
+    expect(freeColour(contextOf(inks(A), free), [A])).toBe(W);
+    // One the design prints still comes first.
+    expect(freeColour(contextOf(inks(A, B), free), [A])).toBe(B);
+  });
+
   it("is none when no colour is left", () => {
     expect(freeColour(contextOf(inks(A), { rules: { maxColours: 1 } }), [A])).toBeNull();
   });

@@ -16,6 +16,8 @@ export type ColourContext = {
   continuousImage: boolean;
   /** The colour the drawing lies on, where the open face has a plain one. */
   ground: Hex[];
+  /** The open face has a pattern: white shows on it as on a ground. */
+  patterned?: boolean;
   /** The colours the design prints. */
   used: Hex[];
 };
@@ -106,7 +108,7 @@ export function assignColours(own: readonly Hex[], ctx: ColourContext): Hex[] | 
 /**
  * The colour a new base starts with, or `null` when none is left: one the design prints that is neither the drawing's
  * (`avoid`) nor the ground's, else a new one the method still takes, else white. White comes before a new colour only
- * where it shows: on a ground, or on a stock that is not white.
+ * where it shows: on a ground or a pattern, or on a stock that is not white.
  */
 export function freeColour(ctx: ColourContext, avoid: readonly Hex[]): Hex | null {
   const { listed, count, isWhite, printsWhite, freeWhite, limit } = ledger(ctx);
@@ -114,7 +116,7 @@ export function freeColour(ctx: ColourContext, avoid: readonly Hex[]): Hex | nul
   const cap = Math.max(limit, count(listed));
   const printed = listed.map((ink) => ink.hex).filter(open);
   const white = freeWhite && open(WHITE) ? WHITE : undefined;
-  const seen = ctx.ground.length > 0 || !ctx.whiteStock;
+  const seen = ctx.ground.length > 0 || ctx.patterned === true || !ctx.whiteStock;
   return (
     printed.find((hex) => !isWhite(hex)) ??
     (seen ? white : undefined) ??

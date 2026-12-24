@@ -1,9 +1,11 @@
 import {
   addElement,
+  BASE_SHAPES,
   freeColour,
   inksOfElement,
   MAX_ELEMENTS_PER_SURFACE,
   newShapeElement,
+  paintedBox,
   releaseInks,
   updateElement,
   type BaseShape,
@@ -31,7 +33,7 @@ type Services = Pick<
 
 /**
  * Adds the picked library drawing to the open print frame: centred, a third of it wide and smaller where its height
- * needs it, bent along a cup's body, selected, as one undo step; the design keeps its own copy of the outlines.
+ * or a base under it needs it, bent along a cup's body, selected, as one undo step; the design keeps its own copy of the outlines.
  * `"full"`: the face holds the most it may (or cannot be edited); `"too-large"`: the design could not be stored with it.
  */
 export function placeShape(
@@ -54,7 +56,12 @@ export function placeShape(
     placement: { u: frame.u, v: frame.v, rotationDeg: 0, scale: 1 },
     ...bendOnSurface(surface),
   });
-  const shrink = largestScaleInSafe(sized, frameOf(sized), surface, SCALE_RANGE.min, 1, frame);
+  // Small enough for any base: ticking "Miếng lót" on a shape just added must not push it out of the print area.
+  const shrink = BASE_SHAPES.reduce((most, shape) => {
+    const based: ShapeElement = { ...sized, base: { shape, color: "#FFFFFF" } };
+    const box = paintedBox(based, () => frameOf(sized));
+    return largestScaleInSafe(based, box, surface, SCALE_RANGE.min, most, frame);
+  }, 1);
   const element: ShapeElement = {
     ...sized,
     widthMm: sized.widthMm * shrink,
