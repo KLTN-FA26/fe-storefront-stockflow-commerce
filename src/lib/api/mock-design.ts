@@ -322,6 +322,7 @@ export function registerDesignMockRoutes(store: DesignMockStore | Promise<Design
       dominantColours: [],
       tone: "UNSURE",
       nearWhite: false,
+      whiteBackground: false,
     })),
   );
 

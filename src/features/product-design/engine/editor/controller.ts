@@ -38,6 +38,11 @@ export type EditorController = {
    * recorded and nobody is told. Commands sharing a `gestureId` (one drag, one stroke) are one undo step.
    */
   apply(command: (doc: DesignDocument) => DesignDocument, opts?: { gestureId?: string }): void;
+  /**
+   * Rewrite what the document says of its images' colours: derived from the files, not an edit. No undo step, and what
+   * was undone can still be redone; the change is saved and told like any other. Nothing while read-only.
+   */
+  derive(command: (doc: DesignDocument) => DesignDocument): void;
   undo(): void;
   redo(): void;
   /** With `group`, the whole group the element is in; an element of no group is selected alone. */
@@ -146,6 +151,13 @@ export function createEditor(opts: {
       if (after === before) return;
       history.record(before, applyOpts?.gestureId);
       commit(after, changedSurfaces(before, after));
+    },
+
+    derive(command) {
+      const { document: before, readOnly } = store.getState();
+      if (readOnly) return;
+      const after = command(before);
+      if (after !== before) commit(after, changedSurfaces(before, after));
     },
 
     undo: () => travel((current) => history.undo(current)),

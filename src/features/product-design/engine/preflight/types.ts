@@ -3,7 +3,7 @@ import type { ElementSizer } from "../geometry/element";
 import type { InkTones } from "../render/ink-tones";
 import type { PrintSurface, SurfaceSet } from "../surfaces/types";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
-import type { PreflightPrintOption } from "./rules/print";
+import type { PreflightPrintOption } from "./rules/print-option";
 
 /** Spec §7 (Module 12 part A). A `fail` blocks submitting for review; a `note` is advice and never blocks. */
 export type PreflightRuleId =
@@ -22,6 +22,9 @@ export type PreflightRuleId =
   | "PRINT_CHOICE_MISSING"
   | "PRINT_CHOICE_UNAVAILABLE"
   | "COLOR_COUNT_EXCEEDED"
+  | "TONE_NOT_ALLOWED"
+  | "WHITE_NOT_AVAILABLE"
+  | "WHITE_BACKGROUND"
   | "SURFACE_NOT_IN_LAYOUT"
   | "BACKGROUND_IN_FRAMES";
 
@@ -52,6 +55,8 @@ export type PreflightAsset = {
   status: "ready" | "error";
   /** Black and white only, or other tones (`inkTonesOf`); absent or null when not known - a black-only rule warns. */
   inkTones?: InkTones | null;
+  /** It lies on a white ground of its own (the BE's reading); absent when not known. */
+  whiteBackground?: boolean;
 };
 
 /** What the engine knows about the chosen variant's print configuration (docs 12 BR-05, B25). */

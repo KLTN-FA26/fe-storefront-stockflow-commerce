@@ -18,7 +18,7 @@ import { useDesignFontCodes } from "../../queries";
 import { useAutosave } from "./use-autosave";
 import { useArtworkForm } from "./use-artwork-form";
 import { useEditor } from "./use-editor";
-import { useImageInkPrefill } from "./use-image-ink-prefill";
+import { useImageInks, withWhiteGrounds } from "./use-image-inks";
 import { useStatusFollow } from "./use-status-follow";
 import { useStudioFonts } from "./use-studio-fonts";
 import { normalizeInks } from "../../engine/document/inks";
@@ -65,7 +65,7 @@ export function useStudioServices(props: StudioWorkspaceProps) {
   // BE-18: if the font list cannot be read, the registry alone decides: the studio is not blocked.
   const servedFontCodes = useDesignFontCodes().data ?? null;
   const fontState = useStudioFonts({ fonts, editor, surfaces, repaint });
-  const { status: assetStatus, retryFailed: retryImages } = useAssetImages({
+  const { status: loadStatus, retryFailed: retryImages } = useAssetImages({
     designId: design.id,
     editor,
     assets,
@@ -92,7 +92,8 @@ export function useStudioServices(props: StudioWorkspaceProps) {
   } = autosave;
   const textEditing = useTextEditingState(editor);
   const client = useQueryClient();
-  const prefillImageInks = useImageInkPrefill({ designId: design.id, editor, readOnly, announce });
+  const readings = useImageInks({ designId: design.id, editor, template, readOnly, announce });
+  const assetStatus = useMemo(() => withWhiteGrounds(loadStatus, readings), [loadStatus, readings]);
   // The review files are drawn on real canvases unless a test hands its own renderer in.
   const exportRenderer = useMemo(
     () =>
@@ -138,7 +139,6 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       readOnly,
       printConfig,
       announce,
-      prefillImageInks,
       assetStatus,
       retryImages,
       fontStatus: fontState.status,
@@ -175,7 +175,6 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       readOnly,
       printConfig,
       announce,
-      prefillImageInks,
       assetStatus,
       retryImages,
       fontState.status,

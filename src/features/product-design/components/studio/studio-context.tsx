@@ -139,11 +139,6 @@ export type StudioServices = {
   readOnly: boolean;
   /** The variant's print configuration: the template, and what preflight checks of the variant. */
   printConfig: PrintConfig;
-  /**
-   * Studio prefill of inks: reads the BE's colour reading of a just placed (or replaced) image and fills in its tone
-   * and inks, unless the customer set them meanwhile. Fire and forget; a failed read changes nothing.
-   */
-  prefillImageInks(code: PrintAreaCode, elementId: string, assetId: string): void;
   /** Says `message` once in the studio's polite live region; `urgent` (an error) assertively. */
   announce(message: string, options?: { urgent?: boolean }): void;
   /** Load state of the document's images by asset id: preflight's `assets` (ASSET_INVALID). */

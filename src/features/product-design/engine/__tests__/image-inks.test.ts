@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { migrateDocument } from "../document/factory";
-import { applyImageMeasurement, type MeasuredImage } from "../document/image-inks";
+import { applyImageMeasurement as apply, type MeasuredImage } from "../document/image-inks";
 import { MAX_INKS, type DesignDocument, type ImageElement } from "../document/schema";
 
-// Studio prefill of inks: the BE's colour reading of a placed image becomes its tone and inks, as a suggestion the
-// customer may change. Two colours within 32 (RGB distance, BE `RasterAnalysis.TOLERANCE`) are one ink.
+// docs 12 BR-05 (settled 2026-12-24): the BE's colour reading of a placed image is its tone and inks, whatever the
+// document said before. The counts are in `image-colour-cases.test.ts`. Two colours within 32 (RGB distance, BE `RasterAnalysis.TOLERANCE`) are one ink.
 
 const text = (id: string, color: string) => ({
   id,
@@ -52,7 +52,16 @@ const v2 = (elements: unknown[], inks: { hex: string }[] = []): DesignDocument =
     surfaces: { BODY: { background: { kind: "none" }, elements } },
   });
 
-const FLAT: MeasuredImage = { tone: "FLAT", colours: ["#C2ABBD", "#6B4272"] };
+const FLAT: MeasuredImage = { tone: "FLAT", colours: ["#C2ABBD", "#6B4272"], nearWhite: false };
+/** On a stock that is not white, unless said. */
+const applyImageMeasurement = (
+  doc: DesignDocument,
+  code: "BODY",
+  id: string,
+  measured: MeasuredImage,
+  whiteStock = false,
+) => apply(doc, code, id, measured, whiteStock);
+const inksOf = (doc: DesignDocument) => doc.print?.inks.map((ink) => ink.hex);
 const imageOf = (doc: DesignDocument) =>
   doc.surfaces.BODY?.elements.find((el): el is ImageElement => el.type === "image");
 
@@ -68,6 +77,7 @@ describe("applyImageMeasurement", () => {
     const next = applyImageMeasurement(doc, "BODY", "img-1", {
       tone: "FLAT",
       colours: ["#C2ABBD", "#6C4373"],
+      nearWhite: false,
     });
     expect(imageOf(next)?.inks).toEqual(["#C2ABBD", "#6B4272"]);
     expect(next.print?.inks.map((ink) => ink.hex)).toEqual(["#6B4272", "#C2ABBD"]);
@@ -78,19 +88,67 @@ describe("applyImageMeasurement", () => {
     const next = applyImageMeasurement(doc, "BODY", "img-1", {
       tone: "CONTINUOUS",
       colours: ["#C2ABBD", "#6B4272", "#D5C3D2", "#5C4553"],
+      nearWhite: false,
     });
     expect(imageOf(next)).toMatchObject({ tone: "continuous", inks: [] });
     expect(next.print?.inks).toEqual([]);
   });
 
-  it("an image the server could not tell → the same document", () => {
-    const doc = v2([image()]);
-    expect(applyImageMeasurement(doc, "BODY", "img-1", { tone: "UNSURE", colours: [] })).toBe(doc);
+  it("colours the server is not sure of are its inks all the same: an estimate counts", () => {
+    const next = applyImageMeasurement(v2([image()]), "BODY", "img-1", { ...FLAT, tone: "UNSURE" });
+    expect(imageOf(next)).toMatchObject({ tone: "unsure", inks: ["#C2ABBD", "#6B4272"] });
   });
 
-  it("an image whose tone the customer already chose is left as they set it", () => {
-    const doc = v2([image({ tone: "unsure", inks: [] })]);
-    expect(applyImageMeasurement(doc, "BODY", "img-1", FLAT)).toBe(doc);
+  it("what the customer declared in an older draft gives way, and the inks only it named go", () => {
+    const old = v2([image({ tone: "continuous", inks: ["#1F8A4C"] })], [{ hex: "#1F8A4C" }]);
+    const next = applyImageMeasurement(old, "BODY", "img-1", FLAT);
+    expect(imageOf(next)).toMatchObject({ tone: "flat", inks: ["#C2ABBD", "#6B4272"] });
+    expect(inksOf(next)).toEqual(["#C2ABBD", "#6B4272"]);
+  });
+
+  it("an ink the customer gave a Pantone keeps its name, and stays when the image no longer has it", () => {
+    const named = { hex: "#6B4272", name: "Tím Floria", ref: "PANTONE 5265 C" };
+    const read = applyImageMeasurement(v2([image()], [named]), "BODY", "img-1", FLAT);
+    expect(read.print?.inks[0]).toEqual(named);
+    const reread = applyImageMeasurement(read, "BODY", "img-1", { ...FLAT, colours: ["#1F8A4C"] });
+    expect(inksOf(reread)).toEqual(["#6B4272", "#1F8A4C"]);
+  });
+
+  it("a document that says so already comes back as it is", () => {
+    const next = applyImageMeasurement(v2([image()]), "BODY", "img-1", FLAT);
+    expect(applyImageMeasurement(next, "BODY", "img-1", FLAT)).toBe(next);
+  });
+
+  it("white is an ink on a clear cup and none on white paper", () => {
+    const logo: MeasuredImage = { tone: "FLAT", colours: ["#FEFEFE", "#6B4272"], nearWhite: true };
+    const clear = applyImageMeasurement(v2([image()]), "BODY", "img-1", logo);
+    expect(imageOf(clear)?.inks).toEqual(["#FEFEFE", "#6B4272"]);
+    const paper = applyImageMeasurement(v2([image()]), "BODY", "img-1", logo, true);
+    expect(imageOf(paper)?.inks).toEqual(["#6B4272"]);
+    expect(inksOf(paper)).toEqual(["#6B4272"]);
+  });
+
+  it("a photo with white areas takes one white, the one already listed when there is one", () => {
+    const photo: MeasuredImage = { tone: "CONTINUOUS", colours: ["#C2ABBD"], nearWhite: true };
+    const alone = applyImageMeasurement(v2([image()]), "BODY", "img-1", photo);
+    expect(imageOf(alone)).toMatchObject({ tone: "continuous", inks: ["#FFFFFF"] });
+    const withText = v2([text("txt-1", "#FDFDFD"), image()], [{ hex: "#FDFDFD" }]);
+    const shared = applyImageMeasurement(withText, "BODY", "img-1", photo);
+    expect(inksOf(shared)).toEqual(["#FDFDFD"]);
+    expect(imageOf(shared)?.inks).toEqual(["#FDFDFD"]);
+    const paper = applyImageMeasurement(v2([image()]), "BODY", "img-1", photo, true);
+    expect(imageOf(paper)?.inks).toEqual([]);
+  });
+
+  it("a colour of the image ticked as white in the list is not hidden by the tick", () => {
+    const next = applyImageMeasurement(
+      v2([image()], [{ hex: "#6B4272", white: true, name: "Tím" } as { hex: string }]),
+      "BODY",
+      "img-1",
+      { ...FLAT, colours: ["#6B4272"] },
+    );
+    expect(next.print?.inks).toEqual([{ hex: "#6B4272", name: "Tím" }]);
+    expect(imageOf(next)?.inks).toEqual(["#6B4272"]);
   });
 
   it("an image removed (or undone) before the reading came back → the same document", () => {
@@ -115,6 +173,7 @@ describe("applyImageMeasurement", () => {
     const next = applyImageMeasurement(v2([image()], full), "BODY", "img-1", {
       tone: "FLAT",
       colours: ["#C2ABBD", "#FFEE00"],
+      nearWhite: false,
     });
     expect(next.print?.inks).toHaveLength(MAX_INKS);
     expect(imageOf(next)?.inks).toEqual(["#C2ABBD"]);

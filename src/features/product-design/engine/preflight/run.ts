@@ -4,6 +4,7 @@ import { areaIssues } from "./rules/area";
 import { elementColorIssues, surfaceColorIssues } from "./rules/color";
 import { elementContentIssues, emptyDesignIssues } from "./rules/content";
 import { resolutionIssues } from "./rules/resolution";
+import { imageIssues } from "./rules/image-colours";
 import { documentFrames, layoutIssues, printIssues } from "./rules/print";
 import { variantIssues } from "./rules/variant";
 import type {
@@ -40,6 +41,7 @@ function surfaceIssues(input: PreflightInput, code: PrintAreaCode): PreflightIss
         ...resolutionIssues(scope, el),
         ...elementContentIssues(scope, el),
         ...elementColorIssues(scope, el),
+        ...imageIssues(scope, el),
       ];
     }),
     ...surfaceColorIssues(scope),

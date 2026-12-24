@@ -84,14 +84,15 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
     num(v, "sizePt") && num(v, "minPt")
       ? `Chữ ${num(v, "sizePt")} pt nhỏ hơn mức tối thiểu ${num(v, "minPt")} pt của cách in.`
       : "Chữ quá nhỏ so với cách in.",
-  TONE_NOT_ALLOWED: "Cách in này không in ảnh chuyển màu (ảnh chụp).",
+  TONE_NOT_ALLOWED:
+    "Ảnh này là ảnh chụp hoặc có chuyển màu, cách in này chỉ in màu đặc. Hãy dùng ảnh màu đặc (logo, hình phẳng) hoặc đổi cách in.",
   TRANSPARENCY_NOT_ALLOWED: "Cách in màu đặc không in được phần trong suốt hay mờ dần.",
   SURFACE_NOT_IN_LAYOUT: SURFACE_NOT_IN_LAYOUT_MESSAGE,
   BACKGROUND_IN_FRAMES: BACKGROUND_IN_FRAMES_MESSAGE,
   COLOR_COUNT_EXCEEDED: (v) =>
     num(v, "counted") && num(v, "limit")
-      ? `Thiết kế dùng ${num(v, "counted")} màu, cách in cho tối đa ${num(v, "limit")} màu.`
-      : "Thiết kế dùng nhiều màu hơn cách in cho phép.",
+      ? `Thiết kế dùng ${num(v, "counted")} màu, cách in cho tối đa ${num(v, "limit")} màu. Hãy dùng ảnh ít màu hơn, bớt màu khác hoặc đổi cách in.`
+      : "Thiết kế dùng nhiều màu hơn cách in cho phép. Hãy dùng ảnh ít màu hơn, bớt màu khác hoặc đổi cách in.",
   COLOR_COUNT_UNCERTAIN: "Chưa đếm chắc số màu của ảnh; Điều phối sản xuất sẽ kiểm tra.",
   IMAGES_NOT_ANALYSED: "Chưa đọc được ảnh để đếm màu; Điều phối sản xuất sẽ kiểm tra.",
   INK_NOT_ALLOWED: (v) =>
@@ -99,7 +100,8 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
       ? `${inkOf(v)} là mực đặc biệt, cách in này không in được.`
       : `${inkOf(v)} là mực pha, cách in này chỉ in 4 màu CMYK.`,
   SPECIAL_INK: (v) => `${inkOf(v)} là mực đặc biệt: Điều phối sản xuất sẽ kiểm tra.`,
-  WHITE_NOT_AVAILABLE: "Cách in này không in được mực trắng trên chất liệu này.",
+  WHITE_NOT_AVAILABLE:
+    "Cách in này không in được mực trắng trên chất liệu này. Hãy dùng ảnh nền trong suốt, bỏ màu trắng hoặc đổi cách in.",
   UNDERBASE_NOT_AVAILABLE: "Cách in này không lót trắng: hãy tắt lót trắng.",
   PRINT_METHOD_REQUIRED: "Chọn cách in trước khi gửi duyệt.",
   PRINT_METHOD_UNAVAILABLE:

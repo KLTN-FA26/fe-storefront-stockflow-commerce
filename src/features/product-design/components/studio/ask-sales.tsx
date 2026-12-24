@@ -8,6 +8,9 @@ import { useStudio } from "./studio-context";
 
 type Issue = Pick<ReportedPreflightIssue, "ruleId" | "level">;
 
+const COLOURS_LINE =
+  "Nếu bạn thấy hệ thống đọc sai màu của ảnh, nhắn Sale: Sale sẽ xem lại và giúp bạn chọn cách in phù hợp.";
+
 /**
  * The failures the customer cannot clear by editing the design (SF-UX-12, docs 12 §4.8: "khách liên
  * hệ Sale"), each with what Sale does about it: the variant has no carton spec yet, takes no designs
@@ -16,6 +19,9 @@ type Issue = Pick<ReportedPreflightIssue, "ruleId" | "level">;
 const SALE_LINE: Readonly<Record<string, string>> = {
   NO_CARTON_SPEC: "Sale sẽ bổ sung quy cách thùng cho bạn.",
   VARIANT_UNAVAILABLE: "Sale sẽ giúp bạn chọn quy cách khác.",
+  // docs 12 BR-05 (settled 2026-12-24): the count refuses even when it is wrong, so Sale is the way out.
+  COLOR_COUNT_EXCEEDED: COLOURS_LINE,
+  TONE_NOT_ALLOWED: COLOURS_LINE,
 };
 const UNKNOWN_LINE = "Sale sẽ xem lỗi này và hướng dẫn bạn.";
 
