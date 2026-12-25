@@ -25,6 +25,7 @@ export function ContractSignerFields({
           <Label htmlFor={name}>{label}</Label>
           <Input
             id={name}
+            className="min-h-11"
             maxLength={200}
             autoComplete={name === "signerName" ? "name" : "organization-title"}
             aria-invalid={Boolean(errors[name])}

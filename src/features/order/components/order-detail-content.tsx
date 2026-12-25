@@ -107,16 +107,18 @@ export function OrderDetailContent({
                 {
                   label: "Báo giá",
                   detail: order.sourceQuoteNumber,
+                  code: true,
                   href: order.sourceQuoteId
                     ? STORE_ROUTES.account.quotes.detail(order.sourceQuoteId)
                     : undefined,
                 },
               ]
             : []),
-          { label: "Đơn hàng", detail: order.orderNumber, current: true },
+          { label: "Đơn hàng", detail: order.orderNumber, code: true, current: true },
           {
             label: "Hợp đồng",
             detail: contract.data ? contract.data.contractNumber : undefined,
+            code: true,
             status: contract.data ? (
               <ToneBadge
                 size="sm"
@@ -145,6 +147,7 @@ export function OrderDetailContent({
           {
             label: "Hóa đơn",
             detail: firstInvoice ? invoiceNumberText(firstInvoice) : undefined,
+            code: true,
             href: firstInvoice ? "?tab=invoices" : STORE_ROUTES.account.invoices,
           },
         ]}
@@ -266,7 +269,7 @@ export function OrderDetailContent({
               setDialog(mode);
             }}
             mayCancel={mayCancel}
-            returnHref={returnHref}
+            returnable={returnHref !== null}
             requestPending={
               order.cancellationRequest
                 ? order.cancellationRequest.status === "PENDING"

@@ -163,7 +163,7 @@ export function ColorField({
         />
       </div>
       {invalid ? (
-        <p id={hintId} className="text-danger text-xs">
+        <p id={hintId} className="text-danger-ink text-xs">
           Nhập mã màu dạng #RRGGBB.
         </p>
       ) : null}

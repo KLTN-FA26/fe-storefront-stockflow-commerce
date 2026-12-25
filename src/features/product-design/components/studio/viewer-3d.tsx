@@ -13,6 +13,7 @@ import {
 import { hitTest, ProductViewer } from "../../engine";
 import { homeAround } from "./home-around";
 import { Model3dStatusLine, useModel3dStatus } from "./model3d-status";
+import { PreviewCardHeader, type PreviewCardControls } from "./preview-card";
 import { useStudio } from "./studio-context";
 import { useSurfaceRenderer } from "./use-surface-renderer";
 import { ViewerTitle, ViewerToolbar } from "./viewer-toolbar";
@@ -22,7 +23,8 @@ const CLICK_SLOP_PX = 5;
 
 /**
  * Hosts the three.js `ProductViewer`: textures from `useSurfaceRenderer`, the camera turned to the
- * active surface, a click on the model selects the element under it, and the view toolbar.
+ * active surface, a click on the model selects the element under it, and the title bar with the
+ * view toolbar (the corner card's own bar when it is the card: nothing lies over the model).
  * `onUnavailable` hands over to the flat preview (the model cannot be built, the context is lost,
  * a render fails).
  * "Toàn màn hình" shows `fullscreenTarget`, the whole preview panel, so the colour disclaimer
@@ -31,12 +33,12 @@ const CLICK_SLOP_PX = 5;
 export function Viewer3D({
   onUnavailable,
   fullscreenTarget,
-  compact = false,
+  card,
 }: {
   onUnavailable: () => void;
   fullscreenTarget: RefObject<HTMLElement | null>;
-  /** In the corner card: no title bar, the controls float over the model's top-left corner. */
-  compact?: boolean;
+  /** Present while the view is the corner card. */
+  card?: PreviewCardControls | null | undefined;
 }) {
   const {
     editor,
@@ -142,12 +144,19 @@ export function Viewer3D({
       onResetView={() => viewerRef.current?.resetView()}
       fullscreen={fullscreen}
       onFullscreen={toggleFullscreen}
+      compact={!!card}
     />
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!compact && <ViewerTitle>{toolbar}</ViewerTitle>}
+      {card ? (
+        <PreviewCardHeader kind="3D" {...card}>
+          {toolbar}
+        </PreviewCardHeader>
+      ) : (
+        <ViewerTitle>{toolbar}</ViewerTitle>
+      )}
       <div className="relative min-h-0 flex-1">
         <canvas
           ref={canvasRef}
@@ -157,11 +166,6 @@ export function Viewer3D({
           onPointerDown={onPointerDown}
           onClick={onClick}
         />
-        {compact && (
-          <div className="bg-bg-surface border-border-default absolute top-2 left-2 rounded-[var(--r-md)] border shadow-[var(--sh-sm)]">
-            {toolbar}
-          </div>
-        )}
         <Model3dStatusLine message={modelMessage} />
       </div>
     </div>

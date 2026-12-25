@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, CircleCheck, MessageCircle, RotateCw } from "lucide-react";
+import { ChevronLeft, CircleCheck, MessageCircle, RotateCw } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
 import { Alert, Skeleton } from "@/components/shared";
@@ -51,9 +51,9 @@ export function ReorderScreen({
       <div className="space-y-2">
         <Link
           href={STORE_ROUTES.account.orders.detail(orderId)}
-          className="text-ink-secondary hover:text-ink-primary focus-visible:ring-accent inline-flex items-center gap-1 rounded-sm text-sm focus-visible:ring-2 focus-visible:outline-none"
+          className="text-ink-secondary hover:text-ink-primary focus-visible:ring-accent -ml-2 inline-flex min-h-11 items-center rounded-full px-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
         >
-          <ArrowLeft aria-hidden className="size-4" />
+          <ChevronLeft aria-hidden className="mr-1 size-4" />
           Về đơn hàng
         </Link>
         <h1 className="font-display text-ink-primary text-2xl font-bold tracking-tight">Đặt lại</h1>
@@ -165,7 +165,7 @@ function ReorderBody({
                   {project.projectName}
                 </h2>
                 {wasSent ? (
-                  <span className="text-positive inline-flex shrink-0 items-center gap-1 text-sm font-medium">
+                  <span className="text-positive-ink inline-flex shrink-0 items-center gap-1 text-sm font-medium">
                     <CircleCheck aria-hidden className="size-4" />
                     Đã gửi
                   </span>
@@ -216,7 +216,7 @@ function LineList({ lines }: { lines: readonly ReorderLine[] }) {
             >
               {line.designName ?? line.sku}
             </span>
-            <span className="text-ink-tertiary ml-2 text-xs">{line.sku}</span>
+            <span className="text-ink-tertiary ml-2 font-mono text-xs">{line.sku}</span>
           </span>
           {line.requestable ? (
             <span className="text-ink-secondary shrink-0 tabular-nums">

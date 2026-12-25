@@ -16,6 +16,8 @@ interface QuoteActionBarProps {
  * The customer's two answers to a SENT quote, stuck to the bottom of the screen while the page scrolls
  * (UX round 3, K7: "Chấp nhận báo giá" sat 1.274 px down a phone). Accepting opens the same confirmation as
  * the panel's button; the panel keeps the address and the money breakdown the confirmation repeats.
+ * On desktop the account column is the scroller and sticky offsets start inside its lg:py-8, so -bottom-8
+ * docks the bar at the column's bottom edge with nothing scrolling below it.
  */
 export function QuoteActionBar({
   total,
@@ -27,7 +29,7 @@ export function QuoteActionBar({
     <div
       role="region"
       aria-label={L.label}
-      className="bg-bg-surface/95 border-border-default sticky bottom-0 z-40 -mx-4 border-t px-4 py-3 shadow-[var(--sh-md)] backdrop-blur sm:-mx-6 sm:px-6"
+      className="bg-bg-surface border-border-default sticky bottom-0 z-40 -mx-4 border-t px-4 py-3 shadow-[var(--sh-md)] sm:-mx-6 sm:px-6 lg:-bottom-8 lg:-mx-[var(--account-page-padding)] lg:-mb-8 lg:px-[var(--account-page-padding)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="text-ink-secondary text-sm">

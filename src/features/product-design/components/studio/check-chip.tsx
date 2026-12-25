@@ -28,9 +28,9 @@ export function summarizeCheck(report: PreflightReport): CheckSummary {
 }
 
 const TONES: Record<CheckTone, { icon: LucideIcon; classes: string }> = {
-  positive: { icon: CircleCheck, classes: "bg-positive/10 text-positive" },
-  danger: { icon: CircleX, classes: "bg-danger/10 text-danger" },
-  warning: { icon: Info, classes: "bg-warning/10 text-warning" },
+  positive: { icon: CircleCheck, classes: "bg-positive/10 text-positive-ink" },
+  danger: { icon: CircleX, classes: "bg-danger/10 text-danger-ink" },
+  warning: { icon: Info, classes: "bg-warning/10 text-warning-ink" },
 };
 
 /** The chip itself; `onOpen` is given the chip, so the panel can give it the focus back. */

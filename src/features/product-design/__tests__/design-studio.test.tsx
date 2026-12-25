@@ -78,7 +78,8 @@ function openStudio(designId: string) {
 const paintBody = (services: StudioServices, color: `#${string}`) =>
   act(() => services.editor.apply((doc) => setBackground(doc, "BODY", { kind: "color", color })));
 
-const SAVED = /^Đã lưu lúc \d{2}:\d{2}$/;
+/** "Lưu" once the design is stored. */
+const SAVED = { name: "Đã lưu" } as const;
 
 describe("DesignStudio", () => {
   it("opens a draft with the cup surface and the 3D fallback", async () => {
@@ -270,12 +271,12 @@ describe("DesignStudio", () => {
     const services = openStudio(id);
     await screen.findByRole("group", { name: "Công cụ" }, OPENED);
 
-    expect(screen.queryByText(SAVED)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", SAVED)).not.toBeInTheDocument();
     paintBody(services.current!, "#FF0000");
-    expect(screen.getByText("Đang lưu…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Đang lưu…" })).toBeInTheDocument();
     expect(put).not.toHaveBeenCalled();
 
-    expect(await screen.findByText(SAVED, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 4000 })).toBeInTheDocument();
     expect(put).toHaveBeenCalledTimes(1);
     expect(put).toHaveBeenCalledWith(`/designs/${id}/document`, {
       version: 0,
@@ -283,8 +284,11 @@ describe("DesignStudio", () => {
         surfaces: { BODY: { background: { kind: "color", color: "#FF0000" }, elements: [] } },
       }),
     });
-    // The polite live region says it too.
-    expect(screen.getByText("Đã lưu")).toBeInTheDocument();
+    // When it was saved is the button's description; the polite live region says it too.
+    expect(screen.getByRole("button", SAVED)).toHaveAccessibleDescription(
+      /^Đã lưu lúc \d{2}:\d{2} \(Ctrl\+S\)$/,
+    );
+    expect(screen.getByText("Đã lưu", { selector: "[role=status] *" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hoàn tác (Ctrl+Z)" })).toBeEnabled();
   });
 
@@ -302,7 +306,7 @@ describe("DesignStudio", () => {
     );
     await userEvent.click(retry);
 
-    expect(await screen.findByText(SAVED, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 3000 })).toBeInTheDocument();
     expect(put).toHaveBeenCalledTimes(2);
   });
 
@@ -313,7 +317,7 @@ describe("DesignStudio", () => {
     await screen.findByRole("group", { name: "Công cụ" }, OPENED);
 
     paintBody(services.current!, "#00FF00");
-    expect(await screen.findByText(SAVED, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 4000 })).toBeInTheDocument();
     // Another write (here a rename in another tab) bumps the version; the design is re-read.
     settle(await store.rename(id, { name: "Ly xanh", version: 1 }));
     await act(() => services.client!.invalidateQueries({ queryKey: designKeys.detail(id) }));
@@ -322,7 +326,7 @@ describe("DesignStudio", () => {
     paintBody(services.current!, "#0000FF");
     await waitFor(() => expect(put).toHaveBeenCalledTimes(2), { timeout: 4000 });
     expect(put.mock.calls[1]?.[1]).toMatchObject({ version: 2 });
-    expect(await screen.findByText(SAVED, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByText("Thiết kế đã thay đổi ở nơi khác")).not.toBeInTheDocument();
   });
 

@@ -30,6 +30,15 @@ type Props = {
 
 const ACTION = "min-h-11 rounded-[var(--r-md)] px-4";
 
+/**
+ * A request is with Sales or answered: its own progress bar is on the page ("Báo giá của dự án"), so
+ * the project's three steps would only say the same thing a second time.
+ */
+const isWithSales = (request: ProjectQuoteRequest | null) =>
+  request?.status === "OPEN" ||
+  request?.closedOutcome === "QUOTED" ||
+  request?.closedOutcome === "MERGED";
+
 /** What the current step asks of the customer: one sentence and at most one primary action. */
 function CurrentStep({
   stage,
@@ -40,23 +49,16 @@ function CurrentStep({
   askDisabled = false,
   onAskQuote,
 }: Props) {
-  const hasQuoteActivity =
-    quoteRequest?.status === "OPEN" ||
-    quoteRequest?.closedOutcome === "QUOTED" ||
-    quoteRequest?.closedOutcome === "MERGED";
+  const hasQuoteActivity = isWithSales(quoteRequest);
   if (stage === "design" && !hasQuoteActivity) {
     const drafts = designs.filter((design) => design.status === "DRAFT").length;
     if (drafts >= MIN_SET_SIZE) {
-      return (
-        <p className="text-ink-secondary text-sm">
-          Mở một bản nháp trong studio rồi bấm “Gửi duyệt” để chọn các bản gửi cùng lượt.
-        </p>
-      );
+      return <p className="text-ink-secondary text-sm">Mở một bản nháp rồi bấm “Gửi duyệt”.</p>;
     }
     return (
       <p className="text-ink-secondary text-sm">
         {createGate.allowed
-          ? "Tạo bản thiết kế bằng nút ở trên, rồi gửi duyệt từ studio."
+          ? "Tạo bản thiết kế rồi gửi duyệt."
           : (createGate.reason ?? `Cần ít nhất ${MIN_SET_SIZE} bản nháp để gửi duyệt.`)}
       </p>
     );
@@ -94,19 +96,18 @@ function CurrentStep({
     );
   }
   if (quoteRequest?.status === "OPEN") {
+    if (!mayAskQuote || askDisabled) return null;
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-ink-secondary text-sm">Dự án đang chờ báo giá</p>
-        {mayAskQuote && !askDisabled ? (
-          <Button type="button" variant="outline" className={ACTION} onClick={onAskQuote}>
-            {L.askMore}
-          </Button>
-        ) : null}
+        <Button type="button" variant="outline" className={ACTION} onClick={onAskQuote}>
+          {L.askMore}
+        </Button>
       </div>
     );
   }
-  if (quoteRequest?.closedOutcome === "QUOTED")
-    return <p className="text-ink-secondary text-sm">Đang soạn báo giá</p>;
+  // Sales are writing the quote: the request's own bar says so.
+  if (quoteRequest?.closedOutcome === "QUOTED") return null;
   const approved = designs.filter((design) => design.status === "APPROVED").length;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -120,18 +121,26 @@ function CurrentStep({
   );
 }
 
+const CARD =
+  "bg-bg-surface border-border-default grid gap-3 rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--card-shadow)] empty:hidden";
+
 /**
  * The project's way to a quote as three steps, "1 Thiết kế → 2 Duyệt → 3 Báo giá" (UI/UX 27/11,
  * sf-12), with what the current step asks and its one primary action, instead of several locked
- * buttons each explained in small print. An open project only: a closed one is for reading.
+ * buttons each explained in small print. An open project only: a closed one is for reading. Once a
+ * request is with Sales, only the action is left: the request shows its own, finer progress bar.
  */
 export function ProjectSteps(props: Props) {
   const current = PROJECT_STAGES.findIndex((step) => step.id === props.stage);
+  if (isWithSales(props.quoteRequest)) {
+    return (
+      <section aria-label="Việc tiếp theo" className={CARD}>
+        <CurrentStep {...props} />
+      </section>
+    );
+  }
   return (
-    <section
-      aria-labelledby="project-steps-title"
-      className="bg-bg-surface border-border-default grid gap-3 rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--card-shadow)]"
-    >
+    <section aria-labelledby="project-steps-title" className={CARD}>
       <h2 id="project-steps-title" className="sr-only">
         Các bước của dự án
       </h2>
@@ -151,7 +160,7 @@ export function ProjectSteps(props: Props) {
                 aria-hidden
                 className={cn(
                   "flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-semibold tabular-nums",
-                  state === "done" && "border-accent bg-accent text-ink-inverse",
+                  state === "done" && "border-positive bg-positive text-ink-inverse",
                   state === "current" && "border-accent text-accent",
                   state === "todo" && "border-border-default text-ink-tertiary",
                 )}

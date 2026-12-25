@@ -52,7 +52,7 @@ export function SearchableCombobox({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={id} className={cn(error && "text-danger")}>
+      <Label htmlFor={id} className={cn(error && "text-danger-ink")}>
         {label}
       </Label>
       <Popover open={open} onOpenChange={setOpen}>
@@ -108,7 +108,7 @@ export function SearchableCombobox({
         </PopoverContent>
       </Popover>
       {error && (
-        <p id={errorId} className="text-danger text-xs">
+        <p id={errorId} className="text-danger-ink text-xs">
           {error}
         </p>
       )}

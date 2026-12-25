@@ -188,7 +188,7 @@ function BatchCountInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        className="max-w-40"
+        className="min-h-11 max-w-40"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
       />

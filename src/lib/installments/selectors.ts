@@ -21,9 +21,9 @@ export const INSTALLMENT_STATUS_LABEL: Readonly<Record<InstallmentStatus, string
  * a DUE or PARTIALLY_PAID installment past its due day reads "Quá hạn" in danger.
  */
 export function installmentStatusMeta(
-  installment: Pick<Installment, "status" | "overdue">,
+  installment: Pick<Installment, "status" | "overdue"> & Partial<Pick<Installment, "dueDate">>,
 ): StatusMeta {
-  return installmentStatusOf(installment.status, installment.overdue);
+  return installmentStatusOf(installment.status, installment.overdue, installment.dueDate);
 }
 
 /**

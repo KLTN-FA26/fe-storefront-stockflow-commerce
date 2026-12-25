@@ -26,12 +26,12 @@ export const RETURN_STATUS_META: Record<
   AWAITING_RETURN: {
     label: "Chờ gửi hàng về",
     tone: "warning",
-    help: "Yêu cầu đã được duyệt. Hãy gửi số hàng được duyệt về kho trước hạn, ghi số RMA trên kiện hàng.",
+    help: "Yêu cầu đã được duyệt. Hãy gửi số hàng được duyệt về kho trước hạn, ghi số RMA trên thùng hàng.",
   },
   RECEIVED: {
     label: "Kho đã nhận hàng",
     tone: "info",
-    help: "Kho đã nhận hàng trả về. Sale đang lập đề nghị hoàn tiền.",
+    help: "Sale đang lập đề nghị hoàn tiền.",
   },
   INSPECTED: {
     label: "Đã kiểm hàng",

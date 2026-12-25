@@ -105,7 +105,7 @@ export function QuoteCard({ conversationId, messageId, card, payload, canAct }: 
         </p>
       ) : null}
       {action.error && dialog === null ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="text-danger-ink">
           {action.error}
         </p>
       ) : null}

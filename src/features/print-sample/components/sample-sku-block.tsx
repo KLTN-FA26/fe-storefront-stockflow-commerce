@@ -109,7 +109,7 @@ export function SampleSkuBlock({
                 {...note}
               />
               {noteError ? (
-                <p id={`${noteId}-error`} role="alert" className="text-danger text-sm">
+                <p id={`${noteId}-error`} role="alert" className="text-danger-ink text-sm">
                   {noteError}
                 </p>
               ) : null}
