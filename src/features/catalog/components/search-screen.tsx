@@ -114,7 +114,6 @@ export function SearchScreen() {
           found > 1 ? (
             <SortSelect
               sort={sort}
-              searching
               onChange={(next) => {
                 void setSort(next === "default" ? null : next);
                 void setPage(1);

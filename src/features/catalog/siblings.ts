@@ -77,6 +77,8 @@ export function siblingAxes({
       const current = valueCode === shownValue;
       return { label, sibling: current ? shown : nearest!, current };
     });
-    return [{ name: axisName, choices }];
+    // The BE sends the variants by their codes, where 16 oz stands before 8 oz; words without a size keep their order.
+    const inOrder = choices.sort((a, b) => bySize(goodsSize(a.label), goodsSize(b.label)));
+    return [{ name: axisName, choices: inOrder }];
   });
 }

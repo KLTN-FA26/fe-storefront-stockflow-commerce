@@ -12,36 +12,18 @@ import { loginUrl } from "@/lib/auth/safe-next";
 import { cn } from "@/lib/cn";
 
 import { describeCatalogError } from "../errors";
-import { KIND_NAMES } from "../kinds";
-import { CatalogCover, CatalogSentence } from "./catalog-cover";
+import { kindName } from "../kinds";
+import { CatalogCover } from "./catalog-cover";
+import { CatalogStage } from "./catalog-stage";
 
 /** What stands under a cover of the catalogue. */
 export const catalogBody = cn(deskColumn, "pt-9 pb-20");
 
-/** The first kind of goods, while they are read: its heading's place too, so nothing moves down when it comes. */
-export function KindSkeleton() {
-  return (
-    <>
-      <p aria-hidden="true" className="text-sub mb-4 font-semibold">
-        <span className="text-section bg-bg-muted rounded-[var(--r-sm)] text-transparent">
-          {KIND_NAMES["ly-giay"]}
-        </span>
-      </p>
-      <ProductGridSkeleton />
-    </>
-  );
-}
-
-/** The catalogue before it is known who looks at it. */
+/** The catalogue before anything is known of it: its floor, still empty. */
 export function CatalogLoading() {
   return (
     <div data-full="">
-      <CatalogCover title="Danh mục đặt in" foot={<div className="h-12" />}>
-        <CatalogSentence />
-      </CatalogCover>
-      <div className={catalogBody}>
-        <KindSkeleton />
-      </div>
+      <CatalogStage tone="ochre" busy />
     </div>
   );
 }
@@ -72,14 +54,14 @@ export function SignInRequired({ from }: { from: string }) {
         aside={
           <CoverGoods
             goods={[
-              { said: [KIND_NAMES["ly-giay"]] },
-              { said: [KIND_NAMES["ly-nhua"]] },
-              { said: [KIND_NAMES["tui-giay"]] },
+              { said: [kindName("CUP_PAPER_WHITE")] },
+              { said: [kindName("CUP_PET")] },
+              { said: [kindName("BAG_KRAFT_BROWN")] },
             ]}
           />
         }
       >
-        <CatalogSentence />
+        <p>Ly, tô, hộp bánh và túi giấy in theo thiết kế của Quý khách.</p>
       </CatalogCover>
       <div className={catalogBody}>
         <PageNotice

@@ -3,19 +3,16 @@
 import { SelectOption } from "@/components/shared/TitledSelect";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { isCatalogSort, sortOptions } from "../sorts";
+import { isCatalogSort, SORT_OPTIONS } from "../sorts";
 
 import type { CatalogSort } from "../sorts";
 
-/** The order of the goods, on the foot of the cover beside their kinds: words like theirs, not a field of a form. */
+/** The order of what a search found, on its cover: words like those beside it, not a field of a form. */
 export function SortSelect({
   sort,
-  searching,
   onChange,
 }: {
   sort: CatalogSort;
-  /** "Liên quan nhất" means something only beside a text searched. */
-  searching: boolean;
   onChange: (sort: CatalogSort) => void;
 }) {
   return (
@@ -34,7 +31,7 @@ export function SortSelect({
         </span>
       </SelectTrigger>
       <SelectContent position="popper" align="end">
-        {sortOptions(searching).map((option) => (
+        {SORT_OPTIONS.map((option) => (
           <SelectOption key={option.value} value={option.value}>
             {option.label}
           </SelectOption>

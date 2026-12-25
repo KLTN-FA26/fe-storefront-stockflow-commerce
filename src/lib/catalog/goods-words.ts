@@ -25,6 +25,10 @@ function sizeIn(text: string): string | null {
 export const goodsSize = (title: string, sku = ""): string | null =>
   sizeIn(title) ?? sizeIn(sku) ?? CODE_LETTER.exec(sku)?.[1] ?? null;
 
+/** A size that stands by itself, not in the middle of a name: "12 oz", "1 lít", "cỡ L". */
+export const sizeSaid = (size: string): string =>
+  LETTERS.includes(size) ? `cỡ ${size}` : size.replace(/^([\d.,]+)(?=\p{L})/u, "$1 ");
+
 /** A name without its size, which stands beside it by itself. */
 const withoutSize = (text: string) =>
   text
@@ -58,14 +62,17 @@ export function goodsWords(title: string, sku = ""): GoodsWords {
   };
 }
 
-/** The goods in one line, no word of it twice: "Ly giấy 2 lớp 8oz trắng", "Hộp giấy mang đi cỡ M". */
+/** The goods in one line, no word of it twice: "Ly giấy 2 lớp 8 oz trắng", "Hộp giấy mang đi cỡ M". */
 export function goodsTitle(title: string, sku = ""): string {
   const { name, size, note } = goodsWords(title, sku);
   // "Túi giấy kraft cỡ nhỏ" says its size already, whatever its code adds.
   const told = size && LETTERS.includes(size) && wordsOf(name).includes("cỡ");
-  const sized = size && !told ? (LETTERS.includes(size) ? `cỡ ${size}` : size) : null;
+  const sized = size && !told ? sizeSaid(size) : null;
   return [name, sized, note].filter(Boolean).join(" ");
 }
+
+/** For a heading in large letters: a figure stays on the line of what it counts, "2 lớp", "16 oz". */
+export const withFigures = (text: string): string => text.replace(/(\d) (?=\p{L})/gu, "$1\u00a0");
 
 const MILLILITRES: Readonly<Record<string, number>> = { oz: 29.57, ml: 1, l: 1000, lít: 1000 };
 

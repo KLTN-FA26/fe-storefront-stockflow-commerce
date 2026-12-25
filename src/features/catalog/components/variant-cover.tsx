@@ -2,9 +2,9 @@ import { RichTextView } from "@/components/shared";
 import { DeskBack, DeskCover, DeskTitle } from "@/components/storefront/desk/desk-page";
 import { ImageGallery } from "@/components/storefront/image-gallery";
 import { STORE_ROUTES } from "@/constants";
-import { goodsSize, goodsTitle } from "@/lib/catalog/goods-words";
+import { goodsSize, goodsTitle, withFigures } from "@/lib/catalog/goods-words";
 
-import { KIND_NAMES, kindIdOf } from "../kinds";
+import { kindAnchor, kindIdOf, kindName } from "../kinds";
 import { marketPriceOf } from "../market-price";
 import { descriptionPlace, sortedImages } from "../selectors";
 import { siblingAxes } from "../siblings";
@@ -61,17 +61,19 @@ export function VariantCover({
       }
     >
       <div className={wordSide}>
-        <DeskBack href={`${STORE_ROUTES.catalog.list}?kind=${kind}`}>{KIND_NAMES[kind]}</DeskBack>
+        <DeskBack href={`${STORE_ROUTES.catalog.kind(kindAnchor(kind))}&size=${variant.slug}`}>
+          {kind === "OTHER" ? "Danh mục đặt in" : kindName(kind)}
+        </DeskBack>
         {/* The words stand in the middle of the picture's height, whether there are few of them or many. */}
         <div className="my-auto space-y-6 pb-4">
           <div>
-            <DeskTitle className="text-balance">{title}</DeskTitle>
+            <DeskTitle className="text-balance">{withFigures(title)}</DeskTitle>
             <p className="text-note text-ink-secondary mt-1">Mã hàng {variant.sku}</p>
           </div>
           {descriptionPlace(variant.descriptionHtml) === "lead" ? (
             <RichTextView
               html={variant.descriptionHtml}
-              className="text-read [&_p]:text-ink-primary max-w-[32em]"
+              className="text-read [&_p]:text-ink-primary max-w-[32em] text-pretty"
             />
           ) : null}
           {siblingAxes(variant).map((axis) => (

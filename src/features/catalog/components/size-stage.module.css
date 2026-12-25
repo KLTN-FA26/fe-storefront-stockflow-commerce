@@ -1,0 +1,134 @@
+/*
+ * The goods of one kind on one floor. What to do stands on the floor at the left, the sizes in front of their goods at
+ * the right; the words and the goods stand above it, so the button and the sizes keep their places whichever is picked.
+ */
+.stage {
+  /* The floor before the goods. */
+  --strip: clamp(6.5rem, 15svh, 8.5rem);
+  /* How far it goes on behind their feet. */
+  --feet: 1.5rem;
+  /* The light on the wall behind the goods that are picked. */
+  --light: color-mix(in srgb, var(--stock-paper) 46%, transparent);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  transition: background-color 320ms ease;
+}
+/* On a wall of its own colour it would not be seen. */
+.stage:has(> [data-head="paper"]) {
+  --light: white;
+}
+.floor {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--strip) + var(--feet));
+}
+.view {
+  display: grid;
+  grid-template: auto auto auto / minmax(0, 1fr);
+  row-gap: 1.5rem;
+}
+.act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-height: var(--strip);
+}
+.goods {
+  /* The height of every picture: what the window leaves over the floor, or what lets all of them stand side by side. */
+  --high: min((100cqh - var(--strip)) / 0.84, 100cqw / var(--sum, 3));
+  container-type: size;
+  height: 24rem;
+}
+.row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  isolation: isolate;
+}
+.place {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-rows: auto var(--strip);
+  width: calc(var(--high) * var(--share));
+}
+/* The foot of the thing is a tenth of its picture above the picture's lower edge. */
+.thing {
+  position: relative;
+  justify-self: center;
+  height: var(--high);
+  margin-bottom: calc(var(--high) * -0.1);
+  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.thing > img {
+  width: auto;
+  max-width: none;
+  height: 100%;
+}
+.card {
+  position: absolute;
+  inset: 14% 6% 10%;
+}
+.label {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+}
+/*
+ * A light on the wall behind the one that is picked tells it from the others before the word does. It is behind all of
+ * them and ends where the wall does.
+ */
+.place::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -16% -24% calc(var(--strip) + var(--feet));
+  background: radial-gradient(50% 64% at 50% 68%, var(--light), transparent);
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+.place[aria-pressed="true"]::before {
+  opacity: 1;
+}
+.place:is(:hover, :focus-visible) .thing {
+  transform: translateY(-1.5%);
+}
+
+@media (min-width: 64rem) {
+  .view {
+    grid-template: 1fr var(--strip) / minmax(0, 29rem) minmax(0, 1fr);
+    gap: 0 3rem;
+  }
+  .words {
+    grid-area: 1 / 1;
+    align-self: center;
+  }
+  .act {
+    grid-area: 2 / 1;
+  }
+  .goods {
+    grid-area: 1 / 2 / -1;
+    height: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row[data-ready] .thing {
+    animation: stand 460ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--nth) * 55ms) backwards;
+  }
+  @keyframes stand {
+    from {
+      opacity: 0;
+      translate: 0 7%;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage,
+  .place::before,
+  .thing {
+    transition: none;
+  }
+}

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { seedMockCatalog } from "@/lib/api/mock-fixtures/catalog";
+import { withFigures } from "@/lib/catalog/goods-words";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { VariantDetailScreen } from "../components/variant-detail-screen";
@@ -17,7 +18,7 @@ import type { ReactNode } from "react";
 /** The white 8oz cup: the first variant of the first mock product. */
 const WHITE = "cup-paper-8oz-wht";
 const WHITE_ID = "7c1f0a00-0000-4000-8000-000000000a00";
-const WHITE_NAME = "Ly giấy 2 lớp 8oz trắng";
+const WHITE_NAME = "Ly giấy 2 lớp 8 oz trắng";
 
 beforeEach(() => {
   signIn();
@@ -28,7 +29,7 @@ afterEach(() => {
   signOut();
 });
 
-const named = (name: string) => screen.findByRole("heading", { level: 1, name });
+const named = (name: string) => screen.findByRole("heading", { level: 1, name: withFigures(name) });
 
 /** Answers one address another way, the others as they were. */
 function answer(url: string, change: (data: Record<string, unknown>) => unknown) {
@@ -58,12 +59,12 @@ describe("VariantDetailScreen: a variant's page, no price, no stock (kltn-docs 1
     );
   });
 
-  it("goes back to the goods of its kind", async () => {
+  it("goes back to its own place among the goods of its kind", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
     await named(WHITE_NAME);
-    expect(screen.getByRole("link", { name: "Ly giấy" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Ly giấy trắng" })).toHaveAttribute(
       "href",
-      "/catalog?kind=ly-giay",
+      `/catalog?kind=cup-paper-white&size=${WHITE}`,
     );
   });
 
@@ -107,7 +108,7 @@ describe("VariantDetailScreen: a variant's page, no price, no stock (kltn-docs 1
 
   it("offers no pick for a product with one variant", async () => {
     renderWithProviders(<VariantDetailScreen slug="cup-pet-500ml" />);
-    await named("Ly nhựa PET 500ml");
+    await named("Ly nhựa PET 500 ml");
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
@@ -133,7 +134,7 @@ describe("VariantDetailScreen: a variant's page, no price, no stock (kltn-docs 1
     unmount();
 
     renderWithProviders(<VariantDetailScreen slug="cup-paper-8oz-kraft" />);
-    await named("Ly giấy 2 lớp 8oz kraft");
+    await named("Ly giấy 2 lớp 8 oz kraft");
     expect(screen.queryByText("hai lớp")).not.toBeInTheDocument();
   });
 
@@ -167,7 +168,7 @@ describe("VariantDetailScreen: a variant's page, no price, no stock (kltn-docs 1
 
   it("shows other goods to go on to, without its own product's", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    const others = await screen.findByRole("list", { name: "Ly giấy khác" });
+    const others = await screen.findByRole("list", { name: "Sản phẩm khác" });
     const titles = within(others)
       .getAllByRole("heading")
       .map((heading) => heading.textContent);

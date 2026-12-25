@@ -1,5 +1,4 @@
 import { DeskCover, DeskTitle } from "@/components/storefront/desk/desk-page";
-import { formatNumber } from "@/lib/format";
 
 import type { ReactNode } from "react";
 
@@ -28,15 +27,5 @@ export function CatalogCover({
         {action}
       </div>
     </DeskCover>
-  );
-}
-
-/** What the catalogue holds, and the least that is worth printing when the print configuration says it. */
-export function CatalogSentence({ least }: { least?: number | null | undefined }) {
-  return (
-    <p>
-      Ly và túi giấy in theo thiết kế của Quý khách.
-      {least ? ` Nên đặt từ ${formatNumber(least)} cái.` : ""}
-    </p>
   );
 }

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "@/lib/api/describe-error";
 import { QUERY_TIMES } from "@/lib/api/query-client";
@@ -76,14 +76,21 @@ export function useMayDesign(enabled = true): (slug: string) => boolean | undefi
   return (slug) => data?.includes(slug) ?? (data === null || isError ? true : undefined);
 }
 
-export function useCatalogVariant(slug: string, enabled = true) {
-  return useQuery({
+const variantQuery = (slug: string) =>
+  queryOptions({
     queryKey: catalogKeys.variant(slug),
     queryFn: ({ signal }) => getCatalogVariant(slug, signal),
-    enabled,
     retry: retryTransient,
     ...QUERY_TIMES.detail,
   });
+
+export const useCatalogVariant = (slug: string, enabled = true) =>
+  useQuery({ ...variantQuery(slug), enabled });
+
+/** Reads a variant before it is asked for, so that what is said of it is there when it is picked. */
+export function usePrepareVariant(): (slug: string) => void {
+  const client = useQueryClient();
+  return (slug) => void client.prefetchQuery(variantQuery(slug));
 }
 
 export function useCatalogVariantGallery(slug: string, enabled = true) {
