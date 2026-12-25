@@ -14,7 +14,7 @@ import { replaceImage } from "./image-actions";
 import { SaveImageToProject } from "./project-save-items";
 import type { PropertySectionProps } from "./property-sections";
 import { useRemoveBackground } from "./remove-background";
-import { fitPlacement } from "./safe-fit";
+import { fitInFrame } from "./safe-fit";
 import { useStudio } from "./studio-context";
 import { acceptedFormats, firstFile, UPLOAD_MESSAGES, useAssetPicker } from "./use-asset-upload";
 import { useInkList } from "./use-ink-list";
@@ -30,7 +30,8 @@ import { useInkList } from "./use-ink-list";
  * it is.
  */
 export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) {
-  const { editor, surfaces, template, announce, design } = useStudio();
+  const services = useStudio();
+  const { editor, surfaces, template, announce, design } = services;
   const { pick, busy, error } = useAssetPicker();
   const inkList = useInkList();
   const removal = useRemoveBackground();
@@ -84,7 +85,7 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
       <BarIconButton
         label="Vừa vùng in"
         disabled={locked}
-        onClick={() => patch({ placement: fitPlacement(element, surface) })}
+        onClick={() => patch({ placement: fitInFrame(services, element, surface) })}
       >
         <Fullscreen aria-hidden />
       </BarIconButton>

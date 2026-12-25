@@ -183,13 +183,16 @@ export function largestScaleInSafe(
 }
 
 /**
- * The placement that fits the image in the print area: centred, upright, and as large as keeps its
- * whole outline inside (found by halving, because a cup's print area is a sector: a flat image as
+ * The placement that fits the image in `safe` (the print area, or a frame of it): centred, upright, and as large as
+ * keeps its whole outline inside (found by halving, because a cup's print area is a sector: a flat image as
  * wide as the safe width at its middle would stick out at the bottom corners). Within the scale
  * range the handles allow.
  */
-export function fitPlacement(element: ImageElement, surface: PrintSurface): Placement {
-  const safe = safeBox(surface);
+export function fitPlacement(
+  element: ImageElement,
+  surface: PrintSurface,
+  safe: FitBox = wholeArea(surface),
+): Placement {
   const high = Math.max(
     SCALE_RANGE.min,
     Math.min(SCALE_RANGE.max, safe.width / element.widthMm, safe.height / element.heightMm),
@@ -198,9 +201,16 @@ export function fitPlacement(element: ImageElement, surface: PrintSurface): Plac
     u: safe.u,
     v: safe.v,
     rotationDeg: 0,
-    scale: largestScaleInSafe(element, frameOf(element), surface, SCALE_RANGE.min, high),
+    scale: largestScaleInSafe(element, frameOf(element), surface, SCALE_RANGE.min, high, safe),
   };
 }
+
+/** The bar's "Vừa vùng in": fits the image in the print frame it sits in, "Mặt trước" or "Mặt sau" of a cup. */
+export const fitInFrame = (
+  services: Parameters<typeof openFrameBox>[0],
+  element: ImageElement,
+  surface: PrintSurface,
+): Placement => fitPlacement(element, surface, openFrameBox(services, surface, element.placement));
 
 /**
  * The placement that brings a text, or the box of a group of them, into the open print frame: centred, upright, and
