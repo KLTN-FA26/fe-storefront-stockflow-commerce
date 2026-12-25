@@ -41,11 +41,14 @@ function ProductSkeleton() {
 export function VariantDetailScreen({
   slug,
   renderDesignEntry,
+  renderWhenDesignable,
   renderPrintTerms,
 }: {
   slug: string;
   /** The design feature's entry for this variant, composed by the page: catalog never imports design. */
   renderDesignEntry?: (variant: CatalogVariantDetail) => ReactNode;
+  /** Shows the children only while this variant takes a design; without it they always show. */
+  renderWhenDesignable?: (variant: CatalogVariantDetail, children: ReactNode) => ReactNode;
   /** Quantity and printing time per print method of this variant, composed by the page from two other features. */
   renderPrintTerms?: (variant: CatalogVariantDetail) => ReactNode;
 }) {
@@ -113,6 +116,9 @@ export function VariantDetailScreen({
             sku={data.sku}
             brandName={data.brand?.name}
             designEntry={data.kind === "CUSTOMIZABLE" ? renderDesignEntry?.(data) : undefined}
+            whenDesignable={
+              renderWhenDesignable ? (children) => renderWhenDesignable(data, children) : undefined
+            }
             chatHref={STORE_ROUTES.chat.about("VARIANT", data.variantId)}
           />
         </div>

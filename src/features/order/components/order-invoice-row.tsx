@@ -208,7 +208,7 @@ export function InvoiceRow({
         ))}
       </div>
       {error && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="text-danger-ink text-sm">
           {error}
         </p>
       )}

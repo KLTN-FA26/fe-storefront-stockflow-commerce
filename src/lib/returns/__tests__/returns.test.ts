@@ -186,7 +186,7 @@ describe("goods received and the draft receipt refusal (G4 BE-23)", () => {
   it("words RETURN_RECEIPT_DRAFT_OPEN in Vietnamese", () => {
     expect(
       describeReturnError(new ApiError(409, "RETURN_RECEIPT_DRAFT_OPEN", "being counted")),
-    ).toMatch(/^Kho đang kiểm đếm một kiện hàng trả của yêu cầu này nên chưa rút được yêu cầu/);
+    ).toMatch(/^Kho đang kiểm đếm một thùng hàng trả của yêu cầu này nên chưa rút được yêu cầu/);
   });
 });
 

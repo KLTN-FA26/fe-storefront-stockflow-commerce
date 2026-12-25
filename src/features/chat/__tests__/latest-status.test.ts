@@ -35,7 +35,7 @@ describe("the list row's latest status line (UX round 3 K6)", () => {
     const view = latestStatusView(latest("PAYMENT_INFO", "DUE", "HD-20261102-000014-1"));
     expect(view).toEqual({
       title: "Thông tin chuyển khoản HD-20261102-000014-1",
-      badge: { label: "Đến hạn", tone: "warning" },
+      badge: { label: "Chờ thanh toán", tone: "info" },
     });
   });
 

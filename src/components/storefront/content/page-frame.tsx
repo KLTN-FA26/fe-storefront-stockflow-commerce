@@ -50,7 +50,7 @@ export function ClosingLinks({
           <li key={link.href}>
             <Link
               href={link.href}
-              className="heading-page text-ink-primary focus-visible:ring-ring text-section inline-flex items-baseline gap-3 rounded-[var(--r-xs)] focus-visible:ring-2 focus-visible:outline-none"
+              className="heading-page text-ink-primary focus-visible:ring-ring text-section inline-flex items-baseline gap-3 rounded-[var(--r-sm)] focus-visible:ring-2 focus-visible:outline-none"
             >
               <span className="m-underline">{link.label}</span>
               <ArrowRight aria-hidden="true" className="size-5 self-center" />

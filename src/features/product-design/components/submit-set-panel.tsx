@@ -45,7 +45,7 @@ function viewOf(state: SetState, count: number, on: Handlers, doneNote: string):
           tone: "danger",
           role: "alert",
           title: "Chưa gửi bản nào.",
-          body: `${failed} bản chưa đạt kiểm tra. Hãy sửa trong studio rồi kiểm tra lại.`,
+          body: `${failed} bản chưa đạt kiểm tra. Hãy sửa rồi kiểm tra lại.`,
         },
         secondary: "back",
         primary: { label: "Kiểm tra lại", onClick: on.onRecheck },

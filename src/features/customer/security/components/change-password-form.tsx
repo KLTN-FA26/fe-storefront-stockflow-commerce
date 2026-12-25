@@ -16,7 +16,7 @@ import { useChangePassword } from "../mutations";
 
 function fieldError(error: { message?: string } | undefined, id: string) {
   return error?.message ? (
-    <p id={id} className="text-danger text-sm" role="alert">
+    <p id={id} className="text-danger-ink text-sm" role="alert">
       {error.message}
     </p>
   ) : null;
@@ -115,7 +115,7 @@ export function ChangePasswordForm() {
       )}
 
       {successMessage && !form.formState.isDirty && (
-        <div className="text-positive mb-5 flex items-center gap-2 text-sm" role="status">
+        <div className="text-positive-ink mb-5 flex items-center gap-2 text-sm" role="status">
           <CheckCircle2 className="size-4" aria-hidden="true" /> {successMessage}
         </div>
       )}

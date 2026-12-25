@@ -114,7 +114,7 @@ function footer(pen: Pen, brief: DesignBrief) {
   pen.text(
     M,
     foot,
-    "Mô tả ý đồ thiết kế để nhà sản xuất chế bản. Kích thước thật lấy theo file in PRINT_READY; màu chốt theo bản in thử.",
+    "Mô tả ý đồ thiết kế để xưởng in chế bản. Kích thước thật lấy theo file in; màu chốt theo bản in thử.",
     2.4,
     { alpha: 0.6 },
   );
@@ -196,7 +196,7 @@ function overview(pen: Pen, brief: DesignBrief, images: BriefImages, ctx: BriefC
     px,
     py + side + 5,
     side,
-    "Ảnh 3D từ studio. Màu trên màn hình chỉ để tham khảo.",
+    "Ảnh 3D từ trình thiết kế. Màu trên màn hình chỉ để tham khảo.",
     SMALL,
     { alpha: 0.7 },
     1,
@@ -325,7 +325,7 @@ function colorsPage(pen: Pen, brief: DesignBrief, page: Extract<BriefPage, { kin
     for (const [x, h] of [
       [M + 1.5, "Màu"],
       [M + 46, "Dùng ở"],
-      [M + 190, "CMYK / Pantone (nhà in điền)"],
+      [M + 190, "CMYK / Pantone (xưởng in điền)"],
     ] as const) {
       pen.text(x, top, h, SMALL, { bold: true, alpha: 0.75 });
     }
@@ -386,7 +386,7 @@ function notesPage(pen: Pen, brief: DesignBrief) {
   }
   const rx = M + 150;
   let ry = 44;
-  pen.text(rx, ry, "Việc của nhà sản xuất", 4, { bold: true });
+  pen.text(rx, ry, "Việc của xưởng in", 4, { bold: true });
   ry += 7;
   for (const task of [
     "Chọn phương pháp in hợp với máy và vật liệu.",
@@ -399,7 +399,7 @@ function notesPage(pen: Pen, brief: DesignBrief) {
   }
   ry += 5;
   for (const [title, fields] of [
-    ["Nhà sản xuất", ["Phương pháp in", "Số màu in", "Ngày gửi bản in thử"]],
+    ["Xưởng in", ["Phương pháp in", "Số màu in", "Ngày gửi bản in thử"]],
     ["Duyệt bản in thử", ["Điều phối sản xuất", "Khách hàng", "Ngày duyệt"]],
   ] as const) {
     const h = 9 + fields.length * 8;
@@ -473,7 +473,7 @@ export function drawBriefPage(
         index,
         count,
         "Màu và vật liệu",
-        "Mã màu là màu khách chọn trên màn hình (sRGB). Nhà in quy đổi CMYK hoặc chọn màu pha, ghi vào cột trống, chốt trên bản in thử.",
+        "Mã màu là màu khách chọn trên màn hình (sRGB). Xưởng in quy đổi CMYK hoặc chọn màu pha, ghi vào cột trống, chốt trên bản in thử.",
       );
       colorsPage(pen, brief, page);
       break;

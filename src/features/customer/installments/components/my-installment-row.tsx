@@ -143,7 +143,7 @@ export function MyInstallmentRow({
               href={STORE_ROUTES.account.orders.detail(installment.orderId)}
               className="text-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded font-semibold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
             >
-              Đơn {installment.orderNumber}
+              Đơn <span className="ml-1 font-mono">{installment.orderNumber}</span>
             </Link>
           )}
           <p className="text-ink-secondary">

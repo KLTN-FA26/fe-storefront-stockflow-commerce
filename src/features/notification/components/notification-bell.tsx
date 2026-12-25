@@ -117,7 +117,7 @@ export function NotificationBell() {
             <p className="text-ink-tertiary px-4 py-8 text-center text-sm">{L.loading}</p>
           ) : inbox.isError ? (
             <div className="flex flex-col items-center gap-2 px-4 py-6 text-sm">
-              <p role="alert" className="text-danger">
+              <p role="alert" className="text-danger-ink">
                 {L.error}
               </p>
               <Button type="button" className="min-h-11" onClick={() => void inbox.refetch()}>

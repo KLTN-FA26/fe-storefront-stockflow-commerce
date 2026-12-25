@@ -93,10 +93,10 @@ export function EvidenceItemCard({
             />
           </>
         ) : null}
-        {item.status === "done" ? <p className="text-positive text-xs">Đã tải lên</p> : null}
+        {item.status === "done" ? <p className="text-positive-ink text-xs">Đã tải lên</p> : null}
         {item.status === "failed" ? (
           <>
-            <p role="alert" className="text-danger flex items-start gap-1 text-xs">
+            <p role="alert" className="text-danger-ink flex items-start gap-1 text-xs">
               <AlertCircle aria-hidden className="mt-0.5 size-3 shrink-0" />
               {item.error ?? "Chưa tải được ảnh này."}
             </p>

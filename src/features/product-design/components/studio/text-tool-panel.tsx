@@ -94,9 +94,7 @@ export function TextToolPanel() {
           <Alert tone="warning">{message}</Alert>
         </div>
       ) : null}
-      <p className="text-ink-tertiary text-xs">
-        Nhấp đúp vào chữ trên khung vẽ, hoặc nhấn Enter trong Lớp, để sửa nội dung.
-      </p>
+      <p className="text-ink-tertiary text-xs">Nhấp đúp vào chữ để sửa.</p>
     </div>
   );
 }

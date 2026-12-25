@@ -30,7 +30,7 @@ export function SetSteps({ step }: { step: SetState["step"] }) {
                 aria-hidden
                 className={cn(
                   "absolute top-7 bottom-1 left-3 w-px",
-                  state === "done" ? "bg-accent" : "bg-border-default",
+                  state === "done" ? "bg-positive" : "bg-border-default",
                 )}
               />
             )}
@@ -38,7 +38,7 @@ export function SetSteps({ step }: { step: SetState["step"] }) {
               aria-hidden
               className={cn(
                 "relative flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
-                state === "done" && "bg-accent text-ink-inverse border-transparent",
+                state === "done" && "bg-positive text-ink-inverse border-transparent",
                 state === "current" && "border-accent text-accent bg-bg-surface border-2",
                 state === "todo" && "border-border-default text-ink-tertiary bg-bg-surface",
               )}

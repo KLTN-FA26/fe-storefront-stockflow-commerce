@@ -86,6 +86,12 @@ const elementOf = (
 
 /** Opens the layers panel from the rail (it toggles: not while it is open). */
 const showLayers = (user: UserEvent) => user.click(screen.getByRole("button", { name: "Lớp" }));
+/** The "⋯" of a layer, and one press on an action of its menu. */
+const layerMenu = (layer: string) => screen.getByRole("button", { name: `Thao tác với ${layer}` });
+async function layerAction(user: UserEvent, layer: string, action: string) {
+  await user.click(layerMenu(layer));
+  await user.click(await screen.findByRole("menuitem", { name: action }));
+}
 /** The "Vị trí" popover of the context bar: X, Y, rotation and scale. */
 const openPosition = (user: UserEvent) =>
   user.click(screen.getByRole("button", { name: "Vị trí" }));
@@ -193,9 +199,7 @@ describe("selection, layers and properties", () => {
     await showLayers(user);
     await user.click(option("Ảnh"));
 
-    await user.click(
-      within(screen.getByRole("group", { name: "Ảnh" })).getByRole("button", { name: "Đưa lên" }),
-    );
+    await layerAction(user, "Ảnh", "Đưa lên");
     expect(layerNames()).toEqual(["Ảnh", "Chữ: Cà phê"]);
     await user.click(option("Ảnh")); // back in the list: its keys include the shortcuts
     await user.keyboard("{Control>}[[{/Control}");
@@ -217,20 +221,45 @@ describe("selection, layers and properties", () => {
     expect(layerNames()).toEqual(["Chữ: Cà phê", "Ảnh", "Ảnh"]);
   });
 
+  it("keeps a layer's four actions behind its ⋯, by keyboard too; Esc closes the menu, not the panel", async () => {
+    const user = userEvent.setup();
+    const { store: studio } = await designBackend();
+    await openStudio(await cupDraft(studio, [logo(), coffee()]));
+    await showLayers(user);
+    await user.click(option("Ảnh")); // the bottom layer: its ⋯ is the next tab stop
+    await user.tab();
+    expect(layerMenu("Ảnh")).toHaveFocus();
+    expect(layerMenu("Chữ: Cà phê")).toHaveAttribute("tabindex", "-1");
+
+    await user.keyboard("{Enter}");
+    const items = within(await screen.findByRole("menu")).getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Ẩn", "Khóa", "Đưa lên", "Đưa xuống"]);
+    expect(items[2]).not.toHaveAttribute("aria-disabled");
+    expect(items[3]).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Lớp" })).toBeInTheDocument();
+    expect(option("Ảnh")).toHaveAttribute("aria-selected", "true");
+    expect(layerMenu("Ảnh")).toHaveFocus();
+  });
+
   it("hides and locks a layer; a locked element is neither nudged nor deleted", async () => {
     const user = userEvent.setup();
     const { store: studio } = await designBackend();
     const services = await openStudio(await cupDraft(studio, [logo(), coffee()]));
     await showLayers(user);
-    const row = () => within(screen.getByRole("group", { name: "Chữ: Cà phê" }));
 
-    await user.click(row().getByRole("button", { name: "Ẩn" }));
+    await layerAction(user, "Chữ: Cà phê", "Ẩn");
     expect(elementOf(services, "text")!.hidden).toBe(true);
-    await user.click(row().getByRole("button", { name: "Hiện" }));
+    await layerAction(user, "Chữ: Cà phê", "Hiện");
     expect(elementOf(services, "text")!.hidden).toBe(false);
 
-    await user.click(row().getByRole("button", { name: "Khóa" }));
-    expect(row().getByRole("button", { name: "Mở khóa" })).toBeInTheDocument();
+    await layerAction(user, "Chữ: Cà phê", "Khóa");
+    expect(elementOf(services, "text")!.locked).toBe(true);
+    await user.click(layerMenu("Chữ: Cà phê"));
+    expect(await screen.findByRole("menuitem", { name: "Mở khóa" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
     await user.click(option(/Chữ: Cà phê/));
     await user.keyboard("{Delete}");
     act(() => stage().focus());
@@ -334,10 +363,7 @@ describe("read-only designs", () => {
     expect(services.current!.editor.store.getState().selectedId).toBe("el-cup-1");
     await user.keyboard("{Delete}");
     expect(option("Chữ: Nhà Mình")).toBeInTheDocument();
-    const row = within(screen.getByRole("group", { name: "Chữ: Nhà Mình" }));
-    expect(row.getByRole("button", { name: "Ẩn" })).toBeDisabled();
-    expect(row.getByRole("button", { name: "Khóa" })).toBeDisabled();
-    expect(row.getByRole("button", { name: "Đưa xuống" })).toBeDisabled();
+    expect(layerMenu("Chữ: Nhà Mình")).toBeDisabled();
   });
 });
 

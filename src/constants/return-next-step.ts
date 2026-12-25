@@ -7,7 +7,7 @@ export const RETURN_NEXT_STEP_LABELS = {
   returnGoods: "Gửi số hàng được duyệt về kho",
   beforeDate: (date: string) => " trước ngày " + date,
   writeNumber: ", ghi số",
-  parcel: "trên kiện hàng.",
+  parcel: "trên thùng hàng.",
   rejected: "Yêu cầu bị từ chối",
   refusedReason: (reason: string) => "Không được hoàn tiền. Lý do: " + reason + ".",
   refused: "Không được hoàn tiền.",

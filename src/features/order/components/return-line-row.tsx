@@ -73,10 +73,10 @@ export function ReturnLineRow({
           </p>
         ) : null}
         {line.open ? (
-          <p className="text-warning text-xs">Đang có yêu cầu trả hàng khác chưa xong.</p>
+          <p className="text-warning-ink text-xs">Đang có yêu cầu trả hàng khác chưa xong.</p>
         ) : null}
         {error ? (
-          <p role="alert" className="text-danger text-xs">
+          <p role="alert" className="text-danger-ink text-xs">
             {error}
           </p>
         ) : null}

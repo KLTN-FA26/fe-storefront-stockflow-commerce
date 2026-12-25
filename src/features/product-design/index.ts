@@ -148,6 +148,7 @@ export {
   defaultDesignName,
   designCardView,
   eventView,
+  isPrintConfigUsable,
   type DesignCardView,
   type EventView,
 } from "./selectors";

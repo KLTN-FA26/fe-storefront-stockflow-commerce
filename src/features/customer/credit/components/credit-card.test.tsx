@@ -135,13 +135,13 @@ describe("CreditCard (account page, SFCREDIT; kltn-docs 15 §4.3)", () => {
     renderWithProviders(<CreditCard />);
 
     const value = (label: string) => screen.getByText(label).nextElementSibling;
-    expect(await screen.findByText("Cần thanh toán ngay")).toBeInTheDocument();
-    expect(value("Cần thanh toán ngay")).toHaveTextContent(/7\.048\.620/);
+    expect(await screen.findByText("Chờ thanh toán")).toBeInTheDocument();
+    expect(value("Chờ thanh toán")).toHaveTextContent(/7\.048\.620/);
     expect(screen.getByText("1 đợt, gồm cả đợt thanh toán khi ký hợp đồng")).toBeInTheDocument();
     expect(value("Dư nợ trả sau giao hàng")).toHaveTextContent(/^0/);
     expect(value("Quá hạn")).toHaveTextContent(/7\.048\.620/);
     expect(
-      screen.getByText(/không nằm trong dư nợ mà nằm trong Cần thanh toán ngay/),
+      screen.getByText(/không nằm trong dư nợ mà nằm trong Chờ thanh toán/),
     ).toBeInTheDocument();
   });
 

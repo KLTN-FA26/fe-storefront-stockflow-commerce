@@ -83,7 +83,7 @@ export function CreditCard({ requests }: { requests?: ReactNode } = {}) {
         Dư nợ trả sau giao hàng gồm các đợt thanh toán sau giao hàng của hợp đồng đã ký chưa trả đủ
         (kể cả đợt chưa đến hạn) và phí hủy đơn chưa thanh toán; con số này được so với hạn mức. Đợt
         thanh toán khi ký hợp đồng không nằm trong dư nợ
-        {dueNow ? " mà nằm trong Cần thanh toán ngay" : ""}.
+        {dueNow ? " mà nằm trong Chờ thanh toán" : ""}.
       </p>
       {credit.hasCredit && credit.limit <= 0 ? (
         <div role="status">
@@ -156,7 +156,7 @@ function creditFigures(
   if (!dueNow) return [owed, overdue];
   return [
     {
-      label: "Cần thanh toán ngay",
+      label: "Chờ thanh toán",
       value: money(dueNow.amount),
       note:
         dueNow.count > 0

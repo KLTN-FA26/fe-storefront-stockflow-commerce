@@ -75,7 +75,7 @@ describe("project document card fields", () => {
       );
     const { unmount } = renderWithProviders(<ConversationRow conversation={row("DUE")} />);
     expect(screen.getByText("Thông tin chuyển khoản HD-20261102-000014-1")).toBeInTheDocument();
-    expect(screen.getByText("Đến hạn")).toBeInTheDocument();
+    expect(screen.getByText("Chờ thanh toán")).toBeInTheDocument();
     expect(screen.queryByText(/Trạng thái mới nhất/)).not.toBeInTheDocument();
     unmount();
     renderWithProviders(<ConversationRow conversation={row(null)} />);

@@ -76,7 +76,7 @@ export function InvoiceCard({ card, payload }: { card: ChatCard; payload: Invoic
         <p className="text-ink-secondary">Tệp hóa đơn đang được cập nhật.</p>
       ) : null}
       {download.error ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="text-danger-ink">
           {download.error}
         </p>
       ) : null}

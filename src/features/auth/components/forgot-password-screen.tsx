@@ -98,7 +98,7 @@ export function ForgotPasswordScreen() {
             {...register("email")}
           />
           {errors.email ? (
-            <p id="forgot-email-error" role="alert" className="text-danger text-sm">
+            <p id="forgot-email-error" role="alert" className="text-danger-ink text-sm">
               {errors.email.message}
             </p>
           ) : null}

@@ -82,7 +82,7 @@ export function LoginScreen() {
             {...register("username")}
           />
           {errors.username ? (
-            <p id="login-username-error" role="alert" className="text-danger text-sm">
+            <p id="login-username-error" role="alert" className="text-danger-ink text-sm">
               {errors.username.message}
             </p>
           ) : null}
@@ -106,7 +106,7 @@ export function LoginScreen() {
             {...register("password")}
           />
           {errors.password ? (
-            <p id="login-password-error" role="alert" className="text-danger text-sm">
+            <p id="login-password-error" role="alert" className="text-danger-ink text-sm">
               {errors.password.message}
             </p>
           ) : null}

@@ -74,7 +74,7 @@ describe("địa chỉ giao trên báo giá — schema (VC-8)", () => {
 describe("địa chỉ giao trên báo giá — selectors", () => {
   it("ghép người nhận · số điện thoại · địa chỉ; null khi báo giá không có địa chỉ", () => {
     expect(deliveryAddressText(addressed())).toBe(
-      "Nguyễn Hoài Nam · 0908111222 · 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh",
+      "Nguyễn Hoài Nam · 0908 111 222 · 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh",
     );
     expect(deliveryAddressText(legacy())).toBeNull();
   });
@@ -92,7 +92,7 @@ describe("địa chỉ giao trên trang báo giá", () => {
     render(<QuoteInfoCard quote={addressed()} status="SENT" />);
     expect(screen.getByRole("heading", { name: "Địa chỉ giao hàng" })).toBeInTheDocument();
     expect(screen.getByText("Nguyễn Hoài Nam")).toBeInTheDocument();
-    expect(screen.getByText(/0908111222/)).toBeInTheDocument();
+    expect(screen.getByText(/0908 111 222/)).toBeInTheDocument();
     expect(
       screen.getByText("12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh"),
     ).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe("địa chỉ giao khi chấp nhận trên trang báo giá (VC-8)", () 
     acceptForm();
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "Giao tới: Nguyễn Hoài Nam · 0908111222 · 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh.",
+      "Giao tới: Nguyễn Hoài Nam · 0908 111 222 · 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh.",
     );
   });
 

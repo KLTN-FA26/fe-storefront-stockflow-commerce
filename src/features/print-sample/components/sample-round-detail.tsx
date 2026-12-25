@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 import { PRINT_SAMPLE_LABELS as L, PRINT_SAMPLE_ROUND_STATUS } from "@/constants/print-samples";
 import { STORE_ROUTES } from "@/constants";
@@ -41,8 +41,13 @@ export function SampleRoundDetail({ sample, round, onBack }: SampleRoundDetailPr
 
   return (
     <div className="space-y-5">
-      <Button type="button" variant="ghost" className="min-h-11 px-2" onClick={onBack}>
-        <ArrowLeft aria-hidden />
+      <Button
+        type="button"
+        variant="ghost"
+        className="text-ink-secondary hover:text-ink-primary -ml-2 min-h-11 rounded-full px-2"
+        onClick={onBack}
+      >
+        <ChevronLeft aria-hidden />
         {L.backToList}
       </Button>
       <header className="flex flex-wrap items-start justify-between gap-3">

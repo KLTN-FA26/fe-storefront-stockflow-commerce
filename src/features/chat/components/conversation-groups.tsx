@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 
 import { STORE_ROUTES } from "@/constants";
 import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
+import { FLOW_TEXT } from "@/constants/chat-conversation-row-text";
 import { CHAT_PROJECT_ENTRY_TEXT as E } from "@/constants/chat-thread-panel-text";
 
 import { cn } from "@/lib/cn";
@@ -24,7 +25,8 @@ const HEADING = "text-ink-tertiary px-3 pt-3 pb-1 text-xs font-semibold";
 
 /**
  * One scope's conversations: its current one (`splitCurrent`: the newest open, else the newest), then the older ones
- * folded under "Cũ (n)", unfolded from the start when the open page is one of them.
+ * folded under "Cũ (n)" with how many messages wait unread inside, unfolded from the start when the open page is one
+ * of them.
  */
 function ConversationFold({
   conversations,
@@ -41,6 +43,7 @@ function ConversationFold({
     older.some((row) => pathname === STORE_ROUTES.chat.detail(row.id)),
   );
   const panel = useId();
+  const unread = older.reduce((sum, row) => sum + (row.unread ?? 0), 0);
   if (!current) return null;
   return (
     <ul aria-label={label}>
@@ -60,6 +63,14 @@ function ConversationFold({
           >
             <ChevronDown aria-hidden className={cn("size-4", expanded && "rotate-180")} />
             {P.older(older.length)}
+            {unread > 0 && !expanded ? (
+              <span
+                aria-label={FLOW_TEXT.conversationRowText2(unread)}
+                className="bg-accent text-ink-inverse rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+              >
+                {unread > 99 ? "99+" : unread}
+              </span>
+            ) : null}
           </Button>
           {expanded ? (
             <ul id={panel}>

@@ -64,7 +64,7 @@ function FailSwitch({ designId, name, on }: { designId: string; name: string; on
         Lần duyệt kế tiếp sẽ lỗi
       </label>
       {toggle.isError ? (
-        <p role="alert" className="text-danger text-xs">
+        <p role="alert" className="text-danger-ink text-xs">
           Không đổi được công tắc giả lập.
         </p>
       ) : null}
@@ -118,7 +118,7 @@ function OpenRound({ round, onResult }: { round: MockRound; onResult: (r: RoundR
         ))}
       </ul>
       {approveAll.error ? (
-        <p role="alert" className="text-danger text-xs">
+        <p role="alert" className="text-danger-ink text-xs">
           {describeDesignError(approveAll.error)}
         </p>
       ) : null}
@@ -149,7 +149,7 @@ function ResultSummary({ result }: { result: RoundResult }) {
         <p className="text-ink-secondary">Đã duyệt: {result.approved.join(", ")}</p>
       ) : null}
       {result.failed.map(({ designId, name, reason }) => (
-        <p key={designId} className="text-danger">
+        <p key={designId} className="text-danger-ink">
           {name}: {reason}
         </p>
       ))}

@@ -1,12 +1,17 @@
 "use client";
 
+import { EllipsisVertical } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import type { Gate, ProjectActions } from "../project-rules";
-
-const ACTION = "min-h-11 rounded-[var(--r-md)] px-4";
 import { PROJECT_DESIGN_LIMIT } from "../project-schemas";
 import type { DesignProject } from "../types";
 import { ChatAboutButton } from "./chat-about-button";
@@ -16,6 +21,8 @@ import { useDeviceFit } from "./desktop-only-gate";
 import { DESIGN_NEEDS_COMPUTER } from "./new-design-action";
 import { ProjectStatusBadge } from "./project-status-badge";
 import { ProjectTitle } from "./project-title";
+
+const ACTION = "min-h-11 rounded-[var(--r-md)] px-4";
 
 type Props = {
   project: DesignProject;
@@ -45,9 +52,10 @@ const reasonsOf = (...gates: Gate[]) => [
 
 /**
  * The top of the project page (spec 2026-11-12 §5): the name (renamed in place), the description,
- * the status and how full the project is; while it is open, the buttons that grow or close it -
- * only those it allows now, an action it does not allow being left out with its reason said once
- * (UI/UX 27/11, sf-12) rather than shown locked. A closed project has none: it is for reading.
+ * the status and how full the project is, then one row of buttons. While it is open: those that grow
+ * it - only the ones it allows now, an action it does not allow being left out with its reason said
+ * once (UI/UX 27/11, sf-12) rather than shown locked - and closing it, the rare move, under "⋯". A
+ * closed project keeps only the chat: it is for reading.
  */
 export function ProjectHeader({ project, actions, createGate, primaryCreate, onCreate }: Props) {
   const [closing, setClosing] = useState(false);
@@ -68,49 +76,59 @@ export function ProjectHeader({ project, actions, createGate, primaryCreate, onC
           <span className="text-ink-secondary text-sm tabular-nums">
             {project.designCount}/{PROJECT_DESIGN_LIMIT} bản
           </span>
-          <ChatAboutButton kind="DESIGN_PROJECT" id={project.id} name={project.name} />
         </div>
       </div>
-      {open ? (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            {createGate.allowed ? (
-              <Button
-                type="button"
-                variant={primaryCreate ? "default" : "outline"}
-                className={ACTION}
-                onClick={onCreate}
-              >
-                Tạo bản mới trong dự án
-              </Button>
-            ) : null}
-            {actions.addDesign.allowed ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={ACTION}
-                onClick={() => setMovingIn(true)}
-              >
-                Chuyển thiết kế vào dự án
-              </Button>
-            ) : null}
-            {/* Closing is the rare move: quiet, and only offered with no design under review. */}
-            {actions.archive.allowed ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className={ACTION}
-                onClick={() => setClosing(true)}
-              >
-                Đóng dự án
-              </Button>
-            ) : null}
-          </div>
-          {reasons.length > 0 ? (
-            <p className="text-ink-secondary text-sm">{reasons.join(". ")}.</p>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          {open && createGate.allowed ? (
+            <Button
+              type="button"
+              variant={primaryCreate ? "default" : "outline"}
+              className={ACTION}
+              onClick={onCreate}
+            >
+              Tạo bản mới trong dự án
+            </Button>
+          ) : null}
+          {open && actions.addDesign.allowed ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={ACTION}
+              onClick={() => setMovingIn(true)}
+            >
+              Chuyển thiết kế vào dự án
+            </Button>
+          ) : null}
+          <ChatAboutButton kind="DESIGN_PROJECT" id={project.id} name={project.name} />
+          {/* Closing is only offered with no design under review. */}
+          {open && actions.archive.allowed ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="size-11 rounded-[var(--r-md)] p-0"
+                  aria-label="Thao tác khác với dự án"
+                >
+                  <EllipsisVertical aria-hidden className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-44">
+                <DropdownMenuItem
+                  className="focus:bg-bg-muted focus:text-ink-primary min-h-11 px-2.5"
+                  onSelect={() => setClosing(true)}
+                >
+                  Đóng dự án
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
         </div>
-      ) : null}
+        {open && reasons.length > 0 ? (
+          <p className="text-ink-secondary text-sm">{reasons.join(". ")}.</p>
+        ) : null}
+      </div>
       {open ? (
         <>
           <CloseProjectDialog project={project} open={closing} onOpenChange={setClosing} />

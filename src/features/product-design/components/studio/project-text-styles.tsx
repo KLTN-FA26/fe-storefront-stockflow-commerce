@@ -61,9 +61,7 @@ export function ProjectTextStyles({
             );
           })
         ) : (
-          <p className="text-ink-tertiary text-sm">
-            Chưa có mẫu chữ nào. Chọn một chữ trên khung vẽ, rồi Thêm, Lưu thành mẫu chữ của dự án.
-          </p>
+          <p className="text-ink-tertiary text-sm">Chưa có mẫu chữ nào.</p>
         )
       ) : library.isError ? (
         <div role="alert" className="flex flex-col items-start gap-2">

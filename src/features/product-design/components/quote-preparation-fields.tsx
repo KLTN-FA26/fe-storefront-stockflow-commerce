@@ -87,7 +87,7 @@ export function QuotePreparationFields({
           />
           <LocationMap point={chosen ? addressMapPoint(chosen) : null} />
           {error ? (
-            <p id="quote-address-error" role="alert" className="text-danger text-sm">
+            <p id="quote-address-error" role="alert" className="text-danger-ink text-sm">
               {error}
             </p>
           ) : null}

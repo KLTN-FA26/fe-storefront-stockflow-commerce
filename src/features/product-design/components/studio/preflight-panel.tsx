@@ -24,7 +24,7 @@ function SummaryChip({ report }: { report: PreflightReport }) {
     <Badge
       className={cn(
         "h-7 rounded-full px-3 text-sm font-semibold tabular-nums",
-        failed ? "bg-danger/10 text-danger" : "bg-positive/10 text-positive",
+        failed ? "bg-danger/10 text-danger-ink" : "bg-positive/10 text-positive-ink",
       )}
     >
       {failed ? (

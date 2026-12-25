@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Eye, EyeOff, Lock, LockOpen } from "lucide-react";
+import { EyeOff, Lock } from "lucide-react";
 import { useId, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
@@ -8,8 +8,8 @@ import { cn } from "@/lib/cn";
 import { updateElement, type DesignElement } from "../../engine";
 import { restackElement } from "./element-actions";
 import { layerLabels, surfaceElements } from "./layer-labels";
+import { LayerMenu } from "./layer-menu";
 import { useEditorState, useStudio } from "./studio-context";
-import { StudioIconButton } from "./studio-icon-button";
 import { useShortcutRunner } from "./use-studio-shortcuts";
 
 type Row = { element: DesignElement; label: string; index: number };
@@ -19,9 +19,9 @@ type Row = { element: DesignElement; label: string; index: number };
  * surface's elements, topmost first. The selected option is the editor's selection; arrows,
  * Home and End move it, Enter starts editing a text (`onEditText`), Delete removes it, and the
  * studio's command shortcuts (Ctrl+Z, Ctrl+D, Ctrl+] / Ctrl+[) work here too. Beside each option,
- * a group named after it holds "Ẩn"/"Hiện", "Khóa"/"Mở khóa", "Đưa lên" and "Đưa xuống" (the
- * keyboard way to reorder). The buttons sit outside the listbox, which may only own options; only
- * the selected row's buttons are tab stops.
+ * "⋯" opens what can be done to that layer (`LayerMenu`), so its name keeps the width of the
+ * panel. The buttons sit outside the listbox, which may only own options; only the selected row's
+ * button is a tab stop.
  */
 export function LayersPanel({ onEditText }: { onEditText?: (id: string) => void }) {
   const { editor } = useStudio();
@@ -40,7 +40,7 @@ export function LayersPanel({ onEditText }: { onEditText?: (id: string) => void 
   const position = rows.findIndex((row) => row.element.id === selectedId);
 
   if (rows.length === 0) {
-    return <p className="text-ink-tertiary text-sm">Mặt này chưa có phần tử nào.</p>;
+    return <p className="text-ink-tertiary p-2 text-sm">Mặt này chưa có phần tử nào.</p>;
   }
 
   const selectRow = (at: number) => {
@@ -104,48 +104,17 @@ export function LayersPanel({ onEditText }: { onEditText?: (id: string) => void 
       </div>
       <div className="flex shrink-0 flex-col">
         {rows.map(({ element, label, index }) => (
-          <div
+          <LayerMenu
             key={element.id}
-            role="group"
-            aria-label={label}
-            className={cn(
-              "flex h-11 items-center",
-              element.id === selectedId && "bg-bg-muted rounded-[var(--r-md)]",
-            )}
-          >
-            <StudioIconButton
-              label={element.hidden ? "Hiện" : "Ẩn"}
-              tabIndex={element.id === selectedId ? 0 : -1}
-              disabled={readOnly}
-              onClick={() => toggle(element, "hidden")}
-            >
-              {element.hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-            </StudioIconButton>
-            <StudioIconButton
-              label={element.locked ? "Mở khóa" : "Khóa"}
-              tabIndex={element.id === selectedId ? 0 : -1}
-              disabled={readOnly}
-              onClick={() => toggle(element, "locked")}
-            >
-              {element.locked ? <LockOpen aria-hidden /> : <Lock aria-hidden />}
-            </StudioIconButton>
-            <StudioIconButton
-              label="Đưa lên"
-              tabIndex={element.id === selectedId ? 0 : -1}
-              disabled={readOnly || index === elements.length - 1}
-              onClick={() => restackElement(editor, code, element.id, 1)}
-            >
-              <ArrowUp aria-hidden />
-            </StudioIconButton>
-            <StudioIconButton
-              label="Đưa xuống"
-              tabIndex={element.id === selectedId ? 0 : -1}
-              disabled={readOnly || index === 0}
-              onClick={() => restackElement(editor, code, element.id, -1)}
-            >
-              <ArrowDown aria-hidden />
-            </StudioIconButton>
-          </div>
+            element={element}
+            label={label}
+            tabbable={element.id === selectedId}
+            disabled={readOnly}
+            atTop={index === elements.length - 1}
+            atBottom={index === 0}
+            onToggle={(key) => toggle(element, key)}
+            onMove={(by) => restackElement(editor, code, element.id, by)}
+          />
         ))}
       </div>
     </div>

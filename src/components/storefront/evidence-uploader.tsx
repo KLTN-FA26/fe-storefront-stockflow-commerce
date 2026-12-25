@@ -146,7 +146,7 @@ export function EvidenceUploader({
         onChange={(event) => add(event.target.files)}
       />
       {message ? (
-        <p role="alert" className="text-danger text-xs">
+        <p role="alert" className="text-danger-ink text-xs">
           {message}
         </p>
       ) : null}

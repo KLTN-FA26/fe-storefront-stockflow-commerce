@@ -38,7 +38,7 @@ function ToastContent({
   const { borderColor, icon } = TONE_STYLES[tone];
   return (
     <div
-      className="border-border-default bg-bg-surface flex items-start gap-2.5 rounded-[var(--r-md)] border px-3.5 py-3 shadow-[var(--sh-lg)]"
+      className="border-border-default bg-bg-surface flex items-start gap-2.5 rounded-[var(--r-md)] border px-3.5 py-3 font-sans shadow-[var(--sh-lg)]"
       style={{ borderLeft: `3px solid ${borderColor}` }}
     >
       {icon}

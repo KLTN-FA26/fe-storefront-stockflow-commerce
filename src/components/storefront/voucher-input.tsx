@@ -36,7 +36,7 @@ export function VoucherInput({ value = "", error, onApply }: VoucherInputProps) 
           Áp dụng
         </Button>
       </div>
-      {error && <p className="text-danger text-sm">{error}</p>}
+      {error && <p className="text-danger-ink text-sm">{error}</p>}
     </div>
   );
 }

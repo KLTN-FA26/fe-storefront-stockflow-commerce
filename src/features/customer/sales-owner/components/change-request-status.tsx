@@ -29,7 +29,7 @@ export function ChangeRequestStatus({ request }: { request: OwnerChangeRequest }
       </div>
       {facts.length > 0 ? <p className="text-ink-tertiary text-xs">{facts.join(" · ")}</p> : null}
       {request.status === "PENDING" ? (
-        <p className="text-ink-secondary">Quản lý bán hàng sẽ xem xét và báo kết quả cho bạn.</p>
+        <p className="text-ink-secondary">Quản lý kinh doanh sẽ xem xét và báo kết quả cho bạn.</p>
       ) : null}
       {request.status === "REJECTED" && request.decisionNote?.trim() ? (
         <p className="text-ink-secondary break-words">Phản hồi: {request.decisionNote}</p>

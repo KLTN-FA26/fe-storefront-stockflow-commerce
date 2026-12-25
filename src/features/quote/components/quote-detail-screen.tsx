@@ -81,12 +81,14 @@ export function QuoteDetailScreen({ quoteId: rawQuoteId }: { quoteId: string }) 
           {
             label: "Báo giá",
             detail: quote.quoteNumber,
+            code: true,
             current: true,
             state: quote.convertedOrder ? "done" : "active",
           },
           {
             label: "Đơn hàng",
             detail: quote.convertedOrder?.orderNumber,
+            code: true,
             href: quote.convertedOrder
               ? STORE_ROUTES.account.orders.detail(quote.convertedOrder.orderId)
               : undefined,

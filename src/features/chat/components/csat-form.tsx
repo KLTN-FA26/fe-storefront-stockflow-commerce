@@ -64,7 +64,7 @@ export function CsatForm({ idPrefix, pending, error, onRate }: CsatFormProps) {
         )}
       />
       {formState.errors.score ? (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="text-danger-ink text-sm">
           {formState.errors.score.message}
         </p>
       ) : null}
@@ -80,7 +80,7 @@ export function CsatForm({ idPrefix, pending, error, onRate }: CsatFormProps) {
         />
       </div>
       {error ? (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="text-danger-ink text-sm">
           {error}
         </p>
       ) : null}

@@ -85,7 +85,7 @@ export function QuoteChangeRequestDialog({
                 {...register("feedback")}
               />
               {errors.feedback ? (
-                <p id="quote-feedback-error" role="alert" className="text-danger text-sm">
+                <p id="quote-feedback-error" role="alert" className="text-danger-ink text-sm">
                   {errors.feedback.message}
                 </p>
               ) : null}

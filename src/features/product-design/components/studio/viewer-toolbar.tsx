@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 
 import { StudioIconButton } from "./studio-icon-button";
 
@@ -25,15 +26,18 @@ export function ViewerToolbar({
   onResetView,
   fullscreen,
   onFullscreen,
+  compact = false,
 }: {
   autoRotate: boolean;
   onAutoRotate: (on: boolean) => void;
   onResetView: () => void;
   fullscreen: boolean;
   onFullscreen: () => void;
+  /** In the corner card's title bar: no room between the buttons. */
+  compact?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-1">
+    <div className={cn("flex items-center", !compact && "gap-1")}>
       <Tooltip>
         <TooltipTrigger asChild>
           <Toggle
