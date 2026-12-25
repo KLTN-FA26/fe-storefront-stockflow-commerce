@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useQueryErrorResetBoundary } from "@tanstack/react-query";
 
 import { APP_ROUTES } from "@/constants";
-import { Alert } from "@/components/shared";
-import { PageShell } from "@/components/storefront/layout";
-import { Button } from "@/components/ui/button";
+import { cta } from "@/components/storefront/cta";
+import { PageNotice } from "@/components/storefront/page-notice";
 
 import { describeCatalogError } from "../errors";
+import { CatalogCover } from "./catalog-cover";
+import { catalogBody } from "./catalog-states";
 
 /**
  * The route error boundary of the catalogue pages. "Thử lại" first clears the failed queries,
@@ -18,33 +19,33 @@ export function CatalogRouteError({
   title,
   heading,
   error,
-  reset,
+  retry,
 }: {
   title: string;
   heading: string;
   error: Error;
-  reset: () => void;
+  retry: () => void;
 }) {
   const queries = useQueryErrorResetBoundary();
   return (
-    <PageShell title={title}>
-      <Alert tone="danger" title={heading}>
-        {describeCatalogError(error)}
-      </Alert>
-      <div className="flex flex-wrap gap-3">
-        <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
-          <Link href={APP_ROUTES.home}>Về trang chủ</Link>
-        </Button>
-        <Button
-          className="min-h-11 rounded-[var(--r-md)] px-4"
-          onClick={() => {
+    <div data-full="">
+      <CatalogCover title={title} />
+      <div className={catalogBody}>
+        <PageNotice
+          title={heading}
+          onRetry={() => {
             queries.reset();
-            reset();
+            retry();
           }}
+          action={
+            <Link href={APP_ROUTES.home} className={cta({ look: "outline" })}>
+              Về trang chủ
+            </Link>
+          }
         >
-          Thử lại
-        </Button>
+          {describeCatalogError(error)}
+        </PageNotice>
       </div>
-    </PageShell>
+    </div>
   );
 }

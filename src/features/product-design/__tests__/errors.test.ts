@@ -27,7 +27,7 @@ describe("describeDesignError: 429 with Retry-After", () => {
 
   it("429 with Retry-After 600 reads 'thử lại sau 10 phút'", () => {
     expect(describeDesignError(limited(600))).toBe(
-      "Bạn đã thao tác quá nhiều lần; thử lại sau 10 phút.",
+      "Quý khách đã thao tác quá nhiều lần. Vui lòng thử lại sau 10 phút.",
     );
     expect(describeProjectError(limited(600))).toContain("thử lại sau 10 phút");
   });
@@ -50,11 +50,11 @@ describe("describeDesignError", () => {
     [
       "DESIGN_DRAFT_LIMIT_REACHED",
       409,
-      "Bạn đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
+      "Quý khách đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
     ],
     ["PRINT_CONFIG_NOT_FOUND", 404, "Quy cách này chưa nhận thiết kế."],
     ["PRODUCT_NOT_CUSTOMIZABLE", 409, "Sản phẩm này hiện không nhận thiết kế."],
-    ["CUSTOMER_NOT_ACTIVE", 409, "Tài khoản của bạn hiện chưa thể bắt đầu thiết kế mới."],
+    ["CUSTOMER_NOT_ACTIVE", 409, "Tài khoản của Quý khách hiện chưa thể bắt đầu thiết kế mới."],
     ["DESIGN_PROJECT_FULL", 409, "Dự án đã đủ 20 bản."],
     ["DESIGN_PROJECT_ARCHIVED", 409, "Dự án đã đóng."],
     ["DESIGN_PROJECT_HAS_PENDING", 409, "Còn bản đang chờ duyệt, chưa thể đóng dự án."],
@@ -71,7 +71,7 @@ describe("describeDesignError", () => {
     [
       "RATE_LIMITED",
       429,
-      "Bạn thao tác quá nhanh hoặc đã tải lên quá nhiều ảnh. Vui lòng thử lại sau ít phút.",
+      "Quý khách thao tác quá nhanh hoặc đã tải lên quá nhiều ảnh. Vui lòng thử lại sau ít phút.",
     ],
     ["UNSUPPORTED_MEDIA_TYPE", 415, "Tệp không đúng định dạng mà quy cách này nhận."],
     ["REQUEST_BODY_TOO_LARGE", 413, "Thiết kế quá phức tạp để lưu. Hãy bớt chi tiết rồi thử lại."],
@@ -301,7 +301,7 @@ describe("outdatedRolesOf and the file errors", () => {
       "Thiết kế chưa đạt kiểm tra tự động.",
     );
     expect(describeFileDownloadError(apiError(409, "CONFLICT"))).toMatch(
-      /kiểm tra toàn vẹn.*liên hệ cửa hàng/,
+      /kiểm tra toàn vẹn.*nhắn cho chúng tôi/,
     );
     // The same code on a write is a stale version: its own text.
     expect(describeDesignError(apiError(409, "CONFLICT"))).toBe(
@@ -315,7 +315,7 @@ describe("outdatedRolesOf and the file errors", () => {
 
 describe("the launcher's words when a design cannot be started", () => {
   const generic =
-    "Chưa bắt đầu được thiết kế cho quy cách này. Bạn nhắn Sale để được hỗ trợ ngay nhé.";
+    "Chưa bắt đầu được thiết kế cho quy cách này. Quý khách nhắn cho chúng tôi để được hỗ trợ.";
   const withLookup = (status: number, code: string) =>
     new ApiError(status, code, "dev text", undefined, "6f23cf84-7f4b-4e07-91f1-eef9e1f8e1e3");
 
@@ -327,14 +327,14 @@ describe("the launcher's words when a design cannot be started", () => {
 
   it("keeps the specific sentence of a refusal it knows", () => {
     expect(describeLauncherError(withLookup(409, "DESIGN_DRAFT_LIMIT_REACHED"))).toBe(
-      "Bạn đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
+      "Quý khách đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
     );
   });
 
   it("says how long to wait on a 429, and reads 'reload the page' nowhere", () => {
     const limited = new ApiError(429, "RATE_LIMITED", "x", undefined, undefined, undefined, 120);
     expect(describeLauncherError(limited)).toBe(
-      "Bạn đã thao tác quá nhiều lần; thử lại sau 2 phút.",
+      "Quý khách đã thao tác quá nhiều lần. Vui lòng thử lại sau 2 phút.",
     );
     const text = describeLauncherError(withLookup(400, "MALFORMED_REQUEST"));
     expect(text).toBe("Chưa đọc được yêu cầu bắt đầu thiết kế.");
@@ -343,10 +343,10 @@ describe("the launcher's words when a design cannot be started", () => {
 
   it("sends the customer to Sales in words only when the screen offers the chat", () => {
     const refused = withLookup(400, "VALIDATION_FAILED");
-    expect(describeLauncherError(refused)).not.toMatch(/nhắn Sale/);
-    expect(describeLauncherError(refused, { chat: true })).toMatch(/nhắn Sale/);
+    expect(describeLauncherError(refused)).not.toMatch(/nhắn cho chúng tôi/);
+    expect(describeLauncherError(refused, { chat: true })).toMatch(/nhắn cho chúng tôi/);
     expect(describeLauncherError(withLookup(400, "MALFORMED_REQUEST"), { chat: true })).toMatch(
-      /nhắn Sale/,
+      /nhắn cho chúng tôi/,
     );
   });
 

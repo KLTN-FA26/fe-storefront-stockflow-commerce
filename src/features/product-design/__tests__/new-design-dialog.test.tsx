@@ -286,7 +286,7 @@ describe("NewDesignDialog while the catalogue is not there", () => {
       onSearch: vi.fn(),
     });
 
-    expect(screen.getByText("Không tải được danh sách sản phẩm")).toBeInTheDocument();
+    expect(screen.getByText("Chưa tải được danh sách sản phẩm")).toBeInTheDocument();
     expect(screen.queryByText("Không tìm thấy sản phẩm phù hợp.")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));

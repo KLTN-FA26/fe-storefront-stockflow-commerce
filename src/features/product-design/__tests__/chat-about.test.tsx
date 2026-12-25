@@ -1,27 +1,29 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/test/render";
 
-import { DesignCard } from "../components/design-card";
+import { DesignTile } from "../components/design-tile";
 import { design, ids } from "./fixtures";
 
-// WF-02 audit item 10: a customer opens a chat about one design (BE C1 with the DESIGN context).
-describe("Chat tư vấn on a design card", () => {
-  it("an approved design opens the conversation about that design", async () => {
-    renderWithProviders(<DesignCard design={design({ name: "Ly sáng", status: "APPROVED" })} />);
-    await userEvent.click(screen.getByRole("button", { name: /Thao tác khác/ }));
-    expect(await screen.findByRole("menuitem", { name: "Chat tư vấn về Ly sáng" })).toHaveAttribute(
-      "href",
-      `/chat/new?kind=DESIGN&id=${ids.design}`,
-    );
-  });
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-  it("a plain draft opens the conversation about that design too (Q7: as the BE)", async () => {
-    renderWithProviders(<DesignCard design={design({ name: "Ly nháp", status: "DRAFT" })} />);
-    await userEvent.click(screen.getByRole("button", { name: /Thao tác khác/ }));
-    expect(await screen.findByRole("menuitem", { name: "Chat tư vấn về Ly nháp" })).toHaveAttribute(
+const show = (over: Record<string, unknown>) =>
+  renderWithProviders(
+    <DesignTile design={design(over)} projectId={ids.project} open onDelete={vi.fn()} />,
+  );
+
+// WF-02 audit item 10: a customer opens a chat about one design (BE C1 with the DESIGN context).
+describe("writing to us about one design of a project", () => {
+  // Q7, as the BE: a draft is talked over too, whatever its status.
+  it.each([
+    ["Ly sáng", "APPROVED"],
+    ["Ly nháp", "DRAFT"],
+  ])("opens the conversation about %s (%s)", async (name, status) => {
+    show({ name, status });
+    await userEvent.click(screen.getByRole("button", { name: `Thao tác khác với ${name}` }));
+    expect(await screen.findByRole("menuitem", { name: `Nhắn về ${name}` })).toHaveAttribute(
       "href",
       `/chat/new?kind=DESIGN&id=${ids.design}`,
     );

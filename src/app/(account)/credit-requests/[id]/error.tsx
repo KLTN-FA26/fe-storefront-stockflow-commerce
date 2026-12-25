@@ -1,25 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import { CompanyFrame } from "@/components/storefront/desk/company-frame";
+import { PageNotice } from "@/components/storefront/page-notice";
 
-import { STORE_ROUTES } from "@/constants";
-import { Alert } from "@/components/shared";
-import { Button } from "@/components/ui/button";
-
-export default function CreditRequestError({ reset }: { error: Error; reset: () => void }) {
+export default function CreditRequestError({ retry }: { error: Error; retry: () => void }) {
   return (
-    <div className="space-y-6">
-      <Alert tone="danger" title="Không hiển thị được đề nghị cấp hạn mức">
-        Vui lòng thử lại sau ít phút.
-      </Alert>
-      <div className="flex flex-wrap gap-3">
-        <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
-          <Link href={STORE_ROUTES.account.home}>Về hồ sơ của tôi</Link>
-        </Button>
-        <Button className="min-h-11 rounded-[var(--r-md)] px-4" onClick={() => reset()}>
-          Thử lại
-        </Button>
-      </div>
-    </div>
+    <CompanyFrame title="Đề nghị cấp hạn mức">
+      <PageNotice title="Chưa mở được đề nghị này" onRetry={retry}>
+        Đã xảy ra lỗi ngoài dự kiến. Vui lòng thử lại sau ít phút.
+      </PageNotice>
+    </CompanyFrame>
   );
 }

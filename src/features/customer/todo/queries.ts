@@ -1,123 +1,178 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { ORDERS_QUERY_ROOT } from "@/lib/api/query-keys";
-import { isDueNow, useMyInstallments, type Installment } from "@/lib/installments";
-import { useAwaitingPrintSamples, type PrintSample } from "@/lib/print-samples";
-import { returnKeys } from "@/lib/returns";
+import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
+import { PERM } from "@/lib/auth/permission-codes";
+import { useSignedIn } from "@/lib/auth/use-signed-in";
+import { isDueNow, useMyInstallments } from "@/lib/installments";
+import { orderFaceOptions } from "@/lib/orders/face";
+import { RETURNS_READ, quotesToAnswer, returnsToSend } from "@/lib/orders/waiting-lists";
+import { useAwaitingPrintSamples } from "@/lib/print-samples";
 
 import {
-  countContractsToSign,
-  countQuotesToAnswer,
-  countReturnedDesigns,
-  countReturnsToSend,
-  type TodoWait,
+  readContractTerms,
+  readContractsToSign,
+  readOrdersOnTheRoad,
+  readReturnedDesigns,
 } from "./api";
+import {
+  contractsWaiting,
+  deliveriesWaiting,
+  designsWaiting,
+  inOrder,
+  paymentsWaiting,
+  quotesWaiting,
+  returnsWaiting,
+  samplesWaiting,
+  type Waiting,
+} from "./waiting";
 
-/**
- * Under the roots the quote and order features invalidate (`["quotes", "list"]`, `["orders"]`):
- * answering a quote or a contract that moves refreshes the strip too.
- */
-export const todoKeys = {
-  quotes: ["quotes", "list", "todo"] as const,
-  contracts: [...ORDERS_QUERY_ROOT, "list", "todo"] as const,
-  // Under the design list's and the returns list's roots, so a resubmitted design or a parcel sent refreshes them.
-  designs: ["designs", "list", "returned-todo"] as const,
-  returns: [...returnKeys.all, "todo"] as const,
-};
-
-export function useQuotesToAnswer(enabled: boolean) {
-  return useQuery({
-    queryKey: todoKeys.quotes,
-    queryFn: ({ signal }) => countQuotesToAnswer(signal),
-    enabled,
-    ...QUERY_TIMES.list,
-  });
-}
-
-export function useContractsToSign(enabled: boolean) {
-  return useQuery({
-    queryKey: todoKeys.contracts,
-    queryFn: ({ signal }) => countContractsToSign(signal),
-    enabled,
-    ...QUERY_TIMES.list,
-  });
-}
+/** BE GET /installments/me (scope OWN); the same code the installment list checks. */
+const INSTALLMENTS_READ = "payment-installments:READ";
+/** HOP-DONG-API-B §B3: the codes these two lists are read with. */
+const DESIGNS_READ = "design-designs:READ";
+const SAMPLES_READ = "production-samples:READ";
 
 /** Enough rows for one customer's open installments of one status. */
 const INSTALLMENT_ROWS = 50;
 
-export type InstallmentsToPay = { due: number; overdue: number };
+/** Under the roots each feature invalidates, so a signed contract or a resubmitted design takes its card off the page. */
+export const waitingKeys = {
+  contracts: [...ORDERS_QUERY_ROOT, "list", "waiting"] as const,
+  terms: (orderId: string) => [...ORDERS_QUERY_ROOT, "contract-terms", orderId] as const,
+  onTheRoad: [...ORDERS_QUERY_ROOT, "list", "on-the-road"] as const,
+  designs: ["designs", "list", "waiting"] as const,
+};
 
-/**
- * The installments to pay now, by the same rule as the payments page it links to (`isDueNow`).
- * Overdue is the BE's flag (WF-05 fix plan §8).
- */
-export function installmentsToPay(rows: readonly Installment[]): InstallmentsToPay {
-  const now = rows.filter(isDueNow);
-  return { due: now.length, overdue: now.filter((row) => row.overdue).length };
+/** What a part of the page needs of one of the lists it is made of. */
+interface Source {
+  on: boolean;
+  data: Waiting | undefined;
+  isPending: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  refetch: () => unknown;
 }
 
-export function useInstallmentsToPay(enabled: boolean) {
-  const due = useMyInstallments({ status: "DUE", page: 0, size: INSTALLMENT_ROWS }, enabled);
-  const partial = useMyInstallments(
+const sourceOf = <T>(
+  on: boolean,
+  { data, isPending, isError, isFetching, refetch }: UseQueryResult<T>,
+  toWaiting: (rows: T) => Waiting,
+): Source => ({ on, data: data && toWaiting(data), isPending, isError, isFetching, refetch });
+
+const useRows = <T>(
+  on: boolean,
+  queryKey: readonly unknown[],
+  read: (signal?: AbortSignal) => Promise<T>,
+) =>
+  useQuery({
+    queryKey,
+    queryFn: ({ signal }) => read(signal),
+    enabled: on,
+    ...QUERY_TIMES.list,
+  });
+
+/** A contract to sign, with the day to sign it by: the list of orders does not say it, the contract does. */
+function useContracts(on: boolean): Source {
+  const rows = useRows(on, waitingKeys.contracts, readContractsToSign);
+  const ids = (rows.data?.items ?? [])
+    .filter(({ contractStatus }) => contractStatus !== "CUSTOMER_SIGNED")
+    .map(({ orderId }) => orderId);
+  const terms = useQueries({
+    queries: ids.map((orderId) => ({
+      queryKey: waitingKeys.terms(orderId),
+      queryFn: ({ signal }: { signal: AbortSignal }) => readContractTerms(orderId, signal),
+      ...QUERY_TIMES.detail,
+    })),
+  });
+  return {
+    // A contract that cannot be read still waits: its card then says since when.
+    ...sourceOf(on, rows, (data) =>
+      contractsWaiting(data, (orderId) => terms[ids.indexOf(orderId)]?.data),
+    ),
+    isPending: rows.isPending || terms.some(({ isPending }) => isPending),
+  };
+}
+
+/** Deliveries to answer about: told by the orders themselves, which the page reads for their pictures as well. */
+function useDeliveries(on: boolean): Source {
+  const rows = useRows(on, waitingKeys.onTheRoad, readOrdersOnTheRoad);
+  const ids = (rows.data?.items ?? []).map(({ orderId }) => orderId);
+  const faces = useQueries({ queries: ids.map((orderId) => orderFaceOptions(orderId)) });
+  const unread = faces.filter(({ isError }) => isError);
+  return {
+    ...sourceOf(on, rows, (data) =>
+      deliveriesWaiting(data, (orderId) => faces[ids.indexOf(orderId)]?.data?.delivery),
+    ),
+    isPending: rows.isPending || faces.some(({ isPending }) => isPending),
+    isError: rows.isError || unread.length > 0,
+    refetch: () => (rows.isError ? rows.refetch() : unread.forEach((face) => void face.refetch())),
+  };
+}
+
+/** The installments to pay now, by the same rule as the payments page (`isDueNow`). */
+function usePayments(on: boolean): Source {
+  const due = useMyInstallments({ status: "DUE", page: 0, size: INSTALLMENT_ROWS }, on);
+  const partly = useMyInstallments(
     { status: "PARTIALLY_PAID", page: 0, size: INSTALLMENT_ROWS },
-    enabled,
+    on,
   );
-  const data =
-    due.data && partial.data
-      ? installmentsToPay([...due.data.items, ...partial.data.items])
-      : undefined;
   return {
-    data,
-    isPending: due.isPending || partial.isPending,
-    isError: due.isError || partial.isError,
-    isFetching: due.isFetching || partial.isFetching,
-    refetch: () => Promise.all([due.refetch(), partial.refetch()]),
+    on,
+    data:
+      due.data && partly.data
+        ? paymentsWaiting([...due.data.items, ...partly.data.items].filter((row) => isDueNow(row)))
+        : undefined,
+    isPending: due.isPending || partly.isPending,
+    isError: due.isError || partly.isError,
+    isFetching: due.isFetching || partly.isFetching,
+    refetch: () => Promise.all([due.refetch(), partly.refetch()]),
   };
 }
 
-export function useReturnedDesigns(enabled: boolean) {
-  return useQuery({
-    queryKey: todoKeys.designs,
-    queryFn: ({ signal }) => countReturnedDesigns(signal),
-    enabled,
-    ...QUERY_TIMES.list,
-  });
-}
-
-export function useReturnsToSend(enabled: boolean) {
-  return useQuery({
-    queryKey: todoKeys.returns,
-    queryFn: ({ signal }) => countReturnsToSend(signal),
-    enabled,
-    ...QUERY_TIMES.list,
-  });
+function useSamples(on: boolean): Source {
+  const { data, isPending, isError, isFetching, refetch } = useAwaitingPrintSamples(on);
+  return { on, data: data && samplesWaiting(data), isPending, isError, isFetching, refetch };
 }
 
 /**
- * Print sample rounds waiting for the customer, from the list the navigation's badge already reads (same query, same
- * cache): one per production order waiting, with the oldest waiting round's `openedAt`.
+ * What waits for the customer now, of every kind: deliveries to answer about, contracts to sign, installments due, quotes
+ * to answer, samples to approve, designs sent back, goods to send back. Each list is read only with its permission (the BE re-checks), and
+ * nothing is said until the permissions are known.
  */
-export function samplesWaiting(samples: readonly PrintSample[]): TodoWait {
-  const waiting = samples.flatMap((sample) => {
-    const round = sample.rounds.find((r) => r.id === sample.waitingRoundId);
-    return sample.waitingRoundId
-      ? [{ roundId: sample.waitingRoundId, openedAt: round?.openedAt ?? null }]
-      : [];
-  });
-  const dated = waiting
-    .map((w) => w.openedAt)
-    .filter((at): at is string => Boolean(at))
-    .sort();
-  return {
-    total: waiting.length,
-    oldestAt: dated[0] ?? null,
-    onlyId: waiting.length === 1 && waiting[0] ? waiting[0].roundId : null,
+export function useWaiting() {
+  const signedIn = useSignedIn() === true;
+  const permissions = useMyPermissions();
+  const known = signedIn && !permissions.isPending;
+  const may = {
+    quotes: useHasPermission(PERM.quotesRead) && known,
+    orders: useHasPermission(PERM.ordersRead) && known,
+    payments: useHasPermission(INSTALLMENTS_READ) && known,
+    designs: useHasPermission(DESIGNS_READ) && known,
+    samples: useHasPermission(SAMPLES_READ) && known,
+    returns: useHasPermission(RETURNS_READ) && known,
   };
-}
-
-export function usePrintSamplesWaiting(enabled: boolean) {
-  const query = useAwaitingPrintSamples(enabled);
-  return { ...query, data: query.data ? samplesWaiting(query.data) : undefined };
+  const quotes = useQuery({ ...quotesToAnswer, enabled: may.quotes });
+  const returns = useQuery({ ...returnsToSend, enabled: may.returns });
+  const designs = useRows(may.designs, waitingKeys.designs, readReturnedDesigns);
+  const sources = [
+    useDeliveries(may.orders),
+    useContracts(may.orders),
+    usePayments(may.payments),
+    sourceOf(may.quotes, quotes, quotesWaiting),
+    useSamples(may.samples),
+    sourceOf(may.returns, returns, returnsWaiting),
+    sourceOf(may.designs, designs, designsWaiting),
+  ].filter((source) => source.on);
+  const failed = sources.filter((source) => source.isError);
+  return {
+    known,
+    allowed: sources.length > 0,
+    isPending: sources.some((source) => source.isPending && !source.isError),
+    waiting: inOrder(sources.flatMap((source) => source.data ?? [])),
+    failed: failed.length > 0,
+    retrying: failed.some((source) => source.isFetching),
+    retry: () => failed.forEach((source) => void source.refetch()),
+  };
 }

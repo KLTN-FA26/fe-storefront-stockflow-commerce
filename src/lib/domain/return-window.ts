@@ -1,3 +1,5 @@
+import { vnDayOf } from "@/lib/format/date";
+
 /**
  * Hạn đổi / trả của đơn đã giao (kltn-docs 17 §4.6 bước 21, BR-RMA-001): BE `ReturnPolicy.endOfDays`
  * — ngày giao theo lịch Việt Nam + N ngày trọn, hết lúc 0 giờ (giờ VN) ngày kế tiếp. N là thời hạn
@@ -20,3 +22,10 @@ export function returnWindowEnd(deliveredAtIso: string, days = RETURN_WINDOW_DAY
 export function lastReturnDay(deliveredAtIso: string, days = RETURN_WINDOW_DAYS): Date {
   return new Date(returnWindowEnd(deliveredAtIso, days).getTime() - 1);
 }
+
+/**
+ * The last day an approved return may still reach the warehouse. The BE sends the instant that day is over
+ * (`ReturnPolicy.returnDeadlineFrom`), which already reads as the next day: shown as it stands, it promises a day too many.
+ */
+export const lastDayToSendBack = (deadline: string | null | undefined): string | null =>
+  deadline ? vnDayOf(new Date(Date.parse(deadline) - 1)) : null;

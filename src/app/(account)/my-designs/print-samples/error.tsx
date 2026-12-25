@@ -1,27 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import { OrderListFrame } from "@/components/storefront/desk/order-list-frame";
+import { PRINT_SAMPLE_LABELS } from "@/constants/print-samples";
+import { PrintSampleLoadError } from "@/features/print-sample";
 
-import { PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
-import { STORE_ROUTES } from "@/constants";
-import { describePrintSampleError } from "@/lib/print-samples";
-import { Alert } from "@/components/shared";
-import { Button } from "@/components/ui/button";
-
-export default function PrintSamplesError({ error, reset }: { error: Error; reset: () => void }) {
+export default function PrintSamplesError({ error, retry }: { error: Error; retry: () => void }) {
   return (
-    <div className="space-y-6">
-      <Alert tone="danger" title={L.loadError}>
-        {describePrintSampleError(error)}
-      </Alert>
-      <div className="flex flex-wrap gap-3">
-        <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
-          <Link href={STORE_ROUTES.account.home}>{L.backToAccount}</Link>
-        </Button>
-        <Button className="min-h-11 rounded-[var(--r-md)] px-4" onClick={() => reset()}>
-          {L.retry}
-        </Button>
-      </div>
-    </div>
+    <OrderListFrame title={PRINT_SAMPLE_LABELS.navLabel}>
+      <PrintSampleLoadError error={error} onRetry={retry} retrying={false} />
+    </OrderListFrame>
   );
 }

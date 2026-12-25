@@ -1,34 +1,29 @@
 /*
- * The journey: the opening screen and the five stages, told with photographs.
+ * The journey: the opening screen and the five stages, told with photographs. This is what stands where; the words are
+ * in words.module.css, the two papers in papers.module.css, the names at the foot in rail.module.css.
  *
- * As served (and for reduced motion) the screens are stacked, each complete. Once the script has set the timeline up
- * (`data-live="true"`) they are laid over one another in a sticky stage and uncovered one at a time.
- * `--stage-bg` and `--stage-ink` are the stage's two fixed colours; they belong in globals.css, the fallbacks stand in.
+ * As served, for reduced motion and without WebGL the screens are stacked, each complete. Once the film is set up
+ * (`data-live="true"`, direct.ts) they lie over one another in a sticky stage. Nothing here is masked, filtered or
+ * multiplied: what is soft is baked into pictures (scripts/bake-shades.py), so the browser meets no new kind of paint in
+ * mid-scroll.
  */
 .journey {
-  --bg: var(--stage-bg, #1a1b18);
-  --ink: var(--stage-ink, #f4f4f1);
-  --ink-soft: color-mix(in srgb, var(--ink) 74%, var(--bg));
-  --rule: color-mix(in srgb, var(--ink) 18%, transparent);
-  /* What is really seen: the window less the sticky header. Everything pinned is laid out for this height. */
+  --bg: var(--tone);
+  --ink: var(--ink-primary);
+  --ink-soft: var(--ink-secondary);
+  --rule: color-mix(in srgb, var(--ink) 26%, transparent);
+  /* What is really seen: the window less the sticky header. Everything is laid out for this height. */
   --stage-h: calc(100svh - var(--header-h, 0px));
-  /*
-   * The page's column (globals.css), with the header's edges: the window up to 85rem, wider only as the stage gets taller, so on a
-   * wide and low window the words and the cup stay together in the middle instead of drifting to the edges.
-   */
   /* The width there is, without the scrollbar (direct.ts and the page's opening script set it). */
   --window: var(--view-w, 100vw);
   --col: min(var(--window), var(--page-w));
   --pad: calc((var(--window) - var(--col)) / 2 + var(--page-x));
-  /* A photograph always covers the stage, edge to edge; only the words and the cup keep to the column. */
-  --frame-w: max(var(--window), calc(var(--stage-h) * 16 / 9));
-  /* The cup's unit: by the stage's height, held back by the column's width, so the cup and its band always fit. */
+  /* A photograph always covers the stage, edge to edge and by a hair more, so that no rounding leaves a line of it bare;
+     only the words and the cup keep to the column. */
+  --frame-w: calc(max(var(--window), calc(var(--stage-h) * 16 / 9)) + 1px);
+  /* The cup's unit, and its picture on the opening screen (layout.ts: `HERO_CUP`). */
   --cup-u: min(calc(var(--stage-h) * 1.25), calc(var(--col) * 0.55));
-  /* The cup's picture on the opening screen (layout.ts: `HERO_CUP`). */
   --cup-h: min(calc(var(--cup-u) * 0.78), calc(var(--stage-h) * 0.845));
-  /* Type and gaps follow the height as well as the width: a low window gets a smaller page, not a clipped one. */
-  --text: clamp(1rem, 1.9svh, 1.25rem);
-  --gap: clamp(0.75rem, 3svh, 2rem);
   position: relative;
   background: var(--bg);
   color: var(--ink);
@@ -36,11 +31,12 @@
 
 /* `--span` is the film's length on the scroll, in notches of a wheel (reel.ts). */
 .journey[data-live="true"] {
-  height: calc(var(--stage-h) + var(--span, 45) * 100px);
+  height: calc(var(--stage-h) + var(--span, 48) * 100px);
 }
 
 .stage {
   position: relative;
+  isolation: isolate;
   overflow: clip;
 }
 
@@ -56,91 +52,46 @@
   visibility: hidden;
 }
 
+/* Where the picked ink fills the window: the header stands on it too (shell/header-ground.tsx). */
+.end {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--stage-h) + var(--ink-full, 0px));
+  pointer-events: none;
+}
+
+.journey:not([data-live="true"]) .end {
+  display: none;
+}
+
 /* ---- a screen ---- */
 .scene {
   position: relative;
-  min-height: 44rem;
+  height: var(--stage-h);
+  min-height: 34rem;
   overflow: clip;
   isolation: isolate;
   background: var(--bg);
 }
 
-/* The opening screen is laid out for the window whether the film runs or not. */
 .journey .hero {
-  height: var(--stage-h);
   min-height: 0;
 }
 
 .journey[data-live="true"] .scene {
   position: absolute;
   inset: 0;
+  height: auto;
   min-height: 0;
 }
 
-/* Its words are there before the camera is, over the way there. */
-.journey[data-live="true"] .scene[data-scene="design"] {
+/* The words are there before the camera is, over the way there; and the film draws the places after the papers. */
+.journey[data-live="true"] .scene:not(.hero) {
   background: none;
 }
 
-/* The desk's own top, going on under the picture of it: the camera looks down along it to the papers. */
-.below {
-  position: absolute;
-  inset: 99.8% 0 auto;
-  height: 100%;
-  background: url("/landing/plates/p1-below.webp") 0 0 / 100% 100%;
-}
-
-.journey:not([data-live="true"]) .below {
-  display: none;
-}
-
-/* The papers lie further down on it. While the lens is on its way there the wood only comes out bit by bit (`--lap`). */
-.journey[data-live="true"] .scene[data-scene="papers"] {
-  --lap: 0;
-  background: none;
-  /* Leant back, the desk reaches higher than the window. */
-  overflow: visible;
-}
-
-.journey[data-live="true"] .scene[data-scene="papers"] .plate {
-  --gone: rgb(0 0 0 / calc(1 - var(--lap)));
-  -webkit-mask-image:
-    linear-gradient(180deg, var(--gone) 0%, #000 calc(var(--lap) * 62%)),
-    linear-gradient(90deg, var(--gone), #000 20% 80%, var(--gone));
-  mask-image:
-    linear-gradient(180deg, var(--gone) 0%, #000 calc(var(--lap) * 62%)),
-    linear-gradient(90deg, var(--gone), #000 20% 80%, var(--gone));
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-
-/* ---- the film: one canvas for every place from the press to the dock */
-.film {
-  display: none;
-}
-
-.journey[data-live="true"] .film {
-  display: block;
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  background: #0d0c0a;
-}
-
-.journey[data-live="true"] .film {
-  overflow: visible;
-}
-
-.filmCanvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* Their pictures are in the film; only their words stand over it, and on the dock the truck. */
 .journey[data-live="true"]
   .scene:is([data-scene="print"], [data-scene="warehouse"], [data-scene="truck"]) {
-  background: none;
   pointer-events: none;
 }
 
@@ -150,108 +101,65 @@
   display: none;
 }
 
-/* The dark the picture goes down into: at the journey's end, and when the scroll has gone too far to be followed. */
-.veil {
+/* Without the film each paper has a screen of its own, and both lie on the one desk with it. */
+.journey[data-live="true"] .scene[data-still],
+.journey:not([data-live="true"]) .scene[data-scene="papers"] {
   display: none;
 }
 
-.journey[data-live="true"] .veil {
-  display: block;
+/* Without the film the price of the product in front goes on under the products; their picture keeps to their screen. */
+.ground {
   position: absolute;
-  inset: 0;
-  z-index: 6;
-  opacity: 0;
-  background: #0d0d0c;
-  pointer-events: none;
+  inset: 0 0 auto;
+  height: max(var(--stage-h), 34rem);
+  overflow: clip;
 }
 
-/* A hand on the camera: the pictures behind the cup are never quite still. The same breath for all, in step. */
-@keyframes breath {
-  from {
-    scale: 1;
-  }
-  to {
-    scale: 1.014;
-  }
-}
-
-.journey[data-live="true"] .scene:is([data-scene="hero"], [data-scene="design"]) .plateFrame {
-  animation: breath 7s ease-in-out infinite alternate;
-}
-
-.optics {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+.journey[data-live="true"] .ground {
   height: 100%;
-  visibility: hidden;
 }
 
+.journey:not([data-live="true"]) .scene[data-scene="shelf"] {
+  height: auto;
+}
+
+/* Where a link to that price leads: its place on the film's scroll (`--at`, in notches), or the last screen. */
+.price {
+  position: absolute;
+  bottom: max(var(--stage-h), 34rem);
+  scroll-margin-top: var(--header-h, 0px);
+}
+
+.journey[data-live="true"] .price {
+  top: calc(var(--at) * 100px);
+  bottom: auto;
+}
+
+/* ---- the pictures ---- */
 /* The frame centres the photograph's box over the screen; the box inside it is what the timeline moves. */
 .plateFrame {
   position: absolute;
+  z-index: -3;
   left: 50%;
-  top: 50%;
-  width: max(100%, 78.3rem, calc(var(--stage-h) * 16 / 9));
+  /* A 16:9 photograph over a wider stage loses its top and bottom; `--keep` says which part stays: 0.5 the middle. */
+  top: calc(50% + (var(--frame-w) * 9 / 16 - var(--stage-h)) * (0.5 - var(--keep, 0.5)));
+  width: var(--frame-w);
   aspect-ratio: 16 / 9;
   translate: -50% -50%;
-  z-index: -3;
 }
 
-/* The blanks are shown in the picture that goes on behind the words: the stacks stay to the right of them. */
-.journey:not([data-live="true"]) .scene[data-scene="print"] .plateFrame {
-  width: max(100%, 92.8rem, calc(var(--stage-h) * 2867 / 1361));
-  aspect-ratio: 2867 / 1361;
-}
-
-/*
- * A 16:9 photograph over a wider stage loses its top and bottom. `--keep` says which part stays: 0.5 the middle,
- * less keeps more of the top.
- */
-.journey .scene:is([data-scene="truck"], [data-scene="shelf"]) {
-  /* The dock gives up ground before sky: the words stand in the sky. */
+/* The dock gives up ground before sky: the words stand in the sky (shelf-layout.ts: `DOCK_KEEP`). */
+.scene:is([data-scene="truck"], [data-scene="shelf"]) {
   --keep: 0.37;
-}
-
-.journey[data-live="true"] .plateFrame {
-  width: var(--frame-w);
-  top: calc(50% + (var(--frame-w) * 9 / 16 - var(--stage-h)) * (0.5 - var(--keep, 0.5)));
 }
 
 .plateBox {
   position: absolute;
   inset: 0;
-  will-change: transform;
 }
 
-/*
- * A picture looked at through a moving lens (the desk of the papers stage). The lens looks at the point
- * (`--fx`, `--fy`) of the picture, `--s` close, and that point stands (`--cx`, `--cy`) percent off the middle of
- * the frame; `--tilt` leans the lens back from straight above. The desk and the page on it are one flat plane, so
- * leaning it is a true change of view, not a trick.
- */
-.tilt {
-  --tilt: 0;
-  position: absolute;
-  inset: 0;
-  transform: perspective(1500px) rotateX(calc(var(--tilt) * 1deg));
-  transform-origin: 50% 58%;
+.journey[data-live="true"] .plateBox {
   will-change: transform;
-}
-
-.plateBox[data-lens] {
-  --fx: 0.5;
-  --fy: 0.56;
-  --s: 1.3;
-  --cx: 12;
-  --cy: 0;
-  --soft: 0.5;
-  transform-origin: 0 0;
-  transform: translate(
-      calc(50% + var(--cx) * 1% - var(--s) * var(--fx) * 100%),
-      calc(50% + var(--cy) * 1% - var(--s) * var(--fy) * 100%)
-    )
-    scale(var(--s));
 }
 
 .plate {
@@ -262,210 +170,142 @@
   object-fit: cover;
 }
 
-/* The wash that keeps the words readable, on the side they stand. */
+/* The desk's own top, going on under the picture of it: the camera looks down along it to the papers. */
+.below {
+  display: none;
+}
+
+.journey[data-live="true"] .below {
+  display: block;
+  position: absolute;
+  inset: 99.8% 0 auto;
+  height: 100%;
+  background: url("/landing/plates/p1-below.webp") 0 0 / 100% 100%;
+}
+
+/*
+ * A picture looked at through a moving lens (the desk of the papers). The lens looks at the point (`--fx`, `--fy`) of the
+ * picture, `--s` close, and that point stands (`--cx`, `--cy`) percent off the middle of the frame; `--tilt` leans the
+ * lens back from straight above. The desk and the page on it are one flat plane, so leaning it is a true change of view.
+ * `--near` and `--fine` suit it to the window (papers.tsx: `lensFor`): laid out `--fine` times larger and drawn that
+ * much smaller, it is sharp when the lens has come near.
+ */
+.tilt {
+  --tilt: 0;
+  position: absolute;
+  inset: 0;
+  transform: perspective(94rem) rotateX(calc(var(--tilt) * 1deg));
+  transform-origin: 50% 58%;
+}
+
+.journey[data-live="true"] .tilt {
+  will-change: transform;
+}
+
+.plateBox[data-lens] {
+  --close: calc(var(--s) * (1 + var(--fit) * (var(--near, 1) - 1)));
+  inset: 0 auto auto 0;
+  width: calc(100% * var(--fine, 1));
+  height: calc(100% * var(--fine, 1));
+  transform-origin: 0 0;
+  transform: translate(
+      calc((50% + var(--cx) * 1% - var(--close) * var(--fx) * 100%) / var(--fine, 1)),
+      calc((50% + var(--cy) * 1% - var(--close) * var(--fy) * 100%) / var(--fine, 1))
+    )
+    scale(calc(var(--close) / var(--fine, 1)));
+}
+
+/* The desk's wood goes on past its photograph, to the left and upwards for the most part (scripts/widen-desk.py). */
+.desk {
+  inset: -32% auto auto -32%;
+  width: 136%;
+  max-width: none;
+  height: 136%;
+}
+
+/* Leant back, the desk reaches higher than the window. */
+.journey[data-live="true"] .scene[data-scene="papers"] {
+  overflow: visible;
+}
+
+/* What comes and goes over the pictures: the browser mixes it in and paints none of it anew for that. */
+.journey[data-live="true"] :is([data-copy], [data-shade], [data-brow]),
+.journey[data-live="true"] .scene[data-scene="shelf"] > .plateFrame {
+  will-change: opacity;
+}
+
+/* ---- the film: one canvas for every place from the press to the dock ---- */
+.film {
+  display: none;
+}
+
+/* Under every other picture: it lies ready there before the camera has come to it (direct.ts). */
+.journey[data-live="true"] .film {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+}
+
+.filmCanvas,
+.optics {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.optics {
+  visibility: hidden;
+}
+
+/* ---- the darks, all of them pictures ---- */
+/* Out of the header, whose colour this is, into the picture under it; not over the white papers (script.ts). */
+.brow {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4.5rem;
+  background: url("/landing/shade/head.webp") 0 0 / 100% 100%;
+  pointer-events: none;
+}
+
 .shade {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    /* Under the words, wherever the column puts them: full to the column's edge, gone past its middle. */
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--bg) 92%, transparent) var(--pad),
-      color-mix(in srgb, var(--bg) 62%, transparent) calc(var(--pad) + var(--col) * 0.32),
-      transparent calc(var(--pad) + var(--col) * 0.58)
-    ),
-    linear-gradient(0deg, color-mix(in srgb, var(--bg) 70%, transparent) 0%, transparent 30%);
 }
 
-/* The table is lit from the right: under the words it is taken down a little further, no more. */
-.scene[data-scene="print"] .shade {
-  background:
-    linear-gradient(
-      90deg,
-      rgb(10 9 7 / 40%) 0,
-      rgb(10 9 7 / 72%) calc(var(--pad) + var(--col) * 0.08),
-      rgb(10 9 7 / 62%) calc(var(--pad) + var(--col) * 0.26),
-      transparent calc(var(--pad) + var(--col) * 0.42)
-    ),
-    linear-gradient(0deg, rgb(10 9 7 / 60%) 0%, transparent 22%);
-}
-
-/* Cartons are bright and full of edges: under the words they stand in the dark, but they stand there. */
-.scene[data-scene="warehouse"] .shade {
-  background:
-    linear-gradient(
-      90deg,
-      rgb(12 11 9 / 82%) 0,
-      rgb(12 11 9 / 88%) calc(var(--pad) + var(--col) * 0.1),
-      rgb(12 11 9 / 84%) calc(var(--pad) + var(--col) * 0.32),
-      rgb(12 11 9 / 45%) calc(var(--pad) + var(--col) * 0.42),
-      transparent calc(var(--pad) + var(--col) * 0.55)
-    ),
-    linear-gradient(0deg, rgb(10 9 7 / 60%) 0%, transparent 22%);
-}
-
-/* The dock keeps its own light: only the sky is taken down a little under the words, and the foot under the rail. */
+/* The sky is taken down a little under the words. */
 .scene[data-scene="truck"] .shade {
-  background:
-    linear-gradient(180deg, rgb(10 10 12 / 72%) 0%, rgb(10 10 12 / 44%) 17%, transparent 30%),
-    linear-gradient(0deg, rgb(10 10 9 / 66%) 0%, transparent 17%);
+  inset: 0 0 auto;
+  height: 46%;
+  background: url("/landing/shade/head.webp") 0 0 / 100% 100%;
 }
 
-/* The products: the words' side of the yard is dark already; the ground goes down into the page under it. */
+/* The products: the words' side of the yard, the lamp's light on the floor, and the ground going down into the dark. */
 .scene[data-scene="shelf"] .shade {
   z-index: -2;
   background:
-    linear-gradient(0deg, #161412 0%, rgb(22 20 18 / 0%) 24%),
-    radial-gradient(46% 30% at 60% 86%, rgb(255 226 186 / 17%), transparent 72%),
-    linear-gradient(
-      90deg,
-      rgb(16 14 12 / 72%) var(--pad),
-      transparent calc(var(--pad) + var(--col) * 0.42)
-    );
+    url("/landing/shade/head.webp") 0 0 / 100% 7rem no-repeat,
+    url("/landing/shade/ground.webp") 0 0 / 100% 100%;
 }
 
-.journey .scene[data-scene="shelf"] {
-  height: var(--stage-h);
-  min-height: 0;
+/* The dark the picture goes down into when the scroll has gone too far to be followed. */
+.veil {
+  display: none;
 }
 
-.journey[data-live="true"] .scene[data-scene="shelf"] {
-  background: none;
-}
-
-/* ---- words ---- */
-/* A headline's line: never broken (the lines are written as phrases). */
-.line {
+.journey[data-live="true"] .veil {
   display: block;
-  white-space: nowrap;
-}
-
-/* A stage's words are two blocks: what the stage is (its number and headline), and its figure with a sentence. */
-.words {
-  position: relative;
-  z-index: 3;
-  box-sizing: content-box;
-  max-width: 36rem;
-  padding: 5rem var(--pad);
-}
-
-.journey[data-live="true"] .words {
   position: absolute;
-  padding: 0;
-  left: var(--pad);
-  top: 50%;
-  translate: 0 -50%;
-  max-width: calc(var(--col) * 0.335);
-}
-
-/*
- * At the dock everything stands in the sky over the wall, clear of the truck: the headline at the left, the figure and
- * its sentence at the right. The same when the screens are stacked: the picture is framed for it.
- */
-.journey .scene[data-scene="truck"] .words {
-  position: absolute;
-  left: var(--pad);
-  right: var(--pad);
-  top: clamp(0.875rem, 3.6svh, 2.5rem);
-  padding: 0;
-  translate: none;
-  max-width: none;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 3rem;
-}
-
-/* One line, so that nothing of it comes down on the wall. */
-.journey .scene[data-scene="truck"] .title {
-  display: flex;
-  gap: 0.26em;
-  white-space: nowrap;
-}
-
-.journey .scene[data-scene="truck"] .facts {
-  flex: none;
-  width: calc(var(--col) * 0.37);
-}
-
-.journey .scene[data-scene="truck"] .figure {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.journey .scene[data-scene="truck"] .figure strong {
-  font-size: clamp(2.25rem, 6.2svh, 5rem);
-}
-
-.journey .scene[data-scene="truck"] .body {
-  margin-top: 0.75rem;
-  max-width: none;
-  color: color-mix(in srgb, var(--ink) 88%, var(--bg));
-  text-wrap: balance;
-}
-
-.kicker {
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-soft);
-}
-
-.kicker span {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.title {
-  margin-top: 0.75rem;
-  font-size: clamp(1.5rem, min(calc(var(--col) * 0.028), 5svh), 2.875rem);
-  line-height: 1.24;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-
-.figure {
-  margin-top: calc(var(--gap) * 0.875);
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  align-items: baseline;
-  column-gap: 0.625rem;
-  padding-top: calc(var(--gap) * 0.625);
-  border-top: 1px solid var(--rule);
-}
-
-.figure strong {
-  font-size: clamp(2.5rem, 7.4svh, 4.5rem);
-  line-height: 1;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.figure span {
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.figure small {
-  justify-self: start;
-  margin-left: 0.75rem;
-  max-width: 14rem;
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-  color: var(--ink-soft);
-}
-
-.body {
-  margin-top: calc(var(--gap) * 0.625);
-  max-width: 32em;
-  font-size: var(--text);
-  line-height: 1.75;
-  color: var(--ink-soft);
-  text-wrap: pretty;
+  inset: 0;
+  z-index: 6;
+  opacity: 0;
+  background: var(--bg);
+  pointer-events: none;
 }
 
 /* ---- the cup of the opening screen and the design stage ---- */
@@ -481,19 +321,49 @@
   pointer-events: none;
 }
 
-/* The band as a sheet of paper (band-scene.ts), and the drawing's lines round it: over every picture. */
-.sheet {
-  display: none;
+/* Its place on the opening screen (layout.ts: `HERO_CUP`), whether the film runs or not; the film moves it from there. */
+.cup {
+  position: absolute;
+  z-index: 1;
+  left: calc(50% + 0.2 * var(--col) - var(--cup-h) * 0.4);
+  top: calc(var(--stage-h) * 0.47 - var(--cup-h) / 2);
+  height: var(--cup-h);
+  aspect-ratio: 4 / 5;
+  pointer-events: none;
 }
 
-.dims {
+.journey[data-live="true"] .cup {
+  will-change: transform;
+}
+
+.cup > canvas,
+.sample,
+.deskCup > canvas {
   position: absolute;
   inset: 0;
-  z-index: 2;
   width: 100%;
   height: 100%;
-  pointer-events: none;
-  opacity: 0;
+}
+
+/* The first print of all, as a picture; gone once another is drawn, and where one is on its way (wear-tried.tsx). */
+.cup > canvas[data-drawn] + .sample,
+:global([data-tried="own"]) .sample {
+  visibility: hidden;
+}
+
+/* What the cup throws on the table, from right under its foot (scripts/bake-shades.py). */
+.cupShadow {
+  position: absolute;
+  left: -25%;
+  top: 82%;
+  width: 150%;
+  height: 24%;
+  background: url("/landing/shade/cup.webp") 0 0 / 100% 100%;
+}
+
+/* The band as a sheet of paper (band-scene.ts), over every picture. */
+.sheet {
+  display: none;
 }
 
 .journey[data-live="true"] .sheet {
@@ -506,368 +376,69 @@
   pointer-events: none;
 }
 
-.dims path {
-  fill: none;
-  stroke: color-mix(in srgb, var(--ink) 66%, transparent);
-  stroke-width: 1;
-}
-
-.dims text {
-  fill: color-mix(in srgb, var(--ink) 88%, transparent);
-  font-size: clamp(0.875rem, 1.8svh, 1rem);
-  font-variant-numeric: tabular-nums;
-}
-
-.cup {
+/* Without the film the opening's cup stays up there; the desk gets one of its own (layout.ts: `design`). */
+.deskCup {
   position: absolute;
   z-index: 1;
-  right: 8%;
-  top: 5rem;
-  height: 34rem;
-  width: auto;
-  aspect-ratio: 4 / 5;
-  pointer-events: none;
-}
-
-.cupBody {
-  position: absolute;
-  inset: 0;
-}
-
-.cupBody > canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  /* The cut-out was shot under a neutral light: a touch warmer and lower, it sits in the plates' evening. */
-  filter: brightness(0.94) sepia(0.12) saturate(1.06);
-}
-
-/* What the cup throws on the surface it stands on; the cut-out's own contact shadow is thin. */
-.cupShadow {
-  position: absolute;
-  left: 9%;
-  right: 3%;
-  top: 83.5%;
-  height: 9%;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at 46% 50%,
-    rgb(0 0 0 / 62%) 0,
-    rgb(0 0 0 / 34%) 38%,
-    transparent 70%
-  );
-  filter: blur(6px);
-}
-
-/* Its place on the opening screen (layout.ts: `HERO_CUP`), whether the film runs or not; the film moves it from there. */
-.journey .cup {
-  right: auto;
-  left: calc(50% + 0.2 * var(--col) - var(--cup-h) * 0.4);
-  top: calc(var(--stage-h) * 0.47 - var(--cup-h) / 2);
+  left: calc(var(--pad) + var(--col) * 0.42);
+  top: calc(var(--stage-h) * 0.82 - var(--cup-h) * 0.93);
   height: var(--cup-h);
+  aspect-ratio: 4 / 5;
 }
 
-.journey[data-live="true"] .cup {
-  will-change: transform;
-}
-
-/* ---- the papers: each page laid on the desk's photographed sheet ---- */
-.scene[data-scene="papers"] {
-  /* Under the lens's lean the far corners of the photograph leave the frame: the desk's own dark stands there. */
-  background: #120f0b;
-}
-
-.papers {
-  position: absolute;
-}
-
-.journey[data-live="true"] .scene[data-scene="papers"] .words {
-  max-width: calc(var(--col) * 0.33);
-}
-
-/* The desk is bright under the words: a deeper wash at the left, and the edges of the frame fall off. */
-.scene[data-scene="papers"] .shade {
-  background:
-    linear-gradient(
-      90deg,
-      rgb(13 11 8 / 94%) var(--pad),
-      rgb(13 11 8 / 82%) calc(var(--pad) + var(--col) * 0.3),
-      transparent calc(var(--pad) + var(--col) * 0.42)
-    ),
-    radial-gradient(ellipse 62% 70% at 66% 52%, transparent 52%, rgb(8 7 5 / 62%) 100%);
-}
-
-.paper {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  /* The sheet's own paper, cut from the same photograph, so a page laid later covers the one under it. */
-  background: url("/landing/plates/p8-desk-sheet.webp") 49.78% 52.2% / 270.27% auto;
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 30%),
-    -6px 10px 26px rgb(0 0 0 / 38%);
-  will-change: transform;
-}
-
-.paper:first-child {
-  box-shadow: none;
-}
-
-/* An A4 page is a little narrower than the photographed sheet; its ink is multiplied into the paper. */
-.page {
-  --ft: var(--sharp-top, 60%);
-  --fb: var(--sharp-bottom, 80%);
-  position: absolute;
+/* ---- the press, without the film ---- */
+/* Its photograph goes on to the left and below (layout.ts: `BEYOND`): the stacks stand to the right of the words. Seen
+   from its upper left corner, the far edge of the table runs under them. */
+.journey:not([data-live="true"]) .scene[data-scene="print"] .plateFrame {
+  left: 0;
   top: 0;
-  bottom: 0;
-  left: 50%;
-  aspect-ratio: 595.28 / 841.89;
-  translate: -50% 0;
-  isolation: isolate;
-  mix-blend-mode: multiply;
+  width: max(var(--window), calc(var(--stage-h) * 2867 / 1361));
+  aspect-ratio: 2867 / 1361;
+  translate: none;
 }
 
-.page img {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* The visitor's name over the sample's, in the document's own face. */
-.buyer {
-  position: absolute;
-  inset: 0;
-  container-type: inline-size;
-  font-family: "Times New Roman", Tinos, "Liberation Serif", serif;
-  font-weight: 700;
-  color: #111;
-}
-
-.buyer > span {
-  position: absolute;
-  background: #fff;
-  white-space: nowrap;
-}
-
-.buyer.pageSoft > span {
-  filter: blur(0.32cqw);
-}
-
-/* The same page as the lens leaves everything it is not reading, open between `--ft` and `--fb` with a soft edge. */
-.pageSoft {
-  --clear: transparent var(--ft), transparent var(--fb);
-  opacity: var(--soft, 1);
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    #000 calc(var(--ft) - 1.4%),
-    var(--clear),
-    #000 calc(var(--fb) + 0.9%)
-  );
-  mask-image: linear-gradient(
-    180deg,
-    #000 calc(var(--ft) - 1.4%),
-    var(--clear),
-    #000 calc(var(--fb) + 0.9%)
-  );
-}
-
-/* A signature block that is not there yet: bare paper over it (white multiplies to nothing). */
-.pending {
-  display: none;
-  position: absolute;
-  background: #fff;
-}
-
-.journey[data-live="true"] .pending {
-  display: block;
-}
-
-/* A highlighter drawn across a figure: its ink multiplies into the page like the real thing. */
-.marked {
-  position: absolute;
-  border-radius: 2px 7px 3px 8px / 7px 2px 8px 3px;
-  background: #ffe04a;
-  mix-blend-mode: multiply;
-  rotate: -0.35deg;
-  scale: 1.04 1.3;
-}
-
-/* ---- the proof: the print multiplied into the proof sheet's paper ---- */
+/* The print is multiplied into the photographed paper; it lies where the photograph itself does. */
 .proof {
   position: absolute;
-  /* Where the photograph itself lies in the picture that goes on beyond it (BEYOND in layout.ts). */
   inset: 0 0 auto auto;
   width: calc(100% / 1.6);
   height: calc(100% / 1.35);
   mix-blend-mode: multiply;
-  filter: blur(0.4px);
+}
+
+/* ---- the hall, without the film: as close to its end wall as the film comes to rest ---- */
+.journey:not([data-live="true"]) .scene[data-scene="warehouse"] .plateFrame {
+  --near: 1.72;
+  left: calc(50% + var(--frame-w) * var(--near) * 0.0175);
+  top: calc(var(--stage-h) * 0.4 + var(--frame-w) * var(--near) * 9 / 16 * 0.185);
+  width: calc(var(--frame-w) * var(--near));
+}
+
+/* ---- the truck at the dock ---- */
+.truckLayer,
+.truckSlot,
+.truckSlot canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.truckSlot {
+  pointer-events: none;
 }
 
 .truck {
   position: absolute;
   max-width: none;
   height: auto;
-  filter: blur(0.3px) saturate(0.94);
 }
 
-/* In the dock's picture, and drawn as close as that (direct.ts). */
-.truckLayer {
-  position: absolute;
-  inset: 0;
-}
-
-/* The 3D truck's layer covers the dock's box; its picture gives way once something is in it. */
-.truckSlot {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.truckSlot canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  filter: blur(0.3px) saturate(0.94);
-}
-
+/* Its picture gives way once the model is there. */
 .truckSlot:not([data-ready]) {
   visibility: hidden;
 }
 
 .truckSlot[data-ready] ~ .truck {
   display: none;
-}
-
-/* ---- light, grain, rail ---- */
-.grain {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-.rail {
-  display: none;
-}
-
-.journey[data-live="true"] .rail {
-  position: absolute;
-  z-index: 5;
-  left: var(--pad);
-  right: var(--pad);
-  bottom: clamp(0.75rem, 3svh, 2rem);
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  column-gap: 1.5rem;
-  padding-top: 0.875rem;
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-  color: color-mix(in srgb, var(--ink) 80%, transparent);
-}
-
-/* The names of the stages stay readable over a white sheet or a lit floor. */
-.journey[data-live="true"] .rail::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -4.5rem -100vw -4rem;
-  background: linear-gradient(0deg, rgb(13 13 12 / 94%) 30%, rgb(13 13 12 / 76%) 55%, transparent);
-  pointer-events: none;
-}
-
-.railLine {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 1px;
-  background: var(--rule);
-}
-
-.railLine span {
-  display: block;
-  height: 2px;
-  margin-top: -0.5px;
-  background: var(--ink);
-  transform-origin: left;
-}
-
-.rail li[data-step] {
-  transition: color 200ms ease-out;
-}
-
-/* A name is taller to the pointer than it looks. */
-.rail button {
-  margin: -0.625rem -0.5rem;
-  padding: 0.625rem 0.5rem;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.rail button:hover {
-  color: var(--ink);
-}
-
-.rail button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
-  border-radius: 4px;
-}
-
-.skip {
-  position: absolute;
-  right: 0;
-  top: 0.875rem;
-}
-
-.skip button {
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent);
-  text-underline-offset: 0.3em;
-}
-
-.rail[data-at="1"] li[data-step="1"],
-.rail[data-at="2"] li[data-step="2"],
-.rail[data-at="3"] li[data-step="3"],
-.rail[data-at="4"] li[data-step="4"],
-.rail[data-at="5"] li[data-step="5"] {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-/* ---- without the film ---- */
-.deskCup {
-  position: absolute;
-  z-index: 1;
-  right: calc(var(--pad) + var(--col) * 0.08);
-  bottom: 3.5rem;
-  width: 26rem;
-}
-
-.deskCup canvas {
-  display: block;
-  width: 100%;
-  filter: brightness(0.94) sepia(0.12) saturate(1.06);
-}
-
-.deskCup::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 87.5% 16% 4%;
-  border-radius: 50%;
-  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 80%), transparent);
-}
-
-/* The page's picture stands nearer to the words than in the film. */
-.journey:not([data-live="true"]) .scene[data-scene="papers"] .body {
-  max-width: 21rem;
 }

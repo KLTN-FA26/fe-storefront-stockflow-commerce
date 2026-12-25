@@ -36,7 +36,7 @@ API_URL=http://localhost:8080/api
 USE_MOCK=true
 ```
 
-`API_URL` is used by `next.config.ts` to rewrite `/api/:path*` to the backend. `USE_MOCK=true` enables the server-side mock adapter path.
+`API_URL` is used by `next.config.ts` to rewrite `/api/:path*` to the backend, and by the server at run time: the public pages read the seller profile and the print facts from it (without it, the visitor's browser reads them). `USE_MOCK=true` enables the server-side mock adapter path.
 
 ## Scripts
 

@@ -26,9 +26,9 @@ export function useSubmitOwnerChangeRequest() {
 /** KE-HOACH §10.5 limits: one open request per customer; 30 days after a decision before the next. */
 export const OWNER_CHANGE_REQUEST_MESSAGES: Record<string, string> = {
   OWNER_CHANGE_REQUEST_PENDING:
-    "Bạn đang có một yêu cầu đổi người hỗ trợ chờ duyệt. Vui lòng chờ kết quả trước khi gửi yêu cầu mới.",
+    "Quý khách đang có một yêu cầu đổi người hỗ trợ chờ duyệt. Vui lòng chờ kết quả trước khi gửi yêu cầu mới.",
   OWNER_CHANGE_REQUEST_COOLDOWN:
-    "Yêu cầu trước của bạn vừa được xử lý. Bạn có thể gửi yêu cầu mới sau 30 ngày kể từ ngày có kết quả.",
+    "Yêu cầu trước vừa được xử lý. Quý khách có thể gửi yêu cầu mới sau 30 ngày kể từ ngày có kết quả.",
 };
 
 export function describeOwnerChangeRequestError(error: unknown): string {

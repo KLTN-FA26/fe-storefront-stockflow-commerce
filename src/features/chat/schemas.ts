@@ -13,7 +13,7 @@ import { pageResponseSchema } from "@/lib/api/page-response";
 
 import { chatCardViewOf } from "./card-payloads-after-sales";
 import { conversationOverhaulFields } from "./conversation-overhaul-schemas";
-import { chatMessageDealSchema, chatReplyToSchema } from "./deal-schemas";
+import { chatMessageDealSchema, chatReplyToSchema, personName } from "./deal-schemas";
 
 const id = z.string().min(1);
 const instant = z.string().min(1);
@@ -63,7 +63,7 @@ export const chatMessageDtoSchema = z.object({
   visibility: z.string().nullish(),
   senderType: z.string().nullish(),
   senderId: z.string().nullish(),
-  senderName: z.string().nullish(),
+  senderName: personName,
   body: z.string().nullish(),
   clientMessageId: z.string().nullish(),
   card: chatCardDtoSchema.nullish(),
@@ -94,7 +94,7 @@ export const chatConversationDtoSchema = z
     subject: z.string().nullish(),
     status: z.string(),
     assignedAgentId: z.string().nullish(),
-    assignedAgentName: z.string().nullish(),
+    assignedAgentName: personName,
     agentOnline: z.boolean().nullish(),
     firstResponseDueAt: instant.nullish(),
     firstRespondedAt: instant.nullish(),
@@ -251,9 +251,9 @@ export const CHAT_FILE_ACCEPT = CHAT_FILE_TYPES.join(",");
 /** Why a file cannot be sent, checked before upload; null when it can. The BE checks again. */
 export function chatFileProblem(file: Pick<File, "type" | "size">): string | null {
   if (!(CHAT_FILE_TYPES as readonly string[]).includes(file.type)) {
-    return "Chỉ gửi được ảnh JPEG, PNG, WebP hoặc file PDF.";
+    return "Chỉ gửi được ảnh JPEG, PNG, WebP hoặc tệp PDF.";
   }
-  if (file.size === 0) return "File rỗng, vui lòng chọn file khác.";
-  if (file.size > CHAT_FILE_MAX_BYTES) return "File vượt quá 20 MB, vui lòng chọn file nhỏ hơn.";
+  if (file.size === 0) return "Tệp rỗng, Quý khách hãy chọn tệp khác.";
+  if (file.size > CHAT_FILE_MAX_BYTES) return "Tệp lớn hơn 20 MB, Quý khách hãy chọn tệp nhỏ hơn.";
   return null;
 }

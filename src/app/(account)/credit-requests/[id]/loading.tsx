@@ -1,7 +1,5 @@
-import { Skeleton } from "@/components/shared";
+import { CreditRequestSkeleton } from "@/features/customer/credit-request";
 
 export default function CreditRequestLoading() {
-  return (
-    <Skeleton role="status" aria-label="Đang tải" className="h-64 w-full rounded-[var(--r-lg)]" />
-  );
+  return <CreditRequestSkeleton />;
 }

@@ -1,9 +1,1 @@
-import { OrderDetailSkeleton } from "@/features/order/components/order-states";
-
-export default function OrderDetailLoading() {
-  return (
-    <div>
-      <OrderDetailSkeleton />
-    </div>
-  );
-}
+export { OrderDetailSkeleton as default } from "@/features/order/components/order-states";

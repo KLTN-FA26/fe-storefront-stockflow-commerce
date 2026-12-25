@@ -13,18 +13,18 @@ import type { DesignFileRole, ReportedPreflightIssue } from "./types";
 const BE_MESSAGE_BY_CODE: Record<string, string> = {
   CONFLICT: "Thiết kế đã thay đổi, hãy tải lại.", // a stale version, or a state the call does not fit
   DESIGN_NOT_DRAFT: "Thiết kế đã chuyển trạng thái, hãy tải lại.",
-  DESIGN_DRAFT_LIMIT_REACHED: "Bạn đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
+  DESIGN_DRAFT_LIMIT_REACHED: "Quý khách đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
   PRINT_CONFIG_NOT_FOUND: "Quy cách này chưa nhận thiết kế.",
   PRODUCT_NOT_CUSTOMIZABLE: "Sản phẩm này hiện không nhận thiết kế.",
-  CUSTOMER_NOT_ACTIVE: "Tài khoản của bạn hiện chưa thể bắt đầu thiết kế mới.",
+  CUSTOMER_NOT_ACTIVE: "Tài khoản của Quý khách hiện chưa thể bắt đầu thiết kế mới.",
   IDEMPOTENCY_KEY_REUSED: "Yêu cầu này đã được dùng cho nội dung khác. Hãy thử lại.",
-  FORBIDDEN: "Bạn không có quyền thực hiện thao tác này trên thiết kế.",
+  FORBIDDEN: "Quý khách không có quyền thực hiện thao tác này trên thiết kế.",
   NOT_FOUND: "Không tìm thấy thiết kế hoặc sản phẩm này.",
   // Sending a design (rows 16, 19): the BE's own checks of the layout and of its files.
   DESIGN_PREFLIGHT_FAILED: "Thiết kế chưa đạt kiểm tra tự động.",
   DESIGN_FILES_OUTDATED:
-    "File đã vẽ không còn khớp với thiết kế hiện tại. Hãy bấm gửi duyệt lại để vẽ lại file.",
-  DESIGN_PRINT_FILE_INVALID: "File in chưa đúng khổ hoặc định dạng của quy cách. Hãy thử lại.",
+    "Tệp đã vẽ không còn khớp với thiết kế hiện tại. Hãy bấm gửi duyệt lại để vẽ lại tệp.",
+  DESIGN_PRINT_FILE_INVALID: "Tệp in chưa đúng khổ hoặc định dạng của quy cách. Hãy thử lại.",
   // The layout and the images (rows 10-15): refusals that carry a `message` and no `details`.
   REQUEST_BODY_TOO_LARGE: "Thiết kế quá phức tạp để lưu. Hãy bớt chi tiết rồi thử lại.",
   UNSUPPORTED_MEDIA_TYPE: "Tệp không đúng định dạng mà quy cách này nhận.",
@@ -32,7 +32,7 @@ const BE_MESSAGE_BY_CODE: Record<string, string> = {
   DESIGN_ASSET_LIMIT_REACHED: "Thiết kế này đã có tối đa 100 ảnh.",
   // 120 uploads an hour, 60 recorded preflight failures an hour: one text for the design screens.
   RATE_LIMITED:
-    "Bạn thao tác quá nhanh hoặc đã tải lên quá nhiều ảnh. Vui lòng thử lại sau ít phút.",
+    "Quý khách thao tác quá nhanh hoặc đã tải lên quá nhiều ảnh. Vui lòng thử lại sau ít phút.",
   // Projects, their library and clones (rows 9, 21-36).
   DESIGN_PROJECT_FULL: `Dự án đã đủ ${PROJECT_DESIGN_LIMIT} bản.`,
   DESIGN_PROJECT_ARCHIVED: "Dự án đã đóng.",
@@ -121,7 +121,7 @@ export function describeFileRefusal(
 function describeWait(error: unknown): string | null {
   if (!hasErrorCode(error, "RATE_LIMITED") || error.retryAfterSeconds === undefined) return null;
   const minutes = Math.max(1, Math.ceil(error.retryAfterSeconds / 60));
-  return `Bạn đã thao tác quá nhiều lần; thử lại sau ${minutes} phút.`;
+  return `Quý khách đã thao tác quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`;
 }
 
 /** Customer-facing text for any failure reaching the design UI. */
@@ -165,7 +165,7 @@ export function describeLauncherError(error: unknown, { chat = false } = {}): st
         error.code === "MALFORMED_REQUEST"
           ? "Chưa đọc được yêu cầu bắt đầu thiết kế."
           : "Chưa bắt đầu được thiết kế cho quy cách này.";
-      return chat ? `${what} Bạn nhắn Sale để được hỗ trợ ngay nhé.` : what;
+      return chat ? `${what} Quý khách nhắn cho chúng tôi để được hỗ trợ.` : what;
     }
   }
   return describeDesignError(error).replace(/\s*\(Mã tra cứu: [^)]*\)/, "");
@@ -245,7 +245,7 @@ export function outdatedRolesOf(error: unknown): DesignFileRole[] | null {
 }
 
 const INTEGRITY_FAILED =
-  "File đã duyệt này không qua được bước kiểm tra toàn vẹn nên chưa thể tải xuống. Vui lòng liên hệ cửa hàng để được hỗ trợ.";
+  "Tệp đã duyệt này không qua được bước kiểm tra toàn vẹn nên chưa tải xuống được. Quý khách nhắn cho chúng tôi để được hỗ trợ.";
 
 const DOWNLOAD_UNAVAILABLE = "Chưa lấy được tệp lúc này. Vui lòng thử lại sau ít phút.";
 

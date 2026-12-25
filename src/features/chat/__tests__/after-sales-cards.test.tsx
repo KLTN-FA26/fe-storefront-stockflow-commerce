@@ -1,18 +1,18 @@
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/test/render";
 
 import { MessageItem } from "../components/message-item";
 import { chatMessageDtoSchema } from "../schemas";
-import { CONVERSATION_ID, cardMessageJson } from "./fixtures";
+import { CONVERSATION_ID, cardMessageJson, unfold } from "./fixtures";
 
 const ORDER_ID = "99999999-9999-4999-8999-999999999999";
 
-function renderCard(json: Record<string, unknown>) {
+function renderCard(json: Record<string, unknown>, onReply?: () => void) {
   const message = chatMessageDtoSchema.parse(json);
   return renderWithProviders(
-    <MessageItem conversationId={CONVERSATION_ID} message={message} canAct />,
+    <MessageItem conversationId={CONVERSATION_ID} message={message} canAct onReply={onReply} />,
   );
 }
 
@@ -35,6 +35,7 @@ describe("chat overhaul D11: the four after-sales cards carry no customer action
         { state: "CLOSED", customerActions: ["ACCEPT"] },
       ),
     );
+    unfold(/Yêu cầu hủy đơn/);
     const card = regionOf(/Yêu cầu hủy đơn/);
     expect(within(card).getByText("Không được chấp nhận")).toBeInTheDocument();
     expect(within(card).getByText("Hàng đã in xong nên không hủy được.")).toBeInTheDocument();
@@ -78,7 +79,7 @@ describe("chat overhaul D11: the four after-sales cards carry no customer action
     );
     const card = regionOf(/Yêu cầu trả hàng/);
     expect(within(card).getByText("Chờ gửi hàng về")).toBeInTheDocument();
-    expect(within(card).getByText("xin 2")).toBeInTheDocument();
+    expect(within(card).getByText("1 cái, Quý khách xin 2")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: "Xem yêu cầu trả hàng" })).toHaveAttribute(
       "href",
       "/account/returns/ret-1",
@@ -91,7 +92,7 @@ describe("chat overhaul D11: the four after-sales cards carry no customer action
       cardMessageJson("DELIVERY_FAILURE", {
         caseId: "case-1",
         orderId: ORDER_ID,
-        shipmentCode: "SH-1",
+        shipmentCode: "SO-9-S1",
         status: "REDELIVERY",
         reasonCode: "WRONG_ADDRESS",
         redeliveryMode: "WITH_BATCH",
@@ -101,8 +102,8 @@ describe("chat overhaul D11: the four after-sales cards carry no customer action
         internalNote: "Khách hay vắng nhà",
       }),
     );
-    const card = regionOf(/Giao không thành công/);
-    expect(within(card).getByText("Sẽ giao lại")).toBeInTheDocument();
+    const card = regionOf(/Giao hàng chưa thành công lần 1/);
+    expect(within(card).getByText("Chờ giao lại")).toBeInTheDocument();
     expect(within(card).getByText("Địa chỉ giao hàng không đúng")).toBeInTheDocument();
     expect(within(card).getByText("Giao cùng đợt 2")).toBeInTheDocument();
     expect(within(card).getByText(/550\.000/)).toBeInTheDocument();
@@ -123,13 +124,13 @@ describe("chat overhaul D11: the four after-sales cards carry no customer action
         producerName: "Xưởng in Bình Dương",
       }),
     );
-    const card = regionOf(/Tiến độ in · đợt 1/);
+    const card = regionOf(/Tiến độ sản xuất đợt giao 1/);
     const steps = within(card).getByRole("list", { name: "Tiến độ in" });
     expect(within(steps).getByText("Đang in").closest("li")).toHaveAttribute(
       "aria-current",
       "step",
     );
-    expect(within(card).getByText("0 / 40")).toBeInTheDocument();
+    expect(within(card).getByText("40 thùng")).toBeInTheDocument();
     expect(screen.queryByText(/Xưởng in|PO-INTERNAL/)).not.toBeInTheDocument();
   });
 
@@ -157,13 +158,45 @@ it("distinguishes goods still returning and formats the response deadline", () =
     }),
   );
   expect(screen.getByText("Hàng đang trên đường về kho")).toBeInTheDocument();
-  expect(screen.getByText(/Vui lòng trả lời trước/)).toHaveTextContent("10/12/2026");
+  expect(screen.getByText("Hạn trả lời").closest("div")).toHaveTextContent("10/12/2026");
   expect(screen.queryByText(/Hàng đã về kho/)).not.toBeInTheDocument();
 });
 it("CLOSED CSAT never offers RATE even when the cached actions still do", () => {
   renderCard(
     cardMessageJson("CSAT_SURVEY", { scale: 5 }, { state: "CLOSED", customerActions: ["RATE"] }),
   );
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  expect(screen.getByText("Khảo sát đã đóng.")).toBeInTheDocument();
+  unfold();
+  expect(screen.getByRole("region", { name: /Phần đánh giá đã đóng/ })).toBeInTheDocument();
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Gửi đánh giá" })).not.toBeInTheDocument();
+});
+
+describe("papers whose way forward is agreed in words", () => {
+  const failure = (over: Record<string, unknown>) =>
+    cardMessageJson("DELIVERY_FAILURE", { caseId: "case-1", orderId: ORDER_ID, ...over });
+
+  it("offers the five ways, each of which writes its sentence for the customer to send", () => {
+    const onReply = vi.fn();
+    renderCard(failure({ status: "OPEN" }), onReply);
+    const ways = within(screen.getByRole("list", { name: "Các cách xử lý" }));
+    expect(ways.getAllByRole("button")).toHaveLength(5);
+    fireEvent.click(ways.getByRole("button", { name: "Giao lại" }));
+    expect(onReply.mock.lastCall?.[1]).toBe("Tôi chọn giao lại chuyến này.");
+    expect(screen.getByText("Chờ Quý khách trả lời")).toBeInTheDocument();
+    // The quiet reply beside every other message is not offered a second time.
+    expect(screen.queryByRole("button", { name: /Trả lời tin nhắn/ })).not.toBeInTheDocument();
+  });
+
+  it("has nothing to ask while the goods are still on their way back, or once a day is agreed", () => {
+    const { unmount } = renderCard(failure({ status: "OPEN", awaitingReceipt: true }), vi.fn());
+    expect(screen.queryByRole("button", { name: "Trả lời" })).not.toBeInTheDocument();
+    unmount();
+    renderCard(failure({ status: "REDELIVERY" }), vi.fn());
+    expect(screen.queryByRole("button", { name: "Trả lời" })).not.toBeInTheDocument();
+  });
+
+  it("draws no button where nothing can be written", () => {
+    renderCard(failure({ status: "OPEN" }));
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
 });

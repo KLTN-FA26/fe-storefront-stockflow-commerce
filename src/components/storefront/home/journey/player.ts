@@ -9,12 +9,16 @@ import { ENDS, filmAt, JOURNEY_SPAN, leanAt, PLACES, placeFor, STARTS, STOPS } f
 
 /** How late the film follows a page moved by jerks, in seconds: after this long it has made good two thirds of the way. */
 const LATE = 0.09;
+/** The same for what a hand did before the film was there. */
+const LATER = 0.28;
 /** Seconds into the dark and out of it, and the frames it is held for the new place to be painted. */
 const DOWN = 0.22;
 const UP = 0.4;
 /** Notches the page can only have been set to, not moved. */
 const FAR = 9;
 const HELD = 3;
+/** Notches before the last picture that is here from which on the camera counts as waiting for the next one. */
+const SOON = 3;
 
 export interface Moment {
   now: number;
@@ -32,6 +36,7 @@ export interface Moment {
 export function createPlayer({
   scrolled,
   led = () => false,
+  opened = false,
   seen,
   loaded,
   show,
@@ -40,10 +45,15 @@ export function createPlayer({
   scrolled: () => number;
   /** The page is moved smoothly: there is nothing left to smooth. */
   led?: () => boolean;
+  /** The opening screen has been standing there: a page moved on meanwhile is followed from it, not cut to. */
+  opened?: boolean;
   /** Whether any of the journey is in the window. */
   seen: () => boolean;
-  /** Whether a place and the way into it can be shown; the camera waits where it stands until they can. */
-  loaded: (place: number) => boolean;
+  /**
+   * Whether a place and the way into it can be shown; the camera waits where it stands until they can. `waited`: it is
+   * there, or nearly, and not just asked how far the way is free.
+   */
+  loaded: (place: number, waited: boolean) => boolean;
   show: (moment: Moment) => void;
 }) {
   let at = 0;
@@ -54,26 +64,29 @@ export function createPlayer({
   let held = 0;
   let calmFor = 0;
   let first = true;
+  /** The film makes good what the page did before it was here. */
+  let catching = false;
   /** Where the film was to be a frame ago. */
   let due = 0;
 
-  /** How far towards `goal` the film can go with the pictures that are here. */
-  const within = (goal: number) => {
-    const from = placeFor(at);
+  /** How far towards `goal` the film can go with the pictures that are here; it waits for what is within `soon` of it. */
+  const within = (goal: number, soon = Infinity) => {
+    const way = goal > at ? 1 : -1;
     const to = placeFor(goal);
-    if (goal > at) {
-      for (let place = from; place <= to; place += 1)
-        if (place > 0 && !loaded(place)) return Math.max(at, ENDS[place - 1]!);
-    } else {
-      for (let place = from; place >= to; place -= 1)
-        if (place > 0 && !loaded(place)) return Math.min(at, STARTS[place + 1] ?? JOURNEY_SPAN);
+    for (let place = placeFor(at); (to - place) * way >= 0; place += way) {
+      if (place === 0) continue;
+      const bound =
+        way > 0 ? Math.max(at, ENDS[place - 1]!) : Math.min(at, STARTS[place + 1] ?? JOURNEY_SPAN);
+      if (!loaded(place, Math.abs(bound - at) < soon)) return bound;
     }
     return goal;
   };
 
   return {
     /** How far the film can go that way with the pictures that are here, in notches. */
-    reach: (way: number) => within(way > 0 ? JOURNEY_SPAN : 0),
+    reach: (way: number) => within(way > 0 ? JOURNEY_SPAN : 0, SOON),
+    /** The place the film is at, or on its way to. */
+    place: () => placeFor(at),
     /** Nothing moves and nothing is about to, below the film neither. */
     calm: () => calmFor > 0.25,
     /** The point of the scroll the page has just been set to is dissolved to, however near it is. */
@@ -89,14 +102,19 @@ export function createPlayer({
       const leapt = !dissolving && !hiding && Math.abs(goal - at) > FAR;
       if (first || leapt || !seen()) {
         const place = placeFor(goal);
+        if (first && opened && goal > 0 && goal < FAR) {
+          first = false;
+          catching = true;
+          return;
+        }
         // Moved on from the opening screen before the film was here: that screen is up and stays till there is more.
-        const waits = first && place === 1 && !loaded(place);
+        const waits = first && place === 1 && !loaded(place, true);
         cut = first || at !== goal;
         first = false;
         due = at = waits ? 0 : goal;
         dissolving = false;
         // Opened, or come back to, at a place whose picture is not here yet: dark until it is, then it comes up.
-        hiding = place > 0 && !waits && !loaded(place);
+        hiding = place > 0 && !waits && !loaded(place, true);
         veil = hiding ? 1 : 0;
       } else {
         if (dissolving && filmAt(goal) !== now) hiding = true;
@@ -105,9 +123,12 @@ export function createPlayer({
           const free = within(goal);
           // Led, it only makes good what it was behind before.
           const from = led() ? due : free;
-          at = free + (at - from) * Math.exp(-dt / LATE);
+          at = free + (at - from) * Math.exp(-dt / (catching ? LATER : LATE));
           due = free;
-          if (Math.abs(free - at) < 0.004) at = free;
+          if (Math.abs(free - at) < 0.004) {
+            at = free;
+            catching = false;
+          }
           if (free === goal) {
             // The page never leaves the last place before the film has reached it: the nearer that is, the less the film
             // may be behind.
@@ -123,7 +144,7 @@ export function createPlayer({
       if (hiding) {
         veil = Math.min(1, veil + dt / DOWN);
         const place = placeFor(goal);
-        if (veil === 1 && (place === 0 || loaded(place))) {
+        if (veil === 1 && (place === 0 || loaded(place, true))) {
           cut = true;
           due = at = goal;
           hiding = false;

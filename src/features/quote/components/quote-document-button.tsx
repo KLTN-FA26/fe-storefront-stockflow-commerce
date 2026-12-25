@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { FileDown } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { cta } from "@/components/storefront/cta";
 
 import { getQuoteDocument } from "../api";
 import { describeQuoteError } from "../errors";
@@ -51,23 +50,21 @@ export function QuoteDocumentButton({
   };
 
   return (
-    <div className="space-y-1">
-      <Button
+    <>
+      <button
         type="button"
-        variant="outline"
-        className="min-h-11 rounded-[var(--r-md)] px-4"
+        className={cta({ size: "screen", look: "outline" })}
         disabled={busy}
         onClick={open}
         aria-label={`Tải PDF báo giá ${quoteNumber}`}
       >
-        <FileDown aria-hidden className="mr-2 size-4" />
-        {busy ? "Đang tải..." : "Tải PDF"}
-      </Button>
+        {busy ? "Đang tải…" : "Tải PDF"}
+      </button>
       {error ? (
-        <p role="alert" className="text-danger-ink text-sm">
+        <p role="alert" className="text-note basis-full">
           {error}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }

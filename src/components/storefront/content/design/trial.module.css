@@ -1,0 +1,127 @@
+/*
+ * The template and the piece moved on it. `data-rule` names the rule the piece breaks: its line on the sheet, its button
+ * and the verdict take one colour.
+ */
+.trial {
+  /* In a low window the sheet is as high as the title over it and the buttons under it allow. */
+  --wide: clamp(
+    calc(44.6 * var(--u)),
+    calc((100dvh - var(--header-h) - 15.9 * var(--u)) * 2.22),
+    calc(60 * var(--u))
+  );
+  --verdict: var(--print-moss);
+}
+.trial[data-rule="CROSSES_SAFE_AREA"] {
+  --verdict: var(--print-indigo);
+}
+.trial:is([data-rule="OUTSIDE_PRINT_AREA"], [data-rule="ON_SEAM"]) {
+  --verdict: color-mix(in srgb, var(--print-brick) 84%, var(--stock-ink));
+}
+
+.stage {
+  /* A millimetre of the template. */
+  --mm: calc(var(--wide) / 288);
+  position: absolute;
+  width: var(--wide);
+  aspect-ratio: 288 / 148.5;
+}
+.drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.shadow {
+  position: absolute;
+  top: calc(-14 * var(--mm));
+  left: calc(-14 * var(--mm));
+  width: calc(316 * var(--mm));
+  max-width: none;
+  height: auto;
+}
+
+.seam {
+  fill: transparent;
+}
+.hatch {
+  fill: var(--print-indigo);
+}
+.print,
+.safe {
+  fill: none;
+  stroke: var(--print-indigo);
+  stroke-width: 0.56;
+}
+.dashes {
+  fill: none;
+  stroke: var(--stock-white);
+  stroke-width: 0.56;
+  stroke-dasharray: 2.5 1.8;
+}
+[data-rule="ON_SEAM"] .seam {
+  fill: var(--verdict);
+}
+[data-rule="ON_SEAM"] .hatch {
+  fill: none;
+}
+[data-rule="OUTSIDE_PRINT_AREA"] .print {
+  stroke: var(--verdict);
+  stroke-width: 1.6;
+}
+[data-rule="CROSSES_SAFE_AREA"] .safe {
+  stroke-width: 1.8;
+}
+[data-rule="CROSSES_SAFE_AREA"] .dashes {
+  stroke-width: 1.2;
+  stroke-dasharray: none;
+}
+
+/* What is taken hold of: larger than the star, round it, and turned with it. */
+.grip {
+  position: absolute;
+  top: calc(346 * var(--mm));
+  left: calc(144 * var(--mm));
+  width: calc(24 * var(--mm));
+  height: calc(36 * var(--mm));
+  margin: calc(-15 * var(--mm)) 0 0 calc(-12 * var(--mm));
+  border-radius: calc(4 * var(--mm));
+  transform-origin: calc(12 * var(--mm)) calc(15 * var(--mm));
+  cursor: grab;
+  touch-action: none;
+}
+.grip:active {
+  cursor: grabbing;
+}
+/* Light and dark: one of the two shows on whatever the star is moved over. */
+.grip:focus-visible {
+  outline: 0.1875rem solid var(--stock-white);
+  box-shadow: 0 0 0 0.3125rem var(--stock-ink);
+}
+
+/* A rim in the ground's ink: not seen on the ground the star is cut out of, and its edge on bare paper. */
+.star {
+  stroke: var(--tried-ink);
+  stroke-width: 0.9;
+  paint-order: stroke;
+}
+/* The corners of a frame, as the design tool shows what is picked: while it is moved or pointed at. */
+.frame {
+  fill: none;
+  stroke: var(--stock-white);
+  stroke-width: 0.6;
+  opacity: 0;
+}
+.trial[data-moving] .frame,
+.stage:has(.grip:hover) .frame {
+  opacity: 1;
+}
+.lost {
+  fill: var(--stock-ink);
+  fill-opacity: 0.42;
+}
+.verdict {
+  color: var(--verdict);
+}

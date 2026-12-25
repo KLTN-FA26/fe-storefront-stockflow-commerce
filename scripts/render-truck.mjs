@@ -75,15 +75,19 @@ await send("Page.addScriptToEvaluateOnNewDocument", {
 });
 await send("Page.navigate", { url });
 await sleep(6000);
-await run(`document.querySelector('[data-go="dock"]').click()`);
+// The model takes its picture's place only while nobody looks: it is waited for a stage ahead of the dock.
+await run(`document.querySelector('[data-go="print"]').click()`);
 const slot = "document.querySelector('[data-truck-slot]')";
-for (let tries = 0; tries < 60 && !(await run(`${slot}.dataset.ready === ""`)); tries += 1)
-  await sleep(500);
-await sleep(1500);
+const stands = () => run(`${slot}.dataset.ready === ""`);
+for (let tries = 0; tries < 80 && !(await stands()); tries += 1) await sleep(500);
+if (!(await stands())) throw new Error("The model has not come");
+await run(`document.querySelector('[data-go="dock"]').click()`);
+await sleep(3000);
 
-const inks = await run(`document.querySelectorAll("[data-ink]").length`);
+const discs = `document.querySelectorAll('[data-scene="hero"] input[type="radio"]')`;
+const inks = await run(`${discs}.length`);
 for (let ink = 0; ink < inks; ink += 1) {
-  await run(`document.querySelectorAll("[data-ink]")[${ink}].click()`);
+  await run(`${discs}[${ink}].click()`);
   await sleep(1500);
   const { box, file } = await run(`(async () => {
     const canvas = ${slot}.querySelector("canvas");

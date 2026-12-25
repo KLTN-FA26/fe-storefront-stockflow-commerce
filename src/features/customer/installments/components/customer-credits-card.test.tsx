@@ -63,8 +63,7 @@ describe("CustomerCreditsCard", () => {
       "/customer-credits/me": () => page([credit]),
     });
     renderWithProviders(<CustomerCreditsCard />);
-    expect(await screen.findByText("Khoản trừ còn lại")).toBeInTheDocument();
-    expect(screen.getByText("Khoản trừ còn lại").nextElementSibling).toHaveTextContent(/100\.000/);
+    expect((await screen.findByText("Còn lại")).nextElementSibling).toHaveTextContent(/100\.000/);
     expect(screen.getByText("KT-000123")).toBeInTheDocument();
     expect(screen.getByText("Còn dùng được")).toBeInTheDocument();
     expect(screen.getByText("Bớt phần giao thiếu")).toBeInTheDocument();
@@ -86,7 +85,7 @@ describe("CustomerCreditsCard", () => {
     renderWithProviders(<CustomerCreditsCard />);
     expect(await screen.findByText("Phí giao lại được hủy")).toBeInTheDocument();
     expect(screen.getByText("KT-000124")).toBeInTheDocument();
-    expect(screen.queryByText("Số tiền phải trả bạn")).toBeNull();
+    expect(screen.queryByText(/phải trả/)).toBeNull();
   });
 
   it("không có khoản trừ, BE chưa có P8 (404) hay thiếu quyền: không hiện gì", async () => {

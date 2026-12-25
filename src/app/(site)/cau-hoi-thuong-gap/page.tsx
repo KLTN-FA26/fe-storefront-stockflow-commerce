@@ -1,21 +1,35 @@
-import { FaqPage } from "@/components/storefront/content";
+import { withPrintFacts } from "@/components/storefront/content/faq/print-answers";
+import { FaqPage } from "@/components/storefront/content/faq-page";
+import { JsonLd } from "@/components/storefront/json-ld";
 import { pageMetadata } from "@/content/metadata";
-import { faqStructuredData } from "@/content/structured-data";
 import { FAQ } from "@/content/pages/faq";
+import { faqStructuredData } from "@/content/structured-data";
+import { ServerFirst } from "@/features/site-info/components/server-first";
+import { readPrintFacts } from "@/features/site-info/server";
+
+import type { PrintFacts } from "@/features/site-info/types";
 
 export const metadata = pageMetadata("/cau-hoi-thuong-gap", FAQ);
 
-export default function FaqRoutePage() {
+function Answered({ facts }: { facts: PrintFacts | null }) {
+  const faq = withPrintFacts(FAQ, facts);
   return (
     <>
-      <script
-        type="application/ld+json"
-        // The FAQ as schema.org data, built from the same content the page shows (no user input in it).
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(faqStructuredData(FAQ)).replace(/</g, "\\u003c"),
-        }}
-      />
-      <FaqPage />
+      <JsonLd data={faqStructuredData(faq)} />
+      <FaqPage faq={faq} />
     </>
+  );
+}
+
+/** Two answers carry figures of the back end; without it they say what holds in any case. */
+export default function FaqRoutePage() {
+  const without = <Answered facts={null} />;
+  return (
+    <ServerFirst
+      read={readPrintFacts}
+      draw={(facts) => <Answered facts={facts} />}
+      live={without}
+      loading={without}
+    />
   );
 }

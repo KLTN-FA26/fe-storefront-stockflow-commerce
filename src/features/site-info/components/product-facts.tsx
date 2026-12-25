@@ -1,61 +1,18 @@
-"use client";
+import { readPrintFacts } from "../server";
+import { ProductTypeFactsLive } from "./live";
+import { ProductTypeFactsView } from "./product-facts-view";
+import { ServerFirst } from "./server-first";
 
-import { ContentLink } from "@/components/storefront/content";
-
-import { usePrintFacts } from "../queries";
-import { productFacts } from "../selectors";
-
-const term = "text-note opacity-90";
-
-/**
- * On the products page: how one product is printed, with what each method asks for, and the sizes that have a
- * template. Everything is the back end's (`GET /public/print-facts`). It stands on a product's own ground, so it takes
- * its colour from there.
- */
-export function ProductTypeFacts({ code }: { code: string }) {
-  const { data, isPending } = usePrintFacts();
-  const facts = productFacts(data, code);
-  if (isPending) {
-    return (
-      <p role="status" className="text-note opacity-90">
-        Đang tải công nghệ in của sản phẩm này.
-      </p>
-    );
-  }
-  if (!facts || facts.methods.length === 0) {
-    return (
-      <p className="text-support">
-        Chưa tải được công nghệ in của sản phẩm này. Xem{" "}
-        <ContentLink href="/phuong-phap-in" plain>
-          Công nghệ in
-        </ContentLink>
-        .
-      </p>
-    );
-  }
+/** What products of one kind are printed by, for the server to draw (`product-facts-view.tsx`). */
+export function ProductTypeFacts({ codes }: { codes: readonly string[] }) {
+  const code = codes.join(" ");
   return (
-    <dl className="text-support">
-      <dt className={term}>Công nghệ in</dt>
-      <dd className="mt-1">
-        <ul>
-          {facts.methods.map((method) => (
-            <li
-              key={method.code}
-              className="grid grid-cols-[8rem_9rem_1fr] border-t border-current/25 py-1.5 tabular-nums"
-            >
-              <span className="font-semibold">{method.name}</span>
-              <span>{method.quantity}</span>
-              <span>{method.days}</span>
-            </li>
-          ))}
-        </ul>
-      </dd>
-      {facts.sizes.length > 0 ? (
-        <>
-          <dt className={`${term} mt-3`}>Kích cỡ đã có khuôn</dt>
-          <dd className="font-semibold">{facts.sizes.join(", ")}</dd>
-        </>
-      ) : null}
-    </dl>
+    <ServerFirst
+      read={readPrintFacts}
+      // Read, but without these products: the block says so itself, the browser would read the same.
+      draw={(facts) => <ProductTypeFactsView facts={facts} code={code} />}
+      live={<ProductTypeFactsLive code={code} />}
+      loading={<ProductTypeFactsView isPending code={code} />}
+    />
   );
 }

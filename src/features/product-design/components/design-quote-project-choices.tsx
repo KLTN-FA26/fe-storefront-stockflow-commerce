@@ -39,7 +39,7 @@ export function ProjectChoices({
     );
   }
   const projects = list.data?.items ?? [];
-  if (projects.length === 0) return <p className="text-ink-secondary text-sm">{L.noProjects}</p>;
+  if (projects.length === 0) return <p className="text-ink-secondary text-note">{L.noProjects}</p>;
   return (
     <ul aria-label={L.projectsLabel} className="grid gap-2">
       {projects.map((project) => (
@@ -48,8 +48,8 @@ export function ProjectChoices({
           className="border-border-default flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-md)] border p-3"
         >
           <div className="min-w-0 flex-1 space-y-0.5">
-            <p className="text-ink-primary truncate text-sm font-semibold">{project.name}</p>
-            <p className="text-ink-tertiary text-xs">{L.designCount(project.designCount)}</p>
+            <p className="text-ink-primary text-note truncate font-semibold">{project.name}</p>
+            <p className="text-ink-tertiary text-note">{L.designCount(project.designCount)}</p>
           </div>
           <Button
             type="button"

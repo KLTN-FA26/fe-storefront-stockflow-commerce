@@ -9,8 +9,9 @@ import {
   getCatalogVariantGallery,
   getCatalogVariants,
   getSearchSuggestions,
+  getWholeCatalog,
 } from "../api";
-import { beGallery, bePage, beVariant } from "./fixtures";
+import { beCard, beGallery, bePage, beVariant } from "./fixtures";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -43,6 +44,25 @@ describe("catalogue API (BE StorefrontVariantController, kltn-docs 13 chá»‘t láº
       getCatalogVariants({ q: "x".repeat(101), page: 1, size: 12 }),
     ).rejects.toBeInstanceOf(z.ZodError);
     expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the whole catalogue in the largest pages there are, and lists a variant once", async () => {
+    const pages = [
+      { items: [beCard, { ...beCard, slug: "b" }], page: 0, totalPages: 3, totalElements: 5 },
+      // "b" moved to the second page between two reads.
+      { items: [{ ...beCard, slug: "b" }], page: 1, totalPages: 3, totalElements: 5 },
+      { items: [{ ...beCard, slug: "c" }], page: 2, totalPages: 3, totalElements: 5 },
+    ];
+    const get = vi.spyOn(api, "get").mockImplementation(async (_url, config) => {
+      const { page } = (config as { params: { page: number } }).params;
+      return { data: bePage(pages[page]) };
+    });
+    const whole = await getWholeCatalog("title");
+    expect(whole.items.map(({ slug }) => slug)).toEqual([beCard.slug, "b", "c"]);
+    expect(whole.totalElements).toBe(5);
+    expect(get.mock.calls.map(([, config]) => config?.params)).toEqual(
+      [0, 1, 2].map((page) => ({ q: undefined, sort: "title", page, size: 200 })),
+    );
   });
 
   it("reads one variant's page by slug, encoding it", async () => {

@@ -8,6 +8,7 @@ import {
   seedMockPrintSamples,
   type Answer,
   type MockSample,
+  type MockSampleMedia,
   type MockSampleRound,
 } from "./print-samples-seed";
 
@@ -50,25 +51,30 @@ function readAnswers(body: unknown): AnswerBody[] | null {
   return read;
 }
 
-const statusOf = (round: MockSampleRound) =>
-  round.skus.some((s) => !s.answer)
-    ? "WAITING"
-    : round.skus.every((s) => s.answer === "APPROVED")
-      ? "APPROVED"
-      : "REPRINT_REQUESTED";
+/** A round with nothing to look at yet is still being printed: it waits for its photos, not for the customer. */
+const statusOf = (round: MockSampleRound) => {
+  if (round.skus.some((s) => !s.answer)) return round.media.length > 0 ? "WAITING" : "NEEDS_MEDIA";
+  return round.skus.every((s) => s.answer === "APPROVED") ? "APPROVED" : "REPRINT_REQUESTED";
+};
+
+const isAnswered = (round: MockSampleRound) => round.skus.every((s) => s.answer);
+
+const mediaView = ({ file: _file, ...media }: MockSampleMedia) => media;
 
 const roundView = (round: MockSampleRound) => ({
   id: round.id,
   roundNo: round.roundNo,
   openedAt: round.openedAt,
   physicalSampleSentOn: round.physicalSampleSentOn,
-  result: statusOf(round) === "WAITING" ? null : statusOf(round),
-  media: round.media,
+  result: isAnswered(round) ? statusOf(round) : null,
+  media: round.media.map(mediaView),
   status: statusOf(round),
   pendingSkuCount: round.skus.filter((s) => !s.answer).length,
   skus: round.skus.map((s) => ({
     ...s,
-    media: round.media.filter((m) => m.productionOrderLineId === s.productionOrderLineId),
+    media: round.media
+      .filter((m) => m.productionOrderLineId === s.productionOrderLineId)
+      .map(mediaView),
   })),
 });
 
@@ -90,7 +96,7 @@ const sampleView = (sample: MockSample) => {
 };
 
 export function createMockPrintSampleBook(now: () => Date = () => new Date()) {
-  const samples = seedMockPrintSamples();
+  const samples = seedMockPrintSamples(now());
   const find = (roundId: string) => {
     for (const sample of samples) {
       const round = sample.rounds.find((r) => r.id === roundId);
@@ -136,10 +142,10 @@ export function createMockPrintSampleBook(now: () => Date = () => new Date()) {
     },
     /** GET …/{roundId}/media/{mediaId}/view-url */
     mediaLink(roundId: string, mediaId: string): MockResult {
-      const found = find(roundId);
-      if (!found?.round.media.some((m) => m.id === mediaId)) return missing();
+      const media = find(roundId)?.round.media.find((m) => m.id === mediaId);
+      if (!media) return missing();
       return ok({
-        url: "/stockflowcommerce-icon.svg",
+        url: media.file,
         expiresAt: new Date(now().getTime() + 300_000).toISOString(),
       });
     },

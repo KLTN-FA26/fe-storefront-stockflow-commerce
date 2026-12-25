@@ -9,6 +9,7 @@ import {
 } from "@/lib/print-samples";
 import { signIn, signOut } from "@/test/render";
 
+import { api } from "./client";
 import { activateMockAdapter } from "./mock-adapter";
 import { MOCK_SAMPLE_ROUND_IDS } from "./mock-fixtures/print-samples";
 
@@ -39,6 +40,16 @@ describe("mock print samples (BE CustomerProductionSampleController, D137)", () 
     expect(waiting.status).toBe("WAITING");
     expect(waiting.skus[0]!.media.length).toBeGreaterThan(0);
     expect((await listAwaitingPrintSamples()).every((s) => s.waitingRoundId)).toBe(true);
+  });
+
+  it("waits for no answer while a round has no photo, and keeps where its files lie to itself", async () => {
+    const sample = await getMyPrintSampleRound(MOCK_SAMPLE_ROUND_IDS.printing);
+    expect(sample.rounds[0]!.status).toBe("NEEDS_MEDIA");
+    expect(sample.waitingRoundId).toBeNull();
+    const all = await api.get("/customer/production-samples/rounds", {
+      params: { page: 0, size: 10 },
+    });
+    expect(JSON.stringify(all.data)).not.toMatch(/"file"/);
   });
 
   it("gives a photo of the round a link, and refuses one of another round", async () => {

@@ -1,0 +1,154 @@
+/*
+ * The camera of the print-method page. Between its first screen and the second it goes nearer: each orange grows out of
+ * its place until its skin fills the column that stood under it, and there the picture gives way to one drawn for that
+ * size. It hangs on the scroll itself, so it follows any hand at any speed, and only layers move: nothing is painted.
+ */
+.page {
+  timeline-scope: --nearer;
+}
+.far {
+  view-timeline: --nearer block;
+  view-timeline-inset: var(--header-h) 0px;
+}
+
+/* The four skins side by side, from one edge of the window to the other, as high as the table under them lets them be. */
+.skins {
+  display: grid;
+  flex: 1 1 auto;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  min-height: 14rem;
+  max-height: 56svh;
+}
+.skin {
+  position: relative;
+  container-type: size;
+}
+/* What the camera sees of one column. Bare paper is white in the pictures: they are laid on the page's own. */
+.lens {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+/* The part of the picture seen near: 150 by 174 of its units at most, about the root of the leaf (draw-skins.ts). */
+.picture {
+  --wide: max(600cqh, 517.24cqw);
+  position: absolute;
+  bottom: calc(50cqh - 0.88889 * var(--wide));
+  left: calc(50cqw - 0.64222 * var(--wide));
+  width: var(--wide);
+  max-width: none;
+  transform-origin: 64.222% 20%;
+}
+.sharp {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100cqw;
+  height: 100cqh;
+}
+.sharp:not([data-drawn]) {
+  visibility: hidden;
+}
+/* Larger than what is seen of it by the rim in which it fades out: on its way it has no edge (draw-skins.ts). */
+.whole {
+  bottom: -2.5rem;
+  left: -2.5rem;
+  width: calc(100cqw + 5rem);
+  height: calc(100cqh + 5rem);
+}
+/* The first inks alone, for the hand that goes over the picture. */
+.fewer {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .page:has([data-camera]) :where(.mark, .words, .picture, .whole) {
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --nearer;
+      animation-range: exit 0% exit 100%;
+    }
+    /* It reaches over the whole first screen from the start, so nothing is laid out anew when the camera is ready. */
+    .lens {
+      top: calc(-1 * max(36rem, 100dvh - var(--header-h)));
+    }
+    .skins:not([data-camera]) .picture {
+      clip-path: inset(calc(0.22222 * var(--wide) - 50cqh) 0 0);
+    }
+    .skins:not([data-camera]) .whole {
+      clip-path: inset(2.5rem 0 0);
+    }
+    .skins[data-camera] :is(.picture, .whole) {
+      will-change: transform, opacity;
+    }
+    .page:has([data-camera]) .picture {
+      animation-name: go, grow, there;
+      animation-timing-function: linear, cubic-bezier(0.4, 0.14, 0.75, 0.45), linear;
+    }
+    .page:has([data-camera]) .whole {
+      animation-name: go, grow, clear;
+      animation-timing-function: linear, cubic-bezier(0.4, 0.14, 0.75, 0.45), linear;
+    }
+    .page:has([data-camera]) .mark {
+      animation-name: left;
+    }
+    .page:has([data-camera]) .words {
+      animation-name: hushed;
+    }
+  }
+}
+@keyframes go {
+  from {
+    translate: var(--x) var(--y);
+  }
+}
+@keyframes grow {
+  from {
+    scale: var(--s);
+  }
+}
+/* The orange of the first screen hands over to its likeness at the first step, and takes over again at the last. */
+@keyframes there {
+  from {
+    opacity: 0;
+  }
+  0.01%,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes left {
+  from {
+    opacity: 1;
+  }
+  0.01%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes clear {
+  from,
+  48% {
+    opacity: 0;
+  }
+  78%,
+  to {
+    opacity: 1;
+  }
+}
+/* What is written under an orange stays where it is and goes out of the way before the skin is there. */
+@keyframes hushed {
+  from {
+    opacity: 1;
+  }
+  4%,
+  to {
+    opacity: 0;
+  }
+}

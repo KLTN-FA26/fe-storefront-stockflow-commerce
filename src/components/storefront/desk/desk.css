@@ -1,0 +1,204 @@
+/*
+ * A customer's page and whatever opens over it (dialogs, lists, menus) share the page's paper and inks, and the
+ * primitives' controls take the shape and the type of the site's own (cta.ts). The primitives themselves stay as the
+ * design tool uses them. `body` carries the marks too (desk-frame.tsx), for what is opened outside the page. A sheet of
+ * paper has inks of its own (globals.css), and what stands on it has to read those, not the page's.
+ */
+[data-desk],
+[data-desk] :is([data-sheet], [data-head]) {
+  --background: var(--bg-surface);
+  --foreground: var(--ink-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--ink-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--ink-primary);
+  --primary: var(--ink-primary);
+  --primary-foreground: var(--bg-surface);
+  --secondary: var(--bg-subtle);
+  --secondary-foreground: var(--ink-primary);
+  --muted-foreground: var(--ink-secondary);
+  --accent-foreground: var(--ink-primary);
+  --border: var(--border-default);
+  --input: var(--border-strong);
+  --ring: var(--ink-primary);
+  --destructive: var(--danger-ink);
+}
+
+:is([data-desk]:not(body), body[data-desk] > [data-slot="dialog-content"]) {
+  [data-slot="button"]:not([data-size^="icon"]) {
+    min-height: 2.75rem;
+    padding-inline: 1.25rem;
+    border-radius: var(--r-sm);
+    font-size: var(--text-note);
+    font-weight: 600;
+  }
+  [data-slot="button"][data-size^="icon"] {
+    border-radius: var(--r-sm);
+  }
+  [data-slot="button"][data-variant="outline"] {
+    border-color: color-mix(in srgb, var(--ink-primary) 55%, transparent);
+    background: transparent;
+  }
+  [data-slot="button"][data-variant="destructive"] {
+    border-color: color-mix(in srgb, currentcolor 55%, transparent);
+    background: transparent;
+  }
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="destructive"]):hover {
+    background: var(--bg-subtle);
+  }
+  [data-slot="button"][data-variant="link"] {
+    padding-inline: 0;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-slot="input-group"],
+    [data-field]
+  ) {
+    min-height: 3rem;
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--stock-white) 55%, var(--bg-surface));
+    font-size: var(--text-support);
+  }
+  /* The shared list and date pickers: fields that are buttons, as each opens what one picks from. */
+  [data-field] {
+    padding-inline: 0.625rem;
+    border-color: var(--border-strong);
+    &:not(:focus-visible) {
+      box-shadow: none;
+    }
+    &[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+  }
+  [data-slot="textarea"] {
+    padding: 0.75rem;
+  }
+  [data-slot="textarea"]:not([rows="1"]) {
+    min-height: 7.5rem;
+  }
+  [data-slot="label"] {
+    font-size: var(--text-note);
+    font-weight: 600;
+  }
+  :is([data-slot="checkbox"], [data-slot="radio-group-item"]) {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-color: color-mix(in srgb, var(--ink-primary) 55%, transparent);
+    background-color: color-mix(in srgb, var(--stock-white) 55%, var(--bg-surface));
+  }
+  [data-slot="checkbox"][data-state="checked"] {
+    border-color: var(--ink-primary);
+    background-color: var(--ink-primary);
+  }
+  [data-slot="alert"] {
+    padding: 0.875rem 1rem;
+    font-size: var(--text-note);
+    > svg {
+      margin-top: 0.25em;
+    }
+  }
+  [data-slot="badge"] {
+    height: auto;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: var(--r-sm);
+    font-size: var(--text-note);
+    white-space: normal;
+  }
+}
+:root[data-theme="dark"]
+  :is([data-desk]:not(body), body[data-desk] > [data-slot="dialog-content"])
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-slot="input-group"],
+    [data-field],
+    [data-slot="checkbox"]:not([data-state="checked"]),
+    [data-slot="radio-group-item"]
+  ) {
+  background: var(--bg-subtle);
+}
+
+/* What opens over the page lies on it as one more sheet: square corners, a sheet's shade, the page's type. */
+body[data-desk] > [data-slot="dialog-overlay"] {
+  /* Black and not the brown of the ink: a veil with a colour of its own turns the page's ground into another one. */
+  background: color-mix(in srgb, black 60%, transparent);
+  backdrop-filter: none;
+}
+body[data-desk] > [data-slot="dialog-content"] {
+  gap: 1.25rem;
+  padding: 1.75rem;
+  border-radius: var(--r-md);
+  font-size: var(--text-support);
+  box-shadow: var(--sh-leaf);
+  /* The cross in the corner: as large to press as any other button. */
+  > [data-slot="dialog-close"] {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  [data-slot="dialog-title"] {
+    padding-right: 2.5rem;
+    font-size: var(--text-section);
+    font-weight: 600;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  [data-slot="dialog-description"] {
+    color: var(--ink-secondary);
+    font-size: var(--text-support);
+  }
+  [data-slot="dialog-footer"] {
+    margin: 0;
+    padding: 0.25rem 0 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+}
+/* In the dark no shade parts it from the page: it is a step lighter, has an edge, and its fields are sunk into it. */
+:root[data-theme="dark"] body[data-desk] > [data-slot="dialog-content"] {
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--ink-primary) 8%, var(--bg-surface));
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-slot="input-group"],
+    [data-field],
+    [data-slot="checkbox"]:not([data-state="checked"]),
+    [data-slot="radio-group-item"]
+  ) {
+    background: var(--bg-surface);
+  }
+}
+body[data-desk]
+  :is(
+    [data-slot="select-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"]
+  ) {
+  border-radius: var(--r-sm);
+  font-size: var(--text-note);
+  box-shadow: var(--sh-leaf);
+}
+/* In the dark a shade shows nothing: what lies over the page is the lighter for it, and has an edge. */
+:root[data-theme="dark"]
+  body[data-desk]
+  :is(
+    [data-slot="select-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"]
+  ) {
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--ink-primary) 8%, var(--bg-surface));
+}
+body[data-desk] :is([data-slot="select-item"], [data-slot="dropdown-menu-item"]) {
+  min-height: 2.75rem;
+  border-radius: var(--r-sm);
+  font-size: var(--text-note);
+}

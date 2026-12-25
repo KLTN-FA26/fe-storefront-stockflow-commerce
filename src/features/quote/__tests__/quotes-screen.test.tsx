@@ -15,6 +15,11 @@ afterEach(() => {
   signOut();
 });
 
+const rowOf = async (number: string) =>
+  (await screen.findByRole("link", { name: new RegExp(`Xem báo giá ${number}$`) })).closest(
+    "article",
+  )!;
+
 describe("QuotesScreen", () => {
   it("lists the quotes with the Vietnamese status, revision, validity and a link", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValue({
@@ -31,11 +36,14 @@ describe("QuotesScreen", () => {
     });
     renderWithProviders(<QuotesScreen />);
 
-    const card = (await screen.findByText("QT-20261120-9001")).closest("article")!;
-    expect(within(card).getByText("Chờ bạn phản hồi")).toBeInTheDocument();
-    expect(within(card).getByText("Số 1")).toBeInTheDocument();
+    const card = await rowOf("QT-20261120-9001");
+    expect(within(card).getByText("Chờ Quý khách trả lời")).toBeInTheDocument();
+    expect(within(card).getByText(/^QT-20261120-9001 · 20\/11\/2099/)).toBeInTheDocument();
+    // The first revision is the quote itself; a later one says so.
+    expect(within(card).queryByText(/Bản sửa số/)).not.toBeInTheDocument();
+    expect(within(await rowOf("QT-2")).getByText("Bản sửa số 2")).toBeInTheDocument();
     expect(
-      within(card).getByRole("link", { name: "Xem báo giá QT-20261120-9001" }),
+      within(card).getByRole("link", { name: /Xem báo giá QT-20261120-9001$/ }),
     ).toHaveAttribute("href", `/account/quotes/${quoteId}`);
     expect(screen.getByText("Đã tạo đơn")).toBeInTheDocument();
     expect(screen.queryByText("SENT")).not.toBeInTheDocument();
@@ -60,10 +68,12 @@ describe("QuotesScreen", () => {
     });
     renderWithProviders(<QuotesScreen />);
 
-    const card = (await screen.findByText("QT-20261120-9001")).closest("article")!;
-    expect(within(card).getByText("Ly cà phê Nhà Mình · 3 dòng")).toBeInTheDocument();
+    const card = await rowOf("QT-20261120-9001");
+    expect(within(card).getByRole("heading")).toHaveTextContent(
+      "Ly cà phê Nhà Mình và 2 mặt hàng khác",
+    );
     expect(within(card).getByText(/76\.140\.000/)).toBeInTheDocument();
-    expect(within(card).getByText(/^Còn [12] ngày$/)).toBeInTheDocument();
+    expect(within(card).getByText(/Còn [12] ngày/)).toBeInTheDocument();
   });
 
   it("links a quote turned into an order to that order, and says where to follow it (sf-04)", async () => {
@@ -80,13 +90,13 @@ describe("QuotesScreen", () => {
     });
     renderWithProviders(<QuotesScreen />);
 
-    const card = (await screen.findByText("QT-20261120-9001")).closest("article")!;
+    const card = await rowOf("QT-20261120-9001");
     expect(within(card).getByRole("link", { name: "Xem đơn SO-20261121-700057" })).toHaveAttribute(
       "href",
       `/account/orders/${orderId}`,
     );
-    expect(within(card).getByText(/^Đã tạo đơn SO-20261121-700057; theo dõi/)).toBeInTheDocument();
-    expect(within(card).queryByText(/Sale sẽ gửi hợp đồng/)).not.toBeInTheDocument();
+    expect(within(card).getByText("Theo dõi ở trang đơn")).toBeInTheDocument();
+    expect(within(card).queryByText(/lập hợp đồng/)).not.toBeInTheDocument();
   });
 
   it("says where a converted quote's order stands once the BE sends its status (sf-04)", async () => {
@@ -103,19 +113,16 @@ describe("QuotesScreen", () => {
     });
     renderWithProviders(<QuotesScreen />);
 
-    const card = (await screen.findByText("QT-20261120-9001")).closest("article")!;
-    expect(
-      within(card).getByText("Đơn SO-20261121-700057 đang ở trạng thái “Đã hủy”."),
-    ).toBeInTheDocument();
-    expect(within(card).queryByText(/theo dõi hợp đồng/)).not.toBeInTheDocument();
+    const card = await rowOf("QT-20261120-9001");
+    expect(within(card).getByText("Đơn đã hủy")).toBeInTheDocument();
   });
 
   it("leaves the expiry chip off a quote far from its deadline or not waiting on the customer", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: bePage([beQuoteRow]) });
     renderWithProviders(<QuotesScreen />);
-    const card = (await screen.findByText("QT-20261120-9001")).closest("article")!;
-    expect(within(card).queryByText(/^Còn \d+ ngày$/)).not.toBeInTheDocument();
-    expect(within(card).queryByText(/Tổng có VAT/)).not.toBeInTheDocument();
+    const card = await rowOf("QT-20261120-9001");
+    expect(within(card).queryByText(/Còn \d+ ngày/)).not.toBeInTheDocument();
+    expect(within(card).getByText(/Hiệu lực đến 04\/12\/2099/)).toBeInTheDocument();
   });
 
   it("sends the status filter of the URL, 0-based page, and says when nothing matches", async () => {
@@ -123,7 +130,7 @@ describe("QuotesScreen", () => {
     const user = userEvent.setup();
     renderWithProviders(<QuotesScreen />, { searchParams: "?status=EXPIRED&page=2" });
 
-    expect(await screen.findByText("Không có báo giá nào ở trạng thái này")).toBeInTheDocument();
+    expect(await screen.findByText("Không có báo giá nào ở mục này")).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith(
       "/quotes",
       expect.objectContaining({ params: { page: 1, size: 10, status: "EXPIRED" } }),
@@ -135,7 +142,7 @@ describe("QuotesScreen", () => {
     );
   });
 
-  it("filters with two buttons, Tất cả and Cần phản hồi (the quotes waiting on the customer), as the orders list does", async () => {
+  it("filters with two buttons, all of them and those waiting on the customer, by the words of the orders list", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValue({ data: bePage([beQuoteRow]) });
     const user = userEvent.setup();
     renderWithProviders(<QuotesScreen />);
@@ -147,8 +154,8 @@ describe("QuotesScreen", () => {
     );
     expect(screen.queryByRole("combobox", { name: "Lọc theo trạng thái" })).not.toBeInTheDocument();
 
-    await user.click(within(group).getByRole("button", { name: "Cần phản hồi" }));
-    expect(within(group).getByRole("button", { name: "Cần phản hồi" })).toHaveAttribute(
+    await user.click(within(group).getByRole("button", { name: "Chờ Quý khách" }));
+    expect(within(group).getByRole("button", { name: "Chờ Quý khách" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -167,7 +174,7 @@ describe("QuotesScreen", () => {
         "true",
       ),
     );
-    expect(within(group).getByRole("button", { name: "Cần phản hồi" })).toHaveAttribute(
+    expect(within(group).getByRole("button", { name: "Chờ Quý khách" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -176,13 +183,13 @@ describe("QuotesScreen", () => {
   it("says there is no quote yet when the customer has none", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: bePage([]) });
     renderWithProviders(<QuotesScreen />);
-    expect(await screen.findByText("Bạn chưa có báo giá nào")).toBeInTheDocument();
+    expect(await screen.findByText("Quý khách chưa có báo giá nào")).toBeInTheDocument();
   });
 
   it("shows a load error with a retry", async () => {
     vi.spyOn(api, "get").mockRejectedValue(new ApiError(400, "UNSUPPORTED_PARAMETER", "bad page"));
     renderWithProviders(<QuotesScreen />);
-    expect(await screen.findByText("Không tải được danh sách báo giá")).toBeInTheDocument();
+    expect(await screen.findByText("Chưa tải được danh sách báo giá")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
   });
 });
@@ -197,7 +204,7 @@ it("shows project names and filters through projectId in the URL and API", async
   }));
   const user = userEvent.setup();
   renderWithProviders(<QuotesScreen />);
-  await screen.findByText("Dự án: Bộ ly");
+  await screen.findByText(/Dự án: Bộ ly$/);
   await user.click(screen.getByLabelText("Dự án"));
   await user.click(await screen.findByRole("option", { name: "Bộ ly" }));
   await waitFor(() =>

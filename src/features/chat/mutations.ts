@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { ORDERS_QUERY_ROOT } from "@/lib/api/query-keys";
+import { ORDERS_QUERY_ROOT, QUOTES_QUERY_ROOT } from "@/lib/api/query-keys";
 
 import {
   actOnCard,
@@ -24,12 +24,6 @@ import type {
   SendAttachmentInput,
   SendTextInput,
 } from "./types";
-
-/**
- * The quote module's cache root. A feature does not import another's keys (feature boundaries),
- * so the root is named here; accepting a quote on its card changes the quote pages too.
- */
-const QUOTES_QUERY_ROOT = ["quotes"] as const;
 
 function putMessage(
   client: QueryClient,

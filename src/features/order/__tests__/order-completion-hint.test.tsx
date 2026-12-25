@@ -28,28 +28,11 @@ afterEach(() => {
 });
 
 describe("OrderCompletionHint (kltn-docs 17 §4.6 bước 21)", () => {
-  it("states the last day to ask for a return and the installments still owing", async () => {
+  it("states the installments still owing; the days for a return stand at each delivery", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: beOrderInstallments() });
-    renderWithProviders(
-      <OrderCompletionHint order={delivered()} now={new Date("2026-11-03T00:00:00Z")} />,
-    );
-    const hint = await screen.findByRole("status");
-    expect(hint).toHaveTextContent(/đến hết ngày 8 thg 11, 2026|08\/11\/2026/);
+    renderWithProviders(<OrderCompletionHint order={delivered()} />);
     expect(await screen.findByText(/Còn 1 đợt thanh toán chưa trả đủ/)).toBeInTheDocument();
-  });
-
-  it("says the order is about to complete once the window passed and nothing is owed", async () => {
-    vi.spyOn(api, "get").mockResolvedValue({
-      data: beOrderInstallments({
-        outstanding: 0,
-        installments: [],
-      }),
-    });
-    renderWithProviders(
-      <OrderCompletionHint order={delivered()} now={new Date("2026-11-20T00:00:00Z")} />,
-    );
-    expect(await screen.findByText("Đơn sắp được hoàn tất")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Đã hết thời hạn đổi / trả hàng.");
+    expect(screen.queryByText(/trả hàng/)).not.toBeInTheDocument();
   });
 
   it("says nothing for an order not delivered, or already completed", () => {

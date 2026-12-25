@@ -6,6 +6,8 @@
  *   socket ticket (the back office does, its token is HttpOnly).
  * - It connects lazily, on the first subscription, and closes a few seconds after the last one goes (a route change
  *   unsubscribes and subscribes again; it should not drop the socket in between).
+ * - The STOMP library is asked for at the first connect, which needs a usable token: every page carries this file, and
+ *   most visitors have no session.
  * - One STOMP subscription per destination, however many listeners: each listener gets every event.
  * - Every (re)connect reads the token again. With no usable token (signed out, or expired: the storefront has no
  *   refresh token, the REST client signs out and sends to the login page) it waits until the token changes
@@ -15,9 +17,6 @@
  *   subscribed again until its listeners re-register, or every reconnect would be refused the same way.
  */
 
-import { Client } from "@stomp/stompjs";
-
-export const STOMP_HEARTBEAT_MS = 10_000;
 export const RECONNECT_BASE_MS = 2_000;
 export const RECONNECT_MAX_MS = 60_000;
 /** How long the socket stays open after its last subscriber left. */
@@ -55,22 +54,36 @@ export type RealtimeSocketFactory = (
   handlers: RealtimeSocketHandlers,
 ) => RealtimeSocket;
 
-export const createStompSocket: RealtimeSocketFactory = (url, token, handlers) => {
-  const client = new Client({
-    brokerURL: url,
-    connectHeaders: { Authorization: `Bearer ${token}` },
-    heartbeatIncoming: STOMP_HEARTBEAT_MS,
-    heartbeatOutgoing: STOMP_HEARTBEAT_MS,
-    reconnectDelay: 0, // reconnects are ours: a fresh token for each, with backoff
-    onConnect: () => handlers.onConnect(),
-    onStompError: (frame) => handlers.onStompError({ headers: frame.headers, body: frame.body }),
-    onWebSocketClose: () => handlers.onWebSocketClose(),
-  });
+/**
+ * A socket at once, whose library is still to come: it connects when that is here, or never if it was closed first
+ * (a sign-out, a last subscriber gone). A library that cannot be loaded counts as a dropped socket, so the backoff
+ * below tries again and the screens keep polling meanwhile.
+ */
+const stompSocketOnDemand: RealtimeSocketFactory = (url, token, handlers) => {
+  let socket: RealtimeSocket | null = null;
+  let closed = false;
   return {
-    activate: () => client.activate(),
-    deactivate: () => client.deactivate(),
-    subscribe: (destination, onBody) =>
-      client.subscribe(destination, (message) => onBody(message.body)),
+    activate: () => {
+      void import("./stomp-socket").then(
+        ({ createStompSocket }) => {
+          if (closed) return;
+          socket = createStompSocket(url, token, handlers);
+          socket.activate();
+        },
+        () => {
+          if (!closed) handlers.onWebSocketClose();
+        },
+      );
+    },
+    deactivate: async () => {
+      closed = true;
+      await socket?.deactivate();
+    },
+    subscribe: (destination, onBody) => {
+      // The connection subscribes from `onConnect` on, which only the loaded socket calls.
+      if (!socket) throw new Error("The socket is not connected yet");
+      return socket.subscribe(destination, onBody);
+    },
   };
 };
 
@@ -106,7 +119,7 @@ export class RealtimeConnection {
   constructor(options: RealtimeConnectionOptions) {
     this.url = options.url;
     this.getToken = options.getToken;
-    this.socketFactory = options.socketFactory ?? createStompSocket;
+    this.socketFactory = options.socketFactory ?? stompSocketOnDemand;
   }
 
   get status(): RealtimeStatus {

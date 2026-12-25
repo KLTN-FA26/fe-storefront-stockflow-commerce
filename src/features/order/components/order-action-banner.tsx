@@ -1,84 +1,71 @@
 "use client";
+
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+
 import { STORE_ROUTES } from "@/constants";
-import type { Contract } from "../contract-schemas";
-import type { Order } from "../types";
-import type { Installment } from "@/lib/installments";
-import { displayGroup, isOrderTerminal } from "../lifecycle";
-import { TRACKED_GROUPS, hasGoodsOnTheRoad } from "../order-tracking-rules";
-import { payLabel } from "./order-next-step";
+import { cta } from "@/components/storefront/cta";
 
-const ACTION = "min-h-11 rounded-[var(--r-md)] px-4";
+import { payLabel, type OrderNextStep } from "../next-step";
 
+const ACTION = cta({ size: "screen" });
+
+/** The next step of an order as the one solid button of its cover; a payment with its amount above it. */
 export function OrderActionBanner({
-  order,
-  contract,
-  payable,
+  step,
+  orderId,
   onContract,
   onShipping,
   onPay,
+  onChoose,
 }: {
-  order: Order;
-  contract?: Contract | null | undefined;
-  payable: Installment | null;
+  step: OrderNextStep;
+  orderId: string;
   onContract: () => void;
   onShipping: () => void;
-  onPay: (id: string) => void;
+  onPay: (installmentId: string) => void;
+  onChoose: (payableId: string) => void;
 }) {
-  const group = displayGroup(order);
-  const supplement = order.openSupplement ?? contract?.openSupplement;
-  let label: string;
-  let button: React.ReactNode;
-  if (isOrderTerminal(order.status) && !payable) return null;
-  if (
-    (group === "AWAITING_CONTRACT" || contract?.status === "SENT") &&
-    supplement?.visibleToCustomer
-  ) {
-    label = "Báo giá bổ sung";
-    button = (
-      <Button asChild className={ACTION}>
-        <Link href={STORE_ROUTES.account.quotes.detail(supplement.quoteId)}>
-          Xem báo giá bổ sung
-        </Link>
-      </Button>
-    );
-  } else if (
-    contract?.status === "SENT" &&
-    !contract.signedAt &&
-    contract.canSign !== false &&
-    !contract.mergeAskPending &&
-    !contract.supplementInPreparation &&
-    !supplement
-  ) {
-    label = "Hợp đồng chờ ký";
-    button = (
-      <Button className={ACTION} onClick={onContract}>
-        Ký hợp đồng
-      </Button>
-    );
-  } else if (payable) {
-    label = payLabel(payable);
-    button = (
-      <Button className={ACTION} onClick={() => onPay(payable.installmentId)}>
-        Chuyển khoản
-      </Button>
-    );
-  } else if (TRACKED_GROUPS.has(group) || hasGoodsOnTheRoad(order)) {
-    label = "Theo dõi giao hàng";
-    button = (
-      <Button className={ACTION} onClick={onShipping}>
-        Xem giao hàng
-      </Button>
-    );
-  } else return null;
+  const press = (label: string, onClick: () => void) => (
+    <button type="button" className={ACTION} onClick={onClick}>
+      {label}
+    </button>
+  );
+  const go = (label: string, href: string) => (
+    <Link href={href} className={ACTION}>
+      {label}
+    </Link>
+  );
+  const button = () => {
+    switch (step.kind) {
+      case "supplement":
+        return go("Xem báo giá bổ sung", STORE_ROUTES.account.quotes.detail(step.quoteId));
+      case "sign":
+        return press("Xem và ký hợp đồng", onContract);
+      case "extend":
+        return go("Nhắn để gia hạn ký", STORE_ROUTES.chat.about("ORDER", orderId));
+      case "pay":
+        return press("Chuyển khoản", () => onPay(step.installment.installmentId));
+      case "answer":
+        return go(
+          "Nhắn cách xử lý",
+          STORE_ROUTES.chat.aboutDelivery(orderId, step.delivery, step.day),
+        );
+      case "sendBack":
+        return go("Xem cách gửi hàng về", STORE_ROUTES.account.returns.detail(step.request.id));
+      case "choose":
+        return press("Chọn cách nhận lại tiền", () => onChoose(step.payableId));
+      case "follow":
+        return press("Xem giao hàng", onShipping);
+    }
+  };
   return (
-    <section
-      aria-label="Việc tiếp theo"
-      className="border-border-default bg-bg-surface flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-lg)] border p-4"
-    >
-      <p className="text-ink-primary text-sm font-semibold">{label}</p>
-      {button}
+    <section aria-label="Việc tiếp theo" className="contents">
+      {step.kind === "pay" ? (
+        <p className="text-support basis-full font-semibold tabular-nums">
+          {payLabel(step.installment)}
+        </p>
+      ) : null}
+      {button()}
     </section>
   );
 }

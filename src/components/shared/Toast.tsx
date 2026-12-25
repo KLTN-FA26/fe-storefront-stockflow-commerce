@@ -1,30 +1,18 @@
 "use client";
 
+import { AlertTriangle, CheckCircle, Info, XCircle } from "lucide-react";
 import { Toaster as SonnerToaster, toast as sonnerToast } from "sonner";
-import { CheckCircle, XCircle, AlertTriangle, Info } from "lucide-react";
 
-/* -------------------------------------------------------------------------- */
-/*  Custom toast renderer — match components-preview.html §Feedback           */
-/*  .toast: border-left 3px solid tone, bg-surface, shadow-lg, r-md          */
-/* -------------------------------------------------------------------------- */
+import { cn } from "@/lib/cn";
 
-const TONE_STYLES = {
-  success: {
-    borderColor: "var(--positive)",
-    icon: <CheckCircle className="text-positive size-4 shrink-0" />,
-  },
-  error: {
-    borderColor: "var(--danger)",
-    icon: <XCircle className="text-danger size-4 shrink-0" />,
-  },
-  warning: {
-    borderColor: "var(--warning)",
-    icon: <AlertTriangle className="text-warning size-4 shrink-0" />,
-  },
-  info: { borderColor: "var(--info)", icon: <Info className="text-info size-4 shrink-0" /> },
+const TONES = {
+  success: { icon: CheckCircle, ink: "text-positive-ink" },
+  error: { icon: XCircle, ink: "text-danger-ink" },
+  warning: { icon: AlertTriangle, ink: "text-warning-ink" },
+  info: { icon: Info, ink: "text-info-ink" },
 } as const;
 
-type ToastTone = keyof typeof TONE_STYLES;
+type ToastTone = keyof typeof TONES;
 
 function ToastContent({
   tone,
@@ -35,29 +23,24 @@ function ToastContent({
   title: string;
   description?: string | undefined;
 }) {
-  const { borderColor, icon } = TONE_STYLES[tone];
+  const { icon: Icon, ink } = TONES[tone];
   return (
-    <div
-      className="border-border-default bg-bg-surface flex items-start gap-2.5 rounded-[var(--r-md)] border px-3.5 py-3 font-sans shadow-[var(--sh-lg)]"
-      style={{ borderLeft: `3px solid ${borderColor}` }}
-    >
-      {icon}
-      <div>
-        <div className="text-ink-primary text-[0.8125rem] font-semibold">{title}</div>
-        {description && <div className="text-ink-secondary mt-0.5 text-xs">{description}</div>}
+    <div className="border-border-default bg-bg-surface text-ink-primary text-note flex items-start gap-3 rounded-[var(--r-sm)] border px-4 py-3.5 font-sans shadow-[var(--sh-leaf)]">
+      <Icon aria-hidden className={cn("mt-px size-5 shrink-0", ink)} />
+      <div className="min-w-0">
+        <p className="font-semibold">{title}</p>
+        {description ? <p className="text-ink-secondary mt-0.5">{description}</p> : null}
       </div>
     </div>
   );
 }
 
-/**
- * Toast system — wraps sonner. Render <ToastProvider /> once in root layout.
- * Toast style matches components-preview.html: left-border tone, icon, title + message.
- */
+/** What was just done, or why it was not: one sheet under the header, at the edge of the window. Once, in the layout. */
 export function ToastProvider() {
   return (
     <SonnerToaster
       position="top-right"
+      offset={{ top: "calc(var(--header-h) + 1rem)", right: "1.5rem" }}
       toastOptions={{
         unstyled: true,
         className: "w-full",

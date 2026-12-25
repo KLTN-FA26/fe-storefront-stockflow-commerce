@@ -13,8 +13,25 @@ const nextConfig: NextConfig = {
     VIETNAM_PROVINCES_API_URL:
       process.env.VIETNAM_PROVINCES_API_URL || "https://provinces.open-api.vn/api/v2",
   },
+  images: {
+    // Between Next's own steps (1200 to 1920, 2048 to 3840) lie the windows people have: 1366 and 1440 wide would get a
+    // picture made for 1920, 2560 one made for 3840. 480 serves what stands at a quarter of a wide window.
+    deviceSizes: [640, 750, 828, 1080, 1200, 1440, 1920, 2048, 2560, 3840],
+    imageSizes: [32, 48, 64, 96, 128, 256, 384, 480],
+  },
   async redirects() {
     return STOREFRONT_REDIRECTS;
+  },
+  async headers() {
+    // The pictures' names carry no hash and any of them may be replaced: kept for a day, then shown while a new one is
+    // fetched. Without this Next has the browser ask for every one of them again at each visit.
+    const kept = [
+      { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+    ];
+    return ["/landing/:path*", "/print/:path*", "/logo.webp", "/logo-192.png"].map((source) => ({
+      source,
+      headers: kept,
+    }));
   },
   async rewrites() {
     return [

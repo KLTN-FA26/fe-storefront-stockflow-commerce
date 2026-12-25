@@ -5,12 +5,12 @@ import { parseAsString, useQueryState } from "nuqs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { refreshDeals, useConversationDeals, useDealMessages } from "../deal-api";
-import { dealTimelineOf, dealTonesOf, hasDealFilters, isKnownFilter } from "../deal-selectors";
+import { dealTimelineOf, isKnownFilter } from "../deal-selectors";
 import { timelineOf, type MessagePages } from "../message-selectors";
 
 import { messageElementId } from "./thread-log";
 
-import type { ChatMessage, ChatMessagePage, ChatReplyTo } from "../types";
+import type { ChatMessage, ChatMessagePage } from "../types";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 
 type Pages = UseInfiniteQueryResult<InfiniteData<ChatMessagePage, unknown>, Error>;
@@ -34,10 +34,19 @@ function elementOnScreen(id: string, frames = 30): Promise<HTMLElement | null> {
   });
 }
 
+/** A message in the middle of the talk; a paper taller than the talk's window from its head. */
+function bringIntoView(message: HTMLElement) {
+  const tall = message.offsetHeight > (message.closest("[role=log]")?.clientHeight ?? Infinity);
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  message.scrollIntoView?.({
+    block: tall ? "start" : "center",
+    behavior: still ? "auto" : "smooth",
+  });
+}
+
 /**
  * Chat by deal, option A, for the open thread: the filter (`?deal=` in the URL, so a link opens the same view), the
- * deals and their tones, the thread under the filter, "Trả lời" and the composer's "Gắn:" chip, and the jump to a
- * quoted message.
+ * deals, the thread under the filter, "Trả lời" and the deal the next message belongs to, and the jump to a message.
  *
  * A filter the customer may not use (a deal not, or no longer, theirs to see) reads as "Tất cả" rather than a 404.
  */
@@ -61,7 +70,6 @@ export function useDealThread(
     () => (filter ? dealTimelineOf(dealMessages.data, whole, filter) : [...whole]),
     [filter, dealMessages.data, whole],
   );
-  const tones = useMemo(() => dealTonesOf(deals.data?.deals ?? []), [deals.data]);
 
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   // The "Gắn: <deal> ×" chip was removed for this filter; choosing another filter brings it back.
@@ -81,7 +89,10 @@ export function useDealThread(
   const reveal = useCallback(async (id: string) => {
     const element = await elementOnScreen(messageElementId(id));
     if (!element) return;
-    element.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    // The keyboard goes along, so that the next Tab reaches the first button of the paper.
+    element.tabIndex = -1;
+    element.focus({ preventScroll: true });
+    bringIntoView(element);
     setFlashId(id);
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlashId(null), FLASH_MS);
@@ -98,7 +109,7 @@ export function useDealThread(
    * one further back loads older pages until its `seq` is in (contract §2).
    */
   const jumpTo = useCallback(
-    async (target: ChatReplyTo) => {
+    async (target: { id: string; seq: number }) => {
       const now = latest.current;
       if (now.timeline.some((message) => message.id === target.id)) return reveal(target.id);
       if (now.filter) await setAsked(null);
@@ -117,10 +128,8 @@ export function useDealThread(
 
   return {
     deals,
-    showFilters: hasDealFilters(deals.data),
     filter,
     setFilter,
-    tones,
     timeline,
     /** The pages the screen pages back through and shows the state of: the filter's, or the whole thread's. */
     pages: filter ? (dealMessages as Pages) : messages,

@@ -28,7 +28,7 @@ describe("mock credit requests (BE CreditRequestController)", () => {
     const page = await listMyCreditRequests();
     expect(page.items.map((r) => r.status)).toEqual(["APPROVED", "REJECTED"]);
     const approved = await getCreditRequest(page.items[0]!.id);
-    expect(approved.approvedLimit).toBe(20_000_000);
+    expect(approved.approvedLimit).toBe(150_000_000);
     expect(approved.files).toHaveLength(1);
     await expect(getCreditRequest("no-such-request")).rejects.toMatchObject({
       status: 404,

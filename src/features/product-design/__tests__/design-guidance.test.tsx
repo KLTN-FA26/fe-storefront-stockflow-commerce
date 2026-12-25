@@ -7,9 +7,9 @@ import { registerMockRoute } from "@/lib/api/mock-adapter";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { getDesign, listDesigns } from "../api";
-import { DesignCard } from "../components/design-card";
 import { DeleteDesignDialog } from "../components/delete-design-dialog";
-import { AnsweringQuoteLink, QuoteRequestStatusBadge } from "../components/quote-request-parts";
+import { DesignTile } from "../components/design-tile";
+import { AnsweringQuoteLink, statusMetaOf } from "../components/quote-request-status";
 import { FailedIssues } from "../components/studio/preflight-panel";
 import { StatusBanner } from "../components/studio/status-banner";
 import { StudioProvider, type StudioServices } from "../components/studio/studio-context";
@@ -18,6 +18,8 @@ import { designBackend } from "./design-backend";
 import { design, ids } from "./fixtures";
 
 // WF-02 SF-3: the customer is told what to do next (audit items 18-21, 42-44).
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.setConfig({ testTimeout: 15_000 });
 const FIRST_READ = { timeout: 3000 } as const;
@@ -114,7 +116,7 @@ describe("an answered quote request (SF-UX-10, R5-5)", () => {
   const renderOutcome = (request: Outcome) =>
     renderWithProviders(
       <>
-        <QuoteRequestStatusBadge request={request} />
+        <p>{statusMetaOf(request).label}</p>
         <AnsweringQuoteLink request={request} />
       </>,
     );
@@ -125,26 +127,25 @@ describe("an answered quote request (SF-UX-10, R5-5)", () => {
     );
     expect(screen.getByText("Đã có báo giá")).toBeInTheDocument();
     expect(screen.queryByText("Đã đóng")).not.toBeInTheDocument();
-    expect(screen.getByText("QT-20261123-0001")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Xem báo giá" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Xem báo giá QT-20261123-0001" })).toHaveAttribute(
       "href",
       `/account/quotes/${QUOTE_ID}`,
     );
   });
 
-  it("WF-02 FE-2: closed as QUOTED before the quote is sent reads 'Sale đang soạn báo giá', no link", () => {
+  it("WF-02 FE-2: closed as QUOTED before the quote is sent reads 'Đang soạn báo giá', no link", () => {
     renderOutcome(closed({ closedOutcome: "QUOTED" }));
-    const badge = screen.getByText("Sale đang soạn báo giá");
-    expect(badge).toHaveAttribute("data-tone", "info");
+    expect(screen.getByText("Đang soạn báo giá")).toBeInTheDocument();
+    expect(statusMetaOf(closed({ closedOutcome: "QUOTED" })).tone).toBe("info");
     expect(screen.queryByText("Đã đóng")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Xem báo giá" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("reads 'Đã đóng' with no link when closed without a quote", () => {
     for (const request of [closed({ closedOutcome: "CLOSED_BY_STAFF" }), closed({})]) {
       const view = renderOutcome(request);
       expect(screen.getByText("Đã đóng")).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "Xem báo giá" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
       view.unmount();
     }
   });
@@ -190,7 +191,7 @@ describe("deleting a returned draft that is a line of its project's open request
     const dialog = await screen.findByRole("dialog");
     expect(
       await within(dialog).findByText(
-        "Xóa nháp sẽ bỏ bản này khỏi yêu cầu báo giá của dự án. Yêu cầu chỉ có bản này nên sẽ đóng.",
+        "Yêu cầu báo giá của dự án chỉ có bản này nên cũng sẽ đóng.",
         undefined,
         FIRST_READ,
       ),
@@ -205,7 +206,7 @@ describe("deleting a returned draft that is a line of its project's open request
     const dialog = await screen.findByRole("dialog");
     expect(
       await within(dialog).findByText(
-        "Xóa nháp sẽ bỏ bản này khỏi yêu cầu báo giá đang mở của dự án.",
+        "Bản này cũng sẽ ra khỏi yêu cầu báo giá đang mở của dự án.",
         undefined,
         FIRST_READ,
       ),
@@ -232,7 +233,7 @@ describe("the approved design's SKU (item 18, BE-2)", () => {
     expect(screen.getByText(approved.customerSku!)).toHaveClass("font-mono");
   });
 
-  it("shows it on the approved card from the list row, with no snapshot read", async () => {
+  it("shows it on the approved design of a project from the list row, with no snapshot read", async () => {
     const backend = await designBackend();
     const page = await listDesigns({ page: 1, size: 20 });
     const approved = page.items.find((d) => d.id === MOCK_DESIGN_IDS.approved)!;
@@ -240,15 +241,14 @@ describe("the approved design's SKU (item 18, BE-2)", () => {
 
     renderWithProviders(
       <>
-        <DesignCard design={approved} />
-        {others.map((d) => (
-          <DesignCard key={d.id} design={d} />
+        {[approved, ...others].map((d) => (
+          <DesignTile key={d.id} design={d} projectId={ids.project} open onDelete={vi.fn()} />
         ))}
       </>,
     );
 
-    expect(screen.getAllByText(/SKU riêng/)).toHaveLength(1);
-    expect(screen.getByText(approved.customerSku!)).toBeInTheDocument();
+    expect(screen.getAllByText(/^Mã hàng /)).toHaveLength(1);
+    expect(screen.getByText(`Mã hàng ${approved.customerSku}`)).toBeInTheDocument();
     const reads = backend.get.mock.calls.filter(([url]) => String(url).endsWith("/snapshot"));
     expect(reads).toHaveLength(0);
   });

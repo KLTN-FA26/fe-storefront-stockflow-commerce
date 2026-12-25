@@ -6,12 +6,12 @@ import { INKS } from "../cup-demo-artwork";
  * sees the one take the other's place.
  */
 export const TRUCK_STILL = {
-  width: 1574,
-  height: 722,
+  width: 1699,
+  height: 725,
   /** Where it lies on the dock's picture and how much of its width it takes. */
   left: 0,
-  top: 0.32586,
-  share: 0.82625,
+  top: 0.32369,
+  share: 0.8914,
 } as const;
 
 export const truckStill = (ink: string) => {

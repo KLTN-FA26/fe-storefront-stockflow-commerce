@@ -3,6 +3,7 @@ import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { contractDocumentDtoSchema } from "./contract-schemas";
 import {
+  fileCheckDtoSchema,
   otpDtoSchema,
   revisionDtoSchema,
   verificationDtoSchema,
@@ -77,5 +78,5 @@ export async function checkContractFile(code: string, file: File) {
   const { data } = await api.post<unknown>(`${verificationBase(code)}/check`, body, {
     headers: { "Content-Type": null },
   });
-  return z.object({ matches: z.boolean().optional() }).parse(data);
+  return fileCheckDtoSchema.parse(data);
 }

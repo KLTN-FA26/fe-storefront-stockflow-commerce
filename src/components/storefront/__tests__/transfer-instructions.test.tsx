@@ -7,7 +7,8 @@ import { ApiError } from "@/lib/api/error";
 import type { InstallmentTransfer } from "@/lib/installments";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { InstallmentTransferSection, TransferInstructionsBlock } from "../transfer-instructions";
+import { InstallmentTransferSection } from "../transfer-instructions";
+import { TransferLines } from "../transfer-paper";
 
 const INSTALLMENT_ID = "7c1f6f0e-3c36-4e0e-9a43-2b0f0d6a1c11";
 const transfer: InstallmentTransfer = {
@@ -25,58 +26,52 @@ const transfer: InstallmentTransfer = {
   dueDate: "2026-11-20",
 };
 
+/** userEvent.setup() installs its own clipboard stub; this one replaces it for the test. */
+function clipboard(writeText: (text: string) => Promise<void>) {
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+}
+
 beforeEach(() => signIn());
 afterEach(() => {
   vi.restoreAllMocks();
   signOut();
 });
 
-describe("TransferInstructionsBlock", () => {
-  it("shows the account, the transfer content, the amount due and the due day", () => {
-    renderWithProviders(<TransferInstructionsBlock transfer={transfer} />);
+describe("TransferLines", () => {
+  it("shows the account, the transfer content, the amount due and the due day beside their names", () => {
+    renderWithProviders(<TransferLines transfer={transfer} />);
 
-    expect(screen.getByRole("heading", { name: "Thông tin chuyển khoản" })).toBeInTheDocument();
-    expect(screen.getByText("Vietcombank")).toBeInTheDocument();
-    expect(screen.getByText("0071000888999")).toBeInTheDocument();
-    expect(screen.getByText("CONG TY TNHH STOCKFLOW")).toBeInTheDocument();
-    expect(screen.getByText("Nội dung chuyển khoản").nextElementSibling).toHaveTextContent(
-      "HD-20261108-000007-1 DOT1",
-    );
-    expect(screen.getByText("Số tiền cần chuyển").nextElementSibling).toHaveTextContent(
-      /3\.750\.000/,
-    );
-    expect(screen.getByText("Hạn thanh toán").nextElementSibling).toHaveTextContent(/20/);
+    const beside = (label: string) => screen.getByText(label).nextElementSibling;
+    expect(beside("Ngân hàng")).toHaveTextContent("Vietcombank");
+    expect(beside("Số tài khoản")).toHaveTextContent("0071000888999");
+    expect(beside("Chủ tài khoản")).toHaveTextContent("CONG TY TNHH STOCKFLOW");
+    expect(beside("Nội dung")).toHaveTextContent("HD-20261108-000007-1 DOT1");
+    expect(beside("Số tiền")).toHaveTextContent(/3\.750\.000/);
+    expect(beside("Hạn thanh toán")).toHaveTextContent("20/11/2026");
   });
 
   it("leaves the due day out when the installment has none (before delivery)", () => {
-    renderWithProviders(<TransferInstructionsBlock transfer={{ ...transfer, dueDate: null }} />);
+    renderWithProviders(<TransferLines transfer={{ ...transfer, dueDate: null }} />);
     expect(screen.queryByText("Hạn thanh toán")).not.toBeInTheDocument();
   });
 
   it("draws the VietQR when the BE sends one, and says what happens after the transfer", () => {
     const { unmount } = renderWithProviders(
-      <TransferInstructionsBlock
-        transfer={{ ...transfer, vietQr: "00020101021238570010A000000727" }}
-      />,
+      <TransferLines transfer={{ ...transfer, vietQr: "00020101021238570010A000000727" }} />,
     );
     expect(screen.getByRole("img", { name: "Mã VietQR chuyển khoản" })).toBeInTheDocument();
-    // The bank feed records the transfer in seconds (SePay): no "accountant in office hours" any more.
-    expect(screen.getByText("Quét để trả")).toBeInTheDocument();
-    expect(screen.getByText("Đúng nội dung")).toBeInTheDocument();
-    expect(screen.getByText("Tự xác nhận")).toBeInTheDocument();
-    expect(screen.queryByText(/kế toán/)).not.toBeInTheDocument();
-    // The chat card does not re-read the installment, so it does not promise the page updates.
-    expect(screen.queryByText("Tự cập nhật")).not.toBeInTheDocument();
+    // Its pages (order, "Thanh toán") re-read what is due by themselves.
+    expect(screen.getByText(/trang này tự ghi nhận/)).toBeInTheDocument();
     unmount();
-    renderWithProviders(<TransferInstructionsBlock transfer={transfer} />);
+    renderWithProviders(<TransferLines transfer={transfer} />);
     expect(screen.queryByRole("img", { name: "Mã VietQR chuyển khoản" })).not.toBeInTheDocument();
   });
 
   it("copies the amount as plain digits for a bank app", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    renderWithProviders(<TransferInstructionsBlock transfer={transfer} />);
+    clipboard(writeText);
+    renderWithProviders(<TransferLines transfer={transfer} />);
 
     await user.click(screen.getByRole("button", { name: "Sao chép số tiền" }));
     expect(writeText).toHaveBeenCalledWith("3750000");
@@ -84,10 +79,9 @@ describe("TransferInstructionsBlock", () => {
 
   it("copies the account number and the transfer content", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    // userEvent.setup() installs its own clipboard stub; replace it for this test.
     const user = userEvent.setup();
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    renderWithProviders(<TransferInstructionsBlock transfer={transfer} />);
+    clipboard(writeText);
+    renderWithProviders(<TransferLines transfer={transfer} />);
 
     await user.click(screen.getByRole("button", { name: "Sao chép số tài khoản" }));
     await user.click(screen.getByRole("button", { name: "Sao chép nội dung chuyển khoản" }));
@@ -97,26 +91,30 @@ describe("TransferInstructionsBlock", () => {
 });
 
 describe("InstallmentTransferSection", () => {
-  it("asks the customer's own installment endpoint and shows the answer", async () => {
+  it("asks the customer's own installment endpoint and shows the answer on a slip that already lies there", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValue({ data: transfer });
     renderWithProviders(<InstallmentTransferSection installmentId={INSTALLMENT_ID} />);
 
+    expect(screen.getByRole("region", { name: "Phiếu chuyển khoản" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Đang tải phiếu chuyển khoản" })).toBeInTheDocument();
     expect(await screen.findByText("0071000888999")).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith(
       `/installments/me/${INSTALLMENT_ID}/transfer-instructions`,
       expect.anything(),
     );
-    // Its pages (order, "Thanh toán") re-read what is due by themselves.
-    expect(screen.getByText("Tự cập nhật")).toBeInTheDocument();
   });
 
-  it("tells the customer to ask Sale when the shop has no account set up (503)", async () => {
+  it("tells the customer whom to ask when the shop has no account set up (503)", async () => {
     vi.spyOn(api, "get").mockRejectedValue(
       new ApiError(503, "TRANSFER_INSTRUCTIONS_UNAVAILABLE", "unavailable"),
     );
     renderWithProviders(<InstallmentTransferSection installmentId={INSTALLMENT_ID} />);
 
     expect(await screen.findByText("Chưa có thông tin chuyển khoản.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nhắn cho chúng tôi" })).toHaveAttribute(
+      "href",
+      "/chat/new",
+    );
     expect(screen.queryByRole("button", { name: /Thử lại/ })).not.toBeInTheDocument();
   });
 

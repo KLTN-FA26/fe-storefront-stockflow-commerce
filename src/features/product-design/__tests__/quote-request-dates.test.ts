@@ -212,8 +212,10 @@ describe("what an add with no date keeps (BE PR #622 addLines / askMerge)", () =
   };
 
   it("says every batch of a request that suggested several, not only the first date", () => {
-    expect(sharedDateHint(several)).toBe("Hiện tại: 3 đợt, 10/01/2027–05/02/2027");
-    expect(sharedDateHint({ desiredDeliveryDate: "2027-01-10" })).toBe("Hiện tại: 10/01/2027");
+    expect(sharedDateHint(several)).toBe("Để trống thì giữ 3 đợt, từ 10/01/2027 đến 05/02/2027");
+    expect(sharedDateHint({ desiredDeliveryDate: "2027-01-10" })).toBe(
+      "Để trống thì giữ ngày 10/01/2027",
+    );
     expect(sharedDateHint(null)).toBeNull();
   });
 

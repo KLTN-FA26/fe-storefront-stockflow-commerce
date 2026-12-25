@@ -1,146 +1,125 @@
 "use client";
 
-import { useEffect } from "react";
-import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { STORE_ROUTES } from "@/constants";
-import { ListPagination } from "@/components/storefront/list-pagination";
-import { ProductGrid, type ProductGridItem } from "@/components/storefront/product-grid";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
+import { cn } from "@/lib/cn";
 
-import { publishCurrentSearch } from "../current-search-store";
-import { CATALOG_QUERY_MAX } from "../schemas";
-
-import { isCatalogSort, toApiSort, type CatalogSort } from "../sorts";
-import { CATALOG_PAGE_SIZE } from "../queries";
-import { useCatalogListing, type CatalogListingItem } from "../use-catalog-listing";
+import { KIND_IDS, groupByKind } from "../kinds";
+import { useMayDesign, useWholeCatalog } from "../queries";
+import { readSort, toApiSort } from "../sorts";
+import { CatalogCover, CatalogSentence } from "./catalog-cover";
 import {
-  CatalogGridSkeleton,
   CatalogLoadError,
+  CatalogLoading,
+  KindSkeleton,
   NoProducts,
-  SearchPrompt,
   SignInRequired,
+  catalogBody,
 } from "./catalog-states";
-import { CatalogToolbar } from "./catalog-toolbar";
+import { GoodsShelf } from "./goods-shelf";
+import { KindTabs } from "./kind-tabs";
+import { SortSelect } from "./sort-select";
+import { WindowNote, isWindowFull } from "./window-note";
 
-const pageParser = parseAsInteger.withDefault(1).withOptions({ history: "push", scroll: true });
+import type { CatalogPrint, KindId } from "../kinds";
+import type { CatalogSort } from "../sorts";
 
-export function toGridItem(item: CatalogListingItem): ProductGridItem {
-  return {
-    id: item.card.variantId,
-    href: STORE_ROUTES.catalog.detail(item.card.slug),
-    name: item.card.title,
-    sku: item.card.sku,
-    actionKey: item.card.slug,
-    imageSrc: item.imageUrl,
-    imageAlt: item.imageAlt,
-  };
-}
+const kindParser = parseAsStringLiteral(KIND_IDS).withOptions({ history: "push", scroll: false });
 
-/** This list's own URL, to come back to after signing in. */
-function here(scope: "catalog" | "search", q: string | undefined, sort: CatalogSort, page: number) {
+/** This list's own address, to come back to after signing in. */
+function here(kind: KindId | null, sort: CatalogSort) {
   const params = new URLSearchParams();
-  if (q) params.set("q", q);
+  if (kind) params.set("kind", kind);
   if (sort !== "default") params.set("sort", sort);
-  if (page > 1) params.set("page", String(page));
-  const path = scope === "search" ? STORE_ROUTES.catalog.search : STORE_ROUTES.catalog.list;
-  return params.size ? `${path}?${params}` : path;
+  return params.size ? `${STORE_ROUTES.catalog.list}?${params}` : STORE_ROUTES.catalog.list;
 }
 
-/**
- * The product list. `scope="search"` is /search?q= (SCRUM-469): without a text it asks for one
- * and calls nothing; `/catalog?q=` redirects there (next.config.ts).
- */
-export function CatalogScreen({ scope = "catalog" }: { scope?: "catalog" | "search" }) {
-  const signedIn = useSignedIn();
-  const [urlPage, setPage] = useQueryState("page", pageParser);
-  const [rawQuery, setQuery] = useQueryState("q", parseAsString);
-  const [rawSort, setSort] = useQueryState("sort", parseAsString);
-  // Whatever the URL says, only what the BE accepts is sent (q ≤ 100, page ≥ 1, known sort).
-  const query = [...(rawQuery?.trim() ?? "")].slice(0, CATALOG_QUERY_MAX).join("") || undefined;
-  const sort: CatalogSort = rawSort && isCatalogSort(rawSort) ? rawSort : "default";
-  const page = Number.isInteger(urlPage) && urlPage >= 1 ? urlPage : 1;
-  const awaitingText = scope === "search" && !query;
-
-  const { page: result, items } = useCatalogListing(
-    { q: query, sort: toApiSort(sort), page, size: CATALOG_PAGE_SIZE },
-    signedIn === true && !awaitingText,
-  );
-  const { data, isPending, isFetching, isPlaceholderData, error, refetch } = result;
-
-  // Tell the header box what /search shows (the text, a sort the BE accepts), and nothing once
-  // the page is left.
-  const shownSort = sort === "default" ? undefined : sort;
-  useEffect(() => {
-    if (scope !== "search") return;
-    publishCurrentSearch({ q: query, sort: shownSort });
-    return () => publishCurrentSearch(undefined);
-  }, [scope, query, shownSort]);
-
-  // `relevance` means newest without a search text; drop it when the text goes away.
-  useEffect(() => {
-    if (!query && sort === "relevance") void setSort(null, { history: "replace" });
-  }, [query, sort, setSort]);
-  // Bring an out-of-range page back to a real one (replace, so Back skips the bad URL).
-  useEffect(() => {
-    if (urlPage !== page) void setPage(page, { history: "replace" });
-    else if (data && !isPlaceholderData && page > Math.max(data.totalPages, 1)) {
-      void setPage(Math.max(data.totalPages, 1), { history: "replace" });
-    }
-  }, [urlPage, page, data, isPlaceholderData, setPage]);
-
-  if (signedIn === undefined) return <CatalogGridSkeleton />;
-  if (!signedIn) return <SignInRequired from={here(scope, query, sort, page)} />;
-  if (awaitingText) return <SearchPrompt />;
-
+/** "In lụa, in offset, in flexo": how this kind of goods is printed. */
+function PrintedBy({ methods = [] }: { methods?: readonly string[] | undefined }) {
+  if (methods.length === 0) return null;
+  const said = methods.join(", ").toLowerCase();
   return (
-    <div className="min-w-0 space-y-4">
-      <CatalogToolbar
-        total={data?.totalElements}
-        query={query}
-        sort={sort}
-        onSortChange={(next) => {
-          void setSort(next === "default" ? null : next);
-          void setPage(1);
-        }}
-        onClearQuery={() => {
-          void setQuery(null);
-          void setPage(1);
-        }}
-      />
-      {isPending ? (
-        <CatalogGridSkeleton />
-      ) : error && !data ? (
-        <CatalogLoadError
-          title="Không tải được danh sách sản phẩm"
-          error={error}
-          onRetry={() => void refetch()}
-          retrying={isFetching}
-        />
-      ) : !data || data.totalElements === 0 ? (
-        <NoProducts
-          query={query}
-          onClear={() => {
-            void setQuery(null);
-            void setPage(1);
-          }}
-        />
-      ) : (
-        <>
-          <div aria-busy={isPlaceholderData}>
-            <ProductGrid products={items.map(toGridItem)} />
-          </div>
-          <ListPagination
-            label="Phân trang sản phẩm"
-            page={data.page}
-            totalPages={data.totalPages}
-            hasPrevious={data.hasPrevious}
-            hasNext={data.hasNext}
-            busy={isPlaceholderData}
-            onPageChange={(next) => void setPage(next)}
+    <p className="text-support text-ink-secondary">
+      {said.charAt(0).toUpperCase() + said.slice(1)}
+    </p>
+  );
+}
+
+/** `/catalog`: every variant we print on, by its kind. One read, nothing to page through. */
+export function CatalogScreen({ print }: { print?: CatalogPrint | undefined }) {
+  const signedIn = useSignedIn();
+  const [kind, setKind] = useQueryState("kind", kindParser);
+  const [rawSort, setSort] = useQueryState("sort", parseAsString);
+  const sort = readSort(rawSort);
+  const { data, isPending, isFetching, isPlaceholderData, error, refetch } = useWholeCatalog(
+    toApiSort(sort),
+    signedIn === true,
+  );
+  const mayDesign = useMayDesign(signedIn === true);
+
+  if (signedIn === undefined) return <CatalogLoading />;
+  if (!signedIn) return <SignInRequired from={here(kind, sort)} />;
+
+  const groups = groupByKind(data?.items ?? [], { bySizes: sort === "default" });
+  // A kind there is none of any more (an old link) shows them all.
+  const active = groups.some(({ id }) => id === kind) ? kind : null;
+  const shown = active ? groups.filter(({ id }) => id === active) : groups;
+  return (
+    <div data-full="">
+      <CatalogCover
+        title="Danh mục đặt in"
+        foot={
+          groups.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-8">
+              <KindTabs
+                kinds={groups}
+                total={data?.items.length ?? 0}
+                active={active}
+                onChange={(next) => void setKind(next)}
+              />
+              <SortSelect
+                sort={sort}
+                searching={false}
+                onChange={(next) => void setSort(next === "default" ? null : next)}
+              />
+            </div>
+          ) : (
+            <div className="h-12" />
+          )
+        }
+      >
+        <CatalogSentence least={print?.least} />
+      </CatalogCover>
+      <div className={catalogBody} aria-busy={isPlaceholderData}>
+        {isPending ? (
+          <KindSkeleton />
+        ) : error && !data ? (
+          <CatalogLoadError
+            title="Chưa tải được danh sách sản phẩm"
+            error={error}
+            onRetry={() => void refetch()}
+            retrying={isFetching}
           />
-        </>
-      )}
+        ) : groups.length === 0 ? (
+          <NoProducts />
+        ) : (
+          <div className={cn("space-y-16", isPlaceholderData && "opacity-60")}>
+            {shown.map((group) => (
+              <GoodsShelf
+                key={group.id}
+                id={`kind-${group.id}`}
+                title={group.name}
+                aside={<PrintedBy methods={print?.methods[group.id]} />}
+                variants={group.cards}
+                mayDesign={mayDesign}
+              />
+            ))}
+          </div>
+        )}
+        {isWindowFull(data?.totalElements) ? <WindowNote sort={sort} /> : null}
+      </div>
     </div>
   );
 }

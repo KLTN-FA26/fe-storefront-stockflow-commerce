@@ -1,11 +1,6 @@
-import Link from "next/link";
-import { Hourglass, MessageCircle } from "lucide-react";
-
-import { STORE_ROUTES } from "@/constants";
-import { Alert } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
-import { RETURN_WINDOW_DAYS, lastReturnDay } from "@/lib/domain/return-window";
-import { formatDate } from "@/lib/format/date";
+import { RETURN_WINDOW_DAYS } from "@/lib/domain/return-window";
 
 import { allowedCancellation, isCancellationRequestable, isOrderTerminal } from "../lifecycle";
 import { DELIVERY_DECISION_HOLD, requestReason } from "../labels";
@@ -20,12 +15,10 @@ interface OrderHelpCardProps {
   mayCancel: boolean;
   /** A cancellation request this browser knows is waiting for Sales to decide. */
   requestPending: boolean;
-  /** The order takes a return now (17 §4.10): the text says until when. The button itself is by the page's title. */
+  /** The order takes a return now (17 §4.10). The button is on the cover, the last day at each delivery. */
   returnable?: boolean | undefined;
   /** The contract's complaint period in days, else the BE default (SF-UX-34). */
   windowDays?: number | undefined;
-  /** When the goods were delivered, for the last day a return can be asked. */
-  deliveredAt?: string | undefined;
 }
 
 type CancelMode = "cancel" | "request" | null;
@@ -42,47 +35,45 @@ function cancellationOf(order: Order, requestPending: boolean): CancelMode {
 }
 
 /**
- * "… trong 10 ngày kể từ ngày giao (đến hết 03/12/2026)": the contract's own period, not a fixed
- * seven days (SF-UX-34), and the last day when the delivery day is known.
+ * "… trong 10 ngày kể từ ngày giao": the contract's own period, not a fixed seven days (SF-UX-34). It runs for each
+ * delivery on its own, so the day is said there and not here.
  */
-export function returnWindowText(days: number, deliveredAt: string | undefined): string {
-  const until = deliveredAt
-    ? ` (đến hết ${formatDate(lastReturnDay(deliveredAt, days).toISOString())})`
-    : "";
-  return `Hàng nhận được bị lỗi, hỏng hoặc giao sai? Gửi yêu cầu trả hàng kèm ảnh trong ${days} ngày kể từ ngày giao${until}.`;
-}
+export const returnWindowText = (days: number): string =>
+  `Hàng nhận được bị lỗi, hỏng hoặc giao sai? Gửi yêu cầu trả hàng kèm ảnh trong ${days} ngày kể từ ngày giao.`;
 
 function helpText(
   order: Order,
   mode: CancelMode,
   possible: CancelMode,
   mayCancel: boolean,
-  returnWindow: { days: number; deliveredAt: string | undefined } | null,
+  returnDays: number | null,
 ) {
   // D58 §2.K: đơn giữ vì hàng giao chưa thành công — việc của khách là trả lời Sale, nói điều đó trước
   if (order.holdReasonPublic === "AWAITING_DELIVERY_DECISION" && mode !== "request") {
     return DELIVERY_DECISION_HOLD;
   }
-  if (returnWindow) return returnWindowText(returnWindow.days, returnWindow.deliveredAt);
+  if (returnDays !== null) return returnWindowText(returnDays);
   if (mode === "cancel") {
-    return "Bạn có thể hủy đơn khi đơn chưa chuyển cho kho hoặc sản xuất, hoặc chat với Sale nếu cần đổi thông tin.";
+    return "Quý khách có thể hủy đơn khi đơn chưa chuyển cho kho hoặc sản xuất. Cần đổi thông tin, hãy nhắn cho chúng tôi.";
   }
   if (mode === "request") return requestReason(order.status, order.holdReasonPublic).help;
   if (possible !== null) {
     return mayCancel
-      ? "Có thắc mắc về đơn này? Sale phụ trách đơn luôn sẵn sàng hỗ trợ qua chat."
-      : "Tài khoản của bạn hiện không thể tự hủy đơn. Hãy chat với Sale để được hỗ trợ.";
+      ? "Cần hỏi về đơn này, Quý khách nhắn cho chúng tôi qua chat."
+      : "Tài khoản này không tự hủy được đơn. Vui lòng nhắn cho chúng tôi.";
   }
   if (order.status === ORDER_STATUS_UNKNOWN) {
-    return "Nếu bạn cần hủy hoặc thay đổi đơn này, hãy chat với Sale.";
+    return "Cần hủy hoặc thay đổi đơn này, Quý khách nhắn cho chúng tôi.";
   }
-  return isOrderTerminal(order.status)
-    ? "Có thắc mắc về đơn này? Sale phụ trách đơn luôn sẵn sàng hỗ trợ qua chat."
-    : "Đơn đã được đóng gói hoặc giao đi nên không thể hủy. Nếu cần trả hàng, hãy chat với Sale.";
+  if (isOrderTerminal(order.status)) {
+    return "Cần hỏi về đơn này, Quý khách nhắn cho chúng tôi qua chat.";
+  }
+  const gone = order.status === "DELIVERED" ? "Đơn đã giao" : "Đơn đã được đóng gói hoặc giao đi";
+  return `${gone} nên không thể hủy. Nếu cần trả hàng, Quý khách nhắn cho chúng tôi.`;
 }
 
 /**
- * Support first, cancellation second: cancelling is a quiet secondary action. The BE's
+ * What one may still ask of the order, cancelling a quiet action under it; the chat about it stands on the cover. The BE's
  * allowedActions decide what it will do — cancel at once or record a request Sales decide (since the
  * 4B rescope always a request: the order runs under a signed contract) — and the button says which.
  */
@@ -93,64 +84,44 @@ export function OrderHelpCard({
   requestPending,
   returnable = false,
   windowDays = RETURN_WINDOW_DAYS,
-  deliveredAt,
 }: OrderHelpCardProps) {
   const possible = cancellationOf(order, requestPending);
   const mode = mayCancel ? possible : null;
+  // The closed request above it has just said why the order cannot be cancelled, and nothing else is left to ask here.
+  if (
+    order.cancellationRequest?.status === "EXPIRED" &&
+    possible === null &&
+    !returnable &&
+    !order.holdReasonPublic &&
+    !isOrderTerminal(order.status)
+  ) {
+    return null;
+  }
 
   return (
-    <section
-      aria-labelledby="order-help-heading"
-      className="bg-bg-surface border-border-default space-y-3 rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--card-shadow)]"
-    >
-      <div>
-        <h2
-          id="order-help-heading"
-          className="font-display text-ink-primary text-base font-semibold"
-        >
-          Cần hỗ trợ?
-        </h2>
-        <p className="text-ink-secondary mt-1 text-sm">
-          {helpText(
-            order,
-            mode,
-            possible,
-            mayCancel,
-            returnable ? { days: windowDays, deliveredAt } : null,
-          )}
-        </p>
-      </div>
+    <section aria-labelledby="order-help-heading" className="desk-block text-note space-y-3">
+      <h2 id="order-help-heading" className="text-support font-semibold">
+        Cần hỗ trợ?
+      </h2>
+      <p className="text-pretty">
+        {helpText(order, mode, possible, mayCancel, returnable ? windowDays : null)}
+      </p>
       {requestPending && mode === "request" ? (
-        <div role="status">
-          <Alert tone="info" title="Đã gửi yêu cầu hủy.">
-            <Hourglass aria-hidden className="mr-1 inline size-3.5" />
-            Sale đang xem xét. Đơn giữ nguyên trạng thái cho đến khi có quyết định, và chúng tôi sẽ
-            liên hệ với bạn.
-          </Alert>
-        </div>
+        <Notice title="Đã gửi yêu cầu hủy">
+          Chúng tôi đang xem xét và sẽ liên hệ với Quý khách. Đơn giữ nguyên trạng thái cho đến khi
+          có quyết định.
+        </Notice>
       ) : null}
-      <div className="flex flex-col gap-2">
-        <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link
-            href={STORE_ROUTES.chat.about("ORDER", order.orderId)}
-            aria-label={`Chat tư vấn về đơn ${order.orderNumber}`}
-          >
-            <MessageCircle aria-hidden className="mr-2 size-4" />
-            Chat tư vấn
-          </Link>
+      {mode && !(requestPending && mode === "request") ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => onCancel(mode)}
+          aria-label={`${mode === "cancel" ? "Hủy đơn hàng" : "Gửi yêu cầu hủy đơn hàng"} ${order.orderNumber}`}
+        >
+          {mode === "cancel" ? "Hủy đơn hàng" : "Gửi yêu cầu hủy"}
         </Button>
-        {mode && !(requestPending && mode === "request") ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="border-border-strong text-danger-ink hover:bg-bg-subtle min-h-11 rounded-[var(--r-md)] px-5"
-            onClick={() => onCancel(mode)}
-            aria-label={`${mode === "cancel" ? "Hủy đơn hàng" : "Gửi yêu cầu hủy đơn hàng"} ${order.orderNumber}`}
-          >
-            {mode === "cancel" ? "Hủy đơn hàng" : "Gửi yêu cầu hủy"}
-          </Button>
-        ) : null}
-      </div>
+      ) : null}
     </section>
   );
 }

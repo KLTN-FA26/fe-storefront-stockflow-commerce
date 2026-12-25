@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { beInstallment } from "@/lib/installments/__tests__/fixtures";
 import { installmentDtoSchema } from "@/lib/installments/schemas";
-import { OrderInstallmentRow } from "@/features/order/components/order-installment-row";
 
 import { MyInstallmentRow } from "./my-installment-row";
 
@@ -21,27 +20,19 @@ const reduced = installmentDtoSchema.parse(
 const plain = installmentDtoSchema.parse(beInstallment({ reducedAmount: 0 }));
 
 describe("installment rows — reducedAmount", () => {
-  it("account page row shows “Đã giảm” only when the installment was reduced", () => {
+  it("shows “Đã giảm” beside the whole amount only when the installment was reduced", () => {
     const { rerender } = render(
       <ul>
         <MyInstallmentRow installment={reduced} />
       </ul>,
     );
     expect(screen.getByText("Đã giảm").nextElementSibling).toHaveTextContent(/37\.800\.000/);
+    expect(screen.getByText("Cả đợt").nextElementSibling).toHaveTextContent(/75\.600\.000/);
     rerender(
       <ul>
         <MyInstallmentRow installment={plain} />
       </ul>,
     );
     expect(screen.queryByText("Đã giảm")).not.toBeInTheDocument();
-  });
-
-  it("order page row says how much was taken off", () => {
-    render(
-      <ul>
-        <OrderInstallmentRow installment={reduced} open={false} onOpenChange={() => {}} />
-      </ul>,
-    );
-    expect(screen.getByText(/do đóng phần hàng chưa giao/)).toHaveTextContent(/37\.800\.000/);
   });
 });

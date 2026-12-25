@@ -195,6 +195,24 @@ describe("RealtimeConnection", () => {
     expect(connection.status).toBe("idle");
   });
 
+  it("takes a STOMP library that cannot be loaded for a dropped socket, and tries again", async () => {
+    vi.doMock("./stomp-socket", () => {
+      throw new Error("The chunk did not arrive");
+    });
+    const connection = new RealtimeConnection({
+      url: "ws://localhost:18080/ws",
+      getToken: () => "token-1",
+    });
+    const statuses: string[] = [];
+    connection.onStatus(() => statuses.push(connection.status));
+    connection.subscribe("/topic/a", () => undefined);
+    expect(statuses).toEqual(["connecting"]);
+    await vi.waitFor(() => expect(connection.status).toBe("disconnected"));
+    await vi.advanceTimersByTimeAsync(RECONNECT_BASE_MS);
+    expect(statuses.slice(0, 3)).toEqual(["connecting", "disconnected", "connecting"]);
+    vi.doUnmock("./stomp-socket");
+  });
+
   it("tells status listeners when it connects and drops", () => {
     const { connection, sockets } = setup();
     const statuses: string[] = [];

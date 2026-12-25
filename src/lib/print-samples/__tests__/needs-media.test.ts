@@ -17,7 +17,7 @@ describe("NEEDS_MEDIA round", () => {
       rounds: [round],
     });
     expect(sampleRoundStatusMeta(round.status)).toMatchObject({
-      label: "Đang chờ ảnh mẫu",
+      label: "Chúng tôi đang chụp ảnh mẫu",
       tone: "info",
     });
     expect(canAnswerRound(sample, round)).toBe(false);

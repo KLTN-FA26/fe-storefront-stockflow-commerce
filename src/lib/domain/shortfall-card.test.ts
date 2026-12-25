@@ -36,8 +36,8 @@ describe("customerShortfallCardSchema — không lộ dữ liệu nội bộ (16
 });
 
 describe("hướng xử lý — khách chỉ xem, Sale chốt (GT-43)", () => {
-  it("SENT = 'Đang chờ cửa hàng xử lý'", () => {
-    expect(shortfallStatusMeta("SENT").label).toBe("Đang chờ cửa hàng xử lý");
+  it("SENT = 'Chờ thống nhất cách xử lý'", () => {
+    expect(shortfallStatusMeta("SENT").label).toBe("Chờ thống nhất cách xử lý");
   });
   it("các hướng còn chọn được chỉ hiện khi thẻ chờ Sale xử lý", () => {
     expect(offeredShortfallOptions(card).map((option) => option.choice)).toEqual([
@@ -63,11 +63,11 @@ describe("hướng xử lý — khách chỉ xem, Sale chốt (GT-43)", () => {
     expect(chosenShortfallLabel(card)).toBeNull();
   });
   it.each([
-    ["SALES", "Sale đã chọn: Bớt"],
-    ["UNDER_THRESHOLD", "Cách xử lý: Bớt (trong dung sai của hợp đồng)"],
-    ["EXPIRED", "Cách xử lý: Bớt (quá hạn thống nhất với Sale)"],
-    ["CUSTOMER", "Bạn đã chọn: Bớt"],
-    [null, "Cách xử lý: Bớt"],
+    ["SALES", "Chúng tôi đã chọn: Bớt khỏi đơn"],
+    ["UNDER_THRESHOLD", "Cách xử lý: Bớt khỏi đơn (trong dung sai của hợp đồng)"],
+    ["EXPIRED", "Cách xử lý: Bớt khỏi đơn (đã quá hạn thống nhất)"],
+    ["CUSTOMER", "Quý khách đã chọn: Bớt khỏi đơn"],
+    [null, "Cách xử lý: Bớt khỏi đơn"],
   ] as const)("ai chốt: %s → %s", (choiceSource, text) => {
     expect(chosenShortfallText({ ...card, choice: "REDUCE", choiceSource })).toBe(text);
   });
@@ -81,12 +81,12 @@ describe("ngưỡng + lý do", () => {
     expect(shortfallThresholdText(card)).toMatch(/vượt dung sai/);
     expect(shortfallThresholdText({ ...card, aboveThreshold: false })).toMatch(/được bớt/);
     expect(shortfallThresholdText({ ...card, legacyContract: true })).toBe(
-      "Cửa hàng thống nhất với bạn cách xử lý phần thiếu.",
+      "Chúng tôi thống nhất với Quý khách cách xử lý phần thiếu.",
     );
   });
   it("lý do chỉ ở mức nhóm: hư / sai hàng / thất lạc", () => {
-    expect(shortfallReasonText(["WET", "TORN", "MISSING"])).toBe("Hư hỏng, Thất lạc");
-    expect(shortfallReasonText(["WRONG_ITEM"])).toBe("Sai hàng");
+    expect(shortfallReasonText(["WET", "TORN", "MISSING"])).toBe("hư hỏng, thất lạc");
+    expect(shortfallReasonText(["WRONG_ITEM"])).toBe("sai hàng");
     expect(shortfallReasonText(["NEW_CODE"])).toBeNull();
   });
 });

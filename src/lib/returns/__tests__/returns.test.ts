@@ -166,7 +166,7 @@ describe("customer returns — rules", () => {
   it("explains the BE refusals in Vietnamese, by code", () => {
     expect(
       describeReturnError(new ApiError(409, "RETURN_WINDOW_CLOSED", "The return window closed")),
-    ).toContain("quá hạn đổi / trả");
+    ).toContain("quá hạn trả hàng");
     expect(
       describeReturnError(new ApiError(409, "RETURN_CUSTOM_ITEM_NOT_DEFECTIVE", "printed")),
     ).toContain("in theo thiết kế");
@@ -186,7 +186,7 @@ describe("goods received and the draft receipt refusal (G4 BE-23)", () => {
   it("words RETURN_RECEIPT_DRAFT_OPEN in Vietnamese", () => {
     expect(
       describeReturnError(new ApiError(409, "RETURN_RECEIPT_DRAFT_OPEN", "being counted")),
-    ).toMatch(/^Kho đang kiểm đếm một thùng hàng trả của yêu cầu này nên chưa rút được yêu cầu/);
+    ).toMatch(/^Kho đang kiểm đếm một thùng hàng trả của yêu cầu này nên chưa rút được/);
   });
 });
 
@@ -228,7 +228,7 @@ describe("canWithdrawReturn (BE cancel: RETURN_GOODS_PARTLY_RECEIVED, WF-05 TH-3
   });
 });
 
-describe("a return closed without a refund never reads 'Đã hoàn tiền' (SF-01, WF-05 Q-4)", () => {
+describe("a return closed without a refund never reads 'Được hoàn tiền' (SF-01, WF-05 Q-4)", () => {
   const resolved = (over: Record<string, unknown> = {}) =>
     customerReturnDtoSchema.parse(
       beReturn({
@@ -245,7 +245,7 @@ describe("a return closed without a refund never reads 'Đã hoàn tiền' (SF-0
   it("reads the BE's outcome and refusal reason, with the fixed Vietnamese labels", () => {
     const refused = resolved({ outcome: "REFUSED", refusalReason: "CUSTOMER_DAMAGE" });
     expect(refundOutcome(refused)).toBe("REFUSED");
-    expect(returnStatusMeta(refused).label).toBe("Đã xử lý — không hoàn tiền");
+    expect(returnStatusMeta(refused).label).toBe("Đã xử lý, không hoàn tiền");
     expect(RETURN_REFUSAL_REASON_LABEL[refused.refusalReason!]).toBe("Hư hỏng do bảo quản/sử dụng");
     expect(RETURN_REFUSAL_REASON_LABEL.NOT_DEFECTIVE).toBe("Không phát hiện lỗi");
     expect(RETURN_REFUSAL_REASON_LABEL.OUT_OF_POLICY).toBe("Ngoài chính sách trả hàng");
@@ -278,11 +278,11 @@ describe("a return closed without a refund never reads 'Đã hoàn tiền' (SF-0
     expect(refundOutcome(resolved({ refundedAmount: null, offsetAmount: null }))).toBe(
       "NOTHING_TO_REFUND",
     );
-    expect(returnStatusMeta(resolved()).label).not.toBe("Đã hoàn tiền");
+    expect(returnStatusMeta(resolved()).label).not.toBe("Được hoàn tiền");
     // Only the deduction from installments still owed is still a refund to the customer.
     const offset = resolved({ offsetAmount: 150_000 });
     expect(refundOutcome(offset)).toBe("REFUNDED");
-    expect(returnStatusMeta(offset).label).toBe("Đã hoàn tiền");
+    expect(returnStatusMeta(offset).label).toBe("Được hoàn tiền");
   });
 
   it("never trusts a REFUNDED outcome that carries no money", () => {
@@ -301,12 +301,12 @@ describe("a return closed without a refund never reads 'Đã hoàn tiền' (SF-0
         offsetAmount: 0,
         ...over,
       });
-    expect(returnStatusMeta(row({})).label).toBe("Đã xử lý — không hoàn tiền");
+    expect(returnStatusMeta(row({})).label).toBe("Đã xử lý, không hoàn tiền");
     expect(
       returnStatusMeta(row({ settlementAmount: 300_000, refundedAmount: 300_000 })).label,
-    ).toBe("Đã hoàn tiền");
+    ).toBe("Được hoàn tiền");
     expect(returnStatusMeta(row({ outcome: "REFUSED", settlementAmount: 0 })).label).toBe(
-      "Đã xử lý — không hoàn tiền",
+      "Đã xử lý, không hoàn tiền",
     );
   });
 

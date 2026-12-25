@@ -9,7 +9,8 @@
  * When USE_MOCK=true the mock adapter (mock-adapter.ts) replaces the default
  * adapter so every call resolves against the mock route table; otherwise, with
  * DESIGN_USE_MOCK on, it serves the design API only and every other call reaches
- * the BE — component code stays identical either way.
+ * the BE — component code stays identical either way. The switch is mock-mode.ts,
+ * which this client reports to below; the mock itself is never imported from here.
  *
  * Base URL is always same-origin "/api" — the real backend URL (API_URL) is
  * server-only and never inlined into the client bundle. next.config.ts
@@ -19,6 +20,7 @@
 import axios, { type AxiosError, type AxiosResponse } from "axios";
 import { readBlobErrorBody } from "./blob-error";
 import { ApiError, type ApiErrorBody } from "./error";
+import { followMockMode } from "./mock-mode";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { isTokenExpired } from "@/lib/auth/jwt";
 import { endSession, redirectToLogin } from "@/lib/auth/session";
@@ -36,6 +38,8 @@ export const api = axios.create({
   timeout: 15_000,
   headers: { "Content-Type": "application/json", "Accept-Language": BACKEND_ACCEPT_LANGUAGE },
 });
+
+followMockMode(api, () => axios.getAdapter(api.defaults.adapter ?? axios.defaults.adapter));
 
 /* ── Request interceptor ─────────────────────────────────────────────── */
 

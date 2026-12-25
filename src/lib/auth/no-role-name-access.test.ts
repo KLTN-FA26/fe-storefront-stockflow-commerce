@@ -88,6 +88,12 @@ const ALLOWED: Array<{ file: string; line?: string; reason: string }> = [
     reason: "mock BE: the roles echo of GET /identity/me/permissions, display only",
   },
   {
+    file: "lib/api/mock-fixtures/order-refunds.ts",
+    line: 'choiceSource: "CUSTOMER"',
+    reason:
+      "mock BE: who chose between a refund and a credit, a field of the payable the page only reads",
+  },
+  {
     file: "features/quote-request-progress/schemas.ts",
     line: 'export const HOLDER_CUSTOMER = "CUSTOMER";',
     reason:

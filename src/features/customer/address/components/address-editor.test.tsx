@@ -8,7 +8,10 @@ import { ApiError } from "@/lib/api/error";
 
 import { AddressEditor } from "./address-editor";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/account/addresses/new",
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+}));
 // jsdom has no ResizeObserver; Radix checkbox/radio measure themselves with it.
 vi.stubGlobal(
   "ResizeObserver",
@@ -58,7 +61,7 @@ describe("AddressEditor states", () => {
       .mockResolvedValueOnce({ data: [] });
     renderEditor();
 
-    expect(await screen.findByText("Không tải được sổ địa chỉ")).toBeInTheDocument();
+    expect(await screen.findByText("Chưa tải được sổ địa chỉ")).toBeInTheDocument();
     expect(screen.getByText(/corr-1/)).toBeInTheDocument();
     expect(screen.queryByText("Không tìm thấy địa chỉ")).not.toBeInTheDocument();
 

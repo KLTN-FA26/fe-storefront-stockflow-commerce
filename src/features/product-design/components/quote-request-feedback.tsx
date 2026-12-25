@@ -3,22 +3,15 @@
 import { Controller } from "react-hook-form";
 import type { ReactNode } from "react";
 
-import { FLOW_TEXT } from "@/constants/product-design-quote-request-feedback-text";
-
-import { DatePicker } from "@/components/shared/DatePicker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { MAX_QUOTE_CARTONS, vnToday, type KeptDates } from "../quote-request-rules";
+import { MAX_QUOTE_CARTONS, type KeptDates } from "../quote-request-rules";
 
+import { DesiredDateInput } from "./desired-date-input";
 import { QuoteDesiredDates } from "./desired-dates-controls";
 import { described, CartonsInPieces } from "./quote-request-fields";
-import {
-  SHARED_DATE_LABEL,
-  sharedDateHint,
-  REQUIRED_MARK,
-  FIELD_ERROR,
-} from "./quote-request-status";
+import { sharedDateHint, REQUIRED_MARK, FIELD_ERROR } from "./quote-request-status";
 
 import type { QuoteRequestFormValues, QuoteRequestInput } from "../types";
 import type { Control, FieldErrors, UseFormRegister } from "react-hook-form";
@@ -49,7 +42,6 @@ export function QuoteRequestFields({
   unitsPerCarton?: number | null | undefined;
   /** The cartons as typed, for the live count of pieces. */
   cartons?: string | undefined;
-  /** The open request's date, kept when the field is left blank. */
   /** What a blank date keeps (`sharedDateHint`); undefined while not known. */
   keptDate?: KeptDates | null | undefined;
   children?: ReactNode;
@@ -57,14 +49,12 @@ export function QuoteRequestFields({
 }) {
   const cartonsId = `${idPrefix}-cartons`;
   const dateId = `${idPrefix}-date`;
-  const dateHint = keptDate === undefined ? null : sharedDateHint(keptDate);
   const cartonsError = errors.cartons?.message;
-  const dateError = errors.desiredDeliveryDate?.message;
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-6">
       <div className="grid gap-2">
         <Label htmlFor={cartonsId} className={REQUIRED_MARK}>
-          {FLOW_TEXT.quoteRequestFeedbackText1}
+          Số thùng mong muốn
         </Label>
         <Input
           id={cartonsId}
@@ -73,7 +63,7 @@ export function QuoteRequestFields({
           min={1}
           max={MAX_QUOTE_CARTONS}
           step={1}
-          className="min-h-11 tabular-nums"
+          className="tabular-nums"
           disabled={disabled}
           aria-required="true"
           aria-invalid={cartonsError ? true : undefined}
@@ -89,8 +79,8 @@ export function QuoteRequestFields({
           unitsPerCarton={unitsPerCarton}
           cartons={cartons}
         />
-        <p id={`${cartonsId}-hint`} className="text-ink-tertiary text-xs">
-          {FLOW_TEXT.quoteRequestFeedbackText2}
+        <p id={`${cartonsId}-hint`} className="text-ink-secondary text-note">
+          Số chính thức nằm trong báo giá.
         </p>
         {cartonsError ? (
           <p id={`${cartonsId}-error`} role="alert" className={FIELD_ERROR}>
@@ -106,41 +96,22 @@ export function QuoteRequestFields({
           idPrefix={idPrefix}
           disabled={disabled}
         >
-          <div className="grid gap-2">
-            <Label htmlFor={dateId}>{SHARED_DATE_LABEL}</Label>
-            <Controller
-              control={control}
-              name="desiredDeliveryDate"
-              render={({ field }) => (
-                <DatePicker
-                  id={dateId}
-                  value={field.value ?? ""}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  ref={field.ref}
-                  min={vnToday()}
-                  clearable
-                  disabled={disabled}
-                  aria-invalid={dateError ? true : undefined}
-                  aria-describedby={
-                    [dateHint ? `${dateId}-hint` : "", dateError ? `${dateId}-error` : ""]
-                      .filter(Boolean)
-                      .join(" ") || undefined
-                  }
-                />
-              )}
-            />
-            {dateHint ? (
-              <p id={`${dateId}-hint`} className="text-ink-tertiary text-xs">
-                {dateHint}
-              </p>
-            ) : null}
-            {dateError ? (
-              <p id={`${dateId}-error`} role="alert" className={FIELD_ERROR}>
-                {dateError}
-              </p>
-            ) : null}
-          </div>
+          <Controller
+            control={control}
+            name="desiredDeliveryDate"
+            render={({ field }) => (
+              <DesiredDateInput
+                id={dateId}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                ref={field.ref}
+                hint={keptDate === undefined ? null : sharedDateHint(keptDate)}
+                error={errors.desiredDeliveryDate?.message}
+                disabled={disabled}
+              />
+            )}
+          />
         </QuoteDesiredDates>
       ) : null}
     </div>

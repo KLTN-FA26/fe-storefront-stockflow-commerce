@@ -75,58 +75,58 @@ export const ORDER_STATUS_GROUP_META: Record<
   },
   AWAITING_PAYMENT: {
     ...ORDER_STATUS.AWAITING_PAYMENT,
-    hint: "Hệ thống tự xác nhận khoản chuyển vài giây sau khi tiền về, rồi đơn được xử lý tiếp.",
+    hint: "Đơn được làm tiếp sau khi Quý khách thanh toán.",
   },
   UNDER_REVIEW: {
     ...ORDER_STATUS.UNDER_REVIEW,
-    hint: "Đơn đang được kiểm tra. Chúng tôi sẽ liên hệ bạn nếu cần thêm thông tin.",
+    hint: "Đơn đang được kiểm tra. Chúng tôi sẽ liên hệ Quý khách nếu cần thêm thông tin.",
   },
   CONFIRMED: {
     ...ORDER_STATUS.CONFIRMED,
-    hint: "Chúng tôi đã xác nhận đơn và sắp bắt đầu chuẩn bị cho bạn.",
+    hint: "Chúng tôi đã xác nhận đơn và sắp bắt đầu chuẩn bị hàng.",
   },
   AWAITING_STOCK: {
     ...ORDER_STATUS.AWAITING_STOCK,
-    hint: "Hàng của đơn đang được sản xuất và sẽ nhập kho trước khi giao cho bạn.",
+    hint: "Hàng của đơn đang được sản xuất và sẽ nhập kho trước khi giao.",
   },
   IN_PRODUCTION: {
     ...ORDER_STATUS.IN_PRODUCTION,
-    hint: "Sản phẩm của bạn đang được sản xuất.",
+    hint: "Hàng của đơn đang được sản xuất và sẽ nhập kho trước khi giao.",
   },
   PREPARING: {
     ...ORDER_STATUS.PREPARING,
-    hint: "Kho đang lấy và đóng gói đơn hàng của bạn.",
+    hint: "Kho đang lấy và đóng gói hàng của đơn.",
   },
   SHIPPING: {
     ...ORDER_STATUS.SHIPPING,
-    hint: "Đơn đã rời kho và đang trên đường giao đến bạn.",
+    hint: "Đơn đã rời kho và đang trên đường giao đến Quý khách.",
   },
   DELIVERED: {
     ...ORDER_STATUS.DELIVERED,
-    hint: "Đơn đã được giao. Đơn hoàn tất khi hết hạn trả hàng và các đợt thanh toán đã đủ.",
+    hint: "Quý khách đã nhận đủ hàng.",
   },
   // Apart from RETURNED: the goods are still with the customer while the return is decided.
   RETURN_REQUESTED: {
     ...ORDER_STATUS.RETURN_REQUESTED,
-    hint: "Yêu cầu trả hàng của đơn đang được xử lý. Theo dõi từng bước trong mục Trả hàng.",
+    hint: "Yêu cầu trả hàng của đơn đang được xử lý. Quý khách theo dõi ở tờ Giao hàng.",
   },
   CANCELLED: { ...ORDER_STATUS.CANCELLED, hint: "Đơn đã bị hủy và sẽ không được giao." },
   // Kept nothing: every delivered unit came back, returned by the customer or brought back by the
   // carrier (WF-05 F-2). Closed or not, the outcome is the same to the customer.
   RETURNED: {
     ...ORDER_STATUS.RETURNED,
-    hint: "Đơn không còn hàng nào giao cho bạn: bạn đã trả hàng, đơn vị vận chuyển hoàn về kho, hoặc hàng thất lạc khi vận chuyển. Xem mục Thanh toán và Hoàn tiền để biết số tiền liên quan.",
+    hint: "Đơn không còn hàng nào để giao.",
   },
   // WF-05 F-2 (BE-35): part delivered and kept, the rest returned by the customer, brought back by
   // the carrier, or lost once the deliveries were over (a partly fulfilled order). Never "Đã trả hàng".
   PARTIALLY_RETURNED: {
     ...ORDER_STATUS.PARTIALLY_RETURNED,
-    hint: "Bạn đã nhận và giữ một phần hàng của đơn. Phần còn lại không giao cho bạn nữa: bạn đã trả lại, đơn vị vận chuyển hoàn về kho hoặc làm thất lạc. Xem mục Thanh toán và Hoàn tiền để biết số tiền liên quan.",
+    hint: "Quý khách đã nhận và giữ một phần hàng của đơn. Phần còn lại đã trả lại hoặc không giao nữa.",
   },
   // A group newer than this FE (see ORDER_STATUS_GROUP_UNKNOWN): neutral wording.
   UNKNOWN: {
     ...ORDER_STATUS.UNKNOWN,
-    hint: "Đơn hàng đang được xử lý. Hãy chat với Sale nếu bạn cần hỗ trợ.",
+    hint: "Đơn hàng đang được xử lý. Cần hỗ trợ, Quý khách nhắn cho chúng tôi.",
   },
 };
 
@@ -134,7 +134,7 @@ export const ORDER_STATUS_GROUP_META: Record<
  * What the badge and the status hero show: the status group, except a COMPLETED order and a CLOSED
  * one that was completed first. The BE folds both into the DELIVERED group
  * (CustomerOrders.StatusGroup), so read alone the customer would never see that the order is done —
- * and a closed order would read "hoàn tất khi hết hạn trả hàng" again (SF-02). A CLOSED order of the
+ * nor that nothing of it can be claimed any more (SF-02). A CLOSED order of the
  * refund branch keeps its group (RETURNED / PARTIALLY_RETURNED): that is what happened to its goods.
  */
 export type OrderDisplayGroup = OrderStatusGroup | "COMPLETED" | "CLOSED";
@@ -160,25 +160,21 @@ export function displayGroup(order: Pick<Order, "status" | "statusGroup">): Orde
   return order.statusGroup;
 }
 
-/** Only actions supported by the list status; signing readiness needs the contract detail. */
-export function orderNextActionHint(
-  order: Pick<Order, "status" | "statusGroup">,
-): string | undefined {
-  switch (displayGroup(order)) {
-    case "AWAITING_CONTRACT":
-      return "Xem hợp đồng";
-    case "AWAITING_PAYMENT":
-      return "Xem thanh toán";
-    case "CONTRACT_UPDATING":
-      return "Chờ cập nhật";
-    case "SHIPPING":
-      return "Theo dõi giao";
-    case "RETURN_REQUESTED":
-      return "Xem trả hàng";
-    default:
-      return undefined;
-  }
-}
+const REACHED_THE_CUSTOMER: ReadonlySet<string> = new Set([
+  "DELIVERED",
+  "DELIVERED_WITH_EXCEPTIONS",
+]);
 
-export { orderProgress } from "./order-progress";
-export type { ProgressStepId, ProgressState, ProgressStep } from "./order-progress";
+/**
+ * How an order that ended with all its goods back came to that. The BE has one group for both: goods the customer took
+ * and sent back, and goods that never got to them. Its shipments tell the two apart.
+ */
+export function goodsBackHint(
+  order: Pick<Order, "status" | "statusGroup" | "shipments">,
+): string | null {
+  const shipments = order.shipments ?? [];
+  if (displayGroup(order) !== "RETURNED" || shipments.length === 0) return null;
+  return shipments.some(({ status }) => REACHED_THE_CUSTOMER.has(status))
+    ? "Quý khách đã trả lại toàn bộ hàng đã nhận."
+    : "Hàng không tới được Quý khách nên đơn dừng tại đây.";
+}

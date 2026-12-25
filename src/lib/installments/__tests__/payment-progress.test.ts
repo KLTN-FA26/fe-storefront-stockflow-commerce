@@ -1,24 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { customerContractSchema } from "@/features/customer/documents/contracts";
 import { orderCardDtoSchema } from "@/features/order/order-line-schemas";
 import { beCard } from "@/features/order/__tests__/fixtures";
 import { installmentDtoSchema, orderInstallmentsDtoSchema } from "../schemas";
-import { beInstallment, beOrderInstallments, CONTRACT_ID, ORDER_ID } from "./fixtures";
+import { beInstallment, beOrderInstallments } from "./fixtures";
 
 const progress = {
   installmentsPaid: 1,
   installmentsTotal: 3,
   nextDueDate: "2026-12-15",
   nextDueAmount: 21_000_000,
-};
-const contract = {
-  id: CONTRACT_ID,
-  contractNumber: "HD-1",
-  status: "SIGNED",
-  orderId: ORDER_ID,
-  orderNumber: "SO-1",
-  totalValue: 30_000_000,
 };
 
 describe("optional payment facts", () => {
@@ -43,7 +34,6 @@ describe("optional payment facts", () => {
     { installmentsPaid: 0, installmentsTotal: 0, nextDueDate: null, nextDueAmount: 0 },
   ])("accepts old, null and populated progress: %j", (fields) => {
     expect(orderCardDtoSchema.parse({ ...beCard, ...fields })).toMatchObject(fields);
-    expect(customerContractSchema.parse({ ...contract, ...fields })).toMatchObject(fields);
   });
 
   it.each([undefined, null, "CHANGES_REQUESTED", "SIGNED", "NEW_STATUS"])(

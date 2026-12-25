@@ -15,10 +15,12 @@ const RETURNED_ID = seededMockOrderId(seededMockOrderIndex("RETURNED"));
 function setup(now: Date) {
   const orders = createMockOrderBook(CUSTOMER, seedMockOrders(CUSTOMER), { now: () => now });
   const orderOf = (id: string) => orders.ownOrder(id);
-  const seed = seedMockReturns(CUSTOMER, orderOf, {
-    awaiting: DELIVERED_ID,
-    resolved: RETURNED_ID,
-  });
+  const seed = seedMockReturns(
+    CUSTOMER,
+    orderOf,
+    { awaiting: DELIVERED_ID, resolved: RETURNED_ID },
+    now,
+  );
   const returns = createMockReturnBook(CUSTOMER, orderOf, seed, () => now);
   orders.attachReturnClaims(returns.claimsOf);
   return { orders, returns };
@@ -36,13 +38,44 @@ function twoShipments(orders: ReturnType<typeof setup>["orders"]) {
 }
 
 describe("mock returns (BE ReturnRequest.open refusals)", () => {
-  it("seeds a waiting and a refunded return on the customer's orders", () => {
+  it("seeds one return the customer has to send back and others at every later step", () => {
     const { returns } = setup(new Date("2026-11-16T00:00:00Z"));
-    const page = data(returns.mine());
-    expect((page.items as { status: string }[]).map((r) => r.status).sort()).toEqual([
-      "AWAITING_RETURN",
-      "RESOLVED",
-    ]);
+    const rows = data(returns.mine()).items as { status: string; outcome: string | null }[];
+    expect(rows.filter((r) => r.status === "AWAITING_RETURN")).toHaveLength(1);
+    expect(new Set(rows.map((r) => r.outcome ?? r.status))).toEqual(
+      new Set([
+        "REQUESTED",
+        "AWAITING_RETURN",
+        "SETTLEMENT_PENDING",
+        "REFUNDED",
+        "REFUSED",
+        "REJECTED",
+      ]),
+    );
+  });
+
+  it("keeps the deadline of an open return ahead, whatever the day", () => {
+    const now = new Date("2027-05-20T00:00:00Z");
+    const { returns } = setup(now);
+    const [row] = data(returns.mine({ status: "AWAITING_RETURN" })).items as {
+      returnDeadline: string;
+      requestedAt: string;
+    }[];
+    expect(Date.parse(row!.requestedAt)).toBeLessThan(now.getTime());
+    expect(Date.parse(row!.returnDeadline)).toBeGreaterThan(now.getTime());
+  });
+
+  it("refunds the goods with their tax, and shows the photos of the claim", () => {
+    const { returns, orders } = setup(new Date("2026-11-16T00:00:00Z"));
+    const rows = data(returns.mine()).items as { id: string; outcome: string | null }[];
+    const refunded = data(returns.one(rows.find((r) => r.outcome === "REFUNDED")!.id));
+    expect(refunded.refundedAmount).toBe(orders.ownOrder(RETURNED_ID)!.totalAmount);
+    const [photo] = refunded.evidence as { id: string; thumbnailUrl: string; photo?: string }[];
+    expect(photo).toMatchObject({ thumbnailUrl: expect.stringMatching(/^\//) });
+    expect(photo).not.toHaveProperty("photo");
+    expect(data(returns.evidenceLink(String(refunded.id), photo!.id)).url).toBe(
+      photo!.thumbnailUrl,
+    );
   });
 
   it("gives each row its decidedAt and sorts by it on request (HOP-DONG-API-B §B3)", () => {
@@ -70,18 +103,18 @@ describe("mock returns (BE ReturnRequest.open refusals)", () => {
   });
 
   it("opens inside the window, idempotently, and refuses a line already open on that delivery", () => {
-    const { returns, orders } = setup(new Date("2026-10-03T00:00:00Z"));
+    const { returns, orders } = setup(new Date("2026-10-17T00:00:00Z"));
     const { s1, l0, l1 } = twoShipments(orders);
     const body = {
       requestId: "r-2",
       reasonCode: "DAMAGED_IN_TRANSIT",
       shipmentId: s1.shipmentId,
-      lines: [{ orderLineId: l0.lineId, quantity: 1 }],
+      lines: [{ orderLineId: l1.lineId, quantity: 1 }],
     };
-    // The seeded AWAITING_RETURN return already holds the first line on the first delivery.
+    // The seeded AWAITING_RETURN return already holds the second line on the first delivery.
     expect(code(returns.open(DELIVERED_ID, body))).toBe("RETURN_LINE_ALREADY_OPEN");
 
-    const free = { ...body, lines: [{ orderLineId: l1.lineId, quantity: 1 }] };
+    const free = { ...body, lines: [{ orderLineId: l0.lineId, quantity: 1 }] };
     const opened = returns.open(DELIVERED_ID, free);
     expect(opened.status).toBe(201);
     expect(data(opened).shipmentId).toBe(s1.shipmentId);
@@ -89,8 +122,8 @@ describe("mock returns (BE ReturnRequest.open refusals)", () => {
   });
 
   it("takes a return per delivery: named, delivered, and within what that delivery brought (TH-1)", () => {
-    const { returns, orders } = setup(new Date("2026-10-03T00:00:00Z"));
-    const { s2, l0, l1 } = twoShipments(orders);
+    const { returns, orders } = setup(new Date("2026-10-17T00:00:00Z"));
+    const { s1, s2, l0, l1 } = twoShipments(orders);
     const open = (requestId: string, over: Record<string, unknown>) =>
       returns.open(DELIVERED_ID, { requestId, reasonCode: "WRONG_ITEM", ...over });
     expect(code(open("a", { lines: [{ orderLineId: l0.lineId, quantity: 1 }] }))).toBe(
@@ -106,15 +139,19 @@ describe("mock returns (BE ReturnRequest.open refusals)", () => {
     ).toBe("RETURN_SHIPMENT_NOT_DELIVERED");
     const onS2 = (requestId: string, orderLineId: string, quantity: number) =>
       open(requestId, { shipmentId: s2.shipmentId, lines: [{ orderLineId, quantity }] });
-    // S2 brought one of line 0 and none of line 1.
-    expect(code(onS2("c", l0.lineId, 2))).toBe("RETURN_QUANTITY_EXCEEDED");
+    // S2 brought half of line 0 and none of line 1.
+    expect(code(onS2("c", l0.lineId, 10_001))).toBe("RETURN_QUANTITY_EXCEEDED");
     expect(code(onS2("d", l1.lineId, 1))).toBe("RETURN_QUANTITY_EXCEEDED");
-    // The open return of line 0 is on S1: it does not block S2.
     expect(onS2("e", l0.lineId, 1).status).toBe(201);
+    // That return is open on S2 only: the same line is still free on S1.
+    expect(
+      open("f", { shipmentId: s1.shipmentId, lines: [{ orderLineId: l0.lineId, quantity: 1 }] })
+        .status,
+    ).toBe(201);
   });
 
   it("refuses OTHER without a description and a short delivery", () => {
-    const { returns, orders } = setup(new Date("2026-10-03T00:00:00Z"));
+    const { returns, orders } = setup(new Date("2026-10-17T00:00:00Z"));
     const { s2, l2 } = twoShipments(orders);
     const base = { shipmentId: s2.shipmentId, lines: [{ orderLineId: l2.lineId, quantity: 1 }] };
     expect(code(returns.open(DELIVERED_ID, { ...base, requestId: "a", reasonCode: "OTHER" }))).toBe(
@@ -173,16 +210,16 @@ describe("mock order shipments (BE CustomerOrderShipment.lines, WF-05 TH-1)", ()
     shipment.lines.map((line) => [line.quantity, line.returnableQuantity]);
 
   it("says what each delivery brought and what a return may still claim of it", () => {
-    const { orders } = setup(new Date("2026-10-03T00:00:00Z"));
+    const { orders } = setup(new Date("2026-10-17T00:00:00Z"));
     const [s1, s2] = shipmentsOf(orders);
-    // S1: line 0 has an open return on it (0), line 1 is free; S2: line 0 has one unit left.
+    // S1: line 0 is free, line 1 has an open return on it (0); S2: the other half of line 0 is free.
     expect(returnable(s1!)).toEqual([
-      [1, 0],
-      [1, 1],
+      [10_000, 10_000],
+      [8_000, 0],
     ]);
     expect(returnable(s2!)).toEqual([
-      [1, 1],
-      [2, 2],
+      [10_000, 10_000],
+      [10_000, 10_000],
     ]);
   });
 
@@ -198,13 +235,13 @@ describe("mock claim photos (BE /returns/{id}/evidence/uploads → PUT → /evid
   const SHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
   function opened() {
-    const setUp = setup(new Date("2026-10-03T00:00:00Z"));
-    const { s1, l1 } = twoShipments(setUp.orders);
+    const setUp = setup(new Date("2026-10-17T00:00:00Z"));
+    const { s1, l0 } = twoShipments(setUp.orders);
     const result = setUp.returns.open(DELIVERED_ID, {
       requestId: "r-photo",
       reasonCode: "DAMAGED_IN_TRANSIT",
       shipmentId: s1.shipmentId,
-      lines: [{ orderLineId: l1.lineId, quantity: 1 }],
+      lines: [{ orderLineId: l0.lineId, quantity: 1 }],
     });
     return { ...setUp, id: String(data(result).id), lines: data(result).lines };
   }

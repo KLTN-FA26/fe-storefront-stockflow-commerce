@@ -1,114 +1,111 @@
 "use client";
 
-import type { ReactNode } from "react";
-
-import { Alert, EmptyState, Skeleton } from "@/components/shared";
-
-import { describeProjectError } from "../errors";
 import { LIBRARY_LIMIT } from "../library-rules";
-import type { Gate } from "../project-rules";
-import type { LibraryImage, LibraryItem, LibraryText } from "../types";
-import { RetryButton } from "./design-list-states";
 import { LibraryDropzone } from "./project-library-dropzone";
 import { ImageTile, TextRow } from "./project-library-rows";
 
-export type PanelProps = {
-  items: readonly LibraryItem[] | undefined;
-  isError: boolean;
-  error: unknown;
-  retrying: boolean;
-  onRetry: () => void;
+import type { Gate } from "../project-rules";
+import type { LibraryImage, LibraryItem, LibraryText } from "../types";
+import type { ReactNode } from "react";
+
+const TILES = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4";
+
+/** One kind of thing the library keeps, and how much of its room is taken. */
+function Group({
+  id,
+  title,
+  count,
+  children,
+}: {
+  id: string;
+  title: string;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="text-support mb-4 font-semibold">
+        {title}{" "}
+        <span className="text-note text-ink-secondary font-normal tabular-nums">
+          {`${count}/${LIBRARY_LIMIT}`}
+        </span>
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+export function LibraryImages({
+  projectId,
+  images,
+  addGate,
+  removeGate,
+  onRemove,
+}: {
+  projectId: string;
+  images: readonly LibraryImage[];
+  addGate: Gate;
   removeGate: Gate;
   onRemove: (item: LibraryItem) => void;
-};
+}) {
+  return (
+    <Group id="project-library-images" title="Ảnh" count={images.length}>
+      {/* The upload box is the first tile, beside the images it adds to. */}
+      <ul aria-label="Ảnh của dự án" className={TILES}>
+        <li>
+          <LibraryDropzone projectId={projectId} gate={addGate} />
+        </li>
+        {images.map((item) => (
+          <ImageTile key={item.id} item={item} gate={removeGate} onRemove={() => onRemove(item)} />
+        ))}
+      </ul>
+    </Group>
+  );
+}
 
-/** The same wait, failure and retry for both tabs; `children` draws the items that were read. */
-function Loaded({ panel, children }: { panel: PanelProps; children: ReactNode }) {
-  if (panel.items) return children;
-  if (panel.isError) {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-2">
-        <Alert tone="danger">{describeProjectError(panel.error)}</Alert>
-        <RetryButton onRetry={panel.onRetry} retrying={panel.retrying} />
-      </div>
-    );
-  }
+export function LibraryTexts({
+  texts,
+  removeGate,
+  onRemove,
+}: {
+  texts: readonly LibraryText[];
+  removeGate: Gate;
+  onRemove: (item: LibraryItem) => void;
+}) {
+  return (
+    <Group id="project-library-texts" title="Mẫu chữ" count={texts.length}>
+      {texts.length > 0 ? (
+        <ul
+          aria-label="Mẫu chữ của dự án"
+          className="divide-border-default border-border-default grid divide-y border-y"
+        >
+          {texts.map((item) => (
+            <TextRow key={item.id} item={item} gate={removeGate} onRemove={() => onRemove(item)} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-support text-ink-secondary max-w-[40em] text-pretty">
+          Chưa có mẫu chữ nào. Trong trang thiết kế, chọn chữ rồi lưu thành mẫu chữ của dự án.
+        </p>
+      )}
+    </Group>
+  );
+}
+
+export function LibrarySkeleton() {
   return (
     <div
       role="status"
       aria-label="Đang tải thư viện"
-      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      className={`${TILES} animate-pulse motion-reduce:animate-none`}
     >
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="aspect-square rounded-[var(--r-lg)]" />
+      {[0, 1, 2, 3].map((index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          className="bg-bg-muted aspect-square rounded-[var(--r-sm)]"
+        />
       ))}
     </div>
-  );
-}
-
-const Counter = ({ count, label }: { count: number; label: string }) => (
-  <p className="text-ink-secondary text-sm">
-    {label}{" "}
-    <span className="text-ink-primary font-medium tabular-nums">{`${count}/${LIBRARY_LIMIT}`}</span>
-  </p>
-);
-
-export function LibraryImagesPanel({
-  projectId,
-  addGate,
-  ...panel
-}: PanelProps & { projectId: string; addGate: Gate }) {
-  const images = panel.items?.filter((item): item is LibraryImage => item.kind === "IMAGE");
-  return (
-    <Loaded panel={panel}>
-      <Counter count={images?.length ?? 0} label="Ảnh trong thư viện" />
-      {images?.length ? (
-        // The upload box is the grid's first tile, beside the images it adds to.
-        <ul
-          aria-label="Ảnh của dự án"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-        >
-          <li>
-            <LibraryDropzone projectId={projectId} gate={addGate} empty={false} />
-          </li>
-          {images.map((item) => (
-            <ImageTile
-              key={item.id}
-              item={item}
-              gate={panel.removeGate}
-              onRemove={() => panel.onRemove(item)}
-            />
-          ))}
-        </ul>
-      ) : (
-        <LibraryDropzone projectId={projectId} gate={addGate} empty />
-      )}
-    </Loaded>
-  );
-}
-
-export function LibraryTextsPanel(panel: PanelProps) {
-  const texts = panel.items?.filter((item): item is LibraryText => item.kind === "TEXT");
-  return (
-    <Loaded panel={panel}>
-      <Counter count={texts?.length ?? 0} label="Mẫu chữ trong thư viện" />
-      {texts?.length ? (
-        <ul aria-label="Mẫu chữ của dự án" className="grid gap-2 sm:grid-cols-2">
-          {texts.map((item) => (
-            <TextRow
-              key={item.id}
-              item={item}
-              gate={panel.removeGate}
-              onRemove={() => panel.onRemove(item)}
-            />
-          ))}
-        </ul>
-      ) : (
-        <EmptyState
-          title="Chưa có mẫu chữ nào"
-          description="Mở một bản thiết kế, chọn chữ rồi bấm Thêm, Lưu thành mẫu chữ của dự án."
-        />
-      )}
-    </Loaded>
   );
 }

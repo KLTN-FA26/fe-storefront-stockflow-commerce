@@ -10,9 +10,10 @@ import type {
 } from "./schemas";
 
 /**
- * Trạng thái khách đọc (BE `ReturnStatus`, 17 §4.10). `RESOLVED` ở đây là nhãn của yêu cầu đã hoàn
- * tiền; một yêu cầu xong mà không hoàn đồng nào đọc `RETURN_NOT_REFUNDED_META` — luôn qua
- * `returnStatusMeta`, không đọc thẳng bảng này cho một yêu cầu cụ thể.
+ * Trạng thái khách đọc (BE `ReturnStatus`, 17 §4.10). `RESOLVED` ở đây là nhãn của yêu cầu được hoàn
+ * tiền: khoản hoàn đã được duyệt, còn việc chuyển khoản do Kế toán ghi sau trên đơn hàng (15 §4.5), nên
+ * không đọc "Đã hoàn tiền". Một yêu cầu xong mà không hoàn đồng nào đọc `RETURN_NOT_REFUNDED_META` — luôn
+ * qua `returnStatusMeta`, không đọc thẳng bảng này cho một yêu cầu cụ thể.
  */
 export const RETURN_STATUS_META: Record<
   ReturnStatus,
@@ -21,39 +22,43 @@ export const RETURN_STATUS_META: Record<
   REQUESTED: {
     label: "Chờ duyệt",
     tone: "neutral",
-    help: "Sale đang xem ảnh và mô tả của bạn để quyết định.",
+    help: "Chúng tôi đang xem ảnh và mô tả của Quý khách.",
   },
   AWAITING_RETURN: {
     label: "Chờ gửi hàng về",
     tone: "warning",
-    help: "Yêu cầu đã được duyệt. Hãy gửi số hàng được duyệt về kho trước hạn, ghi số RMA trên thùng hàng.",
+    help: "Yêu cầu đã được duyệt. Quý khách gửi hàng về kho trước hạn và ghi số RMA lên từng thùng.",
   },
   RECEIVED: {
     label: "Kho đã nhận hàng",
     tone: "info",
-    help: "Sale đang lập đề nghị hoàn tiền.",
+    help: "Chúng tôi đang lập đề nghị hoàn tiền.",
   },
   INSPECTED: {
     label: "Đã kiểm hàng",
     tone: "info",
-    help: "Hàng trả về đã được kiểm.",
+    help: "Chúng tôi đang lập đề nghị hoàn tiền.",
   },
   SETTLEMENT_PENDING: {
     label: "Đang duyệt hoàn tiền",
     tone: "info",
-    help: "Đề nghị hoàn tiền đang chờ Kế toán duyệt.",
+    help: "Duyệt xong, tiền hoàn trừ vào đợt thanh toán còn nợ trước, phần còn lại chuyển khoản cho Quý khách.",
   },
   RESOLVED: {
-    label: "Đã hoàn tiền",
+    label: "Được hoàn tiền",
     tone: "special",
-    help: "Giá trị hàng trả được trừ vào các đợt còn nợ; phần đã thanh toán sẽ được chuyển khoản lại.",
+    help: "Tiền hoàn trừ vào đợt thanh toán còn nợ trước, phần còn lại chuyển khoản cho Quý khách.",
   },
   REJECTED: { label: "Bị từ chối", tone: "danger", help: "Yêu cầu không được chấp nhận." },
-  CANCELLED: { label: "Đã rút", tone: "muted", help: "Yêu cầu đã được rút." },
+  CANCELLED: {
+    label: "Đã rút",
+    tone: "muted",
+    help: "Vẫn cần trả hàng, Quý khách gửi yêu cầu mới trong hạn trả hàng.",
+  },
   EXPIRED: {
     label: "Quá hạn gửi hàng",
     tone: "danger",
-    help: "Hàng không về kho trước hạn nên yêu cầu đã hết hiệu lực.",
+    help: "Hàng chưa về kho trước hạn nên yêu cầu đã hết hiệu lực.",
   },
   UNKNOWN: { label: "Đang cập nhật", tone: "neutral", help: "" },
 };
@@ -101,11 +106,11 @@ export function discrepancyKindText(kind: string): string {
   }
 }
 
-/** Một yêu cầu đã xong mà không hoàn đồng nào (WF-05 Q-4, SF-01): không bao giờ "Đã hoàn tiền". */
+/** Một yêu cầu đã xong mà không hoàn đồng nào (WF-05 Q-4, SF-01): không bao giờ "Được hoàn tiền". */
 export const RETURN_NOT_REFUNDED_META: { label: string; tone: SemanticTone; help: string } = {
-  label: "Đã xử lý — không hoàn tiền",
+  label: "Đã xử lý, không hoàn tiền",
   tone: "neutral",
-  help: "Yêu cầu đã được xử lý xong và không có khoản hoàn tiền nào.",
+  help: "Yêu cầu đã xử lý xong và không có khoản hoàn tiền nào.",
 };
 
 /** Yêu cầu đã xong kết thúc thế nào, như khách đọc. */
@@ -119,7 +124,7 @@ type OutcomeSource = Pick<ReturnRow, "status" | "refundedAmount" | "offsetAmount
  * Một yêu cầu `RESOLVED` có hoàn tiền thật hay không (SF-01); null khi chưa xong. BE nói
  * `outcome` (REFUSED / NOTHING_TO_REFUND được tin ngay); còn lại chỉ coi là đã hoàn khi có tiền
  * thật — phần chuyển lại, phần trừ vào đợt còn nợ, tiền hoàn của dòng hay số đề nghị lớn hơn 0 —
- * nên một yêu cầu xong với 0 đồng không bao giờ đọc "Đã hoàn tiền", kể cả trên BE cũ không gửi
+ * nên một yêu cầu xong với 0 đồng không bao giờ đọc "Được hoàn tiền", kể cả trên BE cũ không gửi
  * `outcome` (Σ`refundQuantity` = 0, hai khoản tiền 0 hay vắng).
  */
 export function refundOutcome(request: OutcomeSource): RefundOutcome | null {
@@ -197,22 +202,22 @@ export function custodyChoiceText(
   if (partial) {
     switch (request.custodyChoice) {
       case "SEND_BACK":
-        return "Với phần hàng không được hoàn tiền, bạn đã chọn nhận lại: kho sẽ gửi trả, phí vận chuyển do bạn chịu.";
+        return "Phần hàng không được hoàn tiền sẽ gửi trả Quý khách, phí vận chuyển do Quý khách chịu.";
       case "DESTROY_ON_BEHALF":
-        return "Với phần hàng không được hoàn tiền, bạn đã đồng ý để công ty hủy hộ (có biên bản).";
+        return "Quý khách đã đồng ý để chúng tôi hủy hộ phần hàng không được hoàn tiền, có biên bản.";
       default:
-        return "Sale đã ghi lựa chọn của bạn cho phần hàng không được hoàn tiền. Hãy chat với Sale nếu cần biết thêm.";
+        return "Chúng tôi đã ghi lựa chọn của Quý khách cho phần hàng không được hoàn tiền.";
     }
   }
   switch (request.custodyChoice) {
     case "SEND_BACK":
-      return "Bạn đã chọn nhận lại hàng: kho sẽ gửi trả hàng bạn đã gửi về, phí vận chuyển do bạn chịu.";
+      return "Quý khách đã chọn nhận lại hàng. Kho sẽ gửi trả, phí vận chuyển do Quý khách chịu.";
     case "DESTROY_ON_BEHALF":
-      return "Bạn đã đồng ý để công ty hủy hộ hàng bạn đã gửi về (có biên bản).";
+      return "Quý khách đã đồng ý để chúng tôi hủy hộ hàng đã gửi về, có biên bản.";
     case "UNKNOWN":
-      return "Sale đã ghi lựa chọn của bạn cho hàng bạn đã gửi về. Hãy chat với Sale nếu cần biết thêm.";
+      return "Chúng tôi đã ghi lựa chọn của Quý khách cho hàng đã gửi về.";
     default:
-      return "Hàng bạn đã gửi về vẫn thuộc về bạn. Sale sẽ liên hệ để thống nhất gửi trả lại hoặc hủy hộ (có biên bản).";
+      return "Hàng đã gửi về vẫn là của Quý khách. Chúng tôi sẽ liên hệ để gửi trả hoặc hủy hộ, có biên bản.";
   }
 }
 

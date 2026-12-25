@@ -1,8 +1,6 @@
 "use client";
 
-import { PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
-import type { AnswerSummary } from "@/lib/print-samples";
-
+import { GoodsLine } from "@/components/storefront/desk/paper";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,67 +10,87 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
+import { isSkuWaiting, skuTitle, type SampleRound } from "@/lib/print-samples";
+
+import type { SampleAnswerForm } from "../answer-form";
 
 interface SampleAnswerConfirmProps {
-  summary: AnswerSummary;
-  open: boolean;
+  round: SampleRound;
+  /** The answers about to go; null: nothing is being asked. */
+  asked: SampleAnswerForm | null;
+  designs: Readonly<Record<string, string>>;
   pending: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
 /**
- * The step before sending: which SKUs are approved and which printed again. Approving starts mass printing, which
- * cannot be undone (SF-UX-25), and an answer once sent is final, so it is read back first.
+ * The step before sending: the answers read back with the goods they are about. The last approval of a round starts mass
+ * printing, which cannot be undone (SF-UX-25), and an answer once sent is final.
  */
 export function SampleAnswerConfirm({
-  summary,
-  open,
+  round,
+  asked,
+  designs,
   pending,
   onCancel,
   onConfirm,
 }: SampleAnswerConfirmProps) {
+  const draftOf = (line: string) => asked?.drafts[line];
+  const given = round.skus.filter((sku) => draftOf(sku.productionOrderLineId)?.answer);
+  const left = round.skus.filter(isSkuWaiting).length - given.length;
+  const prints = round.skus.every(
+    (sku) => (sku.answer ?? draftOf(sku.productionOrderLineId)?.answer) === "APPROVED",
+  );
   return (
-    <Dialog open={open} onOpenChange={(next) => (next || pending ? undefined : onCancel())}>
-      <DialogContent className="rounded-[var(--r-xl)] sm:max-w-md">
+    <Dialog
+      open={asked !== null}
+      onOpenChange={(open) => (open || pending ? undefined : onCancel())}
+    >
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{L.confirmTitle}</DialogTitle>
-          <DialogDescription>{L.confirmWarning}</DialogDescription>
+          <DialogTitle>{prints ? "Duyệt mẫu in này?" : "Gửi trả lời mẫu in?"}</DialogTitle>
+          <DialogDescription>
+            {prints
+              ? "Chúng tôi sẽ in hàng loạt theo mẫu này. Mẫu đã duyệt là căn cứ nghiệm thu và không đổi được nữa."
+              : "Trả lời đã gửi thì không sửa được."}
+          </DialogDescription>
         </DialogHeader>
-        <dl className="space-y-2 text-sm">
-          {summary.approved.length > 0 ? (
-            <div>
-              <dt className="text-positive-ink font-semibold">{L.confirmApproved}:</dt>
-              <dd className="text-ink-primary">{summary.approved.join(", ")}</dd>
-            </div>
-          ) : null}
-          {summary.reprint.length > 0 ? (
-            <div>
-              <dt className="text-info-ink font-semibold">{L.confirmReprint}:</dt>
-              <dd className="text-ink-primary">{summary.reprint.join(", ")}</dd>
-            </div>
-          ) : null}
-        </dl>
-        {summary.untouched > 0 ? (
-          <p className="text-ink-secondary text-sm">{L.confirmPending(summary.untouched)}</p>
+        <ul className="divide-border-default border-border-default divide-y border-y">
+          {given.map((sku) => {
+            const draft = draftOf(sku.productionOrderLineId);
+            const again = draft?.answer === "REPRINT_REQUESTED";
+            return (
+              <li key={sku.productionOrderLineId} className="py-3">
+                <GoodsLine
+                  said={[sku.name, sku.sku]}
+                  src={sku.sku ? designs[sku.sku] : null}
+                  name={skuTitle(sku)}
+                  className="items-center"
+                >
+                  {prints ? null : (
+                    <p className="text-ink-secondary">{again ? "In lại" : "Duyệt"}</p>
+                  )}
+                  {again ? (
+                    <p className="break-words whitespace-pre-line">{draft.note.trim()}</p>
+                  ) : null}
+                </GoodsLine>
+              </li>
+            );
+          })}
+        </ul>
+        {left > 0 ? (
+          <p className="text-note text-ink-secondary">
+            {left} mặt hàng chưa trả lời vẫn chờ Quý khách.
+          </p>
         ) : null}
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            className="min-h-11 rounded-[var(--r-md)] px-4"
-            onClick={onCancel}
-          >
+          <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
             {L.confirmBack}
           </Button>
-          <Button
-            type="button"
-            disabled={pending}
-            className="min-h-11 rounded-[var(--r-md)] px-4"
-            onClick={onConfirm}
-          >
-            {pending ? L.submitting : L.confirmSend}
+          <Button type="button" disabled={pending} onClick={onConfirm}>
+            {pending ? L.submitting : prints ? L.approve : "Gửi trả lời"}
           </Button>
         </DialogFooter>
       </DialogContent>

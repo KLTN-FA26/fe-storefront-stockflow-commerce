@@ -16,7 +16,7 @@ export const media = (id: string, line: string | null, fileName: string, video =
   productionOrderLineId: line,
 });
 
-const cupMedia = [
+export const cupMedia = [
   media("m-1", CUP, "ly-mat-truoc.jpg"),
   media("m-2", CUP, "ly-mat-sau.jpg"),
   media("m-3", CUP, "ly-xoay.mp4", true),

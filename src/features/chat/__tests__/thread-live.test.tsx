@@ -178,19 +178,19 @@ describe("A.1 with the STOMP socket up", () => {
     live.push(chatTopics.conversation(CONVERSATION_ID), {
       type: "message.created",
       conversationId: CONVERSATION_ID,
-      data: messageJson({ id: "m-9", seq: 9, body: "Sale gửi báo giá ngay" }),
+      data: messageJson({ id: "m-9", seq: 9, body: "Bên em gửi báo giá ngay" }),
     });
-    expect(await screen.findByText("Sale gửi báo giá ngay")).toBeInTheDocument();
+    expect(await screen.findByText("Bên em gửi báo giá ngay")).toBeInTheDocument();
   });
 
-  it("presence marks the Sale in charge online without a refetch", async () => {
+  it("presence marks the person in charge online without a refetch", async () => {
     mockBackend({ conversation: { agentOnline: false } });
     const live = fakeRealtime();
     const client = renderLive(
       <ChatThreadScreen conversationId={CONVERSATION_ID} />,
       live.connection,
     );
-    await screen.findByText("Sale:");
+    await screen.findByText(/nhân viên kinh doanh/);
     live.connect();
     // The catch-up after connecting has landed; the push comes after it.
     await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -229,37 +229,66 @@ describe("SF-UX-23: new messages while the customer reads older ones", () => {
     );
     const pill = await screen.findByRole("button", { name: "Tin nhắn mới" });
     expect(top).toBe(200);
+    // jsdom lays nothing out: the new message stands at the end of the log.
+    const newest = log.firstElementChild!.lastElementChild!.firstElementChild!;
+    newest.getBoundingClientRect = () => ({ top: 1900 - top }) as DOMRect;
     await user.click(pill);
-    expect(top).toBe(2000);
+    expect(top).toBe(1600);
     expect(screen.queryByRole("button", { name: "Tin nhắn mới" })).not.toBeInTheDocument();
   });
 });
 
-describe("thread header (SF-UX-22, -26, -27)", () => {
+describe("what the talk is attached to, in its docket (SF-UX-22, -26, -27)", () => {
   const contexts = [
     { id: "x1", kind: "ORDER", refId: ORDER_ID, label: "SO-1", status: "PENDING_CONTRACT" },
     { id: "x2", kind: "CONTRACT", refId: CONTRACT_ID, label: "HD-1", status: "SENT" },
     { id: "x3", kind: "PRODUCTION_ORDER", refId: "po-1", label: "PO-DEMO-0001" },
   ];
 
-  it("links the contract to its order's contract section and hides the production order", async () => {
+  const docket = () => screen.findByRole("complementary", { name: "Hồ sơ đơn" });
+
+  it("opens the order and its contract, and hides the production order", async () => {
     mockBackend({ conversation: { contexts } });
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    const chips = await screen.findByRole("list", { name: "Nội dung đang trao đổi" });
-    expect(within(chips).getByRole("link", { name: "Hợp đồng HD-1" })).toHaveAttribute(
+    const beside = await docket();
+    expect(await within(beside).findByRole("link", { name: /^Mở trang đơn/ })).toHaveAttribute(
       "href",
-      `/account/orders/${ORDER_ID}#hop-dong`,
+      `/account/orders/${ORDER_ID}`,
     );
-    expect(chips).not.toHaveTextContent("PO-DEMO-0001");
-    expect(chips).not.toHaveTextContent("Đơn sản xuất");
+    const papers = within(within(beside).getByRole("list", { name: "Hồ sơ của đơn" }));
+    expect(papers.getByRole("link", { name: /^Hợp đồng/ })).toHaveAttribute(
+      "href",
+      `/account/orders/${ORDER_ID}?tab=contract`,
+    );
+    expect(beside).not.toHaveTextContent("PO-DEMO-0001");
+    expect(beside).not.toHaveTextContent("Đơn sản xuất");
   });
 
-  it("shows what the conversation is about in plain sight, without a 'Chứng từ' button", async () => {
+  it("lies in plain sight beside the talk, and can be put away and back", async () => {
     mockBackend({ conversation: { contexts } });
+    const user = userEvent.setup();
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    const chips = await screen.findByRole("list", { name: "Nội dung đang trao đổi" });
-    expect(within(chips).getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: /Chứng từ/ })).not.toBeInTheDocument();
+    const beside = await docket();
+    expect(beside).toHaveClass("xl:flex");
+    await user.click(screen.getByRole("button", { name: "Ẩn hồ sơ đơn" }));
+    expect(beside).toHaveClass("xl:hidden");
+    await user.click(screen.getAllByRole("button", { name: "Xem hồ sơ đơn" })[0]!);
+    expect(beside).toHaveClass("xl:flex");
+  });
+
+  it("in a narrow window is laid over the talk: takes the keyboard, closes on Escape, gives it back", async () => {
+    mockBackend({ conversation: { contexts } });
+    const user = userEvent.setup();
+    renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
+    const beside = await docket();
+    const call = screen.getByRole("button", { name: "Xem hồ sơ đơn" });
+    await user.click(call);
+    const way = within(beside).getByRole("button", { name: "Về cuộc trò chuyện" });
+    expect(way).toHaveFocus();
+    expect(beside).not.toHaveClass("max-xl:hidden");
+    await user.keyboard("{Escape}");
+    expect(beside).toHaveClass("max-xl:hidden");
+    expect(call).toHaveFocus();
   });
 
   it("links a product back to its storefront page by its slug", async () => {
@@ -279,20 +308,20 @@ describe("thread header (SF-UX-22, -26, -27)", () => {
     });
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
     expect(
-      await screen.findByRole("link", { name: "Sản phẩm Hộp giấy đựng bánh in logo - cỡ M" }),
+      await screen.findByRole("link", { name: "Sản phẩm: Hộp giấy đựng bánh in logo - cỡ M" }),
     ).toHaveAttribute("href", "/catalog/variants/hop-banh-m");
   });
 
   it("promises nothing when the BE does not say it is business hours", async () => {
     mockBackend({ conversation: { withinBusinessHours: null } });
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    await screen.findByText("Sale:");
-    expect(screen.queryByText(/thường phản hồi trong ít phút/)).not.toBeInTheDocument();
+    await screen.findByText(/nhân viên kinh doanh/);
+    expect(screen.queryByText(/ít phút|Dự kiến trả lời/)).not.toBeInTheDocument();
   });
 });
 
 describe("SF-UX-24: the signed copy sent in the thread", () => {
-  it("the SENT contract card says when the copy was sent and that Sale must confirm it", async () => {
+  it("the SENT contract says when the copy was sent and that we must confirm it", async () => {
     const contract = cardMessageJson(
       "CONTRACT",
       { contractId: CONTRACT_ID, number: "HD-1", orderId: ORDER_ID, status: "SENT" },
@@ -310,8 +339,13 @@ describe("SF-UX-24: the signed copy sent in the thread", () => {
     });
     mockBackend({ items: [scan, contract] });
     renderLive(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    const card = await screen.findByRole("region", { name: /Hợp đồng mua bán/ });
-    expect(within(card).getByText("Chờ Sale xác nhận")).toBeInTheDocument();
-    expect(within(card).getByRole("status")).toHaveTextContent(/Đã gửi bản ký lúc .*chờ xác nhận/);
+    const card = await screen.findByRole("region", { name: /Hợp đồng HD-1/ });
+    expect(within(card).getByText("Chờ chúng tôi xác nhận")).toBeInTheDocument();
+    expect(within(card).getByRole("status")).toHaveTextContent(
+      /Đã nhận tệp Quý khách gửi lúc .*, chúng tôi sẽ xác nhận/,
+    );
+    // Nothing is asked for a second time.
+    expect(within(card).queryByRole("link", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
   });
 });

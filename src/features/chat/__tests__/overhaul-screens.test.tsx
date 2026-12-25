@@ -2,11 +2,11 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { STORE_ROUTES } from "@/constants";
 import { api } from "@/lib/api/client";
 import { renderWithProviders } from "@/test/render";
 
 import { ChatNewScreen } from "../components/chat-new-screen";
-import { ChatNewTopicScreen } from "../components/chat-new-topic-screen";
 import { ChatThreadScreen } from "../components/chat-thread-screen";
 
 import { CONVERSATION_ID, conversationJson, messageJson } from "./fixtures";
@@ -39,8 +39,8 @@ describe("Legacy fresh links", () => {
       .spyOn(api, "post")
       .mockResolvedValue({ data: conversationJson({ id: OPEN_A, reused: true }) });
     const user = userEvent.setup();
-    renderWithProviders(<ChatNewTopicScreen />);
-    await user.click(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" }));
+    renderWithProviders(<ChatNewScreen open="now" />);
+    await user.click(await screen.findByRole("button", { name: "Mở cuộc trò chuyện" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/chat/me/conversations", {}));
     expect(screen.queryByLabelText("Chủ đề")).not.toBeInTheDocument();
   });
@@ -54,26 +54,33 @@ describe("D2: 'Chat tư vấn' continuing an open general conversation says so",
       data: conversationJson({ id: OPEN_A, reused: true }),
     });
     renderWithProviders(<ChatNewScreen />);
-    await user.click(screen.getByRole("button", { name: "Bắt đầu trò chuyện" }));
+    await user.click(screen.getByRole("button", { name: "Mở cuộc trò chuyện" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/chat/${OPEN_A}?continued=1`));
   });
 
-  it("the thread names the conversation it continues and offers a new one", async () => {
+  it("the talk names the conversation it goes on with, once, until it is put away", async () => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => {
       if (url === "/identity/me/permissions") return { data: PERMISSIONS };
       if (url.endsWith("/messages")) return { data: { items: [messageJson()], lastSeq: 1 } };
-      return { data: conversationJson({ subject: "Hỏi chung về mẫu ly" }) };
+      return {
+        data: conversationJson({
+          subject: "Hỏi chung về mẫu ly",
+          resolvedAt: "2026-11-20T02:00:00Z",
+        }),
+      };
     });
+    const user = userEvent.setup();
     vi.spyOn(api, "post").mockResolvedValue({ data: { seq: 1 } });
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />, {
       searchParams: "?continued=1",
     });
-    expect(await screen.findByText(/Đang tiếp tục cuộc trò chuyện/)).toHaveTextContent(
-      "Hỏi chung về mẫu ly",
-    );
     expect(
-      screen.queryByRole("link", { name: "Bắt đầu cuộc trò chuyện mới" }),
-    ).not.toBeInTheDocument();
+      await screen.findByText(/Quý khách đang nhắn tiếp trong cuộc trò chuyện/),
+    ).toHaveTextContent("Hỏi chung về mẫu ly");
+    await user.click(screen.getByRole("button", { name: "Đóng thông báo" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/Quý khách đang nhắn tiếp/)).not.toBeInTheDocument(),
+    );
   });
 });
 
@@ -86,8 +93,10 @@ describe("D7: a merged conversation", () => {
     });
     vi.spyOn(api, "post").mockResolvedValue({ data: { seq: 1 } });
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    expect(await screen.findByText("Cuộc trò chuyện này đã được gộp")).toBeInTheDocument();
-    expect(screen.getByText("Đã gộp vào cuộc trò chuyện khác")).toBeInTheDocument();
+    // Said once, where the customer would have written.
+    expect(
+      await screen.findByText("Quý khách nhắn tiếp ở cuộc trò chuyện đã gộp"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đi tới cuộc trò chuyện/ })).toHaveAttribute(
       "href",
       `/chat/${TARGET}`,
@@ -111,7 +120,7 @@ describe("D7: a merged conversation", () => {
     });
     vi.spyOn(api, "post").mockResolvedValue({ data: { seq: 1 } });
     const { client } = renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    await screen.findByText("Đang trao đổi");
+    await screen.findByRole("textbox", { name: "Nội dung tin nhắn" });
     merged = true;
     await client.invalidateQueries();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/chat/${TARGET}`));
@@ -142,7 +151,7 @@ describe("D7: a merged conversation", () => {
   });
 });
 
-describe("D11.6 and D12.1 in the thread header", () => {
+describe("D11.6 and D12.1 around the talk", () => {
   const open = (overrides: Record<string, unknown>) => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => {
       if (url === "/identity/me/permissions") return { data: PERMISSIONS };
@@ -152,7 +161,7 @@ describe("D11.6 and D12.1 in the thread header", () => {
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
   };
 
-  it("links an order the conversation is about to its cancellation and return dialogs", async () => {
+  it("links a delivered order the conversation is about to its return form", async () => {
     open({
       contexts: [
         {
@@ -165,18 +174,20 @@ describe("D11.6 and D12.1 in the thread header", () => {
         },
       ],
     });
-    expect(
-      await screen.findByRole("link", { name: "Yêu cầu hủy / trả hàng cho đơn này" }),
-    ).toHaveAttribute("href", "/account/orders/o-1#order-help-heading");
+    expect(await screen.findByRole("link", { name: "Yêu cầu trả hàng" })).toHaveAttribute(
+      "href",
+      STORE_ROUTES.account.orders.newReturn("o-1"),
+    );
   });
 
-  it("says Sales owe an answer when the status alone does not", async () => {
+  it("says that we owe an answer when the status alone does not", async () => {
     open({ status: "ACTIVE", waitingOn: "SALES" });
-    expect(await screen.findByText("Đang chờ Sale trả lời")).toBeInTheDocument();
+    expect(await screen.findByText("Chờ chúng tôi trả lời")).toBeInTheDocument();
   });
 
-  it("does not repeat what the status already says", async () => {
+  it("says once that we are asking our colleagues", async () => {
     open({ status: "WAITING_ON_INTERNAL", waitingOn: "INTERNAL" });
-    expect(await screen.findAllByText("Sale đang hỏi bộ phận liên quan")).toHaveLength(1);
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getAllByText("Đang hỏi thêm để trả lời Quý khách")).toHaveLength(1);
   });
 });

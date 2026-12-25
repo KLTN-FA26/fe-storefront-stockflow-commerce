@@ -1,6 +1,7 @@
 "use client";
 
-import type { ChatCard } from "../../types";
+import { answeredInWords } from "../../asks";
+
 import { CancellationRequestCard } from "./cancellation-request-card";
 import { ContractCard } from "./contract-card";
 import { CsatCard } from "./csat-card";
@@ -13,7 +14,12 @@ import { DesignQuoteRequestCard, ProjectQuoteRequestCard } from "./quote-request
 import { ReturnRequestCard } from "./return-request-card";
 import { SampleApprovalCard } from "./sample-approval-card";
 import { ShortfallChatCard } from "./shortfall-card";
+import { Slip } from "./slip";
 import { TransferCard } from "./transfer-card";
+
+import type { Place } from "../../asks";
+import type { ChatCard } from "../../types";
+import type { AnswerPaper } from "./answer-in-words";
 
 interface CardViewProps {
   conversationId: string;
@@ -24,6 +30,11 @@ interface CardViewProps {
   canAct: boolean;
   /** CONTRACT: when the customer sent the signed copy after it (`signedCopiesOf`). */
   signedCopyAt?: string | null | undefined;
+  /** Quotes the paper over the customer's next words; absent where nothing can be written. */
+  onReply?: AnswerPaper | undefined;
+  /** CONTRACT: the supplementary quote to be answered first, and the way to it. */
+  supplement?: Place | undefined;
+  onJump?: ((place: Place) => void) | undefined;
 }
 
 /**
@@ -37,8 +48,13 @@ export function CardView({
   body,
   canAct,
   signedCopyAt,
+  onReply,
+  supplement,
+  onJump,
 }: CardViewProps) {
   const view = card.view;
+  const awaited = answeredInWords(card);
+  const words = { messageId, awaited, onAnswer: awaited ? onReply : undefined };
   switch (view.type) {
     case "DESIGN_QUOTE_REQUEST":
       return <DesignQuoteRequestCard payload={view.payload} />;
@@ -55,7 +71,15 @@ export function CardView({
         />
       );
     case "CONTRACT":
-      return <ContractCard payload={view.payload} signedCopyAt={signedCopyAt} />;
+      return (
+        <ContractCard
+          messageId={messageId}
+          payload={view.payload}
+          signedCopyAt={signedCopyAt}
+          supplement={supplement}
+          onJump={onJump}
+        />
+      );
     case "TRANSFER":
       return <TransferCard payload={view.payload} reminder={view.reminder} />;
     case "CSAT":
@@ -82,23 +106,25 @@ export function CardView({
           canAct={canAct}
         />
       );
-    // D11: no customer action on these four; each links to its page.
+    // D11: no customer action on these four, each links to its page; what is to be agreed is agreed in words.
     case "CANCELLATION_REQUEST":
       return <CancellationRequestCard payload={view.payload} />;
     case "RETURN_REQUEST":
       return <ReturnRequestCard payload={view.payload} />;
     case "DELIVERY_FAILURE":
-      return <DeliveryFailureCard payload={view.payload} />;
+      return <DeliveryFailureCard payload={view.payload} {...words} />;
     case "PRODUCTION_PROGRESS":
       return <ProductionProgressCard payload={view.payload} />;
-    // P7 / GT-43: information only — Sales agree the direction with the customer and record it
+    // P7 / GT-43: information only, the way forward is agreed with the customer and recorded by us
     case "DELIVERY_SHORTFALL":
-      return <ShortfallChatCard payload={view.payload} />;
+      return <ShortfallChatCard payload={view.payload} {...words} />;
     case "UNKNOWN":
       return (
-        <p className="border-border-default bg-bg-surface text-ink-primary max-w-md rounded-[var(--r-lg)] border p-[var(--card-pad)] text-sm">
-          {body?.trim() || "Thông tin từ Sale"}
-        </p>
+        <Slip kind="Thông báo">
+          <p className="text-support whitespace-pre-wrap">
+            {body?.trim() || "Quý khách nhắn cho chúng tôi để biết nội dung này."}
+          </p>
+        </Slip>
       );
   }
 }

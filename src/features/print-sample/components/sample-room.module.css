@@ -1,0 +1,91 @@
+/*
+ * One window on the page's own colour: the print to judge in a window of its own, as large as the height takes, and
+ * the slip to answer on beside it, both in the site's column.
+ */
+.room {
+  display: grid;
+  min-height: calc(100dvh - var(--header-h));
+}
+.stage {
+  display: flex;
+  flex-direction: column;
+  height: min(78svh, 46rem);
+  min-width: 0;
+}
+.panes {
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  min-height: 0;
+}
+.pane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+}
+/* A picture with the words that say what it is over it. */
+.pane .captioned {
+  top: 3.25rem;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 1.25rem;
+  min-height: 5.25rem;
+  padding-block: 0.5rem;
+}
+/* Smaller where the window is low: the print to judge comes first. */
+.tile,
+.beside {
+  height: 3.5rem;
+}
+.tile {
+  width: 3.5rem;
+}
+@media (min-height: 50rem) {
+  .tile,
+  .beside {
+    height: 4.5rem;
+  }
+  .tile {
+    width: 4.5rem;
+  }
+}
+/* One row however many photos there are, so the print keeps its height; the ring of a tile has room inside. */
+.tiles {
+  display: flex;
+  flex: 1 1 18rem;
+  gap: 1.5rem;
+  align-items: flex-start;
+  min-width: 0;
+  margin-left: -0.375rem;
+  padding: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.slip {
+  padding: 0.75rem 1.5rem 1.5rem;
+  box-shadow: var(--sh-leaf);
+}
+@media (min-width: 64rem) {
+  .room {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    column-gap: 2rem;
+    align-items: start;
+  }
+  .stage {
+    position: sticky;
+    top: var(--header-h);
+    height: calc(100dvh - var(--header-h));
+    padding-top: 1.25rem;
+  }
+  .slip {
+    margin-block: 1.25rem;
+  }
+}

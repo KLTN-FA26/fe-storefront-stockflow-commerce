@@ -182,30 +182,45 @@ describe("design projects: create, read, update, list", () => {
   });
 });
 
-describe("the demo's seeded project (UX round 3, K16)", () => {
-  it("is listed and readable in the app's mock, and comes back after a reset; a test store has none", async () => {
+describe("the demo's seeded projects (UX round 3, K16)", () => {
+  it("are listed and readable in the app's mock, and come back after a reset; a test store has none", async () => {
     const app = await makeStore({ seedProjects: true });
     const listed = data<{ items: Project[] }>(await app.listProjects({ status: "ACTIVE" }));
-    // The cups project, then chat by deal's two demo projects.
+    const { closed, ...open } = MOCK_PROJECT_IDS;
+    expect(listed.items.map((p) => p.id).sort()).toEqual(Object.values(open).sort());
+    // The one the seeded quote names, and the two chat by deal's conversations are about.
     expect(listed.items.map((p) => [p.id, p.name])).toEqual(
       expect.arrayContaining([
         [MOCK_PROJECT_IDS.cups, "Bộ ly quán Nhà Mình"],
         [MOCK_PROJECT_IDS.tet, "Ly giấy Tết 2027"],
-        [MOCK_PROJECT_IDS.mooncake, "Hộp bánh Trung thu"],
+        [MOCK_PROJECT_IDS.mooncake, "Ly và túi Trung thu"],
       ]),
     );
-    expect(listed.items).toHaveLength(3);
+    const archived = data<{ items: Project[] }>(await app.listProjects({ status: "ARCHIVED" }));
+    expect(archived.items.map((p) => p.id)).toEqual([closed]);
     expect(data<Project>(await app.getProject(MOCK_PROJECT_IDS.cups)).status).toBe("ACTIVE");
     // The next project the customer makes does not reuse its sequence.
     await newProject(app, "Mới");
     expect((await app.reset()).status).toBeLessThan(300);
     const again = data<{ items: Project[] }>(await app.listProjects({}));
-    expect(again.items.map((p) => p.id).sort()).toEqual(
-      [MOCK_PROJECT_IDS.cups, MOCK_PROJECT_IDS.tet, MOCK_PROJECT_IDS.mooncake].sort(),
-    );
+    expect(again.items.map((p) => p.id).sort()).toEqual(Object.values(MOCK_PROJECT_IDS).sort());
 
     const bare = await makeStore();
     expect(data<{ items: Project[] }>(await bare.listProjects({})).items).toEqual([]);
+  });
+
+  it("show every state on the way to a quote: a request answered by a quote, one waiting, none", async () => {
+    const app = await makeStore({ seedProjects: true });
+    const requestsOf = async (id: string) =>
+      data<{ status: string; quoteNumber?: string; lines: { alreadyOn: unknown[] }[] }[]>(
+        await app.projectQuoteRequests(id),
+      );
+    const [answered] = await requestsOf(MOCK_PROJECT_IDS.cups);
+    expect(answered).toMatchObject({ status: "CLOSED", quoteNumber: "QT-20261118-0105" });
+    // A design on a quote still in play is not free to ask again.
+    expect(answered?.lines.every((line) => line.alreadyOn.length === 1)).toBe(true);
+    expect((await requestsOf(MOCK_PROJECT_IDS.mooncake)).map((r) => r.status)).toEqual(["OPEN"]);
+    expect(await requestsOf(MOCK_PROJECT_IDS.tet)).toEqual([]);
   });
 });
 

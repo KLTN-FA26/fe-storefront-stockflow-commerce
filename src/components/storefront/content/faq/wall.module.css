@@ -1,0 +1,156 @@
+/*
+ * The questions on the left, the answer on the right third from the header to the foot and out to the window's edge.
+ * Everything is counted in the page's own unit, and a window is about 44 of them tall whatever its size, so all the
+ * questions stand in it at once; where it is lower the wall grows and the answer stays beside what is being read.
+ */
+.wall {
+  --wall-top: calc(2.4 * var(--u));
+  --wall-title: calc(6.9 * var(--u));
+  --wall-foot: calc(2 * var(--u));
+  --pitch: calc(2 * var(--u));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  row-gap: calc(0.6 * var(--u));
+  padding: var(--wall-top) calc(28.5 * var(--u)) var(--wall-foot) 0;
+  font-size: calc(1.34 * var(--u));
+  line-height: var(--pitch);
+}
+
+.topic {
+  display: grid;
+  grid-template-columns: calc(11.8 * var(--u)) minmax(0, 1fr);
+  align-items: first baseline;
+}
+
+/* An address that names a topic or a question opens it where it stands: the page itself stays at its beginning. */
+.topic,
+.questions li {
+  scroll-margin-top: calc(100svh - 3rem);
+}
+
+.questions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(1.7 * var(--u));
+}
+
+.question {
+  --above-line: calc(100% - 0.125rem);
+  --side: 0.35em;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  margin-block: calc(0.11 * var(--u));
+  margin-inline: calc(var(--side) * -1);
+  /* Uneven: the line under it keeps clear of a g. */
+  padding: 0 var(--side) calc(0.2 * var(--u));
+  font-weight: 400;
+  line-height: calc(1.58 * var(--u));
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms linear;
+}
+
+/* The line under a question, and the ink that covers it once it is open: one thing, seen in part or whole. */
+.question::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--line);
+  clip-path: inset(var(--above-line) var(--side) 0);
+  transition: clip-path 280ms var(--m-ease, ease-out);
+}
+
+.question:hover {
+  --above-line: calc(100% - 0.25rem);
+}
+
+.question[aria-expanded="true"] {
+  cursor: default;
+}
+
+.question[aria-expanded="true"]::before {
+  background: var(--tone);
+  clip-path: inset(0);
+}
+
+.answer {
+  position: absolute;
+  inset: 0 calc(50% - 50vw) 0 calc(54 * var(--u));
+  z-index: 1;
+}
+
+.answer[data-answer="open"] {
+  z-index: 2;
+}
+
+/* Until the page's script says `hidden` in the one way that leaves an answer to the browser's own search. */
+@media (scripting: enabled) {
+  .answer[data-answer="shut"]:not([hidden]) {
+    display: none;
+  }
+}
+
+/* The box of a shut answer still lies there, empty. */
+.answer[data-answer="shut"] {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .answer[data-answer="open"] > * {
+    animation: spread 560ms cubic-bezier(0.55, 0, 0.15, 1) backwards;
+  }
+}
+
+@keyframes spread {
+  from {
+    clip-path: inset(var(--above, 36%) 0 var(--below, 60%));
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* No room for a field beside them, nobody to open them, or paper: each answer stands under its question. */
+@media (width < 64rem), print, (scripting: none) {
+  .wall {
+    padding: 2rem 0;
+    row-gap: 2rem;
+    font-size: 1.25rem;
+    line-height: 1.5;
+  }
+
+  .topic {
+    display: block;
+  }
+
+  .questions {
+    display: block;
+  }
+
+  .question {
+    margin-block: 0.75rem 0;
+    padding-block: 0.5rem;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .answer {
+    position: static;
+    margin-inline: -0.35em;
+  }
+
+  .answer[data-answer="last"] {
+    display: none;
+  }
+}
+
+@media print, (scripting: none) {
+  .answer[hidden] {
+    content-visibility: visible;
+  }
+}

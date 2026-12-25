@@ -1,9 +1,9 @@
 import { PICTURE_BOX, type ProductLook } from "./data/product-looks";
 
 /**
- * Where the products stand on the ground at the end of the journey. One camera, one floor: a thing's foot, its size
- * and how far off it looks all come from the one figure of how far away it is, so nothing floats and nothing is out of
- * scale beside its neighbour. Pure figures, so the tests can read them.
+ * Where the products stand on the ground at the end of the journey. Each has a home of its own in one row that goes
+ * away from the lens to the right, and nothing stands before anything else; the chosen one has walked out of the row to
+ * the front. Pure figures, so the tests can read them.
  */
 
 /** The dock's photograph hangs lower than the window's middle by this share of what the window cuts off its height. */
@@ -11,86 +11,32 @@ export const DOCK_KEEP = 0.37;
 
 /** Where the lens ends up: low over the yard before the dock. The plate P10 was drawn from the same place. */
 export const GROUND = { x: 2.5, y: 0.25, z: -3, pitch: 0.084 };
-/** The height of the horizon in that last picture, in pixels of a stage of this size. */
-export const groundHorizon = (width: number, height: number) => {
-  const tall = (Math.max(width, (height * 16) / 9) * 9) / 16;
-  return (
-    height / 2 + (tall - height) * (0.5 - DOCK_KEEP) - (Math.tan(GROUND.pitch) / 0.6115) * tall
-  );
-};
 
-/** Each place on the floor: how many times further off than the front one, and where across the window. */
-export const SPOTS: readonly { far: number; x: number }[] = [
-  { far: 1, x: 0.508 },
-  { far: 2.1, x: 0.8 },
-  { far: 2.9, x: 0.935 },
-  { far: 3.6, x: 0.722 },
-  { far: 4.3, x: 0.87 },
-  { far: 5, x: 0.664 },
-];
-/** Where the front one's foot is, in shares of the stage's height. */
-const FRONT = 0.935;
-/** How tall the front one is drawn, in shares of the stage's height, by its own height in centimetres. */
-const tallest = (cm: number) => Math.min(0.78, 0.7 + (cm - 11) * 0.009);
-
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-
-export interface Standing {
-  /** The foot's middle, in pixels of the stage. */
-  x: number;
-  y: number;
-  /** Pixels a centimetre. */
-  scale: number;
-  far: number;
+/** What the picture is laid out in: the stage, and the page's column of words inside it; in pixels. */
+export interface View {
+  width: number;
+  height: number;
+  /** Where the words begin, and how wide the page's column is with its margins. */
+  left: number;
+  column: number;
 }
-
-/** Where the product at `index` stands while the line has moved `at` places on (a fraction while it moves). */
-export function standing(
-  index: number,
-  at: number,
-  heights: readonly number[],
-  { width, height, horizon }: { width: number; height: number; horizon: number },
-): Standing {
-  const count = heights.length;
-  const turns = (value: number) => ((value % count) + count) % count;
-  const away = turns(index - at);
-  const from = Math.floor(away);
-  const between = away - from;
-  const spot = (place: number) => SPOTS[place % count] ?? SPOTS.at(-1)!;
-  // Distances go by their ratios, or the camera would seem to slow down as it comes close.
-  const far = Math.exp(mix(Math.log(spot(from).far), Math.log(spot(from + 1).far), between));
-  const x = mix(spot(from).x, spot(from + 1).x, between);
-  // The camera stands as close as the front one asks for; between two it changes as evenly as the rest.
-  const front = Math.floor(at);
-  const share = (place: number) => {
-    const cm = heights[turns(place)]!;
-    return tallest(cm) / cm;
-  };
-  const scale = Math.exp(mix(Math.log(share(front)), Math.log(share(front + 1)), at - front));
-  return {
-    x: x * width,
-    y: horizon + (FRONT * height - horizon) / far,
-    scale: (scale * height) / far,
-    far,
-  };
-}
-
-/** Room kept between the window's edge and what stands nearest it, and between two bags side by side; in pixels. */
-const CLEAR = 24;
 
 export interface Thing {
   /** Height and half its width, in centimetres. */
   tall: number;
   half: number;
-  /** A bag: a flat front as wide as it is tall, which hides what a cup's taper would let through. */
+  /** A bag: it is far larger than a cup, so it stands further away in the row and a little smaller in front. */
   wide: boolean;
 }
+
+/** The lip of a cup reaches this far past its wall, in shares of its photograph. */
+const LIP = 0.02;
 
 /** A product's height and half its width, in centimetres, as the photograph has them. */
 export function thingOf(look: ProductLook): Thing {
   const [left, right] =
     look.shape === "CUP"
-      ? [look.wall.leftTop - 0.02, look.wall.rightTop + 0.02]
+      ? [look.wall.leftTop - LIP, look.wall.rightTop + LIP]
       : [look.panel.left, look.panel.right];
   const tall = (look.foot - look.top) * PICTURE_BOX.height;
   return {
@@ -100,50 +46,98 @@ export function thingOf(look: ProductLook): Thing {
   };
 }
 
-/**
- * Where everything stands while the line has moved `at` places on. Nothing but the front one reaches the window's
- * edge, and of two bags one after the other the farther stands a step further back and clear of the nearer.
- */
-export function lineUp(
-  things: readonly Thing[],
-  at: number,
-  view: { width: number; height: number; horizon: number },
-): Standing[] {
+export interface Standing {
+  /** The foot's middle, in pixels of the stage. */
+  x: number;
+  y: number;
+  /** Pixels a centimetre. */
+  scale: number;
+}
+
+/** What a thing covers of the stage where it stands, in pixels. */
+export interface Body {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+export const bodyOf = ({ half, tall }: Thing, { x, y, scale }: Standing): Body => ({
+  left: x - half * scale,
+  top: y - tall * scale,
+  width: 2 * half * scale,
+  height: tall * scale,
+});
+
+/** The front one: where it stands across the column and down the stage, and the most of either it takes. */
+const FRONT = { x: 0.432, foot: 0.928, cup: 0.685, bag: 0.635, wide: 0.285 } as const;
+
+export function inFront(thing: Thing, view: View): Standing {
+  const tall = (thing.wide ? FRONT.bag : FRONT.cup) * view.height;
+  const scale = Math.min(
+    (tall * (thing.wide ? 1 : 1 + (thing.tall - 11) * 0.012)) / thing.tall,
+    (FRONT.wide * view.column) / (2 * thing.half),
+  );
+  return { x: view.left + FRONT.x * view.column, y: FRONT.foot * view.height, scale };
+}
+
+/** Room between the front one and what stands at either side of it, and between the row and the window's edge. */
+export const CLEAR = 0.017;
+/** The row's feet: how far down the stage its near and its far end are. */
+const NEAR = 0.7;
+const FAR = 0.6;
+/** What of its place in the row a thing takes, and the most it is drawn, beside itself in front. */
+const FILLS = 0.88;
+const MOST = 0.44;
+/** How much of the row each place takes: less, the further off. */
+const share = (place: number, count: number) => 1.16 - (0.32 * place) / Math.max(1, count - 1);
+
+const across = (things: readonly Thing[], view: View) => {
+  const half = Math.max(
+    ...things.map((thing) => {
+      const { scale } = inFront(thing, view);
+      return thing.half * scale;
+    }),
+  );
+  const middle = view.left + FRONT.x * view.column;
+  return { from: middle - half, to: middle + half };
+};
+
+/** Where the words and the flat sheet end: clear of whatever may stand in front. */
+export const roomEnds = (things: readonly Thing[], view: View) =>
+  across(things, view).from - CLEAR * view.column;
+
+export interface Home extends Standing {
+  /** The place in the row: its middle and its width. */
+  middle: number;
+  wide: number;
+}
+
+/** The homes of all of them, in one row, from the front one's side to the window's edge. */
+export function homesOf(things: readonly Thing[], view: View): Home[] {
   const count = things.length;
-  const heights = things.map((thing) => thing.tall);
-  const away = (index: number) => (((index - at) % count) + count) % count;
-  /** 1 at a place, 0 a whole place before and after it. */
-  const near = (index: number, place: number) => Math.max(0, 1 - Math.abs(away(index) - place));
-  const line = things.map((_, index) => standing(index, at, heights, view));
-  const right = view.width - CLEAR;
-  things.forEach((thing, index) => {
-    const behind = things[(index + 1) % count];
-    if (!thing.wide || !behind?.wide) return;
-    const here = near(index, 1);
-    if (!here) return;
-    // The two bags stand at the first two places behind the front one.
-    const next = (index + 1) % count;
-    const back = line[next]!;
-    const far = back.far * (1 + 0.14 * here);
-    const [scale, y] = [
-      (back.scale * back.far) / far,
-      view.horizon + ((back.y - view.horizon) * back.far) / far,
-    ];
-    const x = Math.min(back.x, right - behind.half * scale);
-    line[next] = { x: mix(back.x, x, here), y, scale, far };
-    const mine = line[index]!;
-    const clear = x - behind.half * scale - CLEAR - thing.half * mine.scale;
-    line[index] = { ...mine, x: mix(mine.x, Math.min(mine.x, clear), here) };
-  });
-  return line.map((each, index) => {
-    const behind = Math.min(1, away(index), count - away(index));
-    const x = Math.min(each.x, right - things[index]!.half * each.scale);
-    return { ...each, x: mix(each.x, x, behind) };
+  const from = across(things, view).to + 0.4 * CLEAR * view.column;
+  const to = Math.min(view.width - CLEAR * view.column, view.left + 1.05 * view.column);
+  const all = things.reduce((sum, _, place) => sum + share(place, count), 0);
+  let start = from;
+  return things.map((thing, place) => {
+    const wide = ((to - from) * share(place, count)) / all;
+    const middle = start + wide / 2;
+    start += wide;
+    const scale = Math.min((wide * FILLS) / (2 * thing.half), MOST * inFront(thing, view).scale);
+    const back = place / Math.max(1, count - 1);
+    return { x: middle, y: (NEAR + (FAR - NEAR) * back) * view.height, scale, middle, wide };
   });
 }
 
-/** The shorter way round from one product to another. */
-export const shortest = (from: number, to: number, count: number) => {
-  const step = (((to - from) % count) + count) % count;
-  return step > count / 2 ? step - count : step;
-};
+/**
+ * On its way from its home (0) to the front (1). It comes nearer by even steps and in one straight line over the floor,
+ * so its foot goes with its size.
+ */
+export function between(home: Standing, front: Standing, out: number): Standing {
+  const scale = home.scale * (front.scale / home.scale) ** out;
+  const way = (scale - home.scale) / (front.scale - home.scale);
+  return { x: home.x + (front.x - home.x) * way, y: home.y + (front.y - home.y) * way, scale };
+}
+
+/** How long the one before is on its way home, and how long after it the new one sets off and takes; in seconds. */
+export const WALK = { home: 0.6, after: 0.32, out: 0.8 } as const;

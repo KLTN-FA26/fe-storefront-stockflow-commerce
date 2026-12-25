@@ -1,45 +1,49 @@
 "use client";
 
-import { VariantDetailScreen } from "@/features/catalog";
-import { DesignEntry, isPrintConfigUsable, usePrintConfig } from "@/features/product-design";
-import { ProductPrintTerms } from "@/features/site-info";
+import { VariantDetailScreen, type VariantPrint } from "@/features/catalog";
+import { DesignEntry, usePrintConfig } from "@/features/product-design";
+import { PRINT_TERMS_NOTE } from "@/features/site-info/print-terms-note";
+import { usePrintFacts } from "@/features/site-info/queries";
+import { minimumRows } from "@/features/site-info/selectors";
 
 import type { ReactNode } from "react";
 
-/** Only while the variant takes a design: the same rule as its design button (`DesignEntry`). */
-function WhenDesignable({ variantSlug, children }: { variantSlug: string; children: ReactNode }) {
-  const config = usePrintConfig(variantSlug, true);
-  return config.data && isPrintConfigUsable(config.data) ? children : null;
-}
-
 /** The print methods the variant's template offers (design feature), with their figures from the print facts. */
-function VariantPrintTerms({ variantSlug }: { variantSlug: string }) {
-  const config = usePrintConfig(variantSlug, true);
-  const methodCodes = config.data?.printOptions.map((option) => option.methodCode);
-  return <ProductPrintTerms methodCodes={methodCodes} />;
+function WithPrint({
+  variantSlug,
+  draw,
+}: {
+  variantSlug: string;
+  draw: (print: VariantPrint) => ReactNode;
+}) {
+  const { data: config } = usePrintConfig(variantSlug, true);
+  const { data: facts } = usePrintFacts();
+  const codes = new Set(config?.printOptions.map((option) => option.methodCode));
+  const terms = minimumRows(facts, codes);
+  if (terms.length === 0) return null;
+  const least = (facts?.methods ?? [])
+    .filter(({ code }) => codes.has(code))
+    .flatMap(({ minOrderQuantity }) => minOrderQuantity ?? []);
+  return draw({
+    terms,
+    least: least.length > 0 ? Math.min(...least) : null,
+    note: PRINT_TERMS_NOTE,
+  });
 }
 
 /**
- * The variant page composes the design feature's entry into the catalog screen. A render prop
- * cannot cross from a Server Component, so this small client module holds it. The catalog screen
- * shows the entry only for a customizable product, which its purchase panel already quotes
- * through "Chat tư vấn": the entry does not offer the chat a second time.
+ * The variant page composes the design feature's actions and the print facts into the catalog screen. A render prop
+ * cannot cross from a Server Component, so this small client module holds it. The catalog screen asks for them only for a
+ * customizable product.
  */
 export function VariantWithDesign({ slug }: { slug: string }) {
   return (
     <VariantDetailScreen
       slug={slug}
       renderDesignEntry={(variant) => (
-        <DesignEntry
-          variantSlug={variant.slug}
-          variantId={variant.variantId}
-          withSalesChat={false}
-        />
+        <DesignEntry variantSlug={variant.slug} variantId={variant.variantId} />
       )}
-      renderWhenDesignable={(variant, children) => (
-        <WhenDesignable variantSlug={variant.slug}>{children}</WhenDesignable>
-      )}
-      renderPrintTerms={(variant) => <VariantPrintTerms variantSlug={variant.slug} />}
+      withPrint={(variant, draw) => <WithPrint variantSlug={variant.slug} draw={draw} />}
     />
   );
 }

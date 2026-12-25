@@ -19,6 +19,5 @@ export const DESIGN_QUOTE_ENTRY_LABELS = {
   newProjectPlaceholder: "Ví dụ: Bộ ly quán Nhà Mình",
   create: "Tạo dự án và tiếp tục",
   creating: "Đang tạo...",
-  nameRequired: "Nhập tên dự án để tạo mới.",
   cancel: "Hủy",
 } as const;

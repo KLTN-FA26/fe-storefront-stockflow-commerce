@@ -6,5 +6,5 @@ export {
 } from "./schemas";
 export { customerProfileKeys, useCustomerProfile } from "./queries";
 export { useUpdateCustomerProfile } from "./mutations";
-export { CustomerProfileForm } from "./components/customer-profile-form";
+export { ContactDetails } from "./components/contact-details";
 export type { CustomerProfile, CustomerProfileFormValues, CustomerProfileUpdate } from "./types";

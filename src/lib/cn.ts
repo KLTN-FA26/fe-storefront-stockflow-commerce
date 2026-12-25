@@ -7,7 +7,19 @@ import { extendTailwindMerge } from "tailwind-merge";
  */
 const twMerge = extendTailwindMerge({
   extend: {
-    theme: { text: ["page-title", "chapter", "section", "sub", "lead", "read", "support", "note"] },
+    theme: {
+      text: [
+        "figure",
+        "page-title",
+        "chapter",
+        "section",
+        "sub",
+        "lead",
+        "read",
+        "support",
+        "note",
+      ],
+    },
   },
 });
 

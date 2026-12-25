@@ -12,9 +12,6 @@ export const PROJECT_TABS: Record<ProjectTab, { label: string; status: DesignPro
     archived: { label: "Đã đóng", status: "ARCHIVED" },
   };
 
-export const toProjectTab = (value: string): ProjectTab =>
-  PROJECT_TAB_IDS.find((id) => id === value) ?? "active";
-
 /** The list's URL state (`nuqs`): the tab and the page, so a link opens the same view. */
 export const projectListUrlState = {
   tab: parseAsStringLiteral(PROJECT_TAB_IDS).withDefault("active"),

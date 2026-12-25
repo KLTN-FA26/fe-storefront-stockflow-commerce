@@ -4,10 +4,13 @@ import {
   allowedQuoteActions,
   effectiveStatus,
   quoteListHint,
+  quoteSays,
   quoteStatusHint,
   QUOTE_STATUS_META,
 } from "../lifecycle";
-import { QUOTE_STATUSES } from "../schemas";
+import { quoteDtoSchema, QUOTE_STATUSES } from "../schemas";
+import { beSentQuote } from "./fixtures";
+
 import type { QuoteLine } from "../types";
 
 const sent = {
@@ -97,7 +100,7 @@ describe("WF-02 FE-1: a line that can no longer be bought", () => {
 
 describe("status labels", () => {
   it("names every BE status in Vietnamese", () => {
-    expect(QUOTE_STATUS_META.SENT.label).toBe("Chờ bạn phản hồi");
+    expect(QUOTE_STATUS_META.SENT.label).toBe("Chờ Quý khách trả lời");
     expect(QUOTE_STATUS_META.CHANGES_REQUESTED.label).toBe("Đã yêu cầu sửa");
     expect(QUOTE_STATUS_META.ACCEPTED.label).toBe("Đã chấp nhận");
     expect(QUOTE_STATUS_META.EXPIRED.label).toBe("Hết hiệu lực");
@@ -108,61 +111,61 @@ describe("status labels", () => {
 });
 
 describe("CONVERTED hint", () => {
-  it("CONVERTED chưa có đơn: nhắc Sale đang lập hợp đồng", () => {
+  it("CONVERTED chưa có đơn: nhắc chúng tôi đang lập hợp đồng", () => {
     expect(quoteStatusHint("CONVERTED", {})).toMatch(
-      /Sale đang lập hợp đồng; bạn sẽ nhận hợp đồng để ký/,
+      /Chúng tôi đang lập hợp đồng\. Quý khách sẽ nhận hợp đồng để ký/,
     );
   });
 
-  it("CONVERTED có đơn: nêu số đơn và trạng thái thật của đơn (sf-05)", () => {
+  it("CONVERTED có đơn: nói trạng thái thật của đơn (sf-05)", () => {
     const convertedOrder = {
       orderId: "0c0e0000-0000-4000-8000-000000000001",
       orderNumber: "SO-20260910-900001",
       status: "COMPLETED",
       total: 1,
     };
-    const hint = quoteStatusHint("CONVERTED", { convertedOrder });
-    expect(hint).toMatch(/SO-20260910-900001/);
-    expect(hint).toMatch(/“Hoàn tất”/);
-    expect(hint).not.toMatch(/gửi hợp đồng/);
-    expect(
-      quoteStatusHint("CONVERTED", { convertedOrder: { ...convertedOrder, status: "SHIPPED" } }),
-    ).toMatch(/“Đang giao hàng”/);
-    expect(
-      quoteStatusHint("CONVERTED", { convertedOrder: { ...convertedOrder, status: "NEW_ONE" } }),
-    ).toMatch(/“Đang xử lý”/);
-  });
-
-  it("a list row names the order once the BE does, never promising a contract (sf-04)", () => {
-    expect(quoteListHint("CONVERTED", { convertedOrderNumber: "SO-20260910-900001" })).toBe(
-      "Đã tạo đơn SO-20260910-900001; theo dõi hợp đồng, thanh toán và giao hàng ở trang đơn.",
-    );
-    // Its order is still a draft: Sales are drawing the contract up.
-    expect(quoteListHint("CONVERTED", {})).toMatch(/Sale đang lập hợp đồng/);
-    expect(quoteListHint("SENT")).toBe(QUOTE_STATUS_META.SENT.hint);
-    expect(
-      quoteListHint("CONVERTED", {
-        kind: "SUPPLEMENT",
-        convertedOrderNumber: "SO-20260910-900001",
-      }),
-    ).toBe("Đã áp dụng vào đơn SO-20260910-900001");
-  });
-
-  it("a list row follows the order's real status when the BE sends it (BE PR #497)", () => {
-    const row = { convertedOrderNumber: "SO-20260910-900001" };
-    expect(quoteListHint("CONVERTED", { ...row, convertedOrderStatus: "PENDING_CONTRACT" })).toBe(
-      "Đơn SO-20260910-900001 đang ở trạng thái “Chờ ký hợp đồng”.",
-    );
-    expect(quoteListHint("CONVERTED", { ...row, convertedOrderStatus: "SHIPPED" })).toMatch(
-      /“Đang giao hàng”/,
-    );
+    const hintAt = (status: string) =>
+      quoteStatusHint("CONVERTED", { convertedOrder: { ...convertedOrder, status } });
+    expect(hintAt("COMPLETED")).toBe("Đơn hoàn tất.");
+    expect(hintAt("SHIPPED")).toBe("Đơn đang ở bước giao hàng.");
     // A status newer than this FE still reads as an order under way.
-    expect(quoteListHint("CONVERTED", { ...row, convertedOrderStatus: "NEW_ONE" })).toMatch(
-      /“Đang xử lý”/,
+    expect(hintAt("NEW_ONE")).toBe("Đơn đang xử lý.");
+  });
+
+  it("a list row follows the order's real status when the BE sends it, never promising a contract (sf-04)", () => {
+    const row = { convertedOrderNumber: "SO-20260910-900001", validUntil: "2026-09-20T02:00:00Z" };
+    const hintAt = (convertedOrderStatus: string | null) =>
+      quoteListHint("CONVERTED", { ...row, convertedOrderStatus });
+    expect(hintAt("PENDING_CONTRACT")).toBe("Đơn chờ ký hợp đồng");
+    expect(hintAt("SHIPPED")).toBe("Đơn đang ở bước giao hàng");
+    expect(hintAt("NEW_ONE")).toBe("Đơn đang xử lý");
+    // Null (older BE): where to follow the order.
+    expect(hintAt(null)).toBe("Theo dõi ở trang đơn");
+    // Its order is still a draft: the contract is being drawn up.
+    expect(quoteListHint("CONVERTED", { validUntil: row.validUntil })).toMatch(/đang lập hợp đồng/);
+    // Its state says it was applied, and the way to its order stands on the row.
+    expect(quoteListHint("CONVERTED", { ...row, kind: "SUPPLEMENT" })).toBe("");
+  });
+});
+
+describe("what a quote says of its time", () => {
+  const quote = (over: Record<string, unknown> = {}) =>
+    quoteDtoSchema.parse({ ...beSentQuote, validUntil: "2026-12-04T02:00:00Z", ...over });
+  const now = new Date("2026-12-01T02:00:00Z");
+
+  it("holds the price up to a day, with the days left", () => {
+    expect(quoteSays("SENT", quote(), now)).toBe("Hiệu lực đến 04/12/2026 09:00 (còn 3 ngày).");
+  });
+
+  it("names the day it ran out, on the page and in the list", () => {
+    expect(quoteSays("EXPIRED", quote(), now)).toMatch(/^Báo giá hết hạn ngày 04\/12\/2026\./);
+    expect(quoteListHint("EXPIRED", { validUntil: "2026-12-04T02:00:00Z" })).toBe(
+      "Hết hạn ngày 04/12/2026",
     );
-    // Null (older BE): where to follow the order, as before.
-    expect(quoteListHint("CONVERTED", { ...row, convertedOrderStatus: null })).toMatch(
-      /^Đã tạo đơn SO-20260910-900001; theo dõi/,
-    );
+  });
+
+  it("promises no day while we are changing it ourselves", () => {
+    const withdrawn = quote({ revising: true, revisionCause: "SALES_WITHDRAWN" });
+    expect(quoteSays("SENT", withdrawn, now)).not.toMatch(/Hiệu lực đến/);
   });
 });

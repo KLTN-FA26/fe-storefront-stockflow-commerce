@@ -140,7 +140,7 @@ export function VariantGrid({
   if (catalogue.status === "error") {
     return (
       <div className="space-y-2">
-        <Alert tone="danger" title="Không tải được danh sách sản phẩm">
+        <Alert tone="danger" title="Chưa tải được danh sách sản phẩm">
           {describeDesignError(catalogue.error)}
         </Alert>
         <RetryButton onRetry={catalogue.onRetry} retrying={catalogue.retrying} />

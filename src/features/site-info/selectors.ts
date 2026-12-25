@@ -1,6 +1,7 @@
+import { PRINT_METHODS } from "@/content/pages/print-methods";
 import { formatNumber } from "@/lib/format";
 
-import type { PrintFacts, PrintMethod, SellerProfile } from "./types";
+import type { PrintFacts, PrintMethod, PrintProductType, SellerProfile } from "./types";
 
 export interface InfoRow {
   label: string;
@@ -74,7 +75,8 @@ export interface MethodColumn {
   maxColours: number | null;
   whiteInk: string | null;
   note: string | null;
-  quantity: string | null;
+  /** The fewest pieces it is worth setting up for: a recommendation, fewer are still taken. */
+  quantity: number | null;
   days: string | null;
 }
 
@@ -84,22 +86,31 @@ export function methodColumns(facts: PrintFacts | undefined): MethodColumn[] {
     code: method.code,
     name: method.name,
     maxColours: method.maxColours,
-    whiteInk: method.whiteInk === null ? null : method.whiteInk ? "Có" : "Không",
+    whiteInk: whiteInkText(method.whiteInk),
     note: method.customerNote,
-    quantity: minimumText(method.minOrderQuantity),
+    quantity: method.minOrderQuantity,
     days: leadTimeText(method.leadTimeDays),
   }));
 }
 
+const whiteInkText = (has: boolean | null) =>
+  has === null ? null : has ? "Có mực trắng" : "Không có mực trắng";
+
 /** "Từ 5.000 cái", as the studio's print card says it; null when the method declares none. */
-export const minimumText = (quantity: number | null) =>
+const minimumText = (quantity: number | null) =>
   quantity === null ? null : `Từ ${formatNumber(quantity)} cái`;
 
-/** "Khoảng 14 ngày": a lead time is never turned into a date. */
-export const leadTimeText = (days: number | null) =>
-  days === null ? null : `Khoảng ${formatNumber(days)} ngày`;
+/** "Khoảng 14 ngày làm việc", as the back end counts them: a lead time is never turned into a date. */
+const leadTimeText = (days: number | null) =>
+  days === null ? null : `Khoảng ${formatNumber(days)} ngày làm việc`;
 
-export interface MinimumRow {
+interface ProductMethod extends MinimumRow {
+  /** Where on the product it prints: "Một mặt, hai mặt". */
+  area: string;
+  whiteInk: string | null;
+}
+
+interface MinimumRow {
   code: string;
   name: string;
   quantity: string | null;
@@ -125,74 +136,80 @@ export function minimumRows(
     }));
 }
 
-export interface OptionRow {
-  code: string;
-  name: string;
-  /** Per method code, the layouts this type prints in by that method, as the customer reads them. */
-  layouts: Record<string, string>;
+/** Goods that are printed in one way, and what prints them so. */
+interface LayoutGoods {
+  goods: string;
+  methods: string;
 }
 
-/** The studio's names for the layouts (features/product-design/print-labels.ts), so both read the same. */
-const LAYOUT_LABEL: Readonly<Record<string, string>> = {
-  ONE_SIDE: "Một mặt",
-  TWO_SIDES: "Hai mặt",
-  FULL_WRAP: "Quấn quanh thân",
-};
+/** "Ly giấy" of "Ly giấy trắng" and "Ly giấy kraft": the first two words name the kind, the rest its make. */
+const kindOf = (name: string) => name.split(" ").slice(0, 2).join(" ");
 
-const LAYOUT_ORDER = ["ONE_SIDE", "TWO_SIDES", "FULL_WRAP"];
+/** A name or a phrase that starts a sentence in its own place, set inside another. */
+export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
-const layoutRank = (layout: string) => {
-  const at = LAYOUT_ORDER.indexOf(layout);
-  return at === -1 ? LAYOUT_ORDER.length : at;
-};
+/** "In lụa, in flexo": each name starts a sentence in the configuration, and only the first one starts one here. */
+const inSentence = (names: readonly string[]) =>
+  names.map((name, index) => (index ? lowerFirst(name) : name)).join(", ");
 
-/** The matrix product type x method, each cell the layouts allowed, in the configuration's order. */
-export function optionRows(facts: PrintFacts | undefined): OptionRow[] {
-  if (!facts) return [];
-  return facts.productTypes.map((type) => {
-    const layouts: Record<string, string> = {};
-    for (const method of facts.methods) {
-      const names = [
-        ...new Set(
-          method.offers
-            .filter((offer) => offer.productTypeCode === type.code)
-            .map((offer) => offer.layout),
-        ),
-      ]
-        .sort((a, b) => layoutRank(a) - layoutRank(b))
-        .map((layout, index) => {
-          const name = LAYOUT_LABEL[layout] ?? layout;
-          return index === 0 ? name : name.toLowerCase();
-        });
-      if (names.length > 0) layouts[method.code] = names.join(", ");
-    }
-    return { code: type.code, name: type.name, layouts };
+/**
+ * The goods of which the same is true, in the configuration's order: `saidOf` says it in names, none where there is
+ * nothing to say. Goods of one kind are named by their kind once it is true of them all.
+ */
+function goodsBy(
+  types: readonly PrintProductType[],
+  saidOf: (type: PrintProductType) => readonly string[],
+) {
+  const taken = types.map((type) => {
+    const said = saidOf(type);
+    return { name: type.name, kind: kindOf(type.name), said, key: said.join("|") };
   });
+  const groups = new Map<string, { names: Set<string>; said: readonly string[] }>();
+  for (const { name, kind, said, key } of taken) {
+    if (said.length === 0) continue;
+    const family = taken.filter((each) => each.kind === kind);
+    const whole = family.length > 1 && family.every((each) => each.key === key);
+    const group = groups.get(key) ?? { names: new Set(), said };
+    group.names.add(whole ? kind : name);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ names, said }) => ({ goods: inSentence([...names]), said }));
 }
 
-export interface ProductTypeRow {
-  code: string;
-  name: string;
-  /** The methods that print this type, by name, in the configuration's order. */
-  methods: string[];
-}
+const layoutsOf = (method: PrintMethod, code: string) =>
+  new Set(method.offers.flatMap((o) => (o.productTypeCode === code ? [o.layout] : [])));
 
-/** Each active product type with the methods that print it. */
-export function productTypeRows(facts: PrintFacts | undefined): ProductTypeRow[] {
+const areaText = (method: PrintMethod, code: string) =>
+  inSentence(
+    PRINT_METHODS.layouts.items
+      .filter((layout) => layoutsOf(method, code).has(layout.code))
+      .map(({ name }) => name),
+  );
+
+/** What is printed in a layout, and by which methods; kinds that take the same methods stand together. */
+export function layoutGoods(facts: PrintFacts | undefined, layout: string): LayoutGoods[] {
   if (!facts) return [];
-  return facts.productTypes.map((type) => ({
-    code: type.code,
-    name: type.name,
-    methods: facts.methods
-      .filter((method) => method.offers.some((offer) => offer.productTypeCode === type.code))
-      .map((method) => method.name),
-  }));
+  return goodsBy(facts.productTypes, ({ code }) =>
+    facts.methods.filter((method) => layoutsOf(method, code).has(layout)).map(({ name }) => name),
+  ).map(({ goods, said }) => ({ goods, methods: inSentence(said) }));
+}
+
+/** What a method prints on one side and in no other way: "Ly giấy, túi kraft nâu"; null when there is no such thing. */
+export function oneSidedGoods(
+  types: readonly PrintProductType[],
+  method: PrintMethod,
+): string | null {
+  const [only] = goodsBy(types, ({ code }) => {
+    const layouts = [...layoutsOf(method, code)];
+    return layouts.length === 1 && layouts[0] === "ONE_SIDE" ? layouts : [];
+  });
+  return only?.goods ?? null;
 }
 
 export interface ProductFacts {
   /** Sizes with a published template, as sold; empty when none is published. */
   sizes: string[];
-  methods: MinimumRow[];
+  methods: ProductMethod[];
 }
 
 /** What the configuration says of one product type; null when it does not carry the type. */
@@ -208,6 +225,8 @@ export function productFacts(facts: PrintFacts | undefined, code: string): Produ
       .map((method) => ({
         code: method.code,
         name: method.name,
+        area: areaText(method, code),
+        whiteInk: whiteInkText(method.whiteInk),
         quantity: minimumText(method.minOrderQuantity),
         days: leadTimeText(method.leadTimeDays),
       })),

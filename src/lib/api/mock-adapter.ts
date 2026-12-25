@@ -1,31 +1,33 @@
 /**
- * Mock adapter for axios, in one of two modes chosen by `AppProviders` (no env var is read here):
+ * The mock behind the axios clients: answers a request from the mock route table — simulating
+ * server-side pagination, filtering, sorting, latency, and an occasional random 500
+ * (`MOCK_RANDOM_ERROR`).
  *
- *  - `activateMockAdapter()`, when `USE_MOCK=true` (server-only flag, see `src/lib/config.ts`):
- *    every request resolves against the mock route table — simulating server-side pagination,
- *    filtering, sorting, latency, and an occasional random 500 (`MOCK_RANDOM_ERROR`).
- *  - `activateDesignMockAdapter()`, otherwise with `DESIGN_USE_MOCK` on: only the design API
- *    (spec 2026-11-09 §5) is served by the mock, with latency but never a random 500; every other
- *    request reaches the BE.
+ * Which requests come here is `mock-mode.ts`'s to say: all of them, or those of the design API only
+ * (spec 2026-11-09 §5), with latency but never a random 500. **App code turns a mock on through that
+ * file and never imports this one:** it is a chunk of its own, loaded once a mode is on, and a static
+ * import would hand mock-data.ts to every visitor of every page. Its two activations are passed on
+ * here for the tests, which want the mock itself as well.
  *
- * Either way the design mock (`mock-design.ts`, which loads the design engine) is set up once per
- * page by `designMockReady`: by the design-only activation, or under the full mock on the first
- * design request, so no other request waits for it.
+ * The design mock (`mock-design.ts`, which loads the design engine) is set up once per page by
+ * `designMockReady`, on the first design request, so no other request waits for it.
  *
  * **Only this file may import mock-data.ts** — enforced by CI grep.
  */
 
 import * as MOCK_DATA from "@/lib/mock-data";
 
-import axios, {
+import {
   AxiosError,
   type AxiosAdapter,
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from "axios";
-import { api } from "./client";
-import { storageClient } from "./storage-client";
-import { setDesignMockMode } from "./design-mock-flag";
+import { designRoutePath, isDesignMockPath } from "./design-mock-path";
+import { resetMockMode } from "./mock-mode";
+
+export { isDesignMockPath } from "./design-mock-path";
+export { activateDesignMockAdapter, activateMockAdapter } from "./mock-mode";
 
 /* ── Types ───────────────────────────────────────────────────────────── */
 
@@ -72,28 +74,7 @@ export function paginate<T>(
 
 /* ── Match URL to registered pattern ─────────────────────────────────── */
 
-/**
- * The design API the design mock serves (spec 2026-11-09 §5; projects: part E spec §4; a project's
- * quote requests, e.g. the merge withdrawal, flow audit §4.5), as a path of the route table.
- */
-const DESIGN_PATH =
-  /^(?:\/designs(?:\/.*)?|\/design-projects(?:\/.*)?|\/design-project-quote-requests(?:\/.*)?|\/design-fonts|\/design-library-(?:items|texts)\/studio|\/catalog\/products\/[^/]+\/customization|\/__mock(?:\/.*)?)$/;
-
-/**
- * A design URL as the route table knows it, null for any other: without an origin
- * (`https://host`), the client's `/api` base (`client.ts`, rewritten to the BE by `next.config.ts`)
- * or the BE's `/api/v1`, a query string or a fragment — so a relative, a prefixed and an absolute
- * URL of one design endpoint reach the same route.
- */
-function designRoutePath(url: string): string | null {
-  const path = url
-    .replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, "")
-    .replace(/[?#].*$/, "")
-    .replace(/^\/api(?:\/v1)?(?=\/|$)/, "");
-  return DESIGN_PATH.test(path) ? path : null;
-}
-
-/** The path a URL is matched by: a design URL's own (above); any other with its query dropped. */
+/** The path a URL is matched by: a design URL's own; any other with its query dropped. */
 const routePath = (url: string) => designRoutePath(url) ?? url.replace(/\?.*$/, "");
 
 function matchRoute(
@@ -137,30 +118,35 @@ function settle(config: AxiosRequestConfig, res: MockResponse): MockResponse {
 
 /* ── Adapter ─────────────────────────────────────────────────────────── */
 
-/**
- * Resolves once `registerAllMockRoutes()` has run. `activateMockAdapter()`
- * sets this before any request can reach `mockAdapter` (see below) — the
- * adapter itself awaits it, closing the race where a request fired before
- * the dynamic import of `./mock-routes` finished would find no routes
- * registered yet and get a bogus 404. Design requests wait for `designMock`
- * instead: the route table of `./mock-routes` has no design routes.
- */
+/** The page's route table, registered once by `mockRoutesReady`. */
 let routesReady: Promise<void> | undefined;
+
+/**
+ * Resolves once `registerAllMockRoutes()` has run, whoever asks first: the activation of the full
+ * mock, or a request. `mockAdapter` awaits it, closing the race where a request fired before the
+ * dynamic import of `./mock-routes` finished would find no routes registered yet and get a bogus
+ * 404. Design requests wait for `designMockReady` instead: the route table of `./mock-routes` has no
+ * design routes.
+ */
+export function mockRoutesReady(): Promise<void> {
+  routesReady ??= import("./mock-routes").then(({ registerAllMockRoutes }) => {
+    registerAllMockRoutes();
+  });
+  return routesReady;
+}
 
 /** The page's design mock, set up once by `designMockReady`. */
 let designMock: Promise<void> | undefined;
 
 /** Whether design routes are registered: the page's own, or those of a test's own store. */
 const hasDesignRoutes = () =>
-  [...routes.values()].some((byPattern) =>
-    [...byPattern.keys()].some((pattern) => DESIGN_PATH.test(pattern)),
-  );
+  [...routes.values()].some((byPattern) => [...byPattern.keys()].some(isDesignMockPath));
 
 /**
- * Sets the design mock up once per page, whichever activation asks first: loads `./mock-design`
- * (and with it the design engine), then registers its routes over a new store — unless design
- * routes are registered already, as a test does over a store of its own. A store that fails to
- * start is logged there, and its routes answer 503.
+ * Sets the design mock up once per page, on the first design request: loads `./mock-design` (and
+ * with it the design engine), then registers its routes over a new store — unless design routes are
+ * registered already, as a test does over a store of its own. A store that fails to start is logged
+ * there, and its routes answer 503.
  */
 function designMockReady(): Promise<void> {
   designMock ??= import("./mock-design").then(({ setUpDesignMock }) => {
@@ -187,8 +173,7 @@ async function mockAdapter(
   const method = (config.method ?? "GET").toUpperCase();
 
   // A design request waits for the design mock only, any other for the route table only.
-  if (isDesignMockPath(url)) await designMockReady();
-  else if (routesReady) await routesReady;
+  await (isDesignMockPath(url) ? designMockReady() : mockRoutesReady());
 
   const matched = matchRoute(method, url);
   if (!matched) {
@@ -219,89 +204,24 @@ async function mockAdapter(
   return settle(config, await matched.handler(config));
 }
 
-/* ── Activate ────────────────────────────────────────────────────────── */
-
-/** The adapter in place before any mock: what `__resetMockAdapterForTests` puts back. */
-const adapterBeforeMock = api.defaults.adapter;
-const storageAdapterBeforeMock = storageClient.defaults.adapter;
-let mockActive = false;
-
-/**
- * Serves every request from the mock route table; design requests from the design mock, set up
- * on the first of them (`designMockReady`). Calling it again is a no-op (React StrictMode runs the
- * provider's initializer twice): one route table per page.
- */
-export function activateMockAdapter(): void {
-  if (mockActive) return;
-  mockActive = true;
-  setDesignMockMode(true);
-
-  // Register all mock routes before activating the adapter. The dynamic
-  // import is async even though the module is already bundled, so the
-  // adapter must await `routesReady` (set below) rather than assume routes
-  // exist by the time the first request arrives.
-  routesReady = import("./mock-routes").then(({ registerAllMockRoutes }) => {
-    registerAllMockRoutes();
-  });
-
-  const served: AxiosAdapter = (config) => mockAdapter(config) as ReturnType<AxiosAdapter>;
-  api.defaults.adapter = served;
-  // Signed uploads (`UploadSlot`) PUT to the mock's own storage route instead of an object store.
-  storageClient.defaults.adapter = served;
-  console.info("[mock-adapter] Activated — all API calls will be served from mock-data.ts");
-}
-
-/* ── Design-only mock (Module 12) ────────────────────────────────────── */
-
-/**
- * Whether a request URL belongs to the design API the mock serves: relative, under `/api` or
- * `/api/v1`, or absolute (origin, query string and fragment ignored).
- */
-export function isDesignMockPath(url: string | undefined): boolean {
-  return url !== undefined && designRoutePath(url) !== null;
-}
-
-let designMockActive = false;
-
-/**
- * Serves only the design API from the mock; every other request keeps the adapter that was in
- * place. Design requests get the mock's latency but never its random 500: this is how Module 12
- * runs in a real build (ruling R17). Calling it again is a no-op (React StrictMode runs the
- * provider's initializer twice).
- */
-export function activateDesignMockAdapter(): void {
-  if (designMockActive) return;
-  designMockActive = true;
-  setDesignMockMode(true);
-
-  // Set up now (design requests wait for it); the same design mock as the full mock's, if both run.
-  designMockReady().catch(() => undefined);
-
-  const realAdapter = axios.getAdapter(api.defaults.adapter ?? axios.defaults.adapter);
-  const routed: AxiosAdapter = (config) =>
-    isDesignMockPath(config.url)
-      ? (mockAdapter(config, { randomErrors: false }) as ReturnType<AxiosAdapter>)
-      : realAdapter(config);
-  api.defaults.adapter = routed;
-  console.info("[mock-adapter] Activated for the design API only — other calls reach the BE");
+/** `mockAdapter` typed as axios types an adapter: what `mock-mode.ts` puts the clients' requests through. */
+export function answerFromMock(
+  config: AxiosRequestConfig,
+  options?: MockAdapterOptions,
+): ReturnType<AxiosAdapter> {
+  return mockAdapter(config, options) as ReturnType<AxiosAdapter>;
 }
 
 /* ── Tests ───────────────────────────────────────────────────────────── */
 
 /**
- * Test-only: forgets every activation — the flags, the registered routes, the adapter it put in
+ * Test-only: forgets every activation — the modes, the registered routes, the adapters put in
  * place — as on a page that never activated a mock, so the next test activates from scratch.
  * Call it once the requests of the test have settled (a pending route set-up would land after it).
  */
 export function __resetMockAdapterForTests(): void {
-  mockActive = false;
-  designMockActive = false;
-  setDesignMockMode(false);
+  resetMockMode();
   routesReady = undefined;
   designMock = undefined;
   routes.clear();
-  if (adapterBeforeMock) api.defaults.adapter = adapterBeforeMock;
-  else delete api.defaults.adapter;
-  if (storageAdapterBeforeMock) storageClient.defaults.adapter = storageAdapterBeforeMock;
-  else delete storageClient.defaults.adapter;
 }

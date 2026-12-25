@@ -9,8 +9,9 @@ import type { AxiosRequestConfig } from "axios";
 
 import { registerMockRoute } from "./mock-adapter";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
-import type { MockResult } from "./mock-fixtures/orders";
-import { createMockQuoteBook, type MockQuoteBook } from "./mock-fixtures/quotes";
+import { mockQuotesOfOrders } from "./mock-fixtures/order-quotes";
+import { seedMockOrders, type MockResult } from "./mock-fixtures/orders";
+import { createMockQuoteBook, mockQuoteSeed, type MockQuoteBook } from "./mock-fixtures/quotes";
 import { emitMockChatEvent } from "./mock-fixtures/wf02";
 
 export interface MockQuoteCardActionBody {
@@ -23,7 +24,11 @@ export interface MockQuoteCardActionBody {
 
 let book: MockQuoteBook | undefined;
 /** The page's quote book, made on first use. */
-const quotes = () => (book ??= createMockQuoteBook(MOCK_CUSTOMER_ID));
+const quotes = () =>
+  (book ??= createMockQuoteBook(MOCK_CUSTOMER_ID, [
+    ...mockQuoteSeed(MOCK_CUSTOMER_ID, new Date()),
+    ...mockQuotesOfOrders(seedMockOrders(MOCK_CUSTOMER_ID)),
+  ]));
 
 /** Test hook: start again from the seed (or from the given book). */
 export function resetMockQuotes(next?: MockQuoteBook): void {

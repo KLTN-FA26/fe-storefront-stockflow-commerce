@@ -6,23 +6,21 @@ import {
 } from "./chat-project-views";
 import {
   MOCK_AGENT,
-  MOCK_CHAT_DESIGN_ID,
   MOCK_CHAT_IDS,
+  MOCK_CUSTOMER_NAME,
   MOCK_FOREIGN_CONTEXT_ID,
   MOCK_OTHER_CUSTOMER_ID,
-  localContractPayload,
-  localDesignRequestPayload,
   localQuoteAction,
-  localQuotePayload,
-  localTransferPayload,
 } from "./chat-seed";
 import { createMockDealBook } from "./chat-deals";
 import { answerSampleCard } from "./chat-sample-card";
 import { seedDealConversations } from "./chat-seed-deals";
+import { seedDeliveryConversation } from "./chat-seed-delivery";
 import { seedOverhaulConversations } from "./chat-seed-overhaul";
-import { seededMockOrderId, seededMockOrderIndex } from "./orders";
-import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS } from "./wf02";
+import { seedBaseConversations } from "./chat-seed-talks";
+import { seedMockOrders } from "./orders";
 
+import type { ChatSeedContext } from "./chat-seed-writer";
 import type { MockResult } from "./orders";
 import type { MockChatEvent } from "./wf02";
 
@@ -364,7 +362,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       project: projectOfConversation(c, deps),
       latestStatus: latestCardStatus(c),
       customerId: c.customerId,
-      customerName: "Khách hàng demo",
+      customerName: MOCK_CUSTOMER_NAME,
       ...(c.subject ? { subject: c.subject } : {}),
       status: c.status,
       ...(c.assigned ? { assignedAgentId: MOCK_AGENT.id, assignedAgentName: MOCK_AGENT.name } : {}),
@@ -493,7 +491,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       senderType: "AGENT",
       senderId: MOCK_AGENT.id,
       senderName: MOCK_AGENT.name,
-      body: "Dạ em đã nhận được tin nhắn, em kiểm tra và phản hồi anh/chị ngay ạ.",
+      body: "Dạ, chúng tôi đã nhận tin và đang xem lại, xong sẽ trả lời Quý khách tại đây.",
     });
     if (c.status !== "WAITING_ON_INTERNAL") c.status = "ACTIVE";
   }
@@ -631,7 +629,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       visibility: "CUSTOMER",
       senderType: "CUSTOMER",
       senderId: deps.customerId,
-      senderName: "Bạn",
+      senderName: MOCK_CUSTOMER_NAME,
       body: text,
       ...(clientMessageId ? { clientMessageId } : {}),
       ...tag,
@@ -646,273 +644,43 @@ export function createMockChatStore(deps: MockChatDeps) {
     if (seeded) return;
     seeded = true;
     const at = now();
-    const ago = (ms: number) => new Date(at.getTime() - ms).toISOString();
-    const HOUR = 3_600_000;
-    const DAY = 24 * HOUR;
-    const quote = deps.quotePayload?.(MOCK_QUOTE_IDS.sent) ?? localQuotePayload(at);
-    const contract =
-      deps.contractPayload?.(MOCK_CONTRACT_ORDER_IDS.sent) ?? localContractPayload(at);
-    const signed = deps.contractPayload?.(MOCK_CONTRACT_ORDER_IDS.signed) ?? null;
-    const request = localDesignRequestPayload(at);
-    const agent = { senderId: MOCK_AGENT.id, senderName: MOCK_AGENT.name };
-
-    const thread: StoredConversation = {
-      id: MOCK_CHAT_IDS.quoteThread,
-      customerId: deps.customerId,
-      subject: "Báo giá ly logo xanh",
-      status: "WAITING_ON_CUSTOMER",
-      agentOnline: true,
-      assigned: true,
-      createdAt: ago(2 * DAY),
-      contexts: [],
-      messages: [],
-      customerReadSeq: 0,
-      general: false,
-    };
-    conversations.push(thread);
-    attach(thread, "DESIGN", MOCK_CHAT_DESIGN_ID, "Ly giấy 12oz logo xanh", "APPROVED");
-    attach(
-      thread,
-      "QUOTE",
-      MOCK_QUOTE_IDS.sent,
-      String(quote.number ?? ""),
-      String(quote.status ?? ""),
-    );
-    attach(
-      thread,
-      "ORDER",
-      String(contract.orderId),
-      isText(contract.orderNumber) ? contract.orderNumber : undefined,
-    );
-    const sys = { visibility: "CUSTOMER" as const, senderType: "SYSTEM" as const };
-    post(thread, {
-      ...sys,
-      kind: "CARD",
-      body: "Yêu cầu báo giá: Ly giấy 12oz logo xanh",
-      card: { kind: "QUOTE_REQUEST", state: "ACTED", payload: request, updatedAt: ago(DAY) },
-      sentAt: ago(2 * DAY),
-    });
-    post(thread, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "AGENT",
-      ...agent,
-      body: "Chào anh/chị, em là Sale phụ trách. Bản thiết kế ly logo xanh đã được duyệt, em lập báo giá ngay ạ.",
-      sentAt: ago(2 * DAY - 10 * 60_000),
-    });
-    post(thread, {
-      kind: "INTERNAL_NOTE",
-      visibility: "STAFF",
-      senderType: "AGENT",
-      ...agent,
-      body: "Ghi chú nội bộ: khách quen, ưu tiên giao trước 15/12. Không báo khách.",
-      sentAt: ago(2 * DAY - 12 * 60_000),
-    });
-    post(thread, {
-      kind: "CARD",
-      visibility: "CUSTOMER",
-      senderType: "AGENT",
-      ...agent,
-      body: `Báo giá ${String(quote.number ?? "")}`,
-      card: { kind: "QUOTE", state: "OPEN", payload: quote },
-      sentAt: ago(DAY),
-    });
-    post(thread, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "CUSTOMER",
-      senderId: deps.customerId,
-      senderName: "Bạn",
-      body: "Mình đã xem báo giá. Phí khuôn có tính lại cho lần đặt sau không ạ?",
-      sentAt: ago(DAY - HOUR),
-    });
-    post(thread, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "AGENT",
-      ...agent,
-      body: "Dạ phí khuôn chỉ tính một lần cho bản thiết kế này ạ. Anh/chị bấm Chấp nhận ngay trên thẻ báo giá là được.",
-      sentAt: ago(DAY - 2 * HOUR),
-    });
-    thread.customerReadSeq = thread.messages.at(-1)?.seq ?? 0;
-    post(thread, {
-      ...sys,
-      kind: "CARD",
-      body: `Hợp đồng ${String(contract.number ?? "")}`,
-      card: { kind: "CONTRACT", state: "OPEN", payload: contract },
-      sentAt: ago(3 * HOUR),
-    });
-    post(thread, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "AGENT",
-      ...agent,
-      body: `Em đã gửi hợp đồng ${String(contract.number ?? "")} ở trên, anh/chị xem và ký giúp em nhé.`,
-      sentAt: ago(3 * HOUR - 60_000),
-    });
-    post(thread, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "AGENT",
-      ...agent,
-      body: "Ký hợp đồng xong anh/chị gửi bản scan vào đây ạ.",
-      sentAt: ago(3 * HOUR - 2 * 60_000),
-    });
-
-    // UX round 3 K16: the transfer details belong to the signed contract's own order, not to the thread whose
-    // contract card waits to be signed - one contract per thread, as the BE posts its cards per document.
-    const transfer = localTransferPayload(at, signed);
-    const payment: StoredConversation = {
-      id: MOCK_CHAT_IDS.paymentThread,
-      customerId: deps.customerId,
-      subject: `Đặt cọc đơn ${String(transfer.orderNumber)}`,
-      status: "WAITING_ON_CUSTOMER",
-      agentOnline: true,
-      assigned: true,
-      createdAt: ago(5 * HOUR),
-      contexts: [],
-      messages: [],
-      customerReadSeq: 0,
-      general: false,
-    };
-    conversations.push(payment);
-    attach(payment, "ORDER", String(transfer.orderId), String(transfer.orderNumber));
-    post(payment, {
-      ...sys,
-      kind: "CARD",
-      body: `Thông tin chuyển khoản ${String(transfer.transferContent)}`,
-      card: { kind: "PAYMENT_INFO", state: "OPEN", payload: transfer },
-      sentAt: ago(2 * HOUR),
-    });
-    post(payment, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "AGENT",
-      ...agent,
-      body: "Anh/chị chuyển khoản theo thông tin trên giúp em nhé, ghi đúng nội dung chuyển khoản để kế toán đối chiếu ạ.",
-      sentAt: ago(2 * HOUR - 60_000),
-    });
-
-    const resolved: StoredConversation = {
-      id: MOCK_CHAT_IDS.resolvedThread,
-      customerId: deps.customerId,
-      subject: "Hỏi về ly giấy 2 lớp in 2 màu",
-      status: "RESOLVED",
-      agentOnline: true,
-      assigned: true,
-      reopenUntil: new Date(at.getTime() + 6 * DAY).toISOString(),
-      resolvedAt: ago(DAY),
-      createdAt: ago(3 * DAY),
-      contexts: [],
-      messages: [],
-      customerReadSeq: 0,
-      general: true,
-    };
-    conversations.push(resolved);
-    post(resolved, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "CUSTOMER",
-      senderId: deps.customerId,
-      senderName: "Bạn",
-      body: "Ly giấy 2 lớp 12oz có in được logo 2 màu không ạ?",
-      sentAt: ago(3 * DAY),
-    });
-    post(resolved, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "AGENT",
-      ...agent,
-      body: "Dạ được ạ. Anh/chị tự thiết kế trên app rồi gửi duyệt, bên em báo giá ngay khi bản được duyệt.",
-      sentAt: ago(3 * DAY - HOUR),
-    });
-    resolved.customerReadSeq = 2;
-    post(resolved, {
-      ...sys,
-      kind: "CARD",
-      body: "Mời bạn đánh giá cuộc trò chuyện",
-      card: {
-        kind: "CSAT_SURVEY",
-        state: "OPEN",
-        payload: { conversationId: resolved.id, scale: 5 },
-      },
-      sentAt: ago(DAY),
-    });
-
-    const closed: StoredConversation = {
-      id: MOCK_CHAT_IDS.closedThread,
-      customerId: deps.customerId,
-      subject: "Đổi địa chỉ giao hàng",
-      status: "CLOSED",
-      agentOnline: false,
-      assigned: true,
-      reopenUntil: ago(10 * DAY),
-      resolvedAt: ago(17 * DAY),
-      createdAt: ago(18 * DAY),
-      contexts: [],
-      messages: [],
-      customerReadSeq: 0,
-      general: false,
-      csatScore: 5,
-      csatSubmittedAt: ago(17 * DAY),
-    };
-    conversations.push(closed);
-    attach(closed, "ORDER", MOCK_CONTRACT_ORDER_IDS.signed);
-    post(closed, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "CUSTOMER",
-      senderId: deps.customerId,
-      senderName: "Bạn",
-      body: "Mình muốn đổi địa chỉ giao sang kho Bình Dương.",
-      sentAt: ago(18 * DAY),
-    });
-    post(closed, {
-      kind: "TEXT",
-      visibility: "CUSTOMER",
-      senderType: "AGENT",
-      ...agent,
-      body: "Dạ em đã cập nhật địa chỉ giao cho đơn hàng rồi ạ.",
-      sentAt: ago(17 * DAY),
-    });
-    closed.customerReadSeq = 2;
-
-    // Chat overhaul (§5): the four after-sales cards, a general conversation and one merged into it.
-    const delivered = seededMockOrderId(seededMockOrderIndex("DELIVERED"));
-    seedOverhaulConversations({
+    const orders = seedMockOrders(deps.customerId, undefined, at);
+    const context: ChatSeedContext = {
       customerId: deps.customerId,
       at,
-      add: (c) => conversations.push(c),
-      post,
-      attach: (c, kind, refId, label) => void attach(c, kind, refId, label),
-      order: { id: delivered, number: deps.describe?.("ORDER", delivered)?.label },
-    });
-
-    // Chat by deal, option A: a project thread with two deals and "Thiết kế", and one with four deals.
-    seedDealConversations({
-      customerId: deps.customerId,
-      at,
-      add: (c) => conversations.push(c),
+      add: (c) => void conversations.push(c),
       post,
       attach: (c, kind, refId, label, status) => void attach(c, kind, refId, label, status),
       register: deals.register,
-    });
+      order: (orderId) => {
+        const order = orders.find((one) => one.orderId === orderId);
+        if (!order) throw new Error(`The order mock seeds no order ${orderId}`);
+        return order;
+      },
+      quotePayload: (quoteId) => deps.quotePayload?.(quoteId) ?? null,
+      contractPayload: (orderId) => deps.contractPayload?.(orderId) ?? null,
+    };
+    seedBaseConversations(context);
+    seedOverhaulConversations(context);
+    seedDealConversations(context);
+    seedDeliveryConversation(context);
 
+    const yesterday = new Date(at.getTime() - 24 * 3_600_000).toISOString();
     conversations.push({
       id: MOCK_CHAT_IDS.foreignThread,
       customerId: MOCK_OTHER_CUSTOMER_ID,
-      subject: "Cuộc trò chuyện của khách khác",
+      subject: "Cuộc trò chuyện của khách hàng khác",
       status: "ACTIVE",
       agentOnline: true,
       assigned: true,
-      createdAt: ago(DAY),
+      createdAt: yesterday,
       contexts: [
         {
           id: newId(),
           kind: "QUOTE",
           refId: MOCK_FOREIGN_CONTEXT_ID,
           primary: true,
-          attachedAt: ago(DAY),
+          attachedAt: yesterday,
         },
       ],
       messages: [],
@@ -940,7 +708,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       return fail(
         404,
         "CHAT_CONTEXT_NOT_FOUND",
-        "Không tìm thấy chứng từ này trong tài khoản của bạn.",
+        "Không tìm thấy chứng từ này trong tài khoản của Quý khách.",
       );
     }
     if (body.text !== undefined && body.text !== null) {
@@ -1079,12 +847,12 @@ export function createMockChatStore(deps: MockChatDeps) {
       );
     }
     const file = form.file;
-    if (!file) return fail(400, "VALIDATION_FAILED", "Chưa chọn file để gửi.");
-    if (file.size > CHAT_FILE_MAX) return fail(413, "PAYLOAD_TOO_LARGE", "File vượt quá 20 MB.");
+    if (!file) return fail(400, "VALIDATION_FAILED", "Quý khách chưa chọn tệp để gửi.");
+    if (file.size > CHAT_FILE_MAX) return fail(413, "PAYLOAD_TOO_LARGE", "Tệp vượt quá 20 MB.");
     if (!CHAT_FILE_TYPES.includes(file.type)) {
-      return fail(415, "UNSUPPORTED_MEDIA_TYPE", "Chỉ gửi được ảnh JPEG, PNG, WebP hoặc file PDF.");
+      return fail(415, "UNSUPPORTED_MEDIA_TYPE", "Chỉ gửi được ảnh JPEG, PNG, WebP hoặc tệp PDF.");
     }
-    if (file.size === 0) return fail(400, "VALIDATION_FAILED", "File rỗng.");
+    if (file.size === 0) return fail(400, "VALIDATION_FAILED", "Tệp không có nội dung.");
     let caption: string | undefined;
     if (isText(form.caption) && form.caption.trim()) {
       const text = validText(form.caption);
@@ -1110,7 +878,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       visibility: "CUSTOMER",
       senderType: "CUSTOMER",
       senderId: deps.customerId,
-      senderName: "Bạn",
+      senderName: MOCK_CUSTOMER_NAME,
       ...(caption ? { body: caption } : {}),
       ...(clientMessageId ? { clientMessageId } : {}),
       attachments: [
@@ -1131,7 +899,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       .find((a) => a.id === attachmentId);
     return found
       ? ok({ url: found.url, expiresAt: new Date(now().getTime() + 10 * 60_000).toISOString() })
-      : fail(404, "CHAT_MESSAGE_NOT_FOUND", "Không tìm thấy file.");
+      : fail(404, "CHAT_MESSAGE_NOT_FOUND", "Không tìm thấy tệp.");
   }
 
   function read(id: string, body: Payload = {}): MockResult {
@@ -1176,7 +944,7 @@ export function createMockChatStore(deps: MockChatDeps) {
     rawComment: unknown,
   ): MockResult {
     if (c.csatScore !== undefined)
-      return fail(409, "CHAT_CSAT_ALREADY_GIVEN", "Bạn đã đánh giá cuộc trò chuyện này.");
+      return fail(409, "CHAT_CSAT_ALREADY_GIVEN", "Quý khách đã đánh giá cuộc trò chuyện này.");
     if (c.status !== "RESOLVED")
       return fail(
         409,
@@ -1228,7 +996,7 @@ export function createMockChatStore(deps: MockChatDeps) {
       return rated.status >= 400 ? rated : ok(messageView(message, c.id));
     }
     if (action === "REQUEST_CHANGES" && !(isText(body.note) && body.note.trim())) {
-      return fail(400, "VALIDATION_FAILED", "Vui lòng ghi rõ nội dung cần sửa của báo giá.");
+      return fail(400, "VALIDATION_FAILED", "Quý khách ghi rõ nội dung cần sửa của báo giá.");
     }
     if (card.kind === "SAMPLE_APPROVAL") {
       // BE ChatCardActions (D137): one SKU of the round when the body names it, else every SKU still waiting.
@@ -1412,14 +1180,14 @@ export function createMockChatStore(deps: MockChatDeps) {
       const c = conversations.find(
         (row) => isMine(row) && projectOfConversation(row, deps)?.id === projectId,
       );
-      if (c) return ok(dossierFromConversation(c, deps));
+      if (c) return ok(dossierFromConversation(c, deps, deals.orderStatus));
       // BE ProjectDossierService.forCustomer: the customer's own project answers 200 with or
       // without a conversation (its documents read from the project); another's 404s.
       if (projectId === MOCK_FOREIGN_CONTEXT_ID || !deps.owns("DESIGN_PROJECT", projectId))
         return fail(
           404,
           "CHAT_CONTEXT_NOT_FOUND",
-          "Không tìm thấy chứng từ này trong tài khoản của bạn.",
+          "Không tìm thấy chứng từ này trong tài khoản của Quý khách.",
         );
       return ok(emptyDossier(projectId, deps));
     },

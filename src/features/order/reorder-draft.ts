@@ -81,7 +81,6 @@ export function useReorderDraft(orderId: string) {
   return useQuery({
     queryKey: [...orderKeys.detail(orderId), "reorder-draft"],
     queryFn: ({ signal }) => getReorderDraft(orderId, signal),
-    retry: false,
     ...QUERY_TIMES.detail,
   });
 }
