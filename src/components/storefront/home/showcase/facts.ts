@@ -1,4 +1,5 @@
 import type { ProductCode } from "@/content/pages/products";
+import { bySize, goodsSize } from "@/lib/catalog/goods-words";
 
 import {
   type LayoutMethod,
@@ -14,6 +15,7 @@ import {
   SEEDED_LAYOUTS,
   SEEDED_PRODUCT_TYPES,
 } from "../data/product-looks";
+import { goodsKind } from "../../desk/goods";
 
 interface LayoutRow {
   layout: PrintLayout;
@@ -28,6 +30,19 @@ export interface ShelfProduct extends PrintProductType {
 /** There is room for so many homes in the row. */
 const MOST = 6;
 
+/**
+ * The templates of a type that are of the goods it is pictured by, the one it is shown in first: of several sizes the
+ * middle one. The configuration has bowls and boxes under the types of cups and bags, whose sizes are not theirs.
+ */
+function ownTemplates({ name, templates }: PrintProductType): PrintProductType["templates"] {
+  const kind = goodsKind(name);
+  const own = templates
+    .filter(({ variantName }) => !variantName || goodsKind(variantName) === kind)
+    .sort((a, b) => bySize(goodsSize(a.variantName ?? ""), goodsSize(b.variantName ?? "")));
+  const [usual] = own.splice(Math.floor((own.length - 1) / 2), 1);
+  return usual ? [usual, ...own] : [];
+}
+
 /** The products of the print configuration that have a photograph; its seed, without sizes, while it is silent. */
 export function shelfProducts(facts: PrintFacts | null): ShelfProduct[] {
   const types = facts && facts.productTypes.length > 0 ? facts.productTypes : SEEDED_PRODUCT_TYPES;
@@ -36,7 +51,15 @@ export function shelfProducts(facts: PrintFacts | null): ShelfProduct[] {
       const look = PRODUCT_LOOKS[type.code];
       const layouts = facts ? layoutsOf(facts, type.code) : (SEEDED_LAYOUTS[type.code] ?? []);
       return look && look.shape === type.shape && layouts.length > 0
-        ? [{ ...type, code: type.code as ProductCode, look, layouts }]
+        ? [
+            {
+              ...type,
+              templates: ownTemplates(type),
+              code: type.code as ProductCode,
+              look,
+              layouts,
+            },
+          ]
         : [];
     })
     .slice(0, MOST);
