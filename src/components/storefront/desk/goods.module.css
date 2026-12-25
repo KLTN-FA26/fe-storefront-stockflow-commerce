@@ -49,6 +49,12 @@
   max-width: none;
   object-fit: contain;
 }
+/* The design tool draws the shade on a sheet whose two ends show beside a cup's narrow foot: here it dies away before. */
+.slender {
+  mask-image:
+    linear-gradient(black 60%, transparent 82%),
+    radial-gradient(50% 42% at 50% 78%, black 62%, transparent);
+}
 .lift {
   transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }

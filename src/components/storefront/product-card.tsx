@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useContext, type ReactNode } from "react";
 
 import { onTone } from "@/constants/tones";
-import { goodsPhoto } from "@/lib/catalog/goods-photo";
+import { goodsPhoto, isCutOut } from "@/lib/catalog/goods-photo";
 import { goodsShare } from "@/lib/catalog/goods-words";
 import { cn } from "@/lib/cn";
 import { isRemoteImage } from "@/lib/remote-image";
@@ -38,7 +38,8 @@ export function ProductPane({
   children,
 }: ProductPaneProps) {
   const photo = goodsPhoto(imageSrc);
-  const { style, ...tone } = onTone(photo ? "white" : goodsLook(...said).tone);
+  const cutOut = photo !== undefined && isCutOut(photo);
+  const { style, ...tone } = onTone(photo && !cutOut ? "white" : goodsLook(...said).tone);
   return (
     <span
       {...tone}
@@ -55,7 +56,7 @@ export function ProductPane({
           fill
           unoptimized={isRemoteImage(photo)}
           sizes={sizes}
-          className="object-contain"
+          className={cn("object-contain", cutOut && "object-bottom")}
         />
       ) : (
         <GoodsPicture

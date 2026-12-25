@@ -4,12 +4,12 @@ import Image from "next/image";
 import { useState } from "react";
 
 import { onTone } from "@/constants/tones";
-import { goodsPhoto } from "@/lib/catalog/goods-photo";
+import { goodsPhoto, isCutOut } from "@/lib/catalog/goods-photo";
 import { goodsShare } from "@/lib/catalog/goods-words";
 import { cn } from "@/lib/cn";
 import { isRemoteImage } from "@/lib/remote-image";
 
-import { goodsKind } from "./desk/goods";
+import { goodsKind, goodsLook } from "./desk/goods";
 import { GoodsPicture } from "./desk/goods-picture";
 
 interface ImageGalleryProps {
@@ -41,7 +41,9 @@ export function ImageGallery({
   });
   const shown = photos[active] ?? photos[0];
 
-  const { style, ...tone } = onTone("white");
+  // The thing alone stands on the ground of its kind, as everywhere; a photograph with its own ground is a white card.
+  const alone = shown !== undefined && isCutOut(shown.src);
+  const { style, ...tone } = onTone(alone ? goodsLook(...said).tone : "white");
   return (
     <div className={cn("relative overflow-hidden", className)}>
       {shown ? (
@@ -52,6 +54,7 @@ export function ImageGallery({
             fill
             unoptimized={isRemoteImage(shown.src)}
             sizes="(min-width: 64rem) 50vw, 100vw"
+            loading="eager"
             className="object-contain p-6"
           />
           {photos.length > 1 ? (

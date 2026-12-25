@@ -4,7 +4,7 @@ import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 import { isRemoteImage } from "@/lib/remote-image";
 
-import { goodsLook } from "./goods";
+import { goodsGround, goodsLook } from "./goods";
 import css from "./goods.module.css";
 
 import type { CSSProperties } from "react";
@@ -48,7 +48,8 @@ export function GoodsPicture({
   if (pending && !said.some(Boolean))
     return <span aria-hidden="true" className={cn("bg-bg-subtle", css.field, className)} />;
   const look = goodsLook(...said);
-  const { style, ...tone } = onTone(look.tone);
+  // While it is asked for, the ground is that of a print: hardly any order is without one, and it does not change then.
+  const { style, ...tone } = onTone(goodsGround(look, pending || Boolean(src)));
   return (
     <span
       {...tone}
@@ -75,7 +76,7 @@ export function GoodsPicture({
           sizes={sizes}
           unoptimized={isRemoteImage(src) || src.startsWith("blob:")}
           loading={eager ? "eager" : "lazy"}
-          className={cn(css.design, css.lift)}
+          className={cn(css.design, look.slender && css.slender, css.lift)}
         />
       ) : (
         <>
