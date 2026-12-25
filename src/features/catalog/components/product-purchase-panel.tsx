@@ -12,6 +12,11 @@ interface ProductPurchasePanelProps {
   brandName?: string | undefined;
   /** The design feature's entry for the chosen SKU (composed by the page); absent for a product that cannot be customized. */
   designEntry?: ReactNode;
+  /**
+   * Shows what it is given only while the chosen SKU takes a design (composed by the page), so the panel does not
+   * promise printing on a variant whose entry says it takes none yet.
+   */
+  whenDesignable?: ((children: ReactNode) => ReactNode) | undefined;
   /** Where the customer talks to Sales about this product. */
   chatHref: string;
 }
@@ -34,6 +39,7 @@ export function ProductPurchasePanel({
   sku,
   brandName,
   designEntry,
+  whenDesignable = (children) => children,
   chatHref,
 }: ProductPurchasePanelProps) {
   return (
@@ -54,11 +60,13 @@ export function ProductPurchasePanel({
         {designEntry ?? null}
         <ul className="grid gap-2 sm:grid-cols-2">
           <Note icon={<ReceiptText aria-hidden className="size-4" />}>Sale báo giá theo thùng</Note>
-          {designEntry ? (
-            <Note icon={<PenTool aria-hidden className="size-4" />}>
-              In logo theo thiết kế của bạn
-            </Note>
-          ) : null}
+          {designEntry
+            ? whenDesignable(
+                <Note icon={<PenTool aria-hidden className="size-4" />}>
+                  In logo theo thiết kế của bạn
+                </Note>,
+              )
+            : null}
         </ul>
         <div className="bg-bg-subtle flex flex-wrap items-center gap-3 rounded-[var(--r-md)] px-3 py-2.5">
           <span className="bg-bg-surface text-accent border-border-default flex size-9 shrink-0 items-center justify-center rounded-full border">

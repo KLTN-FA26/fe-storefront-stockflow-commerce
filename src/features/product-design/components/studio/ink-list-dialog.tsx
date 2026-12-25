@@ -116,6 +116,7 @@ export function InkListDialog({
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <Input
+                  className="min-h-11"
                   aria-label={L.name(ink.hex)}
                   placeholder={L.namePlaceholder}
                   maxLength={MAX_INK_NAME}
@@ -126,6 +127,7 @@ export function InkListDialog({
                   }
                 />
                 <Input
+                  className="min-h-11"
                   aria-label={L.ref(ink.hex)}
                   placeholder={L.refPlaceholder}
                   maxLength={MAX_INK_REF}

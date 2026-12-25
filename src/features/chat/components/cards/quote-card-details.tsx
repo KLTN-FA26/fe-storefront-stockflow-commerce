@@ -76,7 +76,7 @@ export function QuoteCardDetails({
                 : ""}
             </p>
             {line.acceptedCartons !== null && line.acceptedCartons !== undefined ? (
-              <p className="text-positive tabular-nums">
+              <p className="text-positive-ink tabular-nums">
                 {FLOW_TEXT.quoteCardText11}
                 {formatNumber(line.acceptedCartons)}
                 {FLOW_TEXT.quoteCardText12}

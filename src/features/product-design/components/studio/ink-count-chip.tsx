@@ -25,7 +25,7 @@ export function InkCountChip() {
         variant="ghost"
         aria-label={L.chipLabel}
         onClick={() => setOpen(true)}
-        className={cn("min-h-11 rounded-[var(--r-md)] px-3", list.over && "text-danger")}
+        className={cn("min-h-11 rounded-[var(--r-md)] px-3", list.over && "text-danger-ink")}
       >
         <Palette aria-hidden className="size-4" />
         <span className="ml-1.5">

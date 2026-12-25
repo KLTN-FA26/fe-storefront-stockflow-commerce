@@ -39,7 +39,7 @@ export function ReopenOffer({
         Mở lại để nhắn tiếp cho Sale; lịch sử và chứng từ của bạn vẫn được giữ.
       </p>
       {error ? (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="text-danger-ink text-sm">
           {error}
         </p>
       ) : null}

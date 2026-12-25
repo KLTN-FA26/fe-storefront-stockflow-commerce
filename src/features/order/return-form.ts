@@ -263,11 +263,3 @@ export function returnFormSchema(
 
 export type ReturnFormInput = z.input<ReturnType<typeof returnFormSchema>>;
 export type ReturnFormValues = z.output<ReturnType<typeof returnFormSchema>>;
-
-export const RETURN_REASON_HELP: Record<(typeof CUSTOMER_RETURN_REASONS)[number], string> = {
-  PRINT_DEFECT: "Bản in nhòe, phai, lệch hoặc sai màu.",
-  DESIGN_MISMATCH: "Bản in khác với mẫu bạn đã duyệt.",
-  DAMAGED_IN_TRANSIT: "Hàng móp, vỡ, ướt khi nhận.",
-  WRONG_ITEM: "Nhận được sản phẩm khác với dòng đơn.",
-  OTHER: "Vấn đề khác — mô tả rõ bên dưới.",
-};

@@ -44,7 +44,7 @@ export function AddressTypeField({ form }: { form: AddressForm }) {
         ))}
       </RadioGroup>
       {error && (
-        <p id="address-type-error" className="text-danger text-xs">
+        <p id="address-type-error" className="text-danger-ink text-xs">
           {error}
         </p>
       )}

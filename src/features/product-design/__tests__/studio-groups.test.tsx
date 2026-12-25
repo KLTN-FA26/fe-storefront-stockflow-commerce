@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -282,10 +282,13 @@ describe("a group of texts in the layers", () => {
 
     await user.click(option(/^Nhóm chữ/));
     expect(selection(seen)).toEqual(["Cảm ơn", true]);
-    const actions = within(screen.getByRole("group", { name: "Nhóm chữ: Cảm ơn bạn" }));
-    await user.click(actions.getByRole("button", { name: "Đưa lên" }));
+    const choose = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: "Thao tác với Nhóm chữ: Cảm ơn bạn" }));
+      await user.click(await screen.findByRole("menuitem", { name }));
+    };
+    await choose("Đưa lên");
     expect(texts(seen).map((el) => el.id)).toEqual(["x", "Cảm ơn", "bạn"]);
-    await user.click(actions.getByRole("button", { name: "Khóa" }));
+    await choose("Khóa");
     expect(texts(seen).map((el) => el.locked)).toEqual([false, true, true]);
 
     act(() => screen.getByRole("listbox").focus());

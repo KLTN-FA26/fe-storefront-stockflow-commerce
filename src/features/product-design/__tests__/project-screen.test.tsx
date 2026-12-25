@@ -27,6 +27,8 @@ vi.mock("@/providers/app-providers", async (importOriginal) => {
   return { ...actual, useIsDesignMock: () => true };
 });
 
+/** The project menu ("⋯"), which holds closing it. */
+const MORE = "Thao tác khác với dự án";
 const WAIT = { timeout: 4000 };
 vi.setConfig({ testTimeout: 30_000 });
 const { draft, returned, pending, approved } = MOCK_DESIGN_IDS;
@@ -179,7 +181,7 @@ describe("ProjectScreen", () => {
     show(project.id);
     const steps = await screen.findByRole("region", { name: "Các bước của dự án" }, WAIT);
     expect(within(steps).getByRole("listitem", { current: "step" })).toHaveTextContent("Duyệt");
-    expect(screen.queryByRole("button", { name: "Đóng dự án" })).toBeNull();
+    expect(screen.queryByRole("button", { name: MORE })).toBeNull();
     // Creating is still offered, no longer the page's primary action.
     expect(screen.getByRole("button", { name: "Tạo bản mới trong dự án" })).toBeInTheDocument();
   });
@@ -220,19 +222,21 @@ describe("ProjectScreen", () => {
   it("offers 'Đóng dự án' when no design is under review", async () => {
     const project = await projectWith(draft);
     show(project.id);
-    expect(await screen.findByRole("button", { name: "Đóng dự án" }, WAIT)).toBeEnabled();
+    await userEvent.click(await screen.findByRole("button", { name: MORE }, WAIT));
+    expect(await screen.findByRole("menuitem", { name: "Đóng dự án" })).toBeInTheDocument();
   });
 
   it("closes the project after a confirmation, and the page turns read-only", async () => {
     const project = await projectWith(draft);
     show(project.id);
-    await userEvent.click(await screen.findByRole("button", { name: "Đóng dự án" }, WAIT));
+    await userEvent.click(await screen.findByRole("button", { name: MORE }, WAIT));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Đóng dự án" }));
     const dialog = await screen.findByRole("dialog", { name: "Đóng dự án này?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Đóng dự án" }));
     expect(
       await screen.findByText("Dự án đã đóng, chỉ để xem", undefined, WAIT),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Đóng dự án" })).toBeNull();
+    expect(screen.queryByRole("button", { name: MORE })).toBeNull();
   });
 
   it("starts a new design in the project: the new-design flow carries the project id", async () => {
@@ -281,7 +285,7 @@ describe("ProjectScreen", () => {
       await screen.findByText("Dự án đã đóng, chỉ để xem", undefined, WAIT),
     ).toBeInTheDocument();
     expect(await cardOf(n.draft)).toBeInTheDocument();
-    for (const name of ["Tạo bản mới trong dự án", "Thêm bản sẵn có", "Đóng dự án", "Gửi duyệt"]) {
+    for (const name of ["Tạo bản mới trong dự án", "Thêm bản sẵn có", MORE, "Gửi duyệt"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
       expect(screen.queryByRole("link", { name })).toBeNull();
     }
@@ -297,7 +301,7 @@ describe("ProjectScreen", () => {
     const n = await names();
     show(project.id);
     expect(
-      await screen.findByText(/Mở một bản nháp trong studio rồi bấm “Gửi duyệt”/, undefined, WAIT),
+      await screen.findByText(/Mở một bản nháp rồi bấm “Gửi duyệt”/, undefined, WAIT),
     ).toBeInTheDocument();
     expect(within(await cardOf(n.draft)).queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("link", { name: "Gửi duyệt" })).toBeNull();

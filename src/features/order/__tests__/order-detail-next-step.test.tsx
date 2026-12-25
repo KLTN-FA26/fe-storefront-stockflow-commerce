@@ -217,7 +217,7 @@ describe("order status hero — the next step (SF-UX-29)", () => {
     const hero = await screen.findByRole("region", { name: "Chờ thanh toán" });
     expect(hero).toHaveTextContent("Hệ thống tự xác nhận khoản chuyển vài giây sau khi tiền về");
     const banner = await screen.findByRole("region", { name: "Việc tiếp theo" });
-    expect(banner).toHaveTextContent(/Thanh toán đợt 1: 152\.100\s₫ trước 26\/11/);
+    expect(banner).toHaveTextContent(/Thanh toán đợt 1: 152\.100\s₫ trước 26\/11\/2099/);
     const pay = within(banner).getByRole("button", { name: "Chuyển khoản" });
     await user.click(pay);
     expect(await screen.findByText("HD-20261108-000007-1 DOT1")).toBeInTheDocument();
@@ -261,7 +261,7 @@ describe("order status hero — the next step (SF-UX-29)", () => {
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
 
     const hero = await screen.findByRole("region", { name: "Việc tiếp theo" });
-    expect(hero).toHaveTextContent(/Thanh toán phí hủy đơn: 500\.000\s₫ trước 26\/11/);
+    expect(hero).toHaveTextContent(/Thanh toán phí hủy đơn: 500\.000\s₫ trước 26\/11\/2099/);
     await userEvent.setup().click(within(hero).getByRole("button", { name: "Chuyển khoản" }));
     const payment = screen.getByRole("region", { name: "Thanh toán" });
     expect(await within(payment).findByText(/Phí hủy đơn/)).toBeInTheDocument();
@@ -410,7 +410,7 @@ describe("order page details (SF-UX-31..35)", () => {
         onCancel={() => {}}
         mayCancel
         requestPending={false}
-        returnHref={`/account/orders/${orderId}/return`}
+        returnable
         windowDays={10}
       />,
     );

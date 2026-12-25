@@ -120,8 +120,12 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
         </BarGroup>
       ) : null}
       {error ? (
-        <BarGroup id="image-error" rank={7} more={<p className="text-danger text-xs">{error}</p>}>
-          <span className="text-danger max-w-56 truncate text-xs" title={error}>
+        <BarGroup
+          id="image-error"
+          rank={7}
+          more={<p className="text-danger-ink text-xs">{error}</p>}
+        >
+          <span className="text-danger-ink max-w-56 truncate text-xs" title={error}>
             {error}
           </span>
         </BarGroup>

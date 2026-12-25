@@ -7,7 +7,7 @@ import { STORE_ROUTES } from "@/constants";
 import { QUOTE_SUPPLEMENT_LABELS as S } from "@/constants/quote-supplement";
 
 import { Button } from "@/components/ui/button";
-import { formatDayMonth } from "@/lib/format/date";
+import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { installmentShortName, type Installment } from "@/lib/installments";
 
@@ -16,7 +16,7 @@ import type { OrderDisplayGroup } from "../lifecycle";
 import { CONTRACT_SECTION_ID } from "../contract-labels";
 
 /**
- * "Thanh toán đợt 1: 28.620.000 ₫ trước 26/11", or "… (quá hạn)" once the day has passed. A fee item
+ * "Thanh toán đợt 1: 28.620.000 ₫ trước 26/11/2026", or "… (quá hạn)" once the day has passed. A fee item
  * goes by its name ("Thanh toán phí hủy đơn: …"), never "đợt 21" (WF-02 FE-7).
  */
 export function payLabel(installment: Installment): string {
@@ -24,9 +24,7 @@ export function payLabel(installment: Installment): string {
   const lowered = name.charAt(0).toLocaleLowerCase("vi") + name.slice(1);
   const head = `Thanh toán ${lowered}: ${formatMoney(installment.outstanding, installment.currency)}`;
   if (installment.overdue) return `${head} (quá hạn)`;
-  return installment.dueDate
-    ? `${head} trước ${formatDayMonth(new Date(`${installment.dueDate}T00:00:00+07:00`))}`
-    : head;
+  return installment.dueDate ? `${head} trước ${formatDate(installment.dueDate)}` : head;
 }
 
 /**

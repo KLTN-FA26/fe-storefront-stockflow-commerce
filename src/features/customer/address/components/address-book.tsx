@@ -6,6 +6,7 @@ import { MapPin, Pencil, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatPhone } from "@/lib/format/phone";
 
 import { ADDRESS_TYPE_LABELS, formatAddressLine, groupAddressesByType } from "../selectors";
 import type { CustomerAddressDto } from "../types";
@@ -100,7 +101,9 @@ function AddressCard({ address, busy, onEdit, onDelete, onSetDefault }: AddressC
       <div className="min-w-0 flex-1 space-y-1.5 py-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="text-ink-primary font-semibold">{address.recipientName}</h3>
-          <span className="text-ink-secondary text-sm tabular-nums">{address.phone}</span>
+          <span className="text-ink-secondary text-sm tabular-nums">
+            {formatPhone(address.phone)}
+          </span>
           {address.defaultAddress && (
             <Badge className="bg-accent/10 text-accent rounded-full">Mặc định</Badge>
           )}

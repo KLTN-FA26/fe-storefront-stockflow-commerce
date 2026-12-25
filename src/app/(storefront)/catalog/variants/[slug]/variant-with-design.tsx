@@ -1,8 +1,16 @@
 "use client";
 
 import { VariantDetailScreen } from "@/features/catalog";
-import { DesignEntry, usePrintConfig } from "@/features/product-design";
+import { DesignEntry, isPrintConfigUsable, usePrintConfig } from "@/features/product-design";
 import { ProductPrintTerms } from "@/features/site-info";
+
+import type { ReactNode } from "react";
+
+/** Only while the variant takes a design: the same rule as its design button (`DesignEntry`). */
+function WhenDesignable({ variantSlug, children }: { variantSlug: string; children: ReactNode }) {
+  const config = usePrintConfig(variantSlug, true);
+  return config.data && isPrintConfigUsable(config.data) ? children : null;
+}
 
 /** The print methods the variant's template offers (design feature), with their figures from the print facts. */
 function VariantPrintTerms({ variantSlug }: { variantSlug: string }) {
@@ -27,6 +35,9 @@ export function VariantWithDesign({ slug }: { slug: string }) {
           variantId={variant.variantId}
           withSalesChat={false}
         />
+      )}
+      renderWhenDesignable={(variant, children) => (
+        <WhenDesignable variantSlug={variant.slug}>{children}</WhenDesignable>
       )}
       renderPrintTerms={(variant) => <VariantPrintTerms variantSlug={variant.slug} />}
     />

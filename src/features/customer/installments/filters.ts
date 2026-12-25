@@ -48,7 +48,7 @@ export const PAYMENT_FILTERS = ["can-tra", "qua-han", "chua-den-han", "da-tra", 
 export type PaymentFilter = (typeof PAYMENT_FILTERS)[number];
 
 export const PAYMENT_FILTER_LABEL: Record<PaymentFilter, string> = {
-  "can-tra": "Cần thanh toán",
+  "can-tra": "Chờ thanh toán",
   "qua-han": INSTALLMENT_OVERDUE.label,
   "chua-den-han": INSTALLMENT_STATUS_LABEL.NOT_DUE,
   "da-tra": INSTALLMENT_STATUS_LABEL.PAID,
@@ -104,7 +104,7 @@ export interface PaymentsTotals {
 
 /**
  * The top of the "Thanh toán" page: what is due now (on-signing installments included — the same
- * rule as the "Cần thanh toán" filter) and, of it, what is past its due date. Outstanding amounts.
+ * rule as the "Chờ thanh toán" filter) and, of it, what is past its due date. Outstanding amounts.
  */
 export function paymentsTotals(rows: readonly Row[]): PaymentsTotals {
   const totals: PaymentsTotals = {

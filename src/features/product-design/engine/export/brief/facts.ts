@@ -34,5 +34,5 @@ export function artworkFormOf(
   const { topPct, bottomPct } = medianStretch(model);
   const width = surface.uRange[1] - surface.uRange[0];
   const height = surface.vRange[1] - surface.vRange[0];
-  return `Chữ nhật ${mm(width)} × ${mm(height)} mm theo đường giữa thân ly: nhà in tự bẻ cong theo thân ly côn khi chế bản. Lên ly, phần gần miệng to hơn khoảng ${topPct}%, gần đáy nhỏ hơn khoảng ${bottomPct}%.`;
+  return `Chữ nhật ${mm(width)} × ${mm(height)} mm theo đường giữa thân ly: xưởng in tự bẻ cong theo thân ly côn khi chế bản. Lên ly, phần gần miệng to hơn khoảng ${topPct}%, gần đáy nhỏ hơn khoảng ${bottomPct}%.`;
 }

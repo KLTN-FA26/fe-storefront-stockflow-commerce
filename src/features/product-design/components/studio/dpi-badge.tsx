@@ -7,12 +7,12 @@ import { dpiTier, placedDpi, type ImageElement, type PrintSurface } from "../../
 const TIERS = {
   "below-min": {
     tone: "danger",
-    classes: "bg-danger/10 text-danger",
+    classes: "bg-danger/10 text-danger-ink",
     advice: "Thấp hơn mức in rõ tối thiểu của sản phẩm. Hãy thu nhỏ ảnh hoặc dùng ảnh lớn hơn.",
   },
   ok: {
     tone: "positive",
-    classes: "bg-positive/10 text-positive",
+    classes: "bg-positive/10 text-positive-ink",
     advice: "Đủ độ phân giải để in rõ.",
   },
 } as const satisfies Record<

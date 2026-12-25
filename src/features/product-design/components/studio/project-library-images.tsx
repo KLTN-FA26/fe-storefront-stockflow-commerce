@@ -119,10 +119,7 @@ export function ProjectLibraryImages({
             ))}
           </div>
         ) : (
-          <p className="text-ink-tertiary text-sm">
-            Thư viện dự án chưa có ảnh nào. Tải ảnh lên ở trang dự án, hoặc lưu ảnh của bản này vào
-            thư viện.
-          </p>
+          <p className="text-ink-tertiary text-sm">Chưa có ảnh nào. Tải ảnh lên ở trang dự án.</p>
         )
       ) : library.isError ? (
         <div role="alert" className="flex flex-col items-start gap-2">

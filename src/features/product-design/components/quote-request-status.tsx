@@ -139,7 +139,7 @@ export function sharedDateHint(kept: KeptDates | null | undefined): string | nul
 /** The red asterisk of a required field, drawn after the label (the label's text stays what the field is called). */
 export const REQUIRED_MARK = "after:text-danger after:ml-1 after:content-['*']";
 
-export const FIELD_ERROR = "text-danger text-sm";
+export const FIELD_ERROR = "text-danger-ink text-sm";
 
 export const DIALOG_CONTENT =
   "bg-bg-surface border-border-default max-h-[90dvh] gap-4 overflow-y-auto rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0";

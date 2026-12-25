@@ -58,17 +58,6 @@ export function daysLeftText(iso: string, now: Date = new Date()): string | null
   return days === 0 ? "hết hạn hôm nay" : `còn ${days} ngày`;
 }
 
-/** Day and month ("25/10") in Vietnam time; ICU's separator for vi-VN varies, so it is set here. */
-export function formatDayMonth(date: Date): string {
-  const parts = new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: TZ,
-  }).formatToParts(date);
-  const part = (type: "day" | "month") => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("day")}/${part("month")}`;
-}
-
 /** Hours and minutes ("10:32") in Vietnam time. */
 export function formatTime(iso: string): string {
   return new Intl.DateTimeFormat("vi-VN", { timeStyle: "short", timeZone: TZ }).format(

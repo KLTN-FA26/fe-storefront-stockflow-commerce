@@ -66,9 +66,9 @@ describe("summarizeCheck", () => {
 });
 
 const CLASSES = {
-  positive: "text-positive",
-  danger: "text-danger bg-danger/10",
-  warning: "text-warning",
+  positive: "text-positive-ink",
+  danger: "text-danger-ink bg-danger/10",
+  warning: "text-warning-ink",
 } as const;
 
 describe("CheckChipView", () => {

@@ -16,8 +16,8 @@ import { ViewerTitle } from "./viewer-toolbar";
  * good, a model that cannot be built) the flat preview with "Preview 3D không khả dụng". The
  * colour disclaimer is always below it, in full screen too (the whole panel goes full screen).
  * `productPhoto` is the product's gallery photo, shown by the flat preview. `card` is set while the
- * preview is the draft studio's corner card: it then has the card header (title, Đổi chỗ, Thu nhỏ)
- * and the view controls float over the model; without it the panel has its own title bar.
+ * preview is the draft studio's corner card: its title bar is then the card header (title, the view
+ * controls, Đổi chỗ, Thu nhỏ); without it the panel has its own title bar.
  */
 export function ViewerHost({
   productPhoto,
@@ -43,12 +43,11 @@ export function ViewerHost({
         className,
       )}
     >
-      {card && <PreviewCardHeader kind="3D" {...card} />}
       {available ? (
-        <Viewer3D onUnavailable={fallBack} fullscreenTarget={panelRef} compact={!!card} />
+        <Viewer3D onUnavailable={fallBack} fullscreenTarget={panelRef} card={card} />
       ) : (
         <>
-          {!card && <ViewerTitle />}
+          {card ? <PreviewCardHeader kind="3D" {...card} /> : <ViewerTitle />}
           <div className="min-h-0 flex-1">
             <FlatPreview productPhoto={productPhoto} />
           </div>

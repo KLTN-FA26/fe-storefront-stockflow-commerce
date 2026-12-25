@@ -4,6 +4,7 @@ import { DocumentDownloadButton } from "@/components/storefront/document-downloa
 import { getMyContractAppendix } from "@/lib/documents";
 import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
+import { formatPhone } from "@/lib/format/phone";
 
 import { DELIVERY_STATE_LABEL } from "../labels";
 import type { Order, OrderAddress } from "../types";
@@ -114,7 +115,7 @@ export function OrderDeliveryCard({
           <MapPin aria-hidden className="text-ink-tertiary mt-0.5 size-5 shrink-0" />
           <address className="text-sm not-italic">
             <span className="text-ink-primary font-semibold">{ship.recipientName}</span>
-            <span className="text-ink-secondary tabular-nums"> · {ship.phone}</span>
+            <span className="text-ink-secondary tabular-nums"> · {formatPhone(ship.phone)}</span>
             <span className="text-ink-secondary block">{addressLine(ship)}</span>
           </address>
         </div>

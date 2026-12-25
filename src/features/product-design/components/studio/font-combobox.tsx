@@ -135,7 +135,7 @@ export function FontCombobox({
         </PopoverContent>
       </Popover>
       {!open && status[value] === "error" ? (
-        <p className={cn("text-danger text-xs", inline && "sr-only")}>{ERROR_HINT}</p>
+        <p className={cn("text-danger-ink text-xs", inline && "sr-only")}>{ERROR_HINT}</p>
       ) : null}
     </div>
   );

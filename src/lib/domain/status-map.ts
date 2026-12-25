@@ -3,6 +3,8 @@ import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
 import { QUOTE_REQUEST_LABELS } from "@/constants/quote-request";
 import { QUOTE_SUPPLEMENT_LABELS } from "@/constants/quote-supplement";
 
+import { daysUntil } from "@/lib/format/date";
+
 import type { SemanticTone } from "./types";
 
 /**
@@ -204,7 +206,7 @@ export type InstallmentStatusKey =
 
 export const INSTALLMENT_STATUS: Readonly<Record<InstallmentStatusKey, StatusMeta>> = {
   NOT_DUE: { label: "Chưa đến hạn", tone: "neutral" },
-  DUE: { label: "Đến hạn", tone: "warning" },
+  DUE: { label: "Chờ thanh toán", tone: "info" },
   PARTIALLY_PAID: { label: "Đã trả một phần", tone: "warning" },
   PAID: { label: "Đã thanh toán", tone: "positive" },
   CANCELLED: { label: "Đã hủy", tone: "muted" },
@@ -213,15 +215,24 @@ export const INSTALLMENT_STATUS: Readonly<Record<InstallmentStatusKey, StatusMet
 
 export const INSTALLMENT_OVERDUE: StatusMeta = { label: "Quá hạn", tone: "danger" };
 
+/** A DUE installment (its milestone reached, so it may be paid) whose last day is this close reads "Đến hạn". */
+export const INSTALLMENT_DUE_SOON_DAYS = 3;
+export const INSTALLMENT_DUE_SOON: StatusMeta = { label: "Đến hạn", tone: "warning" };
+
 /**
  * What the customer reads for an installment: a DUE or PARTIALLY_PAID one past its due day reads
- * "Quá hạn" in danger; a paid or cancelled one never does.
+ * "Quá hạn" in danger; a paid or cancelled one never does. A DUE one waits to be paid, and reads
+ * "Đến hạn" only in its last days.
  */
 export function installmentStatusOf(
   status: string | null | undefined,
   overdue: boolean,
+  dueDate?: string | null | undefined,
 ): StatusMeta {
   if (overdue && status !== "PAID" && status !== "CANCELLED") return INSTALLMENT_OVERDUE;
+  if (status === "DUE" && dueDate && daysUntil(dueDate) <= INSTALLMENT_DUE_SOON_DAYS) {
+    return INSTALLMENT_DUE_SOON;
+  }
   return statusMetaOf(INSTALLMENT_STATUS, status, INSTALLMENT_STATUS.UNKNOWN.label);
 }
 
