@@ -18,7 +18,7 @@ function Printed() {
 const show = () => {
   render(
     <ShopNameProvider>
-      <NameHeadline />
+      <NameHeadline lead="Ly in thương hiệu" />
       <Printed />
     </ShopNameProvider>,
   );
@@ -71,14 +71,26 @@ describe("the name in the headline", () => {
     expect(sessionStorage.getItem("stockflow.tried-print")).toBe('{"name":"An","ink":"Đỏ mận"}');
   });
 
-  // The words that are read share the field's box: they once lay over it and took every press.
+  it("is the headline's own text, read once as such", async () => {
+    show();
+    await userEvent.tab();
+    await userEvent.keyboard("Trà Ngọc");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Ly in thương hiệu Trà Ngọc",
+    );
+  });
+
+  // The text that is read lies under the clear field: over it, it once took every press.
   it("has nothing over the field", () => {
     const css = readFileSync(join(__dirname, "../hero.module.css"), "utf8");
     const rule = (selector: string) =>
-      css.slice(css.indexOf(`\n${selector} {`)).split("}")[0] ?? "";
-    expect(rule(".nameRead")).toMatch(/pointer-events: none/);
-    expect(rule(".name input")).toMatch(/position: relative/);
-    expect(rule(".name input")).toMatch(/z-index: 1/);
+      css.slice(css.lastIndexOf(`\n${selector} {`)).split("}")[0] ?? "";
+    expect(rule(".headline input")).toMatch(/position: absolute/);
+    expect(rule(".headline input")).toMatch(/-text-fill-color: transparent/);
+    expect(rule(".name")).not.toMatch(/z-index/);
+    const field = show();
+    const over = screen.getByRole("heading").compareDocumentPosition(field);
+    expect(over & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

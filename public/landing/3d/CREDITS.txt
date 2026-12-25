@@ -1,3 +1,4 @@
 truck.glb
 3D model generated with Meshy (https://www.meshy.ai), used under CC BY 4.0
-(https://creativecommons.org/licenses/by/4.0/). Changes: mesh simplified, textures re-encoded as WebP.
+(https://creativecommons.org/licenses/by/4.0/). Changes: one misplaced corner of the mesh put back, mesh
+simplified, textures re-encoded as WebP.

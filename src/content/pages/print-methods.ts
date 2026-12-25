@@ -5,90 +5,82 @@
  */
 
 export type MethodProcess = "SCREEN" | "DRY_OFFSET" | "OFFSET" | "FLEXO";
+export type LayoutCode = "ONE_SIDE" | "TWO_SIDES" | "FULL_WRAP";
 
 export interface MethodProfile {
   code: MethodProcess;
   name: string;
+  /** What the near picture shows and how the ink gets there. */
   how: string;
   suits: string;
 }
 
-export interface LayoutEntry {
-  code: "ONE_SIDE" | "TWO_SIDES" | "FULL_WRAP";
+interface LayoutEntry {
+  code: LayoutCode;
   name: string;
   text: string;
 }
 
 export const PRINT_METHODS = {
   title: "Công nghệ in",
+  seoTitle: "Công nghệ in ly giấy, ly nhựa và túi kraft",
   description:
     "So sánh các công nghệ in: số màu tối đa, mực trắng, số lượng nên đặt, thời gian in và loại sản phẩm phù hợp.",
-  updated: "2026-12-22",
-  summary: [
-    "Quý khách chọn công nghệ in theo thiết kế: mảng màu phẳng hoặc ảnh có chuyển sắc; sau đó xét số màu và số lượng.",
-  ],
+  updated: "2026-12-24",
+  summary: "Cùng một quả cam, phóng to để thấy nét in của bốn công nghệ.",
   /** The opening: the same picture as each method prints it. */
   marks: {
     subject: "Hình quả cam phóng to",
-    note: "Cùng một hình, phóng to theo từng công nghệ in. Hình minh họa, không phải ảnh chụp bản in.",
+    note: "Hình minh họa, không phải ảnh chụp bản in.",
   },
-  compare: { id: "so-sanh", title: "So sánh các công nghệ in" },
+  compare: {
+    id: "so-sanh",
+    title: "So sánh các công nghệ in",
+    note: "Số liệu tham khảo; chúng tôi vẫn nhận đơn hàng có số lượng ít hơn. Lịch giao hàng được ghi trong hợp đồng.",
+  },
   /** The rows of quantity and time inside the comparison. */
   minimums: { id: "so-luong", title: "Số lượng và thời gian in" },
   methods: [
     {
       code: "SCREEN",
       name: "In lụa",
-      how: "Mực được gạt qua khuôn lưới, in trực tiếp lên ly đã thành hình.",
+      how: "Lớp mực dày, gạt qua khuôn lưới, in lên ly và túi đã thành hình.",
       suits: "Logo, chữ và mảng màu phẳng.",
     },
     {
       code: "DRY_OFFSET",
       name: "In offset khô",
-      how: "Trục cao su nhận đủ các màu, in một lượt lên ly đã thành hình.",
+      how: "Các mảng màu phẳng cạnh nhau, in một lượt lên ly đã thành hình.",
       suits: "Logo và hình nhiều mảng màu phẳng.",
     },
     {
       code: "OFFSET",
       name: "In offset",
-      how: "In trên giấy phẳng, sau đó cắt và cuốn thành ly.",
+      how: "Chấm mực nhỏ của bốn màu ghép thành ảnh, in khi giấy còn phẳng.",
       suits: "Ảnh và hình có chuyển sắc.",
     },
     {
       code: "FLEXO",
       name: "In flexo",
-      how: "Bản in mềm lăn trên giấy phẳng, mỗi trục in một màu; giấy được cuốn thành ly sau khi in.",
-      suits: "Ảnh, hình có chuyển sắc và mảng màu lớn.",
+      how: "Chấm mực lớn hơn, do bản in mềm lăn trên giấy còn phẳng.",
+      suits: "Ảnh, chuyển sắc và mảng màu lớn.",
     },
   ] as const satisfies readonly MethodProfile[],
   layouts: {
-    id: "bo-cuc",
-    title: "Vị trí hình in trên ly",
-    picture: {
-      src: "/landing/real/s3-fan-blanks.webp",
-      alt: "Giấy cắt hình rẻ quạt, phần thân ly trước khi cuốn",
-    },
+    id: "loai-hang",
+    title: "Vị trí hình in",
     items: [
       { code: "ONE_SIDE", name: "Một mặt", text: "Một khung in ở mặt trước." },
       { code: "TWO_SIDES", name: "Hai mặt", text: "Hai khung in, trước và sau." },
       {
         code: "FULL_WRAP",
         name: "Quấn quanh thân",
-        text: "Hình in phủ quanh thân ly. Không đặt chi tiết trên đường nối.",
+        text: "Hình in phủ quanh thân, trừ đường nối.",
       },
     ] as const satisfies readonly LayoutEntry[],
   },
-  options: { id: "loai-hang", title: "Công nghệ in theo loại sản phẩm" },
   choice: {
     id: "ai-chon",
-    title: "Lựa chọn công nghệ in",
-    text: [
-      "Quý khách chọn công nghệ in và vị trí hình in cho từng thiết kế. Khi trả lại thiết kế, chúng tôi có thể đề xuất công nghệ in khác; thiết kế vẫn giữ công nghệ Quý khách đã chọn.",
-      "Công cụ thiết kế đếm số màu của thiết kế. Thiết kế vượt số màu tối đa của công nghệ in, hoặc cần mực trắng mà công nghệ in không có, phải được sửa trước khi gửi duyệt.",
-    ],
+    text: "Quý khách chọn vị trí và công nghệ in cho từng thiết kế; mỗi loại sản phẩm có những lựa chọn riêng.",
   },
-  related: [
-    { href: "/huong-dan-thiet-ke", label: "Hướng dẫn thiết kế" },
-    { href: "/chat-lieu", label: "Chất liệu" },
-  ],
 } as const;

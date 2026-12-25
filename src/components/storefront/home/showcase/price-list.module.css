@@ -1,0 +1,93 @@
+/* Every price at once: a sheet of paper over the page, which goes into the dark and is not blurred. */
+[data-slot="dialog-overlay"]:has(+ .list) {
+  background: color-mix(in srgb, var(--ground-film) 78%, transparent);
+  backdrop-filter: none;
+}
+
+.list {
+  --edge: 2.5rem;
+  display: block;
+  width: min(100% - 3rem, 78rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.75rem var(--edge) 1.5rem;
+  border-radius: 0;
+}
+
+.close {
+  position: absolute;
+  top: 1.75rem;
+  right: calc(var(--edge) - 0.75rem);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.title {
+  font-size: var(--text-chapter);
+  line-height: var(--text-chapter--line-height);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.list > p {
+  margin-top: 0.25rem;
+  font-size: var(--text-support);
+  line-height: var(--text-support--line-height);
+}
+
+.list table {
+  width: 100%;
+  margin-block: 1rem 0.75rem;
+  border-collapse: collapse;
+  font-size: var(--text-read);
+}
+
+.list :is(th, td) {
+  height: clamp(2.25rem, 4.9svh, 3.25rem);
+  padding: 0 1.25rem;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.list :is(.name, thead th) {
+  font-weight: 600;
+}
+
+.list .name {
+  padding-left: 0;
+}
+
+.list .figure {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.list tbody {
+  border-top: 1px solid var(--border-strong);
+}
+
+.list .pages {
+  padding-right: 0;
+  white-space: normal;
+}
+
+.list [data-here] {
+  background: var(--tried-ink);
+  color: var(--stock-paper);
+  font-weight: 600;
+}
+
+.list a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.list a:hover {
+  text-decoration-thickness: 2px;
+}

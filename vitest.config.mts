@@ -8,6 +8,9 @@ export default defineConfig({
     globals: true,
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // A shell that has just built the app may still hold the back end's address. With one, the server's blocks of the
+    // public pages read from it, and a page drawn by RTL cannot wait for them: a test that wants a back end sets its own.
+    env: { API_URL: "" },
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     passWithNoTests: true,
     coverage: {

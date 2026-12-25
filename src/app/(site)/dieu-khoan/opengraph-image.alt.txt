@@ -1,0 +1,1 @@
+Các mức mặc định trong điều khoản giao dịch của StockFlow.

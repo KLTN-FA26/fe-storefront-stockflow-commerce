@@ -2,7 +2,7 @@
 
 import { VariantDetailScreen } from "@/features/catalog";
 import { DesignEntry, isPrintConfigUsable, usePrintConfig } from "@/features/product-design";
-import { ProductPrintTerms } from "@/features/site-info";
+import { ProductPrintTerms } from "@/features/site-info/components/product-print-terms";
 
 import type { ReactNode } from "react";
 

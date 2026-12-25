@@ -34,6 +34,7 @@ export function Alert({ tone, title, children, className }: AlertProps) {
 
   return (
     <div
+      data-slot="alert"
       className={cn(
         "flex gap-2.5 rounded-[var(--r-sm)] border px-3.5 py-2.5 text-[0.8125rem]",
         classes,

@@ -3,16 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api/client";
 import { MOCK_PRINT_FACTS } from "@/lib/api/mock-site-info";
 
-import { SITE_INFO_PATHS, getPrintFacts, getSellerProfile } from "../api";
+import { getPrintFacts, getSellerProfile } from "../api";
+import { SITE_INFO_PATHS } from "../paths";
 import { printFactsDtoSchema, sellerProfileDtoSchema } from "../schemas";
-import {
-  contactRows,
-  legalRows,
-  methodColumns,
-  minimumRows,
-  optionRows,
-  productTypeRows,
-} from "../selectors";
+import { contactRows, layoutGoods, legalRows, methodColumns, minimumRows } from "../selectors";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -95,7 +89,7 @@ describe("print facts", () => {
       code: "SCREEN",
       name: "In lụa",
       quantity: "Từ 1.000 cái",
-      days: "Khoảng 5 ngày",
+      days: "Khoảng 5 ngày làm việc",
     });
   });
 
@@ -111,29 +105,41 @@ describe("print facts", () => {
       code: "OFFSET",
       name: "In offset",
       maxColours: 6,
-      whiteInk: "Không",
+      whiteInk: "Không có mực trắng",
       note: null,
-      quantity: "Từ 10.000 cái",
-      days: "Khoảng 10 ngày",
+      quantity: 10000,
+      days: "Khoảng 10 ngày làm việc",
     });
     expect(methodColumns(undefined)).toEqual([]);
-    expect(optionRows(undefined)).toEqual([]);
-    expect(productTypeRows(undefined)).toEqual([]);
+    expect(layoutGoods(undefined, "ONE_SIDE")).toEqual([]);
   });
 
-  it("gives each product type the layouts it prints in per method, from the offers", () => {
-    const kraftCup = optionRows(facts).find((row) => row.code === "CUP_KRAFT");
-    expect(kraftCup?.layouts.SCREEN).toBe("Một mặt");
-    expect(kraftCup?.layouts.DRY_OFFSET).toBeUndefined();
-    const pet = optionRows(facts).find((row) => row.code === "CUP_PET");
-    expect(pet?.layouts.SCREEN).toBe("Một mặt, hai mặt, quấn quanh thân");
-  });
-
-  it("lists the methods that print each type", () => {
-    expect(productTypeRows(facts).find((row) => row.code === "CUP_PET")?.methods).toEqual([
-      "In lụa",
-      "In offset khô",
+  it("says which goods take a print where, and by which methods, goods of one kind by its name", () => {
+    expect(layoutGoods(facts, "TWO_SIDES")).toEqual([
+      { goods: "Ly nhựa", methods: "In lụa, in offset khô" },
+      { goods: "Túi kraft", methods: "In lụa, in offset, in flexo" },
     ]);
+  });
+
+  it("names goods in full where the rest of their kind is printed otherwise", () => {
+    const some = printFactsDtoSchema.parse({
+      productTypes: MOCK_PRINT_FACTS.productTypes,
+      methods: [
+        {
+          code: "M",
+          name: "In thử",
+          offers: [
+            { productTypeCode: "CUP_PET", layout: "ONE_SIDE" },
+            { productTypeCode: "BAG_KRAFT_BROWN", layout: "ONE_SIDE" },
+            { productTypeCode: "BAG_KRAFT_WHITE", layout: "ONE_SIDE" },
+          ],
+        },
+      ],
+    });
+    expect(layoutGoods(some, "ONE_SIDE")).toEqual([
+      { goods: "Ly nhựa PET, túi kraft", methods: "In thử" },
+    ]);
+    expect(layoutGoods(some, "FULL_WRAP")).toEqual([]);
   });
 
   it("reads a body without offers or shape", () => {

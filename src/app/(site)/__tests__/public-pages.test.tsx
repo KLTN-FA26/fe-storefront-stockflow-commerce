@@ -152,7 +152,7 @@ describe("public pages", () => {
         "cham",
         "xac-minh",
       ],
-      "/mau-in-thu": ["cac-buoc", "mien-phi", "nhac", "sau-khi-duyet"],
+      "/mau-in-thu": ["cac-buoc", "mien-phi"],
       "/huong-dan-thiet-ke": ["tep-nhan", "kiem-truoc", "ai-duyet", "mau-man-hinh", "noi-dung"],
       "/gioi-thieu": ["lam-gi", "phap-nhan", "lam-va-giao", "lam-viec-voi-ai"],
       "/cau-hoi-thuong-gap": [
@@ -164,7 +164,6 @@ describe("public pages", () => {
         "su-co",
         "tai-khoan",
       ],
-      "/lien-he": ["co-tai-khoan", "chua-co-tai-khoan", "kenh-khac"],
     };
     for (const [url, ids] of Object.entries(KEPT)) {
       expect([...(anchors.get(url) ?? [])], url).toEqual(expect.arrayContaining(ids));

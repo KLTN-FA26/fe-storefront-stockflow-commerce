@@ -110,7 +110,7 @@ export interface Glide {
   reach(way: number): number | null;
 }
 
-export type Gesture = "new" | "turning" | "running out";
+type Gesture = "new" | "turning" | "running out";
 
 /** Tells a hand on the wheel or the touchpad from the run-out a touchpad adds to a push. */
 export function createGestures() {
@@ -165,6 +165,8 @@ function scrollsItself(target: EventTarget | null, way: number): boolean {
 export interface ScrollStops {
   /** Lets a page that something else has just set stand where it is. */
   still(): void;
+  /** Leads a gliding page on by some pixels, as a turn of the wheel does. */
+  push(delta: number): void;
   /** Goes to a place the visitor picked: there at the page's own pace, or through the dark where it is far. */
   visit(y: number): void;
   /** Something on the page has another size: the same stop stands where it stood. */
@@ -219,6 +221,9 @@ export function createScrollStops({
   let x = page.scrollY;
   let speed = 0;
   let seen = x;
+  /** Something else has moved the page, the scrollbar or a finger; and which way it went last. */
+  let loose = false;
+  let headed = 1;
   let travel: Travel | null = null;
   /** The page follows the hand: where it glides, and through the text of a long section it came into without a rest. */
   let text: { to: number; low: number; high: number; left?: boolean } | null = null;
@@ -393,6 +398,7 @@ export function createScrollStops({
 
   /** Moves the place a gliding page is on its way to. */
   const pull = (delta: number) => {
+    if (Math.abs(delta) <= ON) return;
     if (!travel && !text) {
       x = page.scrollY;
       speed = 0;
@@ -405,6 +411,12 @@ export function createScrollStops({
     wake();
   };
 
+  /** As near to a place as a gliding page can go for now, that way. */
+  const asNear = (goal: number, way: number) => {
+    const bound = glide?.reach(way) ?? null;
+    return bound !== null && (goal - bound) * way > 0 ? bound : goal;
+  };
+
   /** Whether the page lies in a section longer than the window with more of it to come, that way. */
   const within = (way: number) => {
     const y = page.scrollY;
@@ -415,8 +427,8 @@ export function createScrollStops({
     );
   };
 
-  /** Brings a page that was moved by something else to where it belongs. */
-  const settle = () => {
+  /** Brings a page that was moved by something else to where it belongs; false while the way there is not ready. */
+  const settle = (): boolean => {
     const all = stops();
     const y = page.scrollY;
     const focus = tabbed ? focused() : null;
@@ -424,10 +436,17 @@ export function createScrollStops({
     if (all.length === 0) {
       // The browser may have left it under the header.
       if (focus !== null && focus < y) visit(Math.max(0, focus - LINE));
-      return;
+      // Left by the scrollbar or a finger it goes on to where it had better rest, as after the wheel.
+      else if (glide && loose && !picked) {
+        const goal = glide.lands(y, y, headed);
+        if (asNear(goal, Math.sign(goal - y)) !== goal) return false;
+        pull(goal - y);
+      }
+      loose = false;
+      return true;
     }
     // It was moved because something above it has grown: what the visitor picked still stands where it did.
-    if (picked && focus === null) return;
+    if (picked && focus === null) return true;
     picked = false;
     const index =
       focus === null
@@ -439,11 +458,12 @@ export function createScrollStops({
     const stop = all[index]!;
     const goal = Math.min(stop.to, Math.max(stop.from, y));
     at = { index, into: goal - stop.from };
-    if (Math.abs(goal - y) <= ON) return;
+    if (Math.abs(goal - y) <= ON) return true;
     x = y;
     nodes = nodesOf(all);
     const node = nodes.findIndex((each) => each.y === goal);
     setOut(node, Math.sign(goal - y));
+    return true;
   };
 
   /** By the clock, not by frames: what is painted where it leads may take its time, and a hidden page has none. */
@@ -517,17 +537,20 @@ export function createScrollStops({
       let most = 1e5;
       if (glide) {
         most = glide.most(x);
-        const way = Math.sign((travel?.goal ?? text!.to) - x);
-        const bound = glide.reach(way);
-        if (bound !== null && ((travel?.goal ?? text!.to) - bound) * way > 0) {
+        const goal = travel?.goal ?? text!.to;
+        const way = Math.sign(goal - x);
+        const near = asNear(goal, way);
+        if (near !== goal) {
           travel = null;
-          text = { low: 0, high: bound, to: bound };
+          text = { low: 0, high: near, to: near };
         }
-        if (text) {
-          text.to = x + way * Math.min(LEAD * most, Math.abs(text.to - x));
-          if (!text.left && performance.now() - turned > LET_GO * 1000) {
+        // Only while a hand turns: where it has sent the page it goes, at the pace of the places it comes through.
+        if (text && !text.left) {
+          // As far as it can go for now may lie behind it: that is no way on.
+          text.to = x + way * Math.min(LEAD * most, Math.max(0, (text.to - x) * way));
+          if (performance.now() - turned > LET_GO * 1000) {
             text.left = true;
-            text.to = glide.lands(text.to, x + (2 * speed) / GLIDE, way);
+            text.to = asNear(glide.lands(text.to, x + (2 * speed) / GLIDE, way), way);
           }
         }
       }
@@ -549,14 +572,15 @@ export function createScrollStops({
       return;
     }
     const y = page.scrollY;
+    if (Math.abs(y - seen) > ON) headed = Math.sign(y - seen);
     // How fast the browser itself scrolls, for a hand that is about to leave a long section.
     if (dt > 0) speed += ((y - seen) / dt - speed) * 0.5;
     stood = Math.abs(y - seen) > 0.5 ? 0 : stood + dt;
     seen = x = y;
     if (fingers || leap || stood < (grip ? GRIP : PATIENCE)) return;
     speed = 0;
-    settle();
-    if (!travel) {
+    if (!settle()) return;
+    if (!travel && !text) {
       resting = true;
       rested(seen);
     }
@@ -674,6 +698,7 @@ export function createScrollStops({
     if ((travel || text || (leap && !leap.there)) && off > 0.5) to(x);
     else if (off > 1) {
       stood = 0;
+      loose = true;
       wake();
     }
   };
@@ -735,6 +760,11 @@ export function createScrollStops({
 
   return {
     still,
+    push(delta) {
+      picked = false;
+      turned = performance.now();
+      pull(delta);
+    },
     visit,
     refit,
     dispose() {

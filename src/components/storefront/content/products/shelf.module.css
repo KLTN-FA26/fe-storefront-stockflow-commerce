@@ -1,0 +1,109 @@
+/*
+ * The six products on one floor, from edge to edge of the window. Everything on it follows from the height of a bag.
+ */
+.shelf {
+  /* The names, on the floor before the products. */
+  --names: 5.5rem;
+  /* What the title and the visitor's name need over the bags. */
+  --words: 11rem;
+  --edge: 3.5vw;
+  --gap: clamp(0.875rem, 1.35vw, 2.5rem);
+  /* Rim to foot; the cups stand beside it as tall as they are beside a real one, and all six together are 2.97 wide. */
+  --bag: min(
+    58.3svh,
+    100svh - var(--header-h) - var(--names) - var(--words),
+    (100vw - 2 * var(--edge) - 5 * var(--gap)) / 2.97
+  );
+}
+
+.floor {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--names) + 2.5rem);
+}
+
+/* What a lamp over the products throws on the wall. */
+.light {
+  position: absolute;
+  inset: 0;
+  background: url("/print/lamp-wall.webp") center / 100% 100% no-repeat;
+}
+
+.products {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--gap);
+}
+
+.products [data-product] {
+  height: calc(var(--bag) * var(--tall));
+}
+
+.name {
+  display: grid;
+  place-items: center;
+  height: var(--names);
+}
+
+/*
+ * As the page opens the products are printed, one after another from the left: the bare one goes from the top of its
+ * wall down as the printed one comes. Both are one picture, so neither can be missing. The finished state is the one
+ * they have without any of this.
+ */
+.products [data-bare] {
+  opacity: 0;
+}
+
+/* A visitor with a print of their own finds them bare, until the canvas lays theirs on. */
+:is(:global([data-tried="own"]) .products, .products[data-own]) [data-bare] {
+  opacity: 1;
+}
+
+:is(:global([data-tried="own"]) .products, .products[data-own]) [data-printed] {
+  opacity: 0;
+}
+
+.products canvas[data-drawn] ~ :is([data-bare], [data-printed]) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-tried="own"])) .products:not([data-own]) :is([data-bare], [data-printed]) {
+    animation-duration: 280ms;
+    animation-delay: calc(400ms + var(--nth) * 240ms);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+    animation-fill-mode: backwards;
+  }
+
+  :global(html:not([data-tried="own"])) .products:not([data-own]) [data-printed] {
+    animation-name: comes;
+  }
+
+  :global(html:not([data-tried="own"])) .products:not([data-own]) [data-bare] {
+    animation-name: goes;
+  }
+}
+
+@keyframes comes {
+  from {
+    clip-path: inset(0 0 calc(100% - var(--wall-top)) 0);
+  }
+
+  to {
+    clip-path: inset(0 0 calc(100% - var(--wall-foot)) 0);
+  }
+}
+
+@keyframes goes {
+  from {
+    opacity: 1;
+    clip-path: inset(var(--wall-top) 0 0 0);
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(var(--wall-foot) 0 0 0);
+  }
+}

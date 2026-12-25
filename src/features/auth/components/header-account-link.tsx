@@ -1,14 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { UserRound } from "lucide-react";
+import { IntentLink as Link } from "@/components/storefront/intent-link";
+import { usePathname } from "next/navigation";
 
-import { APP_ROUTES, OPEN_ACCOUNT_LABEL, STORE_ROUTES } from "@/constants";
-import { useHydrated } from "@/hooks/use-hydrated";
-import { useAuthStore } from "@/lib/auth/auth-store";
+import { APP_ROUTES, OPEN_ACCOUNT_LABEL } from "@/constants";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { cn } from "@/lib/cn";
-import { initialsOf } from "@/lib/text/initials";
 
 /** The place a link takes, while nobody knows yet whether it is the visitor's. */
 function Unknown({ className, children }: { className: string; children: string }) {
@@ -20,41 +17,17 @@ function Unknown({ className, children }: { className: string; children: string 
 }
 
 /**
- * The header's account entry. Signed out: "Đăng nhập". Signed in: the person's avatar (initials) and name, so a
- * signed-in customer never reads the header as asking them to sign in (owner, 05/12: a bare "Tài khoản" with a user
- * icon looked like the login link). Until the browser has read the session it is not said either way: the visitor's
- * links keep their places, unseen.
+ * The header's way in for a visitor. A customer's own name stands in its place (shell/account-menu.tsx). Until the browser
+ * has read the session it is not said either way: the link keeps its place, unseen.
  */
 export function HeaderAccountLink({ className }: { className: string }) {
   const signedIn = useSignedIn();
-  const hydrated = useHydrated();
-  const fullName = useAuthStore((state) => state.user?.fullName ?? "");
-  const name = hydrated ? fullName.trim() : "";
   if (signedIn === undefined) return <Unknown className={className}>Đăng nhập</Unknown>;
-  if (!signedIn) {
-    // Words alone: the quote button beside it is the one thing in the header a visitor should see first.
-    return (
-      <Link href={APP_ROUTES.login} className={className}>
-        Đăng nhập
-      </Link>
-    );
-  }
-  const initials = initialsOf(name);
+  if (signedIn) return null;
+  // Words alone: the quote button beside it is the one thing in the header a visitor should see first.
   return (
-    <Link
-      href={STORE_ROUTES.account.home}
-      aria-label={name ? `Tài khoản của ${name}` : "Tài khoản của tôi"}
-      className={className}
-    >
-      <span
-        aria-hidden="true"
-        className="bg-accent text-ink-inverse flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-      >
-        {initials || <UserRound className="size-4" />}
-      </span>
-      <span aria-hidden="true" className="text-ink-primary hidden max-w-[10rem] truncate lg:inline">
-        {name || "Tài khoản của tôi"}
-      </span>
+    <Link href={APP_ROUTES.login} className={className}>
+      Đăng nhập
     </Link>
   );
 }
@@ -62,10 +35,15 @@ export function HeaderAccountLink({ className }: { className: string }) {
 /** The request for a business account, next to the sign-in link: only a visitor has a use for it. */
 export function HeaderOpenAccountLink({ className }: { className: string }) {
   const signedIn = useSignedIn();
+  const here = usePathname() === APP_ROUTES.openAccount;
   if (signedIn === undefined) return <Unknown className={className}>{OPEN_ACCOUNT_LABEL}</Unknown>;
   if (signedIn) return null;
   return (
-    <Link href={APP_ROUTES.openAccount} className={className}>
+    <Link
+      href={APP_ROUTES.openAccount}
+      aria-current={here ? "page" : undefined}
+      className={className}
+    >
       {OPEN_ACCOUNT_LABEL}
     </Link>
   );

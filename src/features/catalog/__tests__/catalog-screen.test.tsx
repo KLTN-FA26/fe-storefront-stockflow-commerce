@@ -183,9 +183,7 @@ describe("CatalogScreen", () => {
     );
     renderWithProviders(<CatalogScreen />);
 
-    expect(
-      await screen.findByText(/Bạn thao tác quá nhanh.*Mã tra cứu: corr-1/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Thao tác quá nhanh.*Mã tra cứu: corr-1/)).toBeInTheDocument();
     expect(screen.queryByText("Too many requests")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Thử lại/ }));
     expect(await card("Ly 8oz trắng")).toBeInTheDocument();

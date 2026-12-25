@@ -2,7 +2,7 @@
 
 import { usePrintFacts } from "../queries";
 import { minimumRows } from "../selectors";
-import { PRINT_TERMS_NOTE } from "./print-sections";
+import { PRINT_TERMS_NOTE } from "../print-terms-note";
 
 /**
  * On a product page: for each print method this product is printed by, the quantity worth ordering and the usual

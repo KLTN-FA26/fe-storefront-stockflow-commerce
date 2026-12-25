@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { APP_ROUTES, STORE_ROUTES } from "@/constants";
@@ -9,6 +8,7 @@ import { KeyRound } from "lucide-react";
 
 import { Alert } from "@/components/shared";
 import { AuthHeading } from "@/components/storefront/auth/auth-heading";
+import { IntentLink } from "@/components/storefront/intent-link";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { signInCustomer } from "@/lib/auth/customer-session";
@@ -61,8 +61,8 @@ export function ActivationScreen() {
   if (outcome === "invalid" || !token) {
     return (
       <Panel
-        title="Link kích hoạt không dùng được"
-        body="Link không hợp lệ, đã hết hạn (sau 72 giờ) hoặc đã được dùng. Vui lòng liên hệ Sale của StockFlow để được gửi link mới."
+        title="Liên kết kích hoạt không dùng được"
+        body="Liên kết không hợp lệ, đã hết hạn sau 72 giờ hoặc đã được dùng. Quý khách vui lòng liên hệ nhân viên kinh doanh để nhận liên kết mới."
       >
         <LoginButton label="Về trang đăng nhập" />
         <div className="flex justify-center">
@@ -75,8 +75,8 @@ export function ActivationScreen() {
   if (typeof outcome === "object") {
     return (
       <Panel title="Tài khoản đã được kích hoạt">
-        <Alert tone="info" title="Bạn có thể đăng nhập ngay.">
-          Tên đăng nhập của bạn là{" "}
+        <Alert tone="info" title="Quý khách có thể đăng nhập ngay.">
+          Tên đăng nhập của Quý khách là{" "}
           <span className="font-medium break-all">{outcome.activated}</span>.
         </Alert>
         <LoginButton label="Đăng nhập" />
@@ -87,7 +87,7 @@ export function ActivationScreen() {
   return (
     <Panel
       title="Kích hoạt tài khoản"
-      body="Đặt mật khẩu cho tài khoản StockFlow mà Sale đã tạo cho doanh nghiệp của bạn. Sau đó bạn đăng nhập bằng email nhận được lời mời."
+      body="Quý khách đặt mật khẩu cho tài khoản chúng tôi đã mở cho doanh nghiệp. Tên đăng nhập là email nhận được lời mời."
     >
       <ActivationForm
         token={token}
@@ -110,7 +110,7 @@ function Panel({ title, body, children }: { title: string; body?: string; childr
 function LoginButton({ label }: { label: string }) {
   return (
     <Button asChild className="min-h-11 w-full rounded-[var(--r-md)]">
-      <Link href={APP_ROUTES.login}>{label}</Link>
+      <IntentLink href={APP_ROUTES.login}>{label}</IntentLink>
     </Button>
   );
 }

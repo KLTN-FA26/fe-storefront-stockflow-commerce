@@ -1,0 +1,70 @@
+/* The names at the film's foot: the five stages of an order, how far it has come, and the way past all of them. */
+.rail {
+  display: none;
+}
+
+:global([data-journey][data-live="true"]) .rail {
+  position: absolute;
+  z-index: 5;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr) auto;
+  column-gap: 1.5rem;
+  padding-block: 0.375rem 0.5rem;
+  color: var(--ink-soft);
+}
+
+/* They stand on the header's own ground, right across the window: readable over a white page and a lit floor alike. */
+:global([data-journey][data-live="true"]) .rail::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--pad) * -1);
+  border-top: 1px solid var(--rule);
+  background: var(--bg);
+}
+
+/* Its upper edge fills up over the five names as the order comes along. */
+.line {
+  position: absolute;
+  grid-column: 1 / 6;
+  inset: 0 0 auto;
+}
+
+.line span {
+  display: block;
+  height: 3px;
+  margin-top: -1px;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.rail button {
+  min-height: 2.75rem;
+  margin-inline: -0.5rem;
+  /* They stand still in the window: to give the focused one room below it (globals.css) the page would creep on. */
+  scroll-margin: 0;
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.rail button:hover,
+.rail [aria-current] {
+  color: var(--ink);
+}
+
+.rail [aria-current] {
+  font-weight: 600;
+}
+
+.skip span {
+  border-bottom: 1px solid color-mix(in srgb, currentcolor 45%, transparent);
+}
+
+.skip button:hover span {
+  border-color: currentcolor;
+}

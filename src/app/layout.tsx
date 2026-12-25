@@ -1,50 +1,34 @@
-import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
-
 import { BRAND } from "@/constants";
 
 import { IS_DESIGN_MOCK, IS_MOCK } from "@/lib/config";
-import { SITE_URL } from "@/content/metadata";
+import { SITE_DESCRIPTION, SITE_URL } from "@/content/metadata";
 
+import { SessionMark } from "@/components/session-mark";
 import { ToastProvider } from "@/components/shared/Toast";
 import { ThemeProvider } from "@/components/theme-provider";
+import { WearTried } from "@/components/wear-tried";
 import { AppProviders } from "@/providers/app-providers";
+
+import { fontVariables } from "./fonts";
 
 import type { Metadata } from "next";
 
 import "./globals.css";
-
-/*
- * One family for the whole site, before and after signing in: headings, text and controls differ in size and weight
- * only. Its figures are all of one width, so amounts line up in a column. The vietnamese subset carries the stacked
- * marks (Ễ, Ẫ, ữ): with latin only they fell back to the system face.
- */
-const plexSans = IBM_Plex_Sans({
-  variable: "--font-sans",
-  subsets: ["latin", "vietnamese"],
-  axes: ["wdth"],
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  display: "swap",
-});
+// The shop's frame (storefront-shell.tsx). With every page: the 404 page stands in it and travels unseen with all of them.
+import "@/components/storefront/pointer.css";
+import "@/components/storefront/shell/shell.css";
+import "@/components/storefront/shell/first-paint.module.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: BRAND.name,
-    template: `%s | ${BRAND.name}`,
+    default: BRAND.shortName,
+    template: `%s | ${BRAND.shortName}`,
   },
-  description:
-    "Ly giấy, ly nhựa và túi kraft in theo thiết kế riêng, cung cấp cho khách hàng doanh nghiệp. Thiết kế, nhận báo giá, ký hợp đồng và theo dõi đơn hàng trong một tài khoản.",
-  applicationName: BRAND.name,
-  icons: {
-    icon: [{ url: BRAND.iconSrc, type: "image/png" }],
-    shortcut: [{ url: BRAND.iconSrc, type: "image/png" }],
-    apple: [{ url: BRAND.iconSrc, type: "image/png" }],
-  },
+  description: SITE_DESCRIPTION,
+  applicationName: BRAND.shortName,
+  // A search result may show a page's picture as large as it likes; what is not to be found says so itself.
+  robots: { "max-image-preview": "large" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -53,12 +37,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="vi"
       // Between two pages the router turns the smooth scrolling off.
       data-scroll-behavior="smooth"
-      className={`${plexSans.variable} ${jetbrainsMono.variable} h-full`}
+      className={`${fontVariables} h-full`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
         <ThemeProvider>
           <AppProviders isMock={IS_MOCK} isDesignMock={IS_DESIGN_MOCK}>
+            <SessionMark />
+            <WearTried />
             {children}
           </AppProviders>
           <ToastProvider />

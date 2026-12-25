@@ -1,0 +1,57 @@
+.page {
+  view-timeline: --page block;
+}
+
+/* Never larger than a letter the browser keeps ready to draw. */
+.words {
+  font-size: min(calc(9.4 * var(--u)), 19.5rem);
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.words span {
+  position: relative;
+  display: block;
+  width: fit-content;
+  white-space: nowrap;
+}
+
+/* Over the whole word, its marks and tails with it: what is blacked out is gone. */
+.words span::after {
+  content: "";
+  position: absolute;
+  inset: 0.08em -0.04em 0.07em 0;
+  background: var(--stock-ink);
+  transform-origin: left;
+}
+
+/* Drawn over the words as the reader scrolls to them; whole before the part stands under the header, however tall that is. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .words span::after {
+      animation-name: cover;
+      animation-duration: auto;
+      animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+      animation-fill-mode: both;
+      animation-timeline: --page;
+      animation-range: entry 38% entry 62%;
+    }
+
+    .words span + span::after {
+      animation-range: entry 54% entry 82%;
+    }
+  }
+}
+
+@keyframes cover {
+  from {
+    scale: 0 1;
+  }
+}
+
+/* In a narrow window the longer of the two is as wide as the column. */
+@media (width < 64rem) {
+  .words {
+    font-size: min(calc(13.2 * var(--u)), 19.5rem);
+  }
+}

@@ -1,55 +1,73 @@
-import Link from "next/link";
-
+import { RETURNS } from "@/content/pages/returns";
 import { cn } from "@/lib/cn";
-import { FACTS } from "@/content/facts";
-import { RETURN_OPENING, RETURNS } from "@/content/pages/returns";
 
-import { DayLeaves } from "./day-leaves";
-import { openingHeight, paperButton } from "./opening";
-import { contentContainer, ReadingStretch, ClosingLinks } from "./page-frame";
-import { ReadingBody } from "./reading-page";
-import { ReturnFaults } from "./return-faults";
-import { ShortfallFigure } from "./shortfall-figure";
+import { IntentLink } from "../intent-link";
+import { CustomerOnly, VisitorOnly } from "../shell/session-view";
+import { Opening, openingTitle, paperButton } from "./opening";
+import { PageEnding } from "./page-ending";
+import { Calendar } from "./returns/calendar";
+import { Complaints } from "./returns/complaints";
+import { Faults } from "./returns/faults";
+import { ShortDelivery } from "./returns/short-delivery";
+import { Steps } from "./returns/steps";
+import { Warranty } from "./returns/warranty";
+import { WayBack } from "./returns/way-back";
+import { Unbroken } from "./unbroken";
+
+import type { ReactNode } from "react";
 
 /**
- * The returns page: how long, then for what, then how. The deadline is the picture of the page; the other figures and
- * the rules follow in the order a reader needs them.
+ * The returns page: until when, then for what, then how. The deadline is the picture of the page, and it is the
+ * visitor's own; the other terms and the rules follow in the order a reader needs them. `phone` is the company's
+ * telephone, for whoever has no account yet.
  */
-export function ReturnsPage() {
-  const { lead, label, notes, action } = RETURN_OPENING;
+export function ReturnsPage({ phone }: { phone: ReactNode }) {
+  const { title, deadline } = RETURNS;
+  const { id, lead, action, rules } = deadline;
   return (
     <div data-ground="brick" className="bg-bg-surface text-ink-primary">
-      <span id="thoi-han" className="absolute scroll-mt-[var(--header-h)]" />
-      <header data-stop="" className="bg-print-brick text-stock-paper overflow-clip">
-        <div
-          className={cn(
-            contentContainer,
-            openingHeight,
-            "grid grid-cols-[calc(25*var(--u))_1fr] items-center gap-x-14 py-8",
-          )}
-        >
-          <div>
-            <h1 className="heading-page text-page-title">{RETURNS.title}</h1>
-            <p className="text-lead mt-5 text-pretty">{lead}</p>
-            <Link href={action.href} className={cn(paperButton, "text-support mt-7 h-11")}>
-              {action.label}
-            </Link>
-            <div className="text-support mt-8 space-y-2">
-              {notes.map((note) => (
-                <p key={note} className="text-pretty">
-                  {note}
-                </p>
-              ))}
-            </div>
+      <Opening
+        id={id}
+        tone="brick"
+        className="grid grid-cols-[calc(25*var(--u))_1fr] items-center gap-x-[calc(4*var(--u))] py-6"
+      >
+        <div>
+          {/* In the low window under a customer's two rows of menu the column narrows: the title stays on two lines. */}
+          <h1
+            className={cn(
+              openingTitle,
+              "text-[length:min(var(--text-page-title),calc(4.8*var(--u)))] leading-(--text-page-title--line-height)",
+            )}
+          >
+            {title}
+          </h1>
+          <p className="text-lead mt-5 text-pretty">{lead}</p>
+          <IntentLink href={action.href} className={`${paperButton} mt-7`}>
+            {action.label}
+          </IntentLink>
+          <VisitorOnly>
+            <p className="text-support mt-3">{action.first.visitor}</p>
+          </VisitorOnly>
+          <CustomerOnly>
+            <p className="text-support mt-3">{action.first.customer}</p>
+          </CustomerOnly>
+          <div className="text-support mt-9 space-y-2">
+            {rules.map((rule) => (
+              <p key={rule} className="text-pretty">
+                <Unbroken text={rule} />
+              </p>
+            ))}
           </div>
-          <DayLeaves days={FACTS.returnWindowDays} label={label} />
         </div>
-      </header>
-      <ReturnFaults />
-      <ReadingStretch>
-        <ReadingBody content={RETURNS} figures={{ shortfall: <ShortfallFigure /> }} />
-      </ReadingStretch>
-      <ClosingLinks links={RETURNS.related} updated={RETURNS.updated} />
+        <Calendar />
+      </Opening>
+      <Faults />
+      <WayBack />
+      <Steps />
+      <ShortDelivery />
+      <Warranty />
+      <Complaints phone={phone} />
+      <PageEnding from="returns" />
     </div>
   );
 }

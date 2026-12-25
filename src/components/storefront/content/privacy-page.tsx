@@ -1,63 +1,40 @@
 import { PRIVACY } from "@/content/pages/privacy";
 
-import { openingTitle } from "./opening";
-import { ReadingStretch, ClosingLinks } from "./page-frame";
-import { OutsideServices, VerificationFigure } from "./privacy-figures";
-import { ReadingBody } from "./reading-page";
+import { Opening, openingTitle } from "./opening";
+import { PageEnding } from "./page-ending";
+import { AccountData, Moments } from "./privacy/account-data";
+import { BlackedOut } from "./privacy/blacked-out";
+import { Letter } from "./privacy/letter";
+import { Services } from "./privacy/services";
+import { Unbroken } from "./unbroken";
 
-/** The privacy page: a letter drawn out of its envelope, and what it says is the page's answer. */
+/**
+ * The privacy page: a letter that begins with what this very browser keeps, and lets the reader erase it. Then what an
+ * account holds and what for, who else gets a part of it, and what is never shown.
+ */
 export function PrivacyPage() {
-  const { title, summary, updated } = PRIVACY;
+  const { title, letter } = PRIVACY;
   return (
-    <div data-ground="indigo" className="bg-bg-surface text-ink-primary">
-      <header data-stop="" className="bg-print-indigo overflow-clip">
-        <div className="relative mx-auto h-[max(36rem,calc(100dvh-var(--header-h)))] w-[calc(72*var(--u))] max-w-full [--u:calc((var(--page-w)-2*var(--page-x))/80)]">
-          {/* The envelope's back wall and its open flap, behind the letter. */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1152 640"
-            preserveAspectRatio="xMidYMax slice"
-            className="absolute inset-0 size-full overflow-visible"
-          >
-            <path d="M0 330 L540 -34 Q576 -58 612 -34 L1152 330 Z" fill="var(--stock-kraft)" />
-            <path d="M0 330 H1152 V760 H0 Z" fill="var(--print-coffee)" />
-          </svg>
-          <div className="m-drawn-out bg-stock-white text-stock-ink absolute inset-x-[calc(7.5*var(--u))] top-[calc(3*var(--u))] bottom-0 px-[calc(4*var(--u))] pt-[calc(3*var(--u))] [filter:drop-shadow(var(--sh-leaf))]">
-            <h1 className={openingTitle}>{title}</h1>
-            <div className="text-lead mt-[calc(1.5*var(--u))] space-y-[calc(1.25*var(--u))]">
-              {summary.map((sentence) => (
-                <p key={sentence} className="text-pretty">
-                  {sentence}
-                </p>
-              ))}
-            </div>
-          </div>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1152 640"
-            preserveAspectRatio="xMidYMax slice"
-            className="absolute inset-0 size-full overflow-visible"
-          >
-            <path d="M0 330 L576 640 L0 760 Z" fill="var(--stock-kraft)" />
-            <path d="M1152 330 L576 640 L1152 760 Z" fill="var(--stock-kraft)" />
-            <path d="M-2 762 L540 542 Q576 526 612 542 L1154 762 Z" fill="var(--stock-kraft)" />
-            <path
-              d="M0 330 L505 602 M1152 330 L647 602 M-2 762 L540 542 Q576 526 612 542 L1154 762"
-              fill="none"
-              stroke="var(--print-coffee)"
-              strokeOpacity="0.45"
-              strokeWidth="1.5"
-            />
-          </svg>
+    <div data-ground="coffee" className="bg-bg-surface text-ink-primary">
+      <Opening
+        tone="night"
+        className="flex flex-col justify-between gap-y-[max(1.25rem,calc(1*var(--u)))] pt-[max(1.5rem,calc(2.1*var(--u)))] pb-[max(1.5rem,calc(1.9*var(--u)))]"
+      >
+        <h1 className={openingTitle}>
+          <Unbroken text={title} />
+        </h1>
+        <Letter />
+        <div className="text-read grid gap-x-[calc(6*var(--u))] gap-y-2 text-pretty lg:grid-cols-2">
+          {letter.more.map((sentence) => (
+            <p key={sentence}>{sentence}</p>
+          ))}
         </div>
-      </header>
-      <ReadingStretch>
-        <ReadingBody
-          content={PRIVACY}
-          figures={{ services: <OutsideServices />, verification: <VerificationFigure /> }}
-        />
-      </ReadingStretch>
-      <ClosingLinks links={PRIVACY.related} updated={updated} />
+      </Opening>
+      <AccountData />
+      <Moments />
+      <Services />
+      <BlackedOut />
+      <PageEnding from="privacy" />
     </div>
   );
 }

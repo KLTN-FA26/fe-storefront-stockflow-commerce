@@ -1,0 +1,83 @@
+/*
+ * One of the terms. Its figure is sized with the band it stands on (`--figure`, terms.module.css); its words stand under
+ * it, or beside the hill.
+ */
+.term dd {
+  max-width: 29.5rem;
+  padding-right: 2rem;
+  margin-top: 0.35rem;
+  text-wrap: pretty;
+}
+
+/* The link takes the press anywhere in its stretch, on the figure too. */
+.whole::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.figure {
+  color: var(--bg-surface);
+  font-size: var(--figure);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.figure span {
+  font-size: 0.32em;
+  letter-spacing: -0.02em;
+}
+
+@media (width >= 64rem) {
+  /* The figures stand on the paper, their feet on one line; each unit on the same line, smaller. */
+  .figure {
+    position: absolute;
+    top: 0.045em;
+    left: -0.05em;
+  }
+
+  /* The hill's top: its figure in it, what is said of it beside it on the ink, over the hill's long side. */
+  .above {
+    position: absolute;
+    inset: auto 0 100%;
+    padding: 0 0 calc(0.7 * var(--figure)) 46.5%;
+  }
+
+  .above .figure {
+    top: auto;
+    bottom: 0.255em;
+  }
+
+  .term.above dd {
+    max-width: none;
+    padding: 0;
+    text-wrap: balance;
+  }
+}
+
+/* Without the band, each figure is on a strip of the same paper, over its words. */
+@media (width < 64rem) {
+  .term {
+    position: relative;
+  }
+
+  .term dt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .term a {
+    justify-self: start;
+  }
+
+  .figure {
+    order: -1;
+    margin: 0 calc(50% - 50vw) 1rem;
+    padding: 0.08em calc(50vw - 50%) 0.12em;
+    background: var(--ink-primary);
+    text-indent: -0.05em;
+  }
+}

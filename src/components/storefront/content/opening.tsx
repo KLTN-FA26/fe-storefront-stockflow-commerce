@@ -1,5 +1,7 @@
+import { onTone, type Tone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 
+import { cta } from "../cta";
 import { contentContainer } from "./page-frame";
 
 import type { ReactNode } from "react";
@@ -10,26 +12,22 @@ export const openingHeight = "min-h-[max(36rem,calc(100dvh-var(--header-h)))]";
 /** The title of a page on its own ground. */
 export const openingTitle = "heading-page text-page-title";
 
-/** An action on a coloured ground: a piece of paper to press. */
-export const paperButton = cn(
-  "m-press bg-stock-paper text-stock-ink hover:bg-stock-white inline-flex h-12 items-center rounded-[var(--r-sm)] px-6",
-  "text-support font-semibold",
-  "focus-visible:ring-stock-paper focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
-);
+/** The action of an opening. */
+export const paperButton = cta({ size: "screen" });
 
 /**
- * The field a page opens on: a ground of its own from edge to edge, as tall as the window under the header, and one
- * thing on it. Links on it take the colour of its text, which `ground` sets as `--accent`.
+ * The field a page opens on: the page's tone from edge to edge, as tall as the window under the header, and one thing on
+ * it. Words, lines and links on it follow the tone (globals.css, `data-words`).
  */
 export function Opening({
   id,
-  ground,
+  tone,
   className,
   behind,
   children,
 }: {
   id?: string;
-  ground: string;
+  tone: Tone;
   className?: string;
   /** Lies on the ground from edge to edge, under everything else. */
   behind?: ReactNode;
@@ -39,7 +37,8 @@ export function Opening({
     <header
       id={id}
       data-stop=""
-      className={cn("relative scroll-mt-[var(--header-h)] overflow-clip", ground)}
+      {...onTone(tone)}
+      className="bg-bg-surface text-ink-primary relative scroll-mt-[var(--header-h)] overflow-clip"
     >
       {behind}
       <div className={cn(contentContainer, openingHeight, "relative", className)}>{children}</div>

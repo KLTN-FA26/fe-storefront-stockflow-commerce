@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/storefront/intent-link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { KeyRound, Loader2, MailCheck, Send } from "lucide-react";
@@ -50,12 +50,12 @@ export function ForgotPasswordScreen() {
   if (sentTo) {
     return (
       <div className="w-full space-y-7">
-        <AuthHeading icon={MailCheck} title="Kiểm tra email của bạn" />
+        <AuthHeading icon={MailCheck} title="Kiểm tra email" />
         <div role="status">
           <Alert tone="info" title="Yêu cầu đã được gửi.">
             Nếu <span className="font-medium break-all">{sentTo}</span> là email đăng nhập của một
-            tài khoản đang dùng, bạn sẽ nhận được link đặt lại mật khẩu. Link dùng một lần, trong{" "}
-            {RESET_LINK_MINUTES} phút.
+            tài khoản đang dùng, Quý khách sẽ nhận được liên kết đặt lại mật khẩu. Liên kết dùng một
+            lần, trong {RESET_LINK_MINUTES} phút.
           </Alert>
         </div>
         <Button asChild className="min-h-11 w-full rounded-[var(--r-md)]">
@@ -81,7 +81,7 @@ export function ForgotPasswordScreen() {
       <AuthHeading
         icon={KeyRound}
         title="Quên mật khẩu"
-        description="Nhập email bạn dùng để đăng nhập. Chúng tôi gửi link đặt lại mật khẩu về email đó."
+        description="Quý khách nhập email dùng để đăng nhập. Chúng tôi gửi liên kết đặt lại mật khẩu về email đó."
       />
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <div className="space-y-1.5">
@@ -122,7 +122,7 @@ export function ForgotPasswordScreen() {
           ) : (
             <Send aria-hidden className="size-4" />
           )}
-          {isSubmitting ? "Đang gửi..." : "Gửi link đặt lại"}
+          {isSubmitting ? "Đang gửi..." : "Gửi liên kết đặt lại"}
         </Button>
       </form>
       <p className="text-center text-sm">

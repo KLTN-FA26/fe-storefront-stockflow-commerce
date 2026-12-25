@@ -2,26 +2,37 @@ import { FACTS } from "../facts";
 
 export const CONTACT = {
   title: "Liên hệ",
+  seoTitle: "Liên hệ đặt in ly và túi kraft",
   description:
-    "Khách hàng đã có tài khoản liên hệ nhân viên kinh doanh phụ trách qua chat; doanh nghiệp chưa có tài khoản gửi yêu cầu mở tài khoản. Thời gian làm việc: thứ Hai đến thứ Bảy, 08:00–17:30.",
-  /** The one way to a person, said as a message. */
-  chat: {
-    title: "Liên hệ nhân viên kinh doanh phụ trách",
-    hours: `${FACTS.chatDays}, ${FACTS.chatHours} (giờ Việt Nam)`,
-    goal: `Mục tiêu của chúng tôi: phản hồi tin nhắn đầu tiên trong ${FACTS.chatFirstReplyMinutes} phút làm việc và giải quyết yêu cầu trong ${FACTS.chatResolveWorkingDays} ngày làm việc.`,
+    "Số điện thoại, giờ làm việc và địa chỉ của chúng tôi. Khách hàng có tài khoản chat với nhân viên kinh doanh phụ trách.",
+  updated: "2026-12-24",
+  hours: {
+    states: { always: "Giờ làm việc", in: "Trong giờ làm việc", out: "Ngoài giờ làm việc" },
+    written: `${FACTS.chatDays.replace(/^t/, "T")}, ${FACTS.chatHours}, giờ Việt Nam`,
   },
-  noAccount: {
+  /** For whoever is no customer yet. */
+  account: {
     title: "Doanh nghiệp chưa có tài khoản",
-    text: "Quý khách gửi yêu cầu; nhân viên kinh doanh liên hệ và mở tài khoản. Báo giá được lập cho doanh nghiệp đã có tài khoản.",
+    text: "Quý khách gửi yêu cầu bất cứ lúc nào. Nhân viên kinh doanh liên hệ lại để mở tài khoản và lập báo giá.",
   },
-  channels: { id: "kenh-khac", title: "Điện thoại và email" },
-  company: { id: "phap-nhan", title: "Thông tin doanh nghiệp" },
-  related: [
-    { href: "/quy-trinh-dat-hang", label: "Quy trình đặt hàng" },
-    { href: "/cau-hoi-thuong-gap", label: "Câu hỏi thường gặp" },
-  ],
+  /** For a customer who is signed out. */
+  signIn: {
+    before: "Đã có tài khoản:",
+    link: "đăng nhập",
+    after: "để chat với nhân viên kinh doanh phụ trách.",
+  },
+  chat: {
+    title: "Chat với nhân viên kinh doanh phụ trách",
+    text: `Mục tiêu của chúng tôi: phản hồi tin nhắn đầu tiên trong ${FACTS.chatFirstReplyMinutes} phút làm việc, giải quyết yêu cầu trong ${FACTS.chatResolveWorkingDays} ngày làm việc.`,
+    /** Said instead of the aims while nobody is there to keep them. */
+    after: "Tin nhắn gửi ngoài giờ được trả lời trong giờ làm việc.",
+  },
+  /** The desk before the workshop's window, one frame with its lamp lit and out. */
   picture: {
-    src: "/landing/real/s1-office-window.webp",
-    alt: "Ly giấy trên bàn văn phòng, sau cửa kính là xưởng in",
+    lit: "/landing/real/s1-office-window.webp",
+    out: "/landing/plates/s1-office-window-off.webp",
+    sizes: "min(164svh, 128rem)",
+    alt: (name: string) =>
+      `Ly giấy in tên ${name} trên bàn làm việc, sau cửa kính là cơ sở sản xuất của chúng tôi`,
   },
 } as const;
