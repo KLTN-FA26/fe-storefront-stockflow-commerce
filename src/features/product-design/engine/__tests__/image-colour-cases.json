@@ -848,7 +848,7 @@
     "rules": []
   },
   {
-    "name": "two blacks too far apart are two inks",
+    "name": "a logo's off-black and a text's black are one ink",
     "material": "pet-clear",
     "method": {
       "inkMode": "SPOT",
@@ -868,6 +868,118 @@
         "nearWhite": false,
         "declaredTone": "flat",
         "declaredInks": ["#231F20"]
+      }
+    ],
+    "colours": 1,
+    "rules": []
+  },
+  {
+    "name": "the two blacks of one logo are one ink",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "SPOT",
+      "maxColours": 1,
+      "whiteInk": true,
+      "whiteCounts": true,
+      "toneMode": "SOLID",
+      "policy": "BLOCK"
+    },
+    "listed": ["#231F20", "#000000"],
+    "texts": [],
+    "images": [
+      {
+        "read": true,
+        "tone": "FLAT",
+        "colours": ["#231F20", "#000000"],
+        "nearWhite": false,
+        "declaredTone": "flat",
+        "declaredInks": ["#231F20", "#000000"]
+      }
+    ],
+    "colours": 1,
+    "rules": []
+  },
+  {
+    "name": "the blacks of two logos are one ink",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "SPOT",
+      "maxColours": 1,
+      "whiteInk": true,
+      "whiteCounts": true,
+      "toneMode": "SOLID",
+      "policy": "BLOCK"
+    },
+    "listed": [],
+    "texts": [],
+    "images": [
+      {
+        "read": true,
+        "tone": "FLAT",
+        "colours": ["#000000"],
+        "nearWhite": false,
+        "declaredTone": "flat",
+        "declaredInks": []
+      },
+      {
+        "read": true,
+        "tone": "FLAT",
+        "colours": ["#1D1D1B"],
+        "nearWhite": false,
+        "declaredTone": "flat",
+        "declaredInks": []
+      }
+    ],
+    "colours": 1,
+    "rules": []
+  },
+  {
+    "name": "a dark navy is not black",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "SPOT",
+      "maxColours": 1,
+      "whiteInk": true,
+      "whiteCounts": true,
+      "toneMode": "SOLID",
+      "policy": "BLOCK"
+    },
+    "listed": ["#000000"],
+    "texts": ["#000000"],
+    "images": [
+      {
+        "read": true,
+        "tone": "FLAT",
+        "colours": ["#0D1B2A"],
+        "nearWhite": false,
+        "declaredTone": "flat",
+        "declaredInks": []
+      }
+    ],
+    "colours": 2,
+    "rules": ["COLOR_COUNT_EXCEEDED"]
+  },
+  {
+    "name": "a dark grey is not black",
+    "material": "pet-clear",
+    "method": {
+      "inkMode": "SPOT",
+      "maxColours": 1,
+      "whiteInk": true,
+      "whiteCounts": true,
+      "toneMode": "SOLID",
+      "policy": "BLOCK"
+    },
+    "listed": ["#000000"],
+    "texts": ["#000000"],
+    "images": [
+      {
+        "read": true,
+        "tone": "FLAT",
+        "colours": ["#333333"],
+        "nearWhite": false,
+        "declaredTone": "flat",
+        "declaredInks": []
       }
     ],
     "colours": 2,

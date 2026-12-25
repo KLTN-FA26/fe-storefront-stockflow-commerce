@@ -36,6 +36,7 @@ export const BE_PREFLIGHT_RULES = [
   "INK_NOT_ALLOWED",
   "SPECIAL_INK",
   "WHITE_NOT_AVAILABLE",
+  "WHITE_AREAS_BARE",
   "UNDERBASE_NOT_AVAILABLE",
   "PRINT_METHOD_REQUIRED",
   "PRINT_METHOD_UNAVAILABLE",
@@ -102,6 +103,11 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
   SPECIAL_INK: (v) => `${inkOf(v)} là mực đặc biệt: Điều phối sản xuất sẽ kiểm tra.`,
   WHITE_NOT_AVAILABLE:
     "Cách in này không in được mực trắng trên chất liệu này. Bỏ màu trắng hoặc đổi cách in.",
+  // Only what the coordinator looks at (REVIEW), never a refusal: docs 12 BR-05, settled 2026-12-25.
+  WHITE_AREAS_BARE: (v) =>
+    v.allWhite === true
+      ? "Ảnh chỉ có màu trắng. Cách in này không có mực trắng nên ảnh sẽ không hiện trên thành phẩm."
+      : "Ảnh có vùng trắng. Cách in này không có mực trắng nên vùng đó sẽ lộ màu của chất liệu.",
   UNDERBASE_NOT_AVAILABLE: "Cách in này không lót trắng: hãy tắt lót trắng.",
   PRINT_METHOD_REQUIRED: "Chọn cách in trước khi gửi duyệt.",
   PRINT_METHOD_UNAVAILABLE:

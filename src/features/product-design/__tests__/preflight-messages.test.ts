@@ -49,6 +49,7 @@ const BE_RULES_D47ED4AE = [
   "TRANSPARENCY_NOT_ALLOWED",
   "UNDERBASE_NOT_AVAILABLE",
   "VARIANT_UNAVAILABLE",
+  "WHITE_AREAS_BARE",
   "WHITE_NOT_AVAILABLE",
 ];
 
@@ -82,6 +83,18 @@ describe("a Vietnamese sentence per BE rule", () => {
     ["CARTON_SPEC_MISSING", "Sản phẩm này chưa có quy cách đóng thùng nên chưa gửi duyệt được."],
   ])("%s", (rule, sentence) => {
     expect(describePreflightRule({ rule })).toBe(sentence);
+  });
+
+  it("tells an all-white image, which prints nothing, from one with white areas", () => {
+    const bare = (values?: Record<string, unknown>) =>
+      describePreflightRule({ rule: "WHITE_AREAS_BARE", ...(values ? { values } : {}) });
+    expect(bare({ allWhite: true })).toBe(
+      "Ảnh chỉ có màu trắng. Cách in này không có mực trắng nên ảnh sẽ không hiện trên thành phẩm.",
+    );
+    const some =
+      "Ảnh có vùng trắng. Cách in này không có mực trắng nên vùng đó sẽ lộ màu của chất liệu.";
+    expect(bare({ allWhite: false })).toBe(some);
+    expect(bare()).toBe(some);
   });
 
   it("says the DPI the image reaches when the BE gives the numbers, a plain sentence when it does not", () => {

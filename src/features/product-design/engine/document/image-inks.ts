@@ -1,6 +1,13 @@
 import type { PrintAreaCode } from "../template/schema";
 import { updateElement } from "./commands";
-import { hexReadsWhite, inksOfElement, isWhiteInk, releaseInks, usedColours } from "./inks";
+import {
+  hexReadsBlack,
+  hexReadsWhite,
+  inksOfElement,
+  isWhiteInk,
+  releaseInks,
+  usedColours,
+} from "./inks";
 import { MAX_INKS, type DesignDocument, type Hex, type ImageElement, type Ink } from "./schema";
 
 // docs 12 BR-05 (settled 2026-12-24): the customer declares nothing about an image. The BE's colour reading of it
@@ -34,11 +41,12 @@ function distance(a: string, b: string): number {
   return Math.hypot(ar - br, ag - bg, ab - bb);
 }
 
-/** BE `LayoutInks.isSame`: both white, or neither and close enough to be one ink. */
+/** BE `LayoutInks.isSame`: both white, or neither and both black or close enough to be one ink. */
 function isSame(ink: Ink, colour: string): boolean {
   const white = hexReadsWhite(colour);
   if (isWhiteInk(ink) !== white) return false;
-  return white || distance(ink.hex, colour) <= INK_MERGE_DISTANCE;
+  if (white || (hexReadsBlack(ink.hex) && hexReadsBlack(colour))) return true;
+  return distance(ink.hex, colour) <= INK_MERGE_DISTANCE;
 }
 
 const asHex = (value: string): Hex => `#${value.slice(1).toUpperCase()}`;

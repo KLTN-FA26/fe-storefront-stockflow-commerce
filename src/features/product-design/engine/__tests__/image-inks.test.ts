@@ -6,7 +6,8 @@ import { normalizeInks } from "../document/inks";
 import { MAX_INKS, type DesignDocument, type ImageElement } from "../document/schema";
 
 // docs 12 BR-05 (settled 2026-12-24): the BE's colour reading of a placed image is its tone and inks, whatever the
-// document said before. The counts are in `image-colour-cases.test.ts`. Two colours within 32 (RGB distance, BE `RasterAnalysis.TOLERANCE`) are one ink.
+// document said before. The counts are in `image-colour-cases.test.ts`. Two colours within 32 (RGB distance, BE `RasterAnalysis.TOLERANCE`) are one ink,
+// and so are two blacks (BE `HexColour.nearBlack`).
 
 const text = (id: string, color: string) => ({
   id,

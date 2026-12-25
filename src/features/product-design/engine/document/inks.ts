@@ -140,6 +140,16 @@ export function hexReadsWhite(hex: string): boolean {
   return min >= 235 && Math.max(...channels) - min <= 20;
 }
 
+/**
+ * BE `HexColour.nearBlack`: every channel ≤ 48 and within 16 of each other. Design programs write the black ink many
+ * ways (#000000, #231F20, #1D1D1B); the press prints them all with its one black.
+ */
+export function hexReadsBlack(hex: string): boolean {
+  const channels = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  const max = Math.max(...channels);
+  return max <= 48 && max - Math.min(...channels) <= 16;
+}
+
 /** White by the studio's flag or by its colour: the server does not take the flag's word for it. */
 export const isWhiteInk = (ink: Ink) => ink.white === true || hexReadsWhite(ink.hex);
 
