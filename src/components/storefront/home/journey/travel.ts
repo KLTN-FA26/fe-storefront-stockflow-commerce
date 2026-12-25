@@ -70,6 +70,8 @@ export const EDGE_OFFSET = 0.011;
 export interface Travel {
   /** `way`: 0 to 1 from the first place to the second; `shutter`: how much of it one frame takes in. */
   draw(pose: { way: number; shutter: number }): void;
+  /** Draws a frame of the middle of the way, for a canvas that is not seen. */
+  rehearse(): void;
   dispose(): void;
 }
 
@@ -106,6 +108,7 @@ export async function mountTravel(
   }
   return {
     draw: ({ way, shutter }) => lens.draw({ way, shutter, lower: EDGE_OFFSET }),
+    rehearse: () => lens.rehearse({ way: 0.5, shutter: 0.02, lower: EDGE_OFFSET }),
     dispose() {
       canvas.removeEventListener("webglcontextlost", lost);
       lens.dispose();

@@ -114,6 +114,10 @@ async function build(
   gl.uniform1i(at.photo, 0);
   gl.uniform1i(at.art, 1);
   gl.uniform1i(at.next, 2);
+  // For the first drawing with a program the card takes longer than a frame lasts: a dot nobody sees gets it over with.
+  gl.viewport(0, 0, 1, 1);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.flush();
   return { program, at };
 }
 
