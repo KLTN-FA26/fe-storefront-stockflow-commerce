@@ -48,7 +48,7 @@ export function HeaderAccountLink({ className }: { className: string }) {
     >
       <span
         aria-hidden="true"
-        className="bg-accent text-accent-foreground flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+        className="bg-accent text-ink-inverse flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
       >
         {initials || <UserRound className="size-4" />}
       </span>

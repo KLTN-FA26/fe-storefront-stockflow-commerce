@@ -65,7 +65,7 @@ export function TransferCard({
     <CardFrame
       eyebrow={reminder ? "Nhắc thanh toán" : "Thông tin chuyển khoản"}
       title={transferTitle(payload)}
-      status={installmentStatusMeta(payload.status, overdue)}
+      status={installmentStatusMeta(payload.status, overdue, payload.dueDate)}
       footer={
         payload.orderId ? (
           // The order page keeps payments in a tab; a transfer card lands on it (one click less).

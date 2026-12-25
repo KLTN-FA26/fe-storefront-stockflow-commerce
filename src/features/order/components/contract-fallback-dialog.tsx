@@ -92,21 +92,23 @@ function ChangeForm({ contract, onClose, onUnavailable }: Props) {
         Xác nhận gửi yêu cầu: hợp đồng hiện tại sẽ trở về bản nháp. Sale sẽ chuẩn bị phiên bản mới
         để bạn xem và ký.
       </p>
-      <Label htmlFor="change-reason">Lý do cần chỉnh sửa (10–2.000 ký tự)</Label>
-      <Textarea
-        id="change-reason"
-        rows={5}
-        maxLength={2000}
-        disabled={mutation.isPending}
-        aria-invalid={Boolean(form.formState.errors.reason)}
-        {...form.register("reason")}
-      />
-      <p className="text-ink-secondary text-xs">{reason.length}/2.000 ký tự</p>
-      {form.formState.errors.reason && (
-        <p role="alert" className="text-danger-ink text-sm">
-          {form.formState.errors.reason.message}
-        </p>
-      )}
+      <div className="space-y-1.5">
+        <Label htmlFor="change-reason">Lý do cần chỉnh sửa (10–2.000 ký tự)</Label>
+        <Textarea
+          id="change-reason"
+          rows={5}
+          maxLength={2000}
+          disabled={mutation.isPending}
+          aria-invalid={Boolean(form.formState.errors.reason)}
+          {...form.register("reason")}
+        />
+        <p className="text-ink-secondary text-xs">{reason.length}/2.000 ký tự</p>
+        {form.formState.errors.reason && (
+          <p role="alert" className="text-danger-ink text-sm">
+            {form.formState.errors.reason.message}
+          </p>
+        )}
+      </div>
       {mutation.error && <ContractSigningError error={mutation.error} orderId={contract.orderId} />}
       <Button type="submit" className="min-h-11 w-full" disabled={mutation.isPending}>
         {mutation.isPending ? "Đang gửi..." : "Xác nhận gửi yêu cầu"}
@@ -154,18 +156,21 @@ function UploadForm({ contract, onClose, onUnavailable }: Props) {
       </p>
       <fieldset disabled={mutation.isPending} className="space-y-4">
         <ContractSignerFields register={form.register} errors={form.formState.errors} />
-        <Label htmlFor="signed-pdf">Bản đã ký (PDF, tối đa 20 MB)</Label>
-        <Input
-          id="signed-pdf"
-          type="file"
-          accept="application/pdf,.pdf"
-          {...form.register("file")}
-        />
-        {form.formState.errors.file && (
-          <p role="alert" className="text-danger-ink text-sm">
-            {form.formState.errors.file.message}
-          </p>
-        )}
+        <div className="space-y-1.5">
+          <Label htmlFor="signed-pdf">Bản đã ký (PDF, tối đa 20 MB)</Label>
+          <Input
+            id="signed-pdf"
+            type="file"
+            className="min-h-11 py-2"
+            accept="application/pdf,.pdf"
+            {...form.register("file")}
+          />
+          {form.formState.errors.file && (
+            <p role="alert" className="text-danger-ink text-sm">
+              {form.formState.errors.file.message}
+            </p>
+          )}
+        </div>
       </fieldset>
       {mutation.error && <ContractSigningError error={mutation.error} orderId={contract.orderId} />}
       <Button type="submit" className="min-h-11 w-full" disabled={mutation.isPending}>

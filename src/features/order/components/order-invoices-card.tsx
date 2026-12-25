@@ -62,7 +62,7 @@ export function OrderInvoicesCard({ order }: { order: Order }) {
       {query.isPending ? (
         <p className="text-ink-tertiary text-sm">Đang tải…</p>
       ) : query.error ? (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="text-danger-ink text-sm">
           {describeApiError(query.error)}
         </p>
       ) : invoices.length === 0 ? (

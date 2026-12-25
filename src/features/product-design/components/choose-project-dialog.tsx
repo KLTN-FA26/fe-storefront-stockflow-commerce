@@ -80,10 +80,10 @@ function NewProjectTile({
               aria-invalid={issue ? true : undefined}
               aria-describedby={issue ? "new-project-name-error" : undefined}
               onChange={(event) => onName(event.target.value)}
-              className="bg-bg-surface min-h-10 rounded-[var(--r-md)]"
+              className="bg-bg-surface min-h-11 rounded-[var(--r-md)]"
             />
             {issue ? (
-              <p id="new-project-name-error" role="alert" className="text-danger text-xs">
+              <p id="new-project-name-error" role="alert" className="text-danger-ink text-xs">
                 {issue}
               </p>
             ) : null}

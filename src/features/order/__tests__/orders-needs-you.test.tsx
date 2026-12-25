@@ -69,7 +69,7 @@ describe("orders list — Cần xử lý (SF-UX-28)", () => {
     await screen.findByText(awaitingContract.orderNumber);
     expect(screen.getAllByText("Đã yêu cầu chỉnh sửa")).toHaveLength(1);
     expect(screen.getAllByText("Đã trả 1/3 đợt")).toHaveLength(1);
-    expect(screen.getByText(/Hạn 15\/12 · 21\.000\.000/)).toBeInTheDocument();
+    expect(screen.getByText(/Hạn 15\/12\/2026 · 21\.000\.000/)).toBeInTheDocument();
     expect(screen.getAllByText("Xem hợp đồng")).toHaveLength(1);
   });
 

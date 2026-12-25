@@ -33,17 +33,17 @@ function statusOf(row: RowState): Status {
     case "checking":
       return { label: "Đang kiểm tra…", ...busy };
     case "passed":
-      return { label: "Đạt", icon: CircleCheck, tone: "text-positive" };
+      return { label: "Đạt", icon: CircleCheck, tone: "text-positive-ink" };
     case "failed":
-      return { label: "Không đạt", icon: CircleX, tone: "text-danger" };
+      return { label: "Không đạt", icon: CircleX, tone: "text-danger-ink" };
     case "drawing":
       return { label: DRAW_LABELS[row.step], ...busy };
     case "uploading":
       return { label: "Đang tải lên…", ...busy };
     case "uploaded":
-      return { label: "Đã tải lên", icon: CircleCheck, tone: "text-positive" };
+      return { label: "Đã tải lên", icon: CircleCheck, tone: "text-positive-ink" };
     case "stopped":
-      return { label: "Đã dừng", icon: CircleAlert, tone: "text-danger" };
+      return { label: "Đã dừng", icon: CircleAlert, tone: "text-danger-ink" };
   }
 }
 
@@ -68,7 +68,7 @@ function FailedChecks({ design, row }: { design: Design; row: RowState & { kind:
       </ul>
       {needsSale(row.issues) ? <SaleHelp design={design} issues={row.issues} /> : null}
       <Button asChild variant="outline" className="min-h-11 self-start rounded-[var(--r-md)] px-4">
-        <Link href={STORE_ROUTES.design.detail(design.id)}>Mở studio để sửa</Link>
+        <Link href={STORE_ROUTES.design.detail(design.id)}>Mở để sửa</Link>
       </Button>
     </div>
   );
@@ -78,7 +78,7 @@ function FailedChecks({ design, row }: { design: Design; row: RowState & { kind:
 function StoppedRow({ designId, row }: { designId: string; row: RowState & { kind: "stopped" } }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-danger text-sm">{row.message}</p>
+      <p className="text-danger-ink text-sm">{row.message}</p>
       {row.reopen ? (
         <Button
           asChild
@@ -180,7 +180,7 @@ export function SetSummary({
   const failed = kinds.filter((k) => k === "failed" || k === "stopped").length;
   const items = [
     { label: "Đạt", value: passed, tone: "text-positive-ink" },
-    { label: "Chưa đạt", value: failed, tone: failed > 0 ? "text-danger" : "text-ink-primary" },
+    { label: "Chưa đạt", value: failed, tone: failed > 0 ? "text-danger-ink" : "text-ink-primary" },
     { label: "Đang chờ", value: Math.max(0, count - passed - failed), tone: "text-ink-primary" },
   ];
   return (

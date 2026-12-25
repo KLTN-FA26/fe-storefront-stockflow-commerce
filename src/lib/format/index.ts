@@ -4,7 +4,6 @@ export {
   daysUntil,
   formatDate,
   formatDateTime,
-  formatDayMonth,
   formatRelative,
   formatTime,
   isOverdue,
@@ -13,3 +12,4 @@ export {
 } from "./date";
 export { formatCompact, formatMoney, formatVND } from "./money";
 export { formatCompactNumber, formatFileSize, formatNumber, formatPercent } from "./number";
+export { formatPhone } from "./phone";

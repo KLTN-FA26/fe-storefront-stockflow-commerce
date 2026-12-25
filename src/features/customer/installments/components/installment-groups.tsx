@@ -34,10 +34,10 @@ export function InstallmentGroups({
           >
             <h2 className="flex flex-wrap gap-x-3 text-sm font-semibold">
               <Link
-                className="text-accent inline-flex min-h-11 items-center hover:underline"
+                className="text-accent inline-flex min-h-11 items-center gap-1 hover:underline"
                 href={orderHref}
               >
-                Đơn {first.orderNumber}
+                Đơn <span className="font-mono">{first.orderNumber}</span>
               </Link>
               <Link
                 className="text-accent inline-flex min-h-11 items-center font-mono hover:underline"

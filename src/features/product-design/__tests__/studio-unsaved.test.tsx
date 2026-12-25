@@ -75,7 +75,9 @@ const storedDraft = (id: string) => {
   return raw === null ? null : (JSON.parse(raw) as { baseVersion: number; document: unknown });
 };
 const red = { surfaces: { BODY: { background: { kind: "color", color: "#FF0000" } } } };
-const SAVED = /^Đã lưu lúc \d{2}:\d{2}$/;
+/** "Lưu" once the design is stored. */
+const SAVED = { name: "Đã lưu" } as const;
+const OFFLINE = { name: "Mất kết nối" } as const;
 
 describe("edits that are not stored yet", () => {
   it("keeps them in the browser when the studio is left offline, and offers them back", async () => {
@@ -86,8 +88,8 @@ describe("edits that are not stored yet", () => {
     online = false;
     paintBody(first.seen.current!, "#FF0000");
     expect(
-      await screen.findByText("Mất kết nối – sẽ lưu khi có mạng", undefined, { timeout: 4000 }),
-    ).toBeInTheDocument();
+      await screen.findByRole("button", OFFLINE, { timeout: 4000 }),
+    ).toHaveAccessibleDescription("Mất kết nối – sẽ lưu khi có mạng");
     first.unmount(); // left inside the app: no beforeunload
     expect(storedDraft(id)).toMatchObject({ baseVersion: 0, document: red });
     expect(put).not.toHaveBeenCalled();
@@ -98,7 +100,7 @@ describe("edits that are not stored yet", () => {
     expect(within(offer).getByText(/^Lần trước bạn rời trang khi thay đổi/)).toBeInTheDocument();
     await userEvent.click(within(offer).getByRole("button", { name: "Khôi phục bản chưa lưu" }));
     expect(second.seen.current!.editor.store.getState().document).toMatchObject(red);
-    expect(await screen.findByText(SAVED, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 4000 })).toBeInTheDocument();
     expect(settle(await studio.getDocument(id)).data).toMatchObject({ document: red });
     expect(storedDraft(id)).toBeNull();
   });
@@ -109,7 +111,7 @@ describe("edits that are not stored yet", () => {
     const first = await openStudio(id);
     online = false;
     paintBody(first.seen.current!, "#FF0000");
-    await screen.findByText("Mất kết nối – sẽ lưu khi có mạng", undefined, { timeout: 4000 });
+    await screen.findByRole("button", OFFLINE, { timeout: 4000 });
     first.unmount();
 
     online = true;
@@ -151,14 +153,14 @@ describe("edits that are not stored yet", () => {
     const { seen } = await openStudio(id);
     online = false;
     paintBody(seen.current!, "#FF0000");
-    await screen.findByText("Mất kết nối – sẽ lưu khi có mạng", undefined, { timeout: 4000 });
+    await screen.findByRole("button", OFFLINE, { timeout: 4000 });
     await waitFor(() => expect(storedDraft(id)).toMatchObject({ document: red }));
 
     online = true;
     act(() => {
       window.dispatchEvent(new Event("online"));
     });
-    expect(await screen.findByText(SAVED, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 4000 })).toBeInTheDocument();
     expect(storedDraft(id)).toBeNull();
   });
 
@@ -235,7 +237,7 @@ describe("autosave and the other writers of a design (R69)", () => {
 
     paintBody(seen.current!, "#FF0000");
 
-    expect(await screen.findByText(SAVED, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", SAVED, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     // Refused at 0 (stale), the stored document is still this tab's: sent again at 1.
     expect(put.mock.calls.map(([, body]) => (body as { version: number }).version)).toEqual([0, 1]);

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Hourglass, MessageCircle, Undo2 } from "lucide-react";
+import { Hourglass, MessageCircle } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
 import { Alert } from "@/components/shared";
@@ -20,8 +20,8 @@ interface OrderHelpCardProps {
   mayCancel: boolean;
   /** A cancellation request this browser knows is waiting for Sales to decide. */
   requestPending: boolean;
-  /** Where to open a return, when the order is delivered, in its window and the account may (17 §4.10). */
-  returnHref?: string | null | undefined;
+  /** The order takes a return now (17 §4.10): the text says until when. The button itself is by the page's title. */
+  returnable?: boolean | undefined;
   /** The contract's complaint period in days, else the BE default (SF-UX-34). */
   windowDays?: number | undefined;
   /** When the goods were delivered, for the last day a return can be asked. */
@@ -91,7 +91,7 @@ export function OrderHelpCard({
   onCancel,
   mayCancel,
   requestPending,
-  returnHref,
+  returnable = false,
   windowDays = RETURN_WINDOW_DAYS,
   deliveredAt,
 }: OrderHelpCardProps) {
@@ -116,7 +116,7 @@ export function OrderHelpCard({
             mode,
             possible,
             mayCancel,
-            returnHref ? { days: windowDays, deliveredAt } : null,
+            returnable ? { days: windowDays, deliveredAt } : null,
           )}
         </p>
       </div>
@@ -130,14 +130,6 @@ export function OrderHelpCard({
         </div>
       ) : null}
       <div className="flex flex-col gap-2">
-        {returnHref ? (
-          <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
-            <Link href={returnHref}>
-              <Undo2 aria-hidden className="mr-2 size-4" />
-              Yêu cầu trả hàng
-            </Link>
-          </Button>
-        ) : null}
         <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
           <Link
             href={STORE_ROUTES.chat.about("ORDER", order.orderId)}

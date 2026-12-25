@@ -77,13 +77,13 @@ function SaveItem({
       ) : null}
       {retry}
       {saved ? (
-        <p className="text-positive flex items-center gap-1 text-xs">
+        <p className="text-positive-ink flex items-center gap-1 text-xs">
           <Check aria-hidden className="size-3.5 shrink-0" />
           Đã lưu vào thư viện dự án
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-danger text-xs">
+        <p role="alert" className="text-danger-ink text-xs">
           {error}
         </p>
       ) : null}

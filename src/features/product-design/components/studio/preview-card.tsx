@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, Minimize2 } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -26,20 +27,22 @@ export const CARD_PILL_SELECTOR = "[data-card-pill]";
 
 /**
  * The header of whichever view is the corner card, "Xem 3D" (the 3D preview) or "Khung thiết kế"
- * (the 2D sheet): its title, then Đổi chỗ (the two views change places) and Thu nhỏ (the card folds
- * to a pill), which names the view. Each button's tooltip is its label (no `title` as well: that
- * would show a second one).
+ * (the 2D sheet): its title, the view's own controls (`children`: the 3D view's), then Đổi chỗ (the
+ * two views change places) and Thu nhỏ (the card folds to a pill), which names the view. Each
+ * button's tooltip is its label (no `title` as well: that would show a second one).
  */
 export function PreviewCardHeader({
   kind,
   onSwap,
   onMinimise,
-}: { kind: PreviewCardKind } & PreviewCardControls) {
+  children,
+}: { kind: PreviewCardKind; children?: ReactNode } & PreviewCardControls) {
   const { title, object } = CARDS[kind];
   return (
     <div className="border-border-default flex min-h-11 shrink-0 items-center justify-between gap-1 border-b pl-3">
       <h2 className="text-ink-primary truncate text-sm font-semibold">{title}</h2>
-      <div className="flex items-center">
+      <div className="flex shrink-0 items-center">
+        {children}
         <StudioIconButton label="Đổi chỗ 2D và 3D" data-card-swap="" onClick={onSwap}>
           <ArrowLeftRight aria-hidden />
         </StudioIconButton>

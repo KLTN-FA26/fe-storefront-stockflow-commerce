@@ -118,7 +118,7 @@ export function SampleApprovalCard({
         </div>
       ) : null}
       {action.error && target?.kind !== "reprint" ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="text-danger-ink">
           {action.error}
         </p>
       ) : null}

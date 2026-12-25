@@ -139,7 +139,7 @@ export function ThreadComposer({
   return (
     <div className="space-y-2">
       {problem ? (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="text-danger-ink text-sm">
           {problem}
         </p>
       ) : null}

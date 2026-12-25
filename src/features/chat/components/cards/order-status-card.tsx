@@ -36,13 +36,13 @@ export function OrderStatusCard({
     >
       <Facts>
         {payload.shipmentCode ? (
-          <Fact label="Mã kiện">
+          <Fact label="Mã thùng">
             <span className="font-mono">{payload.shipmentCode}</span>
           </Fact>
         ) : null}
         {payload.carrierName ? <Fact label="Đơn vị vận chuyển">{payload.carrierName}</Fact> : null}
         {payload.packageCount ? (
-          <Fact label="Số kiện" numeric>
+          <Fact label="Số thùng" numeric>
             {formatNumber(payload.packageCount)}
           </Fact>
         ) : null}

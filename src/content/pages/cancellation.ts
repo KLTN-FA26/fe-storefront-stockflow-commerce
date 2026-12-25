@@ -53,7 +53,7 @@ export const CANCELLATION: ReadingPageContent = {
         note: "Hàng lỗi được xử lý theo [Trả hàng và khiếu nại](/tra-hang-khieu-nai).",
       },
     ],
-    foot: "Sản xuất hàng loạt bắt đầu khi lệnh sản xuất đầu tiên của đơn hàng được đưa vào in.",
+    foot: "Sản xuất hàng loạt bắt đầu khi đơn sản xuất đầu tiên của đơn hàng được đưa vào in.",
   },
   sections: [
     {

@@ -111,7 +111,7 @@ export function LauncherPrintChoice({
         ))}
       </RadioGroup>
 
-      <div className="border-border-default bg-bg-surface fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t p-4 shadow-[var(--sh-md)] sm:static sm:z-auto sm:rounded-[var(--r-lg)] sm:border sm:shadow-[var(--sh-sm)]">
+      <div className="border-border-default bg-bg-surface fixed inset-x-0 bottom-0 z-40 border-t p-4 shadow-[var(--sh-md)] sm:static sm:z-auto sm:rounded-[var(--r-lg)] sm:border sm:shadow-[var(--sh-sm)]">
         <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-ink-secondary text-sm" aria-live="polite">
             {picked

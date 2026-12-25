@@ -11,7 +11,7 @@ import { OrderCard } from "@/components/storefront/order-card";
 import { ToneBadge } from "@/components/storefront/tone-badge";
 import { CONTRACT_STATUS, statusMetaOf } from "@/lib/domain/status-map";
 import { formatMoney } from "@/lib/format/money";
-import { formatDate, formatDayMonth } from "@/lib/format/date";
+import { formatDate } from "@/lib/format/date";
 
 import { ORDER_DISPLAY_META, displayGroup, orderNextActionHint } from "../lifecycle";
 import { ORDER_PAGE_SIZE, useMyOrders } from "../queries";
@@ -148,7 +148,7 @@ export function OrdersScreen() {
                           ) : null}
                           {order.nextDueDate ? (
                             <span>
-                              Hạn {formatDayMonth(new Date(order.nextDueDate))}
+                              Hạn {formatDate(order.nextDueDate)}
                               {order.nextDueAmount != null
                                 ? " · " + formatMoney(order.nextDueAmount, order.currency)
                                 : ""}

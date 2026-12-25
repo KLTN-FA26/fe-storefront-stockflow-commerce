@@ -39,7 +39,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <dl className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2 py-0.5">
       <dt className="text-ink-tertiary">{label}</dt>
-      <dd className="flex min-w-0 items-baseline justify-between gap-2">{children}</dd>
+      <dd className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">{children}</dd>
     </dl>
   );
 }
@@ -53,7 +53,7 @@ function Value({
   mono?: boolean;
   children: ReactNode;
 }) {
-  // A document number is what the row is for: it stays whole, its status gives way.
+  // A document number is what the row is for: it stays whole, a status with no room left goes under it.
   const style = mono ? "shrink-0 font-mono tabular-nums" : "min-w-0 truncate";
   return href ? (
     <Link href={href} className={cn(style, LINK)}>
@@ -65,7 +65,9 @@ function Value({
 }
 
 const Aside = ({ children }: { children: ReactNode }) => (
-  <span className="text-ink-secondary min-w-0 truncate text-right tabular-nums">{children}</span>
+  <span className="text-ink-secondary ml-auto min-w-0 truncate text-right tabular-nums">
+    {children}
+  </span>
 );
 
 const money = (amount: number | null | undefined, currency?: string | null) =>

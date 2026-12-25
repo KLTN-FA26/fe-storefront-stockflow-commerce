@@ -143,7 +143,7 @@ describe("the brief names the artwork form of a tapered cup's wall", () => {
 
   it("RECT_MEDIAN: the rect's size, that the shop bends it, and how much it grows and shrinks on the cup", () => {
     const text = artwork(cup12oz, createSurfaces(cup12oz, "RECT_MEDIAN"));
-    expect(text).toMatch(/^Chữ nhật 235,6 × 97 mm theo đường giữa thân ly: nhà in tự bẻ cong/);
+    expect(text).toMatch(/^Chữ nhật 235,6 × 97 mm theo đường giữa thân ly: xưởng in tự bẻ cong/);
     expect(text).toContain("gần miệng to hơn khoảng 18%, gần đáy nhỏ hơn khoảng 17%");
   });
 

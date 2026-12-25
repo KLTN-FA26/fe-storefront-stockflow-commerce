@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronRight, Eye, EyeOff, Lock, LockOpen } from "lucide-react";
+import { ChevronRight, EyeOff, Lock } from "lucide-react";
 import { useId, useState, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
@@ -8,9 +8,9 @@ import { cn } from "@/lib/cn";
 import { groupIdOf, updateElements } from "../../engine";
 import { restackLayer } from "./element-actions";
 import { surfaceElements } from "./layer-labels";
+import { LayerMenu } from "./layer-menu";
 import { layerRows, type LayerRow } from "./layer-rows";
 import { useEditorState, useStudio } from "./studio-context";
-import { StudioIconButton } from "./studio-icon-button";
 import { useShortcutRunner } from "./use-studio-shortcuts";
 
 /**
@@ -19,9 +19,9 @@ import { useShortcutRunner } from "./use-studio-shortcuts";
  * and left arrows). The selected option is the editor's selection; arrows,
  * Home and End move it, Enter starts editing a text (`onEditText`), Delete removes it, and the
  * studio's command shortcuts (Ctrl+Z, Ctrl+D, Ctrl+] / Ctrl+[) work here too. Beside each option,
- * a group named after it holds "Ẩn"/"Hiện", "Khóa"/"Mở khóa", "Đưa lên" and "Đưa xuống" (the
- * keyboard way to reorder). The buttons sit outside the listbox, which may only own options; only
- * the selected row's buttons are tab stops.
+ * "⋯" opens what can be done to that layer (`LayerMenu`), so its name keeps the width of the
+ * panel. The buttons sit outside the listbox, which may only own options; only the selected row's
+ * button is a tab stop.
  */
 export function LayersPanel({ onEditText }: { onEditText?: (id: string) => void }) {
   const { editor } = useStudio();
@@ -40,7 +40,7 @@ export function LayersPanel({ onEditText }: { onEditText?: (id: string) => void 
   const current = rows[position];
 
   if (rows.length === 0) {
-    return <p className="text-ink-tertiary text-sm">Mặt này chưa có phần tử nào.</p>;
+    return <p className="text-ink-tertiary p-2 text-sm">Mặt này chưa có phần tử nào.</p>;
   }
 
   const select = (row: LayerRow | undefined) => {
@@ -150,48 +150,13 @@ export function LayersPanel({ onEditText }: { onEditText?: (id: string) => void 
       </div>
       <div className="flex shrink-0 flex-col">
         {rows.map((row) => (
-          <div
+          <LayerMenu
             key={row.key}
-            role="group"
-            aria-label={row.label}
-            className={cn(
-              "flex h-11 items-center",
-              row.selected && "bg-bg-muted rounded-[var(--r-md)]",
-            )}
-          >
-            <StudioIconButton
-              label={row.hidden ? "Hiện" : "Ẩn"}
-              tabIndex={row.selected ? 0 : -1}
-              disabled={readOnly}
-              onClick={() => toggle(row, "hidden")}
-            >
-              {row.hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-            </StudioIconButton>
-            <StudioIconButton
-              label={row.locked ? "Mở khóa" : "Khóa"}
-              tabIndex={row.selected ? 0 : -1}
-              disabled={readOnly}
-              onClick={() => toggle(row, "locked")}
-            >
-              {row.locked ? <LockOpen aria-hidden /> : <Lock aria-hidden />}
-            </StudioIconButton>
-            <StudioIconButton
-              label="Đưa lên"
-              tabIndex={row.selected ? 0 : -1}
-              disabled={readOnly || row.top}
-              onClick={() => restackLayer(editor, code, row.id, 1, row.group)}
-            >
-              <ArrowUp aria-hidden />
-            </StudioIconButton>
-            <StudioIconButton
-              label="Đưa xuống"
-              tabIndex={row.selected ? 0 : -1}
-              disabled={readOnly || row.bottom}
-              onClick={() => restackLayer(editor, code, row.id, -1, row.group)}
-            >
-              <ArrowDown aria-hidden />
-            </StudioIconButton>
-          </div>
+            row={row}
+            disabled={readOnly}
+            onToggle={(key) => toggle(row, key)}
+            onMove={(by) => restackLayer(editor, code, row.id, by, row.group)}
+          />
         ))}
       </div>
     </div>

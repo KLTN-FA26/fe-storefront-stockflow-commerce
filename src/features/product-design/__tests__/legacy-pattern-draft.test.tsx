@@ -107,7 +107,7 @@ describe("a draft stored with a removed pattern", () => {
       "Họa tiết nền cũ đã ngừng dùng. Mặt trước đang để không nền, bạn chọn họa tiết mới nhé.",
     );
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1), SLOW);
-    expect(await screen.findByText(/^Đã lưu lúc/, undefined, SLOW)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Đã lưu" }, SLOW)).toBeInTheDocument();
     expect(JSON.stringify(await stored(store, id))).not.toContain("patternId");
     expect(notice()).toBeInTheDocument(); // still true, and still to be read
     act(() =>
@@ -178,7 +178,7 @@ describe("a draft stored with a removed pattern", () => {
 
     await userEvent.click(within(offer).getByRole("button", { name: choice }));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1), SLOW);
-    await screen.findByText(/^Đã lưu lúc/, undefined, SLOW);
+    await screen.findByRole("button", { name: "Đã lưu" }, SLOW);
     const saved = JSON.stringify(await stored(store, id));
     expect(saved).toContain(text);
     expect(saved).not.toContain("patternId");

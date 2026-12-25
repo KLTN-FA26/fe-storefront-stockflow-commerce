@@ -58,7 +58,7 @@ export function ActivationForm({ token, onActivated, onInvalidLink }: Activation
           {...register("password")}
         />
         {errors.password ? (
-          <p id="activate-password-error" role="alert" className="text-danger text-sm">
+          <p id="activate-password-error" role="alert" className="text-danger-ink text-sm">
             {errors.password.message}
           </p>
         ) : (
@@ -77,7 +77,7 @@ export function ActivationForm({ token, onActivated, onInvalidLink }: Activation
           {...register("confirmPassword")}
         />
         {errors.confirmPassword ? (
-          <p id="activate-confirm-error" role="alert" className="text-danger text-sm">
+          <p id="activate-confirm-error" role="alert" className="text-danger-ink text-sm">
             {errors.confirmPassword.message}
           </p>
         ) : null}
@@ -91,7 +91,11 @@ export function ActivationForm({ token, onActivated, onInvalidLink }: Activation
         </div>
       ) : null}
 
-      <Button type="submit" className="min-h-11 w-full rounded-[var(--r-md)]" disabled={isSubmitting}>
+      <Button
+        type="submit"
+        className="min-h-11 w-full rounded-[var(--r-md)]"
+        disabled={isSubmitting}
+      >
         {isSubmitting ? (
           <Loader2 aria-hidden className="size-4 animate-spin" />
         ) : (

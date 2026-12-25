@@ -138,7 +138,7 @@ export function CancellationDialog({
                 {...register("note")}
               />
               {errors.note ? (
-                <p id="cancel-note-error" role="alert" className="text-danger text-sm">
+                <p id="cancel-note-error" role="alert" className="text-danger-ink text-sm">
                   {errors.note.message}
                 </p>
               ) : null}

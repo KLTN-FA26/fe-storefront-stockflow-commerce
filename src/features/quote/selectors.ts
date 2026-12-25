@@ -2,6 +2,7 @@ import { deliveryAddressLine, hasDeliveryAddress } from "@/lib/domain/quote-deli
 import { quoteBreakdownFees } from "@/lib/domain/quote-fees";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
+import { formatPhone } from "@/lib/format/phone";
 
 import type { Quote, QuoteFee, QuoteLine, QuoteTransition } from "./types";
 
@@ -65,14 +66,15 @@ export function deliveryPlanText(
 }
 
 /**
- * The delivery address the offer was priced for, in one line (VC-8): "Nguyễn Hoài Nam · 0908111222 ·
+ * The delivery address the offer was priced for, in one line (VC-8): "Nguyễn Hoài Nam · 0908 111 222 ·
  * 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh", a part the snapshot lacks left out; null on a
  * quote sent without one.
  */
 export function deliveryAddressText(quote: Pick<Quote, "deliveryAddress">): string | null {
   const address = quote.deliveryAddress;
   if (!address || !hasDeliveryAddress(address)) return null;
-  return [address.recipientName?.trim(), address.phone?.trim(), deliveryAddressLine(address)]
+  const phone = address.phone?.trim();
+  return [address.recipientName?.trim(), phone && formatPhone(phone), deliveryAddressLine(address)]
     .filter(Boolean)
     .join(" · ");
 }

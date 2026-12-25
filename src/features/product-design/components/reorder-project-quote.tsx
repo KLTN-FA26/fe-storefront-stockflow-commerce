@@ -52,7 +52,7 @@ export function ReorderProjectQuote({
         <p className="text-ink-secondary text-sm">Dự án chưa có thiết kế đã duyệt.</p>
       ) : null}
       {project.error ? (
-        <p className="text-danger text-sm">Chưa đọc được dự án. Tải lại trang để thử lại.</p>
+        <p className="text-danger-ink text-sm">Chưa đọc được dự án. Tải lại trang để thử lại.</p>
       ) : null}
       {open && project.data ? (
         <ProjectQuoteDialog

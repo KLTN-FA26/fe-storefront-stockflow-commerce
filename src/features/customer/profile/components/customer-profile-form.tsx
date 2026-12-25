@@ -232,7 +232,11 @@ export function CustomerProfileForm() {
               Tên công ty, cửa hàng hoặc tên của bạn, hiện trên báo giá và đơn hàng.
             </p>
             {form.formState.errors.fullName?.message && (
-              <p id="customer-profile-full-name-error" className="text-danger text-sm" role="alert">
+              <p
+                id="customer-profile-full-name-error"
+                className="text-danger-ink text-sm"
+                role="alert"
+              >
                 {form.formState.errors.fullName.message}
               </p>
             )}
@@ -266,7 +270,7 @@ export function CustomerProfileForm() {
               {...form.register("phone")}
             />
             {form.formState.errors.phone?.message && (
-              <p id="customer-profile-phone-error" className="text-danger text-sm" role="alert">
+              <p id="customer-profile-phone-error" className="text-danger-ink text-sm" role="alert">
                 {form.formState.errors.phone.message}
               </p>
             )}
@@ -283,14 +287,20 @@ export function CustomerProfileForm() {
             {updateMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
           </Button>
           {updateMutation.isSuccess && !form.formState.isDirty && !conflict && (
-            <span className="text-positive inline-flex items-center gap-1.5 text-sm" role="status">
+            <span
+              className="text-positive-ink inline-flex items-center gap-1.5 text-sm"
+              role="status"
+            >
               <CheckCircle2 className="size-4" /> Đã lưu
             </span>
           )}
           {updateMutation.isError &&
             updateMutation.error.code !== "OPTIMISTIC_LOCK" &&
             !serverError && (
-              <span className="text-danger inline-flex items-center gap-1.5 text-sm" role="alert">
+              <span
+                className="text-danger-ink inline-flex items-center gap-1.5 text-sm"
+                role="alert"
+              >
                 <AlertCircle className="size-4" /> Có lỗi khi lưu
               </span>
             )}

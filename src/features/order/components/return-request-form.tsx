@@ -19,7 +19,6 @@ import {
 } from "@/lib/returns";
 
 import {
-  RETURN_REASON_HELP,
   allowedReturnReasons,
   printedChosen as hasPrintedChosen,
   quantitiesFor,
@@ -184,22 +183,17 @@ export function ReturnRequestForm({
           </ul>
         )}
         {!choosing && perShipment ? (
-          <p className="text-ink-tertiary text-xs">
-            Số lượng tối đa tính theo lần giao đã chọn: số hàng lần giao đó mang tới, trừ phần đã
-            yêu cầu trả.
-          </p>
+          <p className="text-ink-tertiary text-xs">Số lượng tối đa tính theo lần giao đã chọn.</p>
         ) : needsChoice && !choosing ? (
           <p className="text-ink-tertiary text-xs">
             Chỉ trả số hàng đã nhận trong lần giao đã chọn.
           </p>
         ) : null}
         {!choosing && lines.some((line) => (line.unitsPerCarton ?? 0) > 0) ? (
-          <p className="text-ink-tertiary text-xs">
-            Hàng trả theo thùng nguyên, như khi giao: kho nhận lại từng thùng theo mã trên nhãn.
-          </p>
+          <p className="text-ink-tertiary text-xs">Trả theo thùng nguyên.</p>
         ) : null}
         {typeof nothingChosen === "string" ? (
-          <p role="alert" className="text-danger text-sm">
+          <p role="alert" className="text-danger-ink text-sm">
             {nothingChosen}
           </p>
         ) : null}
@@ -224,19 +218,10 @@ export function ReturnRequestForm({
                 <Label
                   key={reason}
                   htmlFor={`return-reason-${reason}`}
-                  className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm font-normal"
+                  className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-normal"
                 >
-                  <RadioGroupItem
-                    id={`return-reason-${reason}`}
-                    value={reason}
-                    className="mt-0.5"
-                  />
-                  <span>
-                    <span className="text-ink-primary block">{RETURN_REASON_LABEL[reason]}</span>
-                    <span className="text-ink-tertiary block text-xs">
-                      {RETURN_REASON_HELP[reason]}
-                    </span>
-                  </span>
+                  <RadioGroupItem id={`return-reason-${reason}`} value={reason} />
+                  <span className="text-ink-primary">{RETURN_REASON_LABEL[reason]}</span>
                 </Label>
               ))}
             </RadioGroup>
@@ -249,7 +234,7 @@ export function ReturnRequestForm({
           </p>
         ) : null}
         {errors.reasonCode?.message ? (
-          <p role="alert" className="text-danger text-sm">
+          <p role="alert" className="text-danger-ink text-sm">
             {errors.reasonCode.message}
           </p>
         ) : null}
@@ -273,7 +258,7 @@ export function ReturnRequestForm({
             {...register("description")}
           />
           {errors.description?.message ? (
-            <p role="alert" className="text-danger text-xs">
+            <p role="alert" className="text-danger-ink text-xs">
               {errors.description.message}
             </p>
           ) : null}
@@ -329,7 +314,7 @@ export function ReturnRequestForm({
       ) : null}
       <Alert tone="info" title="Sau khi gửi">
         Sale xem ảnh và quyết định trong giờ làm việc. Nếu được duyệt, bạn gửi số hàng được duyệt về
-        kho trước hạn ghi trên yêu cầu, kèm số RMA trên kiện hàng.
+        kho trước hạn ghi trên yêu cầu, kèm số RMA trên thùng hàng.
       </Alert>
       <Button
         type="submit"
