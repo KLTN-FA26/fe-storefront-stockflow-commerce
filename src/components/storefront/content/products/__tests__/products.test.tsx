@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { forget, triedPrint, tryPrint } from "@/components/storefront/home/tried-print";
-import { PRODUCTS } from "@/content/pages/products";
+import { productAnchor, PRODUCTS } from "@/content/pages/products";
 
 import { ProductPair } from "../pair";
 import { PriceSum } from "../price-sum";
@@ -22,13 +22,22 @@ const field = () => screen.getByRole("textbox", { name: "Tên thương hiệu" }
 const inks = () => within(screen.getByRole("group", { name: /^Màu mực/ }));
 
 describe("the shelf", () => {
-  it("names the six products, each a way to its own place", () => {
+  it("leads a visitor from every product to its own place on the page", () => {
     render(<Shelf />);
-    for (const { name } of PRODUCTS.items)
+    for (const { code, name } of PRODUCTS.items)
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", `#${productAnchor(code)}`);
+    expect(screen.queryByText(PRODUCTS.invitation)).not.toBeInTheDocument();
+  });
+
+  it("leads a customer to the product's sizes in the catalogue, and says so", () => {
+    session.signedIn = true;
+    render(<Shelf />);
+    for (const { code, name } of PRODUCTS.items)
       expect(screen.getByRole("link", { name })).toHaveAttribute(
         "href",
-        expect.stringMatching(/^#/),
+        `/catalog?kind=${productAnchor(code)}`,
       );
+    expect(screen.getByText(PRODUCTS.invitation)).toBeInTheDocument();
   });
 
   it("takes a name for all of them and picks the ink they are then printed in", async () => {
@@ -69,6 +78,17 @@ describe("a pair of products", () => {
       "/mo-tai-khoan?san-pham=cup-pet",
     );
     expect(screen.getByRole("link", { name: "Yêu cầu báo giá: ly nhựa PP" })).toBeInTheDocument();
+  });
+
+  it("offers a customer the sizes of each instead", () => {
+    session.signedIn = true;
+    render(<ProductPair products={PRODUCTS.items.slice(4, 6)} facts={null} />);
+    expect(screen.queryByRole("link", { name: /^Yêu cầu báo giá/ })).not.toBeInTheDocument();
+    for (const [name, kind] of [
+      ["Chọn kích thước: tô giấy kraft", "bowl-kraft"],
+      ["Chọn kích thước: hộp bánh", "box-white"],
+    ] as const)
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/catalog?kind=${kind}`);
   });
 });
 

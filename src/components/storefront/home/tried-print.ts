@@ -27,6 +27,8 @@ const PRODUCTS: Readonly<Record<ProductCode, true>> = {
   CUP_KRAFT: true,
   CUP_PET: true,
   CUP_PP: true,
+  BOWL_KRAFT: true,
+  BOX_WHITE: true,
   BAG_KRAFT_BROWN: true,
   BAG_KRAFT_WHITE: true,
 };

@@ -1,5 +1,5 @@
 /*
- * The six products on one floor, from edge to edge of the window. Everything on it follows from the height of a bag.
+ * The products on one floor, from edge to edge of the window. Everything on it follows from the height of a bag.
  */
 .shelf {
   /* The names, on the floor before the products. */
@@ -8,11 +8,11 @@
   --words: 11rem;
   --edge: 3.5vw;
   --gap: clamp(0.875rem, 1.35vw, 2.5rem);
-  /* Rim to foot; the cups stand beside it as tall as they are beside a real one, and all six together are 2.97 wide. */
+  /* Rim to foot; the cups stand beside it as tall as they are beside a real one, and all seven places are 3.87 wide. */
   --bag: min(
     58.3svh,
     100svh - var(--header-h) - var(--names) - var(--words),
-    (100vw - 2 * var(--edge) - 5 * var(--gap)) / 2.97
+    (100vw - 2 * var(--edge) - 6 * var(--gap)) / 3.87
   );
 }
 
@@ -31,10 +31,43 @@
 
 .products {
   position: relative;
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-auto-columns: max-content;
+  align-items: end;
   justify-content: center;
-  gap: var(--gap);
+  column-gap: var(--gap);
+}
+
+.products > li {
+  grid-row: 1;
+  justify-self: center;
+}
+
+/*
+ * One thing upon another: its foot is in the middle of the lid of the one below, whose picture shows it from a little
+ * above. Its link reaches over that to its name on the floor, but only the thing and the name take the pointer.
+ */
+.products > [data-stand="upon"] {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.products > [data-stand="upon"] [data-product] {
+  margin-bottom: calc(var(--bag) * var(--under) * 0.91);
+  pointer-events: auto;
+}
+
+.products > [data-stand] .name {
+  height: calc(var(--names) / 2);
+  pointer-events: auto;
+}
+
+.products > [data-stand="upon"] .name {
+  margin-bottom: calc(var(--names) / 2);
+}
+
+.products > [data-stand="under"] .name {
+  margin-top: calc(var(--names) / 2);
 }
 
 .products [data-product] {

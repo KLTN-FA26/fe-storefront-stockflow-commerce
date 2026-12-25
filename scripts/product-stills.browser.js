@@ -1,5 +1,5 @@
 /**
- * Draws the stills of the six products (`public/print/product-*.webp`, `shelf-*.webp`) with the shader that draws them
+ * Draws the stills of the products (`public/print/product-*.webp`, `shelf-*.webp`) with the shader that draws them
  * on the page, so nothing moves when a canvas takes a still's place. Run it in the console of a production build, on
  * /san-pham and then on /tra-hang-khieu-nai, in a window of 4320 by 1600: each call shows one picture as four grey
  * sheets side by side (red, green, blue, cover) over a ramp of 256 greys. Save each window as a picture and give them
@@ -16,6 +16,7 @@
     return is();
   };
   const all = () => [...document.querySelectorAll("[data-product] canvas")];
+  const onShelf = (names) => names.filter((name) => name?.startsWith("shelf-"));
   const nameOf = (canvas) =>
     /print(?:%2F|\/)((?:shelf|product)-[a-z-]+)\.webp/.exec(
       canvas.parentElement.querySelector("img").src,
@@ -59,9 +60,10 @@
       await until(() => location.pathname === "/phuong-phap-in" && !all().length);
       state.made.forEach((_, name) => name.startsWith("shelf-") && state.made.delete(name));
       history.back();
-      await until(
-        () => [...state.made.keys()].filter((name) => name.startsWith("shelf-")).length === 6,
-      );
+      await until(() => {
+        const shown = onShelf(all().map(nameOf));
+        return shown.length > 0 && onShelf([...state.made.keys()]).length === shown.length;
+      });
     }
     state.names = [...state.made.keys()];
   }

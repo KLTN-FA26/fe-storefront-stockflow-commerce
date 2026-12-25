@@ -1,5 +1,5 @@
 import { PRODUCT_LOOKS } from "@/components/storefront/home/data/product-looks";
-import { PICTURE, type Artwork } from "@/components/storefront/home/showcase-print";
+import { PICTURE, sagOf, type Artwork } from "@/components/storefront/home/showcase-print";
 
 import { fragment, type Trait, TRAITS, VERTEX } from "./shader";
 
@@ -67,6 +67,7 @@ const UNIFORMS = [
   "wallTop",
   "wallFoot",
   "stand",
+  "sag",
   "turn",
   "slip",
   "lamp",
@@ -241,6 +242,7 @@ export class ProductRenderer {
     gl.uniform4f(at.wallTop, shape.top, sides[0]!, sides[1]!, plastic);
     gl.uniform4f(at.wallFoot, shape.bottom, sides[2]!, sides[3]!, look.shape === "BAG" ? 1 : 0);
     gl.uniform3f(at.stand, look.foot, look.base[0], look.base[1]);
+    if (look.shape === "CUP") gl.uniform2f(at.sag, ...sagOf(look));
     gl.uniform1f(at.turn, pose.turn);
     gl.uniform1f(at.slip, pose.slip);
     gl.uniform2f(at.lamp, pose.lamp[0], pose.lamp[1]);

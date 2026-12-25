@@ -20,6 +20,7 @@ import { cn } from "@/lib/cn";
 import { describeLeadError, useSubmitLead } from "../mutations";
 import {
   EMPTY_LEAD_FORM,
+  LEAD_INTERESTS,
   leadFormSchema,
   toLeadRequest,
   type LeadFormInput,
@@ -67,7 +68,10 @@ export function LeadForm({
   useEffect(() => {
     const product = productAt(new URLSearchParams(window.location.search).get(PRODUCT_PARAM));
     if (!product) return;
-    setValue("interests", [product.code.startsWith("BAG_") ? "BAG" : "CUP"]);
+    setValue(
+      "interests",
+      LEAD_INTERESTS.filter((kind) => product.code.startsWith(`${kind}_`)),
+    );
     setValue("note", `Quan tâm: ${product.name}`);
   }, [setValue]);
 

@@ -22,6 +22,8 @@ const SHOTS: Readonly<Record<ProductCode, Shot>> = {
   CUP_KRAFT: { src: "/landing/A1-2.webp", edges: [0.201, 0.787, 0.206, 0.893], ink: 1 },
   CUP_PET: { src: "/landing/A1-3.webp", edges: [0.189, 0.811, 0.223, 0.88], ink: 0 },
   CUP_PP: { src: "/landing/A1-4.webp", edges: [0.212, 0.781, 0.199, 0.895], ink: 1 },
+  BOWL_KRAFT: { src: "/landing/A1-7.webp", edges: [0.15, 0.85, 0.574, 0.9], ink: 1 },
+  BOX_WHITE: { src: "/landing/A1-8.webp", edges: [0.15, 0.85, 0.629, 0.9], ink: 0 },
   BAG_KRAFT_BROWN: { src: "/landing/A1-5.webp", edges: [0.14, 0.855, 0.067, 0.922], ink: 0 },
   BAG_KRAFT_WHITE: { src: "/landing/A1-6.webp", edges: [0.169, 0.832, 0.093, 0.919], ink: 1 },
 };

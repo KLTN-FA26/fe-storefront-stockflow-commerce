@@ -1,5 +1,5 @@
 import type { ProductLook } from "../data/product-looks";
-import { PICTURE, SAG } from "../showcase-print";
+import { PICTURE, sagOf } from "../showcase-print";
 
 /** An area of the wall, in turns (a front's middle is at a quarter), marked on the product; `by`, 0 to 1. */
 export interface Lit {
@@ -38,6 +38,7 @@ function areaOn(look: ProductLook, { from, to }: Lit, turn: number, px: number) 
     return { ground, line };
   }
   const { wall } = look;
+  const sags = sagOf(look);
   const tall = (wall.bottom - wall.top) * h;
   const side = (t: number) => {
     const left = (wall.leftTop + (wall.leftBottom - wall.leftTop) * t) * w;
@@ -47,7 +48,7 @@ function areaOn(look: ProductLook, { from, to }: Lit, turn: number, px: number) 
   /** A place of the wall, `angle` round from what faces the lens. */
   const at = (angle: number, t: number, down = 0): [number, number] => {
     const { middle, radius } = side(t);
-    const sag = (SAG[0] + (SAG[1] - SAG[0]) * t) * h * Math.cos(angle);
+    const sag = (sags[0] + (sags[1] - sags[0]) * t) * h * Math.cos(angle);
     return [middle + radius * Math.sin(angle), wall.top * h + t * tall + sag + down];
   };
   const round = to - from > 0.9;

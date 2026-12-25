@@ -45,6 +45,7 @@ uniform float wide;      // canvas pixels across the picture
 uniform vec4 wallTop;    // top, left, right, plastic
 uniform vec4 wallFoot;   // bottom, left, right, bag
 uniform vec3 stand;      // foot, base left, base right
+uniform vec2 sag;        // how far a cup's rows hang toward the lens, at the wall's top and at its foot
 uniform float turn;
 uniform float slip;
 uniform vec2 lamp;       // where the light lies on a bag, how strong
@@ -102,7 +103,7 @@ vec4 inkAt(vec2 p) {
     // On paper the print runs a little past the wall as measured, and the paper's own edge cuts it.
     half_ = (right - left) * 0.5 + (wallTop.w > 0.5 ? 0.0 : 0.002);
     across = clamp((p.x - (left + right) * 0.5) / half_, -0.9999, 0.9999);
-    t = (p.y - wallTop.x - mix(0.024, 0.018, t) * sqrt(1.0 - across * across)) / high;
+    t = (p.y - wallTop.x - mix(sag.x, sag.y, t) * sqrt(1.0 - across * across)) / high;
   }
   float angle = asin(across);
   // A print out of register: so low that the cup's foot cuts through the name, and not quite level.
@@ -139,7 +140,7 @@ float grey(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float footAt(float x) {
   if (wallFoot.w > 0.5) return stand.x;
   float across = clamp((2.0 * x - stand.y - stand.z) / (stand.z - stand.y), -1.0, 1.0);
-  return stand.x - 0.018 * (1.0 - sqrt(1.0 - across * across));
+  return stand.x - sag.y * (1.0 - sqrt(1.0 - across * across));
 }
 
 // 1 on the thing itself, 0 on what its photograph still holds of the floor it stood on, under the foot and beside it:
@@ -209,7 +210,7 @@ Fold foldAt(float round_, float t, float deep, float roll, float up, float low) 
 // background already.
 vec2 wallAt(float angle, float t, float most) {
   return vec2(middleAt(t) + halfAt(t) * clamp(sin(angle), -most, most),
-              mix(wallTop.x, wallFoot.x, t) + mix(0.024, 0.018, t) * cos(angle));
+              mix(wallTop.x, wallFoot.x, t) + mix(sag.x, sag.y, t) * cos(angle));
 }
 float lightAt(vec2 p) {
   vec4 broad = textureLod(photo, p, 5.0);

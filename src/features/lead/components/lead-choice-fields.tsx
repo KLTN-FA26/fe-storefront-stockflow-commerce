@@ -23,7 +23,7 @@ type LeadControl = Control<LeadFormInput, unknown, LeadFormValues>;
 const CHOICE =
   "has-[[data-state=checked]]:border-ink-primary has-[[data-state=checked]]:bg-bg-subtle flex min-h-12 cursor-pointer items-center gap-3 rounded-[var(--r-sm)] border border-(--field-line) bg-(--field) px-3.5 font-medium";
 
-/** Cups, kraft bags: either, both, or none. */
+/** Any of the families the company prints, or none. */
 export function LeadInterestsField({ control }: { control: LeadControl }) {
   const { field } = useController({ control, name: "interests" });
   const chosen = new Set<LeadInterest>(field.value);
@@ -41,7 +41,7 @@ export function LeadInterestsField({ control }: { control: LeadControl }) {
         Sản phẩm quan tâm{" "}
         <span className="text-ink-tertiary text-note ml-1 font-normal">(không bắt buộc)</span>
       </legend>
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-3">
         {LEAD_INTERESTS.map((interest) => (
           <Label key={interest} className={CHOICE}>
             <Checkbox

@@ -23,7 +23,7 @@ const page = <Href extends string>(href: Href, label: string, tone: Tone, says: 
 
 export const SITE_PAGES = {
   about: page("/gioi-thieu", "Giới thiệu", "paper", "Công ty in ly giấy, ly nhựa và túi kraft"),
-  products: page("/san-pham", "Sản phẩm", "moss", "Bốn loại ly và hai loại túi kraft"),
+  products: page("/san-pham", "Sản phẩm", "moss", "Ly, tô, hộp bánh và túi giấy"),
   materials: page(
     "/chat-lieu",
     "Chất liệu",

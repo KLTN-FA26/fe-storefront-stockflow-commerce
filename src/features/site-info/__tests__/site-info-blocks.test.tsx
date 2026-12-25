@@ -223,9 +223,18 @@ describe("ProductTypeFacts (products page)", () => {
   it("says it under each of them where they differ", () => {
     state.facts = facts([offer("BAG_KRAFT_WHITE")]);
     render(both);
-    const [brown, white] = screen.getAllByRole("table");
-    expect(brown).not.toHaveTextContent("In flexo");
-    expect(white).toHaveTextContent("In flexo");
+    // One table, so that their figures stand on the same lines: the brown bag's one method, then the white bag's two.
+    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual([
+      "In lụa",
+      "In lụa",
+      "In flexo",
+    ]);
+    const row = screen.getByRole("row", { name: /^Số lượng nên đặt/ });
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Từ 1.000 cái", "Từ 1.000 cái", "Từ 5.000 cái"]);
   });
 
   it("says so when the call failed or does not know a product", () => {

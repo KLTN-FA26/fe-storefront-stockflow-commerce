@@ -11,7 +11,7 @@ import type {
  * How each product type of the print configuration is pictured on the home page: its photograph, and where the
  * printable surface lies on that photograph. The product types themselves, their names, the layouts each is printed
  * in, the methods and every size in millimetres come from the print-facts endpoint; the `SEEDED_*` lists repeat the
- * configuration's seed (BE `V20270410000200:34-39`, `:65-81`) only so the six things are still named when the
+ * configuration's seed (BE `V20270410000200:34-39`, `:65-81`) only so its six types are still named when the
  * endpoint is silent - without sizes, which only the endpoint knows.
  */
 
@@ -45,7 +45,17 @@ export type ProductLook = {
   /** The top of it on the photograph, and its height in centimetres, for its size beside the others. */
   top: number;
   tall: number;
-} & ({ shape: "CUP"; wall: CupWall } | { shape: "BAG"; panel: BagPanel });
+} & (
+  | {
+      shape: "CUP";
+      wall: CupWall;
+      /** How far its rows sag toward the lens, where that is not what the cups' photographs show (showcase-print.ts). */
+      sag?: readonly [number, number];
+      /** How long its wall is at the print's top and foot, as shares of its middle, where that is not the cup's. */
+      taper?: readonly [number, number];
+    }
+  | { shape: "BAG"; panel: BagPanel }
+);
 
 /** Measured on the supplied photographs (the opaque outline of each, row by row). */
 export const PRODUCT_LOOKS: Record<string, ProductLook> = {
@@ -120,6 +130,37 @@ export const PRODUCT_LOOKS: Record<string, ProductLook> = {
       leftBottom: 0.3045,
       rightBottom: 0.6812,
     },
+  },
+  BOWL_KRAFT: {
+    picture: "A1-7",
+    stock: "#bd8d5e",
+    surface: "paper",
+    foot: 0.9,
+    base: [0.212, 0.787],
+    top: 0.574,
+    tall: 8.9,
+    shape: "CUP",
+    wall: {
+      top: 0.6329,
+      bottom: 0.8434,
+      leftTop: 0.1612,
+      rightTop: 0.8381,
+      leftBottom: 0.2084,
+      rightBottom: 0.7909,
+    },
+    sag: [0.0322, 0.0384],
+    taper: [1.075, 0.925],
+  },
+  BOX_WHITE: {
+    picture: "A1-8",
+    stock: "#e9e8e4",
+    surface: "paper",
+    foot: 0.9,
+    base: [0.15, 0.85],
+    top: 0.629,
+    tall: 8.6,
+    shape: "BAG",
+    panel: { left: 0.15, right: 0.85, top: 0.676, bottom: 0.9 },
   },
   BAG_KRAFT_BROWN: {
     picture: "A1-5",

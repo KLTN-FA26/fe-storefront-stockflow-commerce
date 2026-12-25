@@ -84,6 +84,18 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     expect(screen.getByRole("checkbox", { name: "Ly" })).not.toBeChecked();
     expect(screen.getByLabelText(/^Ghi chú/)).toHaveValue("Quan tâm: Túi kraft trắng");
     unmount();
+    for (const [anchor, ticked, note] of [
+      ["bowl-kraft", "Tô giấy", "Quan tâm: Tô giấy kraft"],
+      ["box-white", "Hộp bánh", "Quan tâm: Hộp bánh"],
+    ] as const) {
+      window.history.replaceState(null, "", `/mo-tai-khoan?san-pham=${anchor}`);
+      const asked = renderWithProviders(<OpenAccountScreen />);
+      expect(screen.getAllByRole("checkbox", { checked: true })).toEqual([
+        screen.getByRole("checkbox", { name: ticked }),
+      ]);
+      expect(screen.getByLabelText(/^Ghi chú/)).toHaveValue(note);
+      asked.unmount();
+    }
     window.history.replaceState(null, "", "/mo-tai-khoan?san-pham=ly-su");
     renderWithProviders(<OpenAccountScreen />);
     expect(screen.getByRole("checkbox", { name: "Ly" })).not.toBeChecked();
@@ -194,14 +206,14 @@ describe("OpenAccountScreen — /mo-tai-khoan (KE-HOACH sales owner §10.3, §10
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("offers only cups and kraft bags, and the consent cites no decree but links the privacy page", () => {
+  it("offers what the Products page shows, and the consent cites no decree but links the privacy page", () => {
     renderWithProviders(<OpenAccountScreen />);
     const interests = screen.getByRole("group", { name: /Sản phẩm quan tâm/ });
     expect(
       within(interests)
         .getAllByRole("checkbox")
         .map((box) => box.getAttribute("aria-label")),
-    ).toEqual(["Ly", "Túi kraft"]);
+    ).toEqual(["Ly", "Tô giấy", "Hộp bánh", "Túi kraft"]);
     expect(screen.queryByText(/Nghị định/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Bảo vệ dữ liệu cá nhân" })).toHaveAttribute(
       "href",

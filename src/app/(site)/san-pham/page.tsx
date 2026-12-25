@@ -7,7 +7,7 @@ import { pageStructuredData } from "@/content/structured-data";
 
 export const metadata = pageMetadata("/san-pham", PRODUCTS);
 
-/** The six products, each at its own place on the page. No offer: a price is quoted, not published. */
+/** The products, each at its own place on the page. No offer: a price is quoted, not published. */
 const list = {
   "@type": "ItemList",
   itemListElement: PRODUCTS.items.map(({ code, name }, index) => ({

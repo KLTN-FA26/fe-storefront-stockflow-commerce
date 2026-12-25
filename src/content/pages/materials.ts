@@ -6,7 +6,7 @@ export const MATERIALS = {
   title: "Chất liệu",
   seoTitle: "Chất liệu ly giấy, ly nhựa và túi kraft",
   description:
-    "Chất liệu của từng loại ly, túi và ảnh hưởng của chất liệu đến màu in: giấy trắng, giấy kraft và nhựa trong.",
+    "Chất liệu của từng loại ly, tô, hộp, túi và ảnh hưởng của chất liệu đến màu in: giấy trắng, giấy kraft và nhựa trong.",
   updated: "2026-12-25",
   summary: ["Quý khách nên chọn nền trước,", "chọn màu mực sau."],
   /** One print over the three stocks, in the ink the visitor picks. */
@@ -35,7 +35,7 @@ export const STOCK_GROUNDS: readonly StockGround[] = [
   {
     code: "WHITE",
     name: "Nền trắng",
-    goods: "Ly giấy trắng, túi kraft trắng",
+    goods: "Ly giấy trắng, hộp bánh, túi kraft trắng",
     text: "Màu in gần với màu mực nhất.",
     white: "Trên nền trắng, màu\u00a0trắng là màu của giấy.",
     how: "Không cần mực trắng.",
@@ -43,7 +43,7 @@ export const STOCK_GROUNDS: readonly StockGround[] = [
   {
     code: "KRAFT",
     name: "Nền kraft",
-    goods: "Ly giấy kraft, túi kraft nâu",
+    goods: "Ly giấy kraft, tô giấy kraft, túi kraft nâu",
     text: "Màu in tối và trầm hơn, màu sáng có thể không rõ.",
     white: "Trên nền kraft, chỗ\u00a0để\u00a0trống có màu\u00a0nâu.",
     how: "Muốn có màu trắng phải in mực trắng; màu có thể không lên rõ.",

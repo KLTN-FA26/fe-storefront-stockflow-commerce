@@ -9,14 +9,16 @@ import { requiredString, vietnamPhone } from "@/lib/validation/primitives";
  */
 
 /**
- * What the business wants printed: the two families the company prints (cups, kraft bags), as English constants like
- * every BE enum. Boxes and bowls were dropped: the business never printed them.
+ * What the business wants printed: the four families the Products page shows, in its order, as English constants like
+ * every BE enum (`Lead.Interest`).
  */
-export const LEAD_INTERESTS = ["CUP", "BAG"] as const;
+export const LEAD_INTERESTS = ["CUP", "BOWL", "BOX", "BAG"] as const;
 export type LeadInterest = (typeof LEAD_INTERESTS)[number];
 
 export const LEAD_INTEREST_LABELS: Record<LeadInterest, string> = {
   CUP: "Ly",
+  BOWL: "Tô giấy",
+  BOX: "Hộp bánh",
   BAG: "Túi kraft",
 };
 

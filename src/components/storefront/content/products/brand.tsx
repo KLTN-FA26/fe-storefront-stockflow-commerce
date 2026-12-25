@@ -24,7 +24,7 @@ function useSaid() {
   useEffect(() => {
     if (!ink) return;
     const timer = window.setTimeout(
-      () => setSaid(`Sáu sản phẩm in tên ${name}, màu ${ink.toLowerCase()}.`),
+      () => setSaid(`Các sản phẩm in tên ${name}, màu ${ink.toLowerCase()}.`),
       SETTLED,
     );
     return () => window.clearTimeout(timer);
@@ -32,7 +32,7 @@ function useSaid() {
   return said;
 }
 
-/** The name on the six products: a click selects it, so typing replaces it; left empty, it is the sample's again. */
+/** The name on the products: a click selects it, so typing replaces it; left empty, it is the sample's again. */
 function NameField() {
   const { name } = useTriedPrint();
   const hydrated = useHydrated();
@@ -98,7 +98,7 @@ function InkPicker() {
   );
 }
 
-/** The visitor's own name and ink, which the six products are printed in. */
+/** The visitor's own name and ink, which the products are printed in. */
 export function Brand() {
   const said = useSaid();
   useEffect(warm, []);

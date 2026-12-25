@@ -22,7 +22,7 @@ Các con số mặc định nằm ở `src/content/facts.ts`, mỗi số kèm ng
 | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Chỉ bán cho doanh nghiệp, không có giỏ hàng; đi từ báo giá sang hợp đồng                        | CLAUDE.md BE §0, §4 "There is no cart"; ADR-0010                                                                 |
 | Tài khoản do Sale mở; không có tự đăng ký                                                       | `J/customer/internal/domain/Lead.java:20` (quản lý giao việc, Sale chuyển thành khách); SF `features/lead`       |
-| Sáu loại hàng: ly giấy trắng, ly kraft, ly PET, ly PP, túi kraft nâu, túi kraft trắng           | `M/V20270410000200…:64-82` (ma trận loại hàng); `M/V20270421000100:1-13`                                         |
+| Tám loại hàng: ly giấy trắng, ly kraft, ly PET, ly PP, tô kraft, hộp bánh, túi nâu, túi trắng   | sáu loại của ma trận in `M/V20270410000200…:64-82`, `M/V20270421000100:1-13`; tô và hộp: hàng đang bán           |
 | Chat: thứ Hai–thứ Bảy, 08:00–17:30; trả lời đầu trong 15 phút; giải quyết trong 2 ngày làm việc | `yml chat.*`                                                                                                     |
 | Hàng về kho theo thùng; kho giữ và xuất nguyên thùng                                            | CLAUDE.md BE §4 "whole sealed LPN cartons only"; kd 07 BR-03                                                     |
 | In tại xưởng của công ty (chủ dự án chốt: các xưởng in là của công ty)                          | `J/order/internal/domain/Producer.java:18-19`; kd glossary:81                                                    |
@@ -87,7 +87,7 @@ Dựng từ các dòng "Dùng chung". Khối pháp nhân lấy từ back end (`y
 | "Tổng cộng thanh toán = số thùng × đơn giá mỗi thùng + phí khuôn, bản in + phụ phí theo thùng + thuế GTGT" | `QuoteDocument.java:143-212` (thứ tự dòng hàng, các khoản phí, thuế, tổng; tên của tổng là khóa `quote.pdf.total` trong tệp dịch); `J/order/api/FeeKind.java` (`PLATE_FEE`, `CARTON_SURCHARGE`) |
 | "Phí khuôn, bản in", "phụ phí theo thùng"                                                                  | Tên trên báo giá: SF `src/constants/quote-fees.ts` (`PLATE_FEE`, `CARTON_SURCHARGE`)                                                                                                            |
 | Thuế GTGT tính trên hàng hóa và các khoản phí (nếu có)                                                     | `J/order/internal/domain/QuoteFee.java` (`taxRate` của từng khoản phí); `QuoteLine.java:62,146-150`                                                                                             |
-| Hình sản phẩm: sáu ảnh thật `public/landing/A1-*.webp`, chữ và màu in vẽ thêm                              | `scripts/product-stills.browser.js`, `scripts/product-stills.py`                                                                                                                                |
+| Hình sản phẩm `public/landing/A1-*.webp`: sáu ảnh chụp, tô và hộp từ mẫu 3D; chữ, màu in vẽ thêm           | `scripts/product-stills.browser.js`, `scripts/product-stills.py`                                                                                                                                |
 
 ## /chat-lieu
 

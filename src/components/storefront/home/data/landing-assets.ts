@@ -3,7 +3,7 @@
  * (`ready: false`) shows a stand-in; dropping the file at `src` and setting `ready: true` is all it takes to show it.
  * P are the photographs behind the opening screen and the stages, S the places the camera passes and stops at between
  * them (the plant and the warehouse, checked against the real process: QUY-TRINH-THAT.md), C and T the cut-outs laid
- * over them, A1 the six products.
+ * over them, A1 the products.
  */
 
 interface LandingAsset {
@@ -27,6 +27,8 @@ export const LANDING_ASSETS = {
   "A1-4": slot("/landing/A1-4.webp", 1200, 1500, true),
   "A1-5": slot("/landing/A1-5.webp", 1200, 1500, true),
   "A1-6": slot("/landing/A1-6.webp", 1200, 1500, true),
+  "A1-7": slot("/landing/A1-7.webp", 1200, 1500, true),
+  "A1-8": slot("/landing/A1-8.webp", 1200, 1500, true),
   P0: slot("/landing/plates/p0-counter.webp", 2880, 1620, true),
   // The photograph p1-design-desk.webp with its monitor asleep (scripts/dim-monitor.py).
   P1: slot("/landing/plates/p1-desk-asleep.webp", 2880, 1620, true),

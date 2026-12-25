@@ -13,7 +13,7 @@ const POINTED = 0.22;
 const SHEEN = 0.13;
 /** No canvas is drawn finer than this across, so a frame stays cheap on any screen. */
 const MOST = 1080;
-/** How long the press takes down one wall, in seconds: six of them and the pause before them stay under two. */
+/** How long the press takes down one wall, in seconds: all of them and the pause before them stay under two. */
 const PASS = 0.26;
 /** How much of the wall is bare between the print that goes and the one that comes. */
 const GAP = 0.1;
