@@ -156,6 +156,7 @@ export const searchSuggestionDtoSchema = z.object({
   title: z.string().min(1),
   slug: z.string().min(1),
   sku: z.string().min(1).nullish(),
+  imageUrl: z.string().min(1).nullish(),
 });
 export const searchSuggestionsDtoSchema = z.array(searchSuggestionDtoSchema);
 

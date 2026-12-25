@@ -1,9 +1,10 @@
 import { fetchPicture } from "./film";
+import { quiet } from "./idle";
 import { openLens } from "./lens";
 
 /**
- * The first leg of the camera's way: along one long table top, out of the cafe, past the wall between the rooms and
- * into the design office. Both photographs show a table edge at the same height, so the two tables are one.
+ * The first leg of the camera's way: along one long table top, out of the cafe into the dark beside it, where the design
+ * office is. Both photographs show a table edge at the same height, so the two tables are one.
  *
  * The pictures are not slid. The camera moves by one distance, and every line of the frame moves by what that distance
  * is worth at its depth: the rooms behind the table least, the table's far edge a little more, the boards under the
@@ -31,26 +32,21 @@ const int TAPS = 28;
 vec3 film(vec3 c) { return pow(c, vec3(2.2)); }
 float mirror(float x) { return 1.0 - abs(mod(x, 2.0) - 1.0); }
 
+// Between the two pictures either goes on as its own reflection and lets the other come: the way there has no edge, and
+// both of its ends are the photographs as they are.
+vec3 along(float x, float all, float level) {
+  if (x <= 1.0) return film(textureLod(from, vec2(x, uv.y), level).rgb);
+  vec3 next = film(textureLod(to, vec2(mirror(x - all), uv.y + lower), level).rgb);
+  if (x >= all) return next;
+  vec3 last = film(textureLod(from, vec2(mirror(x), uv.y), level).rgb);
+  return mix(last, next, smoothstep(1.0, all, x));
+}
+
 vec3 frame(float gone, float blur) {
   float level = log2(max(1.0, blur * 2880.0 / float(TAPS) * 1.6));
-  // The rooms, and the wall between them, its near edge just catching the light.
-  float x = uv.x + gone * ROOM;
-  vec3 room;
-  if (x < 1.0) room = film(textureLod(from, vec2(x, uv.y), level).rgb);
-  else if (x > ROOM) room = film(textureLod(to, vec2(x - ROOM, uv.y + lower), level).rgb);
-  else {
-    float across = (x - 1.0) / (ROOM - 1.0);
-    room = vec3(0.0072, 0.0066, 0.0058) + vec3(0.05, 0.034, 0.02) * exp(-across * 16.0) * (1.0 - uv.y);
-  }
   // The table: a plane going away to the horizon, so a line of it moves by its distance from there.
-  float deep = max(uv.y - HORIZON, 0.02) / (EDGE - HORIZON);
-  float all = TABLE * deep;
-  float t = uv.x + gone * all;
-  vec3 one = film(textureLod(from, vec2(mirror(t), uv.y), level).rgb);
-  vec3 two = film(textureLod(to, vec2(mirror(t - all), uv.y + lower), level).rgb);
-  float half_ = (all + 1.0) * 0.5;
-  vec3 table = mix(one, two, smoothstep(half_ - 0.34, half_ + 0.34, t));
-  return mix(room, table, smoothstep(EDGE - 0.0012, EDGE + 0.0012, uv.y));
+  float all = uv.y < EDGE ? ROOM : TABLE * (uv.y - HORIZON) / (EDGE - HORIZON);
+  return along(uv.x + gone * all, all, level);
 }
 
 void main() {
@@ -82,20 +78,37 @@ export async function mountTravel(
   canvas: HTMLCanvasElement,
   from: string,
   to: string,
-  /** Asked once the pictures are here: a journey taken down meanwhile must not touch the canvas of the next one. */
-  gone: () => boolean,
+  {
+    gone,
+    calm,
+    lost,
+  }: {
+    /** Asked once the pictures are here: a journey taken down meanwhile must not touch the canvas of the next one. */
+    gone: () => boolean;
+    /** Nothing moves: the moment to hand a picture over. */
+    calm: () => boolean;
+    /** The graphics memory was taken away. */
+    lost: () => void;
+  },
 ): Promise<Travel | null> {
   const images = await Promise.all([fetchPicture(from), fetchPicture(to)]).catch(() => null);
   if (gone()) return null;
-  const lens = images && openLens(canvas, FRAGMENT);
+  const lens = images && (await openLens(canvas, FRAGMENT));
   if (!lens) return null;
-  // One picture at a time: handing either over is a frame's work.
-  lens.show("from", images[0]);
-  await new Promise((resolve) => window.setTimeout(resolve, 40));
-  if (gone()) return null;
-  lens.show("to", images[1]);
+  canvas.addEventListener("webglcontextlost", lost, { once: true });
+  // A strip at a time: a whole picture is more than a frame's work.
+  const next = () => quiet(calm);
+  await lens.lay("from", images[0], next);
+  await lens.lay("to", images[1], next);
+  if (gone()) {
+    lens.dispose();
+    return null;
+  }
   return {
     draw: ({ way, shutter }) => lens.draw({ way, shutter, lower: EDGE_OFFSET }),
-    dispose: () => lens.dispose(),
+    dispose() {
+      canvas.removeEventListener("webglcontextlost", lost);
+      lens.dispose();
+    },
   };
 }

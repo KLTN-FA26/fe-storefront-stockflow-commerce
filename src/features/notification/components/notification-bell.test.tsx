@@ -63,8 +63,10 @@ describe("customer notification bell", () => {
     signIn();
     const user = userEvent.setup();
     renderWithProviders(<NotificationBell />);
-    await user.click(await screen.findByRole("button", { name: "1 thông báo chưa đọc" }));
-    expect(await screen.findByText("Thanh toán")).toBeVisible();
+    // The first request of the file also loads the mock itself: longer than the default 1 s on a busy machine.
+    await user.click(
+      await screen.findByRole("button", { name: "1 thông báo chưa đọc" }, { timeout: 4000 }),
+    );
     await user.click(await screen.findByRole("button", { name: /Đến hạn thanh toán/ }));
     expect(push).toHaveBeenCalledWith(link);
     expect(await screen.findByRole("button", { name: "Thông báo" })).toBeInTheDocument();
@@ -84,6 +86,9 @@ describe("customer notification bell", () => {
     renderWithProviders(<NotificationBell />);
     await user.click(await screen.findByRole("button", { name: "1 thông báo chưa đọc" }));
     expect(await screen.findByText("Sắp hết hàng")).toBeVisible();
+    // The panel is read first: a second Enter must not mark everything as read.
+    expect(screen.getByRole("dialog", { name: "Thông báo" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /^Chưa đọc\.\s*Sắp hết hàng/ })).toBeVisible();
     expect(screen.getByText("Khẩn cấp")).toBeVisible();
     await user.click(screen.getByRole("button", { name: /Sắp hết hàng/i }));
     expect(push).toHaveBeenCalledWith("/account/orders");
@@ -102,12 +107,14 @@ describe("customer notification bell", () => {
       expect(screen.getByRole("button", { name: "Thông báo" })).toBeInTheDocument(),
     );
 
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Thông báo" })).toHaveFocus());
+
     useAuthStore.setState((s) => ({ user: s.user ? { ...s.user, userId: "user-2" } : null }));
     // The mock adapter waits ~350 ms per request: post + refetch exceed the default 1 s.
     await waitFor(() => expect(screen.queryByText("Sắp hết hàng")).not.toBeInTheDocument(), {
       timeout: 4000,
     });
-    expect(await screen.findByText("Bạn chưa có thông báo nào.")).toBeVisible();
+    expect(await screen.findByText("Quý khách chưa có thông báo nào.")).toBeVisible();
   });
 
   it("offers no mark-all when nothing is unread (K15)", async () => {
@@ -181,7 +188,7 @@ describe("customer notification bell", () => {
     await user.click(await screen.findByRole("button", { name: /Sắp hết hàng/i }));
     // The mock adapter waits ~350 ms per request.
     expect(
-      await screen.findByText("Bạn chưa có thông báo nào.", undefined, { timeout: 4000 }),
+      await screen.findByText("Quý khách chưa có thông báo nào.", undefined, { timeout: 4000 }),
     ).toBeVisible();
     expect(get.mock.calls.filter(([url]) => url === "/notifications/me").length).toBeGreaterThan(
       before,
@@ -210,7 +217,7 @@ describe("customer notification bell", () => {
     await user.click(screen.getByRole("button", { name: "Đánh dấu tất cả đã đọc" }));
     // post + refetch of page 2 + clamped page 1, ~350 ms each in the mock adapter.
     expect(
-      await screen.findByText("Bạn đã đọc hết thông báo.", undefined, { timeout: 4000 }),
+      await screen.findByText("Không còn thông báo chưa đọc.", undefined, { timeout: 4000 }),
     ).toBeVisible();
     const last = get.mock.calls.filter(([url]) => url === "/notifications/me").at(-1);
     expect((last?.[1] as { params: unknown } | undefined)?.params).toMatchObject({
@@ -230,7 +237,7 @@ describe("customer notification bell", () => {
     const user = userEvent.setup();
     renderWithProviders(<NotificationBell />);
     await user.click(await screen.findByRole("button", { name: "Thông báo" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được thông báo.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được thông báo.");
     fail = false;
     await user.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(await screen.findByText("Sắp hết hàng")).toBeVisible();

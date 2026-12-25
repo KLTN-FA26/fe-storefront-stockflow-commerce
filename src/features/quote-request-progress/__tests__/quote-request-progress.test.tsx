@@ -226,7 +226,7 @@ describe("quote request progress: component", () => {
     });
     renderWithProviders(<QuoteRequestProgress requestId={requestId} />);
     expect(
-      await screen.findByText("Tài khoản của bạn không có quyền thực hiện thao tác này."),
+      await screen.findByText("Tài khoản này không có quyền thực hiện thao tác này."),
     ).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
     expect(await screen.findByText("Đang tính giá")).toBeInTheDocument();

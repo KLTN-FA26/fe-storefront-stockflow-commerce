@@ -1,36 +1,26 @@
-import Link from "next/link";
-
 import { BRAND } from "@/constants";
+import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 
-import { FooterLegalBlock } from "@/features/site-info";
+import { FooterLegalBlock } from "@/features/site-info/components/seller-blocks";
+import { Logo } from "@/components/shared/Logo";
 
-import { footerAccountColumn, footerColumns, paymentMethods } from "./nav-config";
+import { IntentLink } from "../intent-link";
+import { FooterLink } from "./footer-link";
+import { headerColumn } from "./header-style";
+import { footerAccountColumn, footerColumns, PAYMENT_LINE } from "./nav-config";
 import { CustomerOnly, VisitorOnly } from "./session-view";
 
 import type { NavLink } from "./nav-config";
 
-/** The column every public page lines up on (globals.css). */
-const container = "mx-auto w-full max-w-[var(--page-w)] px-4 sm:px-6 lg:px-[var(--page-x)]";
-const focusRing =
-  "focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none";
-
 function FooterColumn({ title, links }: { title: string; links: readonly NavLink[] }) {
   return (
     <div>
-      <h2 className="text-ink-primary mb-2 text-sm font-semibold">{title}</h2>
-      <ul className="text-ink-secondary text-sm">
+      <h2 className="mb-1.5 font-semibold">{title}</h2>
+      <ul>
         {links.map((link) => (
           <li key={link.href}>
-            <Link
-              href={link.href}
-              className={cn(
-                "hover:text-ink-primary inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:underline",
-                focusRing,
-              )}
-            >
-              {link.label}
-            </Link>
+            <FooterLink {...link} />
           </li>
         ))}
       </ul>
@@ -38,30 +28,33 @@ function FooterColumn({ title, links }: { title: string; links: readonly NavLink
   );
 }
 
+/**
+ * The foot of every page, as the last leaf of a book says who printed it: the company and its telephone, then every page
+ * once. One dark sheet in both themes, so the last colour of the page above it is what one sees.
+ */
 export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-border-default bg-bg-surface border-t xl:min-h-[var(--footer-h)]">
+    <footer
+      {...onTone("night")}
+      className="bg-bg-surface text-ink-primary text-note flex flex-col xl:min-h-[var(--footer-h)]"
+    >
       <div
         className={cn(
-          container,
-          "grid grid-cols-2 gap-x-6 gap-y-8 pt-12 pb-10 lg:grid-cols-[1.4fr_repeat(4,1fr)]",
+          headerColumn,
+          "grid grow grid-cols-2 content-start gap-x-6 gap-y-8 pt-10 pb-6 lg:grid-cols-[minmax(0,1.9fr)_repeat(4,minmax(0,1fr))] lg:gap-x-10",
         )}
       >
         <div className="col-span-2 lg:col-span-1">
-          <Link
+          <IntentLink
             href="/"
-            aria-label={`${BRAND.name} – Trang chủ`}
-            className={cn("font-display inline-block text-xl font-bold tracking-tight", focusRing)}
+            aria-label={`${BRAND.shortName} – Trang chủ`}
+            className="-mt-2 mb-1 inline-block rounded-[var(--r-sm)]"
           >
-            <span>{BRAND.wordmark.primary}</span>
-            <span className="text-accent">{BRAND.wordmark.accent}</span>
-          </Link>
-          <p className="text-ink-secondary mt-3 max-w-[16rem] text-sm leading-6">
-            Ly và túi kraft in theo thiết kế riêng cho khách hàng doanh nghiệp. Thiết kế, nhận báo
-            giá, ký hợp đồng và theo dõi đơn hàng trong một tài khoản.
-          </p>
+            <Logo height={72} decorative />
+          </IntentLink>
+          <FooterLegalBlock />
         </div>
         {footerColumns.map((column) => (
           <FooterColumn key={column.title} title={column.title} links={column.links} />
@@ -75,28 +68,16 @@ export function SiteFooter() {
         </CustomerOnly>
       </div>
 
-      <div className="border-border-default border-t">
-        <div
-          className={cn(
-            container,
-            "flex flex-col gap-6 py-6 sm:flex-row sm:items-start sm:justify-between sm:gap-16",
-          )}
-        >
-          <FooterLegalBlock />
-          <div className="text-ink-tertiary shrink-0 space-y-1 text-xs leading-5 sm:text-right">
-            <ul aria-label="Phương thức thanh toán" className="flex gap-1.5 sm:justify-end">
-              {paymentMethods.map((method, index) => (
-                <li key={method}>
-                  <span>{method}</span>
-                  {index < paymentMethods.length - 1 ? "," : ""}
-                </li>
-              ))}
-            </ul>
-            <p>
-              © {year} {BRAND.name}
-            </p>
-          </div>
-        </div>
+      <div
+        className={cn(
+          headerColumn,
+          "text-ink-secondary flex flex-wrap justify-between gap-x-10 gap-y-2 pb-6",
+        )}
+      >
+        <p>
+          © {year} {BRAND.name}
+        </p>
+        <p>{PAYMENT_LINE}</p>
       </div>
     </footer>
   );

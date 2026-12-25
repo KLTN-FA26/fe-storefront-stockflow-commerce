@@ -119,7 +119,9 @@ describe("LoginScreen", () => {
     backend({ loginError: new ApiError(401, "UNAUTHORIZED", "Invalid username or password") });
     renderWithProviders(<LoginScreen />);
     await fill("nam@example.vn", "bad");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Email hoặc mật khẩu không đúng.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Tên đăng nhập hoặc mật khẩu không đúng.",
+    );
     expect(replace).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Mật khẩu")).toBeInTheDocument();
   });
@@ -167,17 +169,20 @@ describe("LoginScreen", () => {
   it.each([
     new ApiError(403, "ACCOUNT_NOT_ACTIVE", "x"),
     new ApiError(404, "CUSTOMER_NOT_FOUND", "x"),
-  ])("a refusal that says 'liên hệ Sale' links to the request form (%#)", async (error) => {
-    backend({ loginError: error });
-    renderWithProviders(<LoginScreen />);
-    await fill("nam@example.vn", "pw");
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("liên hệ Sale");
-    expect(within(alert).getByRole("link", { name: "Gửi yêu cầu liên hệ Sale" })).toHaveAttribute(
-      "href",
-      "/mo-tai-khoan",
-    );
-  });
+  ])(
+    "a refusal that says to contact a salesperson links to the request form (%#)",
+    async (error) => {
+      backend({ loginError: error });
+      renderWithProviders(<LoginScreen />);
+      await fill("nam@example.vn", "pw");
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("liên hệ nhân viên kinh doanh");
+      expect(within(alert).getByRole("link", { name: "Gửi yêu cầu liên hệ" })).toHaveAttribute(
+        "href",
+        "/mo-tai-khoan",
+      );
+    },
+  );
 
   it("a wrong password gets no such link", async () => {
     backend({ loginError: new ApiError(401, "UNAUTHORIZED", "x") });

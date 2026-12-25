@@ -3,15 +3,20 @@ import { PRINT_ZONES } from "../data/landing-assets";
 
 /**
  * The cup with the visitor's print on it, as one flat picture: a photograph of a blank cup with the
- * print band bent round its wall. The band is laid on in thin vertical strips,
- * each taken from where that part of a cylinder shows the artwork and narrowed with the cup's taper, then multiplied
- * into the paper so the photograph's own light and fibre stay on top of the ink.
+ * print band bent round its wall. The band is laid down in thin vertical strips,
+ * each taken from where that part of a cylinder shows the artwork and narrowed with the cup's taper, and the photograph
+ * is multiplied into it, so its own light and fibre lie on top of the ink.
  */
 
 const STRIPS = 240;
 
+/** The print goes a hair past the wall, where the cup's own outline ends it: no bare paper is left along its sides. */
+const PAST = 0.0015;
+
+/** As fine as the print is ever seen, unrolled across a large window. */
+const BAND_WIDTH = 2048;
+
 let band: HTMLCanvasElement | null = null;
-let bent: HTMLCanvasElement | null = null;
 
 /** A cup's printable wall on a picture, in shares of the picture's width and height (see `PRINT_ZONES.cup`). */
 export interface CupWall {
@@ -28,14 +33,21 @@ export interface CupWall {
   rise?: number;
 }
 
+/** The wall the print is laid round, flat (here) and as a sheet of its own (band-scene.ts): the two lie on one another. */
+export const CUP_WALL = {
+  ...PRINT_ZONES.cup,
+  halfTop: PRINT_ZONES.cup.halfTop + PAST,
+  halfBottom: PRINT_ZONES.cup.halfBottom + PAST,
+} as const;
+
 /** The artwork as a band, drawn once per name and colour and shared by every cup. */
 export function printBand(ink: string, text: string): HTMLCanvasElement {
   band ??= document.createElement("canvas");
   const key = `${ink}|${text}`;
   if (band.dataset.key === key) return band;
   band.dataset.key = key;
-  band.width = 2940;
-  band.height = Math.round(2940 / ARTWORK_ASPECT);
+  band.width = BAND_WIDTH;
+  band.height = Math.round(BAND_WIDTH / ARTWORK_ASPECT);
   drawArtwork(band, ink, text);
   // It is multiplied into paper, and the sheet of the film is paper itself.
   const ctx = band.getContext("2d");
@@ -100,77 +112,57 @@ export function bendBand(
   sheet.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-export interface CupComposite {
+interface CupComposite {
   /** The photograph of the blank cup; nothing is drawn before it is here. */
   photo: CanvasImageSource;
+  /** Left out, the cup stays blank. */
   ink: string;
   /** What the visitor typed, as typed. */
   text: string;
-  /** 0 to 1: how much of the band has been pulled off the cup (see `bendBand`). */
-  fed?: number;
-  /** The ground colour of a print laid over the bare cup: its last pixels at the sides take it, so no paper shows there. */
-  edge?: string;
 }
 
-/** How far down the sides nothing but the ground colour comes, whichever way the cup is turned; and how wide a strip. */
-const GROUND_ENDS = 0.7;
-const SIDE = 0.006;
+/** How far the band is drawn past its two cut edges, in shares of the picture's height: the cut itself is one line. */
+const TRIM = 0.002;
 
-function inkSides(ctx: CanvasRenderingContext2D, photo: CanvasImageSource, colour: string) {
-  const { width: w, height: h } = ctx.canvas;
-  const zone = PRINT_ZONES.cup;
-  bent ??= document.createElement("canvas");
-  bent.width = w;
-  bent.height = h;
-  const sheet = bent.getContext("2d");
-  if (!sheet) return;
-  const down = zone.top + (zone.bottom - zone.top) * GROUND_ENDS;
-  const half = zone.halfTop + (zone.halfBottom - zone.halfTop) * GROUND_ENDS;
-  sheet.strokeStyle = colour;
-  sheet.lineWidth = SIDE * 2 * w;
-  for (const side of [-1, 1]) {
-    sheet.beginPath();
-    sheet.moveTo((zone.centre + side * zone.halfTop) * w, (zone.top + (zone.rise ?? 0)) * h);
-    sheet.lineTo(((zone.footCentre ?? zone.centre) + side * half) * w, down * h);
-    sheet.stroke();
-  }
-  sheet.globalCompositeOperation = "destination-in";
-  sheet.drawImage(photo, 0, 0, w, h);
-  sheet.globalCompositeOperation = "source-over";
-  ctx.globalCompositeOperation = "multiply";
-  ctx.drawImage(bent, 0, 0);
-  ctx.globalCompositeOperation = "source-over";
+/** The band's outline on the picture: its two edges are halves of ellipses, its sides straight. */
+function outline(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const { centre, footCentre, top, bottom, halfTop, halfBottom, rise, bow } = CUP_WALL;
+  ctx.beginPath();
+  // Up over the top one, where the lens stood lower than it.
+  ctx.ellipse(centre * w, top * h, halfTop * w, -rise * h, 0, Math.PI, 0);
+  ctx.ellipse(footCentre * w, bottom * h, halfBottom * w, bow * h, 0, 0, Math.PI);
+  ctx.closePath();
 }
+
+let sleeve: HTMLCanvasElement | null = null;
 
 /** Draws the cup and its print into `canvas` (any size with the photograph's 4:5 shape). */
 export function drawCupComposite(
   canvas: HTMLCanvasElement,
-  { photo, ink, text, fed = 0, edge }: CupComposite,
+  { photo, ink, text }: CupComposite,
 ): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width: w, height: h } = canvas;
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(photo, 0, 0, w, h);
-  if (!ink) {
-    if (edge) inkSides(ctx, photo, edge);
-    return;
-  }
-
-  // The bent band is built on a sheet of its own (strips may overlap there), then multiplied into the cup once.
-  bent ??= document.createElement("canvas");
-  bent.width = w;
-  bent.height = h;
-  const sheet = bent.getContext("2d");
-  if (!sheet) return;
-  sheet.clearRect(0, 0, w, h);
-  sheet.imageSmoothingQuality = "high";
-  bendBand(sheet, printBand(ink, text), PRINT_ZONES.cup, w, h, fed);
-  // Ink only where the paper is: the print ends with the cup's own outline.
-  sheet.globalCompositeOperation = "destination-in";
-  sheet.drawImage(photo, 0, 0, w, h);
-  sheet.globalCompositeOperation = "source-over";
-  ctx.globalCompositeOperation = "multiply";
-  ctx.drawImage(bent, 0, 0);
+  if (!ink) return;
+  sleeve ??= document.createElement("canvas");
+  // This empties it too.
+  Object.assign(sleeve, { width: w, height: h });
+  const print = sleeve.getContext("2d");
+  if (!print) return;
+  print.save();
+  outline(print, w, h);
+  print.clip();
+  print.imageSmoothingQuality = "high";
+  const past = { ...CUP_WALL, top: CUP_WALL.top - TRIM, bottom: CUP_WALL.bottom + TRIM };
+  bendBand(print, printBand(ink, text), past, w, h);
+  print.restore();
+  print.globalCompositeOperation = "multiply";
+  print.drawImage(photo, 0, 0, w, h);
+  // The cup's own outline and its shadow on the table stay as they were photographed: only what they cover changes.
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.drawImage(sleeve, 0, 0);
   ctx.globalCompositeOperation = "source-over";
 }

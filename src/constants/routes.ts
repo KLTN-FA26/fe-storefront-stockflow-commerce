@@ -85,6 +85,12 @@ export const STORE_ROUTES = {
     about: (kind: ChatContextKind, id: string, attach?: ChatAttachIntent) =>
       `/chat/new?kind=${kind}&id=${encodeURIComponent(id)}${attachQuery(attach, "&")}`,
     /**
+     * `about` one delivery of an order: the message box opens with "Về lần giao 2 ngày 24/12/2026: " written in it, for the
+     * customer to go on from. `day` is a plain day (`2026-12-24`).
+     */
+    aboutDelivery: (orderId: string, delivery: number, day: string | null) =>
+      `/chat/new?kind=ORDER&id=${encodeURIComponent(orderId)}&delivery=${delivery}${day ? `&day=${day}` : ""}`,
+    /**
      * `about`, but the conversation is opened at once (no first message asked for) and the customer
      * lands in its thread: for a page whose action already put a card there, such as a quote
      * request (kltn-docs 12 §4.11, 16 §4.2 step 5).

@@ -1,0 +1,189 @@
+/*
+ * The road of the delivery page. Without a scroll timeline, on paper or for somebody who asked for less motion, it is
+ * two windows, one under the other: the truck under its price, then the record. Else both stand on the same stretch of
+ * road: the scroll drives the truck off to the left, its rims turning as far as it goes, and past its tail is what it
+ * leaves behind. Only layers move. Everything is measured in --s, a unit of the page's drawings that also gives way to
+ * a low window: 1/80 of the column at most, and the whole scene is never taller than the window under the header.
+ */
+.scene {
+  --u: calc((var(--page-w) - 2 * var(--page-x)) / 80);
+  --stage: calc(100dvh - var(--header-h));
+  --s: min(var(--u), calc((var(--stage) - 5.75 * var(--u)) / 36.94));
+  /* The words of the price are as long as the truck's box (1850 of its 2400) and end the line the title begins. */
+  --words: calc(5.7 * var(--s));
+  --truck: calc(69.2 * var(--s));
+  --tyres: calc(2.2 * var(--s));
+  --road: color-mix(in srgb, var(--stock-ink) 13%, var(--ground-ochre));
+  position: relative;
+}
+.window {
+  position: relative;
+  min-height: max(36rem, var(--stage));
+  overflow: clip;
+}
+.stage::before,
+.window::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(3.8 * var(--s));
+  background: var(--road);
+}
+.stage::before {
+  content: none;
+}
+.column {
+  position: absolute;
+  inset-block: 0;
+  left: calc(50% - 40 * var(--u));
+  width: calc(80 * var(--u));
+}
+/* Where a link to the second window lands. */
+.landing {
+  position: absolute;
+  top: max(36rem, var(--stage));
+  scroll-margin-top: var(--header-h);
+}
+
+.words {
+  position: absolute;
+  bottom: calc(var(--tyres) + 0.4404 * var(--truck) + 0.35 * var(--s));
+  font-size: var(--words);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.title {
+  left: -0.055em;
+}
+.price {
+  right: -0.012em;
+}
+.fee {
+  position: absolute;
+  bottom: 100%;
+  left: 0.05em;
+  letter-spacing: -0.01em;
+}
+/* Over the cab, in the corner the box leaves free. */
+.note {
+  position: absolute;
+  bottom: calc(var(--tyres) + 0.375 * var(--truck));
+  left: 0;
+  width: calc(25 * var(--s));
+}
+/* Under its likeness of the second scene. */
+.lead {
+  position: absolute;
+  top: calc(100% - var(--tyres) - 0.427 * var(--truck));
+  left: 0;
+  width: calc(26 * var(--s));
+}
+
+.truck {
+  position: absolute;
+  right: 0;
+  bottom: var(--tyres);
+  width: var(--truck);
+}
+
+@supports (animation-timeline: scroll()) {
+  @media screen and (prefers-reduced-motion: no-preference) and (min-width: 64rem) and (min-height: 43rem) {
+    .scene {
+      /* How far it drives, in its own length: until its tail and shadow are past the edge of the window. */
+      --lengths: 1.36;
+      --way: calc(var(--lengths) * var(--truck));
+      --drive: 90svh;
+      --gone: calc(0.82 * var(--drive));
+      height: calc(var(--stage) + var(--drive) + 20svh);
+    }
+    .landing {
+      top: var(--drive);
+    }
+    .stage {
+      position: sticky;
+      top: var(--header-h);
+      height: var(--stage);
+      overflow: clip;
+      container-type: inline-size;
+    }
+    .stage::before {
+      content: "";
+    }
+    .window::before {
+      content: none;
+    }
+    .leaving {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      min-height: 0;
+      overflow: visible;
+    }
+    /* What stands behind the truck begins at its tail and goes with it, while what is in it stays where it is. */
+    .behind {
+      position: absolute;
+      inset-block: 0;
+      left: calc(50cqw + 40 * var(--u));
+      width: 300cqw;
+      min-height: 0;
+    }
+    .still {
+      position: absolute;
+      inset-block: 0;
+      left: calc(-50cqw - 40 * var(--u));
+      width: 100cqw;
+    }
+    .leaving,
+    .behind,
+    .still,
+    .rim {
+      animation: drive cubic-bezier(0.3, 0, 0.7, 0.85) both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px var(--gone);
+    }
+    .still {
+      animation-name: stay;
+    }
+    .rim {
+      animation-name: roll;
+    }
+    /* The next words come when the truck has carried its own away: cut off at its tail, two titles read as one. */
+    .arrives {
+      animation: arrive linear both;
+      animation-timeline: scroll(root block);
+      animation-range: calc(0.8 * var(--drive)) calc(0.88 * var(--drive));
+    }
+  }
+  /* The wider the window beside its height, the longer the way out of it. */
+  @media screen and (min-aspect-ratio: 21/10) {
+    .scene {
+      --lengths: 1.62;
+    }
+  }
+  @media screen and (min-aspect-ratio: 3/1) {
+    .scene {
+      --lengths: 2.1;
+    }
+  }
+}
+@keyframes drive {
+  to {
+    translate: calc(-1 * var(--way)) 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes stay {
+  to {
+    translate: var(--way) 0;
+  }
+}
+/* The tyres are 142 of its 2400 in radius: one length of the truck is 968.4 degrees of a wheel. */
+@keyframes roll {
+  to {
+    rotate: calc(var(--lengths) * -968.4deg);
+  }
+}

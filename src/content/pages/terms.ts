@@ -1,228 +1,197 @@
 import { FACTS } from "../facts";
 
-import type { ReadingPageContent } from "../types";
+import type { PageText, Rich } from "../types";
 
-export const TERMS: ReadingPageContent = {
+/** A value written into the text of a contract: it leads to the rule it belongs to, which `rule` names. */
+export interface Blank {
+  value: string;
+  href: string;
+  rule: string;
+}
+
+export interface Clause {
+  id: string;
+  title: string;
+  text: readonly Rich[];
+}
+
+interface Party {
+  id: string;
+  title: string;
+  /** What it owes the other, in the words of the contract. */
+  duty: string;
+  signs: { when: string; text: readonly Rich[] };
+}
+
+interface Terms extends PageText {
+  /** The day the text was last changed. */
+  updated: string;
+  defaults: { id: string; title: string; text: readonly (string | Blank)[]; foot: string };
+  parties: {
+    id: string;
+    seller: Party;
+    buyer: Party & {
+      who: string;
+      /** Until somebody has tried a name on the home page. */
+      anybody: string;
+      sample: string;
+      /** What is left open on the sample, as on a form. */
+      open: readonly string[];
+    };
+  };
+  limits: {
+    id: string;
+    title: string;
+    /** In the order an order meets them. The figure begins the sentence: "7" "ngày để ký hợp đồng…". */
+    items: readonly { days: number; text: string }[];
+  };
+  clauses: readonly Clause[];
+}
+
+export const TERMS: Terms = {
   title: "Điều khoản giao dịch",
+  seoTitle: "Điều khoản giao dịch khi đặt in ly và túi",
   description:
-    "Quyền và nghĩa vụ của hai bên: hình thành giao dịch, ký điện tử, các mốc thời gian, điều khoản mặc định trong hợp đồng, giải quyết tranh chấp.",
-  updated: "2026-12-22",
-  summary: [
-    "Các mức ở trang này là mức mặc định. Trường hợp hợp đồng có quy định khác, áp dụng theo hợp đồng.",
-  ],
-  key: {
+    "Mức mặc định trong hợp đồng, nghĩa vụ và cách ký của hai bên, các thời hạn, phạt vi phạm, bồi thường, bất khả kháng và giải quyết tranh chấp.",
+  updated: "2026-12-25",
+  defaults: {
     id: "dieu-khoan-in-san",
-    title: "Điều khoản mặc định trong hợp đồng",
+    title: "Mức mặc định",
+    text: [
+      "Số lượng giao được chênh lệch ",
+      {
+        value: `±${FACTS.tolerancePercent}%`,
+        href: "/tra-hang-khieu-nai#giao-thieu",
+        rule: "Giao thiếu thùng",
+      },
+      ". Bản in được bảo hành ",
+      {
+        value: `${FACTS.warrantyMonths} tháng`,
+        href: "/tra-hang-khieu-nai#bao-hanh",
+        rule: "Bảo hành chất lượng in",
+      },
+      " kể từ ngày giao hàng. Mỗi mặt hàng có ",
+      { value: `${FACTS.freeSampleRounds} lần`, href: "/mau-in-thu", rule: "Duyệt mẫu in" },
+      " in mẫu miễn phí. Bên vi\u00a0phạm chịu phạt ",
+      {
+        value: `${FACTS.penaltyPercent}%`,
+        href: "#phat-vi-pham",
+        rule: "Phạt vi phạm và bồi thường",
+      },
+      " giá trị phần nghĩa vụ bị vi\u00a0phạm và bồi thường thiệt hại thực tế, trực tiếp.",
+    ],
+    foot: "Chênh lệch tính trên số lượng đặt của từng mặt hàng; khách hàng thanh toán theo số lượng thực giao. Các mức ở trang này là mức mặc định. Trường hợp hợp đồng có quy định khác, áp dụng theo hợp đồng.",
+  },
+  parties: {
+    id: "ky-dien-tu",
+    seller: {
+      id: "ben-ban",
+      title: "Bên bán",
+      duty: "Giao hàng đúng chủng loại, số lượng, chất lượng và thời hạn đã thỏa thuận.",
+      signs: {
+        when: "Ký sau",
+        text: [
+          "Hợp đồng có hiệu lực khi hai bên đã ký, và được lưu tại trang đơn hàng.",
+          "Hợp đồng đã ký có mã QR để [xác minh](/quy-trinh-dat-hang#xac-minh).",
+        ],
+      },
+    },
+    buyer: {
+      id: "ben-mua",
+      title: "Bên mua",
+      who: "Doanh nghiệp có mã số thuế; chúng tôi không bán lẻ.",
+      anybody: "TÊN DOANH NGHIỆP",
+      sample: "Mẫu",
+      open: ["Mã số thuế", "Trụ sở", "Người đại diện"],
+      duty: "Cung cấp thiết kế, duyệt mẫu in, nhận hàng và thanh toán đúng hạn.",
+      signs: {
+        when: "Ký trước",
+        text: [
+          `Bằng mã xác thực (OTP) nhận qua email. Mã dùng được trong ${FACTS.otpMinutes} phút và hết hiệu lực sau ${FACTS.otpTries} lần nhập sai.`,
+          "Hoặc tải lên bản đã ký: tệp PDF ký số hoặc bản quét có chữ\u00a0ký\u00a0tay.",
+          "Thông tin về việc ký được lưu làm bằng chứng. Xem trang [Bảo vệ dữ liệu cá nhân](/bao-mat#khi-ky).",
+        ],
+      },
+    },
+  },
+  limits: {
+    id: "moc-thoi-gian",
+    title: "Thời hạn",
     items: [
       {
-        label: "Dung sai số lượng",
-        value: `±${FACTS.tolerancePercent}%`,
-        note: "Chênh lệch cho phép so với số lượng đặt. Khi giao thiếu, tính trên số thùng của lần giao hàng đó. Xem [Giao thiếu thùng](/tra-hang-khieu-nai#giao-thieu).",
+        days: FACTS.quoteValidityDays,
+        text: "ngày để chấp nhận báo giá, kể từ ngày lập, trừ khi báo giá ghi thời hạn khác.",
+      },
+      { days: FACTS.signDays, text: "ngày để ký hợp đồng, kể từ ngày gửi hợp đồng." },
+      {
+        days: FACTS.signingInstallmentDays,
+        text: "ngày cho khoản thanh toán khi ký hợp đồng, kể từ ngày ký.",
       },
       {
-        label: "Bảo hành chất lượng in",
-        value: `${FACTS.warrantyMonths} tháng`,
-        note: "Kể từ ngày giao hàng. Xem [Bảo hành chất lượng in](/tra-hang-khieu-nai#bao-hanh).",
+        days: FACTS.failedDeliveryReplyDays,
+        text: "ngày để trả lời khi giao hàng không thành công, kể từ ngày nhận thông báo.",
       },
       {
-        label: "In mẫu miễn phí",
-        value: `${FACTS.freeSampleRounds} lần`,
-        note: "Cho mỗi mặt hàng. Xem [Duyệt mẫu in](/mau-in-thu).",
+        days: FACTS.returnWindowDays,
+        text: "ngày để khiếu nại về số lượng, chất lượng, kể từ ngày giao của từng đợt.",
       },
       {
-        label: "Phạt vi phạm",
-        value: `${FACTS.penaltyPercent}%`,
-        note: "Tính trên giá trị phần nghĩa vụ bị vi phạm. Bên vi phạm còn phải bồi thường thiệt hại thực tế, trực tiếp.",
+        days: FACTS.feeDueDays,
+        text: "ngày để thanh toán khoản phí phát sinh, kể từ ngày ghi nhận khoản phí.",
+      },
+      {
+        days: FACTS.disputeTalkDays,
+        text: "ngày để thương lượng khi có tranh chấp, kể từ ngày một bên thông báo bằng văn bản.",
       },
     ],
   },
-  sections: [
-    { id: "ben-ban", title: "Bên bán", slot: "seller" },
-    {
-      id: "ben-mua",
-      title: "Bên mua",
-      point: "Chúng tôi cung cấp cho khách hàng doanh nghiệp có mã số thuế và không bán lẻ.",
-      blocks: [
-        {
-          kind: "p",
-          text: "Nhân viên kinh doanh mở tài khoản cho khách hàng sau khi tiếp nhận [yêu cầu mở tài khoản](/mo-tai-khoan).",
-        },
-      ],
-    },
+  clauses: [
     {
       id: "hinh-thanh",
-      title: "Hình thành giao dịch",
-      point:
-        "Hợp đồng được lập sau khi khách hàng chấp nhận báo giá và có hiệu lực khi hai bên đã ký.",
-      blocks: [
-        {
-          kind: "handover",
-          steps: [
-            { who: "company", by: "Nhân viên kinh doanh", title: "Gửi báo giá" },
-            { who: "customer", title: "Chấp nhận báo giá" },
-            {
-              who: "company",
-              by: "Nhân viên kinh doanh",
-              title: "Lập và gửi hợp đồng",
-              text: "Hợp đồng được lập riêng cho từng đơn hàng.",
-            },
-            { who: "customer", title: "Ký trước" },
-            { who: "company", title: "Ký sau" },
-          ],
-        },
-        {
-          kind: "p",
-          text: "Hợp đồng đã ký được lưu tại trang đơn hàng. Mã QR trên trang chứng nhận ký điện tử mở [trang xác minh](/quy-trinh-dat-hang#xac-minh) của hợp đồng.",
-        },
+      title: "Hình thành hợp đồng",
+      text: [
+        "Nhân viên kinh doanh lập hợp đồng riêng cho từng đơn hàng, sau khi khách hàng chấp nhận báo giá.",
+        "Quá thời hạn ký, hợp đồng không tự hủy. Khách hàng ký được sau khi nhân viên kinh doanh gia hạn.",
       ],
     },
     {
-      id: "ky-dien-tu",
-      title: "Ký điện tử",
-      point: "Khách hàng ký bằng mã xác thực (OTP) gửi qua email, hoặc tải lên bản đã ký.",
-      blocks: [
-        {
-          kind: "choices",
-          joint: "hoặc",
-          items: [
-            {
-              title: "Mã xác thực (OTP) gửi qua email",
-              figure: `${FACTS.otpMinutes} phút`,
-              text: `Mã có hiệu lực trong ${FACTS.otpMinutes} phút. Sau ${FACTS.otpTries} lần nhập sai, mã hết hiệu lực.`,
-            },
-            {
-              title: "Tải lên bản đã ký",
-              figure: "PDF, bản quét",
-              text: "Bản PDF đã ký số, hoặc bản quét có chữ ký tay.",
-            },
-          ],
-        },
-        {
-          kind: "p",
-          text: "Khi khách hàng ký, hệ thống lưu làm bằng chứng họ tên, chức danh, sự đồng ý của người ký, địa chỉ IP, trình duyệt và mã băm của tệp hợp đồng.",
-        },
-      ],
-    },
-    {
-      id: "moc-thoi-gian",
-      title: "Các mốc thời gian",
-      ground: true,
-      point: `Mặc định, khách hàng có ${FACTS.signDays} ngày để ký hợp đồng và ${FACTS.returnWindowDays} ngày để khiếu nại sau mỗi đợt giao hàng.`,
-      blocks: [
-        {
-          kind: "days",
-          items: [
-            {
-              days: FACTS.quoteValidityDays,
-              label: "Hiệu lực báo giá",
-              note: "Áp dụng cho báo giá lập theo yêu cầu của khách hàng, trừ khi báo giá ghi thời hạn khác.",
-            },
-            {
-              days: FACTS.signDays,
-              label: "Ký hợp đồng",
-              note: "Kể từ ngày gửi hợp đồng. Quá thời hạn, hợp đồng không tự hủy; khách hàng ký được sau khi nhân viên kinh doanh gia hạn.",
-            },
-            {
-              days: FACTS.signingInstallmentDays,
-              label: "Thanh toán khi ký hợp đồng",
-              note: "Kể từ ngày ký hợp đồng.",
-            },
-            {
-              days: FACTS.returnWindowDays,
-              label: "Khiếu nại số lượng, chất lượng",
-              note: "Kể từ ngày giao của từng đợt giao hàng.",
-            },
-            {
-              days: FACTS.failedDeliveryReplyDays,
-              label: "Trả lời khi giao hàng không thành công",
-            },
-            {
-              days: FACTS.feeDueDays,
-              label: "Thanh toán khoản phí phát sinh",
-              note: "Kể từ ngày khoản phí được ghi nhận.",
-            },
-          ],
-        },
+      id: "phat-vi-pham",
+      title: "Phạt vi phạm và bồi thường",
+      text: [
+        "Tiền phạt tính trên phần nghĩa vụ bị vi phạm, không tính trên giá trị cả hợp đồng.",
+        "Ngoài tiền phạt, bên vi phạm bồi thường các thiệt hại thực tế, trực\u00a0tiếp do hành vi vi phạm gây ra.",
       ],
     },
     {
       id: "cham-tra",
-      title: "Chậm thanh toán và bất khả kháng",
-      point: "Chúng tôi có quyền yêu cầu khách hàng trả tiền lãi trên số tiền chậm trả.",
-      blocks: [
-        {
-          kind: "p",
-          text: "Tiền lãi tính theo thời gian chậm trả và lãi suất nợ quá hạn trung bình trên thị trường tại thời điểm thanh toán.",
-        },
-        {
-          kind: "p",
-          text: `Bên gặp sự kiện bất khả kháng thông báo bằng văn bản cho bên kia trong thời hạn ${FACTS.forceMajeureNoticeDays} ngày kể từ ngày sự kiện xảy ra và áp dụng các biện pháp hợp lý để hạn chế thiệt hại.`,
-        },
+      title: "Chậm thanh toán",
+      text: [
+        "Chúng tôi có quyền yêu cầu khách hàng trả tiền lãi trên số tiền chậm trả.",
+        "Tiền lãi tính theo thời gian chậm trả và lãi suất nợ quá hạn trung bình trên thị trường tại thời điểm thanh toán.",
+      ],
+    },
+    {
+      id: "bat-kha-khang",
+      title: "Bất khả kháng",
+      text: [
+        `Bên gặp sự kiện bất khả kháng thông báo bằng văn bản cho bên kia trong thời hạn ${FACTS.forceMajeureNoticeDays} ngày kể từ ngày sự kiện xảy ra. Bên đó áp dụng các biện pháp hợp lý để hạn chế thiệt hại.`,
       ],
     },
     {
       id: "thiet-ke",
       title: "Thiết kế của khách hàng",
-      point: "Khách hàng chịu trách nhiệm về thiết kế giao cho chúng tôi in.",
-      blocks: [
-        {
-          kind: "p",
-          text: "Trách nhiệm này bao gồm nội dung, hình ảnh, nhãn hiệu và quyền sở hữu trí tuệ đối với thiết kế.",
-        },
-        {
-          kind: "p",
-          text: "Sản xuất hàng loạt được thực hiện sau khi khách hàng duyệt [mẫu in](/mau-in-thu). Bước in mẫu có thể được bỏ qua khi in lại mẫu đã sản xuất.",
-        },
-      ],
-    },
-    {
-      id: "tom-tat",
-      title: "Thanh toán, giao hàng, trả hàng, hủy đơn hàng",
-      point: "Xem quy định chi tiết tại bốn trang sau.",
-      blocks: [
-        {
-          kind: "register",
-          rows: [
-            {
-              term: "Thanh toán",
-              href: "/thanh-toan",
-              text: "Khách hàng chuyển khoản theo các đợt thanh toán ghi trong hợp đồng.",
-            },
-            {
-              term: "Giao hàng",
-              href: "/giao-hang",
-              text: "Hàng được giao bằng xe của công ty theo từng đợt giao hàng; đơn giá đã gồm vận chuyển, chưa gồm thuế GTGT.",
-            },
-            {
-              term: "Trả hàng",
-              href: "/tra-hang-khieu-nai",
-              text: "Chúng tôi nhận trả hàng khi hàng in sai, hư hỏng hoặc giao sai.",
-            },
-            {
-              term: "Hủy đơn hàng",
-              href: "/huy-don",
-              text: "Khách hàng không phải trả phí khi hủy trước khi sản xuất hàng loạt.",
-            },
-          ],
-        },
+      text: [
+        "Khách hàng chịu trách nhiệm về nội dung, hình ảnh, nhãn hiệu và quyền sở hữu trí tuệ của thiết kế giao cho chúng tôi in.",
+        "Quy định về mẫu in: xem trang [Duyệt mẫu in](/mau-in-thu).",
       ],
     },
     {
       id: "tranh-chap",
       title: "Giải quyết tranh chấp",
-      point:
+      text: [
         "Mọi tranh chấp phát sinh từ hợp đồng trước hết được hai bên giải quyết bằng thương lượng.",
-      figure: `${FACTS.disputeTalkDays} ngày`,
-      blocks: [
-        {
-          kind: "p",
-          text: `Nếu thương lượng không thành trong thời hạn ${FACTS.disputeTalkDays} ngày kể từ ngày một bên thông báo bằng văn bản về tranh chấp, mỗi bên có quyền yêu cầu Tòa án nhân dân có thẩm quyền giải quyết theo quy định của pháp luật Việt Nam.`,
-        },
+        `Nếu thương lượng không thành sau ${FACTS.disputeTalkDays} ngày, mỗi bên có quyền yêu cầu Tòa án nhân dân có thẩm quyền giải quyết theo quy định của pháp luật Việt Nam.`,
       ],
     },
-  ],
-  related: [
-    { href: "/bao-mat", label: "Bảo vệ dữ liệu cá nhân" },
-    { href: "/thanh-toan", label: "Thanh toán" },
   ],
 };

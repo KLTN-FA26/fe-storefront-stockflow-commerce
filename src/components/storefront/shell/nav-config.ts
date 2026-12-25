@@ -1,70 +1,34 @@
 import { APP_ROUTES, CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
-import { PRINT_SAMPLE_LABELS } from "@/constants/print-samples";
-import { GUIDE_PAGES, POLICY_PAGES, SITE_PAGES } from "@/constants/site-pages";
+import { COMPANY_PLACES, DESK_PLACES, type DeskPlace } from "@/constants/desk-pages";
+import { GUIDE_PAGES, POLICY_PAGES, SITE_PAGES, type SitePage } from "@/constants/site-pages";
 
 export type NavLink = {
   href: string;
   label: string;
   highlight?: boolean;
-  /** Sections the link also stands for, so it reads current on their pages. */
-  alsoCurrentOn?: readonly string[];
 };
-export type FooterColumn = { title: string; links: NavLink[] };
+export type FooterColumn = { title: string; links: readonly NavLink[] };
 
 // The business sells cups and packaging printed to its wholesale customers' own designs, B2B only
 // (decided 2026-10-06): a customer designs, asks for a quote, signs a contract and pays its
 // installments by transfer. There is no cart, no retail category tree, no card payment.
 
-/** The catalogue a customer picks from for a design; "Sản phẩm" is the public page about the products. */
-const catalogLink: NavLink = { href: STORE_ROUTES.catalog.list, label: "Danh mục đặt in" };
-const projectsLink: NavLink = { href: STORE_ROUTES.design.projects, label: "Dự án thiết kế" };
-/** The print samples to approve per SKU (D137); the account rail carries the waiting count. */
-const printSamplesLink: NavLink = {
-  href: STORE_ROUTES.printSamples.list,
-  label: PRINT_SAMPLE_LABELS.navLabel,
-};
-const quotesLink: NavLink = { href: STORE_ROUTES.account.quotes.list, label: "Báo giá của tôi" };
-const ordersLink: NavLink = { href: STORE_ROUTES.account.orders.list, label: "Đơn hàng" };
-const paymentsLink: NavLink = { href: STORE_ROUTES.account.payments, label: "Thanh toán" };
 const chatLink: NavLink = { href: STORE_ROUTES.chat.list, label: CHAT_WITH_SALES };
 /** A business that is not a customer yet asks Sales for an account (KE-HOACH sales owner §10.3). */
 const openAccountLink: NavLink = {
   href: APP_ROUTES.openAccount,
   label: "Mở tài khoản doanh nghiệp",
 };
+const toLink = ({ href, label }: DeskPlace): NavLink => ({ href, label });
 
-/** Products and design: the phone menu's first group, which lists quotes and orders under the account group instead. */
-export const browseLinks: NavLink[] = [catalogLink, projectsLink];
+/** A customer's own work: the header's second row. */
+export const mainLinks: NavLink[] = Object.values(DESK_PLACES).map(toLink);
 
-/** A customer's own work, design to order, at the right of the main row. */
-export const mainLinks: NavLink[] = [
-  ...browseLinks,
-  {
-    href: STORE_ROUTES.account.quotes.list,
-    label: "Báo giá & đơn hàng",
-    alsoCurrentOn: [STORE_ROUTES.account.orders.list],
-  },
-];
-
-/** The header's right-hand links on a wide screen; the chat has its own icon link with the badge. */
-export const utilityLinks: NavLink[] = [];
-
-/** The account group of the phone menu. */
-export const accountLinks: NavLink[] = [
-  { href: STORE_ROUTES.account.home, label: "Tài khoản" },
-  quotesLink,
-  printSamplesLink,
-  ordersLink,
-  { href: STORE_ROUTES.account.contracts, label: "Hợp đồng" },
-  { href: STORE_ROUTES.account.invoices, label: "Hóa đơn" },
-  paymentsLink,
-];
+/** What belongs to the company itself: behind the customer's name, a group of its own in the phone menu. */
+export const companyLinks: NavLink[] = COMPANY_PLACES.map(toLink);
 
 /** The help group of the phone menu. */
 export const supportLinks: NavLink[] = [chatLink, openAccountLink];
-
-/** The anchor of the home page's "how ordering works" strip, which the footer links to. */
-export const ORDER_FLOW_ANCHOR = "quy-trinh-dat-in";
 
 /**
  * The public pages in the main row, the same before and after signing in (owner, 22/12/2026): a customer still reads
@@ -76,55 +40,44 @@ export const publicLinks: NavLink[] = [
   { href: SITE_PAGES.orderProcess.href, label: "Quy trình" },
 ];
 export const publicTrailingLinks: NavLink[] = [{ ...SITE_PAGES.contact }];
-export const policyMenu: { label: string; links: NavLink[] } = {
-  label: "Chính sách",
-  links: POLICY_PAGES.map((page) => ({ ...page })),
-};
 
-export const guideMenu: { label: string; links: NavLink[] } = {
-  label: "Hướng dẫn",
-  links: GUIDE_PAGES.map((page) => ({ ...page })),
-};
+type Menu = { label: string; links: readonly SitePage[] };
+export const policyMenu: Menu = { label: "Chính sách", links: POLICY_PAGES };
+export const guideMenu: Menu = { label: "Hướng dẫn", links: GUIDE_PAGES };
 
 /**
- * The footer's first three columns (SO-DO-TRANG.md §4.2): public pages, open to a visitor. The fourth, the account,
- * depends on the session and is drawn by the footer.
+ * The footer's first three columns: every public page once, grouped and named as in the header. The fourth, the
+ * account, depends on the session and is drawn by the footer.
  */
 export const footerColumns: FooterColumn[] = [
   {
-    title: "Sản phẩm và công nghệ in",
+    title: "Đặt in",
     links: [
       SITE_PAGES.products,
-      SITE_PAGES.materials,
       SITE_PAGES.printMethods,
-      SITE_PAGES.designGuide,
-      SITE_PAGES.printSamples,
-    ].map((page) => ({ ...page })),
-  },
-  {
-    title: "Đặt hàng",
-    links: [
-      { ...SITE_PAGES.orderProcess },
-      { ...SITE_PAGES.faq },
-      { ...SITE_PAGES.about },
-      { ...SITE_PAGES.contact },
+      SITE_PAGES.orderProcess,
+      SITE_PAGES.about,
+      SITE_PAGES.contact,
     ],
   },
-  { title: "Chính sách", links: POLICY_PAGES.map((page) => ({ ...page })) },
+  { title: guideMenu.label, links: guideMenu.links },
+  { title: policyMenu.label, links: policyMenu.links },
 ];
 
 export const footerAccountColumn = {
   title: "Tài khoản",
   visitor: [{ href: APP_ROUTES.login, label: "Đăng nhập" }, openAccountLink] as NavLink[],
+  /* Beside the policies of the same names each says whose it is. */
   customer: [
-    { href: STORE_ROUTES.account.home, label: "Tài khoản của tôi" },
-    quotesLink,
-    ordersLink,
-    paymentsLink,
+    ...[DESK_PLACES.orders, DESK_PLACES.payments].map(({ href, label }) => ({
+      href,
+      label: `${label} của tôi`,
+    })),
+    { ...COMPANY_PLACES[0] },
     chatLink,
   ] as NavLink[],
 };
 
-// No COD and no card: a customer pays the installments of the signed contract by bank transfer,
-// with a VietQR code (WF-02, kltn-docs 15 BR-01).
-export const paymentMethods = ["Chuyển khoản ngân hàng", "VietQR"] as const;
+// No COD and no card: a customer pays the installments of the signed contract by bank transfer (WF-02, kltn-docs 15
+// BR-01). The order page may show a VietQR code for it, only where the bank number is set: not promised here.
+export const PAYMENT_LINE = "Thanh toán bằng chuyển khoản ngân hàng";

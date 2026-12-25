@@ -1,15 +1,9 @@
 /**
  * Where things stand in the window, worked out from its size alone: the words' column, the cup on the opening screen
- * and at the design stage, the flat piece beside it with its measuring lines, the blanks at the press, the aisle. The
+ * and at the design stage, the flat piece beside it, the blanks at the press, the aisle and the wall at its end. The
  * scene, the film and the test that nothing lies on anything else (`layout.test.ts`) read the same figures, and the
  * stylesheet lays the column and the opening cup out with the same rules (journey.module.css).
  */
-
-/** The stored size of the cup's flat print area, when the print configuration answered. */
-export interface FlatArea {
-  widthMm: number;
-  heightMm: number;
-}
 
 export interface Box {
   left: number;
@@ -27,34 +21,61 @@ export const CUP_PICTURE = {
   foot: 0.927,
 } as const;
 /** Width over height of the wall laid flat (`FLAT` of band-scene.ts): the 12 oz template and the bare strip under it. */
-export const PIECE_ASPECT = 2.089;
+export const PIECE_ASPECT = 2.104;
 /** The cup's middle on the opening screen, in shares of the column and the stage; its size in its own unit. */
-export const HERO_CUP = { x: 0.7, y: 0.47, size: 0.78, most: 0.845 } as const;
-
-/** Off the sheet's top to its measuring line, and from a line to the far side of its figure, in pixels. */
-export const DIMS = { gap: 18, label: 26 } as const;
+const HERO_CUP = { x: 0.7, y: 0.47, size: 0.78, most: 0.845 } as const;
 
 /** What the words take of the column, and the air kept between them and any object. */
 const WORDS = 0.335;
 const AIR = 0.03;
 /** Where the cup's foot stands on the table, down the stage. */
 const FLOOR = 0.82;
-/** The middle the words, the cup and its flat piece have in common, down the stage. */
-const LEVEL = 0.5;
-/** The air between the words and the cup, and between the cup and its flat piece, in shares of the column. */
-const BETWEEN = 0.044;
-/** The cup's share of the width it has together with the flat piece: it stays the larger thing to look at. */
-const CUP_SHARE = 0.4;
-/** Where the cup stands alone, across what the words leave free: near where it stands beside the flat piece later. */
+/** The middle the cup and its flat piece have in common, down the stage: under the piece stands what it is. */
+const LEVEL = 0.485;
+/** The air between the cup and its flat piece, in shares of the column. */
+const BETWEEN = 0.055;
+/** How much closer the camera creeps to what stands at a place while the page goes through it (direct.ts). */
+export const CREEP = 0.03;
+/** Where the cup stands beside its flat piece it has done so for all of the place before and half of this one. */
+const LEANT = 1 + CREEP * 1.5;
+/** Where the cup stands alone, across what the words leave free. */
 const ALONE = 0.46;
-/** The page's own margin inside its column: `--page-x` of globals.css, as `column` below is its `--page-w`. */
-const EDGE = 40;
+/** The page's column and the margin inside it, in rem: `--page-w` and `--page-x` of globals.css. */
+const COLUMN = 85;
+const EDGE = 2.5;
 
 /** The first stack's left edge, the front one's right and the last one's, in shares of the photograph of the blanks. */
 const STACKS = { left: 0.035, front: 0.86, right: 0.98 } as const;
 
+/** Where the first of them comes to rest across the window at the latest: its left part is the words'. */
+const CLEAR = 0.462;
+/** How far down the photograph the front stack stands, and how far down the stage that may come. */
+const FRONT_FOOT = 0.93;
+const LOWEST = 0.9;
+
+/**
+ * The aisle as the film draws it (film.ts), in units of its photograph's height at the end wall: that wall's free part,
+ * which the words of the stage are lettered on. Above the pallet truck, left of the pipe, under the roof's beams.
+ */
+const WALL = { left: -0.168, right: 0.126, top: -0.286 } as const;
+/**
+ * How far down the aisle the lens stands at rest, 1 being its end wall, how close it has drawn that by then, where its
+ * horizon is down the stage, and the rem left over that wall: the camera goes on, and the words are gone before they
+ * reach the header.
+ */
+const AISLE = { x: 0.51, at: 0.1, closest: 1.5, down: 0.62, over: 3.25 } as const;
+/** The words' block on the wall: how wide it is laid out, in rem, how high for that, and what of the wall it takes. */
+const LETTERED = { rem: 40, share: 0.9, tall: 36 / 40 } as const;
+
+/** Air kept between what stands on the ground and the names at the foot, in pixels. */
+export const STAGE_KEEP = 30;
+
 /** How much further than itself the photograph of the blanks was drawn, in its own widths and heights. */
 export const BEYOND = { left: 0.6, below: 0.35 } as const;
+/** The dock's photograph goes on beyond itself too, for the lens that flies over its yard: scripts/extend-dock.py. */
+export const DOCK = { src: "/landing/plates/p5-dock-wide.webp", across: 1.24, down: 1.2 } as const;
+/** The part of the front stack the lens comes out of (projection.ts: `PAPER`), in shares of that photograph. */
+export const NEAR = { left: 0.3825, top: 0.541, width: 0.34, height: 0.28 } as const;
 
 export interface CupPose {
   /** The middle of its picture and the height of that. */
@@ -63,20 +84,10 @@ export interface CupPose {
   height: number;
 }
 
-export const cupBody = ({ x, y, height }: CupPose): Box => {
-  const width = height * CUP_PICTURE.aspect;
-  return {
-    left: x + (CUP_PICTURE.left - 0.5) * width,
-    right: x + (CUP_PICTURE.right - 0.5) * width,
-    top: y + (CUP_PICTURE.top - 0.5) * height,
-    bottom: y + (CUP_PICTURE.foot - 0.5) * height,
-  };
-};
-
-/** `width` and `height`: the stage, which is the window less the header. */
-export function layoutFor(width: number, height: number) {
-  const column = Math.min(width, Math.max(1360, height * 1.9));
-  const pad = (width - column) / 2 + EDGE;
+/** `width` and `height`: the stage, which is the window less the header; `rem`: the page's own, which grows with it. */
+export function layoutFor(width: number, height: number, rem = 16) {
+  const column = Math.min(width, Math.max(COLUMN * rem, height * 1.9));
+  const pad = (width - column) / 2 + EDGE * rem;
   const unit = Math.min(height * 1.25, column * 0.55);
   /** A photograph of 16:9 that covers the stage. */
   const frame = { width: Math.max(width, (height * 16) / 9), height: 0 };
@@ -110,53 +121,46 @@ export function layoutFor(width: number, height: number) {
   const alone = Math.min(0.8 * height * wide, free * 0.6);
   const design = standing(words.right + free * ALONE - alone / 2, FLOOR * height, alone);
 
-  // The cup steps back a little on the table, which brings its middle level with the words'; the flat piece hangs in the
-  // air beside it, whole, level with both, and ends where the page does. It is a drawing: it stands on nothing.
+  // Their words gone, the cup goes over to where those stood, as large as it was, and the flat piece hangs in the air
+  // beside it, whole and level with it, up to the line the page ends on. It is a drawing: it stands on nothing.
   const between = column * BETWEEN;
-  const body = Math.min((free - 2 * between) * CUP_SHARE, height * 0.5);
-  const start = words.right + between;
-  const flat = standing(start, LEVEL * height + ((body / wide) * deep) / 2, body);
-  const across = edge - start - body - between;
+  const [side, room] = [width / 2 - (width / 2 - pad) / LEANT, (width - 2 * pad) / LEANT];
+  const body = Math.min(alone, (room - between) * 0.34);
+  const flat = standing(side, LEVEL * height + ((body / wide) * deep) / 2, body);
+  const across = Math.min(room - body - between, height * 0.6 * PIECE_ASPECT);
+  // What a low window leaves of the width is shared out on both sides.
+  const spare = (room - body - between - across) / 2;
+  flat.x += spare;
+  const left = side + spare + body + between;
   const top = LEVEL * height - across / PIECE_ASPECT / 2;
-  const sheet: Box = {
-    left: edge - across,
-    right: edge,
-    top,
-    bottom: top + across / PIECE_ASPECT,
-  };
-  const dims = {
-    across: {
-      left: sheet.left,
-      right: sheet.right,
-      top: sheet.top - DIMS.gap - DIMS.label,
-      bottom: sheet.top - DIMS.gap + 5,
-    } satisfies Box,
-    // The height stands on the page's edge too, where the piece leans in from it; this is its figure, at the line's foot.
-    upright: {
-      left: sheet.right - 88,
-      right: sheet.right,
-      top: sheet.bottom + 4,
-      bottom: sheet.bottom + DIMS.label,
-    } satisfies Box,
-  };
+  const sheet: Box = { left, right: left + across, top, bottom: top + across / PIECE_ASPECT };
 
   // The photograph of the blanks stands beside the words and goes on behind them, to the left and below (BEYOND).
-  const stacksFrom = words.right + column * AIR;
+  const stacksFrom = Math.max(words.right + column * AIR, width * CLEAR);
   // All four stacks where the window is wide; on a taller one the picture stays large and the last of them runs out of it.
   const shown = Math.max(
     (width - stacksFrom) / (STACKS.right - STACKS.left),
-    Math.min(height * 1.53, (width - EDGE / 2 - stacksFrom) / (STACKS.front - STACKS.left)),
-    // The window is always full.
-    stacksFrom / (BEYOND.left + STACKS.left - 0.01),
+    Math.min(height * 1.53, (width - pad / 2 - stacksFrom) / (STACKS.front - STACKS.left)),
+    // The window is full downwards; to the left the table goes on into the dark (film.ts).
     ((height * 16) / 9 / (1 + BEYOND.below)) * 1.01,
   );
+  const tall = (shown * 9) / 16;
+  // Over a low window the lens stands higher: the front stack keeps its foot in the picture.
+  const raised = Math.min(0, LOWEST * height - FRONT_FOOT * tall);
   const blanks: Box = {
     left: stacksFrom - STACKS.left * shown,
     right: stacksFrom + (1 - STACKS.left) * shown,
-    top: 0,
-    bottom: (shown * 9) / 16,
+    top: raised,
+    bottom: raised + tall,
   };
   const stacks: Box = { ...blanks, left: stacksFrom, right: width };
+
+  // The lens goes as far down the aisle as lets the words on its end wall be read, all of them under the header.
+  const seen = Math.min(
+    (AISLE.closest / (1 - AISLE.at)) * frame.height,
+    (AISLE.down * height - AISLE.over * rem) / -WALL.top,
+  );
+  const lettered = (WALL.right - WALL.left) * LETTERED.share;
 
   return {
     column,
@@ -168,11 +172,20 @@ export function layoutFor(width: number, height: number) {
     design,
     flat,
     sheet,
-    dims,
     blanks,
     stacks,
-    /** The far end of the aisle, in shares of the window: right of the words, a little under the middle. */
-    aisle: { x: Math.min(0.7, (words.right / width + 1) / 2), y: 0.52 },
+    aisle: {
+      x: AISLE.x,
+      /** Where the lens sets off from and where it comes to rest: down the aisle, how close, its horizon in the window. */
+      from: { at: 0.01, close: 1, y: 0.52 },
+      to: { at: AISLE.at, close: (seen * (1 - AISLE.at)) / frame.height, y: AISLE.down },
+      /** The words' block on the wall: its middle in the aisle's units, and what of its laid out size a unit gives it. */
+      words: {
+        x: (WALL.left + WALL.right) / 2,
+        y: WALL.top + (lettered * LETTERED.tall) / 2,
+        scale: lettered / (LETTERED.rem * rem),
+      },
+    },
   };
 }
 

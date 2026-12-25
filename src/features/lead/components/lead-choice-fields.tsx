@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useController, type Control } from "react-hook-form";
 
 import { BRAND } from "@/constants/brand";
@@ -8,6 +7,7 @@ import { SITE_PAGES } from "@/constants/site-pages";
 import { cn } from "@/lib/cn";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { IntentLink } from "@/components/storefront/intent-link";
 
 import {
   LEAD_INTEREST_LABELS,
@@ -21,7 +21,7 @@ import { FieldError } from "./lead-field";
 type LeadControl = Control<LeadFormInput, unknown, LeadFormValues>;
 
 const CHOICE =
-  "border-border-default has-[[data-state=checked]]:border-accent has-[[data-state=checked]]:bg-bg-subtle flex min-h-11 cursor-pointer items-center gap-3 rounded-[var(--r-md)] border px-3 text-sm font-medium";
+  "has-[[data-state=checked]]:border-ink-primary has-[[data-state=checked]]:bg-bg-subtle flex min-h-12 cursor-pointer items-center gap-3 rounded-[var(--r-sm)] border border-(--field-line) bg-(--field) px-3.5 font-medium";
 
 /** Cups, kraft bags: either, both, or none. */
 export function LeadInterestsField({ control }: { control: LeadControl }) {
@@ -36,11 +36,12 @@ export function LeadInterestsField({ control }: { control: LeadControl }) {
   };
 
   return (
-    <fieldset className="grid gap-1.5 sm:col-span-2">
-      <legend className="text-ink-primary mb-1.5 text-sm font-medium">
-        Sản phẩm quan tâm <span className="text-ink-tertiary font-normal">(không bắt buộc)</span>
+    <fieldset className="sm:col-span-2">
+      <legend className="text-support mb-2 leading-snug font-medium">
+        Sản phẩm quan tâm{" "}
+        <span className="text-ink-tertiary text-note ml-1 font-normal">(không bắt buộc)</span>
       </legend>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-5">
         {LEAD_INTERESTS.map((interest) => (
           <Label key={interest} className={CHOICE}>
             <Checkbox
@@ -59,42 +60,43 @@ export function LeadInterestsField({ control }: { control: LeadControl }) {
 /** A policy page in a new tab, so what was typed into the form stays. */
 function PolicyLink({ href, children }: { href: string; children: string }) {
   return (
-    <Link
+    <IntentLink
       href={href}
       target="_blank"
       rel="noopener"
-      className="text-accent focus-visible:ring-accent rounded-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      className="m-link text-ink-primary underline underline-offset-4"
     >
       {children}
-    </Link>
+    </IntentLink>
   );
 }
 
 /** Required: the details are processed only with the person's consent; the privacy page says what is kept. */
 export function LeadConsentField({ control }: { control: LeadControl }) {
   const {
-    field: { value, onChange, onBlur },
+    field: { ref, value, onChange, onBlur },
     fieldState,
   } = useController({ control, name: "consent" });
   const error = fieldState.error?.message;
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2">
       <Label
         htmlFor="lead-consent"
         className={cn(
-          "items-start gap-3 text-sm leading-6 font-normal",
+          "items-start gap-3 font-normal",
           error ? "text-danger-ink" : "text-ink-secondary",
         )}
       >
         <Checkbox
+          ref={ref}
           id="lead-consent"
           checked={value}
           onCheckedChange={(checked) => onChange(checked === true)}
           onBlur={onBlur}
+          aria-required
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "lead-consent-error" : undefined}
           aria-labelledby="lead-consent-text"
-          className="mt-1"
         />
         <span id="lead-consent-text">
           Tôi đồng ý để {BRAND.name} xử lý dữ liệu cá nhân đã cung cấp cho mục đích liên hệ tư vấn
@@ -102,11 +104,13 @@ export function LeadConsentField({ control }: { control: LeadControl }) {
         </span>
       </Label>
       {/* Outside the label, so following a link does not tick the box. */}
-      <p className="text-ink-tertiary pl-7 text-xs">
+      <p className="text-ink-secondary text-note pl-9">
         Xem <PolicyLink href={SITE_PAGES.privacy.href}>{SITE_PAGES.privacy.label}</PolicyLink> và{" "}
         <PolicyLink href={SITE_PAGES.terms.href}>{SITE_PAGES.terms.label}</PolicyLink>.
       </p>
-      <FieldError id="lead-consent" error={error} />
+      <div className="pl-9">
+        <FieldError id="lead-consent" error={error} />
+      </div>
     </div>
   );
 }

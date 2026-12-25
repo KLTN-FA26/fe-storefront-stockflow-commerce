@@ -1,9 +1,11 @@
 import { LANDING_ASSETS } from "../data/landing-assets";
 import { DOCK_KEEP, GROUND } from "../shelf-layout";
-import { fetchPicture, openFilm, type Film, type Frame, type Instant, type Leg } from "./film";
-import { layoutFor } from "./layout";
-import { printPlate } from "./plate-print";
-import { during, eased, FILM_LENGTH, placeAt, PLACES } from "./reel";
+import { fetchPicture, type Film, type Frame, type Instant, type Leg } from "./film";
+import { cardRests } from "./card";
+import { quiet, soon } from "./idle";
+import { DOCK, type Layout, layoutFor } from "./layout";
+import { printNear, printPlate } from "./plate-print";
+import { during, eased, FILM_LENGTH, type Place, placeAt, PLACES, WHITE, YARD } from "./reel";
 
 /**
  * Loads the film and says which frame of it belongs to a moment. The pictures come one after another in the order the
@@ -13,19 +15,22 @@ import { during, eased, FILM_LENGTH, placeAt, PLACES } from "./reel";
 
 /** Seconds of one frame's exposure. */
 const EXPOSURE = 1 / 70;
-const REEL: readonly { name: string; src: string }[] = [
-  { name: "bare", src: LANDING_ASSETS.S3.src },
-  { name: "blanksDepth", src: "/landing/real/s3-depth.webp" },
-  { name: "aisle", src: LANDING_ASSETS.S6.src },
-  { name: "dock", src: LANDING_ASSETS.P5.src },
+/** `ahead`: the place from which a picture is fetched: some ten notches of the wheel before the camera needs it. */
+const REEL: readonly { name: string; src: string; ahead: Place["id"] }[] = [
+  { name: "blanks", src: LANDING_ASSETS.S3.src, ahead: "counter" },
+  { name: "blanksDepth", src: "/landing/real/s3-depth.webp", ahead: "counter" },
+  { name: "aisle", src: LANDING_ASSETS.S6.src, ahead: "flat" },
+  { name: "dock", src: DOCK.src, ahead: "quote" },
 ];
 
 /** Which leg of the film a place is come to by, and stands at the end of. */
-const LEG_TO: Partial<Record<(typeof PLACES)[number]["id"], Leg>> = {
+const LEG_TO: Partial<Record<Place["id"], Leg>> = {
   print: "warehouse",
   warehouse: "warehouse",
   dock: "dock",
   shelf: "dock",
+  price: "dock",
+  ink: "dock",
 };
 
 export interface Eye {
@@ -36,7 +41,7 @@ export interface Eye {
   pitch: number;
 }
 
-const share = (now: number, id: (typeof PLACES)[number]["id"]) => {
+const share = (now: number, id: Place["id"]) => {
   const { from, way } = placeAt(id);
   return Math.min(1, Math.max(0, (now - from) / way));
 };
@@ -48,23 +53,86 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
  */
 const still = (point: number, goal: number, close: number) => (point * close - goal) / (close - 1);
 
-/** How close to the paper of the front stack the lens sets off from, and how close to the dark hall it goes. */
-const PAPER = { x: 0.553, y: 0.607, close: 9.5 };
+/**
+ * Where the lens sets off from: so near the front stack that the white between the two names on its top sheet is all
+ * there is, and how close to the dark hall behind the press it goes on. The stacks are printed long before they are seen:
+ * paper is printed flat, then cut.
+ */
+const PAPER = { x: 0.5525, y: 0.681, close: 17 };
 const HALL = { x: -0.07, y: 0.1, close: 7 };
-/** The gate of the dock, open on the racks behind it, on the dock's photograph, and how close it is seen first. */
-const GATE = { x: 0.893, y: 0.543, close: 7 };
-const GATE_STILL = { x: still(GATE.x, 0.5, GATE.close), y: still(GATE.y, 0.5, GATE.close) };
 
-/** When the signed paper gives way to the paper of the stack, in shares of the way there: both fill the window. */
-export const WHITE = { from: 0.4, to: 0.54 };
+/** Where the photograph of the blanks lies in the window at a moment, in shares of it: left, top, width and height. */
+export const tableSeen = (
+  now: number,
+  { blanks }: Layout,
+  { width, height }: { width: number; height: number },
+  lean = 0,
+) => {
+  const p = share(now, "warehouse");
+  const box = {
+    x: blanks.left / width,
+    y: blanks.top / height,
+    w: (blanks.right - blanks.left) / width,
+    h: (blanks.bottom - blanks.top) / height,
+  };
+  // Off the paper it fills the window with, back to the table; then on past it into the hall behind the press.
+  const to = p > 0 ? HALL : PAPER;
+  const goal = p > 0 ? { x: 0.46, y: 0.45 } : { x: 0.5, y: 0.5 };
+  const x = still(box.x + to.x * box.w, goal.x, to.close);
+  const y = still(box.y + to.y * box.h, goal.y, to.close);
+  const close =
+    to.close ** (p > 0 ? during(p, 0, 0.72) : 1 - during(share(now, "print"), WHITE.leaves, 1)) *
+    (1 + 0.03 * lean);
+  return [x + (box.x - x) * close, y + (box.y - y) * close, box.w * close, box.h * close] as const;
+};
 
-/** The dock comes out of the racks: how much of it is seen, and how close, about which point of its photograph. */
-export const dockSeen = (now: number) => {
-  const p = share(now, "dock");
+/**
+ * The gate of the dock, open on the racks behind it, on the dock's photograph, and how close it is seen first: as close
+ * as a dot of the photograph takes `dots` of the window's, or it would be seen that it is one.
+ */
+const GATE = { x: 0.893, y: 0.543, close: 4, dots: 2.3 };
+
+/** Where the lens is in the aisle at a moment: its horizon in the window, how far down it is and how close it draws. */
+const inAisle = (now: number, { aisle }: Layout, lean = 0) => {
+  const { from, to } = aisle;
+  const down = during(share(now, "warehouse"), 0.18, 1);
+  // On down it and round to the racks on its right, which are what is seen through the dock's gate.
+  const on = during(share(now, "dock"), 0, 0.62);
+  const close = from.close * (to.close / from.close) ** down * (1 + 0.025 * lean) * 1.12 ** on;
   return {
-    ...GATE_STILL,
-    seen: during(p, 0.42, 0.53),
-    close: GATE.close ** (1 - during(p, 0.4, 1)),
+    x: mix(aisle.x, 0.3, on),
+    y: mix(mix(from.y, to.y, down), 0.52, on),
+    at: mix(from.at, to.at, down) + 0.3 * on,
+    close,
+  };
+};
+
+/** Where what is lettered on the aisle's end wall lies in the window then, and what of its laid out size it has. */
+export const onWall = (
+  now: number,
+  at: Layout,
+  { width, height }: { width: number; height: number },
+  lean = 0,
+) => {
+  const lens = inAisle(now, at, lean);
+  const unit = (lens.close / (1 - lens.at)) * at.frame.height;
+  const { x, y, scale } = at.aisle.words;
+  return { x: lens.x * width + x * unit, y: lens.y * height + y * unit, scale: scale * unit };
+};
+
+/**
+ * The dock comes out of the racks: how much of it is seen, and how close, about which point of its photograph. `across`:
+ * how wide the photograph lies in the window, in its pixels.
+ */
+export const dockSeen = (now: number, across: number) => {
+  const p = share(now, "dock");
+  // On a wall of screens too it comes nearer by something.
+  const first = Math.max(1.2, Math.min(GATE.close, (GATE.dots * LANDING_ASSETS.P5.width) / across));
+  return {
+    x: still(GATE.x, 0.5, first),
+    y: still(GATE.y, 0.5, first),
+    seen: during(p, YARD.comes, YARD.to),
+    close: first ** (1 - during(p, YARD.comes, 1)),
   };
 };
 
@@ -74,18 +142,18 @@ export const overYard = (now: number): Eye => {
   const down = eased(Math.min(1, share(now, "shelf") / 0.7));
   return {
     x: mix(0, GROUND.x, down),
-    // It comes down first and goes forward close over the ground.
-    y: 1.45 * (GROUND.y / 1.45) ** Math.min(1, down * 1.12),
-    z: mix(0, GROUND.z, down),
+    // Forward sooner than down: what lies under it is then never nearer than the picture of the yard begins.
+    y: 1.45 * (GROUND.y / 1.45) ** down,
+    z: mix(0, GROUND.z, Math.sin((down * Math.PI) / 2)),
     pitch: mix(0, GROUND.pitch, down),
   };
 };
 
-export interface Projection {
-  /** Whether the way into this place can be shown. */
-  loaded(place: number): boolean;
-  /** Everything is in: the moment for heavier things. */
-  complete(): boolean;
+interface Projection {
+  /** The camera has come to this place: what it needs some way further on is fetched. */
+  ahead(place: number): void;
+  /** Whether the way into this place can be shown; what is `waited` for comes at once. */
+  loaded(place: number, waited: boolean): boolean;
   print(ink: string, name: string): void;
   /** Draws the film at a moment. `leans` says how far the scroll is through each place's room. */
   show(now: number, leans: readonly number[], rate: number): void;
@@ -100,118 +168,113 @@ const fetchTwice = (src: string) =>
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 export function mountProjection({
+  film,
   canvas,
   stage,
   calm,
+  rem,
   failed,
 }: {
+  film: Film;
+  /** What it is shown on. */
   canvas: HTMLCanvasElement;
   stage: HTMLElement;
   /** True while nothing on the page moves. */
   calm: () => boolean;
+  /** The page's own rem, in pixels. */
+  rem: () => number;
   /** A picture is not to be had, or the film's canvas is lost: there is no film without them. */
   failed: () => void;
-}): Projection | null {
-  const film: Film | null = openFilm(canvas);
-  if (!film) return null;
+}): Projection {
   // The graphics memory was taken away in the middle of a visit: the screens are stacked, as without WebGL.
   const onLost = () => failed();
   canvas.addEventListener("webglcontextlost", onLost);
   let photo: ImageBitmap | null = null;
   const bench = document.createElement("canvas");
+  const near = document.createElement("canvas");
   let look = { ink: "", name: "" };
   let round = 0;
+  /** The print that is on the blanks, or on its way there. */
+  let printing: string | null = null;
   let gone = false;
-  let all = false;
-  /** The place last asked for and not here yet: its pictures go before the others. */
-  let wanted = 0;
   let drawn = "";
+  /** The pictures on their way, or here. */
+  const sent = new Set<string>();
 
-  /** Waits for a moment in which the page stands still, but never long. */
-  const quiet = async () => {
-    for (let tries = 0; tries < 24 && !calm() && !gone; tries += 1) await wait(50);
-    await new Promise<void>((resolve) =>
-      "requestIdleCallback" in window
-        ? window.requestIdleCallback(() => resolve(), { timeout: 200 })
-        : setTimeout(resolve, 16),
-    );
-  };
-  const develop = () => {
-    if (!photo || gone) return;
-    printPlate(bench, photo, look.ink, look.name);
-    film.put("blanks", bench);
-    drawn = "";
-  };
   const needs = (place: number): readonly string[] => {
     const leg = LEG_TO[PLACES[place]!.id];
     return leg ? film.needs(leg) : [];
   };
-  const load = async () => {
-    // All are sent for at once; what waits its turn is only their way to the graphics memory.
-    const left = REEL.map(({ name, src }) => ({ name, coming: fetchTwice(src) }));
-    while (left.length) {
-      const needed = needs(wanted);
-      const urgent = left.findIndex(({ name }) => needed.includes(name));
-      const [{ name, coming }] = left.splice(Math.max(0, urgent), 1) as [(typeof left)[number]];
-      const picture = await coming;
-      // The camera stands waiting for an urgent one, so there is no move for it to disturb.
-      if (urgent < 0 || film.has(...needed)) await quiet();
-      if (gone) return;
-      if (!picture) return failed();
-      if (name === "bare") {
-        film.put(name, picture);
-        photo = picture;
-        develop();
-      } else {
-        film.put(name, picture);
-        picture.close();
+  /** The place the camera waits for. */
+  let wanted = -1;
+  const urgent = (name: string) => wanted >= 0 && needs(wanted).includes(name);
+  /** The next moment for a piece of work on a picture: right after this one when the camera stands waiting for it. */
+  const turn = (name: string) => () => (urgent(name) ? soon() : quiet(calm));
+  /** Prints the blanks, and what the lens sees of them first in a picture of its own. */
+  const develop = async () => {
+    const { ink, name } = look;
+    const print = `${ink}|${name}`;
+    if (!photo || gone || printing === print) return;
+    printing = print;
+    const late = () => gone || printing !== print;
+    const next = turn("blanks");
+    await cardRests();
+    for (const [title, canvas, steps] of [
+      ["blanks", bench, printPlate(bench, photo, ink, name)],
+      ["blanksNear", near, printNear(near, photo, ink, name)],
+    ] as const) {
+      for (const step of steps) {
+        await next();
+        if (late()) return;
+        step();
       }
+      if (!(await film.lay(title, canvas, next, late))) return;
       drawn = "";
     }
-    all = true;
+    // Another print is drawn anew; until then the two only take up memory.
+    bench.width = near.width = 0;
   };
-  void load();
+  /** One picture's way to the graphics memory. */
+  const load = async (name: string, src: string) => {
+    const picture = await fetchTwice(src);
+    if (gone) return;
+    if (!picture) return failed();
+    if (name === "blanks") {
+      photo = picture;
+      return develop();
+    }
+    await film.lay(name, picture, turn(name));
+    picture.close();
+    drawn = "";
+  };
+  const send = (due: (each: (typeof REEL)[number]) => boolean) => {
+    for (const each of REEL) {
+      if (sent.has(each.name) || !due(each)) continue;
+      sent.add(each.name);
+      void load(each.name, each.src);
+    }
+  };
 
   /** One instant of a leg: the figures of its two rooms (film.ts). */
   const instant = (leg: Leg, now: number, leans: readonly number[]): Instant => {
     const { clientWidth: width, clientHeight: height } = stage;
-    const at = layoutFor(width, height);
+    const at = layoutFor(width, height, rem());
     const lean = (id: "print" | "warehouse") => leans[placeAt(id).index] ?? 0;
+    const aisle = inAisle(now, at, lean("warehouse"));
     if (leg === "warehouse") {
-      const back = share(now, "print");
       const p = share(now, "warehouse");
-      const box = {
-        x: at.blanks.left / width,
-        y: at.blanks.top / height,
-        w: (at.blanks.right - at.blanks.left) / width,
-        h: (at.blanks.bottom - at.blanks.top) / height,
-      };
-      // Off the paper it fills the window with, back to the table; then on past it into the hall behind the press.
-      const to = p > 0 ? HALL : PAPER;
-      const goal = p > 0 ? { x: at.aisle.x - 0.12, y: 0.45 } : { x: 0.5, y: 0.5 };
-      const point = { x: box.x + to.x * box.w, y: box.y + to.y * box.h };
-      const [x, y] = [still(point.x, goal.x, to.close), still(point.y, goal.y, to.close)];
-      const close =
-        to.close ** (p > 0 ? during(p, 0, 0.72) : 1 - during(back, WHITE.from, 1)) *
-        (1 + 0.03 * lean("print"));
       return [
-        [x + (box.x - x) * close, y + (box.y - y) * close, box.w * close, box.h * close],
-        [0.012 * lean("print"), during(back, 0.62, 1) * 1.1, 1 - during(p, 0.36, 0.62)],
-        [at.aisle.x, at.aisle.y, mix(-0.02, 0.18, during(p, 0.2, 1)) + 0.02 * lean("warehouse")],
-        [during(p, 0.42, 1), during(p, 0.38, 0.62)],
+        tableSeen(now, at, { width, height }, lean("print")),
+        [0.012 * lean("print"), 1 - during(p, 0.36, 0.56)],
+        [aisle.x, aisle.y, aisle.at, aisle.close],
+        [during(p, 0.36, 0.9), during(p, 0.34, 0.54)],
       ];
     }
-    const p = share(now, "dock");
     const eye = overYard(now);
-    const dock = dockSeen(now);
+    const dock = dockSeen(now, at.frame.width);
     return [
-      // On down the aisle and round to the racks on its right, which are what is seen through the dock's gate.
-      [
-        mix(at.aisle.x, 0.3, during(p, 0, 0.62)),
-        at.aisle.y,
-        mix(0.18, 0.5, during(p, 0, 0.62)) + 0.02 * lean("warehouse"),
-      ],
-      [2, 1 - dock.seen],
+      [aisle.x, aisle.y, aisle.at, aisle.close],
+      [2, 1 - during(share(now, "dock"), YARD.from, YARD.dark)],
       [eye.x, eye.y, eye.z, eye.pitch],
       [dock.x - 0.5, dock.y - 0.5, dock.close, dock.seen],
     ];
@@ -225,35 +288,39 @@ export function mountProjection({
   };
 
   return {
-    loaded(place) {
-      const here = film.ready() && film.has(...needs(place));
-      if (!here) wanted = place;
+    ahead(place) {
+      send(({ ahead }) => placeAt(ahead).index <= place);
+    },
+    loaded(place, waited) {
+      const names = needs(place);
+      if (!names.length) return true;
+      const here = film.ready() && film.has(...names);
+      if (here && wanted === place) wanted = -1;
+      if (!here && waited) {
+        wanted = place;
+        send(({ name }) => names.includes(name));
+      }
       return here;
     },
-    complete: () => all && film.ready(),
     print(ink, name) {
       if (look.ink === ink && look.name === name) return;
       look = { ink, name };
       const mine = (round += 1);
       void (async () => {
         await wait(160);
-        await quiet();
-        if (!gone && mine === round) develop();
+        if (mine === round) await develop();
       })();
     },
     show(now, leans, rate) {
       const leg = legAt(now);
       const { clientWidth: width, clientHeight: height } = stage;
       if (!leg || !width || !height) return;
-      const id = leg === "dock" ? "dock" : leg;
-      const { from, there } = placeAt(
-        id === "dock" && now > placeAt("shelf").leaves ? "shelf" : id,
-      );
+      const { from, there } = placeAt(now > placeAt("shelf").leaves ? "shelf" : leg);
       const moving = now > from && now < there;
       const half = moving ? (EXPOSURE / 2) * Math.min(2, Math.abs(rate)) : 0;
       const opens = instant(leg, Math.max(0, now - half), leans);
       const closes = half > 0.0004 ? instant(leg, Math.min(FILM_LENGTH, now + half), leans) : opens;
-      const { frame } = layoutFor(width, height);
+      const { frame } = layoutFor(width, height, rem());
       const view = [width / frame.width, height / frame.height] as const;
       const next: Frame = {
         leg,

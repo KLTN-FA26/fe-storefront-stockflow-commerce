@@ -189,45 +189,9 @@ export const LAYOUT_NAMES: Record<PrintLayout, string> = {
 
 /** The photographs' box, 4:5, as an SVG view box; the flat sheet beside it has its own. */
 export const PICTURE_BOX = { width: 100, height: 125 } as const;
-export const FLAT_BOX = { width: 100, height: 60 } as const;
+const FLAT_BOX = { width: 100, height: 60 } as const;
 
 const n = (value: number) => Number(value.toFixed(2));
-
-/** The print area of a layout as an SVG path over the product's photograph (in `PICTURE_BOX`). */
-export function areaOnPicture(look: ProductLook, layout: PrintLayout): string {
-  const { width: W, height: H } = PICTURE_BOX;
-  if (look.shape === "BAG") {
-    const { left, right, top, bottom } = look.panel;
-    const wide = right - left;
-    const tall = bottom - top;
-    const inset = layout === "FULL_WRAP" ? 0.03 : 0.16;
-    const x0 = (left + wide * inset) * W;
-    const x1 = (right - wide * inset) * W;
-    const y0 = (top + tall * (layout === "FULL_WRAP" ? 0.04 : 0.2)) * H;
-    const y1 = (bottom - tall * (layout === "FULL_WRAP" ? 0.03 : 0.14)) * H;
-    return `M${n(x0)} ${n(y0)}H${n(x1)}V${n(y1)}H${n(x0)}Z`;
-  }
-  const wall = look.wall;
-  // A frame takes the middle of the wall; a wrap takes all of it. The edges sag as the wall turns to the lens.
-  const across = layout === "FULL_WRAP" ? 0.97 : 0.44;
-  const from = layout === "FULL_WRAP" ? 0 : 0.14;
-  const to = layout === "FULL_WRAP" ? 1 : 0.86;
-  const edge = (t: number) => {
-    const y = wall.top + (wall.bottom - wall.top) * t;
-    const left = wall.leftTop + (wall.leftBottom - wall.leftTop) * t;
-    const right = wall.rightTop + (wall.rightBottom - wall.rightTop) * t;
-    const centre = (left + right) / 2;
-    const half = ((right - left) / 2) * across;
-    return { y: y * H, left: (centre - half) * W, right: (centre + half) * W, centre: centre * W };
-  };
-  const a = edge(from);
-  const b = edge(to);
-  const sag = 2.6 * across;
-  return (
-    `M${n(a.left)} ${n(a.y)}Q${n(a.centre)} ${n(a.y + sag)} ${n(a.right)} ${n(a.y)}` +
-    `L${n(b.right)} ${n(b.y)}Q${n(b.centre)} ${n(b.y + sag)} ${n(b.left)} ${n(b.y)}Z`
-  );
-}
 
 /** One piece of the flat sheet: its outline, its bounding box, and - when the system stores it - its size. */
 export interface FlatPiece {

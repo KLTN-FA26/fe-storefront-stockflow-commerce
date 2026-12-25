@@ -516,6 +516,70 @@ describe("a page under a hand", () => {
       expect(jolt()).toBeLessThan(0.35);
     });
 
+    it("never goes past the way that is ready, though it had better rest behind it", () => {
+      begin(() => [], { ...GLIDE, reach: () => 330 });
+      for (let notch = 0; notch < 8; notch += 1) {
+        wheel(120);
+        run(96);
+      }
+      run(2500);
+      expect(Math.max(...path)).toBeLessThan(331);
+      expect(window.scrollY).toBe(330);
+    });
+
+    it("stands where the scrollbar has left it until the way to a better place is ready", () => {
+      let bound: number | null = 330;
+      begin(() => [], { ...GLIDE, reach: () => bound });
+      scroll(330);
+      path = [330];
+      run(1500);
+      expect(new Set(path)).toEqual(new Set([330]));
+      bound = null;
+      run(1500);
+      expect(window.scrollY).toBe(400);
+      expect(jolt()).toBeLessThan(0.35);
+    });
+
+    it("goes on to where it had better rest when the scrollbar has left it, and stays where a link has", () => {
+      scroll(330);
+      path = [330];
+      run(1500);
+      expect(window.scrollY).toBe(400);
+      expect(jolt()).toBeLessThan(0.35);
+      stops!.visit(730);
+      run(2500);
+      expect(window.scrollY).toBe(730);
+    });
+
+    it("comes up out of a faster stretch in one movement, to the place it was sent to", () => {
+      scroll(2700);
+      stops!.still();
+      run(300);
+      path = [window.scrollY];
+      for (let notch = 0; notch < 9; notch += 1) {
+        wheel(-120);
+        run(32);
+      }
+      const sent = path.length;
+      run(3000);
+      const on = speeds().slice(sent);
+      const rest = on.findIndex((speed) => speed === 0);
+      expect(rest * 16).toBeLessThan(1500);
+      // It never creeps: once it has let go of its speed it is there.
+      const slow = on.slice(0, rest).filter((speed) => Math.abs(speed) < 0.6).length;
+      expect(slow * 16).toBeLessThan(260);
+      expect(window.scrollY % 200).toBe(0);
+    });
+
+    it("is led on by what a hand had asked for before it could follow", () => {
+      stops!.push(200);
+      run(16);
+      expect(exact).toBeGreaterThan(0);
+      run(2000);
+      expect(window.scrollY).toBe(200);
+      expect(jolt()).toBeLessThan(0.35);
+    });
+
     it("turns a page for a key", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", cancelable: true }));
       run(3000);

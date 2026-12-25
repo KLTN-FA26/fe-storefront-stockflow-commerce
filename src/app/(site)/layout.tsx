@@ -1,6 +1,5 @@
 import "@/components/storefront/content/motion.css";
 
-import { GroundPassage } from "@/components/storefront/content/ground-passage";
 import { PageStops } from "@/components/storefront/content/page-stops";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
 
@@ -13,10 +12,9 @@ import type { ReactNode } from "react";
  */
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col">
+    <div data-fluid="" className="flex flex-1 flex-col">
       <StorefrontShell>
         <div className="bg-bg-surface">{children}</div>
-        <GroundPassage />
         <PageStops />
       </StorefrontShell>
     </div>

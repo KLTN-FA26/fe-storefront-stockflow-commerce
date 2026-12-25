@@ -8,10 +8,10 @@ export const withLookup = (message: string, error: ApiError) =>
 /** Codes every storefront screen answers the same way. */
 export const COMMON_MESSAGE_BY_CODE: Record<string, string> = {
   UNAUTHORIZED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-  FORBIDDEN: "Tài khoản của bạn không có quyền thực hiện thao tác này.",
+  FORBIDDEN: "Tài khoản này không có quyền thực hiện thao tác này.",
   UNSUPPORTED_PARAMETER: "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.",
   VALIDATION_FAILED: "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.",
-  RATE_LIMITED: "Bạn thao tác quá nhanh. Vui lòng đợi vài giây rồi thử lại.",
+  RATE_LIMITED: "Thao tác quá nhanh. Vui lòng đợi vài giây rồi thử lại.",
 };
 
 /**

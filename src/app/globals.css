@@ -9,9 +9,22 @@
    FRONTEND-AI-RULES.md §3 — chỉ dùng Ink+Blue. KHÔNG caramel.
    ==========================================================================*/
 
+/* What stands in for the face until its files are there: Arial at the same width and height, so no line moves. */
+@font-face {
+  font-family: "Plex stand-in";
+  src: local("Arial");
+  ascent-override: 101.32%;
+  descent-override: 27.18%;
+  line-gap-override: 0%;
+  size-adjust: 101.17%;
+}
+
 /* Light (mặc định) */
 :root {
   color-scheme: light;
+  /* One face in a file for each alphabet (app/fonts). */
+  --font-sans:
+    var(--font-plex), var(--font-plex-vi), var(--font-plex-ext), "Plex stand-in", sans-serif;
   --bg-base: #f3f4f6;
   --bg-surface: #ffffff;
   --bg-subtle: #f7f8fa;
@@ -50,11 +63,11 @@
   --el-gap: 12px;
   --card-shadow: var(--sh-sm);
   --card-border: 1px solid var(--border-default);
-  /* sticky storefront header: 64px tier 1 + 52px mobile search row; 64px + 44px from md */
+  /* Whole pixels: the windows of a page are what it leaves, and a light line would show between two fractions. */
   --account-rail-width: 15rem;
   --account-rail-padding: 1.5rem;
   --account-page-padding: 2.5rem;
-  --header-h: 116px;
+  --header-h: round(4rem, 1px);
   --sticky-top: calc(var(--header-h) + 16px);
   /*
    * The column of the header, the footer and every public page: 85rem, wider only as the window gets taller, so on a
@@ -63,7 +76,7 @@
   --page-w: min(100vw, max(85rem, calc((100svh - var(--header-h)) * 1.9)));
   --page-x: 2.5rem;
   /* The footer from 1280px up, where its columns stand side by side: at least this tall, whatever has loaded of it. */
-  --footer-h: 446px;
+  --footer-h: 24rem;
   /*
    * The inks and stocks the public pages show. Printed matter does not change with the page's theme, so neither do
    * these: four inks that print well solid on paper and kraft, and the grounds they are printed on.
@@ -75,11 +88,15 @@
   /* Moss as a wall behind products, and the shelf before it. */
   --ground-moss: #274034;
   --ground-moss-low: #1d3127;
-  /* The set of the products page with the lamp off. */
-  --lamp-off: #07100c;
   /* The deep red of the sample print, and the ochre of a sunlit road. */
   --ground-wine: #5c1424;
   --ground-ochre: #dca545;
+  --ground-slate: #24495a;
+  /* The dark the home page's film is shot in. */
+  --ground-film: #0f0d0b;
+  /* The two inks of the print the visitor tries (cup-print/artwork.ts): the first pair until another is picked. */
+  --tried-ink: #6b1526;
+  --tried-second: #1b4a39;
   /* Light enough to be lost on kraft. */
   --print-pale: #f0d9a0;
   /* Brick for words and thin lines on the page itself: lifted in the dark theme (6:1). */
@@ -110,10 +127,31 @@
   }
 }
 
+/*
+ * The sticky header: one row of 4rem for a visitor, and under it a customer's own (2.75rem; on a phone the search,
+ * 3.25rem). `data-session` is on <html> before the first paint (session-mark.tsx). Registered as a length, so a script
+ * that reads it gets pixels.
+ */
+@property --header-h {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 64px;
+}
+:root[data-session="customer"] {
+  --header-h: round(7.25rem, 1px);
+}
 @media (min-width: 768px) {
-  :root {
-    --header-h: 108px;
+  :root[data-session="customer"] {
+    --header-h: round(6.75rem, 1px);
   }
+}
+
+/*
+ * The public pages are set for a window of 1853 by 920. In a larger one all of it grows with the smaller share of the two
+ * sides, type, gaps and things alike, up to half as large again; in a smaller one the reader's own size stands.
+ */
+:root:has([data-fluid]) {
+  font-size: clamp(100%, min(100vw / 115.8, 100svh / 57.5), 150%);
 }
 
 /* Dark */
@@ -191,7 +229,7 @@
 }
 [data-ground="slate"] {
   --accent: #2c5567;
-  --ground: #24495a;
+  --ground: var(--ground-slate);
 }
 :root[data-theme="dark"] [data-ground] {
   --ink-primary: #f6f1e7;
@@ -223,11 +261,12 @@
   --accent: #f0a78f;
 }
 :root[data-theme="dark"] [data-ground="coffee"] {
-  --bg-surface: #18120e;
-  --bg-subtle: #221a15;
-  --bg-muted: #2e241d;
-  --border-default: #3b2f27;
-  --border-strong: #56463b;
+  /* The ink itself: these pages have screens and a footer on it, and two almost equal darks would meet there. */
+  --bg-surface: var(--stock-ink);
+  --bg-subtle: #2a1d17;
+  --bg-muted: #37281f;
+  --border-default: #45352b;
+  --border-strong: #604d41;
   --accent: #e6b78c;
 }
 :root[data-theme="dark"] [data-ground="wine"] {
@@ -256,10 +295,10 @@
 }
 
 /*
- * A stretch of a page on the page's own colour, and an entry of the contents that lies over one: the tokens follow the
- * ground, so whatever is set there reads the same as on paper. Text >= 5.5:1, notes and marks >= 4.5:1 on every ground.
+ * A stretch of a page on the page's own colour: the tokens follow the ground, so whatever is set there reads the same as
+ * on paper. Text >= 5.5:1, notes and marks >= 4.5:1 on every ground.
  */
-[data-ground] :is([data-band], [data-over="band"]) {
+[data-ground] [data-band] {
   --bg-surface: var(--ground);
   --ink-primary: var(--on-ground);
   --ink-secondary: color-mix(in srgb, var(--on-ground) 88%, var(--ground));
@@ -268,14 +307,50 @@
   --accent: var(--ground-mark);
   --yours: var(--ground-mark);
 }
+/*
+ * What stands on a tone given to it (`onTone`, constants/tones.ts): the header over a screen, a menu's leaf, the way to
+ * the next page, the footer. The same in both themes, as printed matter is.
+ */
+[data-words] {
+  --ink-primary: var(--stock-paper);
+  --ink-secondary: color-mix(in srgb, var(--ink-primary) 88%, var(--tone));
+  --ink-tertiary: var(--ink-secondary);
+  --ink-inverse: var(--tone);
+  --bg-surface: var(--tone);
+  --bg-subtle: color-mix(in srgb, var(--ink-primary) 10%, var(--tone));
+  --bg-muted: color-mix(in srgb, var(--ink-primary) 16%, var(--tone));
+  --border-default: color-mix(in srgb, var(--ink-primary) 26%, var(--tone));
+  --border-strong: color-mix(in srgb, var(--ink-primary) 48%, var(--tone));
+  --accent: var(--ink-primary);
+  --brand: var(--ink-primary);
+  /* The ink that runs through a large name pointed at (`m-reink`). */
+  --m-ink: var(--print-pale);
+}
+[data-words="ink"] {
+  --ink-primary: var(--stock-ink);
+  --m-ink: var(--ground-wine);
+}
 /* A sheet of paper keeps its own inks in both themes and on every ground. */
 [data-ground] [data-sheet] {
   --bg-surface: var(--stock-white);
+  --bg-subtle: var(--stock-paper);
+  --bg-muted: #e9e0d0;
   --ink-primary: var(--stock-ink);
   --ink-secondary: #574840;
+  --ink-tertiary: #6b5a4f;
+  --ink-inverse: var(--stock-white);
   --border-default: #dfd5c3;
   --border-strong: #a8957a;
   --accent: var(--print-indigo);
+  --brand: var(--stock-ink);
+  /* The states' inks for paper, as at the root: the dark theme's are made for a dark ground. */
+  --ink-mark: var(--print-brick);
+  --positive-ink: #146c3a;
+  --info-ink: #1d5f96;
+  --warning-ink: #8a5200;
+  --danger-ink: #b42318;
+  --neutral-ink: #55574f;
+  --special-ink: #5b3f9e;
 }
 
 /* ============================================================================
@@ -285,33 +360,37 @@
   --font-sans: var(--font-sans);
   --font-display: var(--font-sans);
   /*
-   * The public pages' type: these eight sizes and no other, all in the site's own sans. What is lettered on a drawing
-   * (a calendar leaf, a truck's side) is sized with the drawing. `type-scale.test.ts` keeps it so.
-   *   page-title  the page's name, one a page          52-62
-   *   chapter     a heading that opens a whole screen  36-44
-   *   section     a heading or a key figure            26
-   *   sub         a heading inside a section           20
-   *   lead        the sentence under a title           20
-   *   read        text to be read                      17
-   *   support     tables, notes beside a figure        16
-   *   note        labels, captions, contents           14
+   * The public pages' type: these nine sizes and no other, all in the site's own sans. What is lettered on a drawing
+   * (a calendar leaf, a truck's side) is sized with the drawing. `type-scale.test.ts` keeps it so. Each grows from a
+   * laptop's window, 1280 wide, to the one the pages are set for, 1853; past that the root size takes over.
+   *   figure      the one answer of a screen           96-176
+   *   page-title  the page's name, one a page          52-92
+   *   chapter     a heading that opens a whole screen  36-56
+   *   section     a heading or a key figure            26-32
+   *   sub         a heading inside a section           20-24
+   *   lead        the sentence under a title           20-23
+   *   read        text to be read                      17-20
+   *   support     tables, notes beside a figure        16-18
+   *   note        labels, captions, contents           14-16
    */
-  --text-page-title: clamp(3.25rem, 3.2vw, 3.875rem);
-  --text-page-title--line-height: 1.18;
-  --text-chapter: clamp(2.25rem, 2.3vw, 2.75rem);
-  --text-chapter--line-height: 1.2;
-  --text-section: 1.625rem;
-  --text-section--line-height: 2.125rem;
-  --text-sub: 1.25rem;
-  --text-sub--line-height: 1.75rem;
-  --text-lead: 1.25rem;
-  --text-lead--line-height: 2rem;
-  --text-read: 1.0625rem;
-  --text-read--line-height: 1.75rem;
-  --text-support: 1rem;
-  --text-support--line-height: 1.625rem;
-  --text-note: 0.875rem;
-  --text-note--line-height: 1.375rem;
+  --text-figure: clamp(6rem, calc(14vw - 5.2rem), 11rem);
+  --text-figure--line-height: 1.05;
+  --text-page-title: clamp(3.25rem, calc(7vw - 2.35rem), 5.75rem);
+  --text-page-title--line-height: 1.14;
+  --text-chapter: clamp(2.25rem, calc(3.5vw - 0.55rem), 3.5rem);
+  --text-chapter--line-height: 1.18;
+  --text-section: clamp(1.625rem, calc(1.05vw + 0.79rem), 2rem);
+  --text-section--line-height: 1.3;
+  --text-sub: clamp(1.25rem, calc(0.7vw + 0.69rem), 1.5rem);
+  --text-sub--line-height: 1.4;
+  --text-lead: clamp(1.25rem, calc(0.52vw + 0.83rem), 1.4375rem);
+  --text-lead--line-height: 1.55;
+  --text-read: clamp(1.0625rem, calc(0.52vw + 0.645rem), 1.25rem);
+  --text-read--line-height: 1.6;
+  --text-support: clamp(1rem, calc(0.35vw + 0.72rem), 1.125rem);
+  --text-support--line-height: 1.55;
+  --text-note: clamp(0.875rem, calc(0.35vw + 0.595rem), 1rem);
+  --text-note--line-height: 1.5;
   --font-mono: var(--font-mono);
   --radius-sm: var(--r-sm);
   --radius-md: var(--r-md);
@@ -417,6 +496,39 @@
   text-wrap: balance;
 }
 
+/*
+ * The next page's name at the end of a page: as wide as the column (`--wide`, its width in ems) or as tall as what the
+ * window has left over the footer.
+ */
+@utility page-next {
+  font-size: min(
+    calc((var(--page-w) - 2 * var(--page-x)) / var(--wide)),
+    max(4rem, calc((100svh - var(--header-h) - var(--footer-h) - 9.75rem) / 1.12))
+  );
+  line-height: 1.12;
+  /* Two lines where each of them is still larger than the one would be. */
+  @media (min-height: 50rem) {
+    &[data-lines="2"] {
+      font-size: min(
+        calc((var(--page-w) - 2 * var(--page-x)) / var(--widest)),
+        calc((100svh - var(--header-h) - var(--footer-h) - 9.75rem) / 2.24)
+      );
+    }
+    &[data-lines="2"] > * {
+      display: block;
+      width: fit-content;
+    }
+  }
+}
+
+/* One block of a customer's page: no box around it, but a line and room between it and the block above. */
+@utility desk-block {
+  .desk-block ~ & {
+    border-top: 1px solid var(--border-default);
+    padding-top: 2rem;
+  }
+}
+
 /* A window with room to spare, a full screen of 1920 by 1080: the one thing of an opening is set larger in it. */
 @custom-variant big (@media (min-width: 112rem) and (min-height: 58rem));
 
@@ -427,7 +539,8 @@
 
 /* The last links of such a page: with the footer under them they fill the window once more. */
 @utility page-closing {
-  min-height: max(7rem, calc(100dvh - var(--header-h) - var(--footer-h)));
+  /* A pixel more than is left: the three do not add up to whole pixels, and the window above would show between them. */
+  min-height: max(7rem, calc(100dvh - var(--header-h) - var(--footer-h) + 1px));
 }
 
 @layer base {
@@ -443,10 +556,13 @@
   html {
     scroll-behavior: smooth;
   }
+  /* One ring for the whole site, in the ink of whatever the thing stands on; a real outline, so forced colours keep it. */
   :focus-visible {
     outline: 2px solid var(--brand);
-    outline-offset: 2px;
+    outline-offset: 3px;
     border-radius: 2px;
+    /* What the keyboard comes to is never left lying under the header. */
+    scroll-margin-block: calc(var(--header-h) + 1rem) 1rem;
   }
   @media (prefers-reduced-motion: reduce) {
     *,

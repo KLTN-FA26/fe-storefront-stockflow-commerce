@@ -1,6 +1,7 @@
 import { api } from "@/lib/api/client";
 
 import {
+  CATALOG_PAGE_SIZE_MAX,
   SUGGESTION_LIMIT,
   catalogAlternativesDtoSchema,
   catalogGalleryDtoSchema,
@@ -48,6 +49,27 @@ export async function getCatalogVariants(
   });
   const page = catalogVariantCardPageDtoSchema.parse(data);
   return { ...page, page: page.page + 1 };
+}
+
+/**
+ * Every variant of the storefront, by pages as large as the BE gives. It counts no further than its window
+ * (`CATALOG_RESULT_WINDOW`), so three reads are the most there can be.
+ */
+export async function getWholeCatalog(
+  sort: CatalogListParams["sort"],
+  signal?: AbortSignal,
+): Promise<{ items: CatalogVariantCard[]; totalElements: number }> {
+  const read = (page: number) =>
+    getCatalogVariants({ sort, page, size: CATALOG_PAGE_SIZE_MAX }, signal);
+  const first = await read(1);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(first.totalPages - 1, 0) }, (_, index) => read(index + 2)),
+  );
+  // A variant that moved from one page to the next between two reads is listed once.
+  const bySlug = new Map(
+    [first, ...rest].flatMap(({ items }) => items).map((card) => [card.slug, card]),
+  );
+  return { items: [...bySlug.values()], totalElements: first.totalElements };
 }
 
 /** GET /catalog/variants/{slug} — a variant not on the storefront answers 404 NOT_FOUND (13 Q8). */
@@ -115,6 +137,11 @@ export async function getSearchSuggestions(
   return searchSuggestionsDtoSchema.parse(
     catalogVariantCardPageDtoSchema
       .parse(data)
-      .items.map(({ title, slug, sku }) => ({ title, slug, sku })),
+      .items.map(({ title, slug, sku, primaryImageUrl }) => ({
+        title,
+        slug,
+        sku,
+        imageUrl: primaryImageUrl,
+      })),
   );
 }

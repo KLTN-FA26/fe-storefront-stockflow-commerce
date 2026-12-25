@@ -17,7 +17,7 @@ import React, { createContext, useContext, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { makeQueryClient } from "@/lib/api/query-client";
-import { activateDesignMockAdapter, activateMockAdapter } from "@/lib/api/mock-adapter";
+import { activateDesignMockAdapter, activateMockAdapter } from "@/lib/api/mock-mode";
 import { registerSessionQueryClient } from "@/lib/auth/session";
 import { RealtimeProvider } from "@/lib/realtime";
 
@@ -54,14 +54,16 @@ export function AppProviders({
     return client;
   });
 
-  // Activate the mock adapter synchronously on first render, BEFORE any
-  // child effect can fire a request. A `useEffect` here runs too late —
+  // Switch the API clients to the mock synchronously on first render, BEFORE
+  // any child effect can fire a request. A `useEffect` here runs too late —
   // child effects fire before parent effects — so a child's mount effect
   // (e.g. login page loading mock users) would race ahead of activation and
-  // hit the real (unset) adapter. The lazy useState initializer runs once,
-  // during render, ahead of children. Guarded to the browser only — the
-  // `api` axios instance is a module-level singleton shared with the
-  // server, so this must never run during SSR/prerender.
+  // hit the real adapter. The lazy useState initializer runs once, during
+  // render, ahead of children. Only the switch runs now: the mock's own code
+  // is loaded behind it, and only when one of the two flags is on, so what is
+  // imported here must stay `mock-mode`, never `mock-adapter`. Guarded to the
+  // browser only — the `api` axios instance is a module-level singleton
+  // shared with the server, so this must never run during SSR/prerender.
   useState(() => {
     if (typeof window === "undefined") return;
     if (isMock) activateMockAdapter();

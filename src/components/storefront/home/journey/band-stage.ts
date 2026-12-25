@@ -1,7 +1,7 @@
 import gsap from "gsap";
 
 import { CUP_AXIS, FLAT, mountBand, type BandPose, type BandScene } from "./band-scene";
-import { CUP_PICTURE, layoutFor, type CupPose, type FlatArea } from "./layout";
+import { CUP_PICTURE, type CupPose, layoutFor } from "./layout";
 
 /**
  * Directs the print band and the cup it comes off over the opening screen and the design stage; both stay with that
@@ -10,24 +10,24 @@ import { CUP_PICTURE, layoutFor, type CupPose, type FlatArea } from "./layout";
  * turns the cup a little on the opening screen, and lets go again smoothly.
  */
 
-export interface Show {
+interface Show {
   /** Where the cup is: 0 the opening screen's place, 1 the design stage's, 2 its place beside the flat piece. */
   stand: number;
   turn: number;
   open: number;
   place: number;
-  dims: number;
 }
 
-const FIRST_SPIN = -0.35;
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
 export interface BandStage {
   show: Show;
   render(): void;
   setLook(ink: string, text: string): void;
-  /** The cup's bare photograph is here: the sheet can be drawn over it. False without WebGL. */
-  mount(photo: HTMLImageElement): boolean;
+  /** The blank cup's photograph is here: the sheet is set up over the cup that is drawn from it. */
+  mount(photo: CanvasImageSource): void;
+  /** Whether it is there and carries the print. */
+  stands(): boolean;
   dispose(): void;
 }
 
@@ -35,28 +35,27 @@ export function createBandStage({
   stage,
   cup,
   canvas,
-  dims,
-  flatArea,
 }: {
   stage: HTMLElement;
   cup: HTMLElement;
   canvas: HTMLCanvasElement;
-  dims: SVGSVGElement | null;
-  flatArea: FlatArea | null;
 }): BandStage {
-  const show: Show = { stand: 0, turn: -0.25, open: 0, place: 0, dims: 0 };
+  const show: Show = { stand: 0, turn: -0.25, open: 0, place: 0 };
   let scene: BandScene | null = null;
   let look = { ink: "", text: "" };
+  let asked = false;
   let lost = false;
-  /** What runs on the clock, not on the scroll: the cup turning into place on arrival, the new colour going round. */
-  const clock = { spin: FIRST_SPIN, wipe: 1 };
+  let gone = false;
+  /** What runs on the clock, not on the scroll: the cup turning once it can, the new colour going round. */
+  const clock = { spin: 0, wipe: 1 };
   const hand = { x: 0, toX: 0 };
   let at = layoutFor(1, 1);
 
   const measure = () => {
     const { clientWidth: width, clientHeight: height } = stage;
     if (!width || !height) return;
-    at = layoutFor(width, height);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    at = layoutFor(width, height, rem);
     scene?.resize(width, height, Math.min(1.75, Math.max(1, window.devicePixelRatio || 1)));
   };
 
@@ -84,7 +83,7 @@ export function createBandStage({
       x: (at.sheet.left + at.sheet.right) / 2,
       y: at.sheet.bottom + FLAT.bottom * grown,
       width: across,
-      // It turns a little on its way and stands square to the lens, so what its lines measure is its own size.
+      // It turns a little on its way and stands square to the lens.
       lean: 0,
       swing: -0.32 * Math.sin(Math.PI * Math.min(1, show.place)),
       tilt: 0,
@@ -93,50 +92,11 @@ export function createBandStage({
     };
   };
 
-  const [across, upright] = dims
-    ? (["across", "upright"] as const).map((name) => ({
-        line: dims.querySelector<SVGPathElement>(`[data-dim="${name}"]`),
-        text: dims.querySelector<SVGTextElement>(`[data-dim-text="${name}"]`),
-      }))
-    : [];
-
-  /** The piece's width and height as a drawing gives them: a fine line, a tick every centimetre, the figure. */
-  const drawDims = () => {
-    if (!dims || !across?.line || !upright?.line) return;
-    dims.style.opacity = String(gsap.utils.clamp(0, 1, show.dims));
-    if (show.dims <= 0) return;
-    const { sheet } = at;
-    const y = at.dims.across.bottom - 5;
-    const x = sheet.right;
-    const wide = sheet.right - sheet.left;
-    // What is measured is the print area; the piece goes on under it by the strip a press leaves bare.
-    const high = flatArea
-      ? (wide * flatArea.heightMm) / flatArea.widthMm
-      : sheet.bottom - sheet.top;
-    const foot = sheet.top + high;
-    let path = `M${sheet.left} ${y}h${wide}M${sheet.left} ${y - 5}v10M${sheet.right} ${y - 5}v10`;
-    let rise = `M${x} ${foot}v${-high}M${x} ${foot}h-10M${x} ${sheet.top}h-10`;
-    if (flatArea) {
-      const cm = (wide / flatArea.widthMm) * 10;
-      for (let d = cm; d < wide; d += cm) path += `M${sheet.left + d} ${y}v-3`;
-      const up = (high / flatArea.heightMm) * 10;
-      for (let d = up; d < high; d += up) rise += `M${x} ${foot - d}h-3`;
-    }
-    across.line.setAttribute("d", path);
-    // A height without its figure says nothing.
-    upright.line.setAttribute("d", flatArea ? rise : "");
-    across.text?.setAttribute("x", String((sheet.left + sheet.right) / 2));
-    across.text?.setAttribute("y", String(y - 11));
-    upright.text?.setAttribute("x", String(at.dims.upright.right));
-    upright.text?.setAttribute("y", String(at.dims.upright.bottom - 6));
-  };
-
   const render = () => {
     const { hero } = at;
     const { x, y, height } = cupNow();
     cup.style.transform = `translate3d(${(x - hero.x).toFixed(2)}px, ${(y - hero.y).toFixed(2)}px, 0) scale(${(height / hero.height).toFixed(5)})`;
     if (scene && !lost) scene.draw(poseNow());
-    drawDims();
   };
 
   // ---- the pointer: followed a little late, only while the cup stands on the opening screen
@@ -171,17 +131,24 @@ export function createBandStage({
     show,
     render,
     mount(photo) {
-      if (!scene) {
-        scene = mountBand(canvas, photo);
-        if (!scene) return false;
+      if (asked) return;
+      asked = true;
+      void mountBand(canvas, photo).then((made) => {
+        if (gone || !made) return made?.dispose();
+        scene = made;
         measure();
         if (look.ink) scene.setArt(look.ink, look.text, false);
-        // The cup turns its name to the front as it arrives.
-        gsap.to(clock, { spin: 0, duration: 1.6, ease: "power3.out", onUpdate: render });
-      }
-      render();
-      return true;
+        render();
+        if (show.stand > 0) return;
+        // From one of the two names on it round to the other: it begins as the cup under it stands there.
+        gsap.fromTo(
+          clock,
+          { spin: -0.5 },
+          { spin: 0, duration: 1.8, ease: "power2.inOut", onUpdate: render },
+        );
+      });
     },
+    stands: () => scene !== null && !lost,
     setLook(ink, text) {
       const recoloured = look.ink !== "" && ink !== look.ink;
       look = { ink, text };
@@ -198,6 +165,7 @@ export function createBandStage({
       render();
     },
     dispose() {
+      gone = true;
       gsap.ticker.remove(follow);
       gsap.killTweensOf(clock);
       stage.removeEventListener("pointermove", onPointer);

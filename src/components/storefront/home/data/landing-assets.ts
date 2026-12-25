@@ -6,7 +6,7 @@
  * over them, A1 the six products.
  */
 
-export interface LandingAsset {
+interface LandingAsset {
   src: string;
   width: number;
   height: number;
@@ -28,14 +28,18 @@ export const LANDING_ASSETS = {
   "A1-5": slot("/landing/A1-5.webp", 1200, 1500, true),
   "A1-6": slot("/landing/A1-6.webp", 1200, 1500, true),
   P0: slot("/landing/plates/p0-counter.webp", 2880, 1620, true),
-  P1: slot("/landing/plates/p1-design-desk.webp", 2880, 1620, true),
+  // The photograph p1-design-desk.webp with its monitor asleep (scripts/dim-monitor.py).
+  P1: slot("/landing/plates/p1-desk-asleep.webp", 2880, 1620, true),
   P5: slot("/landing/plates/p5-dock-dusk.webp", 2880, 1620, true),
-  P8: slot("/landing/plates/p8-desk-sheet.webp", 1672, 941, true),
+  // Drawn wider and finer than the photograph p8-desk-sheet.webp (scripts/widen-desk.py).
+  P8: slot("/landing/plates/p8-desk-wide.webp", 4025, 2265, true),
   P10: slot("/landing/plates/p10-floor-dusk.webp", 2880, 1620, true),
   // Drawn further to the left and below than the photograph s3-fan-blanks.webp goes (scripts/extend-blanks.py).
   S3: slot("/landing/real/s3-round.webp", 2867, 1361, true),
   S6: slot("/landing/real/s6-aisle.webp", 2240, 1260, true),
   C1: slot("/landing/cut/c1-cup-front.webp", 1600, 2000, true),
+  // The same in the light of the rooms (scripts/light-cup.py).
+  C2: slot("/landing/cut/c2-cup-lit.webp", 1200, 1500, true),
 } as const satisfies Record<string, LandingAsset>;
 
 export type LandingAssetId = keyof typeof LANDING_ASSETS;
@@ -53,14 +57,14 @@ export const PRINT_ZONES = {
    */
   cup: {
     centre: 0.4989,
-    footCentre: 0.4914,
+    footCentre: 0.492,
     top: 0.1505,
     bottom: 0.9052,
     halfTop: 0.3727,
-    halfBottom: 0.264,
+    halfBottom: 0.2645,
     bow: 0.0185,
     rise: -0.0078,
   },
-  /** P8: the blank sheet on the desk, seen from straight above. */
+  /** The blank sheet on the desk, seen from straight above, on the photograph as it was taken. */
   sheet: { left: 0.3136, top: 0.0565, width: 0.37, height: 0.8918 },
 } as const;

@@ -1,17 +1,11 @@
 import { api } from "@/lib/api/client";
 
+import { SITE_INFO_PATHS } from "./paths";
 import { printFactsDtoSchema, sellerProfileDtoSchema } from "./schemas";
 
 import type { PrintFacts, SellerProfile } from "./types";
 
-/**
- * The two anonymous reads of the public pages (HOP-DONG-API-B §B7: GET, permitAll, 60 a minute per IP). They are
- * listed as anonymous in `lib/api/client.ts`, so a stale token never turns them into a 401.
- */
-export const SITE_INFO_PATHS = {
-  seller: "/public/seller",
-  printFacts: "/public/print-facts",
-} as const;
+// The browser's own reads: the product page, and the public pages where the server had nothing to draw from.
 
 export async function getSellerProfile(): Promise<SellerProfile> {
   const { data } = await api.get<unknown>(SITE_INFO_PATHS.seller);

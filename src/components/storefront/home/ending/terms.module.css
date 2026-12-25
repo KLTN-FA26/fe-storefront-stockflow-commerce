@@ -1,0 +1,116 @@
+/*
+ * The contract's default terms on the ink the film went into (order-band.ts draws the band of paper). One window: the
+ * title in the sky, the band, and under each of its stretches from when it counts and what holds from there.
+ */
+.terms {
+  scroll-margin-top: var(--header-h);
+  overflow: clip;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - var(--header-h));
+  padding-block: clamp(2rem, 5svh, 3.5rem) clamp(1.75rem, 4.2svh, 3rem);
+  container-type: inline-size;
+}
+
+/*
+ * What is lettered on the band is sized with it: as large as the column lets it be, or as the window's height does
+ * once the words over and under it have theirs. All that is drawn is measured in this size.
+ */
+.time {
+  --words: min(23rem, calc(7.85vw + 13.85rem));
+  --figure: max(5rem, min(11.4cqw, calc((100svh - var(--header-h) - var(--words)) / 2.84)));
+  margin-top: auto;
+  /* The hill's room over the band, so it never reaches the title. */
+  padding-top: calc(1.53 * var(--figure));
+}
+
+.order {
+  position: relative;
+}
+
+.band {
+  position: absolute;
+  font-size: var(--figure);
+  pointer-events: none;
+}
+
+.paper {
+  fill: var(--ink-primary);
+}
+
+.ink {
+  fill: var(--bg-surface);
+}
+
+.stretches {
+  display: grid;
+  grid-template-columns: var(--one) var(--two) 1fr;
+}
+
+.stretches > li {
+  position: relative;
+  padding-top: calc(1.31 * var(--figure));
+}
+
+/* Room for the ring of the name under it. */
+.stretches h3 {
+  margin-bottom: 0.25rem;
+}
+
+.more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  justify-items: end;
+}
+
+/* The link stands at the end of the last stretch: its words stop before it. */
+@media (width >= 64rem) {
+  .stretches > li:last-child dl > div:last-child dd {
+    max-width: min(29.5rem, calc(100% - 7rem));
+  }
+}
+
+/* Too narrow for the band, or enlarged until it is: one figure after the other (term.module.css). */
+@media (width < 64rem) {
+  .time {
+    --figure: clamp(5rem, 15vw, 7rem);
+    padding-top: 2.5rem;
+  }
+
+  .band {
+    display: none;
+  }
+
+  .stretches,
+  .stretches dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2rem;
+  }
+
+  .stretches {
+    row-gap: 3rem;
+  }
+
+  .stretches > li {
+    padding-top: 0;
+  }
+
+  .more {
+    position: static;
+    justify-items: start;
+    margin-top: 3rem;
+  }
+}
+
+/* The figures take the reader's own colour there, and the paper would not. */
+@media (forced-colors: active) {
+  .band {
+    display: none;
+  }
+}
