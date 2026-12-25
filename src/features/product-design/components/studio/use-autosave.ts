@@ -18,8 +18,8 @@ import { useSaveDesignDocument } from "../../mutations";
 import { designDocumentQuery, designQuery } from "../../queries";
 import type { Design, DesignDocumentRecord } from "../../types";
 import type { AutosaveControls } from "./studio-context";
-import { createDraftKeeper, type DraftKeeper } from "./unsaved-draft";
-import { normalizeInks } from "../../engine/document/inks";
+import { createDraftKeeper, readUnsavedDraft, type DraftKeeper } from "./unsaved-draft";
+import { documentForSave, pruneLibrary } from "../../engine/document/library";
 
 /** The latest edit is not stored yet in these states: leaving the page would lose it. */
 const UNSAVED: ReadonlySet<AutosaveState> = new Set(["pending", "saving", "offline", "error"]);
@@ -67,7 +67,7 @@ export function useAutosave(
     onSaved,
     readOnly,
   }: {
-    stored: Pick<DesignDocumentRecord, "version" | "checksum">;
+    stored: Pick<DesignDocumentRecord, "version" | "checksum" | "droppedPatterns">;
     onSaved?: () => void;
     /** The design cannot be saved (`!DESIGN_STATUS_META[status].editable`). */
     readOnly: boolean;
@@ -84,6 +84,8 @@ export function useAutosave(
   const knownRef = useRef(stored.version);
   /** The checksum of the document this tab last loaded or saved. */
   const storedRef = useRef(stored.checksum);
+  /** The stored document names a removed pattern the editor does not show: it is saved without it, once. */
+  const outdatedRef = useRef(stored.droppedPatterns.length > 0);
 
   /** P3 now; whether it still holds the document this tab last loaded or saved. */
   const readStored = useEffectEvent(async () => {
@@ -93,10 +95,12 @@ export function useAutosave(
 
   const save = useEffectEvent(async (document: DesignDocument, version: number) => {
     const send = async (at: number) => {
-      // FE-02 §A4: a v2 document lists every colour it sets as an ink, and every image its tone and inks.
-      const record = await mutateAsync({ version: at, document: normalizeInks(document) });
+      // FE-02 §A4: a v2 document lists every colour it sets as an ink, and every image its tone and inks; drawings no
+      // element uses are left out (the editor keeps them for an undo).
+      const record = await mutateAsync({ version: at, document: documentForSave(document) });
       knownRef.current = Math.max(knownRef.current, record.version);
       storedRef.current = record.checksum;
+      outdatedRef.current = false;
       return { version: record.version, savedAt: record.updatedAt };
     };
     try {
@@ -141,7 +145,8 @@ export function useAutosave(
     const keeper = createDraftKeeper(designId, () => ({
       baseVersion: knownRef.current,
       baseChecksum: storedRef.current,
-      document: editor.store.getState().document,
+      // Without the drawings only tried: the browser has room for few megabytes.
+      document: pruneLibrary(editor.store.getState().document),
     }));
     const keepIfUnsaved = () => {
       if (UNSAVED.has(latest.current)) keeper.keepNow();
@@ -196,10 +201,16 @@ export function useAutosave(
     storedRef.current = record.checksum;
     saverRef.current?.setVersion(record.version);
   });
+  // Kept edits are offered first: storing the shown document would put them on another base. A locked saver sends nothing.
+  const [storeShown] = useState(() => () => {
+    if (!outdatedRef.current || readUnsavedDraft(designId)) return;
+    saverRef.current?.schedule(editor.store.getState().document);
+  });
   const followReadOnly = useEffectEvent((locked: boolean) => {
     const saver = saverRef.current;
     if (!saver) return;
     saver.lock(locked);
+    if (!locked) storeShown(); // as the studio opens, or once a design sent for review is a draft again
     if (!locked || latest.current === "idle" || latest.current === "saved") return;
     // What was not stored stays in this browser (the offline draft) and is shown no more.
     if (UNSAVED.has(latest.current)) keeperRef.current?.keepNow();
@@ -278,6 +289,7 @@ export function useAutosave(
     latestState: () => latest.current,
     storedChecksum: () => storedRef.current,
     knownVersion: () => knownRef.current,
+    storeShown,
     retry: () => saverRef.current?.retry(),
   }));
   return { ...change, ...controls };

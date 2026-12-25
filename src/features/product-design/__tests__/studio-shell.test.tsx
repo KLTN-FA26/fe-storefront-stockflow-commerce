@@ -61,7 +61,7 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     await openStudio(await draftIn(store, STUDIO_PRODUCTS.cup));
   }
 
-  it("has a labelled rail: the six tools, then Lớp and Kiểm tra, no Lịch sử without history", async () => {
+  it("has a labelled rail: the seven tools, then Lớp and Kiểm tra, no Lịch sử without history", async () => {
     await openCup();
 
     const items = within(rail()).getAllByRole("button");
@@ -69,6 +69,7 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
       "Chọn (V)",
       "Ảnh/Logo (U)",
       "Chữ (T)",
+      "Hình (H)",
       "Vẽ (B)",
       "Tẩy (E)",
       "Nền (G)",
@@ -79,6 +80,7 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
       "Chọn",
       "Ảnh",
       "Chữ",
+      "Hình",
       "Vẽ",
       "Tẩy",
       "Nền",

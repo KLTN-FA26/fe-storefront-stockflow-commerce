@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 
 import { BAR_SECTIONS, ContextBar } from "./context-bar";
 import { ConflictDialog } from "./conflict-dialog";
+import { LegacyPatternNotice } from "./legacy-pattern-notice";
 import { PreflightProvider } from "./preflight-context";
 import { PrimaryAction } from "./primary-action";
 import { StageArea } from "./stage-area";
@@ -68,6 +69,7 @@ export function StudioWorkspace(props: StudioWorkspaceProps) {
                 <div className="flex h-dvh flex-col">
                   <StudioHeader autosave={autosave} action={<PrimaryAction />} />
                   <StatusBanner design={design} />
+                  <LegacyPatternNotice record={props.record} />
                   {!fontsReady ? (
                     <StudioBodySkeleton />
                   ) : (

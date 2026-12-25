@@ -8,7 +8,14 @@ import {
 } from "../../engine";
 import type { DesignAsset } from "../../types";
 import { SCALE_RANGE } from "./element-actions";
-import { frameOf, largestScaleInSafe, pullIntoSafe, safeBox, type SafeBox } from "./safe-fit";
+import {
+  frameOf,
+  largestScaleInSafe,
+  openFrameBox,
+  pullIntoSafe,
+  safeBox,
+  type SafeBox,
+} from "./safe-fit";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import type { StudioServices } from "./studio-context";
 
@@ -40,26 +47,31 @@ function newImageSize(asset: DesignAsset, safe: SafeBox) {
   return { widthMm, heightMm: widthMm * ratio };
 }
 
-type Services = Pick<StudioServices, "editor" | "surfaces" | "announce" | "prefillImageInks">;
+type Services = Pick<
+  StudioServices,
+  "editor" | "surfaces" | "template" | "announce" | "prefillImageInks"
+> &
+  Partial<Pick<StudioServices, "printConfig">>;
 
 /**
- * Adds the stored image to the active surface, centred on its print area and selected, as one undo
+ * Adds the stored image to the active surface, centred on the open print frame (`openFrameBox`) and selected, as one undo
  * step, and hands the pointer back to the select tool (only it moves and resizes). `false` when
  * nothing was added: the design is read-only or the surface already holds the most it may. With
  * `at` (a point of the surface, `u` and `v`) it is centred there instead, pulled in as far as its
  * whole outline needs to stay inside the print area.
  */
 export function placeImage(
-  { editor, surfaces, announce, prefillImageInks }: Services,
+  services: Services,
   asset: DesignAsset,
   at?: { u: number; v: number },
 ): boolean {
+  const { editor, surfaces, announce, prefillImageInks } = services;
   const { activeSurface: code, readOnly, document } = editor.store.getState();
   const surface = surfaces.byCode[code];
   if (!surface || readOnly) return false;
   if ((document.surfaces[code]?.elements.length ?? 0) >= MAX_ELEMENTS_PER_SURFACE) return false;
 
-  const safe = safeBox(surface);
+  const safe = openFrameBox(services, surface, at);
   const sized: ImageElement = {
     id: editor.newId(),
     type: "image",
@@ -79,7 +91,7 @@ export function placeImage(
   // Then shrunk, ratio and all, until its whole outline is inside the print area: a tall frame on
   // the cup would poke its top corners past the outer arc. The placement scale stays 1, so the DPI
   // reading is the frame's own.
-  const shrink = largestScaleInSafe(sized, frameOf(sized), surface, SCALE_RANGE.min, 1);
+  const shrink = largestScaleInSafe(sized, frameOf(sized), surface, SCALE_RANGE.min, 1, safe);
   const fitted: ImageElement =
     shrink === 1
       ? sized
@@ -91,6 +103,7 @@ export function placeImage(
           fitted,
           surface,
           clampPlacement({ ...fitted.placement, ...at }, surface),
+          safe,
         ),
       }
     : fitted;

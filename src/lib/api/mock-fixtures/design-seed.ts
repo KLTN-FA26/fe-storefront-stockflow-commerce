@@ -42,13 +42,7 @@ const LOGO = {
 
 const draftBag = (): DesignDocument =>
   bagDocument("BAG-KRAFT-M", {
-    background: {
-      kind: "pattern",
-      patternId: "dots",
-      colors: ["#C9A27B", "#B58B63"],
-      scale: 1,
-      rotationDeg: 0,
-    },
+    background: { kind: "color", color: "#C9A27B" },
     elements: [seedText("el-bag-1", "Tiệm Bánh Hoa", { u: 130, v: 140 })],
   });
 

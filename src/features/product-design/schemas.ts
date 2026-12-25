@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pageResponseSchema } from "@/lib/api/page-response";
 import { beId } from "@/lib/validation/primitives";
 
+import { legacyPatternAreas } from "./engine/document/legacy-pattern";
 import { designDocumentSchema } from "./engine/document/schema";
 import type { PreflightRuleId } from "./engine/preflight/types";
 import { printAreaCodeSchema } from "./engine/template/schema";
@@ -167,13 +168,21 @@ export const designEventSchema = z.object({
 });
 
 /** GET/PUT /designs/{id}/document. The document is the engine's schema, parsed in full. */
-export const designDocumentRecordDtoSchema = z.object({
-  designId: beId(),
-  version,
-  document: designDocumentSchema,
-  checksum,
-  updatedAt: instant,
-});
+export const designDocumentRecordDtoSchema = z.preprocess(
+  (raw) =>
+    typeof raw === "object" && raw !== null && "document" in raw
+      ? { ...raw, droppedPatterns: legacyPatternAreas(raw.document) }
+      : raw,
+  z.object({
+    designId: beId(),
+    version,
+    document: designDocumentSchema,
+    checksum,
+    updatedAt: instant,
+    /** Areas whose stored background was one of the removed patterns: `document` has none there. */
+    droppedPatterns: z.array(printAreaCodeSchema),
+  }),
+);
 
 /** A customer image stored for the design. */
 export const designAssetDtoSchema = z.object({

@@ -80,8 +80,16 @@ export function useStudioServices(props: StudioWorkspaceProps) {
     readOnly, // never saved; a design that leaves DRAFT shows what is stored
   });
   const { ownMove: ownStatusMove } = useStatusFollow(design);
-  const { flush, setVersion, resume, conflict, latestState, storedChecksum, knownVersion } =
-    autosave;
+  const {
+    flush,
+    setVersion,
+    resume,
+    conflict,
+    latestState,
+    storedChecksum,
+    knownVersion,
+    storeShown,
+  } = autosave;
   const textEditing = useTextEditingState(editor);
   const client = useQueryClient();
   const prefillImageInks = useImageInkPrefill({ designId: design.id, editor, readOnly, announce });
@@ -137,7 +145,16 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       layerCache,
       repaint,
       livePreview,
-      autosave: { flush, setVersion, resume, conflict, latestState, storedChecksum, knownVersion },
+      autosave: {
+        flush,
+        setVersion,
+        resume,
+        conflict,
+        latestState,
+        storedChecksum,
+        knownVersion,
+        storeShown,
+      },
       ownStatusMove,
       stageRef,
       viewerRef,
@@ -172,6 +189,7 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       latestState,
       storedChecksum,
       knownVersion,
+      storeShown,
       ownStatusMove,
       viewerRef,
       exportRenderer,

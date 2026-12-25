@@ -132,7 +132,7 @@ describe("buildBriefPdf", () => {
           });
           const art = recorder.finish();
           expect(art.unsupported).toBeUndefined();
-          return { content: art.content, images: [], alphas: art.alphas, layers: art.layers };
+          return { ...art, images: [] };
         });
       },
     );

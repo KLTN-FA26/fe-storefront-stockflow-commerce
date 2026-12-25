@@ -10,9 +10,18 @@ import {
   type ImageElement,
   type Placement,
   type PrintSurface,
+  type PointMm,
   type RectMm,
 } from "../../engine";
+import {
+  inFrame,
+  onSeam,
+  type FrameWindow,
+  type PrintFrames,
+} from "../../engine/surfaces/print-frames";
 import { SCALE_RANGE } from "./element-actions";
+import type { StudioServices } from "./studio-context";
+import { choiceFrames } from "./studio-paint";
 
 /** Halvings of a search: the answer is found to 2⁻³⁰ of the range searched. */
 const FIT_STEPS = 30;
@@ -35,37 +44,96 @@ export function safeBox(surface: PrintSurface): SafeBox {
   };
 }
 
-/** The local box of an image: its frame, centred on the origin. */
-export const frameOf = (element: ImageElement): RectMm => ({
+/** Where a new element goes: the centre and extent of a box, and whether a flat point is in it. */
+export type FitBox = SafeBox & { contains: (point: PointMm) => boolean };
+
+const wholeArea = (surface: PrintSurface): FitBox => ({
+  ...safeBox(surface),
+  contains: (point) => surface.contains(point),
+});
+
+/** A frame inside its safe lines; the frame itself where they leave nothing. */
+function insideLines(w: FrameWindow, { top, bottom, side }: PrintFrames["safe"]): FrameWindow {
+  const inner = { u0: w.u0 + side, u1: w.u1 - side, v0: w.v0 + top, v1: w.v1 - bottom };
+  return inner.u1 > inner.u0 && inner.v1 > inner.v0 ? inner : w;
+}
+
+/**
+ * The print frame new content goes into: the one the stage shows (a cup printed on two sides: the open "Mặt trước" /
+ * "Mặt sau"), or the one nearest `at` for a drop. A choice that prints the whole area, or none, is the whole print area.
+ */
+export function openFrameBox(
+  services: Pick<StudioServices, "editor" | "template"> &
+    Partial<Pick<StudioServices, "printConfig">>,
+  surface: PrintSurface,
+  at?: { u: number },
+): FitBox {
+  const { editor, template, printConfig } = services;
+  const frames = choiceFrames(
+    { editor, template, ...(printConfig ? { printConfig } : {}) },
+    surface,
+  );
+  const middle = (w: FrameWindow) => (w.u0 + w.u1) / 2;
+  const { frameSide } = editor.store.getState();
+  const index = Math.min(frameSide, (frames?.windows.length ?? 1) - 1);
+  const window = at
+    ? frames?.windows.reduce((a, b) =>
+        Math.abs(middle(b) - at.u) < Math.abs(middle(a) - at.u) ? b : a,
+      )
+    : frames?.windows[index];
+  if (!frames?.framed || !window) return wholeArea(surface);
+  const [u0, u1] = surface.uRange;
+  const [v0, v1] = surface.vRange;
+  const narrower = window.u1 - window.u0 < u1 - u0 - 1e-6;
+  const shorter = window.v1 - window.v0 < v1 - v0 - 1e-6;
+  if (!narrower && !shorter) return wholeArea(surface);
+
+  const box = insideLines(window, frames.safe);
+  const only: PrintFrames = { ...frames, windows: [box], bleed: 0 };
+  return {
+    u: middle(box),
+    v: (box.v0 + box.v1) / 2,
+    width: box.u1 - box.u0,
+    height: box.v1 - box.v0,
+    contains: (point) => {
+      const uv = [surface.fromFlat(point.x, point.y)];
+      return surface.contains(point) && inFrame(only, uv) && !onSeam(frames, uv);
+    },
+  };
+}
+
+/** The local box of an image or a shape: its frame, centred on the origin. */
+export const frameOf = (element: Pick<ImageElement, "widthMm" | "heightMm">): RectMm => ({
   x: -element.widthMm / 2,
   y: -element.heightMm / 2,
   width: element.widthMm,
   height: element.heightMm,
 });
 
-/** Whether the whole outline of `element`, put at `placement`, is inside the print area. */
+/** Whether the whole outline of `element`, put at `placement`, is inside `safe`. */
 function insideSafe(
   element: DesignElement,
   box: RectMm,
   surface: PrintSurface,
   placement: Placement,
+  safe: FitBox,
 ): boolean {
   const placed = { ...element, placement };
   const outline = elementOutline(placed, surface, box);
-  return containmentPoints(placed, surface, outline).every((point) => surface.contains(point));
+  return containmentPoints(placed, surface, outline).every(safe.contains);
 }
 
 /**
- * The centre nearest `target` (along the line from the print area centre) at which the image,
- * upright at its own scale, lies wholly inside the print area: `target` itself when it does, else
+ * The centre nearest `target` (along the line from the centre of `safe`, the print area or a frame of it) at which the
+ * image, upright at its own scale, lies wholly inside it: `target` itself when it does, else
  * found by halving. The safe centre, where the image was shrunk to fit, is the fallback.
  */
 export function pullIntoSafe(
   element: ImageElement,
   surface: PrintSurface,
   target: { u: number; v: number },
+  safe: FitBox = wholeArea(surface),
 ): Placement {
-  const safe = safeBox(surface);
   const scale = element.placement.scale;
   const at = (t: number): Placement => ({
     u: safe.u + (target.u - safe.u) * t,
@@ -74,11 +142,11 @@ export function pullIntoSafe(
     scale,
   });
   const box = frameOf(element);
-  if (insideSafe(element, box, surface, at(1))) return at(1);
+  if (insideSafe(element, box, surface, at(1), safe)) return at(1);
   let [low, high] = [0, 1];
   for (let step = 0; step < FIT_STEPS; step++) {
     const middle = (low + high) / 2;
-    if (insideSafe(element, box, surface, at(middle))) low = middle;
+    if (insideSafe(element, box, surface, at(middle), safe)) low = middle;
     else high = middle;
   }
   return at(low);
@@ -86,7 +154,7 @@ export function pullIntoSafe(
 
 /**
  * The largest scale in `[low, high]` at which the element, whose local `box` is given, centred and
- * upright on the print area, has its whole outline inside it: `high` when that fits, else found by
+ * upright on `safe` (the print area, or a frame of it), has its whole outline inside it: `high` when that fits, else found by
  * halving (`low` when nothing larger does). Halving, not arithmetic, because a cup's print area is a
  * sector: a flat box as wide as the safe width at its middle sticks out at the bottom corners, and
  * one as tall as the safe height at the top ones; and the middle of its bottom edge leaves the
@@ -100,10 +168,10 @@ export function largestScaleInSafe(
   surface: PrintSurface,
   low: number,
   high: number,
+  safe: FitBox = wholeArea(surface),
 ): number {
-  const safe = safeBox(surface);
   const fits = (scale: number) =>
-    insideSafe(element, box, surface, { u: safe.u, v: safe.v, rotationDeg: 0, scale });
+    insideSafe(element, box, surface, { u: safe.u, v: safe.v, rotationDeg: 0, scale }, safe);
 
   if (fits(high)) return high;
   for (let step = 0; step < FIT_STEPS; step++) {

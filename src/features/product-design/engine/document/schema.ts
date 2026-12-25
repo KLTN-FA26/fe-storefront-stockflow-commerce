@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { printAreaCodeSchema } from "../template/schema";
+import { BASE_SHAPES } from "../artwork/base-shape";
+import { isArtPath } from "../artwork/path";
+import { printAreaCodeSchema, type PrintAreaCode } from "../template/schema";
+import { releaseInks } from "./inks";
+import { isLegacyPattern, legacyPatternSchema } from "./legacy-pattern";
 
 /**
  * Design document (spec §4.2): what the customer composed on each print area.
@@ -11,10 +15,10 @@ import { printAreaCodeSchema } from "../template/schema";
 export const MAX_DOCUMENT_BYTES = 1_000_000;
 export const MAX_ELEMENTS_PER_SURFACE = 200;
 
-export const PATTERN_IDS = ["dots", "stripes", "checker", "waves", "grid", "chevron"] as const;
+/** How wide a pattern's tile may be (BE `DesignDocumentRules`), and how wide a new one is. */
+export const PATTERN_TILE_MM = { min: 15, max: 120, default: 40 } as const;
 
 export type Hex = `#${string}`;
-export type PatternId = (typeof PATTERN_IDS)[number];
 
 /** Document v2 (FE-02 §A4): how an image prints. */
 export const IMAGE_TONES = ["flat", "continuous", "unsure"] as const;
@@ -97,20 +101,72 @@ export const drawingElementSchema = z.object({
   strokes: z.array(strokeSchema),
 });
 
+/** Most colours a library drawing has, and the longest its paths may be together (docs 12 §4.13, BE `LibraryGeometry`). */
+export const MAX_DRAWING_COLOURS = 4;
+const MAX_DRAWING_PATH_CHARS = 60_000;
+
+const libraryKeySchema = z.string().regex(/^[0-9a-f]{64}$/, "Expected a library key");
+const drawingColoursSchema = z.array(hexSchema).min(1).max(MAX_DRAWING_COLOURS);
+
+/**
+ * One drawing of the design library as the document keeps it (docs 12 §4.13): a copy of its outlines, so the design
+ * never changes when the library does. `width × height` is its box in its own units; a shape is filled with the colour
+ * at `slot` by its fill rule; `d` is the backend's canonical path (`parseArtPath`).
+ */
+export const libraryDrawingSchema = z.object({
+  name: z.string(),
+  width: positive,
+  height: positive,
+  shapes: z
+    .array(
+      z.object({
+        slot: z
+          .number()
+          .int()
+          .min(0)
+          .max(MAX_DRAWING_COLOURS - 1),
+        rule: z.enum(["nonzero", "evenodd"]),
+        d: z.string().refine(isArtPath, "Expected a library path"),
+      }),
+    )
+    .min(1)
+    .refine(
+      (shapes) => shapes.reduce((sum, { d }) => sum + d.length, 0) <= MAX_DRAWING_PATH_CHARS,
+      "The drawing is too detailed",
+    ),
+});
+
+/** A drawing of the design library, recoloured (`colors[i]` fills slot `i`), on a plain base when `base` is set. */
+export const shapeElementSchema = z.object({
+  ...elementBaseShape,
+  type: z.literal("shape"),
+  /** Key in the document's `library`. */
+  drawing: libraryKeySchema,
+  colors: drawingColoursSchema,
+  widthMm: positive,
+  heightMm: positive,
+  flipX: z.boolean(),
+  flipY: z.boolean(),
+  base: z.object({ shape: z.enum(BASE_SHAPES), color: hexSchema }).optional(),
+});
+
 export const elementSchema = z.discriminatedUnion("type", [
   imageElementSchema,
   textElementSchema,
   drawingElementSchema,
+  shapeElementSchema,
 ]);
 
 export const backgroundSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("none") }),
   z.object({ kind: z.literal("color"), color: hexSchema }),
+  /** A library drawing repeated, `scale` mm wide, over the whole surface; nothing is printed between its motifs. */
   z.object({
     kind: z.literal("pattern"),
-    patternId: z.enum(PATTERN_IDS),
-    colors: z.tuple([hexSchema, hexSchema]),
-    scale: positive,
+    /** Key in the document's `library`. */
+    drawing: libraryKeySchema,
+    colors: drawingColoursSchema,
+    scale: z.number().min(PATTERN_TILE_MM.min).max(PATTERN_TILE_MM.max),
     rotationDeg: z.number(),
   }),
 ]);
@@ -147,26 +203,83 @@ export const printBlockSchema = z.object({
   inks: z.array(inkSchema).max(MAX_INKS),
 });
 
+/** How many colours a drawing takes: its slots run from 0 without a gap. */
+export const slotCount = (drawing: LibraryDrawing): number =>
+  1 + Math.max(...drawing.shapes.map((shape) => shape.slot));
+
+/** A surface as stored: it may still have one of the removed patterns. */
+const storedSurfaceSchema = surfaceContentSchema.extend({
+  background: z.union([backgroundSchema, legacyPatternSchema]),
+});
+
 /**
  * v1: no print method chosen, no `print` block, colours free (saved, never submitted). v2 (FE-02 §A4): a `print`
- * block, every colour one of its inks. The BE refuses a v1 with a block and a v2 without one.
+ * block, every colour one of its inks. The BE refuses a v1 with a block and a v2 without one. A removed pattern is read
+ * as no background, and the inks only it used go with it.
  */
-export const designDocumentSchema = z.object({
-  schemaVersion: z.union([z.literal(1), z.literal(2)]),
-  templateCode: z.string().min(1),
-  sku: z.string().min(1),
-  print: printBlockSchema.optional(),
-  surfaces: z.partialRecord(printAreaCodeSchema, surfaceContentSchema),
-});
+export const designDocumentSchema = z
+  .object({
+    schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    templateCode: z.string().min(1),
+    sku: z.string().min(1),
+    print: printBlockSchema.optional(),
+    /** The library drawings the design uses, by their key (BE: SHA-256 of the outlines). */
+    library: z.record(libraryKeySchema, libraryDrawingSchema).optional(),
+    surfaces: z.partialRecord(printAreaCodeSchema, storedSurfaceSchema),
+  })
+  .superRefine((doc, ctx) => {
+    // As the BE: every use names a drawing the document holds, with one colour per slot, hidden or not, v1 or v2.
+    const check = (use: { drawing: string; colors: readonly string[] }, path: PropertyKey[]) => {
+      const drawing = doc.library?.[use.drawing];
+      if (!drawing) ctx.addIssue({ code: "custom", path, message: "Unknown library drawing" });
+      else if (use.colors.length !== slotCount(drawing))
+        ctx.addIssue({ code: "custom", path, message: "Expected one colour per slot" });
+    };
+    for (const [code, surface] of Object.entries(doc.surfaces)) {
+      const background = surface?.background;
+      if (background?.kind === "pattern" && !isLegacyPattern(background))
+        check(background, ["surfaces", code, "background"]);
+      surface?.elements.forEach((el, i) => {
+        if (el.type === "shape") check(el, ["surfaces", code, "elements", i]);
+      });
+    }
+  })
+  .transform(({ surfaces: stored, ...doc }) => {
+    const surfaces: Partial<Record<PrintAreaCode, SurfaceContent>> = {};
+    const gone: string[] = [];
+    for (const [code, surface] of Object.entries(stored) as [
+      PrintAreaCode,
+      z.infer<typeof storedSurfaceSchema> | undefined,
+    ][]) {
+      if (!surface) continue;
+      const { background } = surface;
+      if (isLegacyPattern(background)) gone.push(...background.colors);
+      surfaces[code] = {
+        ...surface,
+        background: isLegacyPattern(background) ? { kind: "none" } : background,
+      };
+    }
+    return releaseInks({ ...doc, surfaces }, gone);
+  });
 
 export type Placement = z.infer<typeof placementSchema>;
 export type ImageElement = z.infer<typeof imageElementSchema>;
 export type TextElement = z.infer<typeof textElementSchema>;
 export type Stroke = z.infer<typeof strokeSchema>;
 export type DrawingElement = z.infer<typeof drawingElementSchema>;
+export type ShapeElement = z.infer<typeof shapeElementSchema>;
+export type LibraryDrawing = z.infer<typeof libraryDrawingSchema>;
+export type DesignLibrary = Record<string, LibraryDrawing>;
 export type DesignElement = z.infer<typeof elementSchema>;
 export type Background = z.infer<typeof backgroundSchema>;
 export type SurfaceContent = z.infer<typeof surfaceContentSchema>;
-export type DesignDocument = z.infer<typeof designDocumentSchema>;
+export type DesignDocument = {
+  schemaVersion: 1 | 2;
+  templateCode: string;
+  sku: string;
+  print?: PrintBlock | undefined;
+  library?: DesignLibrary | undefined;
+  surfaces: Partial<Record<PrintAreaCode, SurfaceContent>>;
+};
 export type Ink = z.infer<typeof inkSchema>;
 export type PrintBlock = z.infer<typeof printBlockSchema>;

@@ -77,5 +77,6 @@ export async function printVectorArt(
   if (art.unsupported !== undefined) return null;
   const images: Uint8Array[] = [];
   for (const source of art.images) images.push(await pngOfSource(source));
-  return { content: art.content, images, alphas: art.alphas, layers: art.layers };
+  const { content: drawn, alphas, layers, forms } = art;
+  return { content: drawn, images, alphas, layers, forms };
 }

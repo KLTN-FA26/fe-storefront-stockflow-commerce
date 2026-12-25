@@ -9,6 +9,7 @@ import type { ExportRenderer } from "./studio/export-renderer";
 import { loadDesignSession, type DesignSession } from "./studio/load-design-session";
 import { buildSessionBundle, checkSession, type BundleProgress } from "./studio/run-submission";
 import type { SubmissionBundle } from "./studio/submission-bundle";
+import { ROW_TEXT, SetStopError } from "./submit-set-state";
 import { DocumentChangedError, recordFailure, storedVersionOf } from "./studio/submission-checks";
 
 // The work on one design of a set (spec 2026-11-12 §8), on the design loaded by itself
@@ -64,6 +65,10 @@ async function withSession<T>(
       ...(deps.newRenderer ? { exportRenderer: deps.newRenderer() } : {}),
     });
     try {
+      // Its background is gone from what is drawn: the customer looks at it first (the studio stores it without).
+      if (session.record.droppedPatterns.length > 0) {
+        throw new SetStopError(ROW_TEXT.legacyPattern, { reopen: true });
+      }
       return await work(session);
     } catch (error) {
       if (!(error instanceof DocumentChangedError) || load >= LOADS) throw error;

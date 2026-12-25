@@ -4,6 +4,7 @@ import {
   ImagePlus,
   MousePointer2,
   PaintBucket,
+  Shapes,
   Type,
   type LucideIcon,
 } from "lucide-react";
@@ -23,6 +24,7 @@ export const STUDIO_TOOLS: readonly {
   { id: "select", label: "Chọn (V)", short: "Chọn", icon: MousePointer2 },
   { id: "image", label: "Ảnh/Logo (U)", short: "Ảnh", icon: ImagePlus },
   { id: "text", label: "Chữ (T)", short: "Chữ", icon: Type },
+  { id: "shape", label: "Hình (H)", short: "Hình", icon: Shapes },
   { id: "brush", label: "Vẽ (B)", short: "Vẽ", icon: Brush },
   { id: "eraser", label: "Tẩy (E)", short: "Tẩy", icon: Eraser },
   { id: "background", label: "Nền (G)", short: "Nền", icon: PaintBucket },

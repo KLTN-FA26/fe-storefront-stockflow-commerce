@@ -53,7 +53,10 @@ export function frameMatrix(el: DesignElement, surface: PrintSurface): Mat2D {
   const upright = isWrapped(el, surface)
     ? { ...el, placement: { ...el.placement, rotationDeg: 0 } }
     : el;
-  const unflipped = upright.type === "image" ? { ...upright, flipX: false, flipY: false } : upright;
+  const unflipped =
+    upright.type === "image" || upright.type === "shape"
+      ? { ...upright, flipX: false, flipY: false }
+      : upright;
   return elementMatrix(unflipped, surface);
 }
 

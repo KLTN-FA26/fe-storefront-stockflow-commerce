@@ -7,6 +7,7 @@ import type {
   DrawingElement,
   ImageElement,
   PrintAreaCode,
+  ShapeElement,
   TextElement,
 } from "../../engine";
 
@@ -25,6 +26,7 @@ export type PropertySections = {
   image?: ComponentType<PropertySectionProps<ImageElement>>;
   text?: ComponentType<PropertySectionProps<TextElement>>;
   drawing?: ComponentType<PropertySectionProps<DrawingElement>>;
+  shape?: ComponentType<PropertySectionProps<ShapeElement>>;
 };
 
 /** The section `sections` holds for the element's type, if any. */
@@ -40,6 +42,10 @@ export function TypeSection({
     }
     case "text": {
       const Section = sections.text;
+      return Section ? <Section {...props} element={element} /> : null;
+    }
+    case "shape": {
+      const Section = sections.shape;
       return Section ? <Section {...props} element={element} /> : null;
     }
     case "drawing": {

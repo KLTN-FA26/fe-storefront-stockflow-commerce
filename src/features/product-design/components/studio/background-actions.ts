@@ -1,63 +1,73 @@
 import {
-  PATTERN_IDS,
+  hasContinuousImage,
+  inksOfBackground,
+  isWhiteStock,
+  normalizeInks,
+  PATTERN_TILE_MM,
+  releaseInks,
   setBackground,
   setBackgroundAll,
+  usedColours,
   type Background,
+  type ColourContext,
+  type DesignDocument,
   type EditorController,
+  type EditorState,
   type Hex,
-  type PatternId,
   type PrintAreaCode,
 } from "../../engine";
+import { optionOf } from "../../print-option-schema";
+import { isTooLarge, withDrawing } from "./add-drawing";
+import type { StudioServices } from "./studio-context";
+import type { ArtworkChoice } from "./use-artwork-library";
 
 export type BackgroundKind = Background["kind"];
-export type PatternBackground = Extract<Background, { kind: "pattern" }>;
 
 export const NO_BACKGROUND: Background = { kind: "none" };
 
-/** What a pattern's scale (the motif pitch, mm) and rotation (°) may be. */
-export const PATTERN_SCALE_MM = { min: 2, max: 40 } as const;
-export const PATTERN_ROTATION_DEG = { min: 0, max: 180 } as const;
-
-/** What a new colour or pattern starts with: print data, a neutral grey ground and a darker motif. */
-const DEFAULT_GROUND: Hex = "#9CA3AF";
-const DEFAULT_MOTIF: Hex = "#374151";
-const DEFAULT_PATTERN_SCALE_MM = 10;
-
-/** The patterns as the customer reads them, in the engine's order. */
-export const PATTERN_NAMES: Readonly<Record<PatternId, string>> = {
-  dots: "Chấm bi",
-  stripes: "Kẻ sọc",
-  checker: "Ca rô",
-  waves: "Sóng",
-  grid: "Lưới",
-  chevron: "Zig-zag",
-};
+/** What a new colour starts with: a neutral grey, print data. */
+const DEFAULT_COLOUR: Hex = "#9CA3AF";
 
 export const isBackgroundKind = (value: string): value is BackgroundKind =>
   value === "none" || value === "color" || value === "pattern";
 
 /**
- * The background of `kind` that takes over from `current`: `current` itself when it already is of
- * that kind; else a colour that keeps the ground colour of what it replaces, or the first pattern
- * over it.
+ * The background of `kind` that takes over from `current`: `current` itself when it already is of that kind. A pattern
+ * is not among them: it comes from the library, by its drawing.
  */
-export function backgroundOfKind(kind: BackgroundKind, current: Background): Background {
+export function backgroundOfKind(
+  kind: Exclude<BackgroundKind, "pattern">,
+  current: Background,
+): Background {
   if (current.kind === kind) return current;
-  switch (kind) {
-    case "none":
-      return NO_BACKGROUND;
-    case "color":
-      return { kind, color: current.kind === "pattern" ? current.colors[0] : DEFAULT_GROUND };
-    case "pattern":
-      return {
-        kind,
-        patternId: PATTERN_IDS[0],
-        colors: [current.kind === "color" ? current.color : DEFAULT_GROUND, DEFAULT_MOTIF],
-        scale: DEFAULT_PATTERN_SCALE_MM,
-        rotationDeg: 0,
-      };
-  }
+  return kind === "none" ? NO_BACKGROUND : { kind, color: DEFAULT_COLOUR };
 }
+
+/**
+ * `change` applied to the backgrounds of `codes`, and the inks only the old ones used let go with them: a saved design
+ * lists every colour, so trying ten backgrounds would otherwise count ten.
+ */
+function changeBackgrounds(
+  doc: DesignDocument,
+  codes: readonly PrintAreaCode[],
+  change: (doc: DesignDocument) => DesignDocument,
+): DesignDocument {
+  const next = change(doc);
+  if (next === doc) return doc;
+  const old = codes.flatMap((code) => {
+    const surface = doc.surfaces[code];
+    return surface ? inksOfBackground(surface.background) : [];
+  });
+  return releaseInks(next, old);
+}
+
+const facesOf = (doc: DesignDocument) => Object.keys(doc.surfaces) as PrintAreaCode[];
+
+const withBackground = (doc: DesignDocument, code: PrintAreaCode, background: Background) =>
+  changeBackgrounds(doc, [code], (before) => setBackground(before, code, background));
+
+const withBackgroundOnAll = (doc: DesignDocument, background: Background) =>
+  changeBackgrounds(doc, facesOf(doc), (before) => setBackgroundAll(before, background));
 
 /** Sets surface `code`'s background; edits sharing a `session` (one scrub of a slider) are one undo step. */
 export function applyBackground(
@@ -67,12 +77,70 @@ export function applyBackground(
   session?: string,
 ) {
   editor.apply(
-    (doc) => setBackground(doc, code, background),
+    (doc) => withBackground(doc, code, background),
     session === undefined ? undefined : { gestureId: session },
   );
 }
 
+/**
+ * The picked library drawing as the open face's background, repeated at the size and angle of the pattern it replaces;
+ * the design keeps its own copy of the outlines. `"too-large"`: the design could not be stored with it, nothing changed.
+ */
+export function pickPattern(
+  { editor }: Pick<StudioServices, "editor">,
+  { item, colors }: ArtworkChoice,
+): "ok" | "too-large" {
+  const { document, activeSurface: code } = editor.store.getState();
+  const current = document.surfaces[code]?.background;
+  const { scale, rotationDeg } =
+    current?.kind === "pattern" ? current : { scale: PATTERN_TILE_MM.default, rotationDeg: 0 };
+  const next = withBackground(withDrawing(document, item), code, {
+    kind: "pattern",
+    drawing: item.key,
+    colors,
+    scale,
+    rotationDeg,
+  });
+  if (isTooLarge(next)) return "too-large";
+  editor.apply(() => next);
+  return "ok";
+}
+
 /** One background on every face, as one undo step. */
 export function applyBackgroundToAll(editor: EditorController, background: Background) {
-  editor.apply((doc) => setBackgroundAll(doc, background));
+  editor.apply((doc) => withBackgroundOnAll(doc, background));
+}
+
+/**
+ * What a library drawing's colours are chosen from (`assignColours`) on the open design: `replacing` a background, the
+ * old one's colours are gone; adding an element (`"none"`), the open face's plain background is the ground it lies on.
+ */
+export function colourContext(
+  { editor, template, printConfig }: Pick<StudioServices, "editor" | "template" | "printConfig">,
+  replacing: "none" | "background" | "all-backgrounds",
+  {
+    document,
+    activeSurface,
+  }: Pick<EditorState, "document" | "activeSurface"> = editor.store.getState(),
+): ColourContext {
+  const left =
+    replacing === "none"
+      ? document
+      : replacing === "background"
+        ? withBackground(document, activeSurface, NO_BACKGROUND)
+        : withBackgroundOnAll(document, NO_BACKGROUND);
+  const saved = normalizeInks(left);
+  const { print } = saved;
+  const ground = saved.surfaces[activeSurface]?.background;
+  return {
+    print,
+    rules: print
+      ? optionOf(printConfig.printOptions, { methodCode: print.methodCode, layout: print.layout })
+      : undefined,
+    whiteStock: isWhiteStock(template),
+    continuousImage: hasContinuousImage(saved),
+    ground: replacing === "none" && ground?.kind === "color" ? [ground.color] : [],
+    patterned: replacing === "none" && ground?.kind === "pattern",
+    used: usedColours(saved),
+  };
 }

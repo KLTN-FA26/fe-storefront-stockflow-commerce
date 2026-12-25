@@ -1,0 +1,99 @@
+import { screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { vi } from "vitest";
+
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { artworkOf } from "@/lib/api/mock-fixtures/design-artwork";
+import { MOCK_PRINT_OPTIONS } from "@/lib/api/mock-fixtures/design-print-options";
+import { renderWithProviders } from "@/test/render";
+
+import { StudioProvider, type StudioServices } from "../components/studio/studio-context";
+import {
+  createEditor,
+  createSurfaces,
+  emptyDocument,
+  type CustomizationTemplate,
+  type DesignDocument,
+  type PrintAreaCode,
+  type SurfaceContent,
+} from "../engine";
+import { bagM, FONTS, sizer } from "../engine/__tests__/fixtures";
+import type { PrintOption } from "../print-option-schema";
+import { artworkListDtoSchema, type ArtworkKind } from "../schemas-artwork";
+
+/** Screen printing of up to three colours, white and the underbase counted. */
+export const SCREEN_3: PrintOption = {
+  ...MOCK_PRINT_OPTIONS[0]!,
+  printLayout: "FULL_WRAP",
+  maxColours: 3,
+};
+
+/** The mock's drawing of that name, as the studio reads it. */
+export function artwork(kind: ArtworkKind, name: string) {
+  const item = artworkListDtoSchema.parse(artworkOf(kind)).items.find((i) => i.name === name);
+  if (!item) throw new Error(`No drawing ${name}`);
+  return item;
+}
+
+/**
+ * A panel of the design library over a real editor and the mock's library (`designBackend`): only the services those
+ * panels read; the cast stands in for the rest of the studio.
+ */
+export function renderArtworkPanel(
+  panel: ReactNode,
+  {
+    template = bagM,
+    option,
+    underbase = false,
+    content,
+    readOnly = false,
+  }: {
+    template?: CustomizationTemplate;
+    /** The chosen print option; none: a design with no print method yet. */
+    option?: PrintOption | undefined;
+    underbase?: boolean;
+    content?: Partial<SurfaceContent>;
+    readOnly?: boolean;
+  } = {},
+) {
+  const code: PrintAreaCode = template.printAreas[0]!.code;
+  const empty = emptyDocument(template);
+  const document: DesignDocument = {
+    ...empty,
+    ...(option
+      ? {
+          schemaVersion: 2 as const,
+          print: { methodCode: option.methodCode, layout: option.printLayout, underbase, inks: [] },
+        }
+      : {}),
+    surfaces: {
+      ...empty.surfaces,
+      [code]: { background: { kind: "none" }, elements: [], ...content },
+    },
+  };
+  const editor = createEditor({ template, document });
+  editor.setActiveSurface(code);
+  if (readOnly) editor.setReadOnly(true);
+  const announce = vi.fn();
+  const services = {
+    editor,
+    template,
+    surfaces: createSurfaces(template),
+    sizer,
+    fonts: FONTS,
+    announce,
+    printConfig: { printOptions: option ? [option] : [] },
+  } as unknown as StudioServices;
+  renderWithProviders(
+    <StudioProvider value={services}>
+      <TooltipProvider>{panel}</TooltipProvider>
+    </StudioProvider>,
+  );
+  return { editor, code, announce, services };
+}
+
+/** The `fill` of each path of the thumbnail in the button named `name`. */
+export const fillsOf = (name: string) =>
+  [...screen.getByRole("button", { name }).querySelectorAll("path")].map((p) =>
+    p.getAttribute("fill"),
+  );

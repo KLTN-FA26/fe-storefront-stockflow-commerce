@@ -1,5 +1,6 @@
 import type {
   DesignElement,
+  DesignLibrary,
   Hex,
   ImageElement,
   SurfaceContent,
@@ -12,12 +13,16 @@ import type { PrintSurface } from "../surfaces/types";
 import { arcGlyphs } from "./arc-text";
 import type { FontRegistry, TextMeasurer } from "./fonts";
 import type { ComposeTarget, DrawOp, ImageOp, TextOp } from "./ops";
+import { shapeOp } from "./shape";
 import { layoutText } from "./text-layout";
+import { patternOp } from "./tile";
 import type { FrameGuides } from "../surfaces/print-frames";
 
 export type ComposeInput = {
   surface: PrintSurface;
   content: SurfaceContent;
+  /** The document's library drawings (`{}` when it has none). */
+  library: DesignLibrary;
   target: ComposeTarget;
   sizer: ElementSizer;
   fonts: FontRegistry;
@@ -80,6 +85,8 @@ function drawElement(el: DesignElement, input: ComposeInput): DrawOp {
       return wrappedOrRigidImage(el, input);
     case "text":
       return wrappedOrRigidText(el, input);
+    case "shape":
+      return shapeOp(el, input);
     case "drawing":
       return {
         op: "drawing",
@@ -92,7 +99,7 @@ function drawElement(el: DesignElement, input: ComposeInput): DrawOp {
   }
 }
 
-function backgroundOps({ content, surface }: ComposeInput): DrawOp[] {
+function backgroundOps({ content, surface, library }: ComposeInput): DrawOp[] {
   const { background } = content;
   switch (background.kind) {
     case "none":
@@ -100,16 +107,7 @@ function backgroundOps({ content, surface }: ComposeInput): DrawOp[] {
     case "color":
       return [{ op: "fill", path: surface.productOutline(), color: background.color }];
     case "pattern":
-      return [
-        {
-          op: "pattern",
-          bounds: surface.flatBounds,
-          patternId: background.patternId,
-          colors: background.colors,
-          scale: background.scale,
-          rotationDeg: background.rotationDeg,
-        },
-      ];
+      return [patternOp(background, surface, library)];
   }
 }
 

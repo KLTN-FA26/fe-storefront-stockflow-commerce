@@ -1,8 +1,19 @@
-import type { DesignElement, SurfaceContent } from "../../document/schema";
+import type { BaseShape } from "../../artwork/base-shape";
+import type { DesignElement, DesignLibrary, SurfaceContent } from "../../document/schema";
 import type { FontRegistry } from "../../render/fonts";
 import { mm } from "./facts";
 
 // What the design brief says of each printed element and of a print area's background.
+
+/** The bases of a library shape, as the studio's menu and the brief call them. */
+export const BASE_SHAPE_LABELS: Record<BaseShape, string> = {
+  circle: "Tròn",
+  ellipse: "Bầu dục",
+  square: "Vuông",
+  rounded: "Vuông bo góc",
+  hexagon: "Lục giác",
+  seal: "Nhãn răng cưa",
+};
 
 export function describe(el: DesignElement, fonts: FontRegistry) {
   switch (el.type) {
@@ -27,6 +38,14 @@ export function describe(el: DesignElement, fonts: FontRegistry) {
         content: `${el.strokes.length} nét`,
         colors: el.strokes.flatMap((s) => (s.mode === "draw" ? [s.color] : [])),
       };
+    case "shape": {
+      const { base, name, colors } = el;
+      return {
+        kind: "Hình",
+        content: `“${name}”${base ? `, có miếng lót hình ${BASE_SHAPE_LABELS[base.shape].toLocaleLowerCase("vi")}` : ""}`,
+        colors: base ? [...colors, base.color] : [...colors],
+      };
+    }
     case "text": {
       const style = [el.bold ? "đậm" : "", el.italic ? "nghiêng" : ""].filter(Boolean).join(", ");
       const label = fonts[el.fontCode]?.label ?? el.fontCode;
@@ -40,9 +59,15 @@ export function describe(el: DesignElement, fonts: FontRegistry) {
   }
 }
 
-export function backgroundOf(content: SurfaceContent | undefined): string {
+export function backgroundOf(
+  content: SurfaceContent | undefined,
+  library: DesignLibrary = {},
+): string {
   const background = content?.background;
   if (!background || background.kind === "none") return "Không có nền (để màu vật liệu)";
   if (background.kind === "color") return `Màu trơn ${background.color} phủ toàn vùng in`;
-  return `Họa tiết ${background.patternId}, màu ${background.colors.join(" và ")}`;
+  const { drawing, colors, scale, rotationDeg } = background;
+  const name = library[drawing]?.name;
+  const turned = rotationDeg === 0 ? "" : `, xoay ${mm(rotationDeg)}°`;
+  return `Họa tiết${name ? ` “${name}”` : ""}, ô ${mm(scale)} mm${turned}, màu ${colors.join(" và ")}`;
 }

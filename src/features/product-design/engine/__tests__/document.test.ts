@@ -21,13 +21,12 @@ import {
   hexSchema,
   MAX_DOCUMENT_BYTES,
   MAX_ELEMENTS_PER_SURFACE,
-  PATTERN_IDS,
   surfaceContentSchema,
   type Background,
   type DesignDocument,
   type Stroke,
 } from "../document/schema";
-import { bagM, cup12oz, drawingEl, imageEl, textEl } from "./fixtures";
+import { bagM, cup12oz, drawingEl, imageEl, LEAF_KEY, textEl } from "./fixtures";
 
 const stroke: Stroke = {
   mode: "draw",
@@ -59,10 +58,9 @@ describe("design document schema", () => {
     );
   });
 
-  it("exposes the document budgets and pattern ids", () => {
+  it("exposes the document budgets", () => {
     expect(MAX_ELEMENTS_PER_SURFACE).toBe(200);
     expect(MAX_DOCUMENT_BYTES).toBe(1_000_000);
-    expect(PATTERN_IDS).toEqual(["dots", "stripes", "checker", "waves", "grid", "chevron"]);
     const exactly200 = Array.from({ length: 200 }, (_, i) => textEl(`t${i}`));
     expect(
       surfaceContentSchema.safeParse({ background: { kind: "none" }, elements: exactly200 })
@@ -83,7 +81,7 @@ describe("design document schema", () => {
     expect(parsedText).toMatchObject({ type: "text", outline: { color: "#FFFFFF" }, wrap: true });
     expect(elementSchema.parse(imageEl("i")).type).toBe("image");
     expect(elementSchema.parse(drawingEl("d", { strokes: [stroke] })).type).toBe("drawing");
-    expect(elementSchema.safeParse({ ...textEl("x"), type: "shape" }).success).toBe(false);
+    expect(elementSchema.safeParse({ ...textEl("x"), type: "sticker" }).success).toBe(false);
     expect(elementSchema.safeParse({ ...imageEl("x"), type: "text" }).success).toBe(false);
     expect(elementSchema.safeParse(textEl("x", { opacity: 1.5 })).success).toBe(false);
     expect(elementSchema.safeParse(imageEl("x", { widthMm: 0 })).success).toBe(false);
@@ -98,27 +96,16 @@ describe("design document schema", () => {
       surfaceContentSchema.safeParse({ background, elements: [] }).success;
     expect(wrap({ kind: "none" })).toBe(true);
     expect(wrap({ kind: "color", color: "#00ff00" })).toBe(true);
-    expect(
-      wrap({
-        kind: "pattern",
-        patternId: "dots",
-        colors: ["#000000", "#ffffff"],
-        scale: 1,
-        rotationDeg: 45,
-      }),
-    ).toBe(true);
-    expect(
-      wrap({
-        kind: "pattern",
-        patternId: "polka",
-        colors: ["#000000", "#ffffff"],
-        scale: 1,
-        rotationDeg: 0,
-      }),
-    ).toBe(false);
-    expect(
-      wrap({ kind: "pattern", patternId: "dots", colors: ["#000000"], scale: 1, rotationDeg: 0 }),
-    ).toBe(false);
+    const pattern = {
+      kind: "pattern",
+      drawing: LEAF_KEY,
+      colors: ["#000000", "#ffffff"],
+      scale: 40,
+      rotationDeg: 45,
+    };
+    expect(wrap(pattern)).toBe(true);
+    expect(wrap({ ...pattern, drawing: "polka" })).toBe(false);
+    expect(wrap({ ...pattern, colors: [] })).toBe(false);
     expect(wrap({ kind: "color", color: "red" })).toBe(false);
   });
 

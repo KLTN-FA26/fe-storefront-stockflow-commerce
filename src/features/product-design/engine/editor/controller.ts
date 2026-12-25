@@ -5,7 +5,7 @@ import { DocumentHistory } from "../document/history";
 import type { DesignDocument, Hex } from "../document/schema";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
 
-export type ToolId = "select" | "image" | "text" | "brush" | "eraser" | "background";
+export type ToolId = "select" | "image" | "text" | "shape" | "brush" | "eraser" | "background";
 
 export type EditorState = {
   document: DesignDocument;

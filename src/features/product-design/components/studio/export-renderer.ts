@@ -143,6 +143,7 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
     const ops = compose({
       surface,
       content,
+      library: doc.library ?? {},
       target: "print",
       sizer: deps.sizer,
       fonts: deps.fonts,

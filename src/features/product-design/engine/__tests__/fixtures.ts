@@ -1,4 +1,11 @@
-import type { DrawingElement, ImageElement, TextElement } from "../document/schema";
+import type {
+  DesignLibrary,
+  DrawingElement,
+  ImageElement,
+  LibraryDrawing,
+  ShapeElement,
+  TextElement,
+} from "../document/schema";
 import { createSizer } from "../geometry/element";
 import type { Ctx2D } from "../render/execute";
 import { fontSizePx, type FontRegistry, type TextMeasurer } from "../render/fonts";
@@ -151,6 +158,43 @@ export function drawingEl(id: string, overrides: Partial<DrawingElement> = {}): 
   };
 }
 
+/** A library drawing of two colours, 1000 × 750 units: a full box and a round hole-less leaf over its middle. */
+export const LEAF: LibraryDrawing = {
+  name: "Vòng lá",
+  width: 1000,
+  height: 750,
+  shapes: [
+    { slot: 0, rule: "nonzero", d: "M 0 0 L 1000 0 L 1000 750 L 0 750 Z" },
+    {
+      slot: 1,
+      rule: "evenodd",
+      d: "M 300 375 C 300 200 700 200 700 375 C 700 550 300 550 300 375 Z",
+    },
+  ],
+};
+export const LEAF_KEY = "a".repeat(64);
+export const LIBRARY: DesignLibrary = { [LEAF_KEY]: LEAF };
+
+/** A visible, unlocked 40 × 30 mm shape of `LEAF`; `overrides` replaces any field. */
+export function shapeEl(id: string, overrides: Partial<ShapeElement> = {}): ShapeElement {
+  return {
+    id,
+    type: "shape",
+    name: "Vòng lá",
+    hidden: false,
+    locked: false,
+    opacity: 1,
+    placement: defaultPlacement(),
+    drawing: LEAF_KEY,
+    colors: ["#1F4D3A", "#C98D4E"],
+    widthMm: 40,
+    heightMm: 30,
+    flipX: false,
+    flipY: false,
+    ...overrides,
+  };
+}
+
 /** A font registry with one family that ships italics and one that does not. */
 export const FONTS: FontRegistry = {
   "be-vietnam-pro": { label: "Be Vietnam Pro", family: "Be Vietnam Pro", italic: true },
@@ -193,6 +237,7 @@ const CTX_METHODS = new Set([
   "beginPath",
   "moveTo",
   "lineTo",
+  "bezierCurveTo",
   "arc",
   "closePath",
   "clip",

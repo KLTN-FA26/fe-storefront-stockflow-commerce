@@ -1,9 +1,12 @@
+import type { Mat2D } from "../geometry/affine";
+import type { RectMm } from "../geometry/types";
 import { drawArcText } from "./arc-text";
 import { drawDrawing } from "./drawing-layer";
 import { drawFrames, drawGuides } from "./guides";
 import type { DrawOp } from "./ops";
 import { paintImage, paintText, placed, tracePath } from "./paint";
-import { drawPattern } from "./patterns";
+import { drawShape } from "./shape";
+import { drawPattern } from "./tile";
 import { drawWarpedImage } from "./warped-image";
 
 /** The slice of the canvas 2D API the executor uses, so a recording fake (or a PDF shim) can stand in. */
@@ -16,6 +19,7 @@ export type Ctx2D = Pick<
   | "beginPath"
   | "moveTo"
   | "lineTo"
+  | "bezierCurveTo"
   | "arc"
   | "closePath"
   | "clip"
@@ -33,6 +37,17 @@ export type Ctx2D = Pick<
   | "putImageData"
   | "createImageData"
 > & {
+  /**
+   * Draws `draw` once, in the units of the current transform and kept within `cell`, and repeats it at each of `places`
+   * at `opacity`; as one block when `group` (what overlaps inside does not show through). `key` names the drawing: the
+   * same key is the same drawing. Only a PDF context has it; without it the caller draws every place.
+   */
+  form?: (
+    spec: { key: string; cell: RectMm; group: boolean },
+    draw: (ctx: Ctx2D) => void,
+    places: readonly Mat2D[],
+    opacity: number,
+  ) => void;
   /** SF-7's dashed lines; absent on a context without it (they are then drawn solid). */
   setLineDash?: (segments: number[]) => void;
   fillStyle: unknown;
@@ -145,6 +160,9 @@ function run(op: DrawOp, ctx: Ctx2D, env: RenderEnv): void {
       break;
     case "drawing":
       drawDrawing(ctx, op, env);
+      break;
+    case "shape":
+      drawShape(ctx, op, env);
       break;
     case "arcText":
       drawArcText(ctx, op, env);

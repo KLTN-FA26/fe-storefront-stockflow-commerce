@@ -1,24 +1,36 @@
 "use client";
 
 import { Layers } from "lucide-react";
+import { useState } from "react";
 
+import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { RadioGroup } from "@/components/ui/radio-group";
 
-import { isDarkStock, takesBackground, type Background, type EditorState } from "../../engine";
+import {
+  isDarkStock,
+  takesBackground,
+  type Background,
+  type EditorState,
+  type PrintAreaCode,
+} from "../../engine";
+import { TOO_MANY_DRAWINGS } from "./add-drawing";
+import { ArtworkGallery } from "./artwork-gallery";
 import {
   applyBackground,
   applyBackgroundToAll,
   backgroundOfKind,
   isBackgroundKind,
   NO_BACKGROUND,
+  pickPattern,
   type BackgroundKind,
 } from "./background-actions";
 import { ColorField } from "./color-field";
-import { PatternOptions } from "./pattern-options";
+import { PatternControls } from "./pattern-controls";
 import { RadioCard } from "./radio-card";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import { useEditorState, useStudio } from "./studio-context";
+import type { ArtworkChoice } from "./use-artwork-library";
 
 const KINDS: readonly { kind: BackgroundKind; label: string }[] = [
   { kind: "none", label: "Không nền" },
@@ -34,12 +46,14 @@ const activeBackground = (s: EditorState): Background =>
   s.document.surfaces[s.activeSurface]?.background ?? NO_BACKGROUND;
 
 /**
- * The Nền tool's options for the active surface: none, one colour, or a pattern (its own options,
- * `PatternOptions`). A bag, with several faces, can copy the background to all of them ("Áp dụng
- * cho mọi mặt", one undo step). On kraft stock a near-white colour is warned about.
+ * The Nền tool's options for the active surface: none, one colour, or a pattern of the design library with its own
+ * colours, size and angle. "Họa tiết" opens the library and changes nothing until a pattern is picked. A bag, with
+ * several faces, can copy the background to all of them ("Áp dụng cho mọi mặt", one undo step). On kraft stock a
+ * near-white colour is warned about.
  */
 export function BackgroundToolPanel() {
-  const { editor, surfaces, template, announce } = useStudio();
+  const services = useStudio();
+  const { editor, surfaces, template, announce } = services;
   const code = useEditorState((s) => s.activeSurface);
   const readOnly = useEditorState((s) => s.readOnly);
   const background = useEditorState(activeBackground);
@@ -48,25 +62,36 @@ export function BackgroundToolPanel() {
   const layout = useEditorState((s) => s.document.print?.layout);
   const allowed = takesBackground(template, layout);
   const set = (next: Background, session?: string) => applyBackground(editor, code, next, session);
+  // The face whose library is open with no pattern picked yet, and the one a pick was refused on.
+  const [browsing, setBrowsing] = useState<PrintAreaCode | null>(null);
+  const [refused, setRefused] = useState<PrintAreaCode | null>(null);
+  const kind = allowed && browsing === code ? "pattern" : background.kind;
+  const pick = (choice: ArtworkChoice) => {
+    const full = pickPattern(services, choice) === "too-large";
+    setRefused(full ? code : null);
+    if (!full) setBrowsing(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
       <RadioGroup
         aria-label="Kiểu nền"
-        value={background.kind}
+        value={kind}
         disabled={readOnly}
-        onValueChange={(kind) => {
-          if (!isBackgroundKind(kind)) return;
-          set(backgroundOfKind(kind, background));
+        onValueChange={(next) => {
+          if (!isBackgroundKind(next)) return;
+          setRefused(null);
+          setBrowsing(next === "pattern" ? code : null);
+          if (next !== "pattern") set(backgroundOfKind(next, background));
         }}
         className="gap-2"
       >
-        {KINDS.map(({ kind, label }) => (
+        {KINDS.map(({ kind: option, label }) => (
           <RadioCard
-            key={kind}
-            value={kind}
-            chosen={kind === background.kind}
-            disabled={!allowed && kind !== "none"}
+            key={option}
+            value={option}
+            chosen={option === kind}
+            disabled={!allowed && option !== "none"}
             className="flex px-3"
           >
             <span className="text-ink-primary text-sm font-medium">{label}</span>
@@ -74,7 +99,7 @@ export function BackgroundToolPanel() {
         ))}
       </RadioGroup>
       {allowed ? null : <p className="text-ink-secondary text-sm">{NO_BACKGROUND_HINT}</p>}
-      {background.kind === "color" ? (
+      {kind === "color" && background.kind === "color" ? (
         <ColorField
           label="Màu nền"
           value={background.color}
@@ -83,7 +108,27 @@ export function BackgroundToolPanel() {
         />
       ) : null}
       {background.kind === "pattern" ? (
-        <PatternOptions background={background} kraft={kraft} readOnly={readOnly} onChange={set} />
+        <PatternControls
+          pattern={background}
+          onChange={set}
+          warnOnKraft={kraft}
+          disabled={readOnly || !allowed}
+        />
+      ) : null}
+      {kind === "pattern" && allowed ? (
+        <>
+          {refused === code ? (
+            <div role="alert">
+              <Alert tone="danger">{TOO_MANY_DRAWINGS}</Alert>
+            </div>
+          ) : null}
+          <ArtworkGallery
+            kind="BACKGROUND"
+            onPick={pick}
+            selectedKey={background.kind === "pattern" ? background.drawing : ""}
+            disabled={readOnly}
+          />
+        </>
       ) : null}
       {surfaces.order.length > 1 ? (
         <Button

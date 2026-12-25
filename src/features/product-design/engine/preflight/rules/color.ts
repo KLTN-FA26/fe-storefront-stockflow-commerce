@@ -37,6 +37,8 @@ function elementColors(el: DesignElement): Hex[] {
       return el.outline ? [el.color, el.outline.color] : [el.color];
     case "drawing":
       return el.strokes.filter((s) => s.mode === "draw").map((s) => s.color);
+    case "shape":
+      return el.base ? [...el.colors, el.base.color] : [...el.colors];
     case "image":
       return [];
   }

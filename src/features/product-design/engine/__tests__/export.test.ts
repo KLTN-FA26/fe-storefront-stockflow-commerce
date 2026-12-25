@@ -31,7 +31,7 @@ import type { PathCmd } from "../geometry/types";
 import { mmToPt } from "../geometry/units";
 import type { PreflightReport } from "../preflight/types";
 import { areaFramed, createSurfaces } from "../surfaces";
-import { bagM, cup12oz, drawingEl, imageEl, PNG_1x1, textEl } from "./fixtures";
+import { bagM, cup12oz, drawingEl, imageEl, LEAF_KEY, LIBRARY, PNG_1x1, textEl } from "./fixtures";
 
 const rectPath: PathCmd[] = [
   { c: "M", x: 0, y: 0 },
@@ -65,13 +65,13 @@ const job = (pages: PageInput[], title = "Ly quán A"): PrintJob => ({
 
 /** A bag document with a mix of visible and hidden elements on FRONT, and a few on BACK. */
 function sampleDocument(): DesignDocument {
-  const doc = emptyDocument(bagM);
+  const doc = { ...emptyDocument(bagM), library: LIBRARY };
   doc.surfaces.FRONT = {
     background: {
       kind: "pattern",
-      patternId: "dots",
+      drawing: LEAF_KEY,
       colors: ["#112233", "#445566"],
-      scale: 1,
+      scale: 40,
       rotationDeg: 0,
     },
     elements: [
@@ -745,6 +745,7 @@ describe("design file PDF/X-4", () => {
       content: "/OC /VL0 BDC\nq\n/VGs0 gs\n/VIm0 Do\nQ\nEMC",
       images: [PNG_1x1],
       alphas: [0.5],
+      forms: [],
       layers: ["1 · Ảnh / logo"],
     };
     const { pdf } = await load([cupPage({ bands: [], vector })]);

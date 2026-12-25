@@ -1,3 +1,4 @@
+import { baseSize } from "../artwork/base-shape";
 import type { DesignElement, Placement, SurfaceContent } from "../document/schema";
 import type { FontRegistry, TextMeasurer } from "../render/fonts";
 import { layoutText } from "../render/text-layout";
@@ -30,6 +31,7 @@ export function createSizer(fonts: FontRegistry, measure: TextMeasurer): Element
   return (el) => {
     switch (el.type) {
       case "image":
+      case "shape":
         return { x: -el.widthMm / 2, y: -el.heightMm / 2, width: el.widthMm, height: el.heightMm };
       case "text": {
         const { widthMm, heightMm } = layoutText(el, fonts, measure);
@@ -49,20 +51,30 @@ export function createSizer(fonts: FontRegistry, measure: TextMeasurer): Element
   };
 }
 
+/**
+ * The local box of everything the element prints: the sizer's, or for a shape on a base the base's (it always reaches
+ * further). The print area checks and the pointer go by it; the selection frame and its handles by the shape's own.
+ */
+export function paintedBox(el: DesignElement, sizer: ElementSizer): RectMm {
+  if (el.type !== "shape" || !el.base) return sizer(el);
+  const { width, height } = baseSize(el.base.shape, el.widthMm, el.heightMm);
+  return { x: -width / 2, y: -height / 2, width, height };
+}
+
 /** Mirroring of an element about its own local axes. */
 export type Flip = { x: boolean; y: boolean };
 
 const NO_FLIP: Flip = { x: false, y: false };
 
-/** Only images flip; text and drawings are never mirrored. */
+/** Only images and shapes flip; text and drawings are never mirrored. */
 export function elementFlip(el: DesignElement): Flip {
-  return el.type === "image" ? { x: el.flipX, y: el.flipY } : NO_FLIP;
+  return el.type === "image" || el.type === "shape" ? { x: el.flipX, y: el.flipY } : NO_FLIP;
 }
 
 /**
  * Element-local → flat matrix: `translate(toFlat(u, v)) · rotate(upright + rotationDeg) ·
  * scale(scale · flip)`. `upright` is the surface's local "up" at the placement, so an element on
- * the cup stays upright on the product. Only images flip.
+ * the cup stays upright on the product. Only images and shapes flip.
  */
 export function elementMatrix(el: DesignElement, surface: PrintSurface): Mat2D {
   const { u, v, rotationDeg, scale: s } = el.placement;
@@ -107,7 +119,7 @@ export function arcOffsetU(surface: PrintSurface, placement: Placement, localX: 
 }
 
 /**
- * Whether `el` is warped to the surface: `wrap` applies to text and images only (spec §4.3, "cup
+ * Whether `el` is warped to the surface: `wrap` applies to text, images and shapes only (spec §4.3, "cup
  * text/image"), and takes effect only on a sector (cup) surface. A drawing, or an element on a rect
  * surface (bag face, cylinder cup), is rigid like any other: it keeps its normal matrix and
  * outline, rotation included. The compositor uses this same rule.
@@ -201,7 +213,7 @@ export function hitTest(
 ): string | null {
   for (const el of content.elements.toReversed()) {
     if (el.hidden) continue;
-    if (pointInPolygon(p, elementOutline(el, surface, sizer(el)))) return el.id;
+    if (pointInPolygon(p, elementOutline(el, surface, paintedBox(el, sizer)))) return el.id;
   }
   return null;
 }

@@ -6,6 +6,7 @@ import type { ToolId } from "../../engine";
 import { BackgroundToolPanel } from "./background-tool-panel";
 import { BrushToolPanel } from "./brush-tool-panel";
 import { ImageToolPanel } from "./image-tool-panel";
+import { ShapeToolPanel } from "./shape-tool-panel";
 import { useEditorState } from "./studio-context";
 import { TextToolPanel } from "./text-tool-panel";
 
@@ -21,6 +22,8 @@ function options(tool: ToolId): ReactNode {
       return <ImageToolPanel />;
     case "text":
       return <TextToolPanel />;
+    case "shape":
+      return <ShapeToolPanel />;
     case "brush":
       return <BrushToolPanel mode="brush" />;
     case "eraser":

@@ -92,7 +92,8 @@ async function vectorPages(
     if (art.unsupported !== undefined) return null;
     const pngs: Uint8Array[] = [];
     for (const source of art.images) pngs.push(await pngOfSource(source));
-    out.push({ content: art.content, images: pngs, alphas: art.alphas, layers: art.layers });
+    const { content, alphas, layers, forms } = art;
+    out.push({ content, images: pngs, alphas, layers, forms });
   }
   return out;
 }

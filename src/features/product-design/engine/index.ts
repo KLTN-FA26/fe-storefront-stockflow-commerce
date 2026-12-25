@@ -46,18 +46,20 @@ export {
   MAX_DOCUMENT_BYTES,
   MAX_INKS,
   MAX_ELEMENTS_PER_SURFACE,
-  PATTERN_IDS,
+  PATTERN_TILE_MM,
   type Background,
   type DesignDocument,
   type DesignElement,
+  type DesignLibrary,
   type DrawingElement,
   type Hex,
   type ImageElement,
   type ImageTone,
   type Ink,
-  type PatternId,
+  type LibraryDrawing,
   type PrintBlock,
   type Placement,
+  type ShapeElement,
   type Stroke,
   type SurfaceContent,
   type TextElement,
@@ -74,10 +76,24 @@ export {
   setBackgroundAll,
   updateElement,
 } from "./document/commands";
+export {
+  assignColours,
+  fitsLimit,
+  freeColour,
+  type ColourContext,
+} from "./document/assign-colours";
+export {
+  addToLibrary,
+  documentForSave,
+  newShapeElement,
+  pruneLibrary,
+  slotCount,
+} from "./document/library";
 export { DocumentHistory } from "./document/history";
 export {
   countColours,
   hasContinuousImage,
+  inksOfBackground,
   isWhiteInk,
   MOST_COLOURS,
   inksOfElement,
@@ -116,6 +132,7 @@ export {
   elementOutline,
   hitTest,
   isWrapped,
+  paintedBox,
   wrapColumnMatrix,
   type ElementSizer,
   type Flip,
@@ -132,6 +149,9 @@ export { alongEdges, boundsOf, pointInPolygon } from "./geometry/polygon";
 export { simplifyRdp } from "./geometry/simplify";
 export type { PathCmd, PointMm, RectMm } from "./geometry/types";
 export { effectiveDpi, MM_PER_INCH, mmToPt, mmToPx, ptToMm, pxToMm } from "./geometry/units";
+
+// Library artwork (docs 12 §4.13)
+export { BASE_SHAPES, baseSize, type BaseShape } from "./artwork/base-shape";
 
 // Rendering
 export {
@@ -153,7 +173,6 @@ export {
   type Ctx2D,
   type RenderEnv,
 } from "./render/execute";
-export { drawPattern } from "./render/patterns";
 export { strokePolygon } from "./render/brush";
 export {
   browserDecode,

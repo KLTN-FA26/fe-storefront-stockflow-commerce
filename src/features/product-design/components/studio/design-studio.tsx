@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { ZodError } from "zod";
 
 import { STORE_ROUTES } from "@/constants";
 import { ApiError } from "@/lib/api/error";
@@ -124,7 +125,11 @@ function LoadedDesignStudio({
   if (failure) {
     return (
       <StudioLoadError
-        message={describeDesignError(failure)}
+        message={
+          failure === document.error && failure instanceof ZodError
+            ? STUDIO_LOAD_MESSAGES.unreadable
+            : describeDesignError(failure)
+        }
         onRetry={() => queries.forEach((query) => query.error && void query.refetch())}
         retrying={queries.some((query) => query.isFetching)}
       />

@@ -24,7 +24,7 @@ function textLabel(content: string) {
 }
 
 /**
- * The layer names of a surface's elements, index for index: "Ảnh", "Chữ: {content}" (on one line,
+ * The layer names of a surface's elements, index for index: "Ảnh", "Hình: {name}", "Chữ: {content}" (on one line,
  * cut when long) and "Nét vẽ {n}", drawings numbered from the bottom.
  */
 export function layerLabels(elements: readonly DesignElement[]): string[] {
@@ -33,6 +33,8 @@ export function layerLabels(elements: readonly DesignElement[]): string[] {
     switch (element.type) {
       case "image":
         return "Ảnh";
+      case "shape":
+        return `Hình: ${element.name}`;
       case "text":
         return textLabel(element.content);
       case "drawing":

@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api/error";
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
 
+import { listArtwork } from "./api-artwork";
 import { listDesignFontCodes } from "./api-fonts";
 import {
   getAssetDownloadUrl,
@@ -29,6 +30,7 @@ import {
   readProductCustomization,
   readVariantId,
 } from "./api";
+import type { ArtworkKind } from "./schemas-artwork";
 import type { Design, DesignListParams, DownloadLink, PrintConfig } from "./types";
 
 import { DRAFT_LIMIT } from "./design-mappers";
@@ -74,6 +76,15 @@ export const designKeys = {
   imageAnalysis: (designId: string, assetId: string) =>
     [...designKeys.detail(designId), "image-analysis", assetId] as const,
 };
+
+/** The design library, read by kind when its panel opens; staff change it now and then, so it is read again after a minute. */
+export const artworkQuery = (kind: ArtworkKind) =>
+  queryOptions({
+    queryKey: ["design-artwork", kind] as const,
+    queryFn: ({ signal }) => listArtwork(kind, signal),
+    retry: retryTransient,
+    ...QUERY_TIMES.detail,
+  });
 
 export const printConfigKeys = {
   all: ["print-configs"] as const,

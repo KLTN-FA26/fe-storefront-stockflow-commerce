@@ -1,4 +1,5 @@
-import { applyToPoint, multiply, type Mat2D } from "../geometry/affine";
+import { applyToPoint, IDENTITY, multiply, type Mat2D } from "../geometry/affine";
+import type { RectMm } from "../geometry/types";
 import type { Ctx2D } from "../render/execute";
 import { fontSizePx } from "../render/fonts";
 import { parseCssColor, type Rgba } from "./css-color";
@@ -32,6 +33,13 @@ export type GlyphOutliner = (
   letterSpacing: number,
 ) => TextOutline | null;
 
+/** A form XObject: operators in its own units inside `bbox` (x0 y0 x1 y1), one transparency group when `group`. */
+export type VectorForm = {
+  content: string;
+  bbox: [number, number, number, number];
+  group: boolean;
+};
+
 /**
  * What a recorded page draws: PDF content operators in page space (pt, y up) and the resources they
  * name: `/VCs` (the sRGB colour space), `/VGs<i>` (the alpha of `alphas[i]`), `/VIm<i>` (`images[i]`)
@@ -44,12 +52,16 @@ export type VectorArt = {
   images: CanvasImageSource[];
   alphas: number[];
   layers: string[];
+  /** What is drawn once and placed by `/VFm<i> Do`; it names the same colour space and alphas as the page. */
+  forms: VectorForm[];
   /** Why the page cannot be drawn as vectors (a composite, a pattern fill, a glyph without outline). */
   unsupported?: string;
 };
 
 /** Coordinates and colours are written to 1/10000: exact for print, short in the stream. */
 const n = (value: number) => String(Math.round(value * 1e4) / 1e4);
+/** A matrix keeps more: its factors multiply a whole page of millimetres. */
+const cm = (m: Mat2D) => `${m.map((v) => String(Math.round(v * 1e7) / 1e7)).join(" ")} cm`;
 const TAU = Math.PI * 2;
 const JOINS: Record<string, number> = { miter: 0, round: 1, bevel: 2 };
 
@@ -104,10 +116,22 @@ export function createPdfCanvas(
   mode: RecordMode = "art",
   text?: TextSetter,
 ) {
+  return recorder(base, outline, mode, text, []);
+}
+
+/** `createPdfCanvas`, its alphas kept in `alphas`: a form is recorded apart but shares the page's list. */
+function recorder(
+  base: Mat2D,
+  outline: GlyphOutliner,
+  mode: RecordMode,
+  text: TextSetter | undefined,
+  alphas: number[],
+) {
   const names = NAMES[mode];
   const out: string[] = [];
   const images: CanvasImageSource[] = [];
-  const alphas: number[] = [];
+  const forms: VectorForm[] = [];
+  const formKeys: string[] = [];
   const layers: string[] = [];
   let unsupported: string | undefined;
   const fail = (reason: string) => (unsupported ??= reason);
@@ -290,6 +314,10 @@ export function createPdfCanvas(
     },
     moveTo,
     lineTo,
+    bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number) {
+      if (current === null) moveTo(x1, y1);
+      curveTo(x1, y1, x2, y2, x, y);
+    },
     closePath() {
       if (current === null) return;
       path.push("h");
@@ -378,6 +406,29 @@ export function createPdfCanvas(
         "Q",
       );
     },
+    form(
+      { key, cell, group }: { key: string; cell: RectMm; group: boolean },
+      draw: (inner: Ctx2D) => void,
+      places: readonly Mat2D[],
+      opacity: number,
+    ) {
+      if (!paintable()) return;
+      let i = formKeys.indexOf(key);
+      if (i < 0) {
+        i = formKeys.push(key) - 1;
+        const inner = recorder(IDENTITY, outline, mode, text, alphas);
+        draw(inner.ctx);
+        const art = inner.finish();
+        // A form writes outlines only: it has no images, layers or forms of its own to name.
+        if (art.unsupported !== undefined) fail(art.unsupported);
+        else if (art.images.length + art.layers.length + art.forms.length > 0)
+          fail("a nested form");
+        const { x, y, width, height } = cell;
+        forms.push({ content: art.content, bbox: [x, y, x + width, y + height], group });
+      }
+      for (const place of places)
+        out.push("q", gs(s.alpha * opacity), cm(multiply(s.m, place)), `/VFm${i} Do`, "Q");
+    },
     fillText(value: string, x: number, y: number) {
       const run = text && !Number.parseFloat(s.letterSpacing) ? text(value, s.font) : null;
       if (run === null) return paint(textPath(value, x, y), s.fill, "f");
@@ -428,6 +479,7 @@ export function createPdfCanvas(
         images,
         alphas,
         layers,
+        forms,
         ...(unsupported ? { unsupported } : {}),
       };
     },

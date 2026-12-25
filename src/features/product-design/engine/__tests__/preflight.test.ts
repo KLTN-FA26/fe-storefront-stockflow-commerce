@@ -19,7 +19,7 @@ import type { PreflightInput, PreflightIssue, PreflightRuleId } from "../preflig
 import { effectiveDpi } from "../geometry/units";
 import { createSurfaces, cupSector } from "../surfaces";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
-import { bagM, cup12oz, cupBody, drawingEl, imageEl, sizer, textEl } from "./fixtures";
+import { bagM, cup12oz, cupBody, drawingEl, imageEl, LEAF_KEY, sizer, textEl } from "./fixtures";
 
 const cupModel = cup12oz.model;
 const bagModel = bagM.model;
@@ -559,9 +559,9 @@ describe("EMPTY_DESIGN", () => {
     const pattern = docOf({
       FRONT: content([], {
         kind: "pattern",
-        patternId: "dots",
+        drawing: LEAF_KEY,
         colors: ["#336699", "#222222"],
-        scale: 1,
+        scale: 40,
         rotationDeg: 0,
       }),
     });
@@ -704,9 +704,9 @@ describe("WHITE_ON_KRAFT", () => {
     const pattern = docOf({
       BACK: content([textEl("t")], {
         kind: "pattern",
-        patternId: "stripes",
+        drawing: LEAF_KEY,
         colors: ["#222222", "#FFFFFF"],
-        scale: 1,
+        scale: 40,
         rotationDeg: 0,
       }),
     });

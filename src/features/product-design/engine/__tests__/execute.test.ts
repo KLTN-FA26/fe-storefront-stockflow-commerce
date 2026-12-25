@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { PATTERN_IDS, type Stroke, type TextElement } from "../document/schema";
+import type { Stroke, TextElement } from "../document/schema";
 import { applyToPoint, type Mat2D } from "../geometry/affine";
 import type { PathCmd, RectMm } from "../geometry/types";
 import { strokePolygon } from "../render/brush";
@@ -10,7 +10,6 @@ import { execute, type RenderEnv } from "../render/execute";
 import { fontCss, fontSizePx, type TextMeasurer } from "../render/fonts";
 import { graphemes } from "../render/graphemes";
 import type { DrawOp } from "../render/ops";
-import { drawPattern } from "../render/patterns";
 import { renderSurface } from "../render/render-surface";
 import { layoutText } from "../render/text-layout";
 import {
@@ -536,6 +535,7 @@ describe("execute: text along the arc", () => {
           }),
         ],
       },
+      library: {},
       target: "print",
       sizer,
       fonts: FONTS,
@@ -766,166 +766,6 @@ describe("execute: text along the arc", () => {
       expect(missed.layers).toHaveLength(0);
       expect(methodsOf(none, "drawImage")).toHaveLength(0);
     });
-  });
-});
-
-describe("drawPattern", () => {
-  const bounds = { x: 0, y: 0, width: 100, height: 60 };
-  const run = (
-    patternId: (typeof PATTERN_IDS)[number],
-    over: { scale?: number; rotationDeg?: number } = {},
-  ) => {
-    const rec = recordingCtx();
-    drawPattern(rec.ctx, {
-      op: "pattern",
-      bounds,
-      patternId,
-      colors: ["#101010", "#EFEFEF"],
-      scale: 10,
-      rotationDeg: 0,
-      ...over,
-    });
-    return rec;
-  };
-
-  it("clips to the bounds, fills the ground, then paints the motif colour and restores", () => {
-    for (const id of PATTERN_IDS) {
-      const rec = run(id);
-      const names = rec.calls.map(([m]) => m);
-      expect(names[0]).toBe("save");
-      expect(names.at(-1)).toBe("restore");
-      expect(names.filter((m) => m === "save")).toHaveLength(1);
-      expect(names).toContain("clip");
-      expect(methodsOf(rec, "fillRect")[0]).toEqual(["fillRect", 0, 0, 100, 60]);
-      expect(rec.sets.fillStyle?.[0]).toBe("#101010");
-      const motif = [...(rec.sets.fillStyle ?? []), ...(rec.sets.strokeStyle ?? [])];
-      expect(motif).toContain("#EFEFEF");
-      const painted = names.filter((m) => m === "fill" || m === "stroke").length;
-      expect(painted + methodsOf(rec, "fillRect").length).toBeGreaterThan(1);
-    }
-  });
-
-  it("draws a denser motif for a smaller pitch", () => {
-    const arcs = (scale: number) => methodsOf(run("dots", { scale }), "arc").length;
-    expect(arcs(5)).toBeGreaterThan(arcs(20));
-    expect(arcs(20)).toBeGreaterThan(0);
-    const bars = (scale: number) => methodsOf(run("stripes", { scale }), "fillRect").length;
-    expect(bars(5)).toBeGreaterThan(bars(20));
-  });
-
-  it("turns the motif by the pattern rotation about the bounds centre", () => {
-    const rec = run("grid", { rotationDeg: 30 });
-    expect(methodsOf(rec, "translate")).toEqual([["translate", 50, 30]]);
-    expect(methodsOf(rec, "rotate")).toEqual([["rotate", (30 * Math.PI) / 180]]);
-  });
-
-  describe("from one motif tile", () => {
-    /** A context that makes patterns (the recording fake has none), and the patterns it made. */
-    function patterningCtx() {
-      const rec = recordingCtx();
-      const made: { image: unknown; repetition: string; setTransform: ReturnType<typeof vi.fn> }[] =
-        [];
-      (rec.ctx as unknown as Record<string, unknown>).createPattern = (
-        image: unknown,
-        repetition: string,
-      ) => {
-        const pattern = { image, repetition, setTransform: vi.fn() };
-        made.push(pattern);
-        return pattern;
-      };
-      return { rec, made };
-    }
-    const op = (patternId: (typeof PATTERN_IDS)[number], scale = 2) => ({
-      op: "pattern" as const,
-      bounds: { x: 0, y: 0, width: 266, height: 286 },
-      patternId,
-      colors: ["#101010", "#EFEFEF"] as [`#${string}`, `#${string}`],
-      scale,
-      rotationDeg: 0,
-    });
-
-    it("draws the motif once and lets the canvas repeat it, where the context makes patterns", () => {
-      const { rec, made } = patterningCtx();
-      const { env, layers } = makeEnv({ pxPerMm: 11.81 });
-      drawPattern(rec.ctx, op("checker"), env);
-
-      // A 2 mm checker on a bag face: one tile instead of some 125 000 squares.
-      expect(layers).toHaveLength(1);
-      const tile = layers[0]!;
-      expect([tile.widthPx, tile.heightPx]).toEqual([24, 24]); // one 2 mm period at 11.81 px/mm
-      expect(methodsOf(tile.rec, "fillRect").length).toBeGreaterThan(0);
-      expect(tile.rec.sets.fillStyle).toEqual(["#EFEFEF"]);
-      expect(made).toHaveLength(1);
-      expect(made[0]).toMatchObject({ image: tile.source, repetition: "repeat" });
-      // The tile's px are scaled back to exactly one period in mm.
-      expect(made[0]!.setTransform).toHaveBeenCalledWith({
-        a: 2 / 24,
-        b: 0,
-        c: 0,
-        d: 2 / 24,
-        e: 0,
-        f: 0,
-      });
-      expect(rec.sets.fillStyle).toEqual(["#101010", made[0]]);
-      const reach = Math.hypot(266, 286) / 2;
-      expect(methodsOf(rec, "fillRect")).toEqual([
-        ["fillRect", 0, 0, 266, 286],
-        ["fillRect", -reach, -reach, 2 * reach, 2 * reach],
-      ]);
-    });
-
-    it("tiles each motif over its own period: two pitches down for dots, across for waves", () => {
-      for (const [id, [across, down]] of [
-        ["dots", [1, 2]],
-        ["waves", [2, 1]],
-        ["grid", [1, 1]],
-      ] as const) {
-        const { rec } = patterningCtx();
-        const { env, layers } = makeEnv({ pxPerMm: 4 });
-        drawPattern(rec.ctx, op(id, 5), env);
-        expect([layers[0]!.widthPx, layers[0]!.heightPx]).toEqual([across * 20, down * 20]);
-      }
-    });
-
-    it("keeps the tile in the layer cache for the next paint", () => {
-      const cache = new Map<string, CanvasImageSource>();
-      const { env, layers } = makeEnv({ layerCache: cache });
-      drawPattern(patterningCtx().rec.ctx, op("stripes"), env);
-      drawPattern(patterningCtx().rec.ctx, op("stripes"), env);
-      expect(layers).toHaveLength(1);
-      drawPattern(
-        patterningCtx().rec.ctx,
-        { ...op("stripes"), colors: ["#101010", "#FF0000"] },
-        env,
-      );
-      expect(layers).toHaveLength(2);
-    });
-
-    it("keeps no tile at a passing resolution (a zoom frame)", () => {
-      const cache = new Map<string, CanvasImageSource>();
-      const { env, layers } = makeEnv({ layerCache: cache, transientResolution: true });
-      drawPattern(patterningCtx().rec.ctx, op("stripes"), env);
-      drawPattern(patterningCtx().rec.ctx, op("stripes"), env);
-      expect(layers).toHaveLength(2);
-      expect(cache.size).toBe(0);
-    });
-
-    it("draws the lattice where the context makes no patterns", () => {
-      const rec = recordingCtx();
-      const { env, layers } = makeEnv();
-      drawPattern(rec.ctx, op("checker", 20), env);
-      expect(layers).toHaveLength(0);
-      expect(methodsOf(rec, "fillRect").length).toBeGreaterThan(2);
-    });
-  });
-
-  it("clamps a tiny or invalid pitch so the pattern stays cheap", () => {
-    for (const id of PATTERN_IDS) {
-      const tiny = run(id, { scale: 0.001 }).calls.length;
-      expect(tiny).toBe(run(id, { scale: 1 }).calls.length);
-      expect(run(id, { scale: Number.NaN }).calls.length).toBe(tiny);
-      expect(run(id, { scale: -5 }).calls.length).toBe(tiny);
-    }
   });
 });
 

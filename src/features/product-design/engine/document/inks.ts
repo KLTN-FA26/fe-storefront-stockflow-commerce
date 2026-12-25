@@ -1,4 +1,12 @@
-import type { DesignDocument, DesignElement, Hex, Ink, PrintBlock, SurfaceContent } from "./schema";
+import type {
+  Background,
+  DesignDocument,
+  DesignElement,
+  Hex,
+  Ink,
+  PrintBlock,
+  SurfaceContent,
+} from "./schema";
 import { MAX_INKS } from "./schema";
 
 // The ink list of a v2 document (FE-02 §A4, BE `DesignDocumentRules`, `PrintColours`): every colour a visible element
@@ -14,13 +22,15 @@ function elementColours(el: DesignElement): Hex[] {
       return el.outline ? [el.color, el.outline.color] : [el.color];
     case "drawing":
       return el.strokes.filter((stroke) => stroke.mode === "draw").map((stroke) => stroke.color);
+    case "shape":
+      return el.base ? [...el.colors, el.base.color] : [...el.colors];
     case "image":
       return [];
   }
 }
 
-function backgroundColours(surface: SurfaceContent): Hex[] {
-  const { background } = surface;
+/** The colours a background prints. */
+export function inksOfBackground(background: Background): Hex[] {
   if (background.kind === "color") return [background.color];
   if (background.kind === "pattern") return [...background.colors];
   return [];
@@ -31,7 +41,7 @@ export function usedColours(doc: DesignDocument): Hex[] {
   const seen = new Set<Hex>();
   for (const surface of Object.values(doc.surfaces)) {
     if (!surface) continue;
-    for (const hex of backgroundColours(surface)) seen.add(hex);
+    for (const hex of inksOfBackground(surface.background)) seen.add(hex);
     for (const el of surface.elements) for (const hex of elementColours(el)) seen.add(hex);
   }
   return [...seen];
@@ -95,7 +105,7 @@ function inksStillUsed(doc: DesignDocument): Set<string> {
   const used = new Set<string>();
   for (const surface of Object.values(doc.surfaces)) {
     if (!surface) continue;
-    for (const hex of backgroundColours(surface)) used.add(hex.toUpperCase());
+    for (const hex of inksOfBackground(surface.background)) used.add(hex.toUpperCase());
     for (const el of surface.elements)
       for (const hex of inksOfElement(el)) used.add(hex.toUpperCase());
   }

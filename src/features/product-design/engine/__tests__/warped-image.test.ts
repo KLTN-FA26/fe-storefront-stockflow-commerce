@@ -143,6 +143,7 @@ const opOf = (el: ImageElement): WarpedImageOp =>
   compose({
     surface: cupBody,
     content: { background: { kind: "none" }, elements: [el] },
+    library: {},
     target: "print",
     sizer,
     fonts: FONTS,
