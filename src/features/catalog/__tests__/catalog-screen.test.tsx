@@ -2,7 +2,6 @@ import { renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CardActionContext } from "@/components/storefront/card-action-context";
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { seedMockCatalog } from "@/lib/api/mock-fixtures/catalog";
@@ -23,140 +22,164 @@ afterEach(() => {
   signOut();
 });
 
-const WHITE_CUP = /^8oz\s*Ly giấy 2 lớp, trắng$/;
-const card = (name: RegExp) => screen.findByRole("link", { name });
-const kind = (name: string) => screen.findByRole("region", { name });
-const namesIn = (region: HTMLElement) =>
-  within(region)
-    .getAllByRole("listitem")
-    .map((item) => within(item).getAllByRole("link")[0]!.textContent);
+const kinds = () => screen.findByRole("group", { name: "Loại sản phẩm" });
+const sizes = () => screen.findByRole("group", { name: "Kích thước" });
+const picked = (name: string) => screen.findByRole("heading", { level: 2, name });
+const pressed = (group: HTMLElement) =>
+  within(group)
+    .getAllByRole("button")
+    .filter((button) => button.getAttribute("aria-pressed") === "true")
+    .map((button) => button.textContent);
 
 describe("CatalogScreen", () => {
-  it("lists every variant under its kind, each its own page, with no price and no stock (kltn-docs 13 BR-04, BR-11, BR-19)", async () => {
-    renderWithProviders(<CatalogScreen />);
+  it("stands the sizes of one kind side by side, one of them picked, with no price and no stock (kltn-docs 13 BR-04, BR-11, BR-19)", async () => {
+    renderWithProviders(<CatalogScreen />, { searchParams: "?kind=cup-kraft" });
 
-    expect(await card(WHITE_CUP)).toHaveAttribute("href", "/catalog/variants/cup-paper-8oz-wht");
-    const counts = ["Ly giấy", "Ly nhựa", "Túi giấy", "Khác"].map(
-      (name) => within(screen.getByRole("region", { name })).getAllByRole("listitem").length,
+    expect(await picked("Ly giấy kraft 12 oz")).toBeInTheDocument();
+    const row = await sizes();
+    // From small to large; a cup of another make comes after them, with what is different about it.
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["12 oz", "16 oz", "8 oz2 lớp"]);
+    expect(pressed(row)).toEqual(["12 oz"]);
+    expect(screen.getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute(
+      "href",
+      "/catalog/variants/cup-kraft-12oz",
     );
-    expect(counts).toEqual([6, 3, 4, 5]);
     expect(screen.queryByText(/₫/)).not.toBeInTheDocument();
-    // A variant has no stock (chốt lại 2026-12-02): no card carries an indicator.
+    // A variant has no stock (chốt lại 2026-12-02): none is said.
     expect(screen.queryByText(/Còn hàng|Sắp hết|Hết hàng/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: /Phân trang/ })).not.toBeInTheDocument();
   });
 
-  it("makes one call for all of them: no stock, no price, no detail, no gallery", async () => {
-    renderWithProviders(<CatalogScreen />);
-    await card(WHITE_CUP);
+  it("reads the whole list once and the picked size, not the others", async () => {
+    renderWithProviders(<CatalogScreen />, { searchParams: "?kind=cup-kraft" });
+    await picked("Ly giấy kraft 12 oz");
     expect(paramsOf("/catalog/variants")).toEqual([
       { q: undefined, sort: undefined, page: 0, size: 200 },
     ]);
     const asked = vi.mocked(api.get).mock.calls.map(([url]) => url);
-    expect(new Set(asked)).toEqual(new Set(["/catalog/variants", "/catalog/designable-products"]));
+    expect(new Set(asked)).toEqual(
+      new Set([
+        "/catalog/variants",
+        "/catalog/designable-products",
+        "/catalog/variants/cup-kraft-12oz",
+      ]),
+    );
   });
 
-  it("stands the smaller ones first within a kind", async () => {
-    renderWithProviders(<CatalogScreen />);
-    expect(namesIn(await kind("Ly giấy")).map((name) => /^\d+oz/.exec(name ?? "")?.[0])).toEqual([
-      "8oz",
-      "8oz",
-      "12oz",
-      "12oz",
-      "16oz",
-      undefined,
-    ]);
-  });
-
-  it("opens one kind from its tab, in the address, and all of them again", async () => {
+  it("picks another size in the address, and what is said and done is of that one", async () => {
     const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
-    renderWithProviders(<CatalogScreen />, { onUrlUpdate });
-    await kind("Ly giấy");
-    await userEvent.click(screen.getByRole("button", { name: "Ly nhựa 3" }));
+    renderWithProviders(<CatalogScreen />, { searchParams: "?kind=cup-kraft", onUrlUpdate });
+    await userEvent.click(within(await sizes()).getByRole("button", { name: "16 oz" }));
 
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Ly giấy" })).not.toBeInTheDocument(),
+    expect(await picked("Ly giấy kraft 16 oz")).toBeInTheDocument();
+    expect(pressed(await sizes())).toEqual(["16 oz"]);
+    expect(screen.getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute(
+      "href",
+      "/catalog/variants/cup-kraft-16oz",
     );
-    expect(screen.getByRole("region", { name: "Ly nhựa" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ly nhựa 3" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).toBe("?kind=ly-nhua");
-    // The goods are all here already: a kind asks for nothing.
+    // The way back leads out of the kind, not through every size looked at.
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0]).toMatchObject({
+      queryString: "?kind=cup-kraft&size=cup-kraft-16oz",
+      options: { history: "replace" },
+    });
+  });
+
+  it("goes to another kind from its tab, in the address, and asks for no list again", async () => {
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+    renderWithProviders(<CatalogScreen />, {
+      searchParams: "?kind=cup-kraft&size=cup-kraft-16oz",
+      onUrlUpdate,
+    });
+    await userEvent.click(within(await kinds()).getByRole("button", { name: "Ly nhựa PET" }));
+
+    expect(await picked("Ly nhựa PET 500 ml")).toBeInTheDocument();
+    expect(pressed(await kinds())).toEqual(["Ly nhựa PET"]);
+    expect(onUrlUpdate.mock.calls.at(-1)?.[0]).toMatchObject({
+      queryString: "?kind=cup-pet",
+      options: { history: "push" },
+    });
     expect(paramsOf("/catalog/variants")).toHaveLength(1);
-
-    await userEvent.click(screen.getByRole("button", { name: "Tất cả 18" }));
-    expect(await kind("Ly giấy")).toBeInTheDocument();
-    expect(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).toBe("");
   });
 
-  it("opens the kind its address names, and all of them for one there is none of", async () => {
-    const { unmount } = renderWithProviders(<CatalogScreen />, { searchParams: "?kind=tui-giay" });
-    expect(await kind("Túi giấy")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Ly giấy" })).not.toBeInTheDocument();
+  it("opens the kind of the size its address names, and the first kind for one there is none of", async () => {
+    const { unmount } = renderWithProviders(<CatalogScreen />, {
+      searchParams: "?size=cup-paper-8oz-kraft",
+    });
+    expect(await picked("Ly giấy kraft 8 oz 2 lớp")).toBeInTheDocument();
     unmount();
 
-    vi.restoreAllMocks();
-    catalogBackend({ seed: seedMockCatalog().filter(({ title }) => title.startsWith("Ly giấy")) });
-    renderWithProviders(<CatalogScreen />, { searchParams: "?kind=tui-giay" });
-    expect(await kind("Ly giấy")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Túi giấy/ })).not.toBeInTheDocument();
+    renderWithProviders(<CatalogScreen />, { searchParams: "?kind=ly-nhua&size=gone" });
+    expect(await screen.findByRole("heading", { level: 2 })).toHaveTextContent(/^Ly giấy trắng/);
+    expect(pressed(await kinds())).toEqual(["Ly giấy trắng"]);
   });
 
-  it("asks the BE for an order it knows, and keeps it as it came", async () => {
-    const { unmount } = renderWithProviders(<CatalogScreen />, { searchParams: "?sort=title" });
-    await card(WHITE_CUP);
-    expect(paramsOf("/catalog/variants")).toEqual([expect.objectContaining({ sort: "title" })]);
-    const names = namesIn(screen.getByRole("region", { name: "Túi giấy" }));
-    expect(names.at(-1)).toContain("Túi giấy trắng quai xoắn");
-    unmount();
-
-    // Whatever else the address says, the BE is not sent what it would refuse.
-    for (const sort of ["price", "relevance"]) {
-      vi.mocked(api.get).mockClear();
-      const view = renderWithProviders(<CatalogScreen />, { searchParams: `?sort=${sort}` });
-      await card(WHITE_CUP);
-      expect(paramsOf("/catalog/variants")).toEqual([expect.objectContaining({ sort: undefined })]);
-      view.unmount();
-    }
+  it("says of a product of the public page that is not on sale here how to have it", async () => {
+    renderWithProviders(<CatalogScreen />, { searchParams: "?kind=bowl-kraft" });
+    expect(await picked("Tô giấy kraft")).toBeInTheDocument();
+    expect(pressed(await kinds())).toEqual(["Tô giấy kraft"]);
+    expect(screen.queryByRole("group", { name: "Kích thước" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute("href", "/chat");
   });
 
-  it("offers a design only on the goods that take one, and asks for a quote on the others", async () => {
-    renderWithProviders(
-      <CardActionContext.Provider value={(slug) => <button type="button">Thiết kế {slug}</button>}>
-        <CatalogScreen />
-      </CardActionContext.Provider>,
+  it("lists what is none of those products by itself", async () => {
+    renderWithProviders(<CatalogScreen />, { searchParams: "?kind=khac" });
+    const others = await screen.findByRole("list", { name: "Khác" });
+    expect(within(others).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(others).getByRole("link", { name: "Nắp ly 90 mm" })).toHaveAttribute(
+      "href",
+      "/catalog/variants/lid-90mm-blk",
     );
-    await card(WHITE_CUP);
+  });
+
+  it("offers a design only on the goods that take one, and a quote on all of them", async () => {
+    const design = (slug: string) => <button type="button">Thiết kế {slug}</button>;
+    const { unmount } = renderWithProviders(<CatalogScreen renderDesign={design} />, {
+      searchParams: "?size=cup-paper-8oz-wht",
+    });
+    expect(
+      await screen.findByRole("button", { name: "Thiết kế cup-paper-8oz-wht" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hỏi báo giá" })).toHaveAttribute(
+      "href",
+      "/chat/new?kind=VARIANT&id=7c1f0a00-0000-4000-8000-000000000a00",
+    );
+    unmount();
+
+    renderWithProviders(<CatalogScreen renderDesign={design} />, {
+      searchParams: "?size=cup-pet-500ml",
+    });
+    await picked("Ly nhựa PET 500 ml");
     await waitFor(() =>
-      expect(
-        screen.getAllByRole("button", { name: /^Thiết kế / }).map((b) => b.textContent),
-      ).toEqual(["Thiết kế cup-paper-8oz-wht"]),
+      expect(screen.queryByRole("button", { name: /^Thiết kế/ })).not.toBeInTheDocument(),
     );
-    expect(screen.getAllByRole("link", { name: /^Hỏi báo giá/ })).toHaveLength(17);
+    expect(screen.getByRole("link", { name: "Hỏi báo giá" })).toBeInTheDocument();
   });
 
-  it("says how each kind is printed and the least worth printing, once the print configuration is there", async () => {
-    const { unmount } = renderWithProviders(<CatalogScreen />);
-    await card(WHITE_CUP);
-    expect(screen.queryByText(/Nên đặt từ/)).not.toBeInTheDocument();
+  it("says the least worth printing of a kind, once the print configuration is there", async () => {
+    const least = () => screen.queryByText("Nên đặt từ")?.nextElementSibling?.textContent;
+    const { unmount } = renderWithProviders(<CatalogScreen />, { searchParams: "?kind=cup-pet" });
+    await screen.findByText(/Ly nhựa PET trong suốt/);
+    expect(least()).toBeUndefined();
     unmount();
-    renderWithProviders(
-      <CatalogScreen print={{ least: 1000, methods: { "ly-giay": ["In lụa", "In offset"] } }} />,
-    );
-    expect(await kind("Ly giấy")).toHaveTextContent("In lụa, in offset");
-    expect(await kind("Ly nhựa")).not.toHaveTextContent("In lụa");
-    expect(screen.getByText(/Nên đặt từ 1\.000 cái\./)).toBeInTheDocument();
+
+    renderWithProviders(<CatalogScreen print={{ least: { CUP_PET: 1000 } }} />, {
+      searchParams: "?kind=cup-pet",
+    });
+    await waitFor(() => expect(least()).toBe("1.000 cái"));
   });
 
-  it("asks a visitor to sign in, calls nothing and brings them back to the same list", async () => {
+  it("asks a visitor to sign in, calls nothing and brings them back to the same place", async () => {
     signOut();
-    renderWithProviders(<CatalogScreen />, { searchParams: "?sort=title&kind=ly-nhua" });
+    renderWithProviders(<CatalogScreen />, {
+      searchParams: "?size=cup-pet-500ml&kind=cup-pet",
+    });
     expect(await screen.findByText("Đăng nhập để xem sản phẩm")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute(
       "href",
-      "/login?next=%2Fcatalog%3Fkind%3Dly-nhua%26sort%3Dtitle",
+      "/login?next=%2Fcatalog%3Fkind%3Dcup-pet%26size%3Dcup-pet-500ml",
     );
     expect(screen.getByRole("link", { name: "Gửi yêu cầu mở tài khoản" })).toBeInTheDocument();
     expect(api.get).not.toHaveBeenCalled();
@@ -170,6 +193,16 @@ describe("CatalogScreen", () => {
     expect(screen.queryByRole("group", { name: "Loại sản phẩm" })).not.toBeInTheDocument();
   });
 
+  it("offers no tab for a kind there is none of, unless its address was asked for", async () => {
+    vi.restoreAllMocks();
+    catalogBackend({ seed: seedMockCatalog().filter(({ title }) => title.startsWith("Túi")) });
+    renderWithProviders(<CatalogScreen />);
+    const names = within(await kinds())
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(names).toEqual(["Túi kraft nâu", "Túi kraft trắng"]);
+  });
+
   it("reports a failed list with the correlation id, and a retry that recovers", async () => {
     // A 4xx is not retried by the query, so the failure shows at once.
     vi.mocked(api.get).mockRejectedValueOnce(
@@ -180,13 +213,13 @@ describe("CatalogScreen", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/Mã tra cứu: corr-1/);
     expect(screen.queryByText("Too many requests")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Thử lại/ }));
-    expect(await card(WHITE_CUP)).toBeInTheDocument();
+    expect(await sizes()).toBeInTheDocument();
   });
 
   it("tells the header's search box nothing", async () => {
     const header = renderHook(() => useCurrentSearch());
     renderWithProviders(<CatalogScreen />);
-    await card(WHITE_CUP);
+    await sizes();
     expect(header.result.current).toBeUndefined();
   });
 });

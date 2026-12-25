@@ -56,7 +56,7 @@ export function GoodsBand({
         ? inShowOrder(designs)
             .slice(0, SHOWN)
             .map((design, index) => (
-              <span key={design.id} className="relative min-w-0 flex-1">
+              <span key={design.id} className="@container relative min-w-0 flex-1">
                 <GoodsPicture
                   {...goodsOf(design)}
                   alt={design.name}
@@ -66,7 +66,8 @@ export function GoodsBand({
                   className="h-full"
                 />
                 {more > 0 && index === SHOWN - 1 ? (
-                  <span className="bg-bg-surface text-note absolute right-2 bottom-2 rounded-[var(--r-sm)] px-2 py-0.5 font-semibold tabular-nums">
+                  // Where a window is too narrow for one line of it, the count beside the project's name does.
+                  <span className="bg-bg-surface text-note absolute right-2 bottom-2 rounded-[var(--r-sm)] px-2 py-0.5 font-semibold whitespace-nowrap tabular-nums @max-[8rem]:hidden">
                     và {formatNumber(more)} bản nữa
                   </span>
                 ) : null}

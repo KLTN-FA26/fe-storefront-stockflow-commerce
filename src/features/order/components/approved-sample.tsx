@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 
-import { goodsLook } from "@/components/storefront/desk/goods";
+import { goodsGround, goodsLook } from "@/components/storefront/desk/goods";
 import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
 import { onTone } from "@/constants/tones";
 import { formatDate } from "@/lib/format/date";
@@ -33,7 +33,7 @@ export function ApprovedSample({
   const sizes = "(min-width: 64rem) 34rem, 100vw";
   return (
     <div
-      {...onTone(goodsLook(...said).tone)}
+      {...onTone(goodsGround(goodsLook(...said), true))}
       className="bg-bg-surface text-ink-primary overflow-hidden rounded-[var(--r-sm)] @2xl:grid @2xl:min-h-72 @2xl:grid-cols-[minmax(0,0.5fr)_minmax(0,0.5fr)]"
     >
       <div className="flex flex-col items-start gap-y-2 p-6 @2xl:py-7 @2xl:pr-0 @2xl:pl-8">

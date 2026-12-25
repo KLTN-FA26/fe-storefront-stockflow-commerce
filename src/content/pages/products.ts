@@ -5,7 +5,14 @@
  */
 
 export type ProductCode =
-  "CUP_PAPER_WHITE" | "CUP_KRAFT" | "CUP_PET" | "CUP_PP" | "BAG_KRAFT_BROWN" | "BAG_KRAFT_WHITE";
+  | "CUP_PAPER_WHITE"
+  | "CUP_KRAFT"
+  | "CUP_PET"
+  | "CUP_PP"
+  | "BOWL_KRAFT"
+  | "BOX_WHITE"
+  | "BAG_KRAFT_BROWN"
+  | "BAG_KRAFT_WHITE";
 
 export interface ProductEntry {
   code: ProductCode;
@@ -13,8 +20,17 @@ export interface ProductEntry {
   text: string;
 }
 
-/** The place of a product on the page, also what other pages link to. */
+/** The place of a product on the page, also what other pages link to and what the catalogue calls it in its address. */
 export const productAnchor = (code: ProductCode) => code.toLowerCase().replaceAll("_", "-");
+
+/** The print configuration has no type of its own for a bowl and a box: they are set up as goods of the same stock. */
+const PRINTED_AS: Partial<Record<ProductCode, ProductCode>> = {
+  BOWL_KRAFT: "CUP_KRAFT",
+  BOX_WHITE: "BAG_KRAFT_WHITE",
+};
+
+/** The product type of the print configuration (print-facts) that says how a product is printed. */
+export const printTypeOf = (code: ProductCode): ProductCode => PRINTED_AS[code] ?? code;
 
 /** One term of the price, and how it is joined to what stands before it; the sum itself comes first, without a sign. */
 export interface PriceTerm {
@@ -29,16 +45,19 @@ export const productAt = (anchor: string | null) =>
 
 export const PRODUCTS = {
   title: "Sản phẩm",
-  seoTitle: "Sáu loại ly và túi nhận in theo thiết kế",
+  seoTitle: "Ly, tô, hộp bánh, túi giấy nhận in theo thiết kế",
   description:
-    "Sáu loại sản phẩm nhận in theo thiết kế: ly giấy trắng, ly giấy kraft, ly nhựa PET, ly nhựa PP, túi kraft nâu, túi kraft trắng. Đặt hàng theo thùng.",
+    "Nhận in theo thiết kế: ly giấy trắng, ly giấy kraft, ly nhựa PET, ly nhựa PP, tô giấy kraft, hộp bánh, túi kraft nâu, túi kraft trắng. Đặt theo thùng.",
   updated: "2026-12-25",
-  summary: ["Bốn loại ly và hai loại túi, in theo thiết kế của doanh nghiệp."],
-  /** The visitor's own name and ink, printed on the six. */
+  summary: ["Ly, tô, hộp bánh và túi giấy, in theo thiết kế của doanh nghiệp."],
+  /** In its place for a customer, whom a product leads to its sizes in the catalogue. */
+  invitation: "Chọn một sản phẩm để xem kích thước và bắt đầu thiết kế.",
+  pickSize: "Chọn kích thước",
+  /** The visitor's own name and ink, printed on all of them. */
   brand: {
     name: "Tên thương hiệu",
     inks: "Màu mực",
-    note: "Tên và màu mực được in lên sáu sản phẩm bên dưới.",
+    note: "Tên và màu mực được in lên các sản phẩm bên dưới.",
   },
   items: [
     {
@@ -59,7 +78,17 @@ export const PRODUCTS = {
     {
       code: "CUP_PP",
       name: "Ly nhựa PP",
-      text: "Thành ly mờ hơn ly nhựa PET. Phần màu trắng cũng cần in bằng mực trắng.",
+      text: "Thành ly mờ hơn ly nhựa PET, có loại đáy phẳng và đáy bầu. Phần màu trắng cũng cần in bằng mực trắng.",
+    },
+    {
+      code: "BOWL_KRAFT",
+      name: "Tô giấy kraft",
+      text: "Thân tô thấp và rộng, hình in chạy thành một dải quanh tô. Trên nền nâu, màu đậm lên rõ nhất.",
+    },
+    {
+      code: "BOX_WHITE",
+      name: "Hộp bánh",
+      text: "Hình in nằm phẳng trên thành hộp. Nền giấy trắng, phần để trắng trong thiết kế không cần mực.",
     },
     {
       code: "BAG_KRAFT_BROWN",

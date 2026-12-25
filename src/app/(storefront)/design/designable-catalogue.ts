@@ -7,6 +7,7 @@ import type { DesignableProductDto } from "@/features/catalog/types";
 import type { DesignableProduct } from "@/features/product-design";
 import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
+import { bySize, goodsSize } from "@/lib/catalog/goods-words";
 
 /** Products read per page; "Xem thêm" reads the next (the BE's most). */
 export const DESIGNABLE_PAGE_SIZE = DESIGNABLE_PAGE_SIZE_MAX;
@@ -18,17 +19,26 @@ export const DESIGNABLE_PAGE_SIZE = DESIGNABLE_PAGE_SIZE_MAX;
 export const designableSearchText = (raw: string) =>
   [...raw.trim()].slice(0, CATALOG_QUERY_MAX).join("");
 
-/** A group of the BE as the dialog shows it: the product and its variants a design may start on. */
+type VariantDto = DesignableProductDto["variants"][number];
+
+const sizeOf = ({ name, sku }: VariantDto) => goodsSize(name ?? "", sku);
+
+/**
+ * A group of the BE as the dialog shows it: the product and its variants a design may start on, from the smallest size
+ * to the largest (the BE sends them in no order a customer would look for).
+ */
 export const toDesignable = (group: DesignableProductDto): DesignableProduct => ({
   productId: group.productId,
   title: group.productName,
   image: group.imageUrl ?? null,
-  variants: group.variants.map(({ slug, sku, name, imageUrl }) => ({
-    slug,
-    sku,
-    name: name?.trim() || null,
-    image: imageUrl ?? null,
-  })),
+  variants: [...group.variants]
+    .sort((a, b) => bySize(sizeOf(a), sizeOf(b)))
+    .map(({ slug, sku, name, imageUrl }) => ({
+      slug,
+      sku,
+      name: name?.trim() || null,
+      image: imageUrl ?? null,
+    })),
 });
 
 /**

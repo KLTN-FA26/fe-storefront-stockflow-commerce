@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bySize, goodsShare, goodsSize, goodsTitle, goodsWords } from "./goods-words";
+import { bySize, goodsShare, goodsSize, goodsTitle, goodsWords, withFigures } from "./goods-words";
 
 describe("goodsSize", () => {
   it.each([
@@ -31,7 +31,7 @@ describe("goodsWords and goodsTitle", () => {
       note: "trắng",
       size: "8oz",
     });
-    expect(goodsTitle("Ly giấy 2 lớp 8oz · Ly 8oz trắng")).toBe("Ly giấy 2 lớp 8oz trắng");
+    expect(goodsTitle("Ly giấy 2 lớp 8oz · Ly 8oz trắng")).toBe("Ly giấy 2 lớp 8 oz trắng");
   });
 
   it("writes a letter as a size, unless the name speaks of its size already", () => {
@@ -40,6 +40,12 @@ describe("goodsWords and goodsTitle", () => {
       "Túi giấy kraft quai xoắn cỡ L",
     );
     expect(goodsTitle("Túi giấy kraft cỡ nhỏ", "BAG-KRAFT-S")).toBe("Túi giấy kraft cỡ nhỏ");
+  });
+
+  it("lets no line of a heading end between a figure and what it counts", () => {
+    expect(withFigures("Ly giấy 2 lớp in logo 16 oz")).toBe(
+      "Ly giấy 2\u00a0lớp in logo 16\u00a0oz",
+    );
   });
 
   it("keeps a name that is nothing but a size", () => {

@@ -61,7 +61,7 @@ describe("CatalogSearchBox", () => {
     renderWithProviders(<CatalogSearchBox />);
     await userEvent.type(box(), "ly giay");
 
-    const option = await screen.findByRole("option", { name: "Ly giấy 2 lớp 8oz trắng" });
+    const option = await screen.findByRole("option", { name: "Ly giấy 2 lớp 8 oz trắng" });
     expect(box()).toHaveAttribute("aria-expanded", "true");
     // Typing is debounced: one call for the text typed, not one per key.
     expect(suggestionCalls().length).toBeLessThanOrEqual(2);
@@ -77,12 +77,12 @@ describe("CatalogSearchBox", () => {
     renderWithProviders(<CatalogSearchBox />);
     await userEvent.type(box(), "ly giay");
     expect(
-      await screen.findByRole("option", { name: "Ly giấy 2 lớp 8oz trắng" }),
+      await screen.findByRole("option", { name: "Ly giấy 2 lớp 8 oz trắng" }),
     ).not.toHaveTextContent("CUP-PAPER-8OZ-WHT");
     await userEvent.clear(box());
     await userEvent.type(box(), "cup-paper-8oz");
     expect(
-      await screen.findByRole("option", { name: /^Ly giấy 2 lớp 8oz trắng ?CUP-PAPER-8OZ-WHT$/ }),
+      await screen.findByRole("option", { name: /^Ly giấy 2 lớp 8 oz trắng ?CUP-PAPER-8OZ-WHT$/ }),
     ).toBeInTheDocument();
   });
 
@@ -189,7 +189,7 @@ describe("CatalogSearchBox", () => {
   it("keeps the previous completions when the BE answers 429 RATE_LIMITED (SCRUM-469)", async () => {
     renderWithProviders(<CatalogSearchBox />);
     await userEvent.type(box(), "ly giay");
-    await screen.findByRole("option", { name: "Ly giấy 2 lớp 8oz trắng" });
+    await screen.findByRole("option", { name: "Ly giấy 2 lớp 8 oz trắng" });
 
     vi.mocked(api.get).mockRejectedValueOnce(
       new ApiError(429, "RATE_LIMITED", "Too many requests", undefined, "corr-1"),
@@ -198,7 +198,7 @@ describe("CatalogSearchBox", () => {
     await waitFor(() => expect(suggestionCalls()).toHaveLength(2));
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(screen.getByRole("option", { name: "Ly giấy 2 lớp 8oz trắng" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Ly giấy 2 lớp 8 oz trắng" })).toBeInTheDocument();
     expect(box()).toHaveAttribute("aria-expanded", "true");
   });
 
@@ -214,7 +214,7 @@ describe("CatalogSearchBox", () => {
 
     await act(() => vi.advanceTimersByTimeAsync(SUGGESTION_RETRY_AFTER_MS));
     expect(
-      await screen.findByRole("option", { name: "Ly giấy 2 lớp 8oz trắng" }),
+      await screen.findByRole("option", { name: "Ly giấy 2 lớp 8 oz trắng" }),
     ).toBeInTheDocument();
     expect(suggestionCalls()).toHaveLength(2);
   });
@@ -222,7 +222,7 @@ describe("CatalogSearchBox", () => {
   it("keeps the last completions when the retry is refused too", async () => {
     renderWithProviders(<CatalogSearchBox />);
     await userEvent.type(box(), "ly giay");
-    await screen.findByRole("option", { name: /Ly giấy 2 lớp 12oz/ });
+    await screen.findByRole("option", { name: /Ly giấy 2 lớp 12 oz/ });
     const limited = new ApiError(429, "RATE_LIMITED", "Too many requests", undefined, "corr-1");
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(api.get).mockRejectedValueOnce(limited).mockRejectedValueOnce(limited);
@@ -230,7 +230,7 @@ describe("CatalogSearchBox", () => {
     await waitFor(() => expect(suggestionCalls()).toHaveLength(2));
     await act(() => vi.advanceTimersByTimeAsync(SUGGESTION_RETRY_AFTER_MS));
     await waitFor(() => expect(suggestionCalls()).toHaveLength(3));
-    expect(screen.getByRole("option", { name: /Ly giấy 2 lớp 12oz/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Ly giấy 2 lớp 12 oz/ })).toBeInTheDocument();
   });
 
   it("forgets the highlighted completion when a new list arrives", async () => {
@@ -322,7 +322,7 @@ describe("CatalogSearchBox", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderWithProviders(<CatalogSearchBox />);
     await userEvent.type(box(), "ly giay");
-    await screen.findByRole("option", { name: "Ly giấy 2 lớp 8oz trắng" });
+    await screen.findByRole("option", { name: "Ly giấy 2 lớp 8 oz trắng" });
     const limited = new ApiError(429, "RATE_LIMITED", "Too many requests", undefined, "corr-1");
     vi.mocked(api.get).mockRejectedValueOnce(limited).mockRejectedValueOnce(limited);
 
@@ -338,7 +338,7 @@ describe("CatalogSearchBox", () => {
   it("drops the completions on any other failure", async () => {
     renderWithProviders(<CatalogSearchBox />);
     await userEvent.type(box(), "ly giay");
-    await screen.findByRole("option", { name: "Ly giấy 2 lớp 8oz trắng" });
+    await screen.findByRole("option", { name: "Ly giấy 2 lớp 8 oz trắng" });
 
     vi.mocked(api.get).mockRejectedValueOnce(new ApiError(500, "INTERNAL_ERROR", "Boom"));
     await userEvent.type(box(), " 2");

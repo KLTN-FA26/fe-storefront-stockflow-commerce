@@ -269,7 +269,18 @@ describe("the production sheet: where the printing of a line stands", () => {
     expect(screen.getByText("Đã sản xuất xong")).toBeInTheDocument();
   });
 
-  // The BE says NOT_REQUIRED of a line that was made to no design, and of no other.
+  // CustomerOrdersService#production answers so for a line ordered by the SKU of an approved design.
+  it.each([
+    ["AWAITING_STOCK", "AWAITING_STOCK", "Đang sản xuất"],
+    ["DELIVERED", "DELIVERED", "Đã sản xuất xong"],
+  ])("%s: a line of a design said to need no printing says “%s”", (status, group, says) => {
+    const order = orderOf(status, group, { state: "NOT_REQUIRED", goodQuantity: 0 });
+    const lines = order.lines.map((line) => ({ ...line, designName: "Ly nhựa Noel" }));
+    renderWithProviders(<OrderProduction order={{ ...order, lines }} />);
+    expect(screen.getByText(says)).toBeInTheDocument();
+    expect(screen.queryByText(/không phải in/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ["CONFIRMED", "CONFIRMED"],
     ["DELIVERED", "DELIVERED"],

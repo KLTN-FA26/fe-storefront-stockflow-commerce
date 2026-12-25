@@ -410,7 +410,7 @@ describe("ProjectScreen", () => {
       await screen.findByRole("heading", { name: "Chưa có bản thiết kế" }, WAIT),
     ).toBeInTheDocument();
     const goods = within(await screen.findByRole("list", { name: "Sản phẩm in được" }, WAIT));
-    expect(goods.getByRole("link", { name: /^Ly giấy 2 lớp 12oz/ })).toHaveAttribute(
+    expect(goods.getByRole("link", { name: /^Ly giấy 2 lớp 12 oz/ })).toHaveAttribute(
       "href",
       `/design/new?variant=cup-paper-12oz-wht&project=${project.id}`,
     );

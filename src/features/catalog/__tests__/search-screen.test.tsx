@@ -37,9 +37,9 @@ describe("SearchScreen (SCRUM-469)", () => {
       "/catalog",
     );
     const kinds = screen.getByRole("navigation", { name: "Xem theo loại" });
-    expect(within(kinds).getByRole("link", { name: "Ly nhựa" })).toHaveAttribute(
+    expect(within(kinds).getByRole("link", { name: "Ly nhựa PET" })).toHaveAttribute(
       "href",
-      "/catalog?kind=ly-nhua",
+      "/catalog?kind=cup-pet",
     );
     expect(api.get).not.toHaveBeenCalled();
   });

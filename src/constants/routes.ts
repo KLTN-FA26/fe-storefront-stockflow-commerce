@@ -46,6 +46,8 @@ export const APP_ROUTES = {
 export const STORE_ROUTES = {
   catalog: {
     list: "/catalog",
+    /** The sizes of one kind of goods, by the place it has on the public page of the products (`productAnchor`). */
+    kind: (anchor: string) => `/catalog?kind=${anchor}`,
     /** A variant's page (kltn-docs 13 chốt lại 2026-12-02): the storefront shows variants, not products. */
     detail: (slug: string) => `/catalog/variants/${slug}`,
     search: "/search",

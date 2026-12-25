@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { quoteDtoSchema } from "../schemas";
-import { customerHistory, shownLine } from "../selectors";
+import { customerHistory, quoteStatesOf, shownLine } from "../selectors";
 import { beSentQuote } from "./fixtures";
 
 describe("shownLine", () => {
@@ -25,6 +25,30 @@ describe("shownLine", () => {
       unitPrice: 1050,
       lineTotal: 105_000_000,
     });
+  });
+});
+
+describe("quoteStatesOf", () => {
+  const row = (id: string, status: "SENT" | "CONVERTED", kind?: string) => ({
+    id,
+    status,
+    kind,
+    validUntil: "2026-12-20T10:00:00Z",
+  });
+
+  it("says where each quote stands, and which of them waits for the customer", () => {
+    const states = quoteStatesOf(
+      [row("a", "SENT"), row("b", "CONVERTED"), row("c", "CONVERTED", "SUPPLEMENT")],
+      new Date("2026-12-19T00:00:00Z"),
+    );
+    expect(states.get("a")).toEqual({ label: "Chờ Quý khách trả lời", waits: true });
+    expect(states.get("b")).toEqual({ label: "Đã tạo đơn", waits: false });
+    expect(states.get("c")?.label).not.toBe("Đã tạo đơn");
+  });
+
+  it("has nothing wait once its last day is over, whatever the list still says", () => {
+    const states = quoteStatesOf([row("a", "SENT")], new Date("2026-12-21T00:00:00Z"));
+    expect(states.get("a")).toEqual({ label: "Hết hiệu lực", waits: false });
   });
 });
 

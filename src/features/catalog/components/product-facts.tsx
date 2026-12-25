@@ -29,7 +29,7 @@ export function ProductWords({
       {html ? (
         <RichTextView
           html={html}
-          className="text-read [&_:is(p,li)]:text-ink-primary max-w-[36em]"
+          className="text-read [&_:is(p,li)]:text-ink-primary max-w-[36em] text-pretty"
         />
       ) : null}
       {shown.length > 0 ? (

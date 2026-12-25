@@ -16,7 +16,8 @@ import type { OrderStatusCardPayload } from "../../card-payloads";
 import type { ChatCard } from "../../types";
 
 const WHEN: Readonly<Record<string, string>> = {
-  HANDED_OVER: "Rời kho lúc",
+  // Handed to the driver: the truck leaves somewhat later, at the time the order's page tells.
+  HANDED_OVER: "Lên xe lúc",
   DELIVERED: "Giao lúc",
   DELIVERY_FAILED: "Lúc",
 };

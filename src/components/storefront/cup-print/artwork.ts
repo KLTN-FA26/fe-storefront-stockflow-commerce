@@ -45,7 +45,19 @@ const OTHER_SECOND = "#cfab6c";
 const FRONT = 117.81;
 /** How long the cup's wall is at the print's top and foot, as shares of its middle. */
 const TAPER = [1.178, 0.8] as const;
-const wallAt = (share: number) => TAPER[0] + (TAPER[1] - TAPER[0]) * share;
+type Taper = readonly [number, number];
+const wallAt = (share: number, taper: Taper = TAPER) => taper[0] + (taper[1] - taper[0]) * share;
+
+/** Below this height, in millimetres, the star and the name would run into the hills between them. */
+const LOWEST = 75;
+/**
+ * How many fronts go round a wall of these proportions: the cup's two, and six round a bowl's low one. Always four more
+ * than before: the lens looks at a quarter of the way along, where a name then stands.
+ */
+const frontsOf = (aspect: number) => {
+  const least = Math.ceil((LOWEST * aspect) / FRONT);
+  return 2 + 4 * Math.max(0, Math.ceil((least - 2) / 4));
+};
 
 /** Bare paper: the ink is cut away. */
 const PAPER = "paper";
@@ -102,6 +114,8 @@ export interface Print {
   sides?: "ALL" | 1 | 2;
   /** On clear plastic white has to be printed: it lies where paper would show. The name needs none. */
   clear?: boolean;
+  /** How long the wall is at the print's top and foot, as shares of its middle, where it narrows other than the cup's. */
+  taper?: Taper;
 }
 const WHITE = "#f7f4ec";
 /** Where the hills of a single front have their middle, and how far they run to either side, in radians. */
@@ -111,26 +125,28 @@ const FRAME = 58;
 
 /**
  * Draws the whole print into `canvas`, filling it. A band as long as a cup's wall carries the name twice, a quarter
- * and three quarters of the way along; anything squarer, such as a bag's face, once in the middle. The left and
- * right ends always meet.
+ * and three quarters of the way along, and a longer one more often; anything squarer, such as a bag's face, once in the
+ * middle. The left and right ends always meet.
  */
 export function drawCupArtwork(
   canvas: HTMLCanvasElement,
   ink: string,
   text: string,
   edition: Edition = "noel",
-  { sides = "ALL", clear = false }: Print = {},
+  { sides = "ALL", clear = false, taper = TAPER }: Print = {},
 ): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const round = canvas.width / canvas.height > 1.6;
-  const wide = round ? 2 * FRONT : FRONT;
+  const aspect = canvas.width / canvas.height;
+  const round = aspect > 1.6;
+  const wide = round ? frontsOf(aspect) * FRONT : FRONT;
   const high = (wide * canvas.height) / canvas.width;
   const second = SECOND.get(ink) ?? OTHER_SECOND;
 
   ctx.setTransform(canvas.width / wide, 0, 0, canvas.height / high, 0, 0);
   ctx.clearRect(0, 0, wide, high);
-  const wall = round ? high : 0;
+  // Low on the cup its wall is shorter than the print: letters are drawn wider there to come out true.
+  const narrowing = round ? wallAt(NAME_LINE, taper) : 1;
   const lamp = (x: number, starInk: string) => {
     if (edition === "noel") {
       fillWith(ctx, starInk);
@@ -139,7 +155,8 @@ export function drawCupArtwork(
     fillWith(ctx, second);
     ctx.beginPath();
     // Drawn a little narrow, because the wall is longer up there, so that it stands round on the cup.
-    ctx.ellipse(x - 14, high * 0.27, 9.5 / (round ? wallAt(0.27) : 1), 9.5, 0, 0, 2 * Math.PI);
+    const narrow = round ? wallAt(0.27, taper) : 1;
+    ctx.ellipse(x - 14, high * 0.27, 9.5 / narrow, 9.5, 0, 0, 2 * Math.PI);
     ctx.fill();
   };
 
@@ -176,7 +193,7 @@ export function drawCupArtwork(
       lamp(x, clear ? WHITE : ink);
       ctx.restore();
       fillWith(ctx, ink);
-      nameAt(ctx, text, x, high * NAME_LINE, wall, round ? FRAME : NAME_WIDE);
+      nameAt(ctx, text, x, high * NAME_LINE, narrowing, round ? FRAME : NAME_WIDE);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";
@@ -209,7 +226,7 @@ export function drawCupArtwork(
   for (let x = FRONT / 2; x < wide; x += FRONT) {
     lamp(x, PAPER);
     fillWith(ctx, ink);
-    nameAt(ctx, text, x, high * NAME_LINE, wall);
+    nameAt(ctx, text, x, high * NAME_LINE, narrowing);
   }
   if (clear) {
     ctx.globalCompositeOperation = "destination-over";
@@ -245,19 +262,18 @@ export function setCupName(ctx: Ctx, name: string, wide: number): Setting {
   });
 }
 
-/** The name in spaced capitals, its middle at x and its last line on y. `wall` is the height of the wall that narrows; 0 for a flat face. */
+/** The name in spaced capitals, its middle at x and its last line on y. `narrowing`: how long the wall is there, 1 for a flat face. */
 function nameAt(
   ctx: Ctx,
   text: string,
   x: number,
   y: number,
-  wall: number,
+  narrowing: number,
   wide = NAME_WIDE,
 ): void {
   const name = text.normalize("NFC").trim().toLocaleUpperCase("vi");
   if (!name) return;
-  // Low on the cup its wall is shorter than the print: letters are drawn wider there to come out true.
-  const stretch = wall ? 1 / wallAt(y / wall) : 1;
+  const stretch = 1 / narrowing;
   const set = setCupName(ctx, name, wide / stretch);
   drawName(ctx, set, x - (set.wide * stretch) / 2, y - set.tall, stretch, true);
 }

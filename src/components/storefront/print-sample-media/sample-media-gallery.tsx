@@ -1,6 +1,6 @@
 "use client";
 
-import { goodsLook } from "@/components/storefront/desk/goods";
+import { goodsGround, goodsLook } from "@/components/storefront/desk/goods";
 import { PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
 import { mediaLabel, type SampleMediaItem } from "@/lib/print-samples";
 
@@ -36,7 +36,7 @@ export function SampleMediaGallery({
   return (
     <PhotoGallery
       title={L.gallery.title(title)}
-      tone={goodsLook(title).tone}
+      tone={goodsGround(goodsLook(title), true)}
       items={items}
       index={index}
       onIndexChange={onIndexChange}

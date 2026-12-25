@@ -10,7 +10,7 @@ import type { CatalogVariantCard } from "../types";
 
 /** Cups and bags have our own photograph; what else there is stands in a picture only with one of its own. */
 const pictured = (card: CatalogVariantCard) =>
-  kindIdOf(card) !== "khac" || goodsPhoto(card.primaryImageUrl) !== undefined;
+  kindIdOf(card) !== "OTHER" || goodsPhoto(card.primaryImageUrl) !== undefined;
 
 export interface GoodsListProps {
   /** What this list is of, for a reader who does not see it. */

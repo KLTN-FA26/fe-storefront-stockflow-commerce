@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { DeskBack, deskColumn } from "@/components/storefront/desk/desk-page";
-import { goodsLook } from "@/components/storefront/desk/goods";
+import { goodsGround, goodsLook } from "@/components/storefront/desk/goods";
 import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
 import { PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
 import { STORE_ROUTES } from "@/constants/routes";
@@ -77,7 +77,7 @@ export function SampleRoom({ sample, round, backHref }: SampleRoomProps) {
         <SampleStage
           key={line}
           name={name}
-          tone={goodsLook(name, sku?.sku).tone}
+          tone={goodsGround(goodsLook(name, sku?.sku), true)}
           roundId={round.id}
           roundName={besideName(round)}
           photos={[...shown(own, round), ...shown(general, round)]}

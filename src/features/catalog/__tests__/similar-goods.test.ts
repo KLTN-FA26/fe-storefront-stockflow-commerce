@@ -14,6 +14,7 @@ const card = (sku: string, title: string, product = sku): CatalogVariantCard => 
 });
 const W8 = card("CUP-8OZ", "Ly giấy 8oz", "p1");
 const K8 = card("CUP-8OZ-KRAFT", "Ly giấy 8oz kraft", "p1");
+const S8 = card("CUP-8OZ-SLIM", "Ly giấy 8oz dáng cao", "p1");
 const W12 = card("CUP-12OZ", "Ly giấy 12oz");
 const W16 = card("CUP-16OZ", "Ly giấy 16oz");
 const W22 = card("CUP-22OZ", "Ly giấy 22oz");
@@ -29,13 +30,18 @@ const skus = (variant: CatalogVariantCard, goods: CatalogVariantCard[]) => {
 
 describe("similarTo", () => {
   it("shows its kind from its own size on, then the smaller ones, never its own product's", () => {
-    expect(skus(W8, [W22, K8, W8, W16, W12, PET])).toEqual([
-      "Ly giấy khác",
+    expect(skus(W8, [W22, K8, S8, W8, W16, W12, PET])).toEqual([
+      "Ly giấy trắng khác",
       W12.sku,
       W16.sku,
       W22.sku,
     ]);
-    expect(skus(W16, [W8, W12, W16, W22])).toEqual(["Ly giấy khác", W22.sku, W12.sku, W8.sku]);
+    expect(skus(W16, [W8, W12, W16, W22])).toEqual([
+      "Ly giấy trắng khác",
+      W22.sku,
+      W12.sku,
+      W8.sku,
+    ]);
   });
 
   it("fills the row with the other kinds where its own has too few", () => {

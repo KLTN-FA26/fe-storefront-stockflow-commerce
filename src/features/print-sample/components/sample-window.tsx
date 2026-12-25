@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 
-import { goodsLook } from "@/components/storefront/desk/goods";
+import { goodsGround, goodsLook } from "@/components/storefront/desk/goods";
 import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
 import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
@@ -42,7 +42,7 @@ export function SampleWindow({ roundId, said, media, sizes, className }: SampleW
   }
   return (
     <span
-      {...onTone(goodsLook(...said).tone)}
+      {...onTone(goodsGround(goodsLook(...said), true))}
       className={cn("bg-bg-surface relative block overflow-hidden", className)}
     >
       <Image

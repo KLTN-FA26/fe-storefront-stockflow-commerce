@@ -11,6 +11,7 @@ import { ProjectsSignIn } from "./project-list-states";
 import { ProjectNotFound, ProjectReadError, ProjectSkeleton } from "./project-screen-states";
 
 import type { ReactNode } from "react";
+import type { QuoteStates } from "./earlier-quotes";
 import type { WithQuote } from "./project-cover-standing";
 
 type ProjectScreenProps = {
@@ -23,6 +24,8 @@ type ProjectScreenProps = {
   renderProgress?: ((requestId: string) => ReactNode) | undefined;
   /** What the quote that answered says of itself, read by the page. */
   withQuote?: WithQuote | undefined;
+  /** Where the project's quotes stand, read by the page. */
+  quoteStates?: QuoteStates | "reading" | undefined;
 };
 
 /**

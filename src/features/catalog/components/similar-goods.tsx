@@ -21,7 +21,7 @@ export function similarTo(
   goods: readonly CatalogVariantCard[],
 ): { title: string; variants: CatalogVariantCard[] } {
   const kind = kindIdOf(variant);
-  const alike = kind !== "khac";
+  const alike = kind !== "OTHER";
   const size = goodsSize(variant.title, variant.sku);
   const groups = groupByKind(
     goods.filter(({ productId }) => productId !== variant.productId),
@@ -36,7 +36,7 @@ export function similarTo(
   if (own && near.length === SHOWN) return { title: `${own.name} khác`, variants: near };
   // One of each: a buyer of cups sees that there are bags too.
   const others = groups
-    .filter(({ id }) => id !== kind && id !== "khac")
+    .filter(({ id }) => id !== kind && id !== "OTHER")
     .flatMap(({ cards }) => cards.slice(0, 1));
   return { title: "Sản phẩm khác", variants: [...near, ...others].slice(0, SHOWN) };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readSort, sortOptions, toApiSort } from "../sorts";
+import { readSort, SORT_OPTIONS, toApiSort } from "../sorts";
 
 describe("the order of a list", () => {
   it("sends nothing for the default, so the BE picks relevance or newest itself", () => {
@@ -20,8 +20,7 @@ describe("the order of a list", () => {
     ]);
   });
 
-  it("names the default by what it does where it is: the best match in a search, sizes in the catalogue", () => {
-    expect(sortOptions(true)[0]).toEqual({ value: "default", label: "Phù hợp nhất" });
-    expect(sortOptions(false)[0]).toEqual({ value: "default", label: "Cỡ nhỏ đến lớn" });
+  it("names the default by what it does: the best match first", () => {
+    expect(SORT_OPTIONS[0]).toEqual({ value: "default", label: "Phù hợp nhất" });
   });
 });

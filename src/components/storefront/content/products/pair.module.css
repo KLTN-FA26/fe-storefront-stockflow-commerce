@@ -1,6 +1,6 @@
 /*
- * Two products of one kind, a half of the window each. The floor, the line the feet stand on and the axis of each
- * product are the same in all three windows, so only the products and their grounds change from one to the next.
+ * Two products of one kind, a half of the window each. The floor and the line the feet stand on are the same in all
+ * these windows, so only the products and their grounds change from one to the next.
  */
 .pair {
   /* What the two have in common stands on the floor, before their feet. */
@@ -11,6 +11,11 @@
   --words: calc(var(--page-w) / 2 - var(--page-x) - var(--place));
   display: grid;
   grid-template: 1fr auto auto auto 1fr calc(var(--floor) + var(--feet)) / 1fr 1fr;
+}
+
+/* A bowl and a box are wide: they take the room their words can spare. */
+.pair[data-low] {
+  --place: clamp(49svh, calc(var(--page-w) / 2 - var(--page-x) - 18.5rem), 58svh);
 }
 
 .half {
@@ -53,6 +58,11 @@
 .product[data-kind="bag"] [data-product] {
   /* Under a customer's taller header the handles keep clear of it. */
   height: min(60svh, 100svh - var(--header-h) - var(--floor) - 2.5rem);
+}
+
+.product[data-kind="low"] [data-product] {
+  width: calc(var(--place) - 2rem);
+  height: auto;
 }
 
 .facts {

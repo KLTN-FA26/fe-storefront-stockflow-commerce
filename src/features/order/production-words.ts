@@ -10,7 +10,7 @@ import { DEAL_PLACE, DEAL_STEPS, type DealSteps } from "@/lib/domain/deal-steps"
 import { formatNumber } from "@/lib/format/number";
 
 import { displayGroup, type OrderDisplayGroup } from "./lifecycle";
-import { printsNothing } from "./selectors";
+import { isPrinted, printsNothing } from "./selectors";
 
 import type { Order, OrderLine, ProductionState } from "./types";
 
@@ -29,10 +29,12 @@ function pastProduction(group: OrderDisplayGroup): boolean {
 
 /** Where the printing of a line stands; null for an order on hold, which does not say what it was at before. */
 export function lineProductionState(
-  { production }: Pick<OrderLine, "production">,
+  line: Pick<OrderLine, "production" | "designName" | "print">,
   group: OrderDisplayGroup,
 ): ProductionState | null {
-  const said = production?.state;
+  const state = line.production?.state;
+  // Said of a line that is printed all the same, it says nothing of how far that is.
+  const said = state === "NOT_REQUIRED" && isPrinted(line) ? undefined : state;
   if (said && said !== "NOT_STARTED") return said;
   if (UNDER_WAY.has(group)) return "IN_PROGRESS";
   if (group === "UNDER_REVIEW") return null;
@@ -45,7 +47,7 @@ export function productionFact(
   steps: DealSteps,
 ): string {
   if (printsNothing(order)) return "Không phải in";
-  const lines = order.lines.filter(({ production }) => production?.state !== "NOT_REQUIRED");
+  const lines = order.lines.filter(isPrinted);
   const all = lines.reduce((sum, { quantity }) => sum + quantity, 0);
   const good = lines.reduce(
     (sum, { production, quantity }) => sum + Math.min(production?.goodQuantity ?? 0, quantity),

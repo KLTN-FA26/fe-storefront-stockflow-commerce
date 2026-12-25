@@ -102,6 +102,15 @@ describe("drawCupArtwork", () => {
     expect(bag.names).toHaveLength(1);
   });
 
+  it("sets it more often round a bowl's low wall, with one of them where the lens looks", () => {
+    const bowl = canvasOf(7500, 1000);
+    drawCupArtwork(bowl.canvas, ink, "An", "noel", { taper: [1.07, 0.93] });
+    const places = bowl.names.map(({ x }) => x / (6 * 117.81));
+    expect(places).toHaveLength(6);
+    // A name begins half its own length before its middle: 1 % of the wall for these two letters.
+    expect(Math.min(...places.map((place) => Math.abs(place - 0.25)))).toBeLessThan(0.02);
+  });
+
   it("keeps Vietnamese marks whole and prints no name when there is none", () => {
     const typed = canvasOf(800, 1000);
     drawCupArtwork(typed.canvas, ink, "Ơi Cà Phê".normalize("NFD"));

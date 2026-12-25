@@ -25,12 +25,16 @@ interface Wall {
   tall: number;
 }
 /** How far the print's rows sag toward the lens, at the wall's top and foot, in shares of the picture's height. */
-export const SAG = [0.024, 0.018] as const;
+const SAG = [0.024, 0.018] as const;
+type CupLook = Extract<ProductLook, { shape: "CUP" }>;
+export const sagOf = ({ sag }: Pick<CupLook, "sag">): readonly [number, number] => sag ?? SAG;
 /** The print runs this far past the measured wall, in pixels; the photograph's own outline then cuts it. */
 const OVER = 2;
 
-function unroll(wall: Extract<ProductLook, { shape: "CUP" }>["wall"]): Wall {
+function unroll(look: CupLook): Wall {
   const { width: w, height: h } = PICTURE;
+  const { wall } = look;
+  const sags = sagOf(look);
   const top = wall.top * h;
   const tall = (wall.bottom - wall.top) * h;
   const pixel: number[] = [];
@@ -42,7 +46,7 @@ function unroll(wall: Extract<ProductLook, { shape: "CUP" }>["wall"]): Wall {
     left: (wall.leftTop + (wall.leftBottom - wall.leftTop) * t) * w,
     right: (wall.rightTop + (wall.rightBottom - wall.rightTop) * t) * w,
   });
-  for (let y = Math.floor(top) - 1; y < top + tall + SAG[0] * h + 1; y += 1)
+  for (let y = Math.floor(top) - 1; y < top + tall + Math.max(...sags) * h + 1; y += 1)
     for (let x = 0; x < w; x += 1) {
       let t = (y - top) / tall;
       let across = 0;
@@ -53,7 +57,7 @@ function unroll(wall: Extract<ProductLook, { shape: "CUP" }>["wall"]): Wall {
         half = (right - left) / 2 + OVER;
         across = (x + 0.5 - (left + right) / 2) / half;
         if (Math.abs(across) >= 1) break;
-        const sag = (SAG[0] + (SAG[1] - SAG[0]) * t) * h * Math.sqrt(1 - across * across);
+        const sag = (sags[0] + (sags[1] - sags[0]) * t) * h * Math.sqrt(1 - across * across);
         t = (y + 0.5 - top - sag) / tall;
       }
       // How much of this pixel's height the band covers: its edges cross the rows at a slant.
@@ -99,7 +103,11 @@ export function artworkOf(
 ): Artwork {
   const { width: w, height: h } = PICTURE;
   const flat = document.createElement("canvas");
-  const print = { sides: SIDES[layout], clear: look.surface === "plastic" };
+  const print = {
+    sides: SIDES[layout],
+    clear: look.surface === "plastic",
+    ...(look.shape === "CUP" && look.taper ? { taper: look.taper } : undefined),
+  };
   if (look.shape === "BAG") {
     const { left, right, top, bottom } = look.panel;
     flat.width = Math.round((right - left) * w * 2 * Math.max(1, fine / 2));
@@ -297,7 +305,7 @@ export function drawPrinted(
   const on = sheet.getContext("2d");
   if (!on) return;
   if (look.shape === "CUP") {
-    const wall = walls.get(look.picture) ?? unroll(look.wall);
+    const wall = walls.get(look.picture) ?? unroll(look);
     walls.set(look.picture, wall);
     wrap(on, wall, flat);
   } else {

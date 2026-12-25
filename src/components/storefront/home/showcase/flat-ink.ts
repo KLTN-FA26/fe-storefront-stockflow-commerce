@@ -1,6 +1,6 @@
 import type { ProductLook } from "../data/product-looks";
 import { cardRests } from "../journey/card";
-import { PICTURE, SAG } from "../showcase-print";
+import { PICTURE, sagOf } from "../showcase-print";
 
 /**
  * Where on a product the ink lies flat, without hills, star or name: the place the camera goes into when it leaves the
@@ -33,6 +33,7 @@ export function printAt(look: ProductLook, x: number, y: number): readonly [numb
     return u > 0.02 && u < 0.98 && v > 0.02 && v < 0.98 ? [u, v] : null;
   }
   const { wall } = look;
+  const sags = sagOf(look);
   let t = (y / h - wall.top) / (wall.bottom - wall.top);
   let across = 0;
   for (let pass = 0; pass < 3; pass += 1) {
@@ -40,7 +41,7 @@ export function printAt(look: ProductLook, x: number, y: number): readonly [numb
     const right = wall.rightTop + (wall.rightBottom - wall.rightTop) * t;
     across = (x / w - (left + right) / 2) / ((right - left) / 2);
     if (Math.abs(across) >= FACING) return null;
-    const sag = (SAG[0] + (SAG[1] - SAG[0]) * t) * Math.sqrt(1 - across * across);
+    const sag = (sags[0] + (sags[1] - sags[0]) * t) * Math.sqrt(1 - across * across);
     t = (y / h - wall.top - sag) / (wall.bottom - wall.top);
   }
   return t > 0.02 && t < 0.98 ? [0.25 + Math.asin(across) / (2 * Math.PI), t] : null;

@@ -1,8 +1,11 @@
 "use client";
 
+import { useMemo } from "react";
+
 import { ProjectScreen } from "@/features/product-design/components/project-screen";
-import { useQuote } from "@/features/quote/queries";
-import { shownTotals } from "@/features/quote/selectors";
+import { useProjectQuoteRequests } from "@/features/product-design/quote-request-queries";
+import { useMyQuotes, useQuote } from "@/features/quote/queries";
+import { quoteStatesOf, shownTotals } from "@/features/quote/selectors";
 import {
   QuoteRequestProgress,
   sentQuoteState,
@@ -10,6 +13,7 @@ import {
 } from "@/features/quote-request-progress";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
+import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { formatDate, formatMoney } from "@/lib/format";
 
 import { useDesignableCatalogue } from "../../designable-products";
@@ -36,9 +40,27 @@ function QuoteTold({
   });
 }
 
+/** As many of a project's quotes as are read at once; the ones past them are told without their state. */
+const QUOTES_READ = 100;
+
+/** Where the project's quotes stand; asked for only once there are several to tell apart. */
+function useQuoteStates(projectId: string) {
+  const signedIn = useSignedIn() === true;
+  const allowed = useHasPermission(PERM.quotesRead);
+  const requests = useProjectQuoteRequests(signedIn ? projectId : null);
+  const several = (requests.data ?? []).filter(({ quoteId }) => quoteId).length > 1;
+  const { data, isLoading } = useMyQuotes(
+    { page: 1, size: QUOTES_READ, projectId },
+    allowed && several,
+  );
+  const states = useMemo(() => data && quoteStatesOf(data.items), [data]);
+  return states ?? (isLoading ? "reading" : undefined);
+}
+
 /** The catalogue, the progress of a request and its quote are read here: the design feature knows none of them. */
 export function ProjectWithCatalog({ projectId, ask }: { projectId: string; ask?: ProjectAsk }) {
   const catalogue = useDesignableCatalogue();
+  const quoteStates = useQuoteStates(projectId);
   return (
     <ProjectScreen
       projectId={projectId}
@@ -46,6 +68,7 @@ export function ProjectWithCatalog({ projectId, ask }: { projectId: string; ask?
       ask={ask}
       renderProgress={(requestId) => <QuoteRequestProgress requestId={requestId} />}
       withQuote={(asked, draw) => <QuoteTold {...asked} draw={draw} />}
+      quoteStates={quoteStates}
     />
   );
 }

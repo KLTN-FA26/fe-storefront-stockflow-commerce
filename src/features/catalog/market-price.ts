@@ -43,6 +43,8 @@ export function marketArticleOf(
   if (!/\b(ly|cốc)\b/.test(words)) return null;
   if (/2 lớp|hai lớp|double/.test(words) || words.includes("kraft")) return null;
   if (/\bpet\b/.test(words)) return mlSize ? { kind: "PET_CUP", ml: mlSize } : null;
+  // One with a round base is another article, and dearer.
+  if (/đáy (bầu|bo tròn)/.test(words)) return null;
   if (/\bpp\b/.test(words)) return mlSize ? { kind: "PP_CUP", ml: mlSize } : null;
   if (words.includes("giấy")) return ozSize ? { kind: "PAPER_CUP", oz: ozSize } : null;
   return null;

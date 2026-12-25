@@ -8,7 +8,7 @@ import { shownBatches } from "../order-batch-progress";
 import { lineProductionState } from "../production-words";
 import { useMyOrderProgress } from "../queries";
 import { useSampleOfOrder } from "../order-sample";
-import { orderLineName } from "../selectors";
+import { isPrinted, orderLineName } from "../selectors";
 import { ApprovedSample } from "./approved-sample";
 import { LinePrintText } from "./line-print";
 import { LineAmount, LineProduction } from "./line-production";
@@ -100,7 +100,7 @@ function Running({ order, printed }: { order: Order; printed: Order["lines"] }) 
  * called off.
  */
 export function OrderProduction({ order }: { order: Order }) {
-  const printed = order.lines.filter(({ production }) => production?.state !== "NOT_REQUIRED");
+  const printed = order.lines.filter(isPrinted);
   return (
     <section aria-labelledby="order-production-heading" className="@container space-y-8">
       {/* The tab right above says it to those who see it. */}
