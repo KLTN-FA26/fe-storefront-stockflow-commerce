@@ -14,6 +14,8 @@ export interface Lens {
   /** Puts a picture in the shader's sampler of that name, a strip at a time. */
   lay(name: string, picture: ImageBitmap, next: () => Promise<void>): Promise<void>;
   draw(values: Record<string, number>): void;
+  /** Draws once where nobody looks: for its first frame the card takes longer than a frame lasts. */
+  rehearse(values: Record<string, number>): void;
   dispose(): void;
 }
 
@@ -53,16 +55,22 @@ export async function openLens(canvas: HTMLCanvasElement, fragment: string): Pro
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   };
+  const draw = (values: Record<string, number>) => {
+    sizeCanvas(canvas);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    for (const [name, value] of Object.entries(values)) gl.uniform1f(place(name), value);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
   return {
     async lay(name, picture, next) {
       await layStrips(gl, picture, { hold: () => hold(name), next, gone: () => gone });
       picture.close();
     },
-    draw(values) {
-      sizeCanvas(canvas);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      for (const [name, value] of Object.entries(values)) gl.uniform1f(place(name), value);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    draw,
+    rehearse(values) {
+      draw(values);
+      // A canvas nobody sees is not shown, and only showing one would send off what was drawn.
+      gl.flush();
     },
     dispose() {
       gone = true;

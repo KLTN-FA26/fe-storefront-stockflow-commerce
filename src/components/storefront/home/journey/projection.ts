@@ -1,7 +1,7 @@
 import { LANDING_ASSETS } from "../data/landing-assets";
 import { DOCK_KEEP, GROUND } from "../shelf-layout";
 import { fetchPicture, type Film, type Frame, type Instant, type Leg } from "./film";
-import { cardRests } from "./card";
+import { allRests, cardRests } from "./card";
 import { quiet, soon } from "./idle";
 import { DOCK, type Layout, layoutFor } from "./layout";
 import { printNear, printPlate } from "./plate-print";
@@ -287,6 +287,37 @@ export function mountProjection({
     return null;
   };
 
+  const frameAt = (leg: Leg, now: number, half: number, leans: readonly number[]): Frame => {
+    const { clientWidth: width, clientHeight: height } = stage;
+    const opens = instant(leg, Math.max(0, now - half), leans);
+    const { frame } = layoutFor(width, height, rem());
+    const view = [width / frame.width, height / frame.height] as const;
+    return {
+      leg,
+      opens,
+      closes: half > 0.0004 ? instant(leg, Math.min(FILM_LENGTH, now + half), leans) : opens,
+      view,
+      foot: (1 - view[1]) * (0.5 - DOCK_KEEP),
+    };
+  };
+  /** The legs that have been drawn. */
+  const known = new Set<Leg>();
+  /*
+   * For the first frame of a leg the card takes longer than a frame lasts: each is drawn once while nothing moves, from
+   * the middle of its way. The next tick draws over it.
+   */
+  void (async () => {
+    for (const leg of ["warehouse", "dock"] as const) {
+      do {
+        if (!(await allRests(calm, () => gone))) return;
+      } while (!film.ready());
+      if (known.has(leg)) continue;
+      const { from, way } = placeAt(leg);
+      film.rehearse(frameAt(leg, from + way / 2, EXPOSURE / 2, []));
+      drawn = "";
+    }
+  })();
+
   return {
     ahead(place) {
       send(({ ahead }) => placeAt(ahead).index <= place);
@@ -318,19 +349,12 @@ export function mountProjection({
       const { from, there } = placeAt(now > placeAt("shelf").leaves ? "shelf" : leg);
       const moving = now > from && now < there;
       const half = moving ? (EXPOSURE / 2) * Math.min(2, Math.abs(rate)) : 0;
-      const opens = instant(leg, Math.max(0, now - half), leans);
-      const closes = half > 0.0004 ? instant(leg, Math.min(FILM_LENGTH, now + half), leans) : opens;
-      const { frame } = layoutFor(width, height, rem());
-      const view = [width / frame.width, height / frame.height] as const;
-      const next: Frame = {
-        leg,
-        opens,
-        closes,
-        view,
-        foot: (1 - view[1]) * (0.5 - DOCK_KEEP),
-      };
+      const next = frameAt(leg, now, half, leans);
+      const { opens, closes } = next;
       const key = JSON.stringify([leg, opens, closes, width, height, window.devicePixelRatio]);
-      if (key !== drawn && film.draw(next)) drawn = key;
+      if (key === drawn || !film.draw(next)) return;
+      drawn = key;
+      known.add(leg);
     },
     dispose() {
       gone = true;

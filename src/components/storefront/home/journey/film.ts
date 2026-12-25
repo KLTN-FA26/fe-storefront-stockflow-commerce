@@ -170,6 +170,8 @@ export interface Film {
   ready(): boolean;
   /** False when the frame could not be drawn: a picture or a shader is still on its way. */
   draw(frame: Frame): boolean;
+  /** The same for a frame nobody is to see: a picture that is not here yet is left black. */
+  rehearse(frame: Frame): void;
   dispose(): void;
 }
 
@@ -239,6 +241,32 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
   const needs = (leg: Leg) => LEGS[leg].flatMap((room) => SAMPLERS[room]);
   const sets = (instant: Instant) =>
     new Float32Array(Array.from({ length: 16 }, (_, at) => instant[at >> 2]?.[at & 3] ?? 0));
+  const draw = (frame: Frame, whole = true) => {
+    const names = needs(frame.leg);
+    if (!ready() || gl.isContextLost()) return false;
+    if (whole && !names.every((name) => pictures.has(name))) return false;
+    const { program, places } = programs.get(frame.leg)!;
+    const place = (name: string) => {
+      if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name));
+      return places.get(name)!;
+    };
+    if (!sizeCanvas(canvas)) return false;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(program);
+    names.forEach((name, unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, pictures.get(name) ?? null);
+      gl.uniform1i(place(name), unit);
+    });
+    const { opens, closes } = frame;
+    gl.uniform2f(place("view"), ...frame.view);
+    gl.uniform4fv(place("here"), sets(opens));
+    gl.uniform4fv(place("then"), sets(closes));
+    gl.uniform1i(place("taps"), opens === closes ? 1 : TAPS);
+    if (frame.leg === "dock") gl.uniform1f(place("foot"), frame.foot);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return true;
+  };
   return {
     ready,
     needs,
@@ -255,31 +283,10 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
       pictures.set(name, texture);
       return true;
     },
-    draw(frame) {
-      const names = needs(frame.leg);
-      if (!ready() || gl.isContextLost() || !names.every((name) => pictures.has(name)))
-        return false;
-      const { program, places } = programs.get(frame.leg)!;
-      const place = (name: string) => {
-        if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name));
-        return places.get(name)!;
-      };
-      if (!sizeCanvas(canvas)) return false;
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.useProgram(program);
-      names.forEach((name, unit) => {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, pictures.get(name)!);
-        gl.uniform1i(place(name), unit);
-      });
-      const { opens, closes } = frame;
-      gl.uniform2f(place("view"), ...frame.view);
-      gl.uniform4fv(place("here"), sets(opens));
-      gl.uniform4fv(place("then"), sets(closes));
-      gl.uniform1i(place("taps"), opens === closes ? 1 : TAPS);
-      if (frame.leg === "dock") gl.uniform1f(place("foot"), frame.foot);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      return true;
+    draw: (frame) => draw(frame),
+    rehearse(frame) {
+      draw(frame, false);
+      gl.flush();
     },
     dispose() {
       gone = true;

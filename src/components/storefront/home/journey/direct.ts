@@ -150,6 +150,7 @@ export function directJourney(
     // of a move, it would hold that move up.
     const rests = () => allRests(player.calm, () => gone);
     if (!(await rests())) return;
+    if (optics.style.visibility === "hidden") travel?.rehearse();
     void surface("WET");
     void rehearseCup(ink(), rests);
   });
