@@ -12,6 +12,7 @@ const font = (n: number): FontOption => ({
   code: `f${n}`,
   label: `Phông ${n}`,
   family: `Phông ${n}`,
+  bold: true,
   italic: false,
 });
 const FEW = [font(1), font(2), font(3)];

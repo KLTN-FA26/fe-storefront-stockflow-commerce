@@ -497,7 +497,7 @@ describe("design mock routes", () => {
     });
   });
 
-  it("GET /design-fonts lists the BE's eight codes, in its order (BE-18)", async () => {
+  it("GET /design-fonts lists the BE's fourteen codes, in its order (BE-18)", async () => {
     const { data } = await api.get<Array<{ code: string; label: string }>>("/design-fonts");
     expect(data.map((f) => f.code)).toEqual([
       "be-vietnam-pro",
@@ -508,6 +508,12 @@ describe("design mock routes", () => {
       "dancing-script",
       "lobster",
       "pacifico",
+      "amatic-sc",
+      "yeseva-one",
+      "mali",
+      "great-vibes",
+      "alfa-slab-one",
+      "bungee",
     ]);
     expect(data[0]).toEqual({ code: "be-vietnam-pro", label: "Be Vietnam Pro" });
   });

@@ -42,6 +42,9 @@ export const printOptionSchema = z.object({
   safeTopMm: z.number().nonnegative().nullish(),
   safeBottomMm: z.number().nonnegative().nullish(),
   safeSideMm: z.number().nonnegative().nullish(),
+  /** The smallest text (pt) and the thinnest line (mm) the method prints: a text template is not placed smaller. */
+  minTextPt: z.number().nonnegative().nullish(),
+  minLineMm: z.number().nonnegative().nullish(),
 });
 export type PrintOption = z.infer<typeof printOptionSchema>;
 

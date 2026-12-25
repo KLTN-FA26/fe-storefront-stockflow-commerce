@@ -3,6 +3,7 @@ import { z } from "zod";
 import { BASE_SHAPES } from "../artwork/base-shape";
 import { isArtPath } from "../artwork/path";
 import { printAreaCodeSchema, type PrintAreaCode } from "../template/schema";
+import { normalizeGroups } from "./groups";
 import { releaseInks } from "./inks";
 import { isLegacyPattern, legacyPatternSchema } from "./legacy-pattern";
 
@@ -74,6 +75,8 @@ export const imageElementSchema = z.object({
 export const textElementSchema = z.object({
   ...elementBaseShape,
   type: z.literal("text"),
+  /** The texts a template placed together, moved as one (docs 12 BR-28, `groups.ts`); each prints on its own. */
+  groupId: z.string().min(1).max(64).optional(),
   content: z.string(),
   fontCode: z.string().min(1),
   sizePt: positive,
@@ -257,6 +260,7 @@ export const designDocumentSchema = z
       surfaces[code] = {
         ...surface,
         background: isLegacyPattern(background) ? { kind: "none" } : background,
+        elements: normalizeGroups(surface.elements),
       };
     }
     return releaseInks({ ...doc, surfaces }, gone);

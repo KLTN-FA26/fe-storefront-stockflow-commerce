@@ -61,7 +61,13 @@ export const TEXT_PRESETS: readonly (TextPreset & { label: string })[] = [
 export const DEFAULT_PRESET: TextPreset = { sizePt: 24, bold: false };
 
 /** A font the customer may pick, as the registry spells it. */
-export type FontOption = { code: string; label: string; family: string; italic: boolean };
+export type FontOption = {
+  code: string;
+  label: string;
+  family: string;
+  bold: boolean;
+  italic: boolean;
+};
 
 /**
  * The fonts a text on this template may use, in the template's order: its `allowedFontCodes`,
@@ -118,7 +124,7 @@ export function placeText(services: PlaceServices, preset: TextPreset): string |
     sizePt: preset.sizePt,
     color: DEFAULT_TEXT_COLOR,
     align: "center",
-    bold: preset.bold,
+    bold: preset.bold && font.bold,
     italic: false,
     letterSpacingEm: 0,
     lineHeight: 1.2,
@@ -148,7 +154,7 @@ export function placeText(services: PlaceServices, preset: TextPreset): string |
  * surface, centred on the safe area and selected, as one undo step. The saved size stays; when the
  * box is wider than the safe area the placement's scale is lowered until the whole outline fits
  * (the size and the outline width shrink with it). The saved font is used when the template allows
- * it, else the first allowed one (an italic only where that font has one). Returns the new
+ * it, else the first allowed one (bold and italic only where that font has them). Returns the new
  * element's id, or `null` when nothing was added, as `placeText` does.
  */
 export function placeTextStyle(
@@ -178,7 +184,7 @@ export function placeTextStyle(
     sizePt: style.sizePt,
     color: style.color,
     align: style.align,
-    bold: style.bold,
+    bold: font.bold && style.bold,
     italic: font.italic ? style.italic : false,
     letterSpacingEm: style.letterSpacingEm,
     lineHeight: style.lineHeight,

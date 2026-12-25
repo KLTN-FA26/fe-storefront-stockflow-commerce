@@ -6,14 +6,9 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 
 import { isWrapped, type Placement } from "../../engine";
-import {
-  centredPlacement,
-  normalizeDeg,
-  patchElement,
-  SCALE_RANGE,
-  type Selection,
-} from "./element-actions";
+import { centredPlacement, normalizeDeg, patchElement, SCALE_RANGE } from "./element-actions";
 import { NumberField } from "./number-field";
+import type { Selection } from "./selection";
 import { useStudio } from "./studio-context";
 
 const CENTRE_BUTTON = "min-h-11 justify-start rounded-[var(--r-md)] px-3";
@@ -26,9 +21,12 @@ const CENTRE_BUTTON = "min-h-11 justify-start rounded-[var(--r-md)] px-3";
 export function TransformFields({ target }: { target: Selection }) {
   const { editor } = useStudio();
   const wrapHintId = useId();
-  const { element, surface } = target;
+  const { element, surface, parts } = target;
   const { placement, locked } = element;
   const wrapped = isWrapped(element, surface);
+  // Parts turned by hand have no one angle: typing one would turn them again at every digit.
+  const mixed =
+    parts?.some((part) => part.placement.rotationDeg !== parts[0]?.placement.rotationDeg) ?? false;
   const place = (patch: Partial<Placement>, session: string) =>
     patchElement(editor, target, { placement: { ...placement, ...patch } }, session);
   const centre = (axis: "u" | "v") =>
@@ -52,18 +50,21 @@ export function TransformFields({ target }: { target: Selection }) {
         <NumberField
           label="Góc xoay (°)"
           value={wrapped ? 0 : placement.rotationDeg}
-          disabled={locked || wrapped}
+          disabled={locked || wrapped || mixed}
           describedBy={wrapped ? wrapHintId : undefined}
           onChange={(deg, s) => place({ rotationDeg: normalizeDeg(deg) }, s)}
         />
-        <NumberField
-          label="Tỉ lệ (%)"
-          value={placement.scale * 100}
-          min={SCALE_RANGE.min * 100}
-          max={SCALE_RANGE.max * 100}
-          disabled={locked}
-          onChange={(percent, s) => place({ scale: percent / 100 }, s)}
-        />
+        {/* A group's box has no scale of its own to type over: its corners scale it. */}
+        {parts ? null : (
+          <NumberField
+            label="Tỉ lệ (%)"
+            value={placement.scale * 100}
+            min={SCALE_RANGE.min * 100}
+            max={SCALE_RANGE.max * 100}
+            disabled={locked}
+            onChange={(percent, s) => place({ scale: percent / 100 }, s)}
+          />
+        )}
       </div>
       {wrapped ? (
         <p id={wrapHintId} className="text-ink-tertiary text-xs">

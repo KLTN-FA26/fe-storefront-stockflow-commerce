@@ -1,19 +1,22 @@
 import {
   applyToPoint,
+  groupIdOf,
   hitTest,
   invert,
   snapPlacement,
   surfaceSnapTargets,
   type DesignElement,
+  type EditorState,
   type ElementSizer,
   type Mat2D,
   type PointMm,
   type PrintSurface,
   type SnapTarget,
-  type SurfaceContent,
   type SurfacePoint,
+  type SurfaceSet,
 } from "../../engine";
 import { normalizeDeg, SCALE_RANGE } from "./element-actions";
+import { selectionAt, type Selection } from "./selection";
 import { frameMatrix, handleAt, selectionFrame } from "./selection-frame";
 
 /**
@@ -48,8 +51,8 @@ export type Drag =
     }
   | { kind: "rotate"; angle: number };
 
-/** A drag under way: the element as it was when it began (every frame starts from it). */
-export type DragFrom = Drag & { surface: PrintSurface; start: DesignElement; pivot: PointMm };
+/** A drag under way: the selection as it was when it began (every frame starts from it), a group's box and parts. */
+export type DragFrom = Drag & Selection & { pivot: PointMm };
 
 export type StagePointer = PointMm & { shift: boolean };
 
@@ -63,31 +66,40 @@ const pivotOf = (el: DesignElement, surface: PrintSurface): PointMm => {
 /**
  * What a press at `p` does. On a handle of `withHandles` (the selected element, when it shows
  * handles) it starts scaling or turning it; anywhere else it selects the topmost visible element
- * under `p` (`select`, `null` for none) and starts moving it, snapped to the surface's centre and
- * safe lines and the other elements. `pxPerMm` and `hitRadiusPx` size the handles as drawn.
+ * under `p` (`select`, `null` for none) and starts moving it, or the whole group it is in, snapped to the surface's
+ * centre and safe lines and the other elements. `pxPerMm` and `hitRadiusPx` size the handles as drawn.
  */
 export function press({
   p,
   withHandles,
-  content,
-  surface,
+  state,
+  surfaces,
   sizer,
   pxPerMm,
   hitRadiusPx,
 }: {
   p: PointMm;
-  withHandles: DesignElement | undefined;
-  content: SurfaceContent;
-  surface: PrintSurface;
+  withHandles: Selection | undefined;
+  state: Pick<EditorState, "document" | "activeSurface">;
+  surfaces: SurfaceSet;
   sizer: ElementSizer;
   pxPerMm: number;
   hitRadiusPx: number;
 }): { select?: string | null; drag: DragFrom | null } {
-  const frame = withHandles && selectionFrame(withHandles, surface, sizer(withHandles));
-  const handle = frame && handleAt(p, frame, { pxPerMm, hitRadiusPx });
+  const handle =
+    withHandles &&
+    handleAt(
+      p,
+      selectionFrame(withHandles.element, withHandles.surface, sizer(withHandles.element)),
+      {
+        pxPerMm,
+        hitRadiusPx,
+      },
+    );
   if (withHandles && handle) {
-    const pivot = pivotOf(withHandles, surface);
-    const from = { surface, start: withHandles, pivot };
+    const { element, surface } = withHandles;
+    const pivot = pivotOf(element, surface);
+    const from = { ...withHandles, pivot };
     if (handle.kind === "rotate") {
       return { drag: { ...from, kind: "rotate", angle: angleOf(p, pivot) } };
     }
@@ -96,27 +108,31 @@ export function press({
       MIN_SCALE_REACH_MM,
       Math.hypot(corner.x - pivot.x, corner.y - pivot.y),
     );
-    const toLocal = invert(frameMatrix(withHandles, surface));
+    const toLocal = invert(frameMatrix(element, surface));
     return { drag: { ...from, kind: "scale", corner, from: p, distance, toLocal } };
   }
 
-  const id = hitTest(content, surface, sizer, p);
-  const start = content.elements.find((element) => element.id === id);
-  if (!start) return { select: null, drag: null };
-  const at = surface.fromFlat(p.x, p.y);
-  const others = content.elements.filter((el) => el.id !== start.id && !el.hidden);
+  const surface = surfaces.byCode[state.activeSurface];
+  const content = state.document.surfaces[state.activeSurface];
+  const id = surface && content ? hitTest(content, surface, sizer, p) : null;
+  const moved = selectionAt({ surfaces, sizer }, state, id, true);
+  if (!moved || !content) return { select: null, drag: null };
+  const { element } = moved;
+  const at = moved.surface.fromFlat(p.x, p.y);
+  const others = content.elements.filter(
+    (el) => el.id !== id && !el.hidden && (groupIdOf(el) ?? "") !== element.id,
+  );
   const drag: DragFrom = {
+    ...moved,
     kind: "move",
-    grab: { u: at.u - start.placement.u, v: at.v - start.placement.v },
+    grab: { u: at.u - element.placement.u, v: at.v - element.placement.v },
     targets: surfaceSnapTargets(
-      surface,
+      moved.surface,
       others.map((el) => el.placement),
     ),
-    surface,
-    start,
-    pivot: pivotOf(start, surface),
+    pivot: pivotOf(element, moved.surface),
   };
-  return { select: start.id, drag };
+  return { select: id, drag };
 }
 
 /** The edit one frame of a drag makes, from where it began and where the pointer is now. */
@@ -124,7 +140,7 @@ export function dragEdit(
   g: DragFrom,
   p: StagePointer,
 ): { patch: Partial<DesignElement>; guides: SnapGuides } {
-  const { start, pivot, surface } = g;
+  const { element: start, pivot, surface } = g;
   switch (g.kind) {
     case "move": {
       const at = surface.fromFlat(p.x, p.y);

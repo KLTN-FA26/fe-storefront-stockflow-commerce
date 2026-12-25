@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, Copy, Ellipsis, Move, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { layerUnits } from "../../engine";
 import { BarDivider, BarIconButton } from "./bar-controls";
 import { BarHint } from "./bar-hint";
 import { BarGroup } from "./bar-overflow";
@@ -15,9 +16,11 @@ import {
   removeSelection,
   restackSelection,
 } from "./element-actions";
+import { GroupBar } from "./group-bar";
 import { ImageBar } from "./image-bar";
-import { layerLabels, selectedElement, surfaceElements } from "./layer-labels";
+import { groupLabel, layerLabels, surfaceElements } from "./layer-labels";
 import { TypeSection, type PropertySections } from "./property-sections";
+import { useSelection, type Selection } from "./selection";
 import { ShapeBar } from "./shape-bar";
 import { SliderField } from "./slider-field";
 import { useEditorState, useStudio } from "./studio-context";
@@ -59,18 +62,16 @@ export function ContextBar({
   sections?: PropertySections;
   end?: ReactNode;
 }) {
-  const { surfaces } = useStudio();
-  const code = useEditorState((s) => s.activeSurface);
-  const element = useEditorState(selectedElement);
+  const selection = useSelection();
   const readOnly = useEditorState((s) => s.readOnly);
   const { section, row, end: endRef, value, showMore, setMore } = useBarOverflow(readOnly);
 
   return (
     <BarOverflowContext.Provider value={value}>
       <section ref={section} data-bar-section="" aria-label="Thuộc tính phần tử" className={BAR}>
-        {element && surfaces.byCode[code] ? (
+        {selection ? (
           <fieldset ref={row} data-bar-row="" disabled={readOnly} className={ROW}>
-            <ElementControls sections={sections} />
+            <ElementControls sections={sections} selection={selection} />
             {showMore ? (
               <BarPopover
                 label="Thêm"
@@ -100,18 +101,25 @@ export function ContextBar({
   );
 }
 
-/** The controls of the selected element, in the bar's row (the bar checks there is one). */
-function ElementControls({ sections }: { sections: PropertySections }) {
+/** The controls of what is selected, an element or a group of texts, in the bar's row. */
+function ElementControls({
+  sections,
+  selection: target,
+}: {
+  sections: PropertySections;
+  selection: Selection;
+}) {
   const services = useStudio();
-  const code = useEditorState((s) => s.activeSurface);
-  const element = useEditorState(selectedElement);
   const elements = useEditorState(surfaceElements);
   const readOnly = useEditorState((s) => s.readOnly);
-  const surface = services.surfaces.byCode[code];
-  if (!element || !surface) return null;
-
-  const target = { code, surface, element };
-  const index = elements.indexOf(element);
+  const { code, element, parts } = target;
+  // A text of a group moves among the group's own layers, anything else past whole layers.
+  const units = layerUnits(elements);
+  const unit = units.find((els) => els.some((el) => el.id === (parts?.[0] ?? element).id)) ?? [];
+  const [layers, at] =
+    parts || unit.length === 1
+      ? [units.length, units.indexOf(unit)]
+      : [unit.length, unit.indexOf(element)];
   const opacity = (
     <SliderField
       label="Độ mờ đục"
@@ -128,10 +136,14 @@ function ElementControls({ sections }: { sections: PropertySections }) {
   return (
     <>
       <span className="text-ink-primary max-w-24 shrink-0 truncate text-sm font-semibold">
-        {layerLabels(elements)[index]}
+        {parts ? groupLabel(element.name) : layerLabels(elements)[elements.indexOf(element)]}
       </span>
       <BarDivider />
-      <TypeSection sections={sections} element={element} code={code} readOnly={readOnly} />
+      {parts ? (
+        <GroupBar target={{ ...target, parts }} readOnly={readOnly} />
+      ) : (
+        <TypeSection sections={sections} element={element} code={code} readOnly={readOnly} />
+      )}
       <BarDivider />
       <BarPopover label="Vị trí" icon={Move} text="Vị trí" disabled={readOnly} className="w-72">
         <TransformFields target={target} />
@@ -151,14 +163,14 @@ function ElementControls({ sections }: { sections: PropertySections }) {
       <BarGroup id="layers" rank={5}>
         <BarIconButton
           label="Lên lớp"
-          disabled={index === elements.length - 1}
+          disabled={at === layers - 1}
           onClick={() => restackSelection(services, 1)}
         >
           <ArrowUp aria-hidden />
         </BarIconButton>
         <BarIconButton
           label="Xuống lớp"
-          disabled={index === 0}
+          disabled={at === 0}
           onClick={() => restackSelection(services, -1)}
         >
           <ArrowDown aria-hidden />

@@ -71,6 +71,17 @@ describe("retargetDocument on rect surfaces", () => {
     expect(first(document, "FRONT").placement.v).toBeCloseTo(mid(toS.vRange), 6);
   });
 
+  it("keeps the texts of a group as far apart as they grew, not as the face did", () => {
+    const part = (id: string, u: number, v: number) =>
+      textEl(id, { groupId: "g", placement: at(u, v) });
+    const doc = docWith(bagM, "FRONT", [part("a", 100, 100), part("b", 120, 130)]);
+    const { document } = retargetDocument(doc, bagM, to);
+    const [a, b] = document.surfaces.FRONT!.elements.map((el) => el.placement);
+    const s = a!.scale;
+    expect(b!.u - a!.u).toBeCloseTo(20 * s, 6);
+    expect(b!.v - a!.v).toBeCloseTo(30 * s, 6);
+  });
+
   it("keeps an element at a quarter of the width at a quarter", () => {
     const el = textEl("t", { placement: at(fromS.uRange[0] + span(fromS.uRange) / 4, 140) });
     const { document } = retargetDocument(docWith(bagM, "FRONT", [el]), bagM, to);

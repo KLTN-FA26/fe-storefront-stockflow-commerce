@@ -1,10 +1,12 @@
 /**
  * Fonts known to the editor: `fontCode → family`. `italic` is true only where the family ships an
- * italic face, so the layout never asks the browser to synthesise one. The registry is built by the
- * app (self-hosted fonts); the engine only reads it.
+ * italic face, so the layout never asks the browser to synthesise one. `bold` is true where it ships a
+ * 700 face: the controls offer bold only there, while the layout still draws a saved bold text of
+ * another family as it always did. The registry is built by the app (self-hosted fonts); the engine
+ * only reads it.
  */
 export type FontRegistry = Readonly<
-  Record<string, { label: string; family: string; italic: boolean }>
+  Record<string, { label: string; family: string; bold: boolean; italic: boolean }>
 >;
 
 /** Family used when a document names a font the registry no longer has. */

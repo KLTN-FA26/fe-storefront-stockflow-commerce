@@ -54,7 +54,7 @@ afterEach(() => {
 const SAMPLE_TEXT = "Cà phê Sữa Đá";
 const FONTS: FontRegistry = {
   ...TEST_FONTS,
-  montserrat: { label: "Montserrat", family: "Montserrat", italic: true },
+  montserrat: { label: "Montserrat", family: "Montserrat", bold: true, italic: true },
 };
 /** More fonts than fit without a search field (more than 8). */
 const MANY_FONTS: FontRegistry = {
@@ -62,7 +62,7 @@ const MANY_FONTS: FontRegistry = {
   ...Object.fromEntries(
     Array.from({ length: 8 }, (_, i) => [
       `extra-${i}`,
-      { label: `Phông ${i + 1}`, family: `Phông ${i + 1}`, italic: false },
+      { label: `Phông ${i + 1}`, family: `Phông ${i + 1}`, bold: true, italic: false },
     ]),
   ),
 };

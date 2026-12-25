@@ -67,15 +67,20 @@ export {
 export { documentByteSize, emptyDocument, emptySurface, migrateDocument } from "./document/factory";
 export {
   addElement,
+  addElements,
   appendStroke,
+  copyElements,
   copySurface,
   duplicateElement,
   removeElement,
-  reorderElement,
+  removeElements,
+  restackElement,
   setBackground,
   setBackgroundAll,
   updateElement,
+  updateElements,
 } from "./document/commands";
+export { groupIdOf, groupParts, layerUnits } from "./document/groups";
 export {
   assignColours,
   fitsLimit,
@@ -137,6 +142,7 @@ export {
   type ElementSizer,
   type Flip,
 } from "./geometry/element";
+export { anchoredPlacement, groupElement, moveGroup, placeOffset } from "./geometry/group";
 export {
   polarWarp,
   warpBounds,

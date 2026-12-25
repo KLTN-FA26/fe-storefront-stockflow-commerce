@@ -7,6 +7,7 @@ import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
+import { TOO_MANY_DRAWINGS } from "./add-drawing";
 import { ProjectTextStyles } from "./project-text-styles";
 import { useEditorState, useStudio } from "./studio-context";
 import {
@@ -18,10 +19,15 @@ import {
   type TextPreset,
 } from "./text-actions";
 import { useTextEditing } from "./text-editing";
+import type { TextTemplate } from "../../schemas-text-template";
+import { placeTextTemplate } from "./text-template-actions";
+import { TextTemplateGallery } from "./text-template-gallery";
+import type { LibraryChoice } from "./use-library-offer";
 import type { LibraryText } from "../../types";
 
 const MESSAGES = {
   full: "Mặt này đã đủ số phần tử tối đa, hãy xóa bớt để thêm chữ.",
+  "too-large": TOO_MANY_DRAWINGS,
   noFont: "Mẫu này chưa có phông chữ nào để dùng.",
 } as const;
 
@@ -32,7 +38,7 @@ const lookOf = ({ sizePt, bold }: TextPreset) =>
 /**
  * The Text tool's options: "Thêm chữ" adds a text on the active surface and opens it for typing
  * (`placeText`, then the inline editor), and three presets add one at a title, subtitle or note
- * size. Editing an existing text is a double click on the stage or Enter in the Layers list.
+ * size. "Mẫu chữ" adds a text template of the design library as a group. Editing an existing text is a double click on the stage or Enter in the Layers list.
  */
 export function TextToolPanel() {
   const services = useStudio();
@@ -51,6 +57,11 @@ export function TextToolPanel() {
   const addStyle = (item: LibraryText) => {
     const id = placeTextStyle(services, item);
     setMessage(id === null ? (hasFont ? MESSAGES.full : MESSAGES.noFont) : null);
+  };
+
+  const addTemplate = (choice: LibraryChoice<TextTemplate>) => {
+    const result = placeTextTemplate(services, choice);
+    setMessage(result === "ok" ? null : MESSAGES[result]);
   };
 
   return (
@@ -95,6 +106,10 @@ export function TextToolPanel() {
         </div>
       ) : null}
       <p className="text-ink-tertiary text-xs">Nhấp đúp vào chữ để sửa.</p>
+      <section aria-label="Mẫu chữ" className="flex flex-col gap-2">
+        <h3 className="text-ink-primary text-sm font-semibold">Mẫu chữ</h3>
+        <TextTemplateGallery onPick={addTemplate} disabled={readOnly} />
+      </section>
     </div>
   );
 }

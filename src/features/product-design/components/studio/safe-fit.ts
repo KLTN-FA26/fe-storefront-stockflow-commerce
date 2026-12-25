@@ -201,3 +201,19 @@ export function fitPlacement(element: ImageElement, surface: PrintSurface): Plac
     scale: largestScaleInSafe(element, frameOf(element), surface, SCALE_RANGE.min, high),
   };
 }
+
+/**
+ * The placement that brings a text, or the box of a group of them, into the open print frame: centred, upright, and
+ * smaller where it is too large. Never larger: the size of a text is the customer's.
+ */
+export function shrinkPlacement(
+  services: Parameters<typeof openFrameBox>[0] & Pick<StudioServices, "sizer">,
+  element: DesignElement,
+  surface: PrintSurface,
+): Placement {
+  const safe = openFrameBox(services, surface);
+  const box = services.sizer(element);
+  const { scale: now } = element.placement;
+  const scale = largestScaleInSafe(element, box, surface, SCALE_RANGE.min, now, safe);
+  return { u: safe.u, v: safe.v, rotationDeg: 0, scale };
+}

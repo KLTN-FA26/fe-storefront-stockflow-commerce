@@ -195,10 +195,10 @@ export function shapeEl(id: string, overrides: Partial<ShapeElement> = {}): Shap
   };
 }
 
-/** A font registry with one family that ships italics and one that does not. */
+/** A font registry with one family that ships bold and italic faces and one that has neither. */
 export const FONTS: FontRegistry = {
-  "be-vietnam-pro": { label: "Be Vietnam Pro", family: "Be Vietnam Pro", italic: true },
-  lobster: { label: "Lobster", family: "Lobster", italic: false },
+  "be-vietnam-pro": { label: "Be Vietnam Pro", family: "Be Vietnam Pro", bold: true, italic: true },
+  lobster: { label: "Lobster", family: "Lobster", bold: false, italic: false },
 };
 
 /** Deterministic measurer: 0.5 em per code point, ascent 0.8 em, descent 0.2 em (px at the size in `fontCss`). */

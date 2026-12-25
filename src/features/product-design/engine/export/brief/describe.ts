@@ -51,7 +51,7 @@ export function describe(el: DesignElement, fonts: FontRegistry) {
       const label = fonts[el.fontCode]?.label ?? el.fontCode;
       return {
         kind: "Chữ",
-        content: `“${el.content.replace(/\s+/g, " ").trim()}”`,
+        content: `${el.groupId === undefined ? "" : `${el.name}: `}“${el.content.replace(/\s+/g, " ").trim()}”`,
         colors: el.outline ? [el.color, el.outline.color] : [el.color],
         font: `${label}${style ? `, ${style}` : ""}, ${mm(el.sizePt)} pt`,
       };

@@ -28,7 +28,7 @@ import { bagM, cup12oz, FONTS, fakeMeasure, textEl } from "../engine/__tests__/f
 
 const BIG_REGISTRY: FontRegistry = {
   ...FONTS,
-  montserrat: { label: "Montserrat", family: "Montserrat", italic: true },
+  montserrat: { label: "Montserrat", family: "Montserrat", bold: true, italic: true },
 };
 
 const withFonts = (
@@ -45,6 +45,7 @@ describe("allowedFonts", () => {
       code: "be-vietnam-pro",
       label: "Be Vietnam Pro",
       family: "Be Vietnam Pro",
+      bold: true,
       italic: true,
     });
   });
@@ -133,7 +134,7 @@ describe("placeText", () => {
 
     placeText(services, { sizePt: 48, bold: true });
 
-    expect(texts()[0]).toMatchObject({ sizePt: 48, bold: true, fontCode: "lobster" });
+    expect(texts()[0]).toMatchObject({ sizePt: 48, bold: false, fontCode: "lobster" });
   });
 
   it("shrinks a text too big for the safe area until its whole outline is inside", () => {

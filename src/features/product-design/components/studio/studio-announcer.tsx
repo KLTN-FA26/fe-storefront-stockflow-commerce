@@ -11,6 +11,7 @@ export const STUDIO_ANNOUNCEMENTS = {
   shapeAdded: "Đã thêm hình",
   drawingAdded: "Đã thêm lớp nét vẽ",
   backgroundAppliedToAll: "Đã áp dụng nền cho mọi mặt",
+  ungrouped: "Đã tách nhóm chữ",
   elementRemoved: "Đã xóa phần tử",
   copiedTo: (face: string) => `Đã sao chép sang ${face}`,
   saved: "Đã lưu",

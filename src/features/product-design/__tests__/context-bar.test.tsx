@@ -127,6 +127,27 @@ describe("a text", () => {
     expect(italic.closest("[title]")).toHaveAttribute("title", "Phông này không có kiểu nghiêng.");
   });
 
+  it("offers bold only where the font has a bold face, and lets an old bold text of another font be un-bolded", async () => {
+    const user = userEvent.setup();
+    const h = renderBar([textEl("t", { bold: true })]);
+    await user.click(screen.getByRole("combobox", { name: /Phông chữ/ }));
+    await user.click(await screen.findByText("Lobster"));
+    expect(textOf(h)).toMatchObject({ fontCode: "lobster", bold: false });
+    const bold = screen.getByRole("button", { name: "In đậm" });
+    expect(bold).toBeDisabled();
+    expect(bold.closest("[title]")).toHaveAttribute("title", "Phông này không có kiểu đậm.");
+  });
+
+  it("lets a saved bold text of a single-weight font be un-bolded, once", async () => {
+    const user = userEvent.setup();
+    const h = renderBar([textEl("t", { fontCode: "lobster", bold: true })]);
+    const bold = screen.getByRole("button", { name: "In đậm" });
+    expect(bold).toBeEnabled();
+    await user.click(bold);
+    expect(textOf(h).bold).toBe(false);
+    expect(screen.getByRole("button", { name: "In đậm" })).toBeDisabled();
+  });
+
   it("shows the wrap switch on a cup only and writes it to the document", async () => {
     const user = userEvent.setup();
     const h = renderBar([textEl("t")]);

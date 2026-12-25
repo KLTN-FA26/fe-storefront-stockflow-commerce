@@ -9,7 +9,7 @@
  * merge withdrawal, flow audit §4.5), as a path of the mock's route table.
  */
 const DESIGN_PATH =
-  /^(?:\/designs(?:\/.*)?|\/design-projects(?:\/.*)?|\/design-project-quote-requests(?:\/.*)?|\/design-fonts|\/design-library-items\/studio|\/catalog\/(?:products|variants)\/[^/]+\/customization|\/catalog\/designable-products|\/__mock(?:\/.*)?)$/;
+  /^(?:\/designs(?:\/.*)?|\/design-projects(?:\/.*)?|\/design-project-quote-requests(?:\/.*)?|\/design-fonts|\/design-library-(?:items|texts)\/studio|\/catalog\/(?:products|variants)\/[^/]+\/customization|\/catalog\/designable-products|\/__mock(?:\/.*)?)$/;
 
 /**
  * A design URL as the route table knows it, null for any other: without an origin

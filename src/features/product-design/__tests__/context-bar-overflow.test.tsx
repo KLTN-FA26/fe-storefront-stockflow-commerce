@@ -75,7 +75,7 @@ describe("a bar too narrow for its groups", () => {
 
   it("moves the lowest-priority groups into Thêm first, and brings them back when it widens", async () => {
     const user = userEvent.setup();
-    layout.available = 1000; // 500 + 5 groups x 108 = 1040: one group too many
+    layout.available = 1108; // 500 + 6 groups x 108 = 1148: one group too many
     renderBar([textEl("t")], { template: bagM });
     expect(inline("button", "Sao chép sang mặt khác")).not.toBeInTheDocument();
     expect(inline("button", "Lên lớp")).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe("a bar too narrow for its groups", () => {
 
   it("moves a full text's note into Thêm before any other group", async () => {
     const user = userEvent.setup();
-    layout.available = 1100; // 500 + 6 groups x 108 = 1148: the note alone has to go
+    layout.available = 1208; // 500 + 7 groups x 108 = 1256: the note alone has to go
     renderBar([textEl("t", { content: "a".repeat(500) })], { template: bagM });
     expect(within(bar()).queryByText(/Chữ đã đạt tối đa/)).not.toBeInTheDocument();
     expect(inline("button", "Sao chép sang mặt khác")).toBeInTheDocument();
@@ -170,14 +170,14 @@ describe("a bar too narrow for its groups", () => {
   });
 
   it("leaves the end slot its width: the groups fit what remains beside it", () => {
-    layout.available = 1100;
-    layout.end = 92; // 1100 - (92 + 8) = 1000, short of the 1040 the row needs: one group goes
+    layout.available = 1208;
+    layout.end = 92; // 1208 - (92 + 8) = 1108, short of the 1148 the row needs: one group goes
     renderBar([textEl("t")], { template: bagM, end: <span>Mặt in</span> });
     expect(inline("button", "Sao chép sang mặt khác")).not.toBeInTheDocument();
     expect(inline("button", "Lên lớp")).toBeInTheDocument();
 
     layout.end = 0; // the same bar with nothing at its end has the room
-    resize(1100);
+    resize(1208);
     expect(inline("button", "Sao chép sang mặt khác")).toBeInTheDocument();
   });
 
@@ -199,15 +199,15 @@ describe("a bar too narrow for its groups", () => {
   });
 
   it("does not flip a group at the boundary width, tick after tick", () => {
-    layout.available = 1000; // 1040 needed: the copy group (108) is hidden, 932 remain
+    layout.available = 1108; // 1148 needed: the copy group (108) is hidden, 1040 remain
     renderBar([textEl("t")], { template: bagM });
     expect(inline("button", "Sao chép sang mặt khác")).not.toBeInTheDocument();
-    // 932 + 108 = 1040 fits exactly at 1040 and 1041, but not with the slack that keeps it stable.
-    for (const width of [1040, 1041, 1040, 1041]) {
+    // 1040 + 108 = 1148 fits exactly at 1148 and 1149, but not with the slack that keeps it stable.
+    for (const width of [1148, 1149, 1148, 1149]) {
       resize(width);
       expect(inline("button", "Sao chép sang mặt khác"), String(width)).not.toBeInTheDocument();
     }
-    for (const width of [1060, 1059, 1060, 1059]) {
+    for (const width of [1168, 1167, 1168, 1167]) {
       resize(width);
       expect(inline("button", "Sao chép sang mặt khác"), String(width)).toBeInTheDocument();
     }

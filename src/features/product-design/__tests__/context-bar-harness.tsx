@@ -18,7 +18,7 @@ import {
   type PrintAreaCode,
   type TextElement,
 } from "../engine";
-import { cup12oz, FONTS } from "../engine/__tests__/fixtures";
+import { cup12oz, FONTS, sizer } from "../engine/__tests__/fixtures";
 
 export type Harness = {
   editor: EditorController;
@@ -57,6 +57,7 @@ export function renderBar(
     template,
     surfaces: createSurfaces(template),
     fonts: FONTS,
+    sizer,
     announce,
     prefillImageInks: vi.fn(),
     design: { id: "design-1" },

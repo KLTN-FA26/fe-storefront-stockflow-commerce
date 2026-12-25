@@ -4,8 +4,8 @@ import { useImperativeHandle, useRef, type Ref } from "react";
 
 import { cn } from "@/lib/cn";
 
-import type { PointMm, RectMm } from "../../engine";
-import { selectedElement } from "./layer-labels";
+import { groupIdOf, type PointMm, type RectMm } from "../../engine";
+import { selectionAt, useSelection } from "./selection";
 import {
   HANDLE_HALF_PX,
   handleMarks,
@@ -43,7 +43,7 @@ const both =
 
 /**
  * The SVG layer over the stage canvas, in the canvas's CSS px (`cssPxPerMm` from the flat mm of
- * `bounds`): the selected element's outline, its four corner scale handles and its rotate handle
+ * `bounds`): the outline of the selected element (or group of texts), its four corner scale handles and its rotate handle
  * (none for a wrapped element, R15), and the snap guides while dragging. A locked or hidden
  * element, a read-only design and the other tools get the outline only. With the select tool the
  * layer takes the pointer (`useStagePointer`, which decides from the geometry what a press is on;
@@ -64,7 +64,9 @@ export function InteractionOverlay({
   ref?: Ref<OverlayHandle>;
 }) {
   const { surfaces, sizer } = useStudio();
-  const element = useEditorState(selectedElement);
+  const selection = useSelection();
+  const element = selection?.element;
+  const document = useEditorState((s) => s.document);
   const code = useEditorState((s) => s.activeSurface);
   const tool = useEditorState((s) => s.tool);
   const readOnly = useEditorState((s) => s.readOnly);
@@ -99,6 +101,13 @@ export function InteractionOverlay({
   const toScreen = (p: PointMm): PointMm => ({ x: (p.x - bounds.x) * k, y: (p.y - bounds.y) * k });
   const [width, height] = [bounds.width * k, bounds.height * k];
   const frame = element ? selectionFrame(element, surface, sizer(element)) : null;
+  // One text of a group selected: the group it moves with is outlined around it.
+  const group =
+    element && groupIdOf(element) !== undefined
+      ? selectionAt({ surfaces, sizer }, { document, activeSurface: code }, element.id, true)
+          ?.element
+      : undefined;
+  const around = group ? selectionFrame(group, surface, sizer(group)).outline : null;
   const marks =
     frame && element && showsHandles(element, { tool, readOnly }) ? handleMarks(frame, k) : null;
   const top = frame?.top ? toScreen(frame.top.at) : null;
@@ -136,6 +145,15 @@ export function InteractionOverlay({
           />
         );
       })}
+      {around ? (
+        <polygon
+          data-group-outline=""
+          points={pointsAttr(around.map(toScreen))}
+          className="stroke-accent pointer-events-none fill-none opacity-60"
+          strokeWidth={1}
+          strokeDasharray="4 3"
+        />
+      ) : null}
       {frame ? (
         <polygon
           points={pointsAttr(frame.outline.map(toScreen))}

@@ -94,7 +94,7 @@ export function elementMatrix(el: DesignElement, surface: PrintSurface): Mat2D {
  * rect surface. Read off `toFlat` (chord and angle of a 1 mm step in `u`) so the surface stays the
  * only owner of its unrolling.
  */
-function uPerFlatMm(surface: PrintSurface, u: number, v: number): number {
+export function uPerFlatMm(surface: PrintSurface, u: number, v: number): number {
   const du = 1;
   const a = surface.toFlat(u, v);
   const b = surface.toFlat(u + du, v);

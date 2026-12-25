@@ -3,7 +3,7 @@ import { useId } from "react";
 import type { Hex, LibraryDrawing } from "../../engine";
 
 /** What a thumbnail lies on when the design has no plain ground: a light grey, so a white motif shows too (print data). */
-const PAPER: Hex = "#E5E7EB";
+export const THUMB_PAPER: Hex = "#E5E7EB";
 /** Tiles of a background shown each way, and the ones around whose motifs reach in. */
 const SHOWN = 2;
 const AROUND = Array.from({ length: SHOWN + 2 }, (_, i) => i - 1);
@@ -34,7 +34,7 @@ export function ArtworkThumb({
       focusable="false"
       viewBox={tile ? `0 0 ${width * SHOWN} ${height * SHOWN}` : `0 0 ${width} ${height}`}
       preserveAspectRatio={tile ? "xMidYMid slice" : "xMidYMid meet"}
-      style={{ backgroundColor: ground ?? PAPER }}
+      style={{ backgroundColor: ground ?? THUMB_PAPER }}
       className={tile ? "size-full" : "size-full p-2"}
     >
       {tile ? (

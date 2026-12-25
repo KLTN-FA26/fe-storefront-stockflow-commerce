@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
 
 import { applyToPoint, isWrapped, layoutText, type RectMm, type TextElement } from "../../engine";
-import { patchElement } from "./element-actions";
+import { patchText } from "./element-actions";
 import { frameMatrix } from "./selection-frame";
 import { useEditorState, useStudio } from "./studio-context";
 import { clipTextContent, DEFAULT_TEXT, finishTextEdit } from "./text-actions";
@@ -93,7 +93,7 @@ function TextEditor({ element, cssPxPerMm: k, bounds, onClose }: EditorProps) {
       onChange={(event) => {
         // At most MAX_TEXT_CHARS code points; the context bar says so once it is full.
         const content = clipTextContent(event.target.value);
-        patchElement(editor, { code, surface, element }, { content }, session);
+        patchText(services, { code, surface, element }, { content }, session);
       }}
       onKeyDown={onKeyDown}
       onBlur={() => end(false)}
