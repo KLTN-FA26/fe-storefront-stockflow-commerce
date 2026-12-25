@@ -10,13 +10,18 @@ import { renderWithProviders, signIn, signOut } from "@/test/render";
 import { DesignStudio } from "../components/studio/design-studio";
 import { emptyDocument } from "../engine";
 import { cup12oz, textEl } from "../engine/__tests__/fixtures";
+import { normalizeInks } from "../engine/document/inks";
+import { createCupSurface } from "../engine/surfaces/cup";
+import { printFrames } from "../engine/surfaces/print-frames";
+import type { CupModel } from "../engine/template/schema";
 import type { DesignDocument } from "../engine";
 
 import { designBackend, draftIn, STUDIO_PRODUCTS } from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
 
 // Owner decision 2026-12-21: a cup printed on one side shows its frame only in the editor; "Xem cả vòng ly" shows the
-// whole band. What lies outside the frame is counted, and selecting it opens the whole band so it shows.
+// whole band. What lies outside the frame is counted, and selecting it opens the whole band so it shows. A cup printed on
+// two sides shows one frame at a time, a "Mặt trước" / "Mặt sau" tab each.
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -99,5 +104,69 @@ describe("the stage of a cup printed on one side", () => {
     await openStudio(MOCK_DESIGN_IDS.draft);
 
     expect(screen.queryByRole("button", { name: "Xem cả vòng ly" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the stage of a cup printed on two sides", () => {
+  beforeEach(() => {
+    if (cupConfig && screenOneSide)
+      cupConfig.printOptions = [{ ...screenOneSide, printLayout: "TWO_SIDES", frameWidthMm: 60 }];
+  });
+
+  /** A cup draft with a text in the middle of the back frame. */
+  function cupWithTextOnTheBack(): DesignDocument {
+    const [area] = cup12oz.printAreas;
+    if (!area) throw new Error("the 12oz cup has a print area");
+    const body = createCupSurface(cup12oz.model as CupModel, area);
+    const back = printFrames({ printLayout: "TWO_SIDES", frameWidthMm: 60 }, body, true).windows[1];
+    if (!back) throw new Error("two sides has two frames");
+    const document: DesignDocument = {
+      ...emptyDocument(cup12oz),
+      schemaVersion: 2,
+      print: { methodCode: "SCREEN", layout: "TWO_SIDES", underbase: false, inks: [] },
+    };
+    document.surfaces.BODY = {
+      background: { kind: "none" },
+      elements: [
+        textEl("back", {
+          content: "Sau",
+          placement: { u: (back.u0 + back.u1) / 2, v: 40, rotationDeg: 0, scale: 1 },
+        }),
+      ],
+    };
+    return normalizeInks(document);
+  }
+
+  it("a tab for each side, the front first", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend();
+    await openStudio(await draftIn(store, STUDIO_PRODUCTS.cup));
+
+    const front = await screen.findByRole("radio", { name: "Mặt trước" });
+    const back = screen.getByRole("radio", { name: "Mặt sau" });
+    expect(front).toBeChecked();
+
+    await user.click(back);
+    expect(back).toBeChecked();
+    expect(front).not.toBeChecked();
+
+    // A press on the pressed tab keeps the side.
+    await user.click(back);
+    expect(back).toBeChecked();
+  });
+
+  it("selecting what lies on the back turns to the back, and it is not counted as outside", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend();
+    await openStudio(await draftIn(store, STUDIO_PRODUCTS.cup, cupWithTextOnTheBack()));
+
+    expect(await screen.findByRole("radio", { name: "Mặt trước" })).toBeChecked();
+    expect(screen.queryByText(/nằm ngoài ô in/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Lớp" }));
+    await user.click(within(screen.getByRole("listbox", { name: "Lớp" })).getByRole("option"));
+
+    expect(screen.getByRole("radio", { name: "Mặt sau" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Xem cả vòng ly" })).toBeInTheDocument();
   });
 });

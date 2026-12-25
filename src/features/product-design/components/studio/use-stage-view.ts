@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { elementOutline, frameView, type DesignElement, type RectMm } from "../../engine";
+import {
+  elementOutline,
+  frameSides,
+  frameView,
+  type DesignElement,
+  type RectMm,
+} from "../../engine";
 import { useEditorState, useStudio } from "./studio-context";
 import { choiceFrames } from "./studio-paint";
 
@@ -28,47 +34,71 @@ function shows(
 }
 
 /**
- * What the editor's stage shows of the active surface (owner decision 2026-12-21): a cup printed on one side shows its
- * frame only (`frameView`), every other choice the whole surface. "Xem cả vòng ly" (`whole`) shows the whole surface
- * anyway. `hidden` counts the visible elements wholly outside the frame's view, which the customer would not see; one
- * of them selected (an issue located, a layer picked) opens the whole surface so it shows.
+ * The views of the active surface the stage shows one at a time (`frameView`, one per frame: one side has one, two
+ * sides a "Mặt trước" / "Mặt sau" each); none (`[]`) when the stage shows the whole surface. Follows the print choice:
+ * another layout or method is other frames.
  */
-export function useStageView() {
-  const services = useStudio();
-  const { editor, surfaces, sizer } = services;
+export function useFrameViews(): { surface: PrintSurface | undefined; views: RectMm[] } {
+  const { editor, surfaces, printConfig, template } = useStudio();
   const active = useEditorState((s) => s.activeSurface);
   const print = useEditorState((s) => s.document.print);
-  const content = useEditorState((s) => s.document.surfaces[s.activeSurface]);
-  const [whole, setWhole] = useState(false);
-
   const surface = surfaces.byCode[active];
-  const { printConfig, template } = services;
-  // Follows the print choice (`print`): another layout or method is another frame.
-  const view = useMemo(() => {
-    if (!surface || !print) return null;
+  const views = useMemo(() => {
+    if (!surface || !print) return [];
     const frames = choiceFrames({ editor, printConfig, template }, surface);
-    return frames ? frameView(surface, frames) : null;
+    return Array.from({ length: frameSides(surface, frames) }, (_, side) =>
+      frames ? frameView(surface, frames, { side }) : null,
+    ).filter((view): view is RectMm => view !== null);
   }, [surface, print, editor, printConfig, template]);
+  return { surface, views };
+}
+
+/**
+ * What the editor's stage shows of the active surface (owner decision 2026-12-21): a cup printed in frames shows one
+ * frame at a time (`side`, the editor's `frameSide`), every other choice the whole surface. "Xem cả vòng ly" (`whole`)
+ * shows the whole surface anyway. `hidden` counts the visible elements outside every frame's view, which the customer
+ * would not see; one selected (an issue located, a layer picked) turns the stage to the frame it lies in, or opens the
+ * whole surface when it lies in none.
+ */
+export function useStageView() {
+  const { editor, sizer } = useStudio();
+  const content = useEditorState((s) => s.document.surfaces[s.activeSurface]);
+  const frameSide = useEditorState((s) => s.frameSide);
+  const [whole, setWhole] = useState(false);
+  const { surface, views } = useFrameViews();
+  const side = Math.min(frameSide, Math.max(views.length - 1, 0));
+  const view = views[side] ?? null;
+
   const visible = (content?.elements ?? []).filter((el) => !el.hidden);
-  const hidden =
-    surface && view ? visible.filter((el) => !shows(el, surface, sizer, view)).length : 0;
+  const hidden = surface
+    ? visible.filter((el) => views.length > 0 && !views.some((v) => shows(el, surface, sizer, v)))
+        .length
+    : 0;
 
   useEffect(() => {
-    if (!surface || !view) return;
+    if (!surface || views.length === 0) return;
     return editor.store.subscribe((state, prev) => {
       if (state.selectedId === prev.selectedId || state.selectedId === null) return;
       const el = state.document.surfaces[state.activeSurface]?.elements.find(
         (e) => e.id === state.selectedId,
       );
-      if (el && !shows(el, surface, sizer, view)) setWhole(true);
+      if (!el) return;
+      const current = views[Math.min(state.frameSide, views.length - 1)];
+      if (current && shows(el, surface, sizer, current)) return;
+      const other = views.findIndex((v) => shows(el, surface, sizer, v));
+      if (other >= 0) editor.setFrameSide(other);
+      else setWhole(true);
     });
-  }, [editor, surface, sizer, view]);
+  }, [editor, surface, sizer, views]);
 
   return {
     /** The flat box the stage draws: the frame's view, or the whole surface. */
     bounds: view && !whole ? view : surface?.flatBounds,
     /** The print choice has a frame view: the stage offers "Xem cả vòng ly" / "Chỉ ô in". */
     framed: view !== null,
+    /** The frame shown (0 the front) and how many there are (two sides: 2, a tab each). */
+    side,
+    sides: views.length,
     whole,
     setWhole,
     hidden,
