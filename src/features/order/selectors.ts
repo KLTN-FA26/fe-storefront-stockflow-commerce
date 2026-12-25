@@ -4,7 +4,14 @@ import { goodsName } from "@/lib/domain/goods-name";
 import { formatNumber } from "@/lib/format";
 import { isPayable, type Installment, type OrderInstallments } from "@/lib/installments";
 
-import type { Order, OrderCard, OrderTimelineEntry, OrderVehicle, VehicleMilestone } from "./types";
+import type {
+  Order,
+  OrderCard,
+  OrderLine,
+  OrderTimelineEntry,
+  OrderVehicle,
+  VehicleMilestone,
+} from "./types";
 
 /**
  * What a list row says the order holds: "<first item>" or "<first item> và N mặt hàng khác"
@@ -18,9 +25,19 @@ export const orderItemsSummary = (order: Pick<OrderCard, "firstItemName" | "line
 /** The name a line leads with (UX round 3, K8): shared with quotes, `lib/domain/goods-name`. */
 export const orderLineName = goodsName;
 
-/** Stock goods alone: the BE says of every line that it needs no production. */
+type PrintedLine = Pick<OrderLine, "production" | "designName" | "print">;
+
+/**
+ * A line made to the customer's design. Where the BE names that design it is printed, though the state beside it be
+ * NOT_REQUIRED: CustomerOrdersService#production looks for a design on the order line, and one ordered by its SKU has
+ * the design on the SKU.
+ */
+export const isPrinted = ({ production, designName, print }: PrintedLine): boolean =>
+  Boolean(designName || print) || production?.state !== "NOT_REQUIRED";
+
+/** Stock goods alone: no line of the order is printed. */
 export const printsNothing = ({ lines }: Pick<Order, "lines">): boolean =>
-  lines.length > 0 && lines.every(({ production }) => production?.state === "NOT_REQUIRED");
+  lines.length > 0 && !lines.some(isPrinted);
 
 /**
  * The timeline as the customer reads it: one step per status group. The BE history has a row per

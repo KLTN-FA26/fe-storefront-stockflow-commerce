@@ -132,6 +132,23 @@ describe("the one thing each sheet says", () => {
     }
   });
 
+  // The same state comes with a line ordered by the SKU of an approved design: the design says that it is printed.
+  it("tells how far the printing is of a line made to a design, whatever its state says", () => {
+    const bySku = {
+      lines: [
+        {
+          ...beOrder.lines[0],
+          quantity: 1_000,
+          designName: "Ly nhựa Noel",
+          production: { state: "NOT_REQUIRED", goodQuantity: 0 },
+        },
+      ],
+    };
+    expect(facts(order({ ...STATES.toSign, ...bySku })).production).toBe("Sau khi ký hợp đồng");
+    expect(facts(order({ ...STATES.made, ...bySku })).production).toBe("Đang thực hiện");
+    expect(facts(order({ ...STATES.shipped, ...bySku })).production).toBe("Đã xong 1.000 cái");
+  });
+
   it("says where the goods are once there are goods to bring", () => {
     expect(facts(order(STATES.printing)).shipping).toBe("Sau khi in xong");
     expect(facts(order(STATES.packing)).shipping).toBe("Chưa giao");
