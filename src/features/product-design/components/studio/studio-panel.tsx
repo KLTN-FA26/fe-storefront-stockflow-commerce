@@ -101,7 +101,7 @@ export function StudioPanel({ onEditText }: { onEditText?: (id: string) => void 
         tabIndex={0}
         data-slot="panel-body"
         className={cn(
-          "focus-visible:ring-accent min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          "focus-visible:ring-accent relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset",
           active === "layers" ? "p-2" : "p-[var(--card-pad)]",
         )}
       >

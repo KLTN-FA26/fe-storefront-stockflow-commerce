@@ -206,6 +206,11 @@ export {
   type SvgSize,
 } from "./assets/svg";
 
+// "Xóa nền ảnh": taking an image off its plain ground
+export type { PixelImage, RemovalOptions } from "./assets/cutout-pixels";
+export { readGround, type Ground } from "./assets/ground";
+export { MAX_STRENGTH, MIN_STRENGTH, removeGround } from "./assets/remove-background";
+
 // Preflight
 export { runPreflight } from "./preflight/run";
 export { facePrinted } from "./surfaces/print-frames";

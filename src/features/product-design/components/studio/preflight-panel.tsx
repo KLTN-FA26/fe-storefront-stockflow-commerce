@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleCheck, CircleX, Info, RotateCw } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import type { PreflightLevel, PreflightReport, PrintAreaCode } from "../../engin
 import type { ReportedPreflightIssue } from "../../types";
 import { AskSales, needsSale } from "./ask-sales";
 import { usePreflightReport } from "./preflight-context";
+import { RemoveGroundButton } from "./remove-ground-button";
 import { useStudio } from "./studio-context";
 
 const LEVELS: Record<PreflightLevel, { label: string; icon: typeof Info; tone: string }> = {
@@ -55,7 +57,16 @@ export function useLocateIssue() {
 }
 
 /** One finding; with `onLocate` it is a button that shows where it is. */
-function IssueRow({ issue, onLocate }: { issue: ReportedPreflightIssue; onLocate?: () => void }) {
+function IssueRow({
+  issue,
+  onLocate,
+  action,
+}: {
+  issue: ReportedPreflightIssue;
+  onLocate?: () => void;
+  /** What settles it at once, under its words (never inside the row's own button). */
+  action?: ReactNode;
+}) {
   const { label, icon: Icon, tone } = LEVELS[issue.level];
   const body = (
     <>
@@ -83,6 +94,7 @@ function IssueRow({ issue, onLocate }: { issue: ReportedPreflightIssue; onLocate
       ) : (
         <div className={cn(row, "text-ink-secondary")}>{body}</div>
       )}
+      {action}
     </li>
   );
 }
@@ -92,10 +104,12 @@ function IssueGroup({
   title,
   issues,
   onLocate,
+  actionOf,
 }: {
   title: string;
   issues: ReportedPreflightIssue[];
   onLocate?: (issue: ReportedPreflightIssue) => void;
+  actionOf?: (issue: ReportedPreflightIssue) => ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -105,6 +119,7 @@ function IssueGroup({
           <IssueRow
             key={`${issue.ruleId}-${issue.elementId ?? i}`}
             issue={issue}
+            action={actionOf?.(issue)}
             {...(onLocate && issue.surfaceCode ? { onLocate: () => onLocate(issue) } : {})}
           />
         ))}
@@ -143,6 +158,11 @@ export function FailedIssues({
   );
 }
 
+const noteAction = ({ ruleId, surfaceCode, elementId }: ReportedPreflightIssue) =>
+  ruleId === "WHITE_BACKGROUND" && surfaceCode && elementId ? (
+    <RemoveGroundButton code={surfaceCode} elementId={elementId} />
+  ) : null;
+
 /**
  * The "Kiểm tra" panel: the preflight summary (Pass/Fail, spec §7), the failures grouped by print
  * area and the print notes under "Lưu ý khi in". Clicking an issue selects its element, switches
@@ -171,7 +191,12 @@ export function PreflightPanel({ heading = true }: { heading?: boolean } = {}) {
       ) : null}
       <FailedIssues issues={report.issues} onLocate={locate} />
       {printNotes.length > 0 ? (
-        <IssueGroup title="Lưu ý khi in" issues={printNotes} onLocate={locate} />
+        <IssueGroup
+          title="Lưu ý khi in"
+          issues={printNotes}
+          onLocate={locate}
+          actionOf={noteAction}
+        />
       ) : null}
       {imageFailed ? (
         <Button

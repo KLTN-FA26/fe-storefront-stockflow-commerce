@@ -7,6 +7,7 @@ export const STUDIO_ANNOUNCEMENTS = {
   imageAdded: "Đã thêm ảnh",
   inksDetected: (count: number) => `Đã đọc ${count} màu của ảnh`,
   photoDetected: "Ảnh này là ảnh chụp hoặc có chuyển màu",
+  backgroundRemoved: "Đã xóa nền ảnh",
   textAdded: "Đã thêm chữ",
   shapeAdded: "Đã thêm hình",
   drawingAdded: "Đã thêm lớp nét vẽ",

@@ -1,9 +1,14 @@
 import {
   addElement,
   clampPlacement,
+  inksOfElement,
   MAX_ELEMENTS_PER_SURFACE,
   mmToPx,
+  releaseInks,
+  updateElement,
+  type EditorController,
   type ImageElement,
+  type PrintAreaCode,
   type PrintSurface,
 } from "../../engine";
 import type { DesignAsset } from "../../types";
@@ -129,4 +134,27 @@ export function replacementPatch(element: ImageElement, asset: DesignAsset): Par
     tone: undefined,
     inks: undefined,
   };
+}
+
+/**
+ * Puts `asset` in the place of the image `was` on the surface `code`, as one undo step; its old inks go with it. The
+ * upload took a while, so the image is looked up again: `false`, and nothing done, when it is gone, locked, or another
+ * one by now, or the design is read-only. `keep` overrides what the new file would change.
+ */
+export function replaceImage(
+  editor: EditorController,
+  code: PrintAreaCode,
+  was: Pick<ImageElement, "id" | "assetId">,
+  asset: DesignAsset,
+  keep?: (element: ImageElement) => Partial<ImageElement>,
+): boolean {
+  const { document, readOnly } = editor.store.getState();
+  const element = document.surfaces[code]?.elements.find((el) => el.id === was.id);
+  if (readOnly || element?.type !== "image") return false;
+  if (element.locked || element.assetId !== was.assetId) return false;
+  const patch = { ...replacementPatch(element, asset), ...keep?.(element) };
+  editor.apply((doc) =>
+    releaseInks(updateElement(doc, code, element.id, patch), inksOfElement(element)),
+  );
+  return true;
 }

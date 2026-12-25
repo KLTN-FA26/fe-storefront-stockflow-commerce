@@ -80,7 +80,7 @@ export function imageIssues(scope: SurfaceScope, el: DesignElement): PreflightIs
     issues.push({
       ruleId: "WHITE_BACKGROUND",
       level: "note",
-      message: `Ảnh có nền trắng. Trên ${stock}, phần nền này sẽ được in thành ô trắng. Hãy dùng ảnh nền trong suốt nếu bạn không muốn.`,
+      message: `${called(el)} có nền trắng. Trên ${stock}, phần nền này sẽ được in thành ô trắng. Nếu bạn không muốn, hãy xóa nền ảnh hoặc dùng ảnh nền trong suốt.`,
       ...at,
     });
   }

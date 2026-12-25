@@ -11,6 +11,7 @@ import { LegacyPatternNotice } from "./legacy-pattern-notice";
 import { PreflightProvider } from "./preflight-context";
 import { PrimaryAction } from "./primary-action";
 import { StageArea } from "./stage-area";
+import { RemoveBackgroundProvider } from "./remove-background";
 import { StatusBanner } from "./status-banner";
 import { StudioAnnouncer } from "./studio-announcer";
 import { StudioProvider } from "./studio-context";
@@ -65,37 +66,39 @@ export function StudioWorkspace(props: StudioWorkspaceProps) {
         <TextEditingProvider value={textEditing}>
           <LibraryPlacementProvider>
             <TooltipProvider>
-              <StudioPanelProvider>
-                <div className="flex h-dvh flex-col">
-                  <StudioHeader autosave={autosave} action={<PrimaryAction />} />
-                  <StatusBanner design={design} />
-                  <LegacyPatternNotice record={props.record} />
-                  {!fontsReady ? (
-                    <StudioBodySkeleton />
-                  ) : (
-                    // Desktop only (≥ 1024 px, `DesktopOnlyGate`). Read-only: no bar; the rail keeps
-                    // Lớp, Kiểm tra and Lịch sử (view only), and the stage area splits its width.
-                    <main className="flex min-h-0 flex-1 flex-col" onFocus={noteFocus}>
-                      {readOnly ? null : (
-                        <ContextBar sections={BAR_SECTIONS} end={<SurfaceSwitcher />} />
-                      )}
-                      <div
-                        className={cn(
-                          "relative flex min-h-0 flex-1 gap-3 p-3",
-                          readOnly && "overflow-hidden",
+              <RemoveBackgroundProvider>
+                <StudioPanelProvider>
+                  <div className="flex h-dvh flex-col">
+                    <StudioHeader autosave={autosave} action={<PrimaryAction />} />
+                    <StatusBanner design={design} />
+                    <LegacyPatternNotice record={props.record} />
+                    {!fontsReady ? (
+                      <StudioBodySkeleton />
+                    ) : (
+                      // Desktop only (≥ 1024 px, `DesktopOnlyGate`). Read-only: no bar; the rail keeps
+                      // Lớp, Kiểm tra and Lịch sử (view only), and the stage area splits its width.
+                      <main className="flex min-h-0 flex-1 flex-col" onFocus={noteFocus}>
+                        {readOnly ? null : (
+                          <ContextBar sections={BAR_SECTIONS} end={<SurfaceSwitcher />} />
                         )}
-                      >
-                        <ToolRail />
-                        <StudioPanel {...(readOnly ? {} : { onEditText: textEditing.start })} />
-                        <StageArea productPhoto={productPhoto} readOnly={readOnly} />
-                      </div>
-                    </main>
-                  )}
-                  <StudioAnnouncer announcement={announcement} />
-                  <ConflictDialog open={autosave.state === "conflict"} />
-                  <UnsavedDraftDialog record={props.record} />
-                </div>
-              </StudioPanelProvider>
+                        <div
+                          className={cn(
+                            "relative flex min-h-0 flex-1 gap-3 p-3",
+                            readOnly && "overflow-hidden",
+                          )}
+                        >
+                          <ToolRail />
+                          <StudioPanel {...(readOnly ? {} : { onEditText: textEditing.start })} />
+                          <StageArea productPhoto={productPhoto} readOnly={readOnly} />
+                        </div>
+                      </main>
+                    )}
+                    <StudioAnnouncer announcement={announcement} />
+                    <ConflictDialog open={autosave.state === "conflict"} />
+                    <UnsavedDraftDialog record={props.record} />
+                  </div>
+                </StudioPanelProvider>
+              </RemoveBackgroundProvider>
             </TooltipProvider>
           </LibraryPlacementProvider>
         </TextEditingProvider>
