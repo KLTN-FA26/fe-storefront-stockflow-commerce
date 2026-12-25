@@ -54,10 +54,11 @@ export function useAttachCreditRequestFile() {
 export function describeCreditRequestError(error: unknown): string {
   return describeBeRefusal(error, {
     CREDIT_REQUEST_ALREADY_OPEN:
-      "Bạn đang có một đề nghị chờ xử lý. Vui lòng chờ kết quả hoặc rút đề nghị đó trước.",
+      "Quý khách đang có một đề nghị chờ xử lý. Vui lòng chờ kết quả hoặc rút đề nghị đó trước.",
     CREDIT_REQUEST_NOT_FOUND: "Không tìm thấy đề nghị.",
     CREDIT_REQUEST_INVALID_TRANSITION: "Đề nghị đã có kết quả nên không thay đổi được nữa.",
-    CREDIT_REQUEST_NOT_FILER: "Đề nghị do Sale gửi thay bạn — vui lòng liên hệ Sale để rút.",
+    CREDIT_REQUEST_NOT_FILER:
+      "Đề nghị này do nhân viên kinh doanh gửi thay Quý khách. Quý khách nhắn cho chúng tôi để rút.",
     OPTIMISTIC_LOCK: "Đề nghị vừa được cập nhật. Vui lòng tải lại trang rồi thử lại.",
     PAYLOAD_TOO_LARGE: "Tệp vượt 25 MB.",
     UNSUPPORTED_MEDIA_TYPE: "Chỉ nhận PDF, Word, Excel, JPEG hoặc PNG.",

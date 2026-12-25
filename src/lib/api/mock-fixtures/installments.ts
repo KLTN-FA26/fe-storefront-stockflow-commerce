@@ -25,6 +25,12 @@ const READY_OR_LATER = new Set<MockOrderStatus>([
 ]);
 /** Delivered: AFTER_DELIVERY falls due. */
 const DELIVERED = new Set<MockOrderStatus>(["DELIVERED", "COMPLETED"]);
+/** What the money of a part let the order go on to: the day it reached that is the day it was paid. */
+const PAID_BY = {
+  ON_SIGNING: new Set<MockOrderStatus>(["CONFIRMED"]),
+  BEFORE_DELIVERY: new Set<MockOrderStatus>(["READY_TO_FULFILL"]),
+  AFTER_DELIVERY: new Set<MockOrderStatus>(),
+} as const;
 
 interface PlanPart {
   name: string;
@@ -53,9 +59,14 @@ const reachedAt = (order: MockOrder, statuses: ReadonlySet<MockOrderStatus>) =>
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+/** The orders seeded by their number, as against those seeded one by one, which count from 1 as well. */
+const NUMBERED = "0b7d3c1e";
+
 /** The installment's id: the order's id with its first group swapped, unique per order and seq. */
-export const mockInstallmentId = (orderId: string, seq: number) =>
-  `1a5e00${String(seq).padStart(2, "0")}${orderId.slice(8)}`;
+export const mockInstallmentId = (orderId: string, seq: number) => {
+  const family = orderId.startsWith(NUMBERED) ? "00" : orderId.slice(0, 2);
+  return `1a5e${family}${String(seq).padStart(2, "0")}${orderId.slice(8)}`;
+};
 
 export const mockContractNumber = (order: MockOrder) =>
   `HD-${order.orderNumber.replace(/^SO-/, "")}-1`;
@@ -128,7 +139,9 @@ export function mockInstallmentsOf(order: MockOrder, today = new Date()) {
       ...(dueMs !== undefined && reached ? { dueDate: isoDay(dueMs) } : {}),
       status,
       overdue,
-      ...(status === "PAID" ? { paidAt: order.lastModifiedAt } : {}),
+      ...(status === "PAID"
+        ? { paidAt: reachedAt(order, PAID_BY[part.milestone]) ?? order.lastModifiedAt }
+        : {}),
       ...(status === "CANCELLED" ? { cancelledAt: order.lastModifiedAt } : {}),
       transferReference: `${contractNumber} DOT${seq}`,
     };

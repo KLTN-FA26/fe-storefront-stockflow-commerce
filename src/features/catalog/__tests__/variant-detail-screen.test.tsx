@@ -1,63 +1,55 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
-import {
-  createMockCatalog,
-  seedMockCatalog,
-  type MockProduct,
-} from "@/lib/api/mock-fixtures/catalog";
-import { fakeBackend } from "@/test/fake-backend";
+import { seedMockCatalog } from "@/lib/api/mock-fixtures/catalog";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { VariantDetailScreen } from "../components/variant-detail-screen";
-import type { CatalogVariantDetail } from "../types";
+import { catalogBackend } from "./backend";
 
-const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+import type { VariantPrint } from "../components/print-terms";
+import type { CatalogVariantDetail } from "../types";
+import type { ReactNode } from "react";
 
 /** The white 8oz cup: the first variant of the first mock product. */
 const WHITE = "cup-paper-8oz-wht";
 const WHITE_ID = "7c1f0a00-0000-4000-8000-000000000a00";
-/** A variant's page is titled by its name ("product · variant" when the name does not start with the product's). */
-const WHITE_TITLE = "Ly giấy 2 lớp 8oz · Ly 8oz trắng";
-
-function backend(seed: MockProduct[] = seedMockCatalog()) {
-  fakeBackend({ catalog: createMockCatalog(seed) });
-}
+const WHITE_NAME = "Ly giấy 2 lớp 8oz trắng";
 
 beforeEach(() => {
-  push.mockReset();
   signIn();
-  backend();
+  catalogBackend();
 });
 afterEach(() => {
   vi.restoreAllMocks();
   signOut();
 });
 
-/** The panel is ready once the product heading and the Sales chat are there. */
-const ready = async (title: string) => {
-  await screen.findByRole("heading", { name: title });
-  return screen.findByRole("link", { name: "Chat tư vấn" });
-};
+const named = (name: string) => screen.findByRole("heading", { level: 1, name });
 
-describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-docs 13 §4.4, BR-04, BR-11, BR-19)", () => {
-  it("shows the variant under its own name and sends the customer to Sales about the variant", async () => {
+/** Answers one address another way, the others as they were. */
+function answer(url: string, change: (data: Record<string, unknown>) => unknown) {
+  const real = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (asked, config) => {
+    const result = (await real(asked, config)) as { data: Record<string, unknown> };
+    return (asked === url ? { data: await change(result.data) } : result) as never;
+  });
+}
+
+describe("VariantDetailScreen: a variant's page, no price, no stock (kltn-docs 13 §4.4, BR-04, BR-11, BR-19)", () => {
+  it("shows the variant under its own name and leads to a chat about this variant", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    expect(await ready(WHITE_TITLE)).toHaveAttribute(
+    expect(await named(WHITE_NAME)).toBeInTheDocument();
+    expect(screen.getByText("Mã hàng CUP-PAPER-8OZ-WHT")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hỏi báo giá" })).toHaveAttribute(
       "href",
       `/chat/new?kind=VARIANT&id=${WHITE_ID}`,
     );
-    expect(screen.getByText("CUP-PAPER-8OZ-WHT").parentElement).toHaveTextContent(
-      "SKU: CUP-PAPER-8OZ-WHT",
-    );
     expect(screen.queryByText(/Còn hàng|Sắp hết|Hết hàng/)).not.toBeInTheDocument();
     expect(screen.queryByText(/₫/)).not.toBeInTheDocument();
-    // The description sits under the pictures, in its own section.
-    expect(screen.getByRole("region", { name: "Mô tả" })).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith(`/catalog/variants/${WHITE}`, expect.anything());
     expect(api.get).toHaveBeenCalledWith(`/catalog/variants/${WHITE}/gallery`, expect.anything());
     expect(api.get).not.toHaveBeenCalledWith(
@@ -66,67 +58,126 @@ describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-doc
     );
   });
 
-  it("holds a placeholder, not the drawing of the product's kind, while its pictures are on their way", async () => {
-    const answer = vi.mocked(api.get).getMockImplementation();
+  it("goes back to the goods of its kind", async () => {
+    renderWithProviders(<VariantDetailScreen slug={WHITE} />);
+    await named(WHITE_NAME);
+    expect(screen.getByRole("link", { name: "Ly giấy" })).toHaveAttribute(
+      "href",
+      "/catalog?kind=ly-giay",
+    );
+  });
+
+  it("holds the place, not another picture, while its photographs are on their way", async () => {
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    vi.mocked(api.get).mockImplementation(async (url, config) => {
-      if (url.endsWith("/gallery")) await held;
-      return answer?.(url, config) as never;
+    answer(`/catalog/variants/${WHITE}/gallery`, async () => {
+      await held;
+      return {
+        images: ["front", "back"].map((side, sortOrder) => ({
+          id: `7c1f0a00-0000-4000-8000-00000000010${sortOrder}`,
+          url: `https://cdn.example.vn/p/${side}.jpg`,
+          sortOrder,
+          primary: sortOrder === 0,
+        })),
+      };
     });
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    await ready(WHITE_TITLE);
+    await named(WHITE_NAME);
     expect(screen.getByRole("status", { name: "Đang tải ảnh sản phẩm" })).toBeInTheDocument();
-    expect(screen.queryByText("Chưa có ảnh sản phẩm")).not.toBeInTheDocument();
     release();
     expect(await screen.findByRole("button", { name: "Xem ảnh 1" })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Đang tải ảnh sản phẩm" })).not.toBeInTheDocument();
   });
 
-  it("offers no picker between a product's variants: each variant is a product of its own", async () => {
+  it("offers the product's other variants beside its name, each a page of its own", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    await ready(WHITE_TITLE);
-    expect(screen.queryByRole("button", { name: "Kraft" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Màu" })).not.toBeInTheDocument();
+    await named(WHITE_NAME);
+    const colours = screen.getByRole("navigation", { name: "Màu" });
+    expect(within(colours).getByRole("link", { name: "Trắng" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(colours).getByRole("link", { name: "Kraft" })).toHaveAttribute(
+      "href",
+      "/catalog/variants/cup-paper-8oz-kraft",
+    );
+  });
+
+  it("offers no pick for a product with one variant", async () => {
+    renderWithProviders(<VariantDetailScreen slug="cup-pet-500ml" />);
+    await named("Ly nhựa PET 500ml");
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
   it("shows brand, attributes and the variant's own description, else its product's; no category", async () => {
     const { unmount } = renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    await ready(WHITE_TITLE);
-    expect(screen.getAllByText("StockFlow Pack").length).toBeGreaterThan(0);
-    const facts = screen.getByRole("region", { name: "Thông số sản phẩm" });
-    expect(facts).toHaveTextContent("Chất liệu");
-    expect(facts).toHaveTextContent("2 lớp");
-    expect(facts).not.toHaveTextContent("Danh mục");
-    // The white cup has no description of its own: the product's shows.
-    expect(screen.getByText("hai lớp").tagName).toBe("STRONG");
+    await named(WHITE_NAME);
+    const facts = screen.getByRole("region", { name: "Mô tả" });
+    expect(
+      within(facts)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Thương hiệu"]);
+    expect(
+      within(facts)
+        .getAllByRole("definition")
+        .map((value) => value.textContent),
+    ).toEqual(["StockFlow Pack"]);
+    // Of paper, two layers: its name says so already.
+    // The white cup has no description of its own: the product's shows, in a part of the page of its own.
+    expect(within(screen.getByRole("region", { name: "Mô tả" })).getByText("hai lớp").tagName).toBe(
+      "STRONG",
+    );
     unmount();
 
     renderWithProviders(<VariantDetailScreen slug="cup-paper-8oz-kraft" />);
-    await ready("Ly giấy 2 lớp 8oz · Ly 8oz kraft");
-    expect(screen.getByText("kraft")).toBeInTheDocument();
+    await named("Ly giấy 2 lớp 8oz kraft");
     expect(screen.queryByText("hai lớp")).not.toBeInTheDocument();
   });
 
   it("renders the BE description as cleaned HTML: formatting kept, script and handlers dropped", async () => {
-    const real = vi.mocked(api.get).getMockImplementation()!;
-    vi.mocked(api.get).mockImplementation(async (url, config) => {
-      const result = (await real(url, config)) as { data: Record<string, unknown> };
-      if (url !== `/catalog/variants/${WHITE}`) return result;
-      const hostile =
+    answer(`/catalog/variants/${WHITE}`, (data) => ({
+      ...data,
+      descriptionHtml:
         '<p onclick="alert(1)">Ly <strong>bền</strong></p><script>alert(2)</script>' +
-        '<img src="javascript:alert(3)" onerror="alert(4)"><a href="javascript:alert(5)">xem</a>';
-      return { data: { ...result.data, descriptionHtml: hostile } };
-    });
+        '<img src="javascript:alert(3)" onerror="alert(4)"><a href="javascript:alert(5)">xem</a>',
+    }));
     const { container } = renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    expect(await screen.findByText("bền")).toBeInTheDocument();
-    expect(screen.getByText("bền").tagName).toBe("STRONG");
+    expect((await screen.findByText("bền")).tagName).toBe("STRONG");
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("[onclick], [onerror]")).toBeNull();
     expect(container.querySelector("img[src^='javascript']")).toBeNull();
     expect(container.querySelector("a[href^='javascript']")).toBeNull();
+  });
+
+  it("shows the market's price for goods that have one, and nothing of it for the others", async () => {
+    const { unmount } = renderWithProviders(<VariantDetailScreen slug="cup-pet-500ml" />);
+    expect(
+      await screen.findByRole("region", { name: "Giá tham khảo thị trường" }),
+    ).toHaveTextContent("Đây không phải giá của chúng tôi.");
+    unmount();
+    renderWithProviders(<VariantDetailScreen slug={WHITE} />);
+    await named(WHITE_NAME);
+    expect(
+      screen.queryByRole("region", { name: "Giá tham khảo thị trường" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows other goods to go on to, without its own product's", async () => {
+    renderWithProviders(<VariantDetailScreen slug={WHITE} />);
+    const others = await screen.findByRole("list", { name: "Ly giấy khác" });
+    const titles = within(others)
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(titles).toHaveLength(3);
+    expect(
+      within(others)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+        .filter((href) => href?.startsWith("/catalog/variants/cup-paper-8oz")),
+    ).toEqual([]);
   });
 
   it("asks a visitor to sign in and calls nothing", async () => {
@@ -145,64 +196,94 @@ describe("VariantDetailScreen — a variant's page, no price, no stock (kltn-doc
       new ApiError(429, "RATE_LIMITED", "Too many requests", undefined, "corr-9"),
     );
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    expect(await screen.findByText(/Mã tra cứu: corr-9/)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Mã tra cứu: corr-9/);
     await userEvent.click(screen.getByRole("button", { name: /Thử lại/ }));
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: WHITE_TITLE })).toBeInTheDocument(),
-    );
+    expect(await named(WHITE_NAME)).toBeInTheDocument();
   });
 });
 
 describe("a variant no longer on the storefront (kltn-docs 13 Q8)", () => {
   it("says it is no longer available and offers its product's other variants", async () => {
+    vi.restoreAllMocks();
     const seed = seedMockCatalog();
     seed[0]!.variants[0]!.unlisted = true;
-    backend(seed);
+    catalogBackend({ seed });
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    expect(await screen.findByText("Sản phẩm không còn khả dụng")).toBeInTheDocument();
+    expect(await named("Sản phẩm không còn khả dụng")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Xem các sản phẩm khác" })).toHaveAttribute(
       "href",
       "/catalog",
     );
-    expect(await screen.findByRole("link", { name: /Ly 8oz kraft/ })).toHaveAttribute(
-      "href",
-      "/catalog/variants/cup-paper-8oz-kraft",
-    );
+    const others = await screen.findByRole("region", { name: "Quy cách khác của sản phẩm này" });
+    expect(
+      within(others).getByRole("link", { name: /^8oz\s*Ly giấy 2 lớp, kraft$/ }),
+    ).toHaveAttribute("href", "/catalog/variants/cup-paper-8oz-kraft");
     expect(api.get).not.toHaveBeenCalledWith(
       `/catalog/variants/${WHITE}/gallery`,
       expect.anything(),
     );
   });
 
-  it("offers nothing when no variant of its product is left, or the slug is unknown", async () => {
+  it("offers the kinds of goods when no variant of its product is left, or the slug is unknown", async () => {
     renderWithProviders(<VariantDetailScreen slug="khong-ton-tai" />);
-    expect(await screen.findByText("Sản phẩm không còn khả dụng")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(api.get).toHaveBeenCalledWith(
-        "/catalog/variants/khong-ton-tai/alternatives",
-        expect.anything(),
-      ),
+    expect(await named("Sản phẩm không còn khả dụng")).toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "Xem theo loại" })).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledWith(
+      "/catalog/variants/khong-ton-tai/alternatives",
+      expect.anything(),
     );
     expect(screen.queryByText("Quy cách khác của sản phẩm này")).not.toBeInTheDocument();
   });
 });
 
-/** The variant page composes the design feature's entry through this prop (catalog never imports design). */
+/** The variant page composes the design feature's entry and the print facts through props: catalog imports neither. */
 const renderEntry = (variant: CatalogVariantDetail) => <p>{`design entry for ${variant.slug}`}</p>;
+const PRINT: VariantPrint = {
+  terms: [
+    { code: "SCREEN", name: "In lụa", quantity: "Từ 1.000 cái", days: "Khoảng 5 ngày làm việc" },
+    { code: "FLEXO", name: "In flexo", quantity: null, days: null },
+  ],
+  least: 1000,
+  note: "Số liệu tham khảo.",
+};
+const withPrint = (_: CatalogVariantDetail, draw: (print: VariantPrint) => ReactNode) =>
+  draw(PRINT);
 
-describe("VariantDetailScreen design entry (kltn-docs 12, 13 §4)", () => {
-  it("renders the design entry of a customizable product's variant, beside Sales", async () => {
+describe("what the page composes into it (kltn-docs 12, 13 §4)", () => {
+  it("puts the design feature's own actions there for a customizable product, in place of the chat link", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} renderDesignEntry={renderEntry} />);
-    await ready(WHITE_TITLE);
+    await named(WHITE_NAME);
     expect(screen.getByText(`design entry for ${WHITE}`)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Hỏi báo giá" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Thêm vào giỏ/ })).not.toBeInTheDocument();
   });
 
-  it("renders no design entry for a standard product", async () => {
-    renderWithProviders(
-      <VariantDetailScreen slug="box-takeaway-m" renderDesignEntry={renderEntry} />,
+  it("says by which methods it is printed and the least worth printing", async () => {
+    renderWithProviders(<VariantDetailScreen slug={WHITE} withPrint={withPrint} />);
+    await named(WHITE_NAME);
+    expect(screen.getByText(/^Nên đặt từ 1\.000 cái\./)).toBeInTheDocument();
+    const methods = within(screen.getByRole("region", { name: "Công nghệ in" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    // How many to order is told for each only because the two differ in it.
+    expect(methods).toEqual(["In lụa, nên đặt từ 1.000 cái, khoảng 5 ngày làm việc", "In flexo"]);
+    expect(screen.getByRole("link", { name: "So sánh các công nghệ in" })).toHaveAttribute(
+      "href",
+      "/phuong-phap-in",
     );
-    await screen.findByRole("link", { name: "Chat tư vấn" });
+  });
+
+  it("asks for neither on a standard product: no design, no printing", async () => {
+    renderWithProviders(
+      <VariantDetailScreen
+        slug="box-takeaway-m"
+        renderDesignEntry={renderEntry}
+        withPrint={withPrint}
+      />,
+    );
+    expect(await screen.findByRole("link", { name: "Hỏi báo giá" })).toBeInTheDocument();
     expect(screen.queryByText(/design entry for/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nên đặt từ/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Công nghệ in" })).not.toBeInTheDocument();
   });
 });

@@ -2,31 +2,32 @@
 
 import Link from "next/link";
 
+import { cta } from "@/components/storefront/cta";
+import { CompanyFrame } from "@/components/storefront/desk/company-frame";
+import { PageNotice } from "@/components/storefront/page-notice";
 import { STORE_ROUTES } from "@/constants";
-import { Alert } from "@/components/shared";
-import { Button } from "@/components/ui/button";
 
 /** Last-resort boundary for unexpected render errors; data errors are handled in the screens. */
 export default function AddressesError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
-    <div className="space-y-4">
-      <Alert tone="danger" title="Không hiển thị được sổ địa chỉ">
-        Đã xảy ra lỗi ngoài dự kiến.{error.digest ? ` (Mã tra cứu: ${error.digest})` : ""}
-      </Alert>
-      <div className="flex flex-wrap gap-3">
-        <Button className="h-11 rounded-[var(--r-md)]" onClick={reset}>
-          Thử lại
-        </Button>
-        <Button asChild variant="outline" className="h-11 rounded-[var(--r-md)]">
-          <Link href={STORE_ROUTES.account.home}>Về tài khoản</Link>
-        </Button>
-      </div>
-    </div>
+    <CompanyFrame title="Sổ địa chỉ">
+      <PageNotice
+        title="Chưa mở được sổ địa chỉ"
+        onRetry={retry}
+        action={
+          <Link href={STORE_ROUTES.account.home} className={cta({ look: "outline" })}>
+            Về thông tin công ty
+          </Link>
+        }
+      >
+        Đã xảy ra lỗi ngoài dự kiến.{error.digest ? ` Mã tra cứu: ${error.digest}.` : ""}
+      </PageNotice>
+    </CompanyFrame>
   );
 }

@@ -1,0 +1,70 @@
+.sheet {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  row-gap: calc(0.8 * var(--u));
+  padding-block: max(1.5rem, calc(2.1 * var(--u))) max(1.5rem, calc(1.9 * var(--u)));
+}
+
+/* Five lines from edge to edge of the column. */
+.clause {
+  font-size: max(1.75rem, calc(3.6 * var(--u)));
+  line-height: 1.64;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+
+/* A value on its line, which is a little longer than what is written on it. */
+.blank {
+  position: relative;
+  display: inline-block;
+  /* Larger than the text around it, and yet no line of the text stands further from the one before. */
+  margin-block: -0.25em;
+  padding-inline: 0.18em;
+  border-radius: var(--r-sm);
+  font-size: 1.38em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.blank::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -0.02em;
+  height: 0.045em;
+  background: currentcolor;
+  transform-origin: bottom;
+  transition: scale 200ms ease-out;
+}
+
+.blank:hover::after {
+  scale: 1 2.2;
+}
+
+/* The line is cut around a tail that reaches it, as under any underlined word. */
+.value {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  -webkit-text-stroke: 0.09em var(--bg-surface);
+  paint-order: stroke fill;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .value {
+    animation: written 460ms cubic-bezier(0.35, 0, 0.3, 1) calc(400ms + var(--turn) * 380ms)
+      backwards;
+  }
+}
+
+/* From the left, as it is written; with room for a mark over it and a tail under it. */
+@keyframes written {
+  from {
+    clip-path: inset(-0.3em 100% -0.3em 0);
+  }
+  to {
+    clip-path: inset(-0.3em 0);
+  }
+}

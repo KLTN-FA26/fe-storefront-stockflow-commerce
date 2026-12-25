@@ -82,18 +82,13 @@ const nameOf = (sku: unknown): string | null => {
 };
 
 /**
- * The print sample as the customer knows it: the design or product, else the goods' SKUs — never the production
- * order's code, an internal document (SF-UX-25). `named` tells whether it is a name rather than codes.
+ * The goods of a print sample as the customer knows them: the design or product, else its SKUs by name, by code where
+ * they have none; never the production order's code, an internal document (SF-UX-25). Null when the card names nothing:
+ * the paper is headed "Mẫu in" already.
  */
-export function sampleCardTitle(payload: SampleCardPayload): { title: string; named: boolean } {
+export function sampleCardTitle(payload: SampleCardPayload): string | null {
   const name = payload.designName?.trim() || payload.productName?.trim();
-  const round = payload.roundNo ? ` · lần ${payload.roundNo}` : "";
-  if (name) return { title: `${name}${round}`, named: true };
-  // D137: a SKU object names its goods; `nameOf` reads the name before the code, so a card whose SKUs
-  // carry names is titled in words, not set as codes.
+  if (name) return name;
   const skus = [...new Set(payload.skus.map(nameOf).filter((sku): sku is string => sku !== null))];
-  return {
-    title: `${skus.length > 0 ? skus.join(", ") : "Mẫu in"}${round}`,
-    named: payload.skus.some((sku) => Boolean(sku.name?.trim())),
-  };
+  return skus.length > 0 ? skus.join(", ") : null;
 }

@@ -30,6 +30,13 @@ export function formatDate(iso: string): string {
   return `${day}/${month}/${year}`;
 }
 
+/** "24/12 – 26/12/2026": two days with the year said once, or "28/12/2026 – 03/01/2027" across a new year. */
+export function formatDateRange(from: string, to: string): string {
+  const [first, last] = [formatDate(from), formatDate(to)];
+  const year = last.slice(-5);
+  return `${first.endsWith(year) ? first.slice(0, -5) : first} – ${last}`;
+}
+
 /** "15/12/2026 10:00", 24-hour clock, Vietnam time. */
 export function formatDateTime(iso: string): string {
   const { day, month, year, hour, minute } = partsOf(new Date(iso), true);
@@ -56,6 +63,17 @@ export function daysLeftText(iso: string, now: Date = new Date()): string | null
   const days = daysUntil(iso, now);
   if (days < 0) return null;
   return days === 0 ? "hết hạn hôm nay" : `còn ${days} ngày`;
+}
+
+/** Day and month ("25/10") in Vietnam time; ICU's separator for vi-VN varies, so it is set here. */
+export function formatDayMonth(date: Date): string {
+  const parts = new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: TZ,
+  }).formatToParts(date);
+  const part = (type: "day" | "month") => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("day")}/${part("month")}`;
 }
 
 /** Hours and minutes ("10:32") in Vietnam time. */

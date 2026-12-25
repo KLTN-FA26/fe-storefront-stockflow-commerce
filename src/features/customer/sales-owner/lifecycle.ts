@@ -1,20 +1,15 @@
-import type { SemanticTone } from "@/lib/domain/types";
-
 import type { OwnerChangeRequestReason, OwnerChangeRequestStatus, SalesOwner } from "./schemas";
 
 /**
  * A change request (KE-HOACH sales owner §10.5): the customer asks, a Sales Manager decides. PENDING → APPROVED (the
  * Sales changed) / REJECTED (with the reason); WITHDRAWN. UI-only: the BE enforces one open request and the 30 days.
  */
-export const OWNER_CHANGE_REQUEST_STATUS_META: Record<
-  OwnerChangeRequestStatus,
-  { label: string; tone: SemanticTone }
-> = {
-  PENDING: { label: "Chờ duyệt", tone: "warning" },
-  APPROVED: { label: "Đã đổi", tone: "positive" },
-  REJECTED: { label: "Không chấp nhận", tone: "danger" },
-  WITHDRAWN: { label: "Đã rút", tone: "muted" },
-  UNKNOWN: { label: "Đang xử lý", tone: "neutral" },
+export const OWNER_CHANGE_REQUEST_STATUS_LABELS: Record<OwnerChangeRequestStatus, string> = {
+  PENDING: "Chờ duyệt",
+  APPROVED: "Đã đổi",
+  REJECTED: "Không chấp nhận",
+  WITHDRAWN: "Đã rút",
+  UNKNOWN: "Đang xử lý",
 };
 
 export const OWNER_CHANGE_REQUEST_REASON_LABELS: Record<OwnerChangeRequestReason, string> = {

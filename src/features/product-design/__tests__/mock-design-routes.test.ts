@@ -34,8 +34,9 @@ afterAll(() => {
 describe("the app's design mock, read through the feature's API layer", () => {
   it("serves every seeded design with its history, document, images and files", async () => {
     const [page, count] = await Promise.all([listDesigns({ page: 1, size: 20 }), getDraftCount()]);
-    expect(page).toMatchObject({ page: 1, totalElements: 4 });
-    expect(count).toEqual({ drafts: 2, limit: 50 });
+    // The base seed's four and those of the demo projects (`design-seed-projects.ts`).
+    expect(page).toMatchObject({ page: 1, totalElements: 19 });
+    expect(count).toEqual({ drafts: 5, limit: 50 });
 
     const ids = page.items.map((d) => d.id);
     expect(ids).toEqual(

@@ -1,4 +1,5 @@
-/** Old product URL: it only redirects, so the catalogue skeleton must not flash first. */
-export default function LegacyProductLoading() {
-  return null;
+import { VariantLoading } from "@/features/catalog";
+
+export default function Loading() {
+  return <VariantLoading />;
 }

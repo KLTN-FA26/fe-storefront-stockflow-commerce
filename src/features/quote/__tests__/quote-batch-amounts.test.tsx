@@ -178,9 +178,11 @@ describe('QuoteDetailScreen — carton surcharge, "Phụ phí" (pricing plan §4
     expect(lines.queryByText("Phụ phí theo thùng")).not.toBeInTheDocument();
     expect(lines.queryByText("Phí khác")).not.toBeInTheDocument();
 
-    // The acceptance's money breakdown: the surcharge by name, with how it was made.
-    const accept = within(screen.getByRole("region", { name: "Chấp nhận báo giá" }));
-    expect(accept.getByText(/^Phụ phí/, { selector: "dt" })).toBeInTheDocument();
-    expect(accept.getByText(/3\.000\s₫\/thùng × 60 thùng/)).toBeInTheDocument();
+    // The slip beside it: the same fee by its name, how it was made is said on the line.
+    const slip = within(screen.getByRole("region", { name: "Tổng báo giá" }));
+    expect(slip.getByText("Phụ phí", { selector: "dt" }).nextElementSibling).toHaveTextContent(
+      /180\.000/,
+    );
+    expect(slip.queryByText(/60 thùng/)).not.toBeInTheDocument();
   });
 });

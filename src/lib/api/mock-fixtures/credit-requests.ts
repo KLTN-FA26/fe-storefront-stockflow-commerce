@@ -1,6 +1,6 @@
 /**
  * The demo customer's credit requests (BE CreditRequestController, PR #490; kltn-docs 15 §4.3): the approved one behind
- * today's 20.000.000 đ limit and an older one refused with its reason, so the account page and a request's detail load
+ * today's 150.000.000 đ limit and an older one refused with its reason, so the account page and a request's detail load
  * (UX round 3, K16). A new request is SUBMITTED, one open at a time (409 CREDIT_REQUEST_ALREADY_OPEN); the customer
  * withdraws only an open one (409 CREDIT_REQUEST_INVALID_TRANSITION); a stale version is 409 OPTIMISTIC_LOCK.
  */
@@ -59,15 +59,15 @@ export function seedMockCreditRequests(customerId: string): MockCreditRequest[] 
       customerId,
       source: "PORTAL",
       status: "APPROVED",
-      requestedLimit: 30_000_000,
+      requestedLimit: 200_000_000,
       requestedTermDays: 30,
       currency: "VND",
       reason: "Đặt ly in logo hằng tháng cho chuỗi quán, muốn trả sau khi nhận hàng.",
       submittedAt: "2026-10-02T03:00:00Z",
-      approvedLimit: 20_000_000,
+      approvedLimit: 150_000_000,
       approvedTermDays: 30,
       decidedAt: "2026-10-05T08:00:00Z",
-      decisionNote: "Cấp 20.000.000 đ trước, xem lại sau 3 tháng mua hàng.",
+      decisionNote: "Cấp 150.000.000 đ trước, xem lại sau 3 tháng mua hàng.",
       version: 3,
       files: [
         {
@@ -84,7 +84,7 @@ export function seedMockCreditRequests(customerId: string): MockCreditRequest[] 
       customerId,
       source: "PORTAL",
       status: "REJECTED",
-      requestedLimit: 50_000_000,
+      requestedLimit: 300_000_000,
       requestedTermDays: 45,
       currency: "VND",
       submittedAt: "2026-09-12T03:00:00Z",
@@ -149,7 +149,11 @@ export function createMockCreditRequestBook(
       if (typeof limit !== "number" || limit <= 0 || typeof days !== "number" || days < 0)
         return fail(400, "VALIDATION_FAILED", "requestedLimit and requestedTermDays are required");
       if (mine().some((r) => OPEN.has(r.status)))
-        return fail(409, "CREDIT_REQUEST_ALREADY_OPEN", "Bạn đang có một đề nghị chưa xử lý xong.");
+        return fail(
+          409,
+          "CREDIT_REQUEST_ALREADY_OPEN",
+          "Quý khách đang có một đề nghị chưa xử lý xong.",
+        );
       const created: MockCreditRequest = {
         id: id(++seq),
         customerId,

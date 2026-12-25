@@ -14,7 +14,7 @@ import { renderWithProviders, signIn, signOut } from "@/test/render";
 import { QuoteDetailScreen } from "../components/quote-detail-screen";
 import { QuotesScreen } from "../components/quotes-screen";
 import { quoteDtoSchema } from "../schemas";
-import { supplementRows, supplementTotals } from "../supplement";
+import { lineChange, supplementTotals, totalsWords } from "../supplement";
 
 import { bePage, beQuoteRow, beSentQuote, beTwoLineQuote, cupLineId } from "./fixtures";
 
@@ -106,24 +106,25 @@ describe("supplement rules", () => {
     expect(baseQuoteNumberOf("QT-20261120-9001")).toBeNull();
   });
 
-  it("gives every line its change with before → after, and the removals last", () => {
+  it("gives every line its change with what was before, and the order's total before", () => {
     const quote = quoteDtoSchema.parse(supplementQuote);
-    const rows = supplementRows(quote);
-    expect(rows.map((row) => [row.sku, row.change])).toEqual([
-      ["LY-GIAY-DEMO-12OZ-XANH", "CHANGE"],
-      ["NAP-LY-DEMO-90-TRANG", "ADD"],
-      ["ONG-HUT-DEMO", "REMOVE"],
+    expect(quote.lines.map((line) => [line.sku, lineChange(quote, line)])).toEqual([
+      ["LY-GIAY-DEMO-12OZ-XANH", { change: "CHANGE", cartonsBefore: 40, unitPriceBefore: 1250 }],
+      ["NAP-LY-DEMO-90-TRANG", { change: "ADD", cartonsBefore: null, unitPriceBefore: null }],
     ]);
-    expect(rows[0]).toMatchObject({
-      before: { cartons: 40, unitPrice: 1250 },
-      after: { cartons: 60 },
-    });
-    expect(rows[1]!.before).toBeNull();
-    expect(rows[2]).toMatchObject({ after: null, plateFeeRemoved: true });
     expect(supplementTotals(quote, null)).toMatchObject({
       totalBefore: 55000000,
       shippingBefore: 1200000,
     });
+  });
+
+  it("says what the supplement adds to the order or takes off it, and nothing where that is not known", () => {
+    const totals = { totalBefore: 100, totalAfter: 150, shippingBefore: null, shippingAfter: null };
+    const plain = (text: string | null) => text?.replace(/\s/g, " ");
+    expect(plain(totalsWords(totals))).toBe("Thêm 50 ₫, tổng đơn 150 ₫");
+    expect(plain(totalsWords({ ...totals, totalAfter: 80 }))).toBe("Bớt 20 ₫, tổng đơn 80 ₫");
+    expect(totalsWords({ ...totals, totalBefore: null })).toBeNull();
+    expect(totalsWords({ ...totals, totalAfter: 100 })).toBeNull();
   });
 
   it("takes the totals of the amendment once the supplement was applied", () => {
@@ -142,29 +143,35 @@ describe("supplement rules", () => {
 });
 
 describe("a supplementary quote's page", () => {
-  it("reads as the order's supplement, with each line's change and the totals before → after", async () => {
+  it("is one list of the order's goods, each with what was before, and the totals on the slip", async () => {
     backend({ [`/quotes/${SUPPLEMENT_ID}`]: supplementQuote, [`/quotes/${BASE_ID}`]: baseQuote });
     renderWithProviders(<QuoteDetailScreen quoteId={SUPPLEMENT_ID} />);
 
-    expect(await screen.findByText(/Báo giá bổ sung cho đơn SO-20261121-0007/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bổ sung cho đơn SO-20261121-0007/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveTextContent("SO-20261121-0007");
     expect(screen.getByRole("link", { name: /Báo giá gốc QT-20261120-9001/ })).toHaveAttribute(
       "href",
       `/account/quotes/${BASE_ID}`,
     );
-    const changes = within(screen.getByRole("region", { name: S.changes }));
-    const changeOf = (sku: string) =>
-      changes.getAllByText(sku)[0]!.closest("li")!.getAttribute("data-change");
-    expect(changeOf("LY-GIAY-DEMO-12OZ-XANH")).toBe("CHANGE");
-    expect(changeOf("NAP-LY-DEMO-90-TRANG")).toBe("ADD");
-    expect(changeOf("ONG-HUT-DEMO")).toBe("REMOVE");
-    expect(changes.getByText(S.changeKinds.CHANGE!)).toBeInTheDocument();
-    expect(changes.getByText(S.changeKinds.ADD!)).toBeInTheDocument();
-    expect(changes.getByText(S.changeKinds.REMOVE!)).toBeInTheDocument();
-    expect(changes.getByText("40 thùng")).toHaveClass("line-through");
-    expect(changes.getByText(S.plateFeeRemoved)).toBeInTheDocument();
-    expect(changes.getByText(/55\.000\.000/)).toHaveClass("line-through");
+    const [cup, lid, straw] = within(
+      screen.getByRole("list", { name: "Các mặt hàng" }),
+    ).getAllByRole("listitem");
+    expect(cup).toHaveTextContent(/Trước đó 40 thùng\s*60 thùng/);
+    expect(within(cup!).getByText("40 thùng").closest("s")).toBeInTheDocument();
+    expect(lid).toHaveTextContent("Thêm mới");
+    expect(straw).toHaveTextContent(/ONG-HUT-DEMO/);
+    expect(straw).toHaveTextContent("Bỏ khỏi đơn");
+    expect(straw).toHaveTextContent("Phí khuôn của mã này bỏ theo.");
+    expect(within(straw!).getByText("10 thùng").closest("s")).toBeInTheDocument();
+    const slip = within(screen.getByRole("region", { name: "Tổng báo giá" }));
+    expect(slip.getByText("Tổng đơn trước đó").nextElementSibling).toHaveTextContent(
+      /55\.000\.000/,
+    );
     // 18/12: no shipping fee on the supplement, so no shipping row.
-    expect(changes.queryByText(S.shippingFee)).not.toBeInTheDocument();
+    expect(slip.queryByText("Phí vận chuyển trước đó")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Trả lời báo giá" })).toHaveTextContent(
+      /^(Thêm|Bớt) .*, tổng đơn /,
+    );
   });
 
   it("says accepting revises the contract and sends it again for signing", async () => {
@@ -173,9 +180,7 @@ describe("a supplementary quote's page", () => {
     renderWithProviders(<QuoteDetailScreen quoteId={SUPPLEMENT_ID} />);
 
     const effect = S.acceptEffect("SO-20261121-0007");
-    const panel = within(await screen.findByRole("region", { name: "Chấp nhận báo giá" }));
-    expect(await panel.findByText(effect)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
+    await user.click(await screen.findByRole("button", { name: "Chấp nhận báo giá" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent(effect);
   });
 
@@ -239,6 +244,11 @@ describe("a merge ask waiting on the quote", () => {
   });
 });
 
+const rowOf = async (number: string) =>
+  (await screen.findByRole("link", { name: new RegExp(`Xem báo giá ${number}$`) })).closest(
+    "article",
+  )!;
+
 describe("the quote list", () => {
   it("links a supplement to its base quote", async () => {
     vi.spyOn(api, "get").mockResolvedValue({
@@ -255,7 +265,7 @@ describe("the quote list", () => {
     });
     renderWithProviders(<QuotesScreen />);
 
-    const card = (await screen.findByText("QT-20261120-9001-BS1")).closest("article")!;
+    const card = await rowOf("QT-20261120-9001-BS1");
     expect(within(card).getByRole("link", { name: S.listOf("QT-20261120-9001") })).toHaveAttribute(
       "href",
       `/account/quotes/${BASE_ID}`,
@@ -276,7 +286,7 @@ describe("the quote list", () => {
     });
     renderWithProviders(<QuotesScreen />);
 
-    const card = (await screen.findByText("QT-20261120-9001-BS1")).closest("article")!;
+    const card = await rowOf("QT-20261120-9001-BS1");
     expect(within(card).getByText(S.listOf("QT-20261120-9001"))).toBeInTheDocument();
     expect(
       within(card).queryByRole("link", { name: S.listOf("QT-20261120-9001") }),
@@ -315,9 +325,11 @@ describe("an accepted supplement reads as applied to its order, not as an order 
     });
     renderWithProviders(<QuotesScreen />);
 
-    const supplement = (await screen.findByText("QT-20261120-9001-BS1")).closest("article")!;
+    const supplement = await rowOf("QT-20261120-9001-BS1");
     expect(within(supplement).getByText(S.appliedStatus)).toBeInTheDocument();
-    expect(within(supplement).getByText(S.appliedHint("SO-20261121-0007"))).toBeInTheDocument();
+    expect(
+      within(supplement).getByRole("link", { name: "Xem đơn SO-20261121-0007" }),
+    ).toHaveAttribute("href", `/account/orders/${ORDER_ID}`);
     expect(within(supplement).queryByText("Đã tạo đơn")).not.toBeInTheDocument();
     expect(screen.getByText("Đã tạo đơn")).toBeInTheDocument();
   });
@@ -332,13 +344,17 @@ it("reads line amendment and top-level removals only, ignoring stale supplement 
       removals: [{ orderLineId: REMOVED_LINE, sku: "stale", cartonsBefore: 999 }],
     },
   });
-  const rows = supplementRows(quote);
-  expect(rows[0]).toMatchObject({ change: "CHANGE", before: { cartons: 40 } });
-  expect(rows.at(-1)?.sku).toBe("ONG-HUT-DEMO");
+  expect(quote.lines.map((line) => lineChange(quote, line))[0]).toMatchObject({
+    change: "CHANGE",
+    cartonsBefore: 40,
+  });
+  expect(quote.removals.map(({ sku }) => sku)).toEqual(["ONG-HUT-DEMO"]);
   const noMetadata = quoteDtoSchema.parse({
     ...supplementQuote,
     lines: beTwoLineQuote.lines,
     removals: null,
   });
-  expect(supplementRows(noMetadata).every((row) => row.change === "UNKNOWN")).toBe(true);
+  expect(noMetadata.lines.every((line) => lineChange(noMetadata, line)?.change === "UNKNOWN")).toBe(
+    true,
+  );
 });

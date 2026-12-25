@@ -1,4 +1,3 @@
-import { FLOW_TEXT } from "@/constants/quote-quotes-filters-text";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 
 import { FilterPill } from "@/components/storefront/filter-pill";
@@ -15,28 +14,29 @@ import {
 import type { QuoteStatusFilter } from "../types";
 import type { useQuotesScreenState } from "./use-quotes-screen-state";
 
-const NEEDS_REPLY: QuoteStatusFilter = "SENT";
+const VIEWS: readonly { status: QuoteStatusFilter | null; label: string }[] = [
+  { status: null, label: "Tất cả" },
+  { status: "SENT", label: "Chờ Quý khách" },
+];
+
+/** Every quote or those that wait for an answer, as in the orders; and one project's, where quotes were asked by project. */
 export function QuotesFilters({ state }: { state: ReturnType<typeof useQuotesScreenState> }) {
   const { status, projectId, projects, setUrl, filter, error } = state;
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div role="group" aria-label={FLOW_TEXT.quotesFiltersText1} className="flex flex-wrap gap-2">
-        <FilterPill
-          active={status === null}
-          aria-pressed={status === null}
-          onClick={() => filter(null)}
-        >
-          {FLOW_TEXT.quotesFiltersText2}
-        </FilterPill>
-        <FilterPill
-          active={status === NEEDS_REPLY}
-          aria-pressed={status === NEEDS_REPLY}
-          onClick={() => filter(NEEDS_REPLY)}
-        >
-          {FLOW_TEXT.quotesFiltersText3}
-        </FilterPill>
+    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+      <div role="group" aria-label="Lọc báo giá" className="flex flex-wrap gap-2">
+        {VIEWS.map((view) => (
+          <FilterPill
+            key={view.label}
+            active={status === view.status}
+            aria-pressed={status === view.status}
+            onClick={() => filter(view.status)}
+          >
+            {view.label}
+          </FilterPill>
+        ))}
       </div>
-      <div className="grid w-full gap-2 sm:w-64">
+      <div className="flex flex-wrap items-center gap-3">
         <Label htmlFor="quote-project-filter">{L.project}</Label>
         <Select
           value={projectId ?? "all"}
@@ -44,7 +44,7 @@ export function QuotesFilters({ state }: { state: ReturnType<typeof useQuotesScr
             void setUrl({ projectId: value === "all" ? null : value, page: 1 })
           }
         >
-          <SelectTrigger id="quote-project-filter" className="min-h-11 w-full">
+          <SelectTrigger id="quote-project-filter" className="min-h-11 w-64">
             <SelectValue placeholder={L.allProjects} />
           </SelectTrigger>
           <SelectContent>
@@ -57,12 +57,7 @@ export function QuotesFilters({ state }: { state: ReturnType<typeof useQuotesScr
           </SelectContent>
         </Select>
         {projects.error && !error ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11"
-            onClick={() => void projects.refetch()}
-          >
+          <Button type="button" variant="ghost" onClick={() => void projects.refetch()}>
             {L.retry}
           </Button>
         ) : null}

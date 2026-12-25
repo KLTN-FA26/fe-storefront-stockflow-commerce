@@ -48,17 +48,30 @@ export const creditRequestSchema = z.object({
 export const creditRequestPageSchema = pageResponseSchema(creditRequestSchema);
 export const downloadLinkSchema = z.object({ url: z.string() });
 
+/**
+ * A number as people write one: "150.000.000", "150 000 000" and "150000000" are the same sum. A field left empty is no
+ * number at all; read as 0 it would ask for payment on delivery.
+ */
+const typedNumber = (typed: unknown) =>
+  typeof typed === "string" ? typed.replace(/[\s.,]/g, "") || undefined : typed;
+
 /** 15 §4.3 step 9: the limit asked (> 0), the days to pay after delivery (0–365), why — optional, ≤ 1000. */
 export const creditRequestFormSchema = z.object({
-  requestedLimit: z.coerce
-    .number({ message: "Nhập hạn mức muốn xin" })
-    .int("Hạn mức là số nguyên")
-    .positive("Hạn mức phải lớn hơn 0"),
-  requestedTermDays: z.coerce
-    .number({ message: "Nhập số ngày" })
-    .int("Số ngày là số nguyên")
-    .min(0, "Từ 0 ngày")
-    .max(365, "Tối đa 365 ngày"),
+  requestedLimit: z.preprocess(
+    typedNumber,
+    z.coerce
+      .number({ message: "Nhập hạn mức bằng số, ví dụ 150.000.000" })
+      .int("Hạn mức là số nguyên")
+      .positive("Hạn mức phải lớn hơn 0"),
+  ),
+  requestedTermDays: z.preprocess(
+    typedNumber,
+    z.coerce
+      .number({ message: "Nhập số ngày" })
+      .int("Số ngày là số nguyên")
+      .min(0, "Từ 0 ngày")
+      .max(365, "Tối đa 365 ngày"),
+  ),
   reason: z.string().trim().max(1000, "Tối đa 1000 ký tự").optional(),
 });
 

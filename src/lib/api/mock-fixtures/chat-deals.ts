@@ -137,7 +137,10 @@ export function createMockDealBook() {
     if (!target) return null;
     const card = target.card;
     const number = card
-      ? (str(card.payload.number) ?? str(card.payload.orderNumber) ?? str(card.payload.code))
+      ? (str(card.payload.number) ??
+        str(card.payload.shipmentCode) ??
+        str(card.payload.orderNumber) ??
+        str(card.payload.code))
       : null;
     return compact({
       id: target.id,
@@ -243,6 +246,8 @@ export function createMockDealBook() {
 
   return {
     register: (deal: MockDeal) => void deals.push(deal),
+    /** Where the order of a deal stands; null for one no deal is about. */
+    orderStatus: (orderId: string) => ofDocument(orderId)?.order?.status ?? null,
     keyOf,
     customerView,
     replyView,

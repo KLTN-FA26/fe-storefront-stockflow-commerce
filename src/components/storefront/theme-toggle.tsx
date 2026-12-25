@@ -3,22 +3,20 @@
 import { Moon, Sun } from "lucide-react";
 
 import { useTheme } from "@/components/theme-provider";
-import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
+  const Icon = isDark ? Sun : Moon;
 
   return (
-    <Button
+    <button
       type="button"
-      size="icon"
-      variant="ghost"
-      className="size-11 rounded-full"
       onClick={toggleTheme}
       aria-label={isDark ? "Chuyển sang sáng" : "Chuyển sang tối"}
+      className="text-ink-secondary hover:text-ink-primary inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors"
     >
-      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-    </Button>
+      <Icon aria-hidden="true" className="size-4" />
+    </button>
   );
 }

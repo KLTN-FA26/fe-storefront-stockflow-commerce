@@ -1,0 +1,115 @@
+/*
+ * The print is measured in the length of one front of the cup: a third of the window, or what is left between the words
+ * over and under it where the window is wide and low. `--deep` is its height in this measure, `--fronts` how many of
+ * them there are to fill the window with (print-paths.ts).
+ */
+.opening {
+  --words: calc(11.25rem + 2.6 * var(--text-section) + 6.2 * var(--text-support));
+  --front: max(
+    101cqw / var(--fronts),
+    min(33.3334cqw, (var(--window) - var(--words)) / var(--deep))
+  );
+  grid-template-rows: 1fr calc(var(--deep) * var(--front)) auto;
+  min-height: var(--window);
+}
+/* On a phone what stands over the print goes one under the other. */
+@media (width < 44rem) {
+  .opening {
+    grid-template-rows: auto auto auto calc(var(--deep) * var(--front)) auto;
+  }
+  .opening > * {
+    grid-column: 1 / -1;
+  }
+}
+.press {
+  position: relative;
+  z-index: 10;
+  grid-column: 1 / -1;
+}
+/* A pass runs in from the left, and the one before it is taken off at the same edge: on plastic it would show through. */
+.pass,
+.pass > * {
+  position: absolute;
+  inset: 0;
+  animation-duration: 900ms;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.4, 1);
+  animation-fill-mode: both;
+}
+.pass > * {
+  --ink: var(--tried-ink);
+  --second: var(--tried-second);
+  animation-name: run-in;
+}
+.pass:not(:last-child) {
+  animation-name: taken-off;
+}
+@keyframes run-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes taken-off {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+/*
+ * The middle one of the fronts stands in the middle of the window; where more than three are seen a little to the
+ * right of it, so that the window's edge does not end in the tip of the next star.
+ */
+.wave {
+  position: absolute;
+  top: 0;
+  left: calc(
+    50cqw - var(--from) - var(--fronts) / 2 * var(--front) + 0.3 * (33.3334cqw - var(--front))
+  );
+  width: calc(var(--fronts) * var(--front));
+  height: 100%;
+}
+/* The shadow it throws on the kraft under the plastic. */
+.under {
+  fill: var(--stock-ink);
+  opacity: 0.24;
+}
+
+/* The six inks stand over the print's edge as a colour bar does; the one picked reaches down into it. */
+.patches {
+  --gap: 0.875rem;
+  padding-bottom: var(--gap);
+}
+.patch {
+  position: relative;
+  opacity: var(--film-ink);
+  flex: 0 1 3rem;
+  min-width: 1.5rem;
+  height: 4.5rem;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(
+    var(--second) 1.125rem,
+    transparent 1.125rem 1.3125rem,
+    var(--ink) 1.3125rem
+  );
+}
+.patch::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--gap);
+  background: var(--ink);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 240ms cubic-bezier(0.3, 0, 0.1, 1);
+}
+.patch:hover::after {
+  transform: scaleY(0.4);
+}
+.patch:checked::after {
+  transform: none;
+}

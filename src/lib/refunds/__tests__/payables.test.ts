@@ -72,20 +72,20 @@ describe("chọn hoàn / giữ làm khoản trừ (TT-11)", () => {
   });
 
   it("chưa chọn đọc là mặc định hoàn; khoản trừ nói mã và cách đổi ý", () => {
-    expect(payableStandingText(payable(), money)).toBe("Chưa chọn — mặc định hoàn tiền.");
+    expect(payableStandingText(payable(), money)).toBe("Chưa chọn, mặc định là hoàn tiền.");
     expect(
       payableStandingText(
         payable({ choice: "CREDIT", creditCode: "KT-000123", creditedAmount: 80_000 }),
         money,
       ),
     ).toBe(
-      "Đã giữ 80000đ làm khoản trừ (mã KT-000123). Muốn đổi lại thành hoàn tiền, hãy chat với Sale.",
+      "Đã giữ 80000đ làm khoản trừ (mã KT-000123). Muốn đổi lại thành hoàn tiền, Quý khách nhắn cho chúng tôi.",
     );
     expect(
       payableStandingText(payable({ choice: "REFUND", choiceSource: "SALES" }), money),
-    ).toMatch(/Sale đã ghi/);
+    ).toMatch(/^Nhân viên kinh doanh đã ghi/);
     expect(payableStandingText(payable({ cancelled: true }), money)).toBe(
-      "Số tiền này không còn phải trả cho bạn.",
+      "Số tiền này không còn phải trả cho Quý khách.",
     );
   });
 
@@ -109,7 +109,7 @@ describe("chọn hoàn / giữ làm khoản trừ (TT-11)", () => {
       payableSourceText(payable({ sourceKind: "SETTLEMENT", sourceLabel: "ORDER_CANCELLED" })),
     ).toBe("Hủy đơn");
     expect(payableSourceText(payable({ sourceKind: "NEW", sourceLabel: "NEW" }))).toBe(
-      "Số tiền phải trả bạn",
+      "Số tiền phải trả Quý khách",
     );
     // GT-44: phí giao lại bị hủy khi rút quyết định giao lại.
     expect(
@@ -128,7 +128,9 @@ describe("lỗi khi chọn — tiếng Việt theo mã và lý do", () => {
     new ApiError(409, "CUSTOMER_PAYABLE_CHOICE_NOT_ALLOWED", "en", undefined, "c-1", { reason });
   it("theo details.reason", () => {
     expect(payableErrorText(refused("ALREADY_CREDIT"))).toMatch(/đã được giữ làm khoản trừ/);
-    expect(payableErrorText(refused("CANCELLED"))).toBe("Số tiền này không còn phải trả cho bạn.");
+    expect(payableErrorText(refused("CANCELLED"))).toBe(
+      "Số tiền này không còn phải trả cho Quý khách.",
+    );
     expect(payableErrorText(refused("NOTHING_TO_REFUND"))).toMatch(/không còn tiền phải hoàn/);
     expect(payableErrorText(refused("NEW"))).toMatch(/Không ghi được lựa chọn/);
   });

@@ -1,34 +1,40 @@
-import { CheckCircle2, Circle } from "lucide-react";
-
 interface TimelineItem {
   id: string;
   label: string;
   time?: string;
-  completed?: boolean;
   description?: string;
 }
 
-interface OrderTimelineProps {
-  items: TimelineItem[];
-}
-
-export function OrderTimeline({ items }: OrderTimelineProps) {
+/** What happened to an order, oldest first: one line runs through its days, and the last of them is the one it stands at. */
+export function OrderTimeline({ items }: { items: readonly TimelineItem[] }) {
   return (
-    <ol className="border-border-default bg-bg-surface space-y-4 rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--card-shadow)]">
-      {items.map((item) => (
-        <li key={item.id} className="flex gap-3">
-          {item.completed ? (
-            <CheckCircle2 className="text-positive mt-0.5 h-5 w-5" />
-          ) : (
-            <Circle className="text-ink-tertiary mt-0.5 h-5 w-5" />
-          )}
-          <div>
-            <p className="text-ink-primary font-semibold">{item.label}</p>
-            {item.description && <p className="text-ink-secondary text-sm">{item.description}</p>}
-            {item.time && <time className="text-ink-tertiary text-xs">{item.time}</time>}
-          </div>
-        </li>
-      ))}
+    <ol className="text-note">
+      {items.map((item, index) => {
+        const last = index === items.length - 1;
+        return (
+          <li key={item.id} className="relative pb-4 pl-6 last:pb-0">
+            {last ? null : (
+              <span
+                aria-hidden="true"
+                className="bg-border-strong absolute top-2.5 bottom-[-0.625rem] left-[0.3125rem] w-px"
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className={
+                last
+                  ? "bg-accent absolute top-1.5 left-0 size-3 rounded-full"
+                  : "border-border-strong bg-bg-base absolute top-1.5 left-0 size-3 rounded-full border"
+              }
+            />
+            <p className="font-semibold">{item.label}</p>
+            {item.description ? <p>{item.description}</p> : null}
+            {item.time ? (
+              <time className="text-ink-secondary tabular-nums">{item.time}</time>
+            ) : null}
+          </li>
+        );
+      })}
     </ol>
   );
 }

@@ -18,10 +18,22 @@ afterEach(() => {
 });
 
 describe("mock reorder draft", () => {
-  it("reads a delivered order as the cups project's request", async () => {
-    const draft = await getReorderDraft("0b7d3c1e-0000-4000-8000-000000000005");
-    expect(draft.projects[0]?.lines.filter((line) => line.requestable)).toHaveLength(1);
-    expect(draft.withoutProject[0]?.blockedReason).toBe("NO_DESIGN");
+  it("reads the goods of an order as a request of the project they were designed in", async () => {
+    const delivered = await getReorderDraft("0b7d3c1e-0000-4000-8000-000000000005");
+    expect(
+      delivered.projects[0]?.lines.map((line) => [line.designName, line.cartons, line.requestable]),
+    ).toEqual([
+      ["Ly trà trái cây", 20, true],
+      ["Ly kraft cà phê nóng", 8, true],
+      ["Túi mang đi cỡ vừa", 40, true],
+    ]);
+    // Closed since, which is no reason to refuse: a closed project still takes designs already approved.
+    expect(delivered.projects[0]?.projectStatus).toBe("ARCHIVED");
+    // A returned order can be asked for again too, each of its goods by a design of its own.
+    const returned = await getReorderDraft("0b7d3c1e-0000-4000-8000-000000000008");
+    const lines = returned.projects[0]?.lines ?? [];
+    expect(lines.every((line) => line.requestable)).toBe(true);
+    expect(new Set(lines.map((line) => line.designId)).size).toBe(lines.length);
   });
 
   it("answers 404 NOT_FOUND for an order the customer does not have", async () => {

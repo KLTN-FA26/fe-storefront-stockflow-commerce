@@ -1,41 +1,32 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { STORE_ROUTES } from "@/constants";
-import { FLOW_TEXT } from "@/constants/product-design-quote-request-status-text";
 import { QUOTE_MERGE_LABELS as M } from "@/constants/quote-merge";
 
-import { cn } from "@/lib/cn";
-import { desiredDeliveryText } from "@/lib/domain/desired-delivery-dates";
-import { formatDate, formatNumber } from "@/lib/format";
-
-import { Badge } from "@/components/ui/badge";
-
-import { BADGE, TONE_CLASSES } from "./design-status-badge";
+import { formatDate } from "@/lib/format";
 
 import type { KeptDates } from "../quote-request-rules";
 import type { ProjectQuoteRequest, QuoteRequestStatus } from "../types";
 import type { SemanticTone } from "@/lib/domain/types";
 
-// What every quote-request screen shares: the status badge, the two fields of an ask, how a
-// request's facts read, and the notice once it is sent.
+// What every quote-request screen shares: where a request stands in words, and how its facts read.
 
 /** OPEN waits for the sales staff (info); CLOSED was dropped (muted), or answered (below). */
 export const STATUS_META: Record<QuoteRequestStatus, { label: string; tone: SemanticTone }> = {
   UNKNOWN: { label: M.statusUnknown, tone: "neutral" },
-  OPEN: { label: FLOW_TEXT.quoteRequestStatusText1, tone: "info" },
-  CLOSED: { label: FLOW_TEXT.quoteRequestStatusText2, tone: "muted" },
+  OPEN: { label: "Đang chờ báo giá", tone: "info" },
+  CLOSED: { label: "Đã đóng", tone: "muted" },
 };
 
-export const QUOTED_META = { label: FLOW_TEXT.quoteRequestStatusText3, tone: "positive" } as const;
+export const QUOTED_META = { label: "Đã có báo giá", tone: "positive" } as const;
 
 /**
  * WF-02 FE-2: closed as QUOTED, but the quote is not the customer's to see yet (still a DRAFT, so
- * the BE sends no `quoteId`). Sale is writing it: not "Đã đóng", which reads as an end.
+ * the BE sends no `quoteId`). It is being written: not "Đã đóng", which reads as an end.
  */
-export const DRAFTING_META = { label: FLOW_TEXT.quoteRequestStatusText4, tone: "info" } as const;
+export const DRAFTING_META = { label: "Đang soạn báo giá", tone: "info" } as const;
 
 /** Flow audit §4: a merge ask waits for Sales; one merged closed into the quote that took it. */
 export const MERGE_WAITING_META = { label: M.statusWaiting, tone: "info" } as const;
@@ -65,8 +56,8 @@ export function answeringQuote(request: ClosedOutcome): { id: string; number: st
 }
 
 /**
- * "Đang chờ báo giá"; "Đã có báo giá" once answered with a named quote; "Sale đang soạn báo giá"
- * when closed as QUOTED before the quote is sent; else "Đã đóng".
+ * "Đang chờ báo giá"; "Đã có báo giá" once answered with a named quote; "Đang soạn báo giá" when
+ * closed as QUOTED before the quote is sent; else "Đã đóng".
  */
 export function statusMetaOf(request: ClosedOutcome): { label: string; tone: SemanticTone } {
   if (request.merge?.state === "PENDING" && request.status === "OPEN") return MERGE_WAITING_META;
@@ -76,49 +67,27 @@ export function statusMetaOf(request: ClosedOutcome): { label: string; tone: Sem
   return STATUS_META[request.status];
 }
 
-export function QuoteRequestStatusBadge({ request }: { request: ClosedOutcome }) {
-  const { label, tone } = statusMetaOf(request);
-  return (
-    <Badge data-tone={tone} className={cn(BADGE, TONE_CLASSES[tone])}>
-      {label}
-    </Badge>
-  );
-}
-
 /**
- * "QT-… → Xem báo giá" beside the "Đã có báo giá" badge of a request Sales answered (SF-UX-10): a
- * closed request read alone looks refused. Nothing when the BE does not name the quote.
+ * The way to the quote that answered a request (SF-UX-10): a closed request read alone looks refused. Nothing when the
+ * BE does not name the quote.
  */
 export function AnsweringQuoteLink({ request }: { request: ClosedOutcome }) {
   const quote = answeringQuote(request);
   if (!quote) return null;
   return (
-    <p className="text-ink-secondary flex flex-wrap items-center gap-x-2 text-sm">
-      {quote.number ? <span className="text-ink-primary font-mono">{quote.number}</span> : null}
+    <p className="text-note mt-3">
       <Link
         href={STORE_ROUTES.account.quotes.detail(quote.id)}
-        className="text-accent focus-visible:ring-accent inline-flex min-h-11 items-center gap-1 rounded-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+        className="text-ink-primary inline-flex min-h-11 items-center rounded-[var(--r-sm)] font-semibold tabular-nums underline underline-offset-4"
       >
-        {FLOW_TEXT.quoteRequestStatusText5}
-        <ArrowRight aria-hidden className="size-4" />
+        Xem báo giá{quote.number ? ` ${quote.number}` : ""}
       </Link>
     </p>
   );
 }
 
-/** "120 thùng". */
-export const cartonsLabel = (cartons: number) =>
-  FLOW_TEXT.quoteRequestStatusText6(formatNumber(cartons));
-
-/** A `yyyy-MM-dd` as the customer reads it (Asia/Ho_Chi_Minh); "Chưa chọn" without one. */
-/** The one date asked, or "Giao 3 đợt: …" when several were suggested (kế hoạch 2 §C). */
-export const desiredDateLabel = (
-  date: string | null | undefined,
-  dates?: readonly string[] | null | undefined,
-) => desiredDeliveryText(date, dates, FLOW_TEXT.quoteRequestStatusText7);
-
-/** The date field of an add: it is the project request's one date, shared by every design. */
-export const SHARED_DATE_LABEL = FLOW_TEXT.quoteRequestStatusText8;
+/** The one date a request asks for, shared by every design in it. */
+export const DESIRED_DATE_LABEL = "Ngày giao mong muốn";
 
 /**
  * Under the date of an add (`quote-request-lines`): a date left blank keeps the request's dates (BE
@@ -130,16 +99,16 @@ export function sharedDateHint(kept: KeptDates | null | undefined): string | nul
   const [first] = dates;
   const last = dates.at(-1);
   if (dates.length > 1 && first && last) {
-    return FLOW_TEXT.quoteRequestStatusText11(dates.length, formatDate(first), formatDate(last));
+    return `Để trống thì giữ ${dates.length} đợt, từ ${formatDate(first)} đến ${formatDate(last)}`;
   }
   const day = first ?? kept?.desiredDeliveryDate;
-  return day ? FLOW_TEXT.quoteRequestStatusText9(formatDate(day)) : null;
+  return day ? `Để trống thì giữ ngày ${formatDate(day)}` : null;
 }
 
-/** The red asterisk of a required field, drawn after the label (the label's text stays what the field is called). */
-export const REQUIRED_MARK = "after:text-danger after:ml-1 after:content-['*']";
+/** The red asterisk of a required field, close after its `Label` (whose text stays what the field is called). */
+export const REQUIRED_MARK = "after:text-danger after:-ml-1 after:content-['*']";
 
-export const FIELD_ERROR = "text-danger-ink text-sm";
+export const FIELD_ERROR = "text-danger-ink text-note";
 
 export const DIALOG_CONTENT =
   "bg-bg-surface border-border-default max-h-[90dvh] gap-4 overflow-y-auto rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0";

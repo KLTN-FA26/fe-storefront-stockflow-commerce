@@ -22,7 +22,7 @@ interface QuoteMoneyBreakdownProps {
 /**
  * What the customer pays, transparently (14 BR-09, VC-1; Module 14 "totals must be transparent"): goods,
  * each fee line by name, VAT, and the total with it — the BE's figures, not
- * a preview. A figure the BE has not given yet shows "—".
+ * a preview. A figure the BE has not given yet shows "—". The double line under a sum is a clerk's.
  */
 export function QuoteMoneyBreakdown({
   subtotal,
@@ -33,30 +33,29 @@ export function QuoteMoneyBreakdown({
   className,
 }: QuoteMoneyBreakdownProps) {
   const shown = (amount: number | null | undefined) => (amount == null ? "—" : money(amount));
+  const row = "flex items-baseline justify-between gap-4";
   return (
-    <dl className={cn("space-y-1.5 text-sm", className)}>
-      <div className="flex justify-between gap-4">
+    <dl className={cn("text-note space-y-1 tabular-nums", className)}>
+      <div className={row}>
         <dt className="text-ink-secondary">Tiền hàng</dt>
-        <dd className="text-ink-primary tabular-nums">{shown(subtotal)}</dd>
+        <dd>{shown(subtotal)}</dd>
       </div>
       {fees.map((fee) => (
-        <div key={fee.id} className="flex justify-between gap-4">
+        <div key={fee.id} className={row}>
           <dt className="text-ink-secondary min-w-0">
             {fee.label}
-            {fee.detail ? (
-              <span className="text-ink-tertiary block text-xs tabular-nums">{fee.detail}</span>
-            ) : null}
+            {fee.detail ? <span className="block">{fee.detail}</span> : null}
           </dt>
-          <dd className="text-ink-primary tabular-nums">{shown(fee.amount)}</dd>
+          <dd className="shrink-0">{shown(fee.amount)}</dd>
         </div>
       ))}
-      <div className="flex justify-between gap-4">
-        <dt className="text-ink-secondary">Thuế VAT</dt>
-        <dd className="text-ink-primary tabular-nums">{shown(tax)}</dd>
+      <div className={row}>
+        <dt className="text-ink-secondary">Thuế GTGT</dt>
+        <dd>{shown(tax)}</dd>
       </div>
-      <div className="border-border-default flex items-baseline justify-between gap-4 border-t pt-2">
-        <dt className="text-ink-primary font-semibold">Tổng có VAT</dt>
-        <dd className="font-display text-ink-primary text-lg font-bold tabular-nums">
+      <div className={cn(row, "pt-1")}>
+        <dt className="text-support font-semibold">Tổng có thuế GTGT</dt>
+        <dd className="text-sub border-ink-primary shrink-0 border-b-[3px] border-double font-semibold">
           {shown(total)}
         </dd>
       </div>

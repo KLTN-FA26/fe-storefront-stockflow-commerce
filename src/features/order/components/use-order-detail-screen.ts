@@ -6,22 +6,29 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
 import { useMyOrderEInvoices } from "@/lib/einvoices";
 import { useMyOrderInstallments } from "@/lib/installments";
+import { useMyOrderRefund } from "@/lib/refunds";
 
 import { useMyOrderContract, useReturnWindowDays } from "../contract-queries";
 import { useLivePayment } from "../live-payment";
 import { useCancelMyOrder } from "../mutations";
 import { useKnownCancellationRequest, useOrder } from "../queries";
+import { endedShort } from "../refund-words";
 import { RETURN_CREATE_PERMISSION } from "../return-form";
 import { isValidOrderId } from "../schemas";
 import { nextPayable } from "../selectors";
+import { REFUNDS_PERMISSION } from "./order-refund-card";
+import { useReturnsOfOrder } from "./order-returns-card";
 
 export function useOrderDetailScreen(rawOrderId: string) {
   const [tab, setTab] = useQueryState(
     "tab",
     parseAsStringLiteral([
+      // The sheet the order stands at; also where links to the former tab of this name lead.
       "overview",
+      "quote",
       "contract",
       "payments",
+      "production",
       "shipping",
       "invoices",
       "history",
@@ -67,6 +74,10 @@ export function useOrderDetailScreen(rawOrderId: string) {
   const canReadInvoices = useHasPermission("einvoices:READ") && !permissions.isPending;
   // Same key and permission gate as OrderInvoicesCard: shares its existing request.
   const invoices = useMyOrderEInvoices(orderId, canReadInvoices);
+  // Same key and permission gate as OrderRefundCard, which leads the payments' sheet of an order that ended short.
+  const canReadRefund = useHasPermission(REFUNDS_PERMISSION) && !permissions.isPending;
+  const refund = useMyOrderRefund(orderId, canReadRefund && !!order && endedShort(order));
+  const returns = useReturnsOfOrder(order);
   const cancel = useCancelMyOrder();
   const known = useKnownCancellationRequest(orderId);
   const mayCancel = useHasPermission("sales-orders:UPDATE");
@@ -99,6 +110,8 @@ export function useOrderDetailScreen(rawOrderId: string) {
     contract,
     invoices,
     canReadInvoices,
+    refund,
+    returns,
     cancel,
     known,
     mayCancel,

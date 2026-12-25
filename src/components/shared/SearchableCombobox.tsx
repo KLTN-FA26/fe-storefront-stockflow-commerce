@@ -62,6 +62,7 @@ export function SearchableCombobox({
             type="button"
             variant="outline"
             role="combobox"
+            data-field=""
             aria-expanded={open}
             aria-invalid={!!error}
             aria-describedby={error ? errorId : undefined}
@@ -108,7 +109,7 @@ export function SearchableCombobox({
         </PopoverContent>
       </Popover>
       {error && (
-        <p id={errorId} className="text-danger-ink text-xs">
+        <p id={errorId} className="text-danger-ink text-note">
           {error}
         </p>
       )}

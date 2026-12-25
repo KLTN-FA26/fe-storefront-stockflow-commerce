@@ -1,0 +1,65 @@
+/*
+ * Two products of one kind, a half of the window each. The floor, the line the feet stand on and the axis of each
+ * product are the same in all three windows, so only the products and their grounds change from one to the next.
+ */
+.pair {
+  /* What the two have in common stands on the floor, before their feet. */
+  --floor: clamp(11.25rem, 23svh, 14.5rem);
+  --feet: 2.25rem;
+  /* The place of a product beside the seam, a little wider than the widest of them, and what is left for its words. */
+  --place: 49svh;
+  --words: calc(var(--page-w) / 2 - var(--page-x) - var(--place));
+  display: grid;
+  grid-template: 1fr auto auto auto 1fr calc(var(--floor) + var(--feet)) / 1fr 1fr;
+}
+
+.half {
+  display: grid;
+  grid-area: 1 / 1 / -1 / 2;
+  grid-template: subgrid / 1fr var(--words) var(--place);
+  overflow: clip;
+}
+
+.half[data-side="right"] {
+  grid-column: 2 / 3;
+  grid-template-columns: var(--place) var(--words) 1fr;
+}
+
+.words {
+  grid-column: 2;
+}
+
+.floor {
+  grid-area: 6 / 1 / 7 / -1;
+}
+
+.product {
+  position: relative;
+  grid-row: 1 / -1;
+  grid-column: 3;
+  align-self: end;
+  justify-self: center;
+  padding-bottom: var(--floor);
+}
+
+.half[data-side="right"] .product {
+  grid-column: 1;
+}
+
+.product [data-product] {
+  height: 56svh;
+}
+
+.product[data-kind="bag"] [data-product] {
+  /* Under a customer's taller header the handles keep clear of it. */
+  height: min(60svh, 100svh - var(--header-h) - var(--floor) - 2.5rem);
+}
+
+.facts {
+  position: relative;
+  grid-area: 6 / 1 / 7 / -1;
+  align-self: end;
+  display: grid;
+  align-content: center;
+  height: var(--floor);
+}

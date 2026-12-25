@@ -12,7 +12,7 @@ import { CatalogRouteError } from "../components/route-error";
 
 describe("CatalogRouteError", () => {
   it("clears the failed queries before re-rendering the route", async () => {
-    const reset = vi.fn();
+    const retry = vi.fn();
     let boundary: ReturnType<typeof useQueryErrorResetBoundary> | undefined;
     function Probe() {
       boundary = useQueryErrorResetBoundary();
@@ -22,20 +22,21 @@ describe("CatalogRouteError", () => {
       <QueryClientProvider client={new QueryClient()}>
         <QueryErrorResetBoundary>
           <CatalogRouteError
-            title="Tìm kiếm"
-            heading="Không tìm kiếm được sản phẩm"
+            title="Tìm sản phẩm"
+            heading="Chưa tải được kết quả tìm kiếm"
             error={new Error("boom")}
-            reset={reset}
+            retry={retry}
           />
           <Probe />
         </QueryErrorResetBoundary>
       </QueryClientProvider>,
     );
 
-    expect(screen.getByText("Không tìm kiếm được sản phẩm")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Tìm sản phẩm" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Chưa tải được kết quả tìm kiếm");
     expect(boundary?.isReset()).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(boundary?.isReset()).toBe(true);
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
   });
 });

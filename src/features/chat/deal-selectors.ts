@@ -1,58 +1,16 @@
 /**
- * Chat by deal, option A, customer side (contract `chat-deal-api.md`): which chips the filter row shows, how a deal is
- * named and coloured, the thread under a filter, what a reply quotes and what a new message is sent with. Pure.
+ * Chat by deal, option A, customer side (contract `chat-deal-api.md`): the deals a conversation can be filtered by, the
+ * thread under a filter, what a reply quotes and what a new message is sent with. Pure.
  */
 
-import { CHAT_DEAL_TEXT as T } from "@/constants/chat-deal-text";
-import { CHAT_LATEST_CARD_KIND } from "@/constants/chat-latest-status";
-
 import { DEAL_DESIGN_KEY } from "./deal-schemas";
+import { cardKindLabel, tripOf } from "./labels";
 import { isCustomerVisible } from "./schemas";
 
 import type { MessagePages } from "./message-selectors";
 import type { ChatContext, ChatDeal, ChatDeals, ChatMessage, ChatMessageDeal } from "./types";
 
 export { DEAL_DESIGN_KEY };
-
-/** From this many deals the row folds them into one "Giao dịch n ▾" menu (owner decision). */
-export const DEAL_CHIPS_MAX = 3;
-
-/** The widths (px) the filter row has to fit: its own, the gap, the fixed chips and each deal chip in order. */
-export interface DealRowWidths {
-  available: number;
-  gap: number;
-  all: number;
-  design: number;
-  /** The "+n" menu trigger that holds the chips with no room. */
-  more: number;
-  deals: readonly number[];
-}
-
-/**
- * How many deal chips the row shows before the rest fold into "+n": all of them when they fit, else the most that
- * fit beside "Tất cả", "+n" and "Thiết kế" (owner, 2026-12-05: the row never scrolls). Unmeasured (0 wide) means all.
- */
-export function dealChipsThatFit({
-  available,
-  gap,
-  all,
-  design,
-  more,
-  deals,
-}: DealRowWidths): number {
-  const sum = (count: number) => deals.slice(0, count).reduce((total, width) => total + width, 0);
-  if (available <= 0 || all + design + sum(deals.length) + gap * (deals.length + 1) <= available) {
-    return deals.length;
-  }
-  for (let count = deals.length - 1; count > 0; count -= 1) {
-    if (all + more + design + sum(count) + gap * (count + 2) <= available) return count;
-  }
-  return 0;
-}
-
-/** A deal's colour: a dot, never a whole surface. "Thiết kế" is grey. */
-export type DealTone = "positive" | "special" | "info" | "warning" | "neutral";
-const DEAL_TONES: readonly DealTone[] = ["positive", "special", "info", "warning"];
 
 /**
  * The deals in one stable order, oldest first: keys are UUIDv7 ids of quotes (or orders), so they sort by creation.
@@ -62,28 +20,52 @@ const DEAL_TONES: readonly DealTone[] = ["positive", "special", "info", "warning
 export const dealsInOrder = (deals: readonly ChatDeal[]): ChatDeal[] =>
   [...deals].sort((a, b) => a.key.localeCompare(b.key));
 
-/** Each deal's tone by its place in the stable order, so a deal keeps its colour while the thread grows. */
-export function dealTonesOf(deals: readonly ChatDeal[]): ReadonlyMap<string, DealTone> {
-  const tones = new Map<string, DealTone>([[DEAL_DESIGN_KEY, "neutral"]]);
-  dealsInOrder(deals).forEach((deal, index) => {
-    tones.set(deal.key, DEAL_TONES[index % DEAL_TONES.length] ?? "neutral");
-  });
-  return tones;
+/** What stands for a deal whose goods are not known (yet): its numbers, as the BE joins them ("QT-… · SO-…"). */
+export function dealNumbersOf(deal: {
+  design?: boolean | null | undefined;
+  key: string;
+  label?: string | null | undefined;
+  quoteNumber?: string | null | undefined;
+  orderNumber?: string | null | undefined;
+}): string {
+  if (deal.design || deal.key === DEAL_DESIGN_KEY) return "Thiết kế";
+  return deal.label?.trim() || deal.quoteNumber || deal.orderNumber || "Giao dịch";
 }
 
-/** A deal's name: its visible numbers ("QT-… · SO-…"), as the BE joins them. */
-export const dealNameOf = (deal: Pick<ChatDeal, "label" | "quote" | "order">): string =>
-  deal.label?.trim() || deal.quote?.number || deal.order?.number || T.deal;
+/** A deal of the conversation as a message names it (`ChatMessageView.Deal`). */
+export const messageDealOf = (deal: ChatDeal): ChatMessageDeal => ({
+  key: deal.key,
+  design: false,
+  label: deal.label ?? null,
+  quoteId: deal.quote?.id ?? null,
+  quoteNumber: deal.quote?.number ?? null,
+  orderId: deal.order?.id ?? null,
+  orderNumber: deal.order?.number ?? null,
+});
 
-/** A message's deal as its tag reads: "Thiết kế", or the deal's numbers. */
-export function messageDealNameOf(deal: ChatMessageDeal): string {
-  if (deal.design || deal.key === DEAL_DESIGN_KEY) return T.design;
-  return deal.label?.trim() || deal.quoteNumber || deal.orderNumber || T.deal;
+/**
+ * The deal a talk is about while no message of it is tagged with one: the order, else the quote, it was opened from or
+ * last attached to. Its number and its status are all the conversation knows of it; one still in draft is not theirs to
+ * see.
+ */
+export function dealOfContexts(contexts: readonly ChatContext[]): ChatDeal | undefined {
+  const newest = (kind: string) =>
+    contexts
+      .filter((context) => context.kind === kind && context.status !== "DRAFT")
+      .sort((a, b) => (b.attachedAt ?? "").localeCompare(a.attachedAt ?? ""))[0];
+  const order = newest("ORDER");
+  const main = order ?? newest("QUOTE");
+  if (!main) return undefined;
+  const document = { id: main.refId, number: main.label, status: main.status };
+  return {
+    key: main.refId,
+    label: main.label,
+    quote: order ? null : document,
+    order: order ? document : null,
+    invoices: [],
+    requests: [],
+  };
 }
-
-/** Whether the conversation has anything to filter by: a deal the customer sees, or a "Thiết kế" message. */
-export const hasDealFilters = (deals: ChatDeals | undefined): boolean =>
-  !!deals && (deals.deals.length > 0 || (deals.design?.messageCount ?? 0) > 0);
 
 /** Whether the filter in the URL is one the customer may use; an unknown or hidden deal would 404. */
 export const isKnownFilter = (deals: ChatDeals, key: string): boolean =>
@@ -125,7 +107,8 @@ export function dealTimelineOf(
 export const canReplyTo = (message: ChatMessage): boolean =>
   !message.deleted && message.kind !== "SYSTEM" && message.kind !== "INTERNAL_NOTE";
 
-const NUMBER_FIELDS = ["number", "rmaNumber", "orderNumber", "code", "shipmentCode"] as const;
+/** Most telling first: a paper about one delivery is known by it, not by the order that has several. */
+const NUMBER_FIELDS = ["number", "rmaNumber", "shipmentCode", "orderNumber", "code"] as const;
 
 /** A card's document number, from whichever payload field its kind names it by. */
 function cardNumberOf(message: ChatMessage): string | null {
@@ -139,15 +122,24 @@ function cardNumberOf(message: ChatMessage): string | null {
   return null;
 }
 
-const cardKindName = (kind: string | null | undefined) =>
-  (kind ? CHAT_LATEST_CARD_KIND[kind] : undefined) ?? T.document;
+/** A paper by its kind and number; one about a delivery by which trip it was, not by the code of the trip. */
+const paperName = (kind: string | null | undefined, number: string | null | undefined) =>
+  [cardKindLabel(kind), tripOf(number) ?? number].filter(Boolean).join(" ");
 
 const shorten = (text: string, max = 80) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
+const A_FILE = "Tệp đính kèm";
+
+/** Who wrote a message: the customer, one of ours by name, or the company. */
+const personOf = (message: {
+  senderType?: string | null | undefined;
+  senderName?: string | null | undefined;
+}) => (message.senderType === "CUSTOMER" ? "Quý khách" : message.senderName?.trim() || "Chúng tôi");
+
 /** What a quote block or the reply chip says of a message: who and what, in one line. */
 export interface QuotedLine {
-  /** "Bạn", Sales' name, or the card's kind and number. */
+  /** "Quý khách", our person's name, or the card's kind and number. */
   who: string;
   /** The text, the file's name; null for a card. */
   what: string | null;
@@ -157,27 +149,27 @@ export interface QuotedLine {
 export function quotedLineOf(replyTo: NonNullable<ChatMessage["replyTo"]>): QuotedLine {
   if (replyTo.cardKind) {
     return {
-      who: [cardKindName(replyTo.cardKind), replyTo.cardNumber].filter(Boolean).join(" "),
+      who: paperName(replyTo.cardKind, replyTo.cardNumber),
       what: null,
     };
   }
-  const who = replyTo.senderType === "CUSTOMER" ? T.you : replyTo.senderName?.trim() || T.sales;
-  if (replyTo.deleted) return { who, what: T.takenBack };
-  return { who, what: replyTo.excerpt?.trim() ? shorten(replyTo.excerpt.trim()) : T.file };
+  const who = personOf(replyTo);
+  if (replyTo.deleted) return { who, what: "Tin nhắn đã thu hồi" };
+  return { who, what: replyTo.excerpt?.trim() ? shorten(replyTo.excerpt.trim()) : A_FILE };
 }
 
 /** The same line for a message held in the thread (the reply chip, before the reply exists). */
 export function quotedLineOfMessage(message: ChatMessage): QuotedLine {
   if (message.kind === "CARD" && message.card) {
     return {
-      who: [cardKindName(message.card.kind), cardNumberOf(message)].filter(Boolean).join(" "),
+      who: paperName(message.card.kind, cardNumberOf(message)),
       what: null,
     };
   }
-  const who = message.senderType === "CUSTOMER" ? T.you : message.senderName?.trim() || T.sales;
+  const who = personOf(message);
   const body = message.body?.trim();
   const file = message.attachments[0]?.fileName;
-  return { who, what: body ? shorten(body) : (file ?? T.file) };
+  return { who, what: body ? shorten(body) : (file ?? A_FILE) };
 }
 
 /**
@@ -194,35 +186,22 @@ export function sendTagOf(input: {
   return input.replyTo ? { replyToId: input.replyTo.id, ...deal } : deal;
 }
 
-/** Context kinds whose document belongs to a deal (shown in the deal's block, not again below). */
+/** Context kinds whose document belongs to a deal: named there, not again beside it. */
 const DEAL_DOCUMENT_KINDS = new Set(["QUOTE", "ORDER", "CONTRACT", "EINVOICE"]);
 
-/** The ids of every document a deal names, to keep them out of the panel's other rows. */
-function dealDocumentIds(deals: readonly ChatDeal[]): Set<string> {
-  const ids = new Set<string>();
-  for (const deal of deals) {
-    if (deal.quote) ids.add(deal.quote.id);
-    if (deal.order) ids.add(deal.order.id);
-    if (deal.contract) ids.add(deal.contract.id);
-    for (const invoice of deal.invoices) ids.add(invoice.id);
-  }
-  return ids;
-}
-
-/**
- * The panel grouped by deal: each deal's block, the "Thiết kế" block (the designs the conversation is about), and the
- * contexts no deal holds (the project, a product, a document of a deal the customer does not see), as before.
- */
-export function dealPanelOf(deals: ChatDeals, contexts: readonly ChatContext[]) {
-  const inDeals = dealDocumentIds(deals.deals);
-  return {
-    deals: dealsInOrder(deals.deals),
-    designCount: deals.design?.messageCount ?? 0,
-    designs: contexts.filter((context) => context.kind === "DESIGN"),
-    others: contexts.filter(
-      (context) =>
-        context.kind !== "DESIGN" &&
-        !(DEAL_DOCUMENT_KINDS.has(context.kind) && inDeals.has(context.refId)),
+/** The contexts no deal holds: a design, a product, a document of a deal the customer does not see. */
+export function outsideDeals(
+  deals: readonly ChatDeal[],
+  contexts: readonly ChatContext[],
+): ChatContext[] {
+  const ids = new Set(
+    deals.flatMap((deal) =>
+      [deal.quote?.id, deal.order?.id, deal.contract?.id, ...deal.invoices.map(({ id }) => id)].map(
+        (id) => id ?? "",
+      ),
     ),
-  };
+  );
+  return contexts.filter(
+    (context) => !(DEAL_DOCUMENT_KINDS.has(context.kind) && ids.has(context.refId)),
+  );
 }

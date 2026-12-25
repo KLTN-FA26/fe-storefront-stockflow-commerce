@@ -17,13 +17,15 @@ import {
   STARTS,
   STOPS,
   stepAt,
+  TOLD,
+  wordsOf,
 } from "../../journey/reel";
 import { createPlayer, type Moment } from "../../journey/player";
 import { STAGES } from "../../journey/stages";
 import { quoteTarget } from "../quote-target";
 
 describe("the journey's stages", () => {
-  it("tells five stages, each with a headline in lines, a figure and a photograph behind it", () => {
+  it("tells five stages, each with a headline and one fact where its picture has room, never twice at one place", () => {
     expect(STAGES.map((stage) => stage.id)).toEqual([
       "design",
       "papers",
@@ -31,18 +33,22 @@ describe("the journey's stages", () => {
       "warehouse",
       "truck",
     ]);
-    for (const stage of STAGES) {
-      expect(stage.lines.length).toBeGreaterThan(1);
-      expect(String(stage.figure.value)).not.toBe("");
-      expect(LANDING_ASSETS[stage.plate].src).toMatch(/^\/landing\/(plates|real)\//);
+    const words = STAGES.flatMap((stage) => stage.words);
+    for (const { lines, fact } of words) {
+      expect(lines.length).toBeGreaterThan(1);
+      expect(fact).not.toBe("");
     }
+    expect(new Set(words.map(({ at }) => at)).size).toBe(words.length);
+    for (const { plate } of STAGES)
+      expect(LANDING_ASSETS[plate].src).toMatch(/^\/landing\/(plates|real)\//);
   });
 });
 
 describe("the journey's film", () => {
-  it("goes through the plant and the warehouse in the order the goods do", () => {
+  it("goes through the plant and the warehouse in the order the goods do, and into a product's ink", () => {
     expect(PLACES.map((place) => place.id)).toEqual([
-      ...["counter", "design", "flat", "quote", "signed", "print", "warehouse", "dock", "shelf"],
+      ...["counter", "design", "flat", "quote", "signed"],
+      ...["print", "warehouse", "dock", "shelf", "price", "ink"],
     ]);
     const steps = PLACES.map((place) => place.step);
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
@@ -53,8 +59,9 @@ describe("the journey's film", () => {
       expect(ARRIVES[index]!).toBeGreaterThan(ARRIVES[index - 1]!);
       expect(ENDS[index]!).toBeGreaterThan(STARTS[index]!);
       const ways = STARTS[index]! - ENDS[index - 1]!;
-      expect(ways).toBeGreaterThanOrEqual(2);
-      expect(ways).toBeLessThanOrEqual(5);
+      // From the products to what they cost only words change.
+      expect(ways).toBeGreaterThanOrEqual(PLACES[index]!.id === "price" ? 1 : 4);
+      expect(ways).toBeLessThanOrEqual(5.5);
     }
     expect([eased(0), eased(1)]).toEqual([0, 1]);
   });
@@ -93,6 +100,41 @@ describe("the journey's film", () => {
     });
   });
 
+  it("moves the picture by about as much with every notch of the wheel, down and up again", () => {
+    for (const way of [1, -1]) {
+      const moved: number[] = [];
+      let at = way > 0 ? 0 : JOURNEY_SPAN;
+      while (way > 0 ? at < JOURNEY_SPAN - 1 : at > 1) {
+        const next = restAt(at + way, at + way * 0.55, way);
+        moved.push(Math.abs(filmAt(next) - filmAt(at)));
+        at = next;
+      }
+      const middle = [...moved].sort((a, b) => a - b)[moved.length >> 1]!;
+      expect(Math.min(...moved)).toBeGreaterThan(middle * 0.35);
+      expect(Math.max(...moved)).toBeLessThan(middle * 1.6);
+      expect(moved.length).toBeGreaterThan(40);
+      expect(moved.length).toBeLessThan(50);
+    }
+  });
+
+  it("never leaves words half gone or half come", () => {
+    const price = [TOLD.price.go[0], TOLD.price.come[1]];
+    for (const { id, way } of PLACES.slice(1, -1)) {
+      if (!way && id !== "price") continue;
+      const { from, leaves } = placeAt(id);
+      const { go, come } = wordsOf(id);
+      // Beside the products only words change: nor is there a moment to stay without any.
+      const [parts, begins, takes] = way ? [[go, come], from, way] : [[price], leaves, 1];
+      for (const [first, last] of parts)
+        for (const direction of [1, -1])
+          for (let to = 0; to <= JOURNEY_SPAN; to += 0.05) {
+            const now = filmAt(restAt(to, to - direction * 0.45, direction));
+            const share = (now - begins) / takes;
+            expect(share > Math.max(0, first!) + 0.002 && share < last! - 0.002).toBe(false);
+          }
+    }
+  });
+
   it("ends a run-out on a picture that stands, or at least on one that is not half another", () => {
     for (const way of [1, -1]) {
       for (let to = 0; to <= JOURNEY_SPAN; to += 0.05) {
@@ -100,14 +142,14 @@ describe("the journey's film", () => {
         const rest = restAt(to, from, way);
         // Never back past where the page is by then, nor far from where the hand has sent it.
         expect((rest - from) * way).toBeGreaterThan(0);
-        expect(Math.abs(rest - to)).toBeLessThan(2.6);
+        expect(Math.abs(rest - to)).toBeLessThan(1);
         expect(restAt(rest, rest, way)).toBeCloseTo(rest);
       }
     }
-    // Close before a place it goes on to it, close past it the page stays; half way between two it is let be.
-    expect(filmAt(restAt(STARTS[5]! - 1.2, STARTS[5]! - 2, 1))).toBe(ARRIVES[5]);
-    expect(filmAt(restAt(ENDS[5]! + 0.6, ENDS[5]! - 0.4, 1))).toBe(ARRIVES[5]);
-    expect(restAt(ENDS[5]! + 1.2, ENDS[5]! + 0.4, 1)).toBe(ENDS[5]! + 1.2);
+    // Close before a place it goes on to it, close past it the page stays; further off it is let be.
+    expect(filmAt(restAt(STARTS[5]! - 0.5, STARTS[5]! - 1, 1))).toBe(ARRIVES[5]);
+    expect(filmAt(restAt(ENDS[5]! + 0.4, ENDS[5]! - 0.4, 1))).toBe(ARRIVES[5]);
+    expect(restAt(ENDS[5]! + 0.7, ENDS[5]! + 0.2, 1)).toBe(ENDS[5]! + 0.7);
   });
 });
 
@@ -115,7 +157,7 @@ describe("the journey's film", () => {
 function watch({
   loaded = () => true,
   at = 0,
-}: { loaded?: (place: number) => boolean; at?: number } = {}) {
+}: { loaded?: (place: number, waited: boolean) => boolean; at?: number } = {}) {
   const hand = { at };
   const seen: Moment[] = [];
   const player = createPlayer({
@@ -243,12 +285,33 @@ describe("the film under the hand", () => {
     run(2);
     expect(seen.at(-1)!.now).toBe(ARRIVES[6]);
   });
+
+  it("tells how far it can go without waiting for pictures it is nowhere near", () => {
+    const waited = new Set<number>();
+    const { hand, player, run } = watch({
+      loaded: (place, wanted) => {
+        if (place >= 6 && wanted) waited.add(place);
+        return place < 6;
+      },
+    });
+    expect(player.reach(1)).toBe(ENDS[5]);
+    expect(waited).toEqual(new Set());
+    hand.at = ENDS[5]! - 1;
+    run(1);
+    expect(player.reach(1)).toBe(ENDS[5]);
+    expect(waited).toEqual(new Set([6]));
+  });
 });
 
 describe("quoteTarget", () => {
   it("sends a visitor, and anyone not known yet, to the account request - never to the login page", () => {
     expect(quoteTarget(false)).toBe(APP_ROUTES.openAccount);
     expect(quoteTarget(undefined)).toBe(APP_ROUTES.openAccount);
+  });
+
+  it("takes the product along to the account request, and leaves the design projects as they are", () => {
+    expect(quoteTarget(false, "cup-pet")).toBe(`${APP_ROUTES.openAccount}?san-pham=cup-pet`);
+    expect(quoteTarget(true, "cup-pet")).toBe(STORE_ROUTES.design.projects);
   });
 
   it("sends a signed-in customer to their design projects", () => {

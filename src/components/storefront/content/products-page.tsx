@@ -1,99 +1,39 @@
-import Image from "next/image";
-
-import { cn } from "@/lib/cn";
+import { onTone } from "@/constants/tones";
 import { PRODUCTS, type ProductCode } from "@/content/pages/products";
 
-import { ContentTable } from "./content-blocks";
-import { ClosingLinks, contentContainer } from "./page-frame";
-import { LampLit } from "./lamp-lit";
-import { ProductLineup } from "./product-lineup";
-import { ProductPair } from "./product-pair";
-import { RichText } from "./rich-text";
+import { PageEnding } from "./page-ending";
+import { Carton } from "./products/carton";
+import { ProductPair } from "./products/pair";
+import { PriceSum } from "./products/price-sum";
+import { Shelf } from "./products/shelf";
 
 import type { ReactNode } from "react";
-
-const sectionTitle = "heading-page text-section text-ink-primary";
-const anchor = "scroll-mt-[var(--header-h)]";
 
 /** White or kraft paper, clear or frosted plastic, brown or white bag: the products come in pairs. */
 const PAIRS = [0, 2, 4].map((start) => PRODUCTS.items.slice(start, start + 2));
 
 /**
  * The products page: the six products together, then two by two on grounds of their own, then how an order counts and
- * what the price holds. `factsOf` draws what the print configuration says of a product.
+ * what the price holds. `factsOf` draws what the print configuration says of products.
  */
-export function ProductsPage({ factsOf }: { factsOf: (code: ProductCode) => ReactNode }) {
-  const { carton, price, models } = PRODUCTS;
+export function ProductsPage({
+  factsOf,
+}: {
+  factsOf: (codes: readonly ProductCode[]) => ReactNode;
+}) {
   return (
-    <div data-ground="moss" className="bg-bg-surface text-ink-primary">
-      <ProductLineup />
+    <div data-head="moss" {...onTone("moss")} className="bg-bg-surface text-ink-primary">
+      <Shelf />
       {PAIRS.map((pair) => (
-        <ProductPair key={pair[0]?.code} products={pair} factsOf={factsOf} />
+        <ProductPair
+          key={pair[0]?.code}
+          products={pair}
+          facts={factsOf(pair.map(({ code }) => code))}
+        />
       ))}
-
-      <section
-        id={carton.id}
-        aria-labelledby={`${carton.id}-title`}
-        data-stop=""
-        className={cn(anchor, "page-screen bg-bg-subtle grid grid-cols-[7fr_5fr] items-stretch")}
-      >
-        <div className="relative overflow-clip">
-          <Image
-            src={carton.picture.src}
-            alt={carton.picture.alt}
-            fill
-            sizes="60vw"
-            className="object-cover object-right"
-          />
-          <LampLit />
-        </div>
-        <div className="flex max-w-[33rem] flex-col justify-center py-10 pr-[var(--page-x)] pl-16">
-          <h2 id={`${carton.id}-title`} className="heading-page text-chapter">
-            {carton.title}
-          </h2>
-          <div className="text-read mt-5 space-y-4">
-            {carton.text.map((text) => (
-              <p key={text}>{text}</p>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <div data-stop="" className="page-screen bg-bg-surface flex flex-col justify-center">
-        <div className={cn(contentContainer, "grid grid-cols-12 gap-x-6 py-6")}>
-          <section
-            id={price.id}
-            aria-labelledby={`${price.id}-title`}
-            className={cn(anchor, "col-span-7")}
-          >
-            <h2 id={`${price.id}-title`} className={sectionTitle}>
-              {price.title}
-            </h2>
-            <div className="mt-4">
-              <ContentTable
-                caption={price.caption}
-                head={["Khoản mục", "Trên báo giá"]}
-                rows={price.rows}
-              />
-            </div>
-            <p className="text-ink-secondary text-support mt-4">{price.foot}</p>
-          </section>
-          <section
-            id={models.id}
-            aria-labelledby={`${models.id}-title`}
-            className={cn(anchor, "col-span-5 pl-10")}
-          >
-            <h2 id={`${models.id}-title`} className={sectionTitle}>
-              {models.title}
-            </h2>
-            <p className="text-read text-ink-primary mt-4">
-              <RichText text={models.text} />
-            </p>
-            <p className="text-ink-secondary text-note mt-8">{PRODUCTS.sampleNote}</p>
-          </section>
-        </div>
-      </div>
-      <ClosingLinks links={PRODUCTS.related} />
+      <Carton />
+      <PriceSum />
+      <PageEnding from="products" />
     </div>
   );
 }

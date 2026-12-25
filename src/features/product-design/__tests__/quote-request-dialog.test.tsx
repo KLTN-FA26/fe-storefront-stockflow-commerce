@@ -18,7 +18,8 @@ import {
   getProject,
   listProjectQuoteRequests,
 } from "../api";
-import { DesignCard } from "../components/design-card";
+import { AddToProjectQuoteButton } from "../components/add-to-project-quote-button";
+import { StatusBanner } from "../components/studio/status-banner";
 import type { Design } from "../types";
 import { designBackend, type DesignBackend } from "./design-backend";
 
@@ -38,7 +39,7 @@ vi.setConfig({ testTimeout: 15_000 });
 const DEFAULT_ADDRESS_ID = "6f1c2a3b-4d5e-4f60-8a71-0b2c3d4e5f60";
 
 const FIRST_READ = { timeout: 3000 } as const;
-const DATE_LABEL = "Ngày giao mong muốn (không bắt buộc)";
+const DATE_LABEL = "Ngày giao mong muốn";
 
 let backend: DesignBackend;
 beforeEach(async () => {
@@ -66,20 +67,22 @@ async function projectWith(...ids: string[]) {
   return { id, designs };
 }
 
-function renderCard(design: Design) {
+function renderButton(design: Design) {
   backend.post.mockClear();
-  return renderWithProviders(<DesignCard design={design} />);
+  return renderWithProviders(<AddToProjectQuoteButton design={design} />);
 }
 
-/** The card's primary button (an approved design), or its "more" menu's item (any other). */
+/** Before the account's permissions are read every action is offered; only then can one be missing. */
+const permissionsRead = () =>
+  waitFor(
+    () => expect(backend.get.mock.calls.map(([url]) => url)).toContain("/identity/me/permissions"),
+    FIRST_READ,
+  );
+
 async function openDialog(user: ReturnType<typeof userEvent.setup>, design: Design) {
-  const name = `${LABEL}: ${design.name}`;
-  if (design.status === "APPROVED") {
-    await user.click(await screen.findByRole("button", { name }, FIRST_READ));
-  } else {
-    await user.click(screen.getByRole("button", { name: `Thao tác khác với ${design.name}` }));
-    await user.click(await screen.findByRole("menuitem", { name }));
-  }
+  await user.click(
+    await screen.findByRole("button", { name: `${LABEL}: ${design.name}` }, FIRST_READ),
+  );
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByLabelText("Số thùng mong muốn", undefined, FIRST_READ);
   return dialog;
@@ -89,11 +92,11 @@ const lineCalls = () =>
   backend.post.mock.calls.filter(([url]) => String(url).endsWith("/quote-request-lines"));
 
 describe("Thêm vào yêu cầu báo giá của dự án", () => {
-  it("is the approved card's primary button and opens a request through quote-request-lines (201)", async () => {
+  it("is an approved design's solid button and opens a request through quote-request-lines (201)", async () => {
     const user = userEvent.setup();
     const { id, designs } = await projectWith(approved);
     const design = designs[0]!;
-    renderCard(design);
+    renderButton(design);
     const button = await screen.findByRole(
       "button",
       { name: `${LABEL}: ${design.name}` },
@@ -104,16 +107,12 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     const dialog = await openDialog(user, design);
 
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "50");
-    await pickDate(
-      user,
-      within(dialog).getByLabelText("Ngày giao mong muốn (không bắt buộc)"),
-      FUTURE_DAY,
-    );
+    await pickDate(user, within(dialog).getByLabelText(DATE_LABEL), FUTURE_DAY);
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
 
     expect(
       await within(dialog).findByText(
-        "Đã gửi yêu cầu, Sale sẽ liên hệ qua chat.",
+        "Đã gửi yêu cầu. Nhân viên kinh doanh sẽ trả lời trong phần chat.",
         undefined,
         FIRST_READ,
       ),
@@ -137,7 +136,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
   it("checks the fields before sending: cartons required and a whole number in range", async () => {
     const user = userEvent.setup();
     const { designs } = await projectWith(approved);
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
 
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
@@ -146,7 +145,8 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
     expect(await within(dialog).findByText("Số thùng từ 1 đến 1.000.000.")).toBeInTheDocument();
     expect(lineCalls()).toEqual([]);
-    expect(within(dialog).getAllByText("Gợi ý").length).toBeGreaterThan(0);
+    // The number is only a wish, and the dialog says where the one that counts will stand.
+    expect(within(dialog).getByText("Số chính thức nằm trong báo giá.")).toBeInTheDocument();
   });
 
   it("starts from the open request when the design is on it, and changes its cartons only (200)", async () => {
@@ -158,7 +158,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
         { designId: returned, cartons: 4 },
       ],
     });
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
 
     expect(within(dialog).getByText(/đã có trong yêu cầu đang mở/)).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     const user = userEvent.setup();
     const { id, designs } = await projectWith(approved);
     await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 10 }] });
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
     // The same cartons as on the request: nothing to ask. (The mock's deal adds the destination
     // radios, "Báo giá riêng" / "Gộp vào …", which are not a question about the design.)
@@ -218,7 +218,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
   it("keeps the buttons in a footer outside the part that scrolls (K5)", async () => {
     const user = userEvent.setup();
     const { designs } = await projectWith(approved);
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
     const send = within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" });
     const footer = send.closest("[data-slot='dialog-footer']");
@@ -234,20 +234,18 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     // The seeded approved design is in no project: there is no request for it to join.
     const loose = await getDesign(approved);
     expect(loose.project).toBeNull();
-    renderCard(loose);
+    const view = renderWithProviders(<StatusBanner design={loose} />);
     // Its way to a quote is "Xin báo giá", which picks or makes a project first (UX round 3, K3).
     await screen.findByRole("button", { name: `Xin báo giá: ${loose.name}` }, FIRST_READ);
     expect(screen.queryByRole("button", { name: new RegExp(LABEL) })).toBeNull();
+    view.unmount();
 
     const { designs } = await projectWith(draft);
-    const view = renderCard(designs[0]!);
-    const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole("button", { name: `Thao tác khác với ${designs[0]!.name}` }),
-    );
-    await screen.findByRole("menu");
-    expect(screen.queryByRole("menuitem", { name: new RegExp(LABEL) })).toBeNull();
-    view.unmount();
+    backend.get.mockClear();
+    renderWithProviders(<StatusBanner design={designs[0]!} />);
+    renderButton(designs[0]!);
+    await permissionsRead();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("in a closed project, is offered on an approved design only", async () => {
@@ -259,22 +257,19 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     ]);
     expect(approvedNow.project?.status).toBe("ARCHIVED");
 
-    renderCard(approvedNow);
-    expect(
-      await screen.findByRole("button", { name: `${LABEL}: ${approvedNow.name}` }, FIRST_READ),
-    ).toBeInTheDocument();
-
-    const user = userEvent.setup();
-    renderCard(returnedNow);
-    await user.click(screen.getByRole("button", { name: `Thao tác khác với ${returnedNow.name}` }));
-    await screen.findByRole("menu");
-    expect(screen.queryByRole("menuitem", { name: new RegExp(LABEL) })).toBeNull();
+    renderButton(approvedNow);
+    renderButton(returnedNow);
+    await permissionsRead();
+    // One button for the two of them: the approved one's.
+    expect(await screen.findByRole("button", undefined, FIRST_READ)).toHaveAccessibleName(
+      `${LABEL}: ${approvedNow.name}`,
+    );
   });
 
   it("puts the BE's refusal of the line's cartons under the cartons field", async () => {
     const user = userEvent.setup();
     const { designs } = await projectWith(approved);
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     backend.post.mockRejectedValueOnce(
       new ApiError(400, "VALIDATION_FAILED", "Dữ liệu không hợp lệ.", [
         { field: "lines[0].cartons", message: "Số thùng từ 1 đến 1.000.000.", code: "Max" },
@@ -297,14 +292,13 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
       lines: [{ designId: returned, cartons: 4 }],
       desiredDeliveryDate: FUTURE_DAY,
     });
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
 
     const date = within(dialog).getByLabelText(DATE_LABEL);
     expect(date).toHaveTextContent("Chọn ngày");
     const [y, m, d] = FUTURE_DAY.split("-");
-    expect(within(dialog).getByText(`Hiện tại: ${d}/${m}/${y}`)).toBeInTheDocument();
-    expect(date).toHaveAccessibleDescription(/Hiện tại:/);
+    expect(date).toHaveAccessibleDescription(`Để trống thì giữ ngày ${d}/${m}/${y}`);
 
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "9");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
@@ -330,11 +324,11 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
       desiredDeliveryDate: dates[0],
       desiredDeliveryDates: dates,
     });
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
 
     expect(
-      within(dialog).getByText(`Hiện tại: 3 đợt, 01/10/${year}–31/12/${year}`),
+      within(dialog).getByText(`Để trống thì giữ 3 đợt, từ 01/10/${year} đến 31/12/${year}`),
     ).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "9");
     await user.click(within(dialog).getByRole("button", { name: "Thêm vào yêu cầu" }));
@@ -383,9 +377,9 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
       },
       headers: {},
     }));
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const dialog = await openDialog(user, designs[0]!);
-    expect(within(dialog).getByText(/Hiện tại: 15\/01\/2020/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Để trống thì giữ ngày 15/01/2020")).toBeInTheDocument();
 
     // The same cartons asked again are no conflict (BE askedAgain): sent on the first click.
     await user.click(within(dialog).getByRole("button", { name: "Cập nhật yêu cầu" }));
@@ -401,22 +395,17 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
   it.each([MOCK_DESIGN_IDS.pending, returned, draft])(
     "hides the quote action for unapproved design %s",
     async (designId) => {
-      const user = userEvent.setup();
       const { designs } = await projectWith(designId);
-      renderCard(designs[0]!);
-      await user.click(
-        await screen.findByRole("button", { name: `Thao tác khác với ${designs[0]!.name}` }),
-      );
-      await screen.findByRole("menu");
-      expect(screen.queryByRole("menuitem", { name: new RegExp(LABEL) })).toBeNull();
-      expect(lineCalls()).toEqual([]);
+      renderButton(designs[0]!);
+      await permissionsRead();
+      expect(screen.queryByRole("button", { name: new RegExp(LABEL) })).toBeNull();
     },
   );
 
   it("shows the BE's words for 409 DESIGN_NOT_APPROVED and asks no more", async () => {
     const user = userEvent.setup();
     const { designs } = await projectWith(approved);
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const message =
       "Bản nháp chưa gửi duyệt nên chưa yêu cầu báo giá được. Hãy gửi duyệt bản này trước.";
     backend.post.mockRejectedValueOnce(
@@ -435,7 +424,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
   it("shows the BE's words for CUSTOMER_NOT_ACTIVE and does not let the customer ask again", async () => {
     const user = userEvent.setup();
     const { designs } = await projectWith(approved);
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     const message =
       "Tài khoản khách hàng đang ở trạng thái SUSPENDED: chỉ khách đang hoạt động mới yêu cầu báo giá được.";
     backend.post.mockRejectedValueOnce(new ApiError(409, "CUSTOMER_NOT_ACTIVE", message));
@@ -450,7 +439,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
   it("offers a retry after a network failure", async () => {
     const user = userEvent.setup();
     const { designs } = await projectWith(approved);
-    renderCard(designs[0]!);
+    renderButton(designs[0]!);
     backend.post.mockRejectedValueOnce(
       new ApiError(0, "NETWORK_ERROR", "Không kết nối được máy chủ. Vui lòng kiểm tra mạng."),
     );
@@ -462,7 +451,7 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     await user.click(within(dialog).getByRole("button", { name: "Thử lại" }));
     expect(
       await within(dialog).findByText(
-        "Đã gửi yêu cầu, Sale sẽ liên hệ qua chat.",
+        "Đã gửi yêu cầu. Nhân viên kinh doanh sẽ trả lời trong phần chat.",
         undefined,
         FIRST_READ,
       ),
@@ -479,11 +468,8 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
       },
       headers: {},
     }));
-    renderCard(designs[0]!);
-    await waitFor(() =>
-      expect(backend.get.mock.calls.map(([url]) => url)).toContain("/identity/me/permissions"),
-    );
-    await screen.findByRole("link", { name: designs[0]!.name }, FIRST_READ);
+    renderButton(designs[0]!);
+    await permissionsRead();
     // Once the permissions are read, the button is not offered.
     await waitFor(
       () => expect(screen.queryByRole("button", { name: new RegExp(LABEL) })).toBeNull(),
@@ -503,7 +489,7 @@ it("seeds cartons from the default shipping address's request when another addre
     deliveryAddressId: "7a2d3b4c-5e6f-4a70-9b82-1c3d4e5f6a71",
     lines: [{ designId: approved, cartons: 20 }],
   });
-  renderCard(designs[0]!);
+  renderButton(designs[0]!);
   const dialog = await openDialog(user, designs[0]!);
   expect(within(dialog).getByLabelText("Số thùng mong muốn")).toHaveValue(10);
   expect(within(dialog).getByLabelText("Địa chỉ giao hàng")).toHaveTextContent("12 Nguyễn Huệ");

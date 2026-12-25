@@ -137,9 +137,9 @@ describe("describeDocumentError: every refusal reads in Vietnamese", () => {
     ["paymentConfirmation", 404, "INSTALLMENT_NOT_FOUND", /Không tìm thấy đợt thanh toán/],
     ["paymentConfirmation", 404, "PAYMENT_RECEIPT_NOT_FOUND", /không còn được ghi nhận/],
     ["debtReconciliation", 400, "VALIDATION_FAILED", /Kỳ đối chiếu không hợp lệ/],
-    ["einvoiceAgreement", 404, "EINVOICE_NOT_FOUND", /chưa được phát hành cho bạn/],
+    ["einvoiceAgreement", 404, "EINVOICE_NOT_FOUND", /chưa được phát hành/],
     ["einvoiceAgreement", 409, "EINVOICE_CORRECTION_NOT_APPLICABLE", /không có biên bản/],
-    ["refundConfirmation", 503, "SELLER_PROFILE_UNAVAILABLE", /doanh nghiệp bán hàng/],
+    ["refundConfirmation", 503, "SELLER_PROFILE_UNAVAILABLE", /thông tin bên bán/],
   ] as const)("%s %i %s", (kind, status, code, text) => {
     const message = describeDocumentError(error(status, code), kind);
     expect(message).toMatch(text);
@@ -176,8 +176,8 @@ describe("describeDocumentError: every refusal reads in Vietnamese", () => {
       refusal({ reason: "NOT_SETTLED", outstanding: 1200000, toRefund: 350000 }),
       "contractLiquidation",
     );
-    expect(both).toContain(`bạn còn phải thanh toán ${formatVND(1200000)}`);
-    expect(both).toContain(`bên bán còn phải hoàn cho bạn ${formatVND(350000)}`);
+    expect(both).toContain(`Quý khách còn phải thanh toán ${formatVND(1200000)}`);
+    expect(both).toContain(`bên bán còn phải hoàn cho Quý khách ${formatVND(350000)}`);
     const refundOnly = describeDocumentError(
       refusal({ reason: "NOT_SETTLED", outstanding: 0, toRefund: "350000" }),
       "contractLiquidation",

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { daysLeftText, daysUntil, formatDate, formatDateTime, vnDayOf } from "./date";
+import {
+  daysLeftText,
+  daysUntil,
+  formatDate,
+  formatDateRange,
+  formatDateTime,
+  vnDayOf,
+} from "./date";
 
 describe("date formatting (dd/MM/yyyy, SF-UX-3)", () => {
   it("formats a calendar day as dd/MM/yyyy", () => {
@@ -10,6 +17,11 @@ describe("date formatting (dd/MM/yyyy, SF-UX-3)", () => {
   it("formats an instant as its day in Vietnam", () => {
     // 20:00 UTC on 14/12 is already 03:00 on 15/12 in Vietnam.
     expect(formatDate("2026-12-14T20:00:00Z")).toBe("15/12/2026");
+  });
+
+  it("says the year of two days once, and each its own across a new year", () => {
+    expect(formatDateRange("2026-12-24", "2026-12-26")).toBe("24/12 – 26/12/2026");
+    expect(formatDateRange("2026-12-28", "2027-01-03")).toBe("28/12/2026 – 03/01/2027");
   });
 
   it("formats a date-time as dd/MM/yyyy HH:mm on a 24-hour clock", () => {

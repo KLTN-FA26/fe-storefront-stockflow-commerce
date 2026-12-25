@@ -1,24 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
-import { ToneBadge } from "@/components/storefront/tone-badge";
+import { ToneWord } from "@/components/storefront/tone-badge";
 import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
+import { lastDayToSendBack } from "@/lib/domain/return-window";
 import { formatDate } from "@/lib/format/date";
-import { formatNumber } from "@/lib/format/number";
-import {
-  RETURN_REASON_LABEL,
-  returnStatusMeta,
-  useMyOrderReturns,
-  type CustomerReturn,
-} from "@/lib/returns";
+import { RETURN_REASON_LABEL, returnStatusMeta, useMyOrderReturns } from "@/lib/returns";
+
+import { returnAmount } from "../order-claims";
 
 import type { Order } from "../types";
 
-const CARD =
-  "rounded-[var(--r-lg)] border border-border-default bg-bg-surface p-[var(--card-pad)] shadow-[var(--card-shadow)]";
 export const RETURNS_PERMISSION = "sales-rmas:READ";
 /**
  * Chỉ đơn đã có lần giao mới có thể có yêu cầu trả hàng — kể cả đơn giữ một phần hàng, phần còn lại
@@ -31,54 +25,56 @@ const SHIPPED_STATES = new Set([
   "RETURNED",
 ]);
 
-/** Số cái khách yêu cầu trả, mọi dòng (BE `CustomerReturnResponse.lines[].requestedQuantity`). */
-const requestedUnits = (request: CustomerReturn) =>
-  request.lines.reduce((sum, line) => sum + line.requestedQuantity, 0);
+const RECEIVED = new Set(["DELIVERED", "DELIVERED_WITH_EXCEPTIONS"]);
 
-/** Các yêu cầu trả hàng của đơn, mới nhất trước; mỗi cái dẫn tới trang theo dõi của nó. */
-export function OrderReturnsCard({ order }: { order: Order }) {
+/** The returns of an order, once it can have any; asked for once, whoever on the page reads them. */
+export function useReturnsOfOrder(order: Order | undefined) {
   const permissions = useMyPermissions();
   const allowed =
     useHasPermission(RETURNS_PERMISSION) &&
     !permissions.isPending &&
+    order !== undefined &&
     (SHIPPED_STATES.has(order.deliveryState ?? "") ||
       // WF-05 TH-1: a delivered shipment of an order whose later ones are still on their way.
-      (order.shipments ?? []).some((shipment) => shipment.status === "DELIVERED"));
-  const query = useMyOrderReturns(order.orderId, allowed);
-  const returns = query.data ?? [];
-  if (!allowed || returns.length === 0) return null;
+      (order.shipments ?? []).some(({ status }) => RECEIVED.has(status)));
+  const { data } = useMyOrderReturns(order?.orderId ?? "", allowed);
+  return allowed ? data : undefined;
+}
+
+/** Các yêu cầu trả hàng của đơn, mới nhất trước; mỗi cái dẫn tới trang theo dõi của nó. */
+export function OrderReturnsCard({ order }: { order: Order }) {
+  const returns = useReturnsOfOrder(order) ?? [];
+  if (returns.length === 0) return null;
 
   return (
-    <section className={`${CARD} space-y-3`} aria-labelledby="order-returns-heading">
-      <h2
-        id="order-returns-heading"
-        className="font-display text-ink-primary text-base font-semibold"
-      >
+    <section aria-labelledby="order-returns-heading">
+      <h3 id="order-returns-heading" className="text-support font-semibold">
         Yêu cầu trả hàng
-      </h2>
-      <ul className="space-y-2">
+      </h3>
+      <ul className="border-border-default divide-border-default mt-3 divide-y border-y">
         {returns.map((request) => {
           const meta = returnStatusMeta(request);
+          const due =
+            request.status === "AWAITING_RETURN" ? lastDayToSendBack(request.returnDeadline) : null;
           return (
             <li key={request.id}>
               <Link
                 href={STORE_ROUTES.account.returns.detail(request.id)}
-                className="hover:bg-bg-subtle focus-visible:ring-accent -mx-2 flex min-h-11 items-center gap-2 rounded-[var(--r-md)] px-2 py-1.5 focus-visible:ring-2 focus-visible:outline-none"
+                className="hover:bg-bg-subtle text-note flex flex-wrap items-center gap-x-6 gap-y-1 py-4 transition-colors"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="text-ink-primary block font-mono text-sm font-semibold">
+                  <span className="text-support block font-semibold">
+                    {RETURN_REASON_LABEL[request.reasonCode]}
+                  </span>{" "}
+                  <span className="text-ink-secondary block tabular-nums">
+                    {returnAmount(request, order)} · gửi {formatDate(request.requestedAt)} ·{" "}
                     {request.rmaNumber}
                   </span>
-                  <span className="text-ink-secondary block text-xs">
-                    {RETURN_REASON_LABEL[request.reasonCode]}
-                  </span>
-                  <span className="text-ink-tertiary block text-xs tabular-nums">
-                    Gửi {formatDate(request.requestedAt)} ·{" "}
-                    {formatNumber(requestedUnits(request))} cái
-                  </span>
                 </span>
-                <ToneBadge label={meta.label} tone={meta.tone} size="sm" />
-                <ChevronRight aria-hidden className="text-ink-tertiary size-4 shrink-0" />
+                <ToneWord
+                  label={due ? `${meta.label}, hạn ${formatDate(due)}` : meta.label}
+                  tone={meta.tone}
+                />
               </Link>
             </li>
           );

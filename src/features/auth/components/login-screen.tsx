@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/storefront/intent-link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import { useForm } from "react-hook-form";
@@ -62,8 +62,8 @@ export function LoginScreen() {
     <div className="w-full space-y-7">
       <AuthHeading
         icon={LockKeyhole}
-        title="Chào mừng trở lại"
-        description="Đăng nhập cổng khách sỉ để thiết kế ly, xem báo giá, hợp đồng và theo dõi đơn của doanh nghiệp bạn."
+        title="Đăng nhập"
+        description="Quý khách đăng nhập để thiết kế, xem báo giá, hợp đồng và theo dõi đơn hàng."
       />
 
       <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -88,23 +88,26 @@ export function LoginScreen() {
           ) : null}
         </div>
         <div className="space-y-1.5">
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1.5">
             <Label htmlFor="login-password">Mật khẩu</Label>
+            <div className="col-span-2 row-start-2">
+              <PasswordInput
+                id="login-password"
+                placeholder="Nhập mật khẩu"
+                autoComplete="current-password"
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={errors.password ? "login-password-error" : undefined}
+                {...register("password")}
+              />
+            </div>
+            {/* Seen beside the label, reached after the field: the keyboard goes from the name to the password. */}
             <Link
               href={APP_ROUTES.forgotPassword}
-              className="text-accent focus-visible:ring-accent rounded-sm text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+              className="text-accent focus-visible:ring-accent col-start-2 row-start-1 -my-1 rounded-sm py-1 text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
             >
               Quên mật khẩu?
             </Link>
           </div>
-          <PasswordInput
-            id="login-password"
-            placeholder="Nhập mật khẩu"
-            autoComplete="current-password"
-            aria-invalid={errors.password ? true : undefined}
-            aria-describedby={errors.password ? "login-password-error" : undefined}
-            {...register("password")}
-          />
           {errors.password ? (
             <p id="login-password-error" role="alert" className="text-danger-ink text-sm">
               {errors.password.message}
@@ -149,15 +152,15 @@ export function LoginScreen() {
         <p className="flex gap-2">
           <MailCheck aria-hidden className="text-accent mt-0.5 size-4 shrink-0" />
           <span>
-            <span className="text-ink-secondary font-medium">Lần đầu dùng cổng?</span> Mở link kích
-            hoạt trong email mời của StockFlow để đặt mật khẩu, rồi đăng nhập bằng email đó.
+            <span className="text-ink-secondary font-medium">Đăng nhập lần đầu:</span> Quý khách mở
+            liên kết kích hoạt trong email của StockFlow để đặt mật khẩu.
           </span>
         </p>
         <p className="flex gap-2">
           <ShieldCheck aria-hidden className="text-positive mt-0.5 size-4 shrink-0" />
           <span>
-            Tài khoản khách hàng do Sale cấp. Tài khoản bị khóa hoặc đổi người dùng: liên hệ Sale
-            của StockFlow.
+            Tài khoản bị khóa hoặc cần đổi người dùng: Quý khách liên hệ nhân viên kinh doanh phụ
+            trách.
           </span>
         </p>
       </div>

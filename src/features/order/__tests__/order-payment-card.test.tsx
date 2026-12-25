@@ -2,6 +2,8 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { BACKEND_FINAL_LABELS as FINAL } from "@/constants/backend-final-round";
+
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { beOrderInstallments } from "@/lib/installments/__tests__/fixtures";
@@ -27,16 +29,6 @@ const transfer = {
   currency: "VND",
   reference: "HD-20261108-000007-1 DOT2",
   dueDate: "2026-10-01",
-};
-
-const noTransfers = {
-  items: [],
-  page: 0,
-  size: 5,
-  totalElements: 0,
-  totalPages: 0,
-  hasNext: false,
-  hasPrevious: false,
 };
 
 beforeEach(() => signIn());
@@ -69,9 +61,7 @@ describe("OrderPaymentCard", () => {
       .mockImplementation(async (url: string) =>
         url.endsWith("/transfer-instructions")
           ? { data: transfer }
-          : url.endsWith("/bank-transactions")
-            ? { data: noTransfers }
-            : { data: beOrderInstallments() },
+          : { data: beOrderInstallments() },
       );
     const user = userEvent.setup();
     renderWithProviders(<OrderPaymentCard order={orderWith()} />);
@@ -82,12 +72,6 @@ describe("OrderPaymentCard", () => {
       `/installments/me/${transfer.installmentId}/transfer-instructions`,
       expect.anything(),
     );
-    // K10: the order's own bank transfers sit under its installments.
-    expect(await screen.findByText("Chưa có")).toBeInTheDocument();
-    expect(get).toHaveBeenCalledWith("/installments/me/bank-transactions", {
-      params: { page: 0, size: 5, orderId },
-      signal: expect.anything(),
-    });
     const toggles = screen.getAllByRole("button", { name: /thông tin chuyển khoản/ });
     expect(toggles).toHaveLength(1);
     expect(toggles[0]).toHaveAttribute("aria-expanded", "true");
@@ -114,23 +98,49 @@ describe("OrderPaymentCard", () => {
     ).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("says the schedule comes with the contract when the order has no installments yet", async () => {
+  it("says the payments start with the contract, and shows the plan of the one sent to be signed", async () => {
     vi.spyOn(api, "get").mockRejectedValue(
       new ApiError(404, "INSTALLMENT_NOT_FOUND", "Order has no installments"),
     );
-    renderWithProviders(<OrderPaymentCard order={orderWith()} />);
+    renderWithProviders(
+      <OrderPaymentCard
+        order={orderWith({ status: "PENDING_CONTRACT", statusGroup: "AWAITING_CONTRACT" })}
+        plan={[
+          { seq: 1, name: "Đặt cọc", percent: 30, amount: 152_100, milestone: "ON_SIGNING" },
+          {
+            seq: 2,
+            name: "Phần còn lại",
+            percent: 70,
+            amount: 354_900,
+            milestone: "AFTER_DELIVERY",
+          },
+        ]}
+      />,
+    );
 
-    expect(await screen.findByText("Theo hợp đồng")).toBeInTheDocument();
+    expect(await screen.findByText(FINAL.scheduleInContract)).toBeInTheDocument();
+    const [deposit, rest] = within(
+      screen.getByRole("list", { name: "Lịch thanh toán" }),
+    ).getAllByRole("listitem");
+    expect(deposit).toHaveTextContent(/^Đợt 1 · khi ký hợp đồng · 30%/);
+    expect(deposit).toHaveTextContent(/152\.100/);
+    expect(rest).toHaveTextContent(/354\.900/);
+    // Nothing is owed before both sides signed: no transfer to make, no installment to open.
+    expect(screen.queryByRole("list", { name: "Các đợt thanh toán" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /thông tin chuyển khoản/ })).toBeNull();
   });
 
-  it("shows nothing for an order cancelled before it had a contract", async () => {
+  it("asks for nothing on an order cancelled before it had a contract, and promises no schedule", async () => {
     vi.spyOn(api, "get").mockRejectedValue(
       new ApiError(404, "INSTALLMENT_NOT_FOUND", "Order has no installments"),
     );
-    const { container } = renderWithProviders(
+    renderWithProviders(
       <OrderPaymentCard order={orderWith({ status: "CANCELLED", statusGroup: "CANCELLED" })} />,
     );
-    await vi.waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(
+      await screen.findByText("Đơn đã hủy, không có khoản nào phải thanh toán."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(FINAL.scheduleInContract)).not.toBeInTheDocument();
   });
 
   it("offers a retry when the schedule cannot be read", async () => {
@@ -156,26 +166,28 @@ describe("OrderPaymentCard on a cancelled order (audit item 26)", () => {
       ...over,
     });
 
-  it("đơn hủy, mọi đợt hủy: hiện Bạn đã thanh toán 10.000.000 ₫, không hiện Tổng theo hợp đồng / Còn phải thanh toán", async () => {
+  it("đơn hủy, mọi đợt hủy: hiện Quý khách đã thanh toán 10.000.000 ₫, không hiện Tổng theo hợp đồng / Còn phải thanh toán", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: cancelledPlan() });
     renderWithProviders(<OrderPaymentCard order={cancelled()} />);
 
-    expect(await screen.findByText("Bạn đã thanh toán")).toBeInTheDocument();
-    expect(screen.getByText("Bạn đã thanh toán").nextElementSibling).toHaveTextContent(
+    expect(await screen.findByText("Quý khách đã thanh toán")).toBeInTheDocument();
+    expect(screen.getByText("Quý khách đã thanh toán").nextElementSibling).toHaveTextContent(
       /10\.000\.000/,
     );
-    expect(screen.queryByText("Tổng có VAT")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tổng có thuế GTGT")).not.toBeInTheDocument();
     expect(screen.queryByText("Còn phải thanh toán")).not.toBeInTheDocument();
-    expect(screen.getByText(/Khoản hoàn \(nếu có\) ở mục Hoàn tiền/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Đơn đã hủy nên các đợt chưa trả không còn phải thanh toán."),
+    ).toBeInTheDocument();
   });
 
-  it("đơn hủy, chưa trả đồng nào: không hiện dòng Bạn đã thanh toán 0 ₫", async () => {
+  it("đơn hủy, chưa trả đồng nào: không hiện dòng Quý khách đã thanh toán 0 ₫", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: cancelledPlan({ paid: 0 }) });
     renderWithProviders(<OrderPaymentCard order={cancelled()} />);
 
     expect(await screen.findByRole("heading", { name: "Thanh toán" })).toBeInTheDocument();
-    expect(screen.queryByText("Bạn đã thanh toán")).not.toBeInTheDocument();
-    expect(screen.queryByText("Tổng có VAT")).not.toBeInTheDocument();
+    expect(screen.queryByText("Quý khách đã thanh toán")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tổng có thuế GTGT")).not.toBeInTheDocument();
   });
 
   it("đơn hủy còn phí hủy chưa trả: vẫn hiện Còn phải thanh toán", async () => {
@@ -185,14 +197,29 @@ describe("OrderPaymentCard on a cancelled order (audit item 26)", () => {
     renderWithProviders(<OrderPaymentCard order={cancelled()} />);
 
     expect(await screen.findByText("Còn phải thanh toán")).toBeInTheDocument();
-    expect(screen.getByText("Tổng có VAT")).toBeInTheDocument();
+    // What is left of the plan is no total of the order's: the slip beside it says that one.
+    expect(screen.queryByText("Tổng có thuế GTGT")).not.toBeInTheDocument();
+    expect(screen.queryByText(/không còn phải thanh toán/)).not.toBeInTheDocument();
+  });
+
+  it("the deposit paid before the order was called off: what was paid, and no total of what is left", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: beOrderInstallments({ paymentStatus: "PAID", paid: 14_839_200, outstanding: 0 }),
+    });
+    renderWithProviders(<OrderPaymentCard order={cancelled()} />);
+
+    expect(
+      (await screen.findByText("Quý khách đã thanh toán")).nextElementSibling,
+    ).toHaveTextContent("14.839.200");
+    expect(screen.queryByText("Tổng có thuế GTGT")).not.toBeInTheDocument();
+    expect(screen.queryByText("Còn phải thanh toán")).not.toBeInTheDocument();
   });
 
   it("đơn đang chạy: giữ ba dòng", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: beOrderInstallments() });
     renderWithProviders(<OrderPaymentCard order={orderWith()} />);
 
-    expect(await screen.findByText("Tổng có VAT")).toBeInTheDocument();
+    expect(await screen.findByText("Tổng có thuế GTGT")).toBeInTheDocument();
     expect(screen.getAllByText("Đã thanh toán", { selector: "dt" })[0]).toBeInTheDocument();
     expect(screen.getByText("Còn phải thanh toán")).toBeInTheDocument();
   });

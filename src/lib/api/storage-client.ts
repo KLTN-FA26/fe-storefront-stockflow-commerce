@@ -3,17 +3,22 @@
  *
  * Deliberately NOT `api` (client.ts): the signed URL is the credential, so neither the bearer token
  * nor the warehouse header may travel to the store, and the store's answer is not a BE envelope.
- * Under `USE_MOCK` the mock adapter serves this client too (`activateMockAdapter`).
+ * Under `USE_MOCK` the mock serves this client too: a signed upload is PUT to its own storage route
+ * instead of an object store. The design-only mock leaves it alone (`followMockMode`).
  *
  * Never log or keep the URL: it is a short-lived credential (BE `UploadSlot` javadoc).
  */
 
 import axios, { type AxiosProgressEvent } from "axios";
 
+import { followMockMode } from "./mock-mode";
+
 /** A 15 MB photo on a slow phone connection: well past the 15 s of the API client. */
 const STORAGE_TIMEOUT_MS = 180_000;
 
 export const storageClient = axios.create({ timeout: STORAGE_TIMEOUT_MS });
+
+followMockMode(storageClient);
 
 /**
  * Headers the browser sets itself and refuses to have set (Fetch "forbidden header names"). The

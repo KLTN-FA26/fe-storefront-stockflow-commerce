@@ -1,9 +1,9 @@
 /**
  * The customer's order progress by delivery batch (BE OrderProgressService.CustomerProgress) for the
  * mock, worked out from the order's status group: the mock records no picks or vehicles, so the order
- * is one batch (`seq` 0, no `batchId`) whose current stage follows the group, reached days counted
- * from when it was placed. Jackson's non_null: no null fields. Off the happy path (cancelled,
- * returned) the BE still answers; the page does not ask.
+ * is one batch (`seq` 0, no `batchId`) whose current stage follows the group, each stage reached on
+ * the day the order's own history says. Jackson's non_null: no null fields. Off the happy path
+ * (cancelled, returned) the BE still answers; the page does not ask.
  */
 
 type Stage = {
@@ -33,23 +33,52 @@ const CURRENT: Record<string, number> = {
   CLOSED: 5,
 };
 
+/** What the order goes on to once a stage is over: the day it reached that is the day the stage was done. */
+const OVER: Record<Stage["key"], string> = {
+  CONTRACT: "PENDING_PAYMENT",
+  PAYMENT: "CONFIRMED",
+  PREPARING: "SHIPPED",
+  SHIPPING: "DELIVERED",
+  DELIVERED: "DELIVERED",
+};
+/** Days after the order when each stage should be over, as the contracts of the mock promise. */
+const EXPECTED: Record<Stage["key"], number> = {
+  CONTRACT: 2,
+  PAYMENT: 7,
+  PREPARING: 13,
+  SHIPPING: 14,
+  DELIVERED: 14,
+};
+
 const DAY = 86_400_000;
 const day = (from: number, days: number) => new Date(from + days * DAY).toISOString().slice(0, 10);
 
-export function mockOrderProgress(order: {
-  orderId: string;
-  orderNumber?: string;
-  statusGroup?: string;
-  placedAt?: string;
-}) {
+export function mockOrderProgress(
+  order: {
+    orderId: string;
+    orderNumber?: string;
+    statusGroup?: string;
+    placedAt?: string;
+    history?: readonly { status: string; occurredAt: string }[];
+  },
+  now = Date.now(),
+) {
   const current = CURRENT[order.statusGroup ?? ""] ?? 0;
   const placed = Date.parse(order.placedAt ?? "") || Date.now();
+  // No trial order is late: what an old one still waits for lies ahead of today, in the order it comes.
+  const expected = (key: Stage["key"]) => {
+    const ahead = 5 + EXPECTED[key] - EXPECTED[KEYS[current] ?? "DELIVERED"];
+    return [day(placed, EXPECTED[key]), day(now, ahead)].sort().at(-1) as string;
+  };
+  const overAt = (key: Stage["key"] | undefined) =>
+    order.history?.find(({ status }) => key && status === OVER[key])?.occurredAt ??
+    new Date(placed).toISOString();
   const stages: Stage[] = KEYS.map((key, index) => {
     if (index < current) {
       return {
         key,
         state: "DONE",
-        at: new Date(placed + index * 2 * DAY).toISOString(),
+        at: overAt(key),
         yourTurn: false,
       };
     }
@@ -58,8 +87,9 @@ export function mockOrderProgress(order: {
       key,
       state,
       // As the BE: a current stage carries the day it began (`at`), beside its expected day.
-      ...(state === "CURRENT" ? { at: new Date(placed + index * 2 * DAY).toISOString() } : {}),
-      expectedAt: day(placed, index * 3 + 2),
+      ...(state === "CURRENT" ? { at: overAt(KEYS[index - 1]) } : {}),
+      // The days run from the signed contract: an order still to be signed promises none.
+      ...(current > 0 ? { expectedAt: expected(key) } : {}),
       // Signing and paying wait for the customer.
       yourTurn: state === "CURRENT" && (key === "CONTRACT" || key === "PAYMENT"),
     };

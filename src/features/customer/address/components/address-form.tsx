@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type FormEvent } from "react";
+import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { Alert } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
+import { STORE_ROUTES } from "@/constants";
 
 import { describeError, isApiError } from "../errors";
 import { ADDRESS_FORM_FIELDS, GEO_FIELDS, addressFormSchema } from "../schemas";
@@ -13,6 +15,7 @@ import { EMPTY_ADDRESS_FORM, toAddressFormInput } from "../selectors";
 import type { AddressFormInput, AddressFormValues, CustomerAddressDto } from "../types";
 import { AddressDetailFields } from "./address-detail-fields";
 import { AddressTypeField, DefaultAddressField } from "./address-form-options";
+import { AddressPreview } from "./address-preview";
 
 interface AddressFormProps {
   /** Server snapshot when editing. Re-applied only while the form is not dirty. */
@@ -22,6 +25,8 @@ interface AddressFormProps {
   isSubmitting?: boolean;
   /** Last save failure (ApiError, network or contract error). */
   serverError?: unknown;
+  /** What the page has to say of the fields, over them. */
+  notice?: ReactNode;
 }
 
 const isFormField = (field: string): field is keyof AddressFormInput =>
@@ -38,6 +43,7 @@ export function AddressForm({
   onSubmit,
   isSubmitting = false,
   serverError,
+  notice,
 }: AddressFormProps) {
   const form = useForm<AddressFormInput, unknown, AddressFormValues>({
     resolver: zodResolver(addressFormSchema),
@@ -75,23 +81,33 @@ export function AddressForm({
     handleSubmit((values) => onSubmit(values, baseVersion.current))(event);
 
   return (
-    <form noValidate onSubmit={submit} className="space-y-6">
-      {showServerAlert && (
-        <Alert tone="danger" title="Không lưu được địa chỉ">
-          {describeError(serverError)}
-        </Alert>
-      )}
-
-      <AddressTypeField form={form} />
-
-      <AddressDetailFields form={form} />
-
-      <DefaultAddressField form={form} locked={defaultLocked} />
-
-      <div className="flex justify-end">
-        <Button type="submit" disabled={isSubmitting} className="h-11 rounded-[var(--r-md)] px-8">
-          {isSubmitting ? "Đang lưu..." : "Lưu địa chỉ"}
-        </Button>
+    <form
+      noValidate
+      onSubmit={submit}
+      className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_28.5rem]"
+    >
+      <div className="max-w-[48rem] space-y-6">
+        {notice}
+        {showServerAlert ? (
+          <Notice urgent title="Không lưu được địa chỉ">
+            {describeError(serverError)}
+          </Notice>
+        ) : null}
+        <AddressTypeField form={form} />
+        <AddressDetailFields form={form} />
+        <DefaultAddressField form={form} locked={defaultLocked} />
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Đang lưu…" : "Lưu địa chỉ"}
+          </Button>
+          <Button asChild variant="ghost">
+            <Link href={STORE_ROUTES.account.addresses}>Hủy</Link>
+          </Button>
+        </div>
+      </div>
+      {/* The written address stays in sight however far down one types. */}
+      <div className="lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:-mt-32">
+        <AddressPreview form={form} />
       </div>
     </form>
   );

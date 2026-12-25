@@ -1,12 +1,7 @@
 "use client";
 
-import { RotateCw } from "lucide-react";
+import { Notice } from "@/components/storefront/desk/notice";
 
-import { Alert } from "@/components/shared";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
-
-import { ACTION_BUTTON } from "./quote-request-parts";
 import type { QuoteRequestReread } from "./use-quote-request-reread";
 
 /**
@@ -19,26 +14,20 @@ export function QuoteRereadNotices({ reread }: { reread: QuoteRequestReread }) {
   return (
     <>
       {notice ? (
-        <div role="alert">
-          <Alert tone="warning">{notice}</Alert>
-        </div>
+        <p role="alert" className="text-note text-warning-ink font-semibold text-pretty">
+          {notice}
+        </p>
       ) : null}
       {failed !== null ? (
-        <div role="alert" className="grid gap-2">
-          <Alert tone="danger">
-            Yêu cầu vừa thay đổi nhưng chưa tải lại được. Hãy tải lại rồi xem lại trước khi gửi.
-          </Alert>
-          <Button
-            type="button"
-            variant="outline"
-            className={cn(ACTION_BUTTON, "justify-self-start")}
-            disabled={rereading}
-            onClick={() => void reread.reread(failed)}
-          >
-            <RotateCw aria-hidden className="size-4" />
-            Tải lại yêu cầu
-          </Button>
-        </div>
+        <Notice
+          urgent
+          title="Yêu cầu vừa thay đổi nhưng chưa tải lại được"
+          retryLabel="Tải lại yêu cầu"
+          retrying={rereading}
+          onRetry={() => void reread.reread(failed)}
+        >
+          Hãy tải lại rồi xem lại trước khi gửi.
+        </Notice>
       ) : null}
     </>
   );

@@ -15,7 +15,10 @@ import { AddressEditor } from "./address-editor";
 // kltn-docs 18 BR-13 — what the address book sends: the picked point, or none of its three keys.
 
 vi.mock("@goongmaps/goong-js", () => import("@/test/goong-js-fake"));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/account/addresses/new",
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+}));
 vi.mock("@/hooks/use-vietnam-addresses", () => ({
   useVietnamAddresses: () => ({
     provinces: [{ value: "01", label: "Thành phố Hà Nội" }],

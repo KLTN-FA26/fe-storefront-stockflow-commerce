@@ -1,0 +1,171 @@
+.says,
+.then {
+  line-height: 1.32;
+}
+
+/* As tall whatever it says, so that the page stands still while it is answered. */
+.then {
+  min-height: 2.64em;
+}
+
+/* A strip of paper across the window; what is on it stays in the column. */
+.strip {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: calc(2 * var(--u));
+  align-items: center;
+  justify-content: space-between;
+  height: calc(12 * var(--u));
+  margin-block: max(1rem, calc(1.9 * var(--u)));
+}
+
+.strip::before {
+  content: "";
+  position: absolute;
+  inset: 0 -50vw;
+  z-index: -1;
+  background: var(--bg-surface);
+}
+
+/* The whole strip can be pressed to type on it. */
+.field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  cursor: text;
+}
+
+.name {
+  position: relative;
+  display: inline-block;
+  font-size: calc(var(--size) * var(--u));
+  line-height: 1.24;
+  white-space: pre;
+}
+
+/* What the field is as wide as. */
+.name > span[aria-hidden] {
+  display: block;
+  padding-right: 0.08em;
+  visibility: hidden;
+}
+
+.name > span[aria-hidden],
+.name input {
+  text-transform: uppercase;
+}
+
+/* A name near its longest is set small enough to leave this its room under it. */
+.limit {
+  position: absolute;
+  bottom: calc(0.7 * var(--u));
+  left: 0;
+}
+
+.name input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border-radius: var(--r-sm);
+  background: none;
+}
+
+.name input::placeholder {
+  color: var(--ink-secondary);
+  font-weight: 400;
+  opacity: 1;
+}
+
+/* Nothing is typed yet: an invitation, and no name. */
+.name[data-empty] > span[aria-hidden],
+.name[data-empty] input {
+  font-weight: 400;
+  text-transform: none;
+}
+
+/* A caret before it, until the field has its own: it is there to be typed in. */
+.name[data-empty]:not(:focus-within)::before {
+  content: "";
+  position: absolute;
+  inset: 0.16em auto 0.12em 0;
+  width: 0.028em;
+  background: var(--ink-primary);
+}
+
+.name[data-empty] {
+  padding-left: 0.05em;
+}
+
+.name[data-empty] input {
+  padding-left: 0.05em;
+}
+
+/* A small piece of the same paper in the running text. */
+.ink {
+  position: relative;
+  display: inline-block;
+  padding-inline: 0.26em;
+  border-radius: var(--r-sm);
+  background: var(--stock-paper);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ink:has(> :global(.sr-only))::before {
+  content: "\200b";
+}
+
+/* The bars: black, once, from the left as a hand draws them; the name's first and the ink's after it. */
+.name[data-covered]::after,
+.ink[data-covered]::after {
+  content: "";
+  position: absolute;
+  inset: 0.03em 0 0.05em;
+  background: var(--stock-ink);
+  transform-origin: left;
+}
+
+.ink[data-covered]::after {
+  inset: 0.33em 0.22em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .name[data-covered]::after {
+    animation: cover 700ms cubic-bezier(0.55, 0, 0.2, 1) backwards;
+  }
+
+  .ink[data-covered]::after {
+    animation: cover 320ms cubic-bezier(0.4, 0, 0.2, 1) 640ms backwards;
+  }
+}
+
+@keyframes cover {
+  from {
+    scale: 0 1;
+  }
+}
+
+/* Without a script nothing can be tried or kept. */
+@media (scripting: none) {
+  .strip {
+    display: none;
+  }
+}
+
+@media (width < 64rem) {
+  .strip {
+    flex-direction: column;
+    align-items: flex-start;
+    height: auto;
+    padding-block: 1.25rem;
+  }
+
+  .name {
+    font-size: calc(1.15 * var(--size) * var(--u));
+  }
+}

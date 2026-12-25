@@ -13,27 +13,26 @@ export function useContractRevisions(id: string, enabled: boolean) {
     queryKey: signingKeys.revisions(id),
     queryFn: ({ signal }) => getContractRevisions(id, signal),
     enabled,
-    retry: false,
   });
 }
 export function useContractVerification(code: string) {
   return useQuery({
     queryKey: signingKeys.verification(code),
     queryFn: ({ signal }) => getContractVerification(code, signal),
-    retry: false,
   });
 }
 export function useContractAction<T>(
   id: string,
   mutationFn: (input: T) => Promise<void>,
-  message: string,
+  /** Said in a toast; none where the dialog that asked says it itself. */
+  message: string | null,
 ) {
   const client = useQueryClient();
   return useMutation({
     mutationKey: signingKeys.action(id),
     mutationFn,
     onSuccess: () => {
-      toast.success(message);
+      if (message) toast.success(message);
       // Contract, revisions, order detail/list and chat cards all reflect the new lifecycle.
       void client.invalidateQueries({ queryKey: orderKeys.all });
       void client.invalidateQueries({ queryKey: signingKeys.revisions(id) });

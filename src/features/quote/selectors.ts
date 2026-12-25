@@ -1,4 +1,5 @@
-import { deliveryAddressLine, hasDeliveryAddress } from "@/lib/domain/quote-delivery-address";
+import { goodsSummary } from "@/lib/domain/goods-count";
+import { hasDeliveryAddress, type QuoteDeliveryAddress } from "@/lib/domain/quote-delivery-address";
 import { quoteBreakdownFees } from "@/lib/domain/quote-fees";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
@@ -18,6 +19,15 @@ export function shownLine(line: QuoteLine) {
     tax: accepted ? line.acceptedTax : line.proposedTax,
   };
 }
+
+/** "2 mặt hàng · 90 thùng": what the quote prices, in the figures it shows. */
+export const goodsOfQuote = ({ lines }: Pick<Quote, "lines">): string =>
+  goodsSummary(
+    lines.map((line) => {
+      const { cartons, units } = shownLine(line);
+      return { cartons, pieces: units };
+    }),
+  );
 
 /** The totals the BE answered: the accepted ones once accepted, the proposed ones before. */
 export const shownTotals = (quote: Pick<Quote, "accepted" | "proposed">) =>
@@ -65,18 +75,10 @@ export function deliveryPlanText(
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/**
- * The delivery address the offer was priced for, in one line (VC-8): "Nguyễn Hoài Nam · 0908 111 222 ·
- * 12 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh", a part the snapshot lacks left out; null on a
- * quote sent without one.
- */
-export function deliveryAddressText(quote: Pick<Quote, "deliveryAddress">): string | null {
-  const address = quote.deliveryAddress;
-  if (!address || !hasDeliveryAddress(address)) return null;
-  const phone = address.phone?.trim();
-  return [address.recipientName?.trim(), phone && formatPhone(phone), deliveryAddressLine(address)]
-    .filter(Boolean)
-    .join(" · ");
+/** Who takes the goods in, and the number to call: "Nguyễn Hoài Nam · 0908 111 222". */
+export function recipientOf({ recipientName, phone }: QuoteDeliveryAddress): string {
+  const number = phone?.trim();
+  return [recipientName?.trim(), number && formatPhone(number)].filter(Boolean).join(" · ");
 }
 
 /**

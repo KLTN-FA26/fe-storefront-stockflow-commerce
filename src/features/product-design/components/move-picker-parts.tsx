@@ -1,57 +1,57 @@
 "use client";
 
-import { Folder } from "lucide-react";
-import type { ReactNode } from "react";
-
-import { EmptyState } from "@/components/shared";
+import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
+import { Notice } from "@/components/storefront/desk/notice";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/cn";
 
+import { describeDesignError, describeProjectError } from "../errors";
 import { useProjectDesigns, useProjects } from "../queries";
 import { PROJECT_DESIGN_LIMIT } from "../project-schemas";
-import { designCardView } from "../selectors";
+import { designStateName, productLine } from "./design-words";
+import { designPanes, goodsOf } from "./project-goods";
+
 import type { Design } from "../types";
-import { DesignImage } from "./design-image";
-import { DesignListSkeleton, DesignLoadError } from "./design-list-states";
-import { DesignStatusBadge } from "./design-status-badge";
 
 // shortcut: the first 100 open projects only (the BE's page limit), when a customer has more, page this list.
 const PROJECTS = { page: 1, size: 100, status: "ACTIVE" } as const;
 
-/** The open projects other than `exceptId`, for the dialog's left column. */
+/** The customer's open projects other than `exceptId`. */
 export function useOtherProjects(exceptId: string) {
   const list = useProjects(PROJECTS);
   return { list, projects: (list.data?.items ?? []).filter((p) => p.id !== exceptId) };
 }
 
-/**
- * The left column of the move dialogs: the customer's other open projects, one chosen at a time
- * (`selectedId`), each with how full it is.
- */
+type ProjectsRead = ReturnType<typeof useOtherProjects>;
+
+export function ProjectsUnread({ list }: Pick<ProjectsRead, "list">) {
+  return (
+    <Notice
+      urgent
+      title="Chưa tải được danh sách dự án"
+      onRetry={() => void list.refetch()}
+      retrying={list.isFetching}
+    >
+      {describeProjectError(list.error)}
+    </Notice>
+  );
+}
+
+export const NoOtherProjects = () => (
+  <p className="text-support text-ink-secondary">Chưa có dự án nào khác đang mở.</p>
+);
+
+/** The projects a design can come from, by name, one chosen at a time, each with how full it is. */
 export function ProjectSidebar({
-  exceptId,
+  projects,
   selectedId,
   onSelect,
-}: {
-  exceptId: string;
+}: Pick<ProjectsRead, "projects"> & {
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
-  const { list, projects } = useOtherProjects(exceptId);
-  if (list.isPending) return <p className="text-ink-secondary p-2 text-sm">Đang tải dự án...</p>;
-  if (list.error && !list.data) {
-    return (
-      <DesignLoadError
-        error={list.error}
-        onRetry={() => void list.refetch()}
-        retrying={list.isFetching}
-      />
-    );
-  }
-  if (projects.length === 0) {
-    return <p className="text-ink-secondary p-2 text-sm">Chưa có dự án nào khác đang mở.</p>;
-  }
   return (
-    <ul aria-label="Dự án" className="space-y-1">
+    <ul aria-label="Dự án" className="grid content-start gap-1">
       {projects.map((project) => {
         const selected = project.id === selectedId;
         return (
@@ -61,14 +61,15 @@ export function ProjectSidebar({
               aria-pressed={selected}
               onClick={() => onSelect(project.id)}
               className={cn(
-                "focus-visible:ring-accent flex min-h-11 w-full items-center gap-2 rounded-[var(--r-md)] px-3 py-2 text-left outline-none focus-visible:ring-2",
-                selected ? "bg-bg-muted text-ink-primary" : "hover:bg-bg-subtle text-ink-secondary",
+                "text-note grid w-full cursor-pointer rounded-[var(--r-sm)] px-4 py-2.5 text-left transition-colors",
+                selected ? "bg-bg-subtle" : "hover:bg-bg-subtle",
               )}
             >
-              <Folder aria-hidden className="size-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{project.name}</span>
-              <span className="text-ink-tertiary shrink-0 text-xs tabular-nums">
-                {project.designCount}/{PROJECT_DESIGN_LIMIT}
+              <span className={cn("truncate", selected ? "font-semibold" : "font-medium")}>
+                {project.name}
+              </span>
+              <span className="text-ink-secondary tabular-nums">
+                {project.designCount}/{PROJECT_DESIGN_LIMIT} bản
               </span>
             </button>
           </li>
@@ -78,78 +79,92 @@ export function ProjectSidebar({
   );
 }
 
-/**
- * The designs of the chosen project as small cards, on the right. `aside` adds a line or a check
- * box to each card (what may be moved, and why not).
- */
-export function ProjectDesignsPane({
+/** The designs of one project that may move, each to tick; the ones that may not are counted under them. */
+export function MovableDesigns({
   projectId,
-  aside,
-  corner,
-  only,
-  emptyTitle = "Dự án này chưa có bản thiết kế nào",
+  intoName,
+  movable,
+  chosen,
+  onToggle,
 }: {
   projectId: string;
-  aside?: (design: Design) => ReactNode;
-  /** Over the picture's top-right corner (the move dialog's check box). */
-  corner?: (design: Design) => ReactNode;
-  /** Shows only the designs it keeps (the ones that may move); the others are left out. */
-  only?: (design: Design) => boolean;
-  emptyTitle?: string;
+  /** The project they would go to. */
+  intoName: string;
+  movable: (design: Design) => boolean;
+  chosen: ReadonlySet<string>;
+  onToggle: (id: string, chosen: boolean) => void;
 }) {
   const designs = useProjectDesigns(projectId);
-  if (designs.isPending) return <DesignListSkeleton />;
-  if (designs.error && !designs.data) {
+  const grid = "grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-3";
+  if (designs.isPending) {
     return (
-      <DesignLoadError
-        error={designs.error}
-        onRetry={() => void designs.refetch()}
-        retrying={designs.isFetching}
-      />
+      <div
+        role="status"
+        aria-label="Đang tải danh sách thiết kế"
+        className={cn(grid, "animate-pulse motion-reduce:animate-none")}
+      >
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="bg-bg-muted h-44 rounded-[var(--r-md)]" />
+        ))}
+      </div>
     );
   }
-  const items = (designs.data ?? []).filter((design) => only?.(design) ?? true);
-  if (items.length === 0) return <EmptyState title={emptyTitle} />;
+  if (designs.error && !designs.data) {
+    return (
+      <Notice
+        urgent
+        title="Chưa tải được các bản thiết kế"
+        onRetry={() => void designs.refetch()}
+        retrying={designs.isFetching}
+      >
+        {describeDesignError(designs.error)}
+      </Notice>
+    );
+  }
+  const all = designs.data ?? [];
+  const items = all.filter(movable);
+  const staying = all.length - items.length;
   return (
-    <ul aria-label="Bản thiết kế của dự án" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-      {items.map((design) => {
-        const { title, subtitle, status } = designCardView(design);
-        return (
-          <li
-            key={design.id}
-            className="border-border-default bg-bg-surface flex flex-col overflow-hidden rounded-[var(--r-lg)] border"
-          >
-            <span className="bg-bg-subtle relative block aspect-[4/3]">
-              <DesignImage design={design} alt={`Bản xem trước ${title}`} sizes="220px" compact />
-              {corner ? <span className="absolute top-2 right-2">{corner(design)}</span> : null}
-            </span>
-            <span className="flex flex-col gap-1 p-3">
-              <DesignStatusBadge status={status} />
-              <span className="text-ink-primary line-clamp-2 text-sm font-semibold">{title}</span>
-              <span className="text-ink-tertiary text-xs break-words">{subtitle}</span>
-              {aside?.(design)}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** The two-column frame: projects on the left, the chosen project's designs on the right. */
-export function MovePickerFrame({
-  sidebar,
-  children,
-}: {
-  sidebar: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid min-h-0 flex-1 gap-4 sm:grid-cols-[14rem_minmax(0,1fr)]">
-      <nav className="border-border-default min-h-0 overflow-y-auto sm:border-r sm:pr-3">
-        {sidebar}
-      </nav>
-      <div className="min-h-0 overflow-y-auto">{children}</div>
-    </div>
+    <>
+      {items.length > 0 ? (
+        <ul aria-label="Bản thiết kế của dự án" className={grid}>
+          {items.map((design) => (
+            <li key={design.id}>
+              <label className="outline-ink-primary block cursor-pointer rounded-[var(--r-md)] outline-offset-4 has-[[data-state=checked]]:outline-2">
+                <GoodsPicture
+                  {...goodsOf(design)}
+                  sizes="14rem"
+                  className={cn("h-44 rounded-[var(--r-md)]", designPanes)}
+                />
+                <span className="mt-3 flex items-start gap-3">
+                  <Checkbox
+                    checked={chosen.has(design.id)}
+                    aria-label={`Chọn ${design.name} để chuyển vào ${intoName}`}
+                    onCheckedChange={(next) => onToggle(design.id, next === true)}
+                    className="border-border-strong mt-0.5 size-5"
+                  />
+                  <span className="text-note min-w-0">
+                    <span className="text-support line-clamp-2 font-semibold break-words">
+                      {design.name}
+                    </span>
+                    <span className="text-ink-secondary block">{productLine(design)}</span>
+                    <span className="block">{designStateName(design)}</span>
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {staying > 0 || items.length === 0 ? (
+        <p className={cn("text-note text-ink-secondary", items.length > 0 && "mt-6")}>
+          {items.length === 0
+            ? all.length === 0
+              ? "Dự án này chưa có bản thiết kế nào."
+              : "Dự án này không có bản nào chuyển được: bản đang chờ duyệt phải ở lại."
+            : `Còn ${staying} bản đang chờ duyệt nên phải ở lại.`}
+        </p>
+      ) : null}
+    </>
   );
 }

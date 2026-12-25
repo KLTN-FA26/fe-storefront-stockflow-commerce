@@ -18,6 +18,25 @@ export const TONE_BADGE_CLASSES: Record<SemanticTone, string> = {
   special: "bg-special/10 text-special-ink",
 };
 
+/** A state said in a word among others: its ink alone, no chip, so a column of states is not louder than its figures. */
+export const TONE_INK: Record<SemanticTone, string> = {
+  positive: "text-positive-ink",
+  info: "text-accent",
+  warning: "text-warning-ink",
+  danger: "text-danger-ink",
+  neutral: "text-ink-secondary",
+  muted: "text-ink-secondary",
+  special: "text-special-ink",
+};
+
+export function ToneWord({ label, tone }: { label: string; tone: SemanticTone }) {
+  return (
+    <span data-tone={tone} className={cn("font-semibold", TONE_INK[tone])}>
+      {label}
+    </span>
+  );
+}
+
 /**
  * Badge trạng thái cho một nhãn đã dịch và tone của nó — module tra nhãn / tone từ bảng của mình
  * (vd. `RETURN_STATUS_META`) rồi đưa vào đây, không tô màu trạng thái trong JSX.

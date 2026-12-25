@@ -1,63 +1,49 @@
 "use client";
 
-import { FileText, ImageIcon } from "lucide-react";
-
-import { formatFileSize } from "@/lib/format/number";
-
 import { getAttachmentLink } from "../api";
-import type { ChatAttachment } from "../types";
-import { AttachmentImage } from "./attachment-image";
+
+import { FileSheet } from "./file-sheet";
 import { useOpenLink } from "./use-open-link";
 
-/** A message's files; each opens through a 10-minute link (C7). */
+import type { ChatAttachment } from "../types";
+
+export const isPicture = (file: Pick<ChatAttachment, "contentType">) =>
+  Boolean(file.contentType?.startsWith("image/"));
+
+/** Files of a message, each as a named sheet that opens through a 10-minute link (C7). */
 export function AttachmentList({
   conversationId,
   attachments,
 }: {
   conversationId: string;
-  attachments: ChatAttachment[];
+  attachments: readonly ChatAttachment[];
 }) {
   const download = useOpenLink();
   if (attachments.length === 0) return null;
   return (
-    <div className="mt-1.5 space-y-1.5">
+    <div>
       <ul className="space-y-1.5">
         {attachments.map((file) => {
-          const isImage = Boolean(file.contentType?.startsWith("image/"));
-          const Icon = isImage ? ImageIcon : FileText;
           const name = file.fileName ?? "Tệp đính kèm";
-          const row = (
-            <button
-              type="button"
-              onClick={() =>
-                download.open(file.id, () => getAttachmentLink(conversationId, file.id))
-              }
-              disabled={download.busy === file.id}
-              aria-label={`Tải ${name}`}
-              className="focus-visible:ring-accent flex min-h-11 w-full items-center gap-2 rounded-[var(--r-md)] border border-current/30 px-2.5 text-left text-sm hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
-            >
-              <Icon aria-hidden className="size-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
-              {file.sizeBytes ? (
-                <span className="shrink-0 text-xs tabular-nums opacity-80">
-                  {formatFileSize(file.sizeBytes)}
-                </span>
-              ) : null}
-            </button>
-          );
           return (
             <li key={file.id}>
-              {isImage ? (
-                <AttachmentImage conversationId={conversationId} file={file} fallback={row} />
-              ) : (
-                row
-              )}
+              <button
+                type="button"
+                onClick={() =>
+                  download.open(file.id, () => getAttachmentLink(conversationId, file.id))
+                }
+                disabled={download.busy === file.id}
+                aria-label={`Mở ${name}`}
+                className="flex min-h-11 max-w-full items-center rounded-[var(--r-sm)] py-1 pr-2 text-left transition-opacity hover:opacity-85 disabled:opacity-60"
+              >
+                <FileSheet name={name} size={file.sizeBytes} />
+              </button>
             </li>
           );
         })}
       </ul>
       {download.error ? (
-        <p role="alert" className="text-xs">
+        <p role="alert" className="text-note mt-1">
           {download.error}
         </p>
       ) : null}
@@ -66,9 +52,9 @@ export function AttachmentList({
           href={download.fallback}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs underline"
+          className="text-note mt-1 inline-block font-semibold underline underline-offset-4"
         >
-          Mở file
+          Mở tệp
         </a>
       ) : null}
     </div>

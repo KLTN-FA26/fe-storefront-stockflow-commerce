@@ -18,10 +18,8 @@ export function OrderTotals({ subtotal, currency = "VND", note }: OrderTotalsPro
 
   return (
     <SurfaceCard as="section" className="space-y-3">
-      <h2 className="font-display text-ink-primary text-base font-bold sm:text-lg">
-        Tổng đơn hàng
-      </h2>
-      <div className="text-ink-secondary flex items-center justify-between gap-3 text-sm">
+      <h2 className="text-sub text-ink-primary font-semibold sm:text-lg">Tổng đơn hàng</h2>
+      <div className="text-ink-secondary text-note flex items-center justify-between gap-3">
         <span>Tạm tính</span>
         <span className="text-ink-primary font-medium tabular-nums">
           {formatter.format(subtotal)}
@@ -29,10 +27,10 @@ export function OrderTotals({ subtotal, currency = "VND", note }: OrderTotalsPro
       </div>
       <Separator />
       <div className="text-ink-primary flex items-baseline justify-between gap-3 font-bold">
-        <span className="text-base">Tổng cộng</span>
+        <span className="text-support">Tổng cộng</span>
         <span className="text-xl tabular-nums">{formatter.format(subtotal)}</span>
       </div>
-      {note ? <p className="text-ink-tertiary text-xs">{note}</p> : null}
+      {note ? <p className="text-ink-tertiary text-note">{note}</p> : null}
     </SurfaceCard>
   );
 }

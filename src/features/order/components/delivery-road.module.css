@@ -1,0 +1,38 @@
+/*
+ * The kerb a delivery is seen from: words to the left, the truck to the right with its tyres on a strip of road. On a
+ * narrow sheet the truck stands under the words. The strip is the public delivery page's (content/delivery/scene).
+ */
+.road {
+  --strip: 1.5rem;
+  position: relative;
+  display: grid;
+  overflow: clip;
+  padding-bottom: var(--strip);
+}
+.road::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(1.6 * var(--strip));
+  background: color-mix(in srgb, var(--stock-ink) 13%, var(--tone));
+}
+.words {
+  position: relative;
+  z-index: 1;
+}
+.truck {
+  position: relative;
+  align-self: end;
+  justify-self: end;
+  width: min(100% - 1.5rem, 24rem);
+  margin-right: 1.5rem;
+}
+@container (min-width: 40rem) {
+  .road {
+    grid-template-columns: minmax(0, 0.44fr) minmax(0, 0.56fr);
+    min-height: 18rem;
+  }
+  .truck {
+    width: min(100% - 1.5rem, 34rem);
+  }
+}

@@ -1,0 +1,100 @@
+/*
+  What answers the pointer, the same on every page with the shop's header: ink runs into a button, a line is drawn under
+  a name. Whatever moves by itself is in content/motion.css.
+*/
+
+:root {
+  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-pull: cubic-bezier(0.45, 0.05, 0.45, 1);
+  --m-quick: 220ms;
+}
+
+/* A button: ink runs in from the left, and the piece gives a little under the finger. */
+.m-press {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  transition:
+    background-color var(--m-quick) var(--m-ease),
+    scale var(--m-quick) var(--m-ease);
+}
+.m-press::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: currentColor;
+  opacity: 0.12;
+  scale: 0 1;
+  transform-origin: left;
+  transition: scale 320ms var(--m-ease);
+}
+.m-press:active {
+  scale: 0.975;
+}
+
+/* A link: the line under it drops and thickens. */
+.m-link {
+  transition:
+    text-decoration-thickness var(--m-quick) var(--m-ease),
+    text-underline-offset var(--m-quick) var(--m-ease);
+}
+.m-link:active {
+  opacity: 0.75;
+}
+
+/*
+ * A name under a thing: its line is drawn when the thing is pointed at. A real line: for a gradient, however plain, a
+ * browser first builds a program, and on a first visit the page stood still for it under the first hand.
+ */
+.m-underline {
+  position: relative;
+  display: inline-block;
+  margin-bottom: -0.125rem;
+  padding-bottom: 0.125rem;
+}
+.m-underline::after {
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 1px solid;
+  content: "";
+  transform-origin: 0 50%;
+  scale: 0 1;
+  transition: scale 320ms var(--m-ease);
+}
+:is(a, button):is(:hover, :focus-visible) .m-underline::after,
+[aria-current="page"] .m-underline::after {
+  scale: 1 1;
+}
+
+/*
+ * Large words that lead somewhere: another ink runs through them from the left. The words are set twice, one over the
+ * other (`data-reink`, unread), and the upper ones uncovered: a clip costs nothing to draw, a gradient in the letters
+ * cost a program of its own the first time one came into sight.
+ */
+.m-reink {
+  position: relative;
+}
+.m-reink::after {
+  content: attr(data-reink) / "";
+  position: absolute;
+  inset: 0;
+  color: var(--m-ink);
+  /* No line of it left at the start: a clip that keeps a sliver is drawn on every frame of a scroll. */
+  clip-path: inset(-0.25em 100% -0.25em 0);
+  transition: clip-path 520ms var(--m-ease);
+}
+.m-reink:is(:hover, :focus-visible)::after,
+:is(a, button):is(:hover, :focus-visible) .m-reink::after {
+  clip-path: inset(-0.25em -0.1em);
+}
+
+@media (hover: hover) {
+  .m-press:hover::before {
+    scale: 1 1;
+  }
+  .m-link:hover {
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+  }
+}

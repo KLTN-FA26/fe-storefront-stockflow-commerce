@@ -1,15 +1,12 @@
 import { DELIVER_BY_LABEL } from "@/constants/desired-delivery-dates";
 
 import { CONTRACT_STATUS, deliveryBatchStateOf, type StatusMeta } from "@/lib/domain/status-map";
-import {
-  INSTALLMENT_MILESTONE_LABEL,
-  installmentTitle,
-  type Installment,
-} from "@/lib/installments";
-import { formatDate } from "@/lib/format/date";
+import { installmentStatusMeta, type Installment } from "@/lib/installments";
+import { formatDate, formatDateRange } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 
 import type {
+  Contract,
   ContractBatch,
   ContractInstallment,
   ContractStatus,
@@ -24,7 +21,18 @@ export const CONTRACT_SECTION_ID = "hop-dong";
 export const CONTRACT_STATUS_META: Readonly<Record<ContractStatus, StatusMeta>> = CONTRACT_STATUS;
 
 /**
- * "15/12/2026 – 20/12/2026"; "Giao chậm nhất 15/12/2026" when both days are the same (kế hoạch 2 §B:
+ * Where a contract stands. The BE keeps one status for both: a contract the customer sent back, and one we draw up again
+ * because a supplement changed the order. The second is our doing, not something the customer asked for.
+ */
+export const contractStateMeta = (
+  contract: Pick<Contract, "status" | "revisingFor">,
+): StatusMeta =>
+  contract.status === "CHANGES_REQUESTED" && contract.revisingFor
+    ? { label: "Đang soạn lại", tone: "info" }
+    : CONTRACT_STATUS_META[contract.status];
+
+/**
+ * "15/12 – 20/12/2026"; "Giao chậm nhất 15/12/2026" when both days are the same (kế hoạch 2 §B:
  * Sales set one deadline, delivered any day up to it); "Chưa xác định" without a window. A contract
  * drawn up with a real range still reads as the range.
  */
@@ -33,78 +41,87 @@ export function batchWindow(batch: Pick<ContractBatch, "windowStart" | "windowEn
   if (windowStart && windowEnd) {
     return windowStart === windowEnd
       ? DELIVER_BY_LABEL(formatDate(windowEnd))
-      : `${formatDate(windowStart)} – ${formatDate(windowEnd)}`;
+      : formatDateRange(windowStart, windowEnd);
   }
   const day = windowStart ?? windowEnd;
   return day ? formatDate(day) : "Chưa xác định";
 }
 
 /**
- * When an installment is due (14 §4.3 step 12): its milestone, the days after it, and the delivery
- * batch it is tied to — "Khi ký hợp đồng", "Trước khi giao hàng · đợt giao 1", "30 ngày sau khi
- * giao hàng · đợt giao 2".
+ * When an installment is due (14 §4.3 step 12), in the words that follow its number: "khi ký hợp đồng", "trước lần giao
+ * 1", "30 ngày sau lần giao 2". What the contract calls it says the same again, except where its milestone is new to us.
  */
 export function installmentDue(installment: ContractInstallment): string {
-  const milestone = INSTALLMENT_MILESTONE_LABEL[installment.milestone];
+  const { milestone, name, deliveryBatchSeq: seq } = installment;
   const days = installment.dueDays ?? 0;
-  let when = milestone;
-  if (days > 0 && installment.milestone === "ON_SIGNING") when = `Trong ${days} ngày kể từ khi ký`;
-  if (days > 0 && installment.milestone === "AFTER_DELIVERY")
-    when = `${days} ngày sau khi giao hàng`;
-  return installment.deliveryBatchSeq != null
-    ? `${when} · đợt giao ${installment.deliveryBatchSeq}`
-    : when;
+  switch (milestone) {
+    case "ON_SIGNING":
+      return days > 0 ? `trong ${days} ngày kể từ khi ký` : "khi ký hợp đồng";
+    case "BEFORE_DELIVERY":
+      return seq == null ? "trước khi giao hàng" : `trước lần giao ${seq}`;
+    case "AFTER_DELIVERY":
+      return `${days > 0 ? `${days} ngày ` : ""}sau ${seq == null ? "khi giao hàng" : `lần giao ${seq}`}`;
+    default:
+      return name;
+  }
 }
 
-/** Why Sales moved a delivery window (17 BR-28), in the customer's words. */
-export const WINDOW_CHANGE_REASON_LABEL: Record<WindowChangeReason, string> = {
-  CUSTOMER_REQUEST: "Theo đề nghị của quý khách",
-  SELLER_DELAY: "Do bên bán giao trễ so với lịch",
-  UNKNOWN: "Lịch giao đã được điều chỉnh",
+/** Why a delivery window moved (17 BR-28), in the customer's words: the end of "Đã dời từ …". */
+const MOVED_BECAUSE: Readonly<Record<WindowChangeReason, string>> = {
+  CUSTOMER_REQUEST: " theo đề nghị của Quý khách",
+  SELLER_DELAY: " vì chúng tôi giao trễ so với lịch",
+  UNKNOWN: "",
 };
 
-/**
- * What the customer reads for a batch whose window Sales moved (17 §5.2: the batch is marked moved,
- * with its original window): the window in force, the contract's, why, and when. Null when it was
- * never moved or when the BE sent no windows to show.
- */
+/** The days of a window that is no longer in force: "từ 22/12 – 23/12/2026", "từ 23/12/2026" for a single deadline. */
+function fromDays(start: string | null | undefined, end: string | null | undefined): string {
+  if (start && end && start !== end) return ` từ ${formatDateRange(start, end)}`;
+  const day = end ?? start;
+  return day ? ` từ ${formatDate(day)}` : "";
+}
+
+/** What the customer reads for a batch of the schedule in force. */
 export interface EffectiveWindow {
-  /** The window in force, "15/12/2026 – 20/12/2026". */
+  /** The window in force, "15/12 – 20/12/2026". */
   window: string;
-  moved: boolean;
-  /** The window the contract was signed with, when the batch moved. */
-  contractWindow?: string;
-  reason?: string;
-  /** Date of the latest move, "28/11/2026". */
-  changedOn?: string;
+  /** Of a batch whose window moved (17 §5.2): the window it was signed with, and why. */
+  moved: string | null;
 }
 
 export function effectiveWindowOf(view: DeliveryBatchView | undefined): EffectiveWindow | null {
   if (!view || !(view.windowStart || view.windowEnd)) return null;
   const window = batchWindow(view);
   const latest = view.windowChanges.at(-1);
-  if (!latest) return { window, moved: false };
-  return {
-    window,
-    moved: true,
-    contractWindow: batchWindow({
-      windowStart: view.contractWindowStart,
-      windowEnd: view.contractWindowEnd,
-    }),
-    reason: WINDOW_CHANGE_REASON_LABEL[latest.reason],
-    ...(latest.changedAt ? { changedOn: formatDate(latest.changedAt) } : {}),
-  };
+  if (!latest) return { window, moved: null };
+  const signedWith = fromDays(view.contractWindowStart, view.contractWindowEnd);
+  return { window, moved: `Đã dời${signedWith}${MOVED_BECAUSE[latest.reason]}` };
 }
 
 /**
- * The badge of a batch of the schedule in force (E-SF1): Chờ hàng / Sẵn sàng / Đang giao / Đã giao /
- * Đã đóng, or none while the BE sends no state (an older BE).
+ * Where a batch of the schedule in force stands (E-SF1). None while the BE sends no state (an older BE), nor for one that
+ * is simply still to come: its days say so, and "being prepared" would be untrue of an order not paid for yet.
  */
 export function batchStateMeta(
   view: Pick<DeliveryBatchView, "state" | "late"> | undefined,
 ): StatusMeta | null {
-  if (!view?.state) return null;
+  if (!view?.state || (view.state === "AWAITING_STOCK" && !view.late)) return null;
   return deliveryBatchStateOf(view.state, view.late);
+}
+
+const LEFT_ALREADY: ReadonlySet<string> = new Set(["IN_DELIVERY", "DELIVERED", "CLOSED"]);
+
+/**
+ * The batches whose goods have not left yet, for the delivery sheet: the ones that have are told there as the deliveries
+ * they became. A batch the schedule in force does not speak of (an older BE) is still to come.
+ */
+export function batchesToCome<T extends Pick<ContractBatch, "seq">>(
+  batches: readonly T[],
+  effective: readonly DeliveryBatchView[] | undefined,
+): T[] {
+  return batches.filter(({ seq }) => {
+    const state = effective?.find((batch) => batch.seq === seq)?.state;
+    return !state || !LEFT_ALREADY.has(state);
+  });
 }
 
 type BatchKey = Pick<DeliveryBatchView, "seq" | "batchId">;
@@ -142,14 +159,6 @@ export function installmentsOfBatch<T extends BatchInstallment>(
   });
 }
 
-/** The installments tied to no batch (a deposit on signing, a fee item): listed once under the schedule. */
-export function installmentsOfNoBatch<T extends BatchInstallment>(installments: readonly T[]): T[] {
-  return installments.filter(
-    (installment) =>
-      live(installment) && !installment.deliveryBatchId && installment.deliveryBatchSeq == null,
-  );
-}
-
 const settled = (installment: BatchInstallment) =>
   installment.status === "PAID" || installment.outstanding <= 0;
 
@@ -172,10 +181,34 @@ export function batchInstallmentText(installment: BatchInstallment): string {
   }`;
 }
 
-/** An installment tied to no batch, in one line: "Đợt 1 · Đặt cọc: còn 22.842.000 ₫ · hạn ngày 24/11/2026". */
-export function unbatchedInstallmentText(installment: BatchInstallment): string {
-  const title = installmentTitle(installment);
-  if (settled(installment)) return `${title}: đã trả`;
-  const owed = `${title}: còn ${formatMoney(installment.outstanding, installment.currency)}`;
-  return installment.dueDate ? `${owed} · hạn ngày ${formatDate(installment.dueDate)}` : owed;
+/**
+ * Where an installment of the plan stands, under its amount: "Đã thanh toán", "Đến hạn · còn 22.842.000 ₫ · hạn ngày
+ * 24/11/2026". What is still owed is named only once a part of it has come in: before that it is the amount above.
+ */
+export function installmentStanding(
+  installment: BatchInstallment & Pick<Installment, "overdue" | "amount">,
+): StatusMeta {
+  const { label, tone } = installmentStatusMeta(installment);
+  if (settled(installment)) return { label, tone };
+  const { outstanding, amount, currency, dueDate } = installment;
+  return {
+    label: [
+      label,
+      outstanding < amount ? `còn ${formatMoney(outstanding, currency)}` : null,
+      dueDate ? `hạn ngày ${formatDate(dueDate)}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    tone,
+  };
+}
+
+/** What the plan of the contract does not list and the order asks for all the same: a fee opened since it was signed. */
+export function installmentsBesidePlan<T extends BatchInstallment>(
+  installments: readonly T[],
+  plan: readonly Pick<ContractInstallment, "seq">[],
+): T[] {
+  return installments.filter(
+    (installment) => live(installment) && !plan.some(({ seq }) => seq === installment.seq),
+  );
 }

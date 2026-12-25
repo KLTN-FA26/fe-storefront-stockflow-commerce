@@ -1,0 +1,1 @@
+Xe tải StockFlow; phí vận chuyển đến nơi nhận đã gồm trong đơn giá.

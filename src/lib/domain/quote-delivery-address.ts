@@ -61,6 +61,8 @@ export function hasDeliveryAddress(
 /** The heading of the address on the quote and in both acceptance forms. */
 export const QUOTE_DELIVERY_ADDRESS_LABEL = "Địa chỉ giao hàng";
 
-/** VC-8: accepting the quote confirms delivery to that address; the price already includes delivery there. */
-export const QUOTE_ACCEPT_CONFIRMS_ADDRESS =
-  "Chấp nhận báo giá là đồng ý giao tới địa chỉ này. Giá đã gồm giao tới địa chỉ này.";
+/** The price of a quote includes delivery to its address (owner 18/12). */
+export const QUOTE_ADDRESS_IN_PRICE = "Giá đã gồm giao tới địa chỉ này.";
+
+/** VC-8: accepting the quote confirms delivery to that address. */
+export const QUOTE_ACCEPT_CONFIRMS_ADDRESS = `Chấp nhận báo giá là đồng ý giao tới địa chỉ này. ${QUOTE_ADDRESS_IN_PRICE}`;

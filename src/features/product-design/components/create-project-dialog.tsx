@@ -25,9 +25,8 @@ import { describeProjectError } from "../errors";
 import { useCreateProject } from "../mutations";
 import { projectCreateInputSchema } from "../project-schemas";
 import type { CreateProjectInput } from "../types";
-import { DIALOG_FIXED_FOOTER, REQUIRED_MARK } from "./quote-request-parts";
-
-const FIELD_ERROR = "text-danger-ink text-sm";
+import { FIELD_ERROR, REQUIRED_MARK } from "./quote-request-parts";
+import { useDialogFocus } from "./use-dialog-focus";
 
 function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
   const router = useRouter();
@@ -55,11 +54,11 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
     ),
   );
   return (
-    <form onSubmit={submit} noValidate className="grid gap-4">
+    <form onSubmit={submit} noValidate className="grid gap-5">
       <DialogHeader>
         <DialogTitle>Tạo dự án</DialogTitle>
         <DialogDescription>
-          Dự án gom các bản thiết kế của một bộ sản phẩm và dùng chung ảnh, mẫu chữ.
+          Các bản trong một dự án dùng chung ảnh và mẫu chữ, và xin chung một báo giá.
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-2">
@@ -68,7 +67,7 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
         </Label>
         <Input
           id="project-name"
-          className="min-h-11"
+          placeholder="Ví dụ: Ly Tết 2027"
           aria-required="true"
           aria-invalid={errors.name ? true : undefined}
           aria-describedby={errors.name ? "project-name-error" : undefined}
@@ -96,21 +95,11 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
         ) : null}
       </div>
       {create.isError ? <Alert tone="danger">{describeProjectError(create.error)}</Alert> : null}
-      <DialogFooter className={DIALOG_FIXED_FOOTER}>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 rounded-[var(--r-md)] px-5"
-          onClick={onCancel}
-          disabled={create.isPending}
-        >
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={create.isPending}>
           Hủy
         </Button>
-        <Button
-          type="submit"
-          className="min-h-11 rounded-[var(--r-md)] px-5"
-          disabled={create.isPending || create.isSuccess}
-        >
+        <Button type="submit" disabled={create.isPending || create.isSuccess}>
           {create.isPending ? "Đang tạo..." : "Tạo dự án"}
         </Button>
       </DialogFooter>
@@ -126,9 +115,10 @@ export function CreateProjectDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const focus = useDialogFocus();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-bg-surface border-border-default max-h-[90dvh] gap-4 overflow-y-auto rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0 sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" {...focus}>
         <CreateProjectForm onCancel={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>

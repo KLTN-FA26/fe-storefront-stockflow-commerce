@@ -2,21 +2,26 @@
 
 import { Reply, Undo2 } from "lucide-react";
 
-import { CHAT_DEAL_TEXT as T } from "@/constants/chat-deal-text";
+import { cn } from "@/lib/cn";
+import { formatTime } from "@/lib/format/date";
 
-import { formatDateTime, formatTime, isToday } from "@/lib/format/date";
-
-import { ChatBubble } from "@/components/storefront/chat-bubble";
-
+import { answeredInWords } from "../asks";
 import { canReplyTo } from "../deal-selectors";
 import { canTakeBack } from "../selectors";
-import type { ChatMessage, ChatReplyTo } from "../types";
-import { AttachmentList } from "./attachment-list";
-import { CardView } from "./cards/card-view";
-import { DealTag } from "./deal-tag";
-import { ReplyQuote } from "./reply-quote";
+import { settledLineOf } from "../settled";
+import { isPaper } from "../talk-lines";
 
-interface MessageItemProps {
+import { AttachmentImage } from "./attachment-image";
+import { AttachmentList, isPicture } from "./attachment-list";
+import { Bubble, LineAction, SpeechLine } from "./bubble";
+import { PaperInTalk } from "./paper-in-talk";
+import { ReplyQuote } from "./reply-quote";
+import { TimeUnder } from "./time-under";
+
+import type { Place } from "../asks";
+import type { ChatMessage } from "../types";
+
+export interface MessageItemProps {
   conversationId: string;
   message: ChatMessage;
   /** The customer may act (chat-conversations:UPDATE). */
@@ -24,32 +29,26 @@ interface MessageItemProps {
   onTakeBack?: ((messageId: string) => void) | undefined;
   /** A CONTRACT card's signed copy, sent later in the thread. */
   signedCopyAt?: string | null | undefined;
-  /** First / last of a run of bubbles from the same person (ThreadLog `sameRun`); a lone one is both. */
+  /** The supplementary quote to be answered before this CONTRACT card can be signed. */
+  supplement?: Place | undefined;
+  /** The day said over it (`talkLinesOf`). */
+  under?: string | undefined;
+  /** First / last of what one person said in one go (`talkLinesOf`); a lone message is both. */
   first?: boolean;
   last?: boolean;
+  /** The person named at the head of the talk: only somebody else is named over their words. */
+  agent?: string | null | undefined;
+  /** Said under the customer's newest message. */
+  state?: string | undefined;
   /** "Trả lời": the composer quotes this message (chat by deal); absent where the customer cannot write. */
-  onReply?: ((message: ChatMessage) => void) | undefined;
+  onReply?: ((message: ChatMessage, answer?: string) => void) | undefined;
   /** A reply's quote was clicked: take the customer to the message it quotes. */
-  onJump?: ((replyTo: ChatReplyTo) => void) | undefined;
+  onJump?: ((place: Place) => void) | undefined;
 }
-
-const ACTION =
-  "text-ink-tertiary hover:text-ink-primary hover:bg-bg-muted focus-visible:ring-accent inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none";
-
-function ReplyButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} aria-label={T.reply} title={T.reply} className={ACTION}>
-      <Reply aria-hidden className="size-4" />
-    </button>
-  );
-}
-
-const timeOf = (iso: string) => (isToday(iso) ? formatTime(iso) : formatDateTime(iso));
 
 /**
- * One message of the thread. There is deliberately no branch for internal notes: they are dropped
- * before reaching here (schemas `isCustomerVisible`, 16 BR-07) and the storefront has no way to
- * draw one.
+ * One message of the talk. There is deliberately no branch for internal notes: they are dropped before reaching here
+ * (schemas `isCustomerVisible`, 16 BR-07) and the storefront has no way to draw one.
  */
 export function MessageItem({
   conversationId,
@@ -57,108 +56,133 @@ export function MessageItem({
   canAct,
   onTakeBack,
   signedCopyAt,
+  supplement,
+  under,
   first = true,
   last = true,
+  agent,
+  state,
   onReply,
   onJump,
 }: MessageItemProps) {
-  const fromCustomer = message.senderType === "CUSTOMER";
-  const side = fromCustomer ? "customer" : "agent";
-  const author = message.senderType === "SYSTEM" ? "Hệ thống" : (message.senderName ?? "Sale");
-  const time = timeOf(message.sentAt);
-  const tag = message.deal ? <DealTag deal={message.deal} /> : null;
-  const reply = onReply && canReplyTo(message) ? () => onReply(message) : null;
+  const mine = message.senderType === "CUSTOMER";
+  const reply =
+    onReply && canReplyTo(message) ? (answer?: string) => onReply(message, answer) : null;
+  const replyAction = reply ? (
+    // Which one, for those who hear a page full of them.
+    <LineAction label={`Trả lời tin nhắn ${formatTime(message.sentAt)}`} onClick={() => reply()}>
+      <Reply aria-hidden="true" className="size-4" />
+    </LineAction>
+  ) : null;
 
-  if (message.deleted) {
+  if (message.kind === "SYSTEM" && !message.deleted) {
     return (
-      <ChatBubble
-        side={side}
-        author={fromCustomer ? undefined : author}
-        timestamp={time}
-        muted
-        first={first}
-        last={last}
-      >
-        Tin nhắn đã được thu hồi
-      </ChatBubble>
-    );
-  }
-
-  if (message.kind === "CARD" && message.card) {
-    return (
-      // A card sits where Sale's bubbles do: after the avatar's room, with who sent it and when above it.
-      <div className="group/card flex flex-col items-start gap-1 pl-10">
-        <div className="flex max-w-md min-w-0 items-center gap-1.5 px-1">
-          <p className="text-ink-tertiary shrink-0 text-xs tabular-nums">
-            {author} · {time}
-          </p>
-          {tag}
-        </div>
-        <div className="flex w-full items-center gap-1">
-          <div className="max-w-md min-w-0 flex-1">
-            <CardView
-              conversationId={conversationId}
-              messageId={message.id}
-              card={message.card}
-              body={message.body}
-              canAct={canAct}
-              signedCopyAt={signedCopyAt}
-            />
-          </div>
-          {reply ? (
-            <div className="flex shrink-0 opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-              <ReplyButton onClick={reply} />
-            </div>
-          ) : null}
-        </div>
-      </div>
-    );
-  }
-
-  if (message.kind === "SYSTEM") {
-    return (
-      <p className="text-ink-tertiary flex items-center justify-center gap-1.5 text-center text-xs">
-        <span>
-          {message.body} · <span className="tabular-nums">{time}</span>
-        </span>
-        {tag}
+      <p className="text-note text-ink-secondary text-center text-pretty">
+        {message.body} <span className="tabular-nums">({formatTime(message.sentAt)})</span>
       </p>
     );
   }
 
+  if (isPaper(message) && message.card && !message.deleted) {
+    const line = settledLineOf(message.card, message.sentAt);
+    // The customer's own papers, a request for a price, stand on their side like their words; settled, in the stack.
+    const theirs = mine && !line;
+    return (
+      <div
+        className={cn("group/line relative flex items-start gap-1", theirs && "flex-row-reverse")}
+      >
+        <div className="w-[min(100%,44rem)] min-w-0">
+          <PaperInTalk
+            conversationId={conversationId}
+            message={message}
+            card={message.card}
+            line={line}
+            first={first}
+            last={last}
+            canAct={canAct}
+            signedCopyAt={signedCopyAt}
+            supplement={supplement}
+            under={under}
+            onReply={reply ?? undefined}
+            onJump={onJump}
+          />
+        </div>
+        {replyAction && !answeredInWords(message.card) ? (
+          <div
+            className={cn(
+              "shrink-0 opacity-0 transition-opacity group-hover/line:opacity-100 focus-within:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100",
+              // On a phone a paper has the whole width: this stands on the line of its hour, once the paper lies open.
+              "max-sm:absolute",
+              theirs ? "max-sm:left-0" : "max-sm:right-0",
+              line
+                ? "max-sm:bottom-1 max-sm:group-has-[[aria-expanded=false]]/line:hidden"
+                : "max-sm:-bottom-3",
+            )}
+          >
+            {replyAction}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  const name = !mine && first && message.senderName !== agent ? message.senderName : null;
   const takeBack = canAct && onTakeBack && canTakeBack(message);
+  const attached = message.deleted ? [] : message.attachments;
+  const pictures = attached.filter(isPicture);
+  const files = attached.filter((file) => !isPicture(file));
+  const words = message.deleted || message.replyTo || message.body || files.length > 0;
   return (
-    <ChatBubble
-      side={side}
-      author={fromCustomer ? undefined : author}
-      timestamp={message.editedAt ? `${time} · Đã chỉnh sửa` : time}
-      first={first}
-      last={last}
-      meta={tag}
-      actions={
-        takeBack || reply ? (
-          <>
-            {reply ? <ReplyButton onClick={reply} /> : null}
-            {takeBack ? (
-              <button
-                type="button"
-                onClick={() => onTakeBack(message.id)}
-                aria-label="Thu hồi"
-                title="Thu hồi tin nhắn"
-                className={ACTION}
-              >
-                <Undo2 aria-hidden className="size-4" />
-              </button>
-            ) : null}
-          </>
-        ) : undefined
-      }
-    >
-      {message.replyTo ? (
-        <ReplyQuote replyTo={message.replyTo} own={fromCustomer} onJump={onJump} />
+    <div>
+      {name ? <p className="text-note mb-1 font-semibold">{name}</p> : null}
+      <SpeechLine
+        mine={mine}
+        actions={
+          !message.deleted && (replyAction ?? takeBack) ? (
+            <>
+              {replyAction}
+              {takeBack ? (
+                <LineAction label="Thu hồi" onClick={() => onTakeBack(message.id)}>
+                  <Undo2 aria-hidden="true" className="size-4" />
+                </LineAction>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      >
+        {pictures.map((file) => (
+          <AttachmentImage
+            key={file.id}
+            conversationId={conversationId}
+            file={file}
+            fallback={<AttachmentList conversationId={conversationId} attachments={[file]} />}
+          />
+        ))}
+        {words ? (
+          <Bubble mine={mine} last={last} faded={Boolean(message.deleted)}>
+            {message.deleted ? (
+              "Tin nhắn đã được thu hồi"
+            ) : (
+              <>
+                {message.replyTo ? <ReplyQuote replyTo={message.replyTo} onJump={onJump} /> : null}
+                {message.body ? <span className="block">{message.body}</span> : null}
+                {files.length > 0 ? (
+                  <div className={cn(message.body && "mt-2")}>
+                    <AttachmentList conversationId={conversationId} attachments={files} />
+                  </div>
+                ) : null}
+              </>
+            )}
+          </Bubble>
+        ) : null}
+      </SpeechLine>
+      {last ? (
+        <TimeUnder
+          at={message.sentAt}
+          mine={mine}
+          extra={message.editedAt ? "đã sửa" : mine ? state : null}
+        />
       ) : null}
-      {message.body ? <span>{message.body}</span> : null}
-      <AttachmentList conversationId={conversationId} attachments={message.attachments} />
-    </ChatBubble>
+    </div>
   );
 }

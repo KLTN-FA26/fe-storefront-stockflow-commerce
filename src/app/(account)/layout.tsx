@@ -6,12 +6,12 @@ import { StorefrontShell } from "@/components/storefront/storefront-shell";
 import type { ReactNode } from "react";
 
 /**
- * The customer's account area (`/account/*`): the storefront header over the account rail and page, with no footer,
- * like the back office. Its own group beside `(storefront)` only to drop the footer; same session guard.
+ * The customer's account area (`/account/*`): the storefront header over their own pages, with no footer. Its own group
+ * beside `(storefront)` only to drop the footer; same session guard.
  */
 export default function AccountGroupLayout({ children }: { children: ReactNode }) {
   return (
-    <StorefrontShell footer={false} account>
+    <StorefrontShell footer={false}>
       <SessionGuard>
         <GoongMapKey>{children}</GoongMapKey>
       </SessionGuard>

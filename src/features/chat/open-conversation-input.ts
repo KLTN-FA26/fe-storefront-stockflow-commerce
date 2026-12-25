@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { FLOW_TEXT } from "@/constants/chat-open-conversation-input-text";
-
 import { chatContextKindSchema, chatTextSchema, clientMessageIdSchema } from "./schemas";
 
 /**
@@ -23,6 +21,6 @@ export const openConversationInputSchema = z
     fresh: z.boolean().optional(),
   })
   .refine((input) => (input.contextKind === undefined) === (input.contextId === undefined), {
-    message: FLOW_TEXT.openConversationInputText1,
+    message: "Liên kết thiếu thông tin cần trao đổi.",
     path: ["contextId"],
   });

@@ -3,94 +3,108 @@
 import Image from "next/image";
 import { useState } from "react";
 
-import { isPlaceholderImage, productShapeOf } from "@/lib/product-image";
+import { onTone } from "@/constants/tones";
+import { goodsPhoto } from "@/lib/catalog/goods-photo";
+import { goodsShare } from "@/lib/catalog/goods-words";
+import { cn } from "@/lib/cn";
 import { isRemoteImage } from "@/lib/remote-image";
 
-import { Skeleton } from "@/components/shared";
-import { Button } from "@/components/ui/button";
-
-import { ProductIllustration } from "./product-illustration";
-
-interface GalleryImage {
-  src: string;
-  alt: string;
-}
+import { goodsKind } from "./desk/goods";
+import { GoodsPicture } from "./desk/goods-picture";
 
 interface ImageGalleryProps {
-  images: GalleryImage[];
-  /** The product's name: without a real image, the drawing of its kind (sf-01). */
-  productName?: string | undefined;
+  images: readonly { src: string; alt: string }[];
+  /** What the product is called: without a photograph of its own, our picture of the bare product of its kind. */
+  said: readonly (string | null | undefined)[];
+  size?: string | null | undefined;
   /**
-   * The images are still being asked for. Until they answer, an empty list means "not known yet", not "none":
-   * drawing the product's kind then would flash a picture that is not this product before its own photos.
+   * The images are still being asked for. Until they answer, an empty list means "not known yet", not "none": another
+   * product's picture must not flash before its own photographs.
    */
   loading?: boolean;
+  /** Its height, or its place in the page. */
+  className?: string;
 }
 
+/** A product as large as the page gives it room, and its other photographs to turn to. */
 export function ImageGallery({
-  images: given,
-  productName = "",
+  images,
+  said,
+  size = null,
   loading = false,
+  className,
 }: ImageGalleryProps) {
   const [active, setActive] = useState(0);
-  // A placeholder service's grey box with the SKU on it is no image to a customer (sf-01).
-  const images = given.filter((image) => !isPlaceholderImage(image.src));
-  const selected = images[active] ?? images[0];
+  const photos = images.flatMap(({ src, alt }) => {
+    const photo = goodsPhoto(src);
+    return photo ? [{ src: photo, alt }] : [];
+  });
+  const shown = photos[active] ?? photos[0];
 
-  if (loading && !selected) {
-    return (
-      <Skeleton
-        role="status"
-        aria-label="Đang tải ảnh sản phẩm"
-        className="aspect-square w-full rounded-[var(--r-lg)] lg:aspect-[5/4]"
-      />
-    );
-  }
-
-  if (!selected) {
-    return (
-      <ProductIllustration
-        shape={productShapeOf(productName)}
-        className="border-border-default bg-bg-subtle aspect-square rounded-[var(--r-lg)] border"
-      />
-    );
-  }
-
+  const { style, ...tone } = onTone("white");
   return (
-    // Thumbnails run down the left of the picture on a wide screen, under it on a phone.
-    <div className="flex flex-col gap-3 lg:flex-row-reverse">
-      <div className="border-border-default bg-bg-subtle relative aspect-square min-w-0 flex-1 overflow-hidden rounded-[var(--r-lg)] border lg:aspect-[5/4]">
-        <Image
-          src={selected.src}
-          alt={selected.alt}
-          fill
-          unoptimized={isRemoteImage(selected.src)}
-          sizes="(min-width: 1024px) 50vw, 100vw"
-          className="object-contain"
+    <div className={cn("relative overflow-hidden", className)}>
+      {shown ? (
+        <div {...tone} style={style} className="bg-bg-surface relative h-full">
+          <Image
+            src={shown.src}
+            alt={shown.alt}
+            fill
+            unoptimized={isRemoteImage(shown.src)}
+            sizes="(min-width: 64rem) 50vw, 100vw"
+            className="object-contain p-6"
+          />
+          {photos.length > 1 ? (
+            <ul
+              aria-label="Ảnh sản phẩm"
+              className="absolute inset-x-5 bottom-5 flex flex-wrap gap-3"
+            >
+              {photos.map((photo, index) => (
+                <li key={`${index}-${photo.src}`}>
+                  <button
+                    type="button"
+                    aria-label={`Xem ảnh ${index + 1}`}
+                    aria-pressed={photo === shown}
+                    className="bg-bg-surface border-border-default aria-pressed:border-ink-primary relative block size-16 cursor-pointer overflow-hidden rounded-[var(--r-sm)] border aria-pressed:border-2"
+                    onClick={() => setActive(index)}
+                  >
+                    <Image
+                      src={photo.src}
+                      alt=""
+                      fill
+                      unoptimized={isRemoteImage(photo.src)}
+                      sizes="4rem"
+                      className="object-contain p-1"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : loading ? (
+        <div
+          role="status"
+          aria-label="Đang tải ảnh sản phẩm"
+          className="bg-ink-primary/10 h-full animate-pulse motion-reduce:animate-none"
         />
-      </div>
-      <div className="-m-1 flex shrink-0 gap-2 overflow-x-auto p-1 lg:max-h-[min(36rem,70dvh)] lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
-        {images.map((image, index) => (
-          <Button
-            key={`${index}-${image.src}`}
-            type="button"
-            variant="ghost"
-            aria-label={`Xem ảnh ${index + 1}`}
-            aria-pressed={active === index}
-            className={`bg-bg-surface relative size-20 shrink-0 overflow-hidden rounded-[var(--r-md)] border p-0 lg:size-24 ${active === index ? "border-accent ring-accent ring-1" : "border-border-default"}`}
-            onClick={() => setActive(index)}
-          >
-            <Image
-              src={image.src}
-              alt={image.alt}
-              fill
-              unoptimized={isRemoteImage(image.src)}
-              sizes="96px"
-              className="object-contain p-1"
-            />
-          </Button>
-        ))}
-      </div>
+      ) : (
+        <>
+          <GoodsPicture
+            said={said}
+            sizes="(min-width: 64rem) 50vw, 100vw"
+            tall={goodsShare(size, 0.7, 0.86)}
+            eager
+            className="h-full"
+          />
+          {/* A lid or a box has no picture here but the carton it comes in: it must not pass for the thing itself. */}
+          {goodsKind(...said) === "carton" ? (
+            <p className="text-note text-ink-primary absolute bottom-3 left-5">
+              Chưa có ảnh sản phẩm này
+            </p>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

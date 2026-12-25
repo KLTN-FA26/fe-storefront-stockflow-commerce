@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 
+import { cta } from "@/components/storefront/cta";
+import { CompanyFrame } from "@/components/storefront/desk/company-frame";
+import { Notice } from "@/components/storefront/desk/notice";
+import { PageNotice } from "@/components/storefront/page-notice";
 import { STORE_ROUTES } from "@/constants";
-import { Alert, EmptyState, PageHeader } from "@/components/shared";
-import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api/error";
 
 import { useCreateAddress, useUpdateAddress } from "../mutations";
@@ -29,7 +30,6 @@ export function AddressEditor({ addressId }: { addressId?: string }) {
   const [conflict, setConflict] = useState(false);
 
   const snapshot = addressId ? addresses?.find((a) => a.addressId === addressId) : undefined;
-  const backToList = () => router.push(STORE_ROUTES.account.addresses);
 
   const reloadAfterConflict = async () => {
     setConflict(true);
@@ -41,7 +41,7 @@ export function AddressEditor({ addressId }: { addressId?: string }) {
     if (!customerId) return;
     setConflict(false);
     const options = {
-      onSuccess: backToList,
+      onSuccess: () => router.push(STORE_ROUTES.account.addresses),
       onError: (err: ApiError) => {
         if (err.code === "OPTIMISTIC_LOCK") void reloadAfterConflict();
       },
@@ -55,51 +55,40 @@ export function AddressEditor({ addressId }: { addressId?: string }) {
     mutation.error && mutation.error.code !== "OPTIMISTIC_LOCK" ? mutation.error : null;
 
   return (
-    <>
-      <div className="mb-6 flex items-center gap-2">
-        <Button
-          variant="ghost"
-          className="size-11 rounded-full"
-          aria-label="Quay lại sổ địa chỉ"
-          onClick={backToList}
-        >
-          <ArrowLeft aria-hidden className="size-5" />
-        </Button>
-        <PageHeader title={addressId ? "Sửa địa chỉ" : "Thêm địa chỉ mới"} />
-      </div>
-
+    <CompanyFrame title={addressId ? "Sửa địa chỉ" : "Thêm địa chỉ"}>
       {isLoading ? (
         <AddressFormSkeleton />
       ) : error && !addresses ? (
         <AddressLoadError error={error} onRetry={() => void refetch()} retrying={isFetching} />
       ) : addressId && !snapshot ? (
-        <EmptyState
+        <PageNotice
           title="Không tìm thấy địa chỉ"
-          description="Địa chỉ này không còn trong sổ địa chỉ của bạn, có thể đã bị xóa."
           action={
-            <Button asChild className="h-11 rounded-[var(--r-md)]">
-              <Link href={STORE_ROUTES.account.addresses}>Về sổ địa chỉ</Link>
-            </Button>
+            <Link href={STORE_ROUTES.account.addresses} className={cta()}>
+              Về sổ địa chỉ
+            </Link>
+          }
+        >
+          Địa chỉ này không còn trong sổ của Quý khách, có thể đã bị xóa.
+        </PageNotice>
+      ) : (
+        <AddressForm
+          key={formKey}
+          snapshot={snapshot}
+          onSubmit={submit}
+          isSubmitting={mutation.isPending}
+          serverError={serverError}
+          notice={
+            conflict ? (
+              <Notice urgent title="Địa chỉ đã thay đổi ở nơi khác">
+                {isFetching
+                  ? "Đang tải lại bản mới nhất…"
+                  : "Bản mới nhất đã thay cho những gì Quý khách vừa nhập. Vui lòng kiểm tra rồi lưu lại."}
+              </Notice>
+            ) : null
           }
         />
-      ) : (
-        <div className="space-y-4">
-          {conflict && (
-            <Alert tone="warning" title="Địa chỉ đã thay đổi">
-              {isFetching
-                ? "Địa chỉ vừa được cập nhật ở nơi khác, đang tải lại bản mới nhất..."
-                : "Đã tải lại bản mới nhất, các thay đổi chưa lưu của bạn đã được thay bằng bản này. Vui lòng kiểm tra rồi lưu lại."}
-            </Alert>
-          )}
-          <AddressForm
-            key={formKey}
-            snapshot={snapshot}
-            onSubmit={submit}
-            isSubmitting={mutation.isPending}
-            serverError={serverError}
-          />
-        </div>
       )}
-    </>
+    </CompanyFrame>
   );
 }

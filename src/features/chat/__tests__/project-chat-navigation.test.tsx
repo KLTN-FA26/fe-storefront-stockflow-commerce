@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useQueryState } from "nuqs";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,11 @@ import { ChatHome } from "../components/chat-home";
 
 import { conversationJson, CONVERSATION_ID, QUOTE_ID } from "./fixtures";
 
+const replace = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, push: vi.fn() }),
+  usePathname: () => "/chat",
+}));
 vi.mock("../components/chat-thread-screen", () => ({
   ChatThreadScreen: ({ conversationId }: { conversationId: string }) => <p>{conversationId}</p>,
 }));
@@ -28,7 +33,11 @@ const page = (id: string, projectId: string) => ({
   hasNext: false,
   hasPrevious: false,
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  replace.mockReset();
+});
 
 function Workspace() {
   const [, setProject] = useQueryState("projectId");
@@ -39,6 +48,54 @@ function Workspace() {
     </>
   );
 }
+
+/** From 64rem up the list and a conversation lie side by side. */
+const windowIs = (wide: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: wide,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+const serveList = (items: unknown[]) =>
+  vi.spyOn(api, "get").mockImplementation(async (url) => ({
+    data:
+      url === "/identity/me/permissions"
+        ? permissions
+        : { ...page("thread-first", CONVERSATION_ID), items, totalElements: items.length },
+  }));
+
+describe("/chat itself", () => {
+  const older = conversationJson({ id: "older", lastMessageAt: "2026-12-01T03:00:00Z" });
+  const newer = conversationJson({ id: "newer", lastMessageAt: "2026-12-05T03:00:00Z" });
+
+  it("beside the list opens the conversation spoken in last, in place of its own address", async () => {
+    windowIs(true);
+    serveList([older, newer]);
+    renderWithProviders(<ChatHome />, { searchParams: "?page=2" });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat/newer?page=2"));
+    expect(screen.queryByRole("heading", { name: "Quý khách muốn in gì?" })).toBeNull();
+  });
+
+  it("on a phone leaves the customer at the list", async () => {
+    windowIs(false);
+    const get = serveList([older, newer]);
+    renderWithProviders(<ChatHome />);
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1));
+    await act(async () => {});
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("without any conversation begins one at once", async () => {
+    windowIs(true);
+    serveList([]);
+    renderWithProviders(<ChatHome />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Quý khách muốn in gì?" }),
+    ).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
 
 describe("project chat navigation", () => {
   it("does not keep the previous project's writable thread while the next selection loads", async () => {
@@ -64,12 +121,30 @@ describe("project chat navigation", () => {
     expect(await screen.findByText("thread-next")).toBeInTheDocument();
   });
 
-  it("never renders a conversation from a different project than the URL", async () => {
+  it("opens a project nobody wrote about yet, never a conversation of another one", async () => {
     vi.spyOn(api, "get").mockImplementation(async (url) => ({
       data: url === "/identity/me/permissions" ? permissions : page("wrong-thread", QUOTE_ID),
     }));
-    renderWithProviders(<ChatHome />, { searchParams: `?projectId=${CONVERSATION_ID}` });
-    expect(await screen.findByText("Chưa có cuộc trao đổi")).toBeInTheDocument();
+    renderWithProviders(<ChatHome projects={[{ id: CONVERSATION_ID, name: "Bộ ly mùa hè" }]} />, {
+      searchParams: `?projectId=${CONVERSATION_ID}`,
+    });
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Bộ ly mùa hè" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("wrong-thread")).not.toBeInTheDocument();
+  });
+
+  it("says when the project's conversation could not be read, and reads it again", async () => {
+    let fails = true;
+    vi.spyOn(api, "get").mockImplementation(async (url) => {
+      if (url === "/identity/me/permissions") return { data: permissions };
+      if (fails) throw new Error("offline");
+      return { data: page("thread-first", CONVERSATION_ID) };
+    });
+    renderWithProviders(<ChatHome />, { searchParams: `?projectId=${CONVERSATION_ID}` });
+    expect(await screen.findByText("Chưa mở được cuộc trò chuyện của dự án")).toBeInTheDocument();
+    fails = false;
+    await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText("thread-first")).toBeInTheDocument();
   });
 });

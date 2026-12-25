@@ -9,9 +9,11 @@ import {
   getCatalogVariant,
   getCatalogVariantGallery,
   getCatalogVariants,
+  getDesignableProducts,
   getSearchSuggestions,
+  getWholeCatalog,
 } from "./api";
-import { suggestionQueryOf } from "./schemas";
+import { DESIGNABLE_PAGE_SIZE_MAX, suggestionQueryOf } from "./schemas";
 import type { CatalogListParams } from "./types";
 
 export const catalogKeys = {
@@ -19,6 +21,9 @@ export const catalogKeys = {
   suggestions: (q: string) => [...catalogKeys.all, "suggestions", q] as const,
   variantLists: () => [...catalogKeys.all, "variant-list"] as const,
   variantList: (params: CatalogListParams) => [...catalogKeys.variantLists(), params] as const,
+  whole: (sort: CatalogListParams["sort"]) =>
+    [...catalogKeys.variantLists(), "whole", sort ?? null] as const,
+  designableSlugs: () => [...catalogKeys.all, "designable-slugs"] as const,
   variant: (slug: string) => [...catalogKeys.all, "variant", slug] as const,
   variantGallery: (slug: string) => [...catalogKeys.all, "variant-gallery", slug] as const,
   alternatives: (slug: string) => [...catalogKeys.all, "alternatives", slug] as const,
@@ -35,6 +40,40 @@ export function useCatalogVariants(params: CatalogListParams, enabled = true) {
     retry: retryTransient,
     ...QUERY_TIMES.list,
   });
+}
+
+/** The whole catalogue at once: it is short enough to be shown by its kinds, with nothing to page through. */
+export function useWholeCatalog(sort: CatalogListParams["sort"], enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.whole(sort),
+    queryFn: ({ signal }) => getWholeCatalog(sort, signal),
+    enabled,
+    placeholderData: keepPreviousData, // no flash when the order changes
+    retry: retryTransient,
+    ...QUERY_TIMES.list,
+  });
+}
+
+/**
+ * Whether a design can start on a variant. A card does not say it, the list of the designable goods does: undefined until
+ * it is read. A list longer than one page, or one that could not be read, answers yes to all: the design tool then says
+ * no by itself.
+ */
+export function useMayDesign(enabled = true): (slug: string) => boolean | undefined {
+  const { data, isError } = useQuery({
+    queryKey: catalogKeys.designableSlugs(),
+    queryFn: async ({ signal }) => {
+      const page = await getDesignableProducts({ page: 1, size: DESIGNABLE_PAGE_SIZE_MAX }, signal);
+      return page.hasNext
+        ? null
+        : page.items.flatMap(({ variants }) => variants.map(({ slug }) => slug));
+    },
+    enabled,
+    retry: retryTransient,
+    ...QUERY_TIMES.list,
+  });
+  // The list as last read holds, even when reading it again fails.
+  return (slug) => data?.includes(slug) ?? (data === null || isError ? true : undefined);
 }
 
 export function useCatalogVariant(slug: string, enabled = true) {

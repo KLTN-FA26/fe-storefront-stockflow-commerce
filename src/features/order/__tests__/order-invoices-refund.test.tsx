@@ -8,7 +8,7 @@ import { invoiceNumberText } from "@/lib/einvoices";
 import { beInvoice } from "@/lib/einvoices/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { OrderDeliveryCard } from "../components/order-detail-sections";
+import { OrderDeliveryCard } from "../components/order-delivery-card";
 import { OrderInvoicesCard } from "../components/order-invoices-card";
 import { OrderRefundCard } from "../components/order-refund-card";
 import { orderDtoSchema } from "../schemas";
@@ -73,27 +73,56 @@ describe("OrderInvoicesCard (kltn-docs 21 §4.3)", () => {
     expect(screen.queryByRole("list")).toBeNull();
   });
 
-  it("hides the card and its note while the goods have not gone out and nothing is invoiced (sf-07)", async () => {
-    const get = backend(["einvoices:READ"], { "/einvoices/me": () => page([]) });
-    const { container } = renderWithProviders(
+  it("says when an invoice comes while the goods have not gone out, and claims none is on its way (sf-07)", async () => {
+    backend(["einvoices:READ"], { "/einvoices/me": () => page([]) });
+    renderWithProviders(
       <OrderInvoicesCard
         order={order({ status: "PENDING_CONTRACT", statusGroup: "AWAITING_CONTRACT" })}
       />,
     );
-    await vi.waitFor(() => expect(get).toHaveBeenCalledWith("/einvoices/me", expect.anything()));
-    expect(container).toBeEmptyDOMElement();
+    expect(
+      await screen.findByText("Hóa đơn điện tử được phát hành sau mỗi đợt giao hàng."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Đang phát hành")).not.toBeInTheDocument();
+    expect(screen.queryByText("Chưa có hóa đơn")).not.toBeInTheDocument();
   });
 
-  it("shows nothing without einvoices:READ", async () => {
+  // A wrong tax code is put right before the first invoice, not after it.
+  const BUYER = { name: "CÔNG TY TNHH ĐẠI LÝ MINH LONG", taxCode: "0312345678-001" };
+
+  it("shows whom the invoices to come will be made out to, as the contract names the buyer", async () => {
+    backend(["einvoices:READ"], { "/einvoices/me": () => page([]) });
+    renderWithProviders(<OrderInvoicesCard order={order()} buyer={BUYER} />);
+    const facts = await screen.findByLabelText("Thông tin xuất hóa đơn");
+    expect(facts).toHaveTextContent(BUYER.name);
+    expect(facts).toHaveTextContent(BUYER.taxCode);
+    // An address the contract does not give is left out, not shown empty.
+    expect(facts).not.toHaveTextContent("Địa chỉ");
+  });
+
+  it("does not speak of invoices to come for a cancelled order", async () => {
+    backend(["einvoices:READ"], { "/einvoices/me": () => page([]) });
+    renderWithProviders(
+      <OrderInvoicesCard
+        order={order({ status: "CANCELLED", statusGroup: "CANCELLED", deliveryState: null })}
+        buyer={BUYER}
+      />,
+    );
+    expect(
+      await screen.findByText("Đơn đã hủy trước khi giao nên không có hóa đơn."),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Thông tin xuất hóa đơn")).not.toBeInTheDocument();
+  });
+
+  it("tells an account without einvoices:READ so, and asks the BE for nothing", async () => {
     const get = backend(["sales-orders:READ"], { "/einvoices/me": () => page([beInvoice()]) });
-    const { container } = renderWithProviders(
-      <OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />,
-    );
-    await vi.waitFor(() =>
-      expect(get).toHaveBeenCalledWith("/identity/me/permissions", expect.anything()),
-    );
+    renderWithProviders(<OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />);
+    expect(
+      await screen.findByText("Tài khoản của Quý khách không có quyền xem hóa đơn."),
+    ).toBeInTheDocument();
     expect(get).not.toHaveBeenCalledWith("/einvoices/me", expect.anything());
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByText("Đang phát hành")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 });
 
@@ -150,11 +179,7 @@ describe("OrderInvoicesCard — HT-1", () => {
         ),
     });
     renderWithProviders(<OrderInvoicesCard order={order({ deliveryState: "DELIVERED" })} />);
-    expect(
-      await screen.findByText(
-        "Hóa đơn này đã được thay thế; hóa đơn thay thế là hóa đơn có hiệu lực.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Đã được thay bằng hóa đơn khác.")).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
   });
 
@@ -172,7 +197,7 @@ describe("OrderInvoicesCard — HT-1", () => {
     );
     expect(await screen.findByText("Chưa có hóa đơn")).toBeInTheDocument();
     expect(screen.queryByRole("list")).toBeNull();
-    expect(container).not.toHaveTextContent(/lần giao|hóa đơn VAT|điều chỉnh/);
+    expect(container).not.toHaveTextContent(/(lần|đợt) giao|thuế GTGT|điều chỉnh/);
   });
 
   it("lists the invoices with no label or note when the order has some", async () => {
@@ -196,7 +221,7 @@ describe("OrderInvoicesCard — HT-1", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.queryByText("Đang phát hành")).toBeNull();
     expect(screen.queryByText("Chưa có hóa đơn")).toBeNull();
-    expect(container).not.toHaveTextContent(/Mỗi lần giao|Các lần giao còn lại/);
+    expect(container).not.toHaveTextContent(/mỗi (lần|đợt) giao|các (lần|đợt) giao còn lại/i);
   });
 });
 
@@ -204,6 +229,7 @@ describe("OrderDeliveryCard — failed deliveries (HT-1)", () => {
   it("shows why a delivery failed, and that a retry delivered it", () => {
     renderWithProviders(
       <OrderDeliveryCard
+        tracked={false}
         order={order({
           deliveryState: "DELIVERY_FAILED",
           shipments: [
@@ -223,12 +249,12 @@ describe("OrderDeliveryCard — failed deliveries (HT-1)", () => {
         })}
       />,
     );
-    const list = screen.getByRole("list", { name: "Lần giao không thành công" });
-    const [first, second] = within(list).getAllByRole("listitem");
-    expect(first).toHaveTextContent(/đã giao lại thành công/);
-    expect(first).toHaveTextContent("Không gặp được người nhận");
-    expect(second).toHaveTextContent(/giao không thành công/);
-    expect(second).toHaveTextContent("Địa chỉ giao hàng không đúng");
+    const first = screen.getByRole("article", { name: "Lần giao 1 ngày 10/11/2026" });
+    expect(first).toHaveTextContent(/Đã giao/);
+    expect(first).toHaveTextContent("Lần đầu chưa giao được: không gặp được người nhận.");
+    const second = screen.getByRole("article", { name: "Lần giao 2 ngày 12/11/2026" });
+    expect(second).toHaveTextContent(/Chưa giao được/);
+    expect(second).toHaveTextContent("Địa chỉ giao hàng không đúng.");
   });
 });
 

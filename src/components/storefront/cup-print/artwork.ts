@@ -1,6 +1,6 @@
 import { band, type Edge } from "./bands";
 import { CUP_FACE } from "./fonts";
-import { drawName, setName } from "./lettering";
+import { drawName, type Setting, setName } from "./lettering";
 
 /**
  * "Dòng chảy", the print of the sample cup: bands that flow round the wall as a range of hills, gathering in the
@@ -223,8 +223,27 @@ export function drawCupArtwork(
 /** Where the name's last line stands, down the print: clear of the 8 mm over the foot that a press leaves bare. */
 const NAME_LINE = 0.925;
 
-/** The most a name may take of its front, across. */
-const NAME_WIDE = 63;
+/** The most a name may take of its front, across: of a flat one, and of the cup's own, whose wall is shorter there. */
+export const NAME_WIDE = 63;
+export const NAME_ROUND = NAME_WIDE * wallAt(NAME_LINE);
+
+/** Sets a name, already in capitals, as it stands on the cup, `wide` millimetres at most. */
+export function setCupName(ctx: Ctx, name: string, wide: number): Setting {
+  const face = {
+    family: CUP_FACE,
+    weight: 650,
+    spacing: name.length > 10 ? 0.035 : 0.1,
+    cut: 64,
+    leading: 1.62,
+  };
+  return setName(ctx, name, face, {
+    wide,
+    high: 12.2,
+    // A short name has the room to be larger.
+    cap: name.length <= 5 ? 8.4 : 7.2,
+    whole: name.length <= 16,
+  });
+}
 
 /** The name in spaced capitals, its middle at x and its last line on y. `wall` is the height of the wall that narrows; 0 for a flat face. */
 function nameAt(
@@ -239,19 +258,6 @@ function nameAt(
   if (!name) return;
   // Low on the cup its wall is shorter than the print: letters are drawn wider there to come out true.
   const stretch = wall ? 1 / wallAt(y / wall) : 1;
-  const face = {
-    family: CUP_FACE,
-    weight: 650,
-    spacing: name.length > 10 ? 0.035 : 0.1,
-    cut: 64,
-    leading: 1.62,
-  };
-  const set = setName(ctx, name, face, {
-    wide: wide / stretch,
-    high: 12.2,
-    // A short name has the room to be larger.
-    cap: name.length <= 5 ? 8.4 : 7.2,
-    whole: name.length <= 16,
-  });
+  const set = setCupName(ctx, name, wide / stretch);
   drawName(ctx, set, x - (set.wide * stretch) / 2, y - set.tall, stretch, true);
 }

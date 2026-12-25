@@ -1,44 +1,50 @@
 import type { CustomerTransfer } from "@/lib/installments";
 
 import { registerMockRoute } from "./mock-adapter";
-import { mockInstallmentsOf } from "./mock-fixtures/installments";
-import { seededMockOrderId, type MockOrderBook } from "./mock-fixtures/orders";
+import type { mockInstallmentsOf } from "./mock-fixtures/installments";
+import type { MockOrderBook } from "./mock-fixtures/orders";
 
-/** A few matched transfers of this mock customer's signed contracts; no unmatched bank feed. */
+type MockInstallment = NonNullable<ReturnType<typeof mockInstallmentsOf>>[number];
+
+/**
+ * The transfers behind the money on this customer's installments, one for each that has any: on the day and under the
+ * reference its receipt bears (`installment` in orders.ts), so the two never tell a different story. No unmatched feed.
+ */
 export function mockCustomerTransfers(book: MockOrderBook): CustomerTransfer[] {
-  return [0, 1, 2].flatMap((index) => {
-    const order = book.ownOrder(seededMockOrderId(index));
-    // A transfer is money that came in: only an installment with something paid has one.
-    const installment =
-      order && mockInstallmentsOf(order)?.find((candidate) => candidate.paidAmount > 0);
-    if (!order || !installment) return [];
-    return [
-      {
+  const { items } = (
+    book.myInstallments({ size: 200 }).data as { data: { items: MockInstallment[] } }
+  ).data;
+  return items
+    .filter(({ paidAmount }) => paidAmount > 0)
+    .map((installment, index) => {
+      const { seq, name, contractNumber, orderId, orderNumber, paidAt, reachedAt } = installment;
+      const transactionAt = paidAt ?? reachedAt ?? new Date().toISOString();
+      return {
         id: `ba000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
-        transactionAt: new Date(Date.UTC(2026, 11, 3 - index, 3, 15)).toISOString(),
+        transactionAt,
         amount: installment.paidAmount,
-        content: `${installment.contractNumber} DOT ${installment.seq}`,
-        bankReference: `FT26337${1000 + index}`,
+        // What the transfer slip asks for, letter by letter.
+        content: `${contractNumber} DOT${seq}`,
+        bankReference: `FT${contractNumber.replace(/\D/g, "").slice(-8)}${seq}`,
         status: "RECORDED",
-        installmentSeq: installment.seq,
-        installmentName: installment.name,
-        contractNumber: installment.contractNumber,
-        orderNumber: installment.orderNumber,
-        receiptNumber: `PT-202612-${index}`,
+        installmentSeq: seq,
+        installmentName: name,
+        contractNumber,
+        orderNumber,
+        receiptNumber: `PT-${transactionAt.slice(0, 7).replace("-", "")}-${String(index + 1).padStart(4, "0")}`,
         matchedInstallments: [
           {
             installmentId: installment.installmentId,
-            installmentSeq: installment.seq,
-            installmentName: installment.name,
-            contractNumber: installment.contractNumber,
-            orderId: order.orderId,
-            orderNumber: order.orderNumber,
+            installmentSeq: seq,
+            installmentName: name,
+            contractNumber,
+            orderId,
+            orderNumber,
             customerId: book.customerId,
           },
         ],
-      } satisfies CustomerTransfer,
-    ];
-  });
+      } satisfies CustomerTransfer;
+    });
 }
 
 /** Registered before /installments/me/:installmentId, as the adapter matches in registration order. */

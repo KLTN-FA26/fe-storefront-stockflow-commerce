@@ -72,6 +72,11 @@ export const verificationDtoSchema = z.object({
   documentSha256: z.string().optional(),
   testCertificate: z.boolean().optional(),
 });
+/** The check of a file: BE says which of the two it is, the signed original or the copy made to be read. */
+export const fileCheckDtoSchema = z.object({
+  matches: z.boolean().optional(),
+  file: z.enum(["ORIGINAL", "VIEW_COPY"]).nullish().catch(null),
+});
 // HOP-DONG-API 2026-11-28, QĐ-3: named signer, title and explicit consent; six numeric OTP digits.
 export const signingInputSchema = z.object({
   signerName: z.string().trim().min(1, "Nhập họ tên người ký").max(200, "Tối đa 200 ký tự"),
@@ -99,12 +104,14 @@ export const pdfInputSchema = z.object({
           file.size <= 20 * 1024 * 1024 &&
           (file.type === "application/pdf" || (!file.type && /\.pdf$/i.test(file.name))),
         ),
-      "Chọn file PDF không rỗng, tối đa 20 MB",
+      "Chọn tệp PDF có nội dung, tối đa 20 MB",
     ),
 });
 export const uploadSigningInputSchema = signerInputSchema.extend(pdfInputSchema.shape);
 export type Signature = z.infer<typeof signatureDtoSchema>;
 export type Inspection = z.infer<typeof inspectionDtoSchema>;
+export type Verification = z.infer<typeof verificationDtoSchema>;
+export type FileCheck = z.infer<typeof fileCheckDtoSchema>;
 export type SigningInput = z.infer<typeof signingInputSchema>;
 export const ELECTRONIC_CONSENT =
   "Hai Bên đồng ý giao kết và ký Hợp đồng này bằng phương tiện điện tử trên cổng khách hàng; chữ ký điện tử của mỗi Bên có giá trị như chữ ký trên văn bản giấy theo thỏa thuận này";

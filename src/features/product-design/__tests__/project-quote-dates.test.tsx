@@ -12,14 +12,15 @@ import { pickDate } from "@/test/date-picker";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { addDesignToProject, addProjectQuoteLines, createProject, getProject } from "../api";
-import { currentQuoteRequest, useProjectQuoteRequests } from "../quote-request-queries";
+import { useProjectQuoteRequests } from "../quote-request-queries";
+import { ProjectNextStep } from "../components/project-next-step";
 import { ProjectQuoteSection } from "../components/project-quote-section";
-import { ProjectSteps } from "../components/project-steps";
+import { projectStanding } from "../components/project-standing";
 import type { DesignProject } from "../types";
 
 import { designBackend, type DesignBackend } from "./design-backend";
 
-// Kế hoạch 2 §C: "Tôi muốn giao nhiều đợt" on the project's quote request: the one date seeds batch
+// Kế hoạch 2 §C: several deliveries on the project's quote request: the one date seeds batch
 // 1, every row says what is wrong with it, the list is sent sorted and the request shows it.
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
@@ -32,7 +33,8 @@ const YEAR = new Date().getFullYear() + 1;
 const LATE = `${YEAR}-12-31`;
 const EARLY = `${YEAR}-12-10`;
 const FIRST_READ = { timeout: 3000 } as const;
-const DATE_LABEL = "Ngày giao mong muốn (không bắt buộc)";
+const DATE_LABEL = "Ngày giao mong muốn";
+const CARTONS = /^Số thùng của /;
 
 let backend: DesignBackend;
 beforeEach(async () => {
@@ -40,54 +42,62 @@ beforeEach(async () => {
   backend = await designBackend();
 });
 
+/** The cover's next step and the slip, as the project's page puts them together. */
 function ProjectQuoteView({ project }: { project: DesignProject }) {
   const [asking, setAsking] = useState(false);
   const requests = useProjectQuoteRequests(project.id);
   return (
     <>
-      <ProjectSteps
-        stage="quote"
-        designs={project.designs}
+      <ProjectNextStep
+        standing={projectStanding(project, project.designs, requests.data)}
         createGate={{ allowed: true }}
-        quoteRequest={currentQuoteRequest(requests.data)}
-        mayAskQuote
-        onAskQuote={() => setAsking(true)}
+        mayAsk
+        askReady={requests.isSuccess}
+        onCreate={vi.fn()}
+        onAsk={() => setAsking(true)}
       />
       <ProjectQuoteSection
         project={project}
         designs={project.designs}
         asking={asking}
         onAskingChange={setAsking}
+        stateTold
       />
     </>
   );
 }
 
-it("has one request CTA across the steps and section, and resets the dialog on reopening", async () => {
+it("opens one dialog from the cover and from the slip, and resets it on reopening", async () => {
   const user = userEvent.setup();
   const { id } = await createProject({ name: "Bộ ly" });
   await addDesignToProject(id, MOCK_DESIGN_IDS.approved);
   const project = await getProject(id);
   renderWithProviders(<ProjectQuoteView project={project} />);
-  expect(screen.getAllByRole("button", { name: "Yêu cầu báo giá" })).toHaveLength(1);
-  await user.click(screen.getByRole("button", { name: "Yêu cầu báo giá" }));
+  const ask = screen.getByRole("button", { name: "Yêu cầu báo giá" });
+  await waitFor(() => expect(ask).toBeEnabled(), FIRST_READ);
+  await user.click(ask);
   const dialog = await screen.findByRole("dialog", { name: "Yêu cầu báo giá" });
   const checkbox = await within(dialog).findByRole("checkbox", undefined, FIRST_READ);
-  expect(within(dialog).getByText(project.designs[0]!.customerSku!)).toBeInTheDocument();
-  await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "42");
+  // Told by its name; its code is only for telling two of one name apart.
+  expect(within(dialog).getByText(project.designs[0]!.name)).toBeInTheDocument();
+  expect(within(dialog).queryByText(project.designs[0]!.customerSku!)).toBeNull();
+  await user.type(within(dialog).getByLabelText(CARTONS), "42");
   await user.click(checkbox);
-  expect(within(dialog).getByRole("button", { name: "Gửi yêu cầu" })).toBeDisabled();
+  await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
+  expect(await within(dialog).findByText("Chọn ít nhất một bản thiết kế.")).toBeInTheDocument();
   await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
-  await user.click(screen.getByRole("button", { name: "Yêu cầu báo giá" }));
-  const reopened = await screen.findByRole("dialog");
+  await user.click(screen.getByRole("button", { name: "Điền và gửi" }));
+  const reopened = await screen.findByRole("dialog", { name: "Yêu cầu báo giá" });
   expect(await within(reopened).findByRole("checkbox", undefined, FIRST_READ)).toBeChecked();
-  expect(within(reopened).getByLabelText("Số thùng mong muốn")).toHaveValue(null);
+  expect(within(reopened).getByLabelText(CARTONS)).toHaveValue(null);
 });
 
-it("keeps one additional-request action when the project already has a quote", async () => {
+it("asks for the rest once, on the cover, when the project already has a quote", async () => {
   const { id } = await createProject({ name: "Bộ ly" });
   await addDesignToProject(id, MOCK_DESIGN_IDS.approved);
   const project = await getProject(id);
+  const [quoted] = project.designs;
+  const free = { ...quoted!, id: "7d51f000-0000-4000-8000-0000000000d9", name: "Túi kraft" };
   const { request } = await addProjectQuoteLines(id, {
     lines: [{ designId: MOCK_DESIGN_IDS.approved, cartons: 10 }],
   });
@@ -103,15 +113,34 @@ it("keeps one additional-request action when the project already has a quote", a
           closedOutcome: "QUOTED",
           quoteId: "5a1e0000-0000-4000-8000-000000000001",
           quoteNumber: "QT-001",
+          // While the quote is in play its designs are held by it.
+          lines: request.lines.map((line) => ({
+            ...line,
+            alreadyOn: [{ where: "QUOTE", number: "QT-001", cartons: 10 }],
+          })),
         },
       ],
     },
   }));
-  renderWithProviders(<ProjectQuoteView project={project} />);
-  await screen.findByText("Dự án đã có báo giá QT-001", undefined, FIRST_READ);
-  expect(screen.getAllByRole("button", { name: "Yêu cầu thêm" })).toHaveLength(1);
+  const quote = "/account/quotes/5a1e0000-0000-4000-8000-000000000001";
+  const { unmount } = renderWithProviders(
+    <ProjectQuoteView project={{ ...project, designs: [quoted!, free] }} />,
+  );
+  expect(await screen.findByRole("link", { name: "Xem báo giá" }, FIRST_READ)).toHaveAttribute(
+    "href",
+    quote,
+  );
+  expect(screen.getAllByRole("button", { name: "Xin báo giá 1 bản còn lại" })).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "Yêu cầu báo giá" })).toBeNull();
-  expect(screen.getByRole("heading", { name: "Báo giá của dự án" })).toBeInTheDocument();
+  const slip = screen.getByRole("region", { name: "Yêu cầu báo giá" });
+  // The cover leads to the quote: the slip beside it does not offer it a second time.
+  expect(within(slip).queryByRole("link")).toBeNull();
+  unmount();
+
+  // Every design is on the quote: nothing is left to ask for.
+  renderWithProviders(<ProjectQuoteView project={project} />);
+  await screen.findByRole("link", { name: "Xem báo giá" }, FIRST_READ);
+  expect(screen.queryByRole("button", { name: /^Xin báo giá/ })).toBeNull();
 });
 
 it("distinguishes identical names by each design's SKU and preview", async () => {
@@ -132,19 +161,21 @@ it("distinguishes identical names by each design's SKU and preview", async () =>
     previewUrl: "/second.png",
   };
   renderWithProviders(<ProjectQuoteSection project={project} designs={[first, second]} />);
-  await user.click(await screen.findByRole("button", { name: "Yêu cầu báo giá" }, FIRST_READ));
+  await user.click(await screen.findByRole("button", { name: "Điền và gửi" }, FIRST_READ));
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByText("SKU-01", undefined, FIRST_READ);
   expect(within(dialog).getByText("SKU-02")).toBeInTheDocument();
   const rows = within(dialog).getAllByRole("listitem");
-  for (const [index, sku] of ["SKU-01", "SKU-02"].entries()) {
-    expect(within(rows[index]!).getByText(sku)).toBeInTheDocument();
-    expect(within(rows[index]!).getByRole("img", { name: "Ly 12-oz" })).toBeInTheDocument();
+  for (const [index, [sku, picture]] of [
+    ["SKU-01", "first.png"],
+    ["SKU-02", "second.png"],
+  ].entries()) {
+    const row = rows[index]!;
+    expect(within(row).getByRole("checkbox", { name: /^Ly 12-oz/ })).toBeInTheDocument();
+    expect(within(row).getByText(sku!)).toBeInTheDocument();
+    // Its name stands beside the picture, so the picture says nothing of its own.
+    expect(within(row).getByAltText("").getAttribute("src")).toContain(picture);
   }
-  expect(within(dialog).getAllByRole("img")[0]).not.toHaveAttribute(
-    "src",
-    within(dialog).getAllByRole("img")[1]!.getAttribute("src"),
-  );
 });
 
 it("hides delivery fields on merge, restores separate validation and sends no delivery fields", async () => {
@@ -178,7 +209,7 @@ it("hides delivery fields on merge, restores separate validation and sends no de
     },
   }));
   renderWithProviders(<ProjectQuoteSection project={project} designs={project.designs} />);
-  await user.click(await screen.findByRole("button", { name: "Yêu cầu báo giá" }, FIRST_READ));
+  await user.click(await screen.findByRole("button", { name: "Điền và gửi" }, FIRST_READ));
   const dialog = await screen.findByRole("dialog");
   const merge = await within(dialog).findByRole("radio", { name: /SO-001/ }, FIRST_READ);
   const address = within(dialog).getByRole("combobox");
@@ -187,7 +218,7 @@ it("hides delivery fields on merge, restores separate validation and sends no de
   expect(
     destination.compareDocumentPosition(address) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "40");
+  await user.type(within(dialog).getByLabelText(CARTONS), "40");
   await user.click(within(dialog).getByRole("switch", { name: D.multiple }));
   await user.click(merge);
   expect(within(dialog).queryByRole("combobox")).toBeNull();
@@ -224,12 +255,12 @@ describe("ProjectQuoteSection: several delivery dates", () => {
     const project = await getProject(id);
     renderWithProviders(<ProjectQuoteSection project={project} designs={project.designs} />);
 
-    await user.click(await screen.findByRole("button", { name: "Yêu cầu báo giá" }, FIRST_READ));
+    await user.click(await screen.findByRole("button", { name: "Điền và gửi" }, FIRST_READ));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findAllByRole("checkbox", undefined, FIRST_READ);
-    await user.type(within(dialog).getByLabelText("Số thùng mong muốn"), "40");
+    await user.type(within(dialog).getByLabelText(CARTONS), "40");
     await pickDate(user, within(dialog).getByLabelText(DATE_LABEL), LATE);
-    expect(within(dialog).getByText(D.hint)).toBeInTheDocument();
+    expect(within(dialog).getByText("Lịch chính thức nằm trong hợp đồng.")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("switch", { name: D.multiple }));
     // The one date is batch 1; batch 2 waits for its date.
@@ -249,11 +280,7 @@ describe("ProjectQuoteSection: several delivery dates", () => {
     expect(within(dialog).getByLabelText("Đợt 2")).toHaveTextContent(formatDate(LATE));
 
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
-    await within(dialog).findByText(
-      "Đã gửi yêu cầu, Sale sẽ liên hệ qua chat.",
-      undefined,
-      FIRST_READ,
-    );
+    await within(dialog).findByText(/^Đã gửi yêu cầu\./, undefined, FIRST_READ);
     expect(backend.post).toHaveBeenCalledWith(
       `/design-projects/${id}/quote-request-lines`,
       expect.objectContaining({
@@ -265,11 +292,8 @@ describe("ProjectQuoteSection: several delivery dates", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Đóng" }));
     expect(
-      await screen.findByText(
-        new RegExp(D.batches(2, `${formatDate(EARLY)}, ${formatDate(LATE)}`)),
-        undefined,
-        FIRST_READ,
-      ),
+      await screen.findByText(`Đợt 1: ${formatDate(EARLY)}`, undefined, FIRST_READ),
     ).toBeInTheDocument();
+    expect(screen.getByText(`Đợt 2: ${formatDate(LATE)}`)).toBeInTheDocument();
   });
 });

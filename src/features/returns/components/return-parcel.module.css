@@ -1,0 +1,26 @@
+/*
+ * The carton as the customer sends it back, whole, and on it the label it has to carry. Everything hangs from the foot of
+ * the window in shares of its width, so the label grows upwards over the cardboard when an address is long, and always
+ * covers the blank one of the picture. --p is the picture's width.
+ */
+.window {
+  --p: 126cqw;
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+}
+.carton {
+  position: absolute;
+  bottom: calc(-0.0847 * var(--p) + 4cqw);
+  left: calc(-0.111 * var(--p) + 3.4cqw);
+  width: var(--p);
+  max-width: none;
+  height: auto;
+}
+.label {
+  position: absolute;
+  right: calc(100cqw - (0.698 * var(--p) + 3.4cqw));
+  bottom: calc(0.0398 * var(--p) + 4cqw);
+  width: 64cqw;
+  min-height: calc(0.244 * var(--p));
+}

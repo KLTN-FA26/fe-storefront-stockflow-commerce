@@ -74,7 +74,7 @@ describe("orderItemsSummary (UI/UX 27/11 sf-06)", () => {
       "Ly giấy in logo",
     );
     expect(orderItemsSummary({ firstItemName: "Ly giấy in logo", lineCount: 3 })).toBe(
-      "Ly giấy in logo và 2 sản phẩm khác",
+      "Ly giấy in logo và 2 mặt hàng khác",
     );
   });
 

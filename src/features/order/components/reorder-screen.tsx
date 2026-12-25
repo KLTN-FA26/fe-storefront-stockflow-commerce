@@ -2,34 +2,54 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, CircleCheck, MessageCircle, RotateCw } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
-import { Alert, Skeleton } from "@/components/shared";
-import { SurfaceCard } from "@/components/storefront/layout";
-import { Button } from "@/components/ui/button";
-import { formatNumber } from "@/lib/format";
+import { cta } from "@/components/storefront/cta";
+import { deskColumn } from "@/components/storefront/desk/desk-page";
+import { PageNotice } from "@/components/storefront/page-notice";
+import { cn } from "@/lib/cn";
+import { formatNumber } from "@/lib/format/number";
 
-import { isApiError } from "../errors";
-import {
-  blockedReasonText,
-  requestableLines,
-  useReorderDraft,
-  type ReorderDraft,
-  type ReorderLine,
-  type ReorderProject,
-} from "../reorder-draft";
+import { describeError, isApiError } from "../errors";
+import { useOrder } from "../queries";
+import { useReorderDraft } from "../reorder-draft";
+import { canAskAgain, reorderItems } from "../reorder-items";
+import { NextSteps } from "./next-steps";
+import { OrderTaskCover, OrderTaskHalted } from "./order-task-cover";
+import { OrderTaskSkeleton } from "./order-task-skeleton";
+import { ReorderDocket } from "./reorder-docket";
+import { ReorderLeftOut } from "./reorder-left-out";
+import { ReorderProject, type ReorderProjectAction } from "./reorder-project";
 
-/** What the page hands the quote form of one project (composed by the app page from the design feature). */
-export type ReorderProjectAction = {
-  project: ReorderProject;
-  lines: { designId: string; cartons: number }[];
-  deliveryAddressId: string | null;
-  desiredBatchCount: number | null;
-  /** The project to send now: its button is the main one. */
-  current: boolean;
-  onSent: () => void;
-};
+export type { ReorderProjectAction } from "./reorder-project";
+
+const NEXT = [
+  {
+    title: "Chúng tôi gửi báo giá",
+    text: "Nhân viên kinh doanh trả lời trong phần chat của dự án. Đơn giá theo báo giá mới.",
+  },
+  {
+    title: "Quý khách ký hợp đồng",
+    text: "Khi Quý khách chấp nhận báo giá, chúng tôi lập đơn mới và gửi hợp đồng để ký.",
+  },
+  {
+    title: "Chúng tôi in và giao",
+    text: "Đơn được xác nhận sau khi khoản thanh toán khi ký (nếu có) đã đủ, rồi vào sản xuất.",
+  },
+];
+
+/** Where the requests stand, in the cover's one sentence. */
+function Standing({ asked, sent }: { asked: number; sent: number }) {
+  if (asked === 0) return <p>Không có mặt hàng nào đặt lại được.</p>;
+  if (sent === asked) return <p>Đã gửi hết yêu cầu báo giá.</p>;
+  return asked > 1 ? (
+    <p className="tabular-nums">
+      Mỗi dự án gửi một yêu cầu báo giá. Đã gửi {formatNumber(sent)}/{formatNumber(asked)}.
+    </p>
+  ) : (
+    <p>Quý khách chọn số thùng cho lần này, rồi gửi yêu cầu báo giá.</p>
+  );
+}
 
 /**
  * `/account/orders/{id}/reorder`: an old order read as new quote requests (HOP-DONG-API-B §B6), one per design project,
@@ -44,191 +64,100 @@ export function ReorderScreen({
   renderProjectAction: (action: ReorderProjectAction) => ReactNode;
 }) {
   const draft = useReorderDraft(orderId);
+  // For the pictures, the names and the total of last time; nothing waits for it, and nothing fails with it.
+  const order = useOrder(orderId);
   const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
 
-  return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Link
-          href={STORE_ROUTES.account.orders.detail(orderId)}
-          className="text-ink-secondary hover:text-ink-primary focus-visible:ring-accent -ml-2 inline-flex min-h-11 items-center rounded-full px-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
-        >
-          <ChevronLeft aria-hidden className="mr-1 size-4" />
-          Về đơn hàng
-        </Link>
-        <h1 className="font-display text-ink-primary text-2xl font-bold tracking-tight">Đặt lại</h1>
-        <p className="text-ink-secondary text-sm">
-          Mỗi dự án gửi một yêu cầu báo giá. Số thùng sửa được trước khi gửi.
-        </p>
-      </div>
-      <ReorderBody
-        draft={draft.data}
-        pending={draft.isPending}
-        error={draft.error}
-        retrying={draft.isFetching}
-        onRetry={() => void draft.refetch()}
-        sent={sent}
-        onSent={(projectId) => setSent((now) => new Set([...now, projectId]))}
-        renderProjectAction={renderProjectAction}
-      />
-      <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-4">
-        <Link href={STORE_ROUTES.chat.about("ORDER", orderId)}>
-          <MessageCircle aria-hidden className="mr-2 size-4" />
-          Chat tư vấn
-        </Link>
-      </Button>
-    </div>
+  if (draft.isPending) return <OrderTaskSkeleton label="Đang đọc đơn cũ" />;
+  const chat = (
+    <Link href={STORE_ROUTES.chat.about("ORDER", orderId)} className={cta({ look: "outline" })}>
+      Chat tư vấn
+    </Link>
   );
-}
-
-function ReorderBody({
-  draft,
-  pending,
-  error,
-  retrying,
-  onRetry,
-  sent,
-  onSent,
-  renderProjectAction,
-}: {
-  draft: ReorderDraft | undefined;
-  pending: boolean;
-  error: unknown;
-  retrying: boolean;
-  onRetry: () => void;
-  sent: ReadonlySet<string>;
-  onSent: (projectId: string) => void;
-  renderProjectAction: (action: ReorderProjectAction) => ReactNode;
-}) {
-  if (pending)
-    return <Skeleton role="status" aria-label="Đang đọc đơn cũ" className="h-48 w-full" />;
-  if (!draft) {
-    const missing = isApiError(error) && error.status === 404;
+  if (!draft.data) {
     return (
-      <div role="alert">
-        <Alert
-          tone={missing ? "warning" : "danger"}
-          title={missing ? "Không đặt lại được đơn này." : "Chưa đọc được đơn cũ."}
-        >
-          {missing ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              disabled={retrying}
-              onClick={onRetry}
-            >
-              <RotateCw aria-hidden className="mr-2 size-4" />
-              Thử lại
-            </Button>
-          )}
-        </Alert>
-      </div>
+      <OrderTaskHalted orderId={orderId} orderNumber={order.data?.orderNumber} title="Đặt lại">
+        {isApiError(draft.error) && draft.error.status === 404 ? (
+          <PageNotice alert title="Không đặt lại được đơn này" action={chat}>
+            Quý khách nhắn cho chúng tôi để được báo giá.
+          </PageNotice>
+        ) : (
+          <PageNotice
+            title="Chưa đọc được đơn cũ"
+            onRetry={() => void draft.refetch()}
+            retrying={draft.isFetching}
+            action={chat}
+          >
+            {describeError(draft.error)}
+          </PageNotice>
+        )}
+      </OrderTaskHalted>
     );
   }
 
-  const askable = draft.projects.filter((project) => requestableLines(project).length > 0);
-  const current = askable.find((project) => !sent.has(project.projectId))?.projectId ?? null;
-  const done = askable.length > 0 && current === null;
-
+  const { projects, withoutProject, deliveryAddressId, desiredBatchCount } = draft.data;
+  const askable = projects.filter(({ lines }) => lines.some(canAskAgain));
+  const next = askable.find(({ projectId }) => !sent.has(projectId))?.projectId;
+  // `isLoading`, not `isPending`: an id that is none is never asked for, and would stay pending for good.
+  const picturesPending = order.isLoading;
   return (
-    <div className="space-y-4">
-      {askable.length === 0 ? (
-        <Alert tone="info" title="Không có mặt hàng nào đặt lại được.">
-          Chat tư vấn để được báo giá.
-        </Alert>
-      ) : null}
-      {done ? (
+    <div data-full="">
+      <OrderTaskCover
+        orderId={orderId}
+        orderNumber={order.data?.orderNumber}
+        title="Đặt lại"
+        aside={order.data ? <ReorderDocket order={order.data} /> : null}
+      >
         <div role="status">
-          <Alert tone="info" title="Đã gửi hết yêu cầu báo giá.">
-            Sale sẽ báo giá trong chat của từng dự án.
-          </Alert>
+          <Standing
+            asked={askable.length}
+            sent={askable.filter(({ projectId }) => sent.has(projectId)).length}
+          />
         </div>
-      ) : null}
-      {askable.length > 1 ? (
-        <p className="text-ink-tertiary text-sm tabular-nums">
-          {formatNumber(askable.filter((p) => sent.has(p.projectId)).length)}/
-          {formatNumber(askable.length)} dự án đã gửi
-        </p>
-      ) : null}
-      {draft.projects.map((project) => {
-        const lines = requestableLines(project);
-        const wasSent = sent.has(project.projectId);
-        return (
-          <section key={project.projectId} aria-labelledby={`reorder-${project.projectId}`}>
-            <SurfaceCard className="space-y-3">
-              <div className="flex items-start justify-between gap-4">
-                <h2
-                  id={`reorder-${project.projectId}`}
-                  className="text-ink-primary text-base font-semibold"
-                >
-                  {project.projectName}
+      </OrderTaskCover>
+      <div className={cn(deskColumn, "space-y-14 pt-10 pb-20")}>
+        {projects.map((project) => (
+          <ReorderProject
+            key={project.projectId}
+            project={project}
+            order={order.data}
+            picturesPending={picturesPending}
+            sent={sent.has(project.projectId)}
+            renderAction={(asked, lines) =>
+              renderProjectAction({
+                project: asked,
+                lines,
+                deliveryAddressId: deliveryAddressId ?? null,
+                desiredBatchCount: desiredBatchCount ?? null,
+                current: asked.projectId === next,
+                onSent: () => setSent((now) => new Set([...now, asked.projectId])),
+              })
+            }
+          />
+        ))}
+        <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
+          <div className="min-w-0 space-y-14">
+            {withoutProject.length > 0 ? (
+              <section aria-labelledby="reorder-without-project">
+                <h2 id="reorder-without-project" className="text-section mb-5 font-semibold">
+                  Hàng không thuộc dự án
                 </h2>
-                {wasSent ? (
-                  <span className="text-positive-ink inline-flex shrink-0 items-center gap-1 text-sm font-medium">
-                    <CircleCheck aria-hidden className="size-4" />
-                    Đã gửi
-                  </span>
-                ) : null}
-              </div>
-              <LineList lines={project.lines} />
-              {lines.length > 0 && !wasSent
-                ? renderProjectAction({
-                    project,
-                    lines,
-                    deliveryAddressId: draft.deliveryAddressId ?? null,
-                    desiredBatchCount: draft.desiredBatchCount ?? null,
-                    current: project.projectId === current,
-                    onSent: () => onSent(project.projectId),
-                  })
-                : null}
-            </SurfaceCard>
-          </section>
-        );
-      })}
-      {draft.withoutProject.length > 0 ? (
-        <section aria-labelledby="reorder-without-project">
-          <SurfaceCard className="space-y-3">
-            <h2 id="reorder-without-project" className="text-ink-primary text-base font-semibold">
-              Hàng không thuộc dự án
+                <ReorderLeftOut goods={reorderItems(withoutProject, order.data)} />
+              </section>
+            ) : null}
+            {askable.length > 0 ? <NextSteps steps={NEXT} /> : null}
+          </div>
+          <section aria-labelledby="reorder-help" className="border-border-default border-t pt-8">
+            <h2 id="reorder-help" className="text-support font-semibold">
+              Cần thêm hàng khác?
             </h2>
-            <LineList lines={draft.withoutProject} />
-          </SurfaceCard>
-        </section>
-      ) : null}
+            <p className="text-note text-ink-secondary mt-1 mb-4 text-pretty">
+              Quý khách nhắn cho chúng tôi để được báo giá.
+            </p>
+            {chat}
+          </section>
+        </div>
+      </div>
     </div>
-  );
-}
-
-function LineList({ lines }: { lines: readonly ReorderLine[] }) {
-  return (
-    <ul className="divide-border-default border-border-default divide-y rounded-[var(--r-md)] border text-sm">
-      {lines.map((line) => (
-        <li
-          key={`${line.sku}-${line.designId ?? ""}`}
-          className="flex items-center justify-between gap-4 px-3 py-2.5"
-        >
-          <span className="min-w-0">
-            <span
-              className={
-                line.requestable ? "text-ink-primary font-medium" : "text-ink-tertiary font-medium"
-              }
-            >
-              {line.designName ?? line.sku}
-            </span>
-            <span className="text-ink-tertiary ml-2 font-mono text-xs">{line.sku}</span>
-          </span>
-          {line.requestable ? (
-            <span className="text-ink-secondary shrink-0 tabular-nums">
-              {formatNumber(line.cartons)} thùng
-            </span>
-          ) : (
-            <span className="text-ink-tertiary shrink-0 text-xs">
-              {blockedReasonText(line.blockedReason)}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
   );
 }

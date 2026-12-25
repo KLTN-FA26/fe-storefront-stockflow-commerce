@@ -1,0 +1,30 @@
+/*
+ * One front of the cup is as wide as the window, or, in a low and wide one, as wide as keeps the hills in sight; the
+ * print then goes on at either side, as it does round the cup.
+ */
+.hills {
+  --front: min(100vw, calc((100svh - var(--header-h)) * 2.15));
+  overflow: clip;
+}
+
+.hills svg {
+  position: relative;
+  left: 50%;
+  display: block;
+  width: calc(var(--front) * var(--wide));
+  max-width: none;
+  height: calc(var(--front) * var(--high));
+  translate: -50%;
+}
+
+.paper {
+  fill: var(--stock-paper);
+}
+
+.second {
+  fill: var(--tried-second);
+}
+
+.ink {
+  fill: var(--tried-ink);
+}

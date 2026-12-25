@@ -1,8 +1,7 @@
 "use client";
 
-import type { FormEventHandler, ReactNode } from "react";
+import { useRef } from "react";
 
-import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+import type { FormEventHandler, ReactNode } from "react";
 
 interface CardDialogProps {
   open: boolean;
@@ -25,10 +26,10 @@ interface CardDialogProps {
   /** Why the last attempt failed, kept in the dialog so the customer can fix it and retry. */
   error: string | null;
   onSubmit: FormEventHandler<HTMLFormElement>;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
-/** A form dialog for a card action (accept a quote, ask for changes). */
+/** A form dialog for a card action (accept a quote, ask for changes, have a sample printed again). */
 export function CardDialog({
   open,
   onOpenChange,
@@ -41,46 +42,41 @@ export function CardDialog({
   onSubmit,
   children,
 }: CardDialogProps) {
+  const back = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="border-border-default bg-bg-surface gap-0 rounded-[var(--r-xl)] border p-0 shadow-[var(--sh-lg)] ring-0 sm:max-w-md"
+        className="sm:max-w-xl"
+        // At what has to be written, else at the way back: never at a link that happens to stand first.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const dialog = event.currentTarget as HTMLElement | null;
+          (dialog?.querySelector<HTMLElement>("textarea") ?? back.current)?.focus();
+        }}
       >
-        <form onSubmit={onSubmit} noValidate>
-          <DialogHeader className="border-border-default border-b px-[var(--card-pad)] py-4">
-            <DialogTitle className="text-ink-primary font-display text-lg leading-tight font-semibold">
-              {title}
-            </DialogTitle>
+        <form onSubmit={onSubmit} noValidate className="grid min-w-0 gap-5">
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <div className="max-h-[60dvh] space-y-4 overflow-y-auto p-[var(--card-pad)]">
-            <DialogDescription className="text-ink-secondary text-sm leading-relaxed">
-              {description}
-            </DialogDescription>
-            {children}
-            {error ? (
-              <div role="alert">
-                <Alert tone="danger" title="Không thực hiện được.">
-                  {error}
-                </Alert>
-              </div>
-            ) : null}
-          </div>
-          <DialogFooter className="border-border-default bg-bg-subtle mx-0 mb-0 rounded-b-[var(--r-xl)] border-t px-[var(--card-pad)] py-3">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 rounded-[var(--r-md)] px-4"
-              onClick={() => onOpenChange(false)}
-            >
+          {children ? (
+            // Room at the sides for the focus ring of what stands in it.
+            <div className="-mx-1.5 max-h-[58dvh] min-w-0 space-y-5 overflow-y-auto px-1.5 pb-1">
+              {children}
+            </div>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-danger-ink">
+              {error}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button ref={back} type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Quay lại
             </Button>
-            <Button
-              type="submit"
-              disabled={pending || confirmDisabled}
-              className="min-h-11 rounded-[var(--r-md)] px-4"
-            >
-              {pending ? "Đang gửi..." : confirm}
+            <Button type="submit" disabled={pending || confirmDisabled}>
+              {pending ? "Đang gửi" : confirm}
             </Button>
           </DialogFooter>
         </form>

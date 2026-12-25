@@ -126,7 +126,7 @@ describe("quote preparation: address and explicit already-asked intent", () => {
       const label = choice === "REPLACE" ? "Đổi số thùng thành 25 thùng" : "Cộng thêm 25 thùng";
       await screen.findByRole("radio", { name: label }, { timeout: 3000 });
       expect(send).not.toHaveBeenCalled();
-      expect(screen.getByText(/Số thùng hiện tại: 10/)).toBeInTheDocument();
+      expect(screen.getByText(/^Đang có 10 thùng trong yêu cầu đang mở\./)).toBeInTheDocument();
       expect(screen.queryByRole("radio", { name: L.separate })).not.toBeInTheDocument();
       await user.click(screen.getByRole("radio", { name: label }));
       await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
@@ -170,7 +170,7 @@ describe("quote preparation: address and explicit already-asked intent", () => {
     const separate = await screen.findByRole("radio", { name: L.separate }, { timeout: 3000 });
     expect(screen.getByText(/QT-20261203-0004/)).toBeInTheDocument();
     // No deal in quote-options takes a merge: only the separate quote is offered, and why.
-    expect(screen.getByText(M.mergeThereUnavailable)).toBeInTheDocument();
+    expect(screen.getByText((said) => said.endsWith(M.mergeThereUnavailable))).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Đổi số thùng/ })).not.toBeInTheDocument();
     await user.click(separate);
     await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));

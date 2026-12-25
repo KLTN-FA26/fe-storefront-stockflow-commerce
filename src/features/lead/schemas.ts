@@ -35,12 +35,14 @@ export function normalizeTaxCode(raw: string): string | null {
 
 export const TAX_CODE_MESSAGE = "Mã số thuế gồm 10 chữ số, hoặc 13 chữ số (dạng 0123456789-001)";
 
-const taxCode = requiredString("Vui lòng nhập mã số thuế").transform((value, ctx) => {
-  const normalized = normalizeTaxCode(value);
-  if (normalized) return normalized;
-  ctx.addIssue({ code: "custom", message: TAX_CODE_MESSAGE });
-  return z.NEVER;
-});
+const taxCode = requiredString("Vui lòng nhập mã số thuế (10 hoặc 13 chữ số)").transform(
+  (value, ctx) => {
+    const normalized = normalizeTaxCode(value);
+    if (normalized) return normalized;
+    ctx.addIssue({ code: "custom", message: TAX_CODE_MESSAGE });
+    return z.NEVER;
+  },
+);
 
 const optionalText = (max: number) => z.string().trim().max(max, `Tối đa ${max} ký tự`);
 

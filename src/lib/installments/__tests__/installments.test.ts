@@ -190,7 +190,7 @@ describe("phụ phí đổi địa điểm giao (E-SF3) và khoản theo đợt 
     expect(installmentTitle(addressFee({ name: "" }))).toBe("Phụ phí đổi địa điểm giao");
   });
 
-  it("số tiền hiện nguyên như BE gửi (đã gồm VAT), không tách thuế", () => {
+  it("số tiền hiện nguyên như BE gửi (đã gồm thuế GTGT), không tách thuế", () => {
     const fee = addressFee();
     expect(fee.amount).toBe(1_100_000);
     expect(Object.keys(fee).some((key) => /tax|vat/i.test(key))).toBe(false);

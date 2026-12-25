@@ -22,7 +22,7 @@ afterEach(() => {
 describe("ForgotPasswordScreen (HOP-DONG-API-B §B1)", () => {
   const ask = async (email: string) => {
     await userEvent.type(screen.getByLabelText("Email đăng nhập"), email);
-    await userEvent.click(screen.getByRole("button", { name: "Gửi link đặt lại" }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi liên kết đặt lại" }));
   };
 
   it("sends the e-mail and gives one answer that never says whether the account exists", async () => {
@@ -59,7 +59,7 @@ describe("ForgotPasswordScreen (HOP-DONG-API-B §B1)", () => {
     await ask("lan@congty.vn");
     expect(await screen.findByRole("alert")).toHaveTextContent("đợi vài phút");
 
-    await userEvent.click(screen.getByRole("button", { name: "Gửi link đặt lại" }));
+    await userEvent.click(screen.getByRole("button", { name: "Gửi liên kết đặt lại" }));
     await screen.findByRole("status");
     await userEvent.click(screen.getByRole("button", { name: "gửi lại" }));
     expect(screen.getByLabelText("Email đăng nhập")).toBeInTheDocument();
@@ -106,9 +106,9 @@ describe("ResetPasswordScreen", () => {
     openLink("");
     renderWithProviders(<ResetPasswordScreen />);
     expect(
-      await screen.findByRole("heading", { name: "Link đặt lại không dùng được" }),
+      await screen.findByRole("heading", { name: "Liên kết đặt lại không dùng được" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Gửi link mới" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Gửi liên kết mới" })).toHaveAttribute(
       "href",
       "/portal/forgot-password",
     );
@@ -123,7 +123,7 @@ describe("ResetPasswordScreen", () => {
     await screen.findByRole("heading", { name: "Đặt mật khẩu mới" });
     await fill(STRONG);
     expect(
-      await screen.findByRole("heading", { name: "Link đặt lại không dùng được" }),
+      await screen.findByRole("heading", { name: "Liên kết đặt lại không dùng được" }),
     ).toBeInTheDocument();
   });
 

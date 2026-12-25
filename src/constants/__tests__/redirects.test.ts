@@ -21,6 +21,10 @@ function redirectOf(url: string): string | undefined {
 }
 
 describe("storefront redirects (next.config.ts)", () => {
+  it("leads the former list of contracts to the orders, which hold them", () => {
+    expect(redirectOf("/account/contracts")).toBe("/account/orders");
+  });
+
   it("sends a catalogue search to /search (SCRUM-469)", () => {
     expect(redirectOf("/catalog?q=hoodie&sort=title")).toBe("/search");
   });

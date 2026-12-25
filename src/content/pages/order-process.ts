@@ -1,14 +1,68 @@
 import { FACTS } from "../facts";
 
-import type { ProcessPageContent } from "../types";
+import type { PageText, Rich } from "../types";
 
-export const ORDER_PROCESS: ProcessPageContent = {
+/** What an order is at one time or another. */
+export type OrderThing = "file" | "contract" | "proof" | "cup" | "carton" | "truck";
+
+export interface OrderStep {
+  id: string;
+  title: string;
+  /** The order waits for the customer. */
+  yours?: boolean;
+  /** What is done, in a sentence. */
+  says: Rich;
+  /** Until when it has to be done. */
+  when?: string;
+  /** What comes of it, where the step's name does not say so already. */
+  get?: Rich;
+}
+
+interface OrderPhase {
+  title: string;
+  steps: readonly OrderStep[];
+}
+
+/** What an order waits for: the matter, while nothing is done and once it is. */
+export interface Hold {
+  matter: string;
+  open: string;
+  done: string;
+}
+
+interface OrderProcess extends PageText {
+  updated: string;
+  summary: Rich;
+  /** The things shown in the opening, in the order they come about, each with the step it belongs to. */
+  things: readonly { thing: OrderThing; label: string; step: string }[];
+  phases: readonly OrderPhase[];
+  /** Said beside the contract. */
+  verify: { id: string; text: Rich };
+  holds: {
+    id: string;
+    /** True while any of them is open; what is done says so itself. */
+    title: string;
+    /** Once nothing holds the order any more. */
+    free: string;
+    hint: string;
+    items: readonly Hold[];
+  };
+}
+
+export const ORDER_PROCESS: OrderProcess = {
   title: "Quy trình đặt hàng",
+  seoTitle: "Quy trình đặt in ly và túi kraft",
   description:
-    "Các bước đặt hàng ly và túi in theo thiết kế: mở tài khoản, thiết kế, báo giá, hợp đồng, thanh toán, duyệt mẫu in, sản xuất hàng loạt, giao hàng nguyên chuyến và hóa đơn.",
-  updated: "2026-12-22",
-  summary: [
-    "Quý khách thiết kế, yêu cầu báo giá và ký hợp đồng, sau đó thanh toán bằng chuyển khoản theo các đợt thanh toán ghi trong hợp đồng.",
+    "Các bước đặt in ly và túi: mở tài khoản, thiết kế, báo giá, hợp đồng, thanh toán, duyệt mẫu in, sản xuất hàng loạt, giao hàng và hóa đơn.",
+  updated: "2026-12-25",
+  summary: "Tối đa mười hai bước, từ khi [mở tài khoản](#mo-tai-khoan) đến khi thanh toán xong.",
+  things: [
+    { thing: "file", label: "Thiết kế", step: "thiet-ke" },
+    { thing: "contract", label: "Hợp đồng", step: "hop-dong" },
+    { thing: "proof", label: "Mẫu in", step: "mau-in" },
+    { thing: "cup", label: "Sản xuất", step: "in-hang-loat" },
+    { thing: "carton", label: "Nhập kho", step: "nhap-kho" },
+    { thing: "truck", label: "Giao hàng", step: "giao-hang" },
   ],
   phases: [
     {
@@ -18,25 +72,20 @@ export const ORDER_PROCESS: ProcessPageContent = {
           id: "mo-tai-khoan",
           title: "Mở tài khoản doanh nghiệp",
           yours: true,
-          who: "Quý khách gửi [yêu cầu mở tài khoản](/mo-tai-khoan). Chúng tôi phân công một nhân viên kinh doanh liên hệ và mở tài khoản.",
-          get: "Tài khoản và một nhân viên kinh doanh phụ trách.",
+          says: "Quý khách gửi [yêu cầu mở tài khoản](/mo-tai-khoan); nhân viên kinh doanh phụ trách liên hệ và mở tài khoản.",
         },
         {
           id: "thiet-ke",
-          thing: "file",
-          short: "Thiết kế",
           title: "Thiết kế và gửi duyệt",
           yours: true,
-          who: "Quý khách thiết kế và gửi duyệt; nhân viên kinh doanh xem trước; bộ phận sản xuất duyệt kỹ thuật hoặc trả lại kèm lý do. Xem [Hướng dẫn thiết kế](/huong-dan-thiet-ke).",
-          get: "Thiết kế được duyệt.",
+          says: "Quý khách đặt hình lên khuôn in của từng sản phẩm, rồi gửi duyệt. Xem [Hướng dẫn thiết kế](/huong-dan-thiet-ke).",
         },
         {
           id: "bao-gia",
           title: "Yêu cầu và nhận báo giá",
           yours: true,
-          who: "Quý khách gửi yêu cầu báo giá từ dự án thiết kế; nhân viên kinh doanh lập báo giá.",
+          says: "Quý khách gửi yêu cầu từ dự án thiết kế. Báo giá ghi số lượng và đơn giá theo thùng, kèm giá tính ra mỗi cái, đã gồm vận chuyển, chưa gồm thuế GTGT.",
           when: `Báo giá có hiệu lực ${FACTS.quoteValidityDays} ngày, trừ khi trên báo giá ghi thời hạn khác.`,
-          get: "Báo giá theo thùng, ghi thuế GTGT của từng dòng; đơn giá đã gồm vận chuyển.",
         },
       ],
     },
@@ -45,20 +94,17 @@ export const ORDER_PROCESS: ProcessPageContent = {
       steps: [
         {
           id: "hop-dong",
-          thing: "contract",
-          short: "Hợp đồng",
           title: "Ký hợp đồng",
           yours: true,
-          who: `Nhân viên kinh doanh gửi hợp đồng. Quý khách ký bằng mã xác thực (OTP) gửi qua email, có hiệu lực ${FACTS.otpMinutes} phút, hoặc tải lên bản đã ký; chúng tôi ký sau.`,
-          when: `Mặc định ${FACTS.signDays} ngày kể từ ngày gửi hợp đồng.`,
-          get: "Hợp đồng có chữ ký của hai bên, có thể [xác minh](#xac-minh) trực tuyến.",
+          says: `Quý khách ký bằng mã xác thực (OTP) gửi qua email, có hiệu lực ${FACTS.otpMinutes} phút, hoặc tải lên bản đã ký; chúng tôi ký sau.`,
+          when: `Hạn ký: mặc định ${FACTS.signDays} ngày kể từ ngày gửi hợp đồng.`,
         },
         {
           id: "tra-khi-ky",
           title: "Thanh toán khi ký hợp đồng (nếu có)",
           yours: true,
-          who: "Quý khách thanh toán bằng chuyển khoản.",
-          when: `Mặc định ${FACTS.signingInstallmentDays} ngày kể từ ngày ký hợp đồng.`,
+          says: "Quý khách chuyển khoản theo số tài khoản ở trang đơn hàng, hoặc quét mã VietQR nếu có.",
+          when: `Hạn thanh toán: mặc định ${FACTS.signingInstallmentDays} ngày kể từ ngày ký hợp đồng.`,
           get: "Đơn hàng được xác nhận sau khi khoản này được thanh toán đủ.",
         },
       ],
@@ -68,29 +114,19 @@ export const ORDER_PROCESS: ProcessPageContent = {
       steps: [
         {
           id: "mau-in",
-          thing: "sheet",
-          short: "Mẫu in",
           title: "Duyệt mẫu in",
           yours: true,
-          who: "Bộ phận sản xuất in mẫu, gửi ảnh và video; Quý khách duyệt từng mặt hàng. Xem [Duyệt mẫu in](/mau-in-thu).",
-          when: `Hệ thống nhắc khi mẫu in chờ duyệt quá ${FACTS.sampleReminderDays} ngày.`,
-          get: "Mẫu in đã duyệt, là căn cứ nghiệm thu chất lượng.",
+          says: "Bộ phận sản xuất in mẫu, gửi ảnh và video; Quý khách duyệt từng mặt hàng. Xem [Duyệt mẫu in](/mau-in-thu).",
         },
         {
           id: "in-hang-loat",
-          thing: "cup",
-          short: "Sản xuất",
           title: "Sản xuất hàng loạt",
-          who: "Sản xuất hàng loạt được thực hiện sau khi Quý khách duyệt mẫu in. Bước in mẫu có thể được bỏ qua khi in lại mẫu đã sản xuất.",
-          get: "Trạng thái đơn hàng được cập nhật trong tài khoản.",
+          says: "Chúng tôi in tại cơ sở sản xuất của mình rồi đóng thùng.",
         },
         {
           id: "nhap-kho",
-          thing: "carton",
-          short: "Nhập kho",
           title: "Nhập kho theo thùng",
-          who: "Bộ phận kho nhận hàng theo nguyên thùng, mỗi thùng có một mã riêng.",
-          get: "Hàng được giữ riêng cho đơn hàng của Quý khách.",
+          says: "Bộ phận kho nhận hàng theo nguyên thùng, mỗi thùng có một mã riêng.",
         },
       ],
     },
@@ -101,63 +137,43 @@ export const ORDER_PROCESS: ProcessPageContent = {
           id: "tra-truoc-giao",
           title: "Thanh toán trước khi giao hàng (nếu có)",
           yours: true,
-          who: "Quý khách thanh toán bằng chuyển khoản.",
-          when: "Trước khi hàng của đợt giao hàng rời kho. Hàng chỉ được giao sau khi khoản này được thanh toán đủ.",
+          says: "Khoản này tính theo từng đợt giao hàng hoặc cho cả đơn hàng.",
+          get: "Hàng được giao sau khi khoản này được thanh toán đủ; xem [Giao hàng](/giao-hang#dieu-kien).",
         },
         {
           id: "giao-hang",
-          thing: "truck",
-          short: "Giao hàng",
           title: "Giao hàng nguyên chuyến",
-          who: "Hàng được giao bằng xe của công ty. Xem [Giao hàng](/giao-hang).",
-          when: "Theo lịch của từng đợt giao hàng trong hợp đồng.",
-          get: "Biển số xe và kết quả giao hàng trong tài khoản; biên bản giao nhận hàng hóa.",
+          says: "Hàng được giao bằng xe của công ty, theo lịch của từng đợt giao hàng trong hợp đồng.",
         },
         {
           id: "hoa-don",
           title: "Hóa đơn điện tử",
-          who: "Hóa đơn được lập sau mỗi lần giao hàng thành công.",
-          get: "Hóa đơn GTGT theo số lượng thực giao, gửi đến email nhận hóa đơn.",
+          says: "Hóa đơn GTGT theo số lượng thực giao, gửi đến email nhận hóa đơn sau mỗi lần giao hàng thành công.",
         },
         {
           id: "tra-sau-giao",
           title: "Thanh toán sau khi giao hàng (nếu được duyệt hạn mức công nợ)",
           yours: true,
-          who: "Quý khách thanh toán bằng chuyển khoản.",
-          when: "Theo số ngày ghi trong hợp đồng. Hệ thống nhắc trước 3 ngày nếu thời hạn dài hơn 3 ngày, vào ngày đến hạn và khi quá hạn.",
+          says: "Bộ phận kế toán duyệt [hạn mức công nợ](/thanh-toan#han-muc).",
+          when: "Hạn thanh toán ghi trong hợp đồng.",
         },
       ],
     },
   ],
-  sections: [
-    {
-      id: "cham",
-      title: "Nguyên nhân làm chậm tiến độ đơn hàng",
-      blocks: [
-        {
-          kind: "list",
-          items: [
-            "Thiết kế bị trả lại và chưa được gửi lại.",
-            "Hợp đồng chưa được ký.",
-            "Khoản đến hạn chưa được thanh toán.",
-            "Mẫu in chưa được duyệt.",
-          ],
-        },
-      ],
-    },
-    {
-      id: "xac-minh",
-      title: "Xác minh hợp đồng",
-      blocks: [
-        {
-          kind: "p",
-          text: "Trang chứng nhận ký điện tử đính kèm hợp đồng có mã QR. Quý khách quét mã QR để mở trang xác minh. Trang này hiển thị số hợp đồng, tên hai bên, trạng thái, thời điểm ký của mỗi bên và mã băm của tệp; không hiển thị số tiền. Quý khách cũng có thể tải tệp hợp đồng lên trang này để kiểm tra tính toàn vẹn của tệp.",
-        },
-      ],
-    },
-  ],
-  related: [
-    { href: "/thanh-toan", label: "Thanh toán" },
-    { href: "/cau-hoi-thuong-gap", label: "Câu hỏi thường gặp" },
-  ],
+  verify: {
+    id: "xac-minh",
+    text: "Quý khách quét mã QR trên trang chứng nhận ký điện tử để xem hai bên đã ký lúc nào. Quý khách cũng có thể tải tệp hợp đồng lên để biết tệp có bị sửa sau khi ký không.",
+  },
+  holds: {
+    id: "cham",
+    title: "Đơn hàng chờ Quý khách",
+    free: "Đơn hàng đi tiếp",
+    hint: "Chọn việc Quý khách đã làm xong.",
+    items: [
+      { matter: "thiết kế bị trả lại", open: "chưa gửi lại", done: "đã gửi lại" },
+      { matter: "hợp đồng", open: "chưa ký", done: "đã ký" },
+      { matter: "khoản đến hạn", open: "chưa thanh toán", done: "đã thanh toán" },
+      { matter: "mẫu in", open: "chưa duyệt", done: "đã duyệt" },
+    ],
+  },
 };

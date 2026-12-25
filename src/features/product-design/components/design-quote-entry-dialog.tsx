@@ -60,7 +60,7 @@ function DesignQuoteEntryBody({ design, onClose }: { design: Target; onClose: ()
         <DialogDescription>{L.description(design.name)}</DialogDescription>
       </DialogHeader>
       <section aria-label={L.projectsLabel} className="grid gap-2">
-        <h3 className="text-ink-primary text-sm font-semibold">{L.projectsLabel}</h3>
+        <h3 className="text-ink-primary text-note font-semibold">{L.projectsLabel}</h3>
         <ProjectChoices
           busy={busy}
           choosing={join.isPending ? (join.variables?.projectId ?? null) : null}
@@ -68,7 +68,7 @@ function DesignQuoteEntryBody({ design, onClose }: { design: Target; onClose: ()
         />
       </section>
       <form noValidate onSubmit={submit} className="border-border-default grid gap-2 border-t pt-4">
-        <h3 className="text-ink-primary text-sm font-semibold">{L.newProject}</h3>
+        <h3 className="text-ink-primary text-note font-semibold">{L.newProject}</h3>
         <Label htmlFor={`quote-entry-name-${design.id}`} className={REQUIRED_MARK}>
           {L.newProjectName}
         </Label>

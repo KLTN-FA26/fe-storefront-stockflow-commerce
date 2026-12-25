@@ -10,7 +10,18 @@ import type { LandingAssetId } from "../data/landing-assets";
  */
 
 export interface Place {
-  id: "counter" | "design" | "flat" | "quote" | "signed" | "print" | "warehouse" | "dock" | "shelf";
+  id:
+    | "counter"
+    | "design"
+    | "flat"
+    | "quote"
+    | "signed"
+    | "print"
+    | "warehouse"
+    | "dock"
+    | "shelf"
+    | "price"
+    | "ink";
   /** The stage of the order it belongs to, 1 to 5; 0 is the opening screen. */
   step: 0 | 1 | 2 | 3 | 4 | 5;
   /** Seconds of film the camera is on its way here, and how long what then happens here takes. */
@@ -23,17 +34,25 @@ export interface Place {
   shot?: LandingAssetId;
 }
 
+/*
+ * Even under the hand: a rest is half a notch, so every notch of the wheel moves the picture, and the ways are as long as
+ * their film asks for, so no notch moves it much more than another (stage-logic.test.ts turns the wheel through all of it).
+ */
 export const PLACES: readonly Place[] = [
   { id: "counter", step: 0, way: 0, beat: 0, moves: 0, stands: 0.15 },
-  { id: "design", step: 1, way: 1.9, beat: 0.4, moves: 4, stands: 1.6 },
-  { id: "flat", step: 1, way: 0, beat: 2.1, moves: 3.4, stands: 1.6 },
-  { id: "quote", step: 2, way: 1.1, beat: 1.25, moves: 4.2, stands: 1.6 },
-  { id: "signed", step: 2, way: 0, beat: 1.5, moves: 3.2, stands: 1.6 },
-  { id: "print", step: 3, way: 1.95, beat: 0.3, moves: 4, stands: 1.7, shot: "S3" },
-  { id: "warehouse", step: 4, way: 2, beat: 0.3, moves: 4, stands: 1.7, shot: "S6" },
-  { id: "dock", step: 5, way: 2, beat: 0.35, moves: 4.6, stands: 1.7, shot: "P5" },
+  { id: "design", step: 1, way: 1.9, beat: 0.3, moves: 4.2, stands: 0.5 },
+  { id: "flat", step: 1, way: 0, beat: 2.1, moves: 4.5, stands: 0.5 },
+  { id: "quote", step: 2, way: 1.3, beat: 0.9, moves: 4.8, stands: 0.5 },
+  { id: "signed", step: 2, way: 0, beat: 1.8, moves: 4.3, stands: 0.5 },
+  { id: "print", step: 3, way: 2.2, beat: 0.2, moves: 5.4, stands: 0.5, shot: "S3" },
+  { id: "warehouse", step: 4, way: 2.2, beat: 0, moves: 5, stands: 0.5, shot: "S6" },
+  { id: "dock", step: 5, way: 2.3, beat: 0, moves: 5.4, stands: 0.5, shot: "P5" },
   // The products: the truck has gone, the camera goes down to the ground it stood on.
-  { id: "shelf", step: 5, way: 2, beat: 0.3, moves: 4.2, stands: 0.3 },
+  { id: "shelf", step: 5, way: 2.3, beat: 0, moves: 5.2, stands: 0.5 },
+  // What the one in front costs: the products stay as they stand, only the words beside them change.
+  { id: "price", step: 5, way: 0, beat: 0.6, moves: 1.3, stands: 0.5 },
+  // Into the front one, until its ink is all there is: the ground the rest of the page begins on (shelf.ts).
+  { id: "ink", step: 5, way: 2, beat: 0, moves: 4.5, stands: 0.2 },
 ];
 
 /**
@@ -45,14 +64,40 @@ export function wordsOf(id: Place["id"]): {
   come: readonly [number, number];
 } {
   // The dock's stand in the sky: there once the truck is far enough not to be behind them, gone before it drives by.
+  // Those of the press come when the table has gone out from under them, which is as the camera comes to rest. The
+  // hall's are lettered on its end wall: they are gone before the camera, going on, has taken them up to the header.
+  // Those beside the contract are gone before its paper, growing, has reached them.
+  const come = { dock: [0.8, 0.92], print: [0.98, 1.09], warehouse: [0.54, 0.66] } as const;
+  const go = {
+    print: [-0.05, 0.1],
+    shelf: [0.08, 0.2],
+    ink: [0, 0.3],
+    dock: [-0.05, 0.08],
+  } as const;
   return {
-    go: id === "shelf" ? [0.08, 0.26] : [0.22, 0.4],
-    come: id === "dock" ? [0.6, 0.76] : [0.44, 0.6],
+    go: id in go ? go[id as keyof typeof go] : [0.16, 0.28],
+    come: id in come ? come[id as keyof typeof come] : [0.46, 0.58],
   };
 }
 
+/** The same where the camera stays and only what it sees changes: in seconds from there. */
+export const TOLD = {
+  flat: { go: [0, 0.3] },
+  signed: { go: [0, 0.3], come: [0.55, 0.9] },
+  price: { go: [0, 0.22], come: [0.28, 0.55] },
+} as const;
+
+/** When the signed paper gives way to the paper of the stack, in shares of the way there: both fill the window. */
+export const WHITE = { from: 0.4, to: 0.52, leaves: 0.45 } as const;
+
+/**
+ * When the hall's light goes and the yard's comes, in shares of the way there. The one is nearly gone before the other
+ * is much: two bright pictures, one through the other, are neither.
+ */
+export const YARD = { from: 0.37, dark: 0.49, comes: 0.43, to: 0.55 } as const;
+
 /** The camera sets off a moment after the words of the place it leaves have begun to go. */
-export const SETS_OFF = 0.12;
+const SETS_OFF = 0.12;
 
 /** The second at which each place is reached and everything on it stands. */
 export const ARRIVES: readonly number[] = PLACES.reduce<number[]>(
@@ -105,8 +150,9 @@ export function placeFor(scrolled: number): number {
  * Of a way, how much is gone in film at a share of its scroll: the film slows down towards the picture it comes to and
  * gathers speed again as it leaves it, and never stops dead. The opening screen is left at once.
  */
+const SLOWS = 0.32;
 const wayOf = (p: number, index: number) =>
-  index === 1 ? p + p * (1 - p) * 0.6 : p + (p * p * (3 - 2 * p) - p) * 0.7;
+  index === 1 ? p + p * (1 - p) * 0.3 : p + (p * p * (3 - 2 * p) - p) * SLOWS;
 
 /** The moment of the film that belongs to a point of the scroll. */
 export function filmAt(scrolled: number): number {
@@ -122,6 +168,11 @@ export const STOPS: readonly number[] = PLACES.map((place, index) =>
   index === 0 ? 0 : STARTS[index]! + place.stands / 2,
 );
 
+/** The share of the way into the front product from which its ink is all there is. */
+const FILLED = 0.97;
+/** How much scroll is left of the film from there, in notches: what stands over it takes the ink's colour. */
+export const INK_FULL = PLACES.at(-1)!.stands + PLACES.at(-1)!.moves * (1 - FILLED);
+
 /** Notches a place's room is reached before it and left after it by the camera's leaning in. */
 const BEYOND = 0.6;
 /** How far the camera has leant in on what stands at a place, 0 to 1: nothing is ever quite still while the page moves. */
@@ -131,21 +182,53 @@ export const leanAt = (scrolled: number, index: number) => {
   return p * p * (3 - 2 * p);
 };
 
-/** Notches from a place's room within which a page left to itself is brought to it: before it, and past it. */
-const NEAR = { before: 1.5, past: 1 };
 /**
- * What of a way is nothing to look at when it stands: one picture half through another, the print half behind its cup,
- * the bare white of a page, words not all there yet. In shares of the way's scroll.
+ * Notches from a place's room within which a page left to itself is brought to it: before it, and past it. Little enough
+ * that a notch is never answered by half of one or by two.
  */
-const BETWEEN: Partial<Record<Place["id"], readonly [number, number]>> = {
-  design: [0.17, 0.4],
-  flat: [0.12, 0.5],
-  quote: [0.16, 0.52],
-  print: [0.3, 0.63],
-  warehouse: [0.3, 0.6],
-  dock: [0.27, 0.68],
-  shelf: [0.2, 0.65],
+const NEAR = { before: 0.55, past: 0.45 };
+/** How far inside a room such a page is brought. */
+const INSIDE = 0.1;
+/** What of a way, in film, is one picture half through another or the bare white of a page. */
+const CROSSES: Partial<Record<Place["id"], readonly [number, number]>> = {
+  quote: [0.4, 0.6],
+  print: [0.34, WHITE.to],
+  warehouse: [0.38, 0.54],
+  dock: [YARD.from, YARD.to],
 };
+
+/** Where on the scroll a moment of the film is. */
+function scrollAt(now: number): number {
+  let [low, high] = [0, JOURNEY_SPAN];
+  for (let step = 0; step < 30; step += 1) {
+    const middle = (low + high) / 2;
+    if (filmAt(middle) < now) low = middle;
+    else high = middle;
+  }
+  return high;
+}
+
+/**
+ * Where the picture is nothing to look at when it stands: there, and while words come or go. Each is a notch at most, or
+ * hardly more, in the order of the scroll. The way into the last place is the products' own (shelf.ts).
+ */
+const HALVES: readonly (readonly [number, number])[] = PLACES.slice(1, -1)
+  .flatMap(({ id, way }) => {
+    const { from, leaves } = placeAt(id);
+    const { go, come } = wordsOf(id);
+    // Before the products nothing else moves: between the words that go and those that come there is nothing to read.
+    const price = [TOLD.price.go[0], TOLD.price.come[1]] as const;
+    const told =
+      id === "price" ? [price] : id === "flat" || id === "signed" ? Object.values(TOLD[id]) : null;
+    const cross = CROSSES[id];
+    return told
+      ? told.map((part) => part.map((seconds) => leaves + seconds))
+      : [go, ...(cross ? [cross] : []), come].map((part) =>
+          part.map((share) => Math.max(leaves, from + way * share)),
+        );
+  })
+  .map(([from, to]) => [scrollAt(from! + 1e-4), scrollAt(to!)] as const)
+  .sort(([one], [other]) => one - other);
 
 /**
  * Where a page that would come to rest at `to` had better do so: where a picture stands, when one is near enough and
@@ -157,34 +240,35 @@ export function restAt(to: number, from: number, way: number): number {
     if (to >= low && to <= high) return to;
     // The nearer end of the room, as the hand comes, and the farther one.
     const [near, far] = way > 0 ? [low, high] : [high, low];
-    const inside = 0.1 * way;
+    const inside = INSIDE * way;
     if ((near - to) * way > 0 && (near - to) * way < NEAR.before) return near + inside;
     if ((to - far) * way > 0 && (to - far) * way < NEAR.past && (far - inside - from) * way > 0)
       return far - inside;
-    const between = BETWEEN[PLACES[index]!.id];
-    if (!between) continue;
-    const [first, last] = between.map((share) => ENDS[index - 1]! + PLACES[index]!.moves * share);
-    if (to <= first! || to >= last!) continue;
-    const [before, after] = way > 0 ? [first!, last!] : [last!, first!];
+  }
+  for (const [low, high] of HALVES) {
+    if (to <= low || to >= high) continue;
+    const [before, after] = way > 0 ? [low, high] : [high, low];
     const back = (before - from) * way > 0 && Math.abs(to - before) < Math.abs(after - to);
-    return back ? before : restAt(after, from, way);
+    // From either end a room may be near enough.
+    return restAt(back ? before : after, from, way);
   }
   return to;
 }
 
-/** The place told at a moment of the film: it changes as its words come. */
+/** The place told at a moment of the film: it changes as its words come, or as its picture does where they come late. */
 export function stepAt(now: number): number {
   let index = 0;
   while (index < PLACES.length - 1) {
     const { from, arrives, way } = placeAt(PLACES[index + 1]!.id);
-    if (now < (way ? from + way * wordsOf(PLACES[index + 1]!.id).come[0] : arrives)) break;
+    const told = Math.min(0.5, wordsOf(PLACES[index + 1]!.id).come[0]);
+    if (now < (way ? from + way * told : arrives)) break;
     index += 1;
   }
   return PLACES[index]!.step;
 }
 
 /** Eased, but not all: the film itself slows down towards every place (`wayOf`). */
-export const eased = (p: number) => p + (p * p * (3 - 2 * p) - p) * 0.5;
+export const eased = (p: number) => p + (p * p * (3 - 2 * p) - p) * 0.4;
 
 /** How fast that goes at `p`, for what the shutter takes in. */
 export const speedAt = (p: number) =>

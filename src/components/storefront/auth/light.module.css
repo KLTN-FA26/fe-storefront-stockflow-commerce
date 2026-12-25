@@ -1,0 +1,9 @@
+/* The sun or star over the hills of the sign-in pages: nobody looks on while a password is typed. */
+@media (prefers-reduced-motion: no-preference) {
+  .light {
+    transition: translate 900ms cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  main:has(input[type="password"]:focus) .light {
+    translate: 50% 62svh;
+  }
+}

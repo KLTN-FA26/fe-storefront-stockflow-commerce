@@ -1,0 +1,119 @@
+/* The name on the bare paper; with the footer under it one window more (`page-closing`, globals.css). */
+.closing {
+  position: relative;
+  display: grid;
+  /* Over the last row of the hills' picture, whose height is no whole number of pixels. */
+  margin-top: -0.0625rem;
+}
+
+.column {
+  --foot: clamp(1.5rem, 4.4svh, 2.5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  row-gap: 1rem;
+  padding-bottom: var(--foot);
+  container-type: inline-size;
+}
+
+/*
+ * One line whatever is typed, from edge to edge of the column (name-line.ts), or as tall as the window has room for
+ * over the footer: with the dot under a capital, and with two marks over one.
+ */
+.name {
+  --tracking: 0.02;
+  --tall: calc(1.14 + var(--over));
+  position: relative;
+  height: calc(var(--tall) * 1em);
+  padding-top: calc(var(--over) * 1em);
+  font-size: min(
+    calc(100cqw / (var(--wide) + var(--gaps) * var(--tracking))),
+    max(
+      6rem,
+      calc((100svh - var(--header-h) - var(--footer-h) - var(--foot) - 5.5rem) / var(--tall))
+    )
+  );
+  font-weight: 600;
+  letter-spacing: calc(var(--tracking) * 1em);
+  line-height: 1;
+  text-indent: calc(var(--lead) * -1em);
+  white-space: pre;
+}
+
+.name p {
+  width: max-content;
+}
+
+/* The field, clear, over the name it changes, with the same line under it as in the opening. */
+.name input {
+  position: absolute;
+  inset: calc((var(--over) - 0.16) * 1em) 0 0;
+  width: 100%;
+  padding: 0 0 0.3em;
+  border-bottom: thin solid color-mix(in srgb, currentcolor 40%, transparent);
+  background: none;
+  color: var(--ink-primary);
+  letter-spacing: inherit;
+  text-indent: inherit;
+  text-transform: uppercase;
+  -webkit-text-fill-color: transparent;
+  caret-color: currentcolor;
+  cursor: text;
+}
+
+.name input:is(:hover, :focus) {
+  border-color: currentcolor;
+}
+
+.name input::selection {
+  background: color-mix(in srgb, var(--ink-primary) 22%, transparent);
+}
+
+/* In the footer's own columns, so the page ends on one set of edges. */
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) repeat(4, minmax(0, 1fr));
+  gap: 1rem 2.5rem;
+}
+
+.label {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+}
+
+.offer {
+  grid-column: span 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem 2.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* A clear text takes the reader's own colour there: the field shows the name itself. */
+@media (forced-colors: active) {
+  .name p {
+    visibility: hidden;
+  }
+
+  .name input {
+    -webkit-text-fill-color: currentcolor;
+  }
+}
+
+@media (width < 48rem) {
+  .foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .offer {
+    grid-column: auto;
+  }
+}

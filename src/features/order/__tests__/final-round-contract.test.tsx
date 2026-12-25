@@ -1,13 +1,17 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { BACKEND_FINAL_LABELS as L } from "@/constants/backend-final-round";
 import { createMockOrderBook, seedMockOrders } from "@/lib/api/mock-fixtures/orders";
+import { renderWithProviders } from "@/test/render";
 
-import { OrderStatusBadge } from "../components/order-status-badge";
-import { NEEDS_CUSTOMER_STATUSES } from "../components/orders-filter";
+import { OrderCover } from "../components/order-cover";
+import { viewStatuses } from "../components/orders-filter";
 import { contractDtoSchema } from "../contract-schemas";
+import { orderStanding } from "../order-standing";
 import { orderDtoSchema, orderPageDtoSchema } from "../schemas";
+
+import type { Order } from "../types";
 
 const customer = "CUS-FINAL-ROUND";
 const dataOf = (result: { data: unknown }) => {
@@ -17,8 +21,10 @@ const dataOf = (result: { data: unknown }) => {
   return envelope.data;
 };
 
+const standingOf = (of: Order) => orderStanding(of, { contract: null, step: null, delivery: null });
+
 describe("backend final round: revised contracts", () => {
-  it("keeps the revised draft visible in list/detail and outside the needs-customer filter", () => {
+  it("keeps the revised draft visible in list/detail and out of what waits on the customer", () => {
     const book = createMockOrderBook(customer, seedMockOrders(customer));
     const all = orderPageDtoSchema.parse(dataOf(book.page({ size: 200 })));
     const revised = all.items.find((order) => order.statusGroup === "CONTRACT_UPDATING");
@@ -27,17 +33,17 @@ describe("backend final round: revised contracts", () => {
 
     const result = book.get(revised.orderId);
     expect(result.status).toBe(200);
-    expect(orderDtoSchema.parse(dataOf(result))).toMatchObject({
-      status: "DRAFT",
-      statusGroup: "CONTRACT_UPDATING",
-    });
+    const order = orderDtoSchema.parse(dataOf(result));
+    expect(order).toMatchObject({ status: "DRAFT", statusGroup: "CONTRACT_UPDATING" });
     const needsYou = orderPageDtoSchema.parse(
-      dataOf(book.page({ size: 200, status: NEEDS_CUSTOMER_STATUSES })),
+      dataOf(book.page({ size: 200, status: viewStatuses("can-xu-ly") })),
     );
     expect(needsYou.items.some((order) => order.orderId === revised.orderId)).toBe(false);
 
-    render(<OrderStatusBadge group={revised.statusGroup} />);
-    expect(screen.getByText(L.contractUpdating)).toBeInTheDocument();
+    renderWithProviders(
+      <OrderCover order={order} standing={standingOf(order)} returnHref={null} next={null} />,
+    );
+    expect(screen.getByRole("heading", { level: 2, name: L.contractUpdating })).toBeInTheDocument();
   });
 
   it.each([undefined, null, false, true])(

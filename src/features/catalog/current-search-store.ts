@@ -15,7 +15,7 @@ export interface CurrentSearch {
  */
 const store = createStore<{ current: CurrentSearch | undefined }>(() => ({ current: undefined }));
 
-/** Called by CatalogScreen on /search with what it shows, and with undefined when it is left. */
+/** Called by SearchScreen with what it shows, and with undefined when it is left. */
 export function publishCurrentSearch(current: CurrentSearch | undefined) {
   store.setState({ current });
 }

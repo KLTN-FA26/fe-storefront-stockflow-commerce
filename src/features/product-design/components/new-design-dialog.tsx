@@ -110,8 +110,8 @@ function NewDesignForm({
         <DialogTitle className="text-ink-primary text-lg font-semibold">Thiết kế mới</DialogTitle>
         <DialogDescription className="text-ink-secondary text-sm">
           {projectId
-            ? "Chọn sản phẩm bạn muốn thiết kế. Bản mới sẽ nằm trong dự án này."
-            : "Chọn sản phẩm bạn muốn thiết kế."}
+            ? "Chọn sản phẩm Quý khách muốn thiết kế. Bản mới sẽ nằm trong dự án này."
+            : "Chọn sản phẩm Quý khách muốn thiết kế."}
         </DialogDescription>
       </DialogHeader>
 
@@ -124,7 +124,7 @@ function NewDesignForm({
             id="design-product-search"
             type="search"
             value={query}
-            placeholder="Tìm theo tên hoặc mã SKU, ví dụ: ly giấy"
+            placeholder="Tìm theo tên hoặc mã hàng, ví dụ: ly giấy"
             onChange={(event) => setQuery(event.target.value)}
             className="min-h-11 rounded-[var(--r-md)]"
           />
