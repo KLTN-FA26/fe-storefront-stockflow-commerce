@@ -67,7 +67,6 @@ export function StudioWorkspace(props: StudioWorkspaceProps) {
           <LibraryPlacementProvider>
             <TooltipProvider>
               <RemoveBackgroundProvider>
-                {" "}
                 <StudioPanelProvider>
                   <div className="flex h-dvh flex-col">
                     <StudioHeader autosave={autosave} action={<PrimaryAction />} />
