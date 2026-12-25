@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react";
 
 import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
+import { quoteProgressAnchor } from "@/constants/quote-request-progress-text";
+import { useAddressAnchor } from "@/hooks/use-address-anchor";
 import { PERM } from "@/lib/auth/permission-codes";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { isPendingMergeAsk } from "@/lib/domain/quote-merge-ask";
@@ -15,11 +17,12 @@ import {
   visibleQuoteRequests,
 } from "../quote-request-queries";
 import { reservedQuoteDesignIds } from "../quote-request-rules";
+import { EarlierQuotes, type QuoteStates } from "./earlier-quotes";
 import { ProjectMergeAsk } from "./project-merge-ask";
 import { ProjectQuoteDialog } from "./project-quote-dialog";
 import { useProjectQuoteWithdraw } from "./project-quote-withdraw";
 import { RequestSkeleton } from "./project-screen-states";
-import { ANSWERED } from "./quote-request-status";
+import { ANSWERED, answeringQuote } from "./quote-request-status";
 import { RequestBlank } from "./request-blank";
 import { PastRequests, RequestPaper, RequestSheet } from "./request-paper";
 
@@ -28,6 +31,27 @@ import type { Design, DesignProject, ProjectQuoteRequest } from "../types";
 /** Ended without a quote: dropped by us, or withdrawn by the customer. */
 const isPast = (request: ProjectQuoteRequest) =>
   request.status === "CLOSED" && !ANSWERED.has(request.closedOutcome ?? "");
+
+/**
+ * Those that keep a paper of their own: what we are still at, the newest quote, any quote that waits for the customer,
+ * and the request a link led to. A project of many orders would otherwise be papers without an end.
+ */
+function onPaper(
+  live: readonly ProjectQuoteRequest[],
+  states: QuoteStates | undefined,
+  pointed: string,
+) {
+  const newest = live.find((request) => answeringQuote(request));
+  return live.filter((request) => {
+    const quote = answeringQuote(request);
+    return (
+      !quote ||
+      request === newest ||
+      states?.get(quote.id)?.waits ||
+      pointed === quoteProgressAnchor(request.id)
+    );
+  });
+}
 
 type SectionProps = {
   project: DesignProject;
@@ -40,6 +64,8 @@ type SectionProps = {
   stateTold?: boolean | undefined;
   /** How far a request is, drawn by the page (the feature that reads it is another one). */
   renderProgress?: ((requestId: string) => ReactNode) | undefined;
+  /** Where the project's quotes stand; none where that cannot be read. */
+  quoteStates?: QuoteStates | "reading" | undefined;
 };
 
 /** One request on its paper, with what the customer may still do with it. */
@@ -116,9 +142,9 @@ function LiveRequest({
 }
 
 /**
- * What is asked of us for the project, each request on a paper of its own (one per delivery address, flow audit §5.2); the
- * form still to fill in when nothing is. On a project at work the cover holds the ask for more designs; a closed one has
- * none there, so its paper does.
+ * What is asked of us for the project, each request on a paper of its own (one per delivery address, flow audit §5.2),
+ * the quotes given before in a list; the form still to fill in when nothing is asked. On a project at work the cover
+ * holds the ask for more designs; a closed one has none there, so its paper does.
  */
 export function ProjectQuoteSection({
   project,
@@ -127,9 +153,11 @@ export function ProjectQuoteSection({
   onAskingChange,
   stateTold = false,
   renderProgress,
+  quoteStates,
 }: SectionProps) {
   const requests = useProjectQuoteRequests(project.id);
   const mayAsk = useHasPermission(PERM.designQuoteRequest);
+  const pointed = useAddressAnchor();
   const [askingOwn, setAskingOwn] = useState(false);
   const setAsking = onAskingChange ?? setAskingOwn;
   // Until the requests are read an ask cannot tell a new request from the open one: nothing is offered. Once they are,
@@ -137,6 +165,8 @@ export function ProjectQuoteSection({
   const offered = mayAsk && requests.data !== undefined;
   const visible = visibleQuoteRequests(requests.data);
   const live = visible.filter((request) => !isPast(request));
+  const states = quoteStates === "reading" ? undefined : quoteStates;
+  const papers = onPaper(live, states, pointed);
   const reserved = reservedQuoteDesignIds(requests.data);
   const free = (designs ?? []).filter(
     (design) => design.status === "APPROVED" && !reserved.has(design.id),
@@ -175,7 +205,7 @@ export function ProjectQuoteSection({
           Nội dung dưới đây có thể đã cũ.
         </Notice>
       ) : null}
-      {live.map((request, index) => (
+      {papers.map((request, index) => (
         <LiveRequest
           key={request.id}
           project={project}
@@ -195,6 +225,13 @@ export function ProjectQuoteSection({
           onFill={() => setAsking(true)}
         />
       ) : null}
+      {/* Held back until each one's state is known: one that waits for the customer has a paper above, not a line here. */}
+      {quoteStates === "reading" ? null : (
+        <EarlierQuotes
+          requests={live.filter((request) => !papers.includes(request))}
+          states={states}
+        />
+      )}
       <PastRequests requests={visible.filter(isPast)} mergeOf={mergeOf} />
       {offered ? (
         <ProjectQuoteDialog

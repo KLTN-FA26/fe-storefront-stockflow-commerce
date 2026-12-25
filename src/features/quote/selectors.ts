@@ -1,11 +1,14 @@
 import { goodsSummary } from "@/lib/domain/goods-count";
 import { hasDeliveryAddress, type QuoteDeliveryAddress } from "@/lib/domain/quote-delivery-address";
 import { quoteBreakdownFees } from "@/lib/domain/quote-fees";
+import { quoteStatusMetaOf } from "@/lib/domain/status-map";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 import { formatPhone } from "@/lib/format/phone";
 
-import type { Quote, QuoteFee, QuoteLine, QuoteTransition } from "./types";
+import { effectiveStatus } from "./lifecycle";
+
+import type { Quote, QuoteFee, QuoteLine, QuoteRow, QuoteTransition } from "./types";
 
 /** What a line shows read only: the accepted figures once accepted, the proposed ones before. */
 export function shownLine(line: QuoteLine) {
@@ -32,6 +35,21 @@ export const goodsOfQuote = ({ lines }: Pick<Quote, "lines">): string =>
 /** The totals the BE answered: the accepted ones once accepted, the proposed ones before. */
 export const shownTotals = (quote: Pick<Quote, "accepted" | "proposed">) =>
   quote.accepted ?? quote.proposed ?? null;
+
+/** Where each quote stands, by its id: in words, and whether it waits for the customer's answer. */
+export const quoteStatesOf = (
+  quotes: readonly Pick<QuoteRow, "id" | "status" | "validUntil" | "kind">[],
+  now?: Date,
+): ReadonlyMap<string, { label: string; waits: boolean }> =>
+  new Map(
+    quotes.map((quote) => {
+      const status = effectiveStatus(quote, now);
+      return [
+        quote.id,
+        { label: quoteStatusMetaOf(status, quote.kind).label, waits: status === "SENT" },
+      ];
+    }),
+  );
 
 /** One history row as the customer reads it; `revision` is null when the revision was never theirs. */
 export type CustomerHistoryEntry = Omit<QuoteTransition, "revision"> & { revision: number | null };

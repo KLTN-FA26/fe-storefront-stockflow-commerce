@@ -184,7 +184,8 @@ export function RequestPaper({
   );
 }
 
-const asked = ({ lines }: ProjectQuoteRequest) =>
+/** "Ly giấy Nắng Sớm 28 thùng, Hộp bánh Gạch Bông 18 thùng": all that a request asks for, in a line. */
+export const asked = ({ lines }: ProjectQuoteRequest) =>
   lines.map(({ designName, cartons }) => `${designName} ${formatNumber(cartons)} thùng`).join(", ");
 
 /** Requests that ended without a quote: what they were, said quietly under the paper. */

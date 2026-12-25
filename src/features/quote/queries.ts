@@ -24,10 +24,11 @@ export const QUOTE_PAGE_SIZE = 10;
 const retryTransient = (failureCount: number, error: unknown) =>
   !(isApiError(error) && error.isClientError) && !(error instanceof z.ZodError) && failureCount < 2;
 
-export function useMyQuotes(params: MyQuotesParams) {
+export function useMyQuotes(params: MyQuotesParams, enabled = true) {
   return useQuery({
     queryKey: quoteKeys.list(params),
     queryFn: ({ signal }) => getMyQuotes(params, signal),
+    enabled,
     placeholderData: keepPreviousData,
     retry: retryTransient,
     ...QUERY_TIMES.list,

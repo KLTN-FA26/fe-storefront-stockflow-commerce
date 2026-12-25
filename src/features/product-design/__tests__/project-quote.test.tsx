@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
 
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
@@ -683,4 +684,97 @@ it("tells under the paper what a request we closed had asked for", async () => {
   expect(told).toHaveTextContent(`${nameOf(project, returned)} 1.500 thùng`);
   // Nothing of it stands in the way of asking again.
   expect(screen.getByRole("button", { name: "Điền và gửi" })).toBeInTheDocument();
+});
+
+describe("the quotes a project was given before", () => {
+  const quoteId = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
+  const requestId = (n: number) => `1000000${n}-0000-4000-8000-000000000000`;
+
+  /** A project with seven answered requests, newest first: quote 7 answers the newest. */
+  async function answered(quoteStates: ComponentProps<typeof ProjectQuoteSection>["quoteStates"]) {
+    const { id } = await projectWith(approved);
+    const { request } = await addProjectQuoteLines(id, {
+      lines: [{ designId: approved, cartons: 10 }],
+    });
+    registerMockRoute("GET", "/design-projects/:id/quote-requests", () => ({
+      status: 200,
+      headers: {},
+      data: {
+        success: true,
+        data: [7, 6, 5, 4, 3, 2, 1].map((n) => ({
+          ...request,
+          id: requestId(n),
+          status: "CLOSED",
+          closedOutcome: "QUOTED",
+          quoteId: quoteId(n),
+          quoteNumber: `QT-${n}`,
+          requestedAt: `2026-12-0${n}T03:00:00Z`,
+        })),
+      },
+    }));
+    const project = await getProject(id);
+    renderWithProviders(
+      <ProjectQuoteSection
+        project={project}
+        designs={project.designs}
+        quoteStates={quoteStates}
+        renderProgress={(asked) => <p>Tiến độ {asked}</p>}
+      />,
+    );
+    await screen.findAllByRole("region", { name: "Yêu cầu báo giá" }, FIRST_READ);
+    return project;
+  }
+  const states = new Map(
+    [1, 2, 3, 4, 5, 6, 7].map((n) => [
+      quoteId(n),
+      n === 5
+        ? { label: "Chờ Quý khách trả lời", waits: true }
+        : { label: "Đã tạo đơn", waits: false },
+    ]),
+  );
+  const papers = () => screen.getAllByText(/^Tiến độ/).map((told) => told.textContent);
+
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("are told in a line each, with a paper for the newest and for one that waits for the customer", async () => {
+    const project = await answered(states);
+    expect(papers()).toEqual([`Tiến độ ${requestId(7)}`, `Tiến độ ${requestId(5)}`]);
+    const list = screen.getByRole("region", { name: "Báo giá trước đây" });
+    const lines = within(list).getAllByRole("listitem");
+    expect(lines).toHaveLength(4);
+    expect(within(lines[0]!).getByRole("link", { name: "QT-6" })).toHaveAttribute(
+      "href",
+      `/account/quotes/${quoteId(6)}`,
+    );
+    expect(lines[0]).toHaveTextContent("Đã tạo đơn");
+    expect(lines[0]).toHaveTextContent(`${nameOf(project, approved)} 10 thùng`);
+    expect(lines[0]).toHaveTextContent("Yêu cầu ngày 06/12/2026");
+  });
+
+  it("are all told when asked for", async () => {
+    await answered(states);
+    const list = screen.getByRole("region", { name: "Báo giá trước đây" });
+    await userEvent.click(within(list).getByRole("button", { name: "Xem cả 5 báo giá" }));
+    expect(
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["QT-6", "QT-4", "QT-3", "QT-2", "QT-1"]);
+    await userEvent.click(within(list).getByRole("button", { name: "Thu gọn" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(4);
+  });
+
+  it("have a paper again where a link in the chat led to one of them", async () => {
+    window.history.replaceState(null, "", `/#quote-progress-${requestId(2)}`);
+    await answered(undefined);
+    expect(papers()).toEqual([`Tiến độ ${requestId(7)}`, `Tiến độ ${requestId(2)}`]);
+    const list = screen.getByRole("region", { name: "Báo giá trước đây" });
+    expect(within(list).queryByRole("link", { name: "QT-2" })).not.toBeInTheDocument();
+  });
+
+  it("wait until it is known which of them waits for the customer", async () => {
+    await answered("reading");
+    expect(papers()).toEqual([`Tiến độ ${requestId(7)}`]);
+    expect(screen.queryByRole("region", { name: "Báo giá trước đây" })).not.toBeInTheDocument();
+  });
 });

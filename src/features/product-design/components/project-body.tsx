@@ -24,6 +24,7 @@ import { projectStanding } from "./project-standing";
 import { ProjectStart } from "./project-start";
 import { useCreateGate } from "./use-create-gate";
 
+import type { QuoteStates } from "./earlier-quotes";
 import type { WithQuote } from "./project-cover-standing";
 import type { useProjectDesigns } from "../queries";
 import type { Design, DesignProject } from "../types";
@@ -47,6 +48,7 @@ type BodyProps = {
   ask?: ProjectAsk | undefined;
   renderProgress?: ((requestId: string) => ReactNode) | undefined;
   withQuote?: WithQuote | undefined;
+  quoteStates?: QuoteStates | "reading" | undefined;
 };
 
 /** The designs on the left, the slip that asks a quote for them on the right; the project's own pictures below. */
@@ -57,6 +59,7 @@ export function ProjectBody({
   ask,
   renderProgress,
   withQuote,
+  quoteStates,
 }: BodyProps) {
   const [creating, setCreating] = useState(ask === "design");
   const [movingIn, setMovingIn] = useState(false);
@@ -152,6 +155,7 @@ export function ProjectBody({
               onAskingChange={setAsking}
               stateTold={project.status === "ACTIVE"}
               renderProgress={renderProgress}
+              quoteStates={quoteStates}
             />
           </aside>
         )}
