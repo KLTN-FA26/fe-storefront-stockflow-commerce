@@ -2,13 +2,13 @@
 
 import { CatalogRouteError } from "@/features/catalog/components/route-error";
 
-export default function SearchError({ error, reset }: { error: Error; reset: () => void }) {
+export default function SearchError({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <CatalogRouteError
-      title="Tìm kiếm"
-      heading="Không tìm kiếm được sản phẩm"
+      title="Tìm sản phẩm"
+      heading="Chưa tải được kết quả tìm kiếm"
       error={error}
-      reset={reset}
+      retry={retry}
     />
   );
 }

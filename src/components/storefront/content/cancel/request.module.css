@@ -1,0 +1,63 @@
+/* The sheet is baked with its folds and its shadow (scripts/fold-cancel-request.py): 46 by four times 8.6 units. */
+.sheet {
+  display: grid;
+  position: relative;
+  flex: none;
+  grid-template-rows: repeat(4, calc(8.6 * var(--u)));
+  width: calc(46 * var(--u));
+  margin: 0;
+  rotate: -1.4deg;
+}
+.paper {
+  position: absolute;
+  inset: calc(-3 * var(--u));
+  width: calc(52 * var(--u));
+  height: calc(40.4 * var(--u));
+  max-width: none;
+}
+.head,
+.reason {
+  position: relative;
+  margin-inline: calc(2.6 * var(--u));
+}
+.head {
+  display: grid;
+  align-content: center;
+  align-items: baseline;
+  grid-template-columns: 1fr auto;
+  row-gap: calc(0.7 * var(--u));
+}
+.head > :last-child {
+  grid-column: 1 / -1;
+}
+.reason {
+  display: flex;
+  align-items: center;
+  font-size: calc(2.35 * var(--u));
+  white-space: nowrap;
+}
+/* Printed on the sheet, not a control: small and square, as on any form. */
+.box {
+  position: relative;
+  flex: none;
+  width: calc(1.7 * var(--u));
+  height: calc(1.7 * var(--u));
+  margin-right: calc(1.5 * var(--u));
+  border: calc(0.12 * var(--u)) solid currentColor;
+}
+.tick {
+  position: absolute;
+  top: calc(-1.1 * var(--u));
+  left: calc(-0.1 * var(--u));
+  width: calc(3.3 * var(--u));
+  overflow: visible;
+}
+/* Where the reason that is not on the list is written. */
+.line {
+  flex: 1;
+  align-self: center;
+  margin-left: calc(1.4 * var(--u));
+  padding-bottom: calc(0.4 * var(--u));
+  border-bottom: calc(0.1 * var(--u)) solid currentColor;
+  letter-spacing: 0;
+}

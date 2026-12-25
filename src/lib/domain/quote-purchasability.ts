@@ -33,7 +33,7 @@ export const hasUnsellableLine = (
 
 /** What the customer reads when a line blocks acceptance; asking Sale to revise stays open. */
 export const UNSELLABLE_QUOTE_NOTICE =
-  "Báo giá có sản phẩm đã ngừng bán. Bạn có thể yêu cầu Sale sửa báo giá.";
+  "Báo giá có sản phẩm đã ngừng bán. Quý khách có thể yêu cầu sửa báo giá.";
 
 /** The tag next to such a line. */
 export const UNSELLABLE_LINE_TAG = "Đã ngừng bán";

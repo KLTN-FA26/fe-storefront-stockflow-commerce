@@ -1,16 +1,7 @@
 "use client";
 
-import { LoadError } from "@/features/chat/components/chat-states";
+import { TalkError } from "@/features/chat/components/load-error";
 
-export default function ChatThreadError({ error, reset }: { error: Error; reset: () => void }) {
-  return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-5 sm:px-6">
-      <LoadError
-        title="Không mở được cuộc trò chuyện"
-        error={error}
-        onRetry={() => reset()}
-        backToList
-      />
-    </div>
-  );
+export default function ChatThreadError({ error, retry }: { error: Error; retry: () => void }) {
+  return <TalkError title="Chưa mở được cuộc trò chuyện" error={error} onRetry={() => retry()} />;
 }

@@ -1,25 +1,31 @@
 "use client";
 
-import { CHAT_DEAL_TEXT as T } from "@/constants/chat-deal-text";
-
-import { cn } from "@/lib/cn";
+import { CornerUpLeft } from "lucide-react";
 
 import { quotedLineOf } from "../deal-selectors";
 
 import type { ChatReplyTo } from "../types";
+import type { QuotedLine } from "../deal-selectors";
 
-/**
- * The message a reply quotes, at the top of its bubble: who and the start of what they wrote (or the card's kind and
- * number). A click takes the customer to it, loading older messages when it is further back.
- */
+/** The line of another message over the words that answer it, a rule between the two. */
+export function QuotedWords({ who, what }: QuotedLine) {
+  return (
+    <span className="text-note mb-2 flex items-start gap-2 border-b border-current/30 pb-2 leading-snug">
+      <CornerUpLeft aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0">
+        <span className="block truncate font-semibold">{who}</span>
+        {what ? <span className="line-clamp-2 opacity-85">{what}</span> : null}
+      </span>
+    </span>
+  );
+}
+
+/** The message a reply quotes; a click takes the customer to it, however far back it is. */
 export function ReplyQuote({
   replyTo,
-  own,
   onJump,
 }: {
   replyTo: ChatReplyTo;
-  /** In the customer's own blue bubble. */
-  own: boolean;
   onJump?: ((replyTo: ChatReplyTo) => void) | undefined;
 }) {
   const line = quotedLineOf(replyTo);
@@ -27,18 +33,10 @@ export function ReplyQuote({
     <button
       type="button"
       onClick={() => onJump?.(replyTo)}
-      aria-label={`${T.jump}: ${line.who}`}
-      className={cn(
-        "mb-1 block w-full max-w-full rounded-[var(--r-sm)] border-l-2 px-2 py-1 text-left text-xs leading-snug focus-visible:ring-2 focus-visible:outline-none",
-        own
-          ? "border-ink-inverse bg-ink-inverse/15 text-ink-inverse/85 focus-visible:ring-ink-inverse"
-          : "border-accent bg-bg-surface/70 text-ink-secondary focus-visible:ring-accent",
-      )}
+      aria-label={`Xem tin gốc: ${line.who}`}
+      className="block min-h-11 w-full text-left transition-opacity hover:opacity-80"
     >
-      <span className={cn("font-semibold", own ? "text-ink-inverse" : "text-ink-primary")}>
-        {line.who}
-      </span>
-      {line.what ? <span className="line-clamp-2 break-words">{line.what}</span> : null}
+      <QuotedWords {...line} />
     </button>
   );
 }

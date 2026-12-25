@@ -1,6 +1,7 @@
 import { goodsName } from "@/lib/domain/goods-name";
 
 import { seedMockAddresses } from "./customer-addresses";
+import { MOCK_BROWN_BAG, MOCK_GREEN_CUP, MOCK_RED_CUP } from "./deal-goods";
 import { MOCK_PENDING_CONTRACT_ORDER_ID } from "./orders";
 import { mockSupplementQuotes } from "./quote-supplements";
 import { mockBatchAmounts } from "./quote-batch-amounts";
@@ -53,6 +54,8 @@ export interface MockQuoteLine {
   designName?: string;
   productName?: string;
   variantName?: string;
+  /** BE QuoteResponse.Line.previewUrl: the drawing of the design. */
+  previewUrl?: string;
   cartons: number;
   unitsPerCarton: number;
   tiers: MockQuoteTier[];
@@ -271,6 +274,7 @@ export function mockQuoteView(quote: MockQuote, now: Date) {
       ...(line.designName ? { designName: line.designName } : {}),
       ...(line.productName ? { productName: line.productName } : {}),
       ...(line.variantName ? { variantName: line.variantName } : {}),
+      ...(line.previewUrl ? { previewUrl: line.previewUrl } : {}),
       cartons: line.cartons,
       unitsPerCarton: line.unitsPerCarton,
       units: line.cartons * line.unitsPerCarton,
@@ -572,7 +576,7 @@ export function createMockQuoteBook(
       }
       if (cartons !== quote.lines[index]!.cartons) {
         const message =
-          "Số lượng do Sale chốt: chấp nhận đúng báo giá đã gửi, hoặc yêu cầu Sale sửa báo giá.";
+          "Số lượng ghi trên báo giá là số đã chốt: Quý khách chấp nhận đúng báo giá đã gửi, hoặc yêu cầu sửa báo giá.";
         return fail(409, "QUOTE_ACCEPTANCE_CARTONS_FIXED", message, {
           fieldErrors: [{ field: `lines[${index}].cartons`, message, code: "CartonsFixed" }],
         });
@@ -881,7 +885,7 @@ export function mockQuoteSeed(
   });
   return [
     {
-      // SENT and valid: two lines (a tiered cup produced for the first time, a lid) and its plate fee.
+      // SENT and valid: two lines (a cup produced for the first time, a bag) and its plate fee.
       id: ids.sent,
       projectId: "5a1e3300-0000-4000-8000-000000000001",
       projectName: "Bộ ly quán Nhà Mình",
@@ -890,7 +894,8 @@ export function mockQuoteSeed(
       status: "SENT",
       revision: 1,
       ...sent(-1, 14),
-      terms: "Giá đã gồm in 2 màu theo thiết kế đã duyệt. Giao tại kho của khách trong TP.HCM.",
+      terms:
+        "Giá đã gồm in 2 màu theo thiết kế đã duyệt. Giao tại kho của Quý khách tại TP. Hồ Chí Minh.",
       requestedDeliveryDate: day(21),
       deliveryDates: [day(21), day(35)],
       ...(hcmc ? { deliveryAddress: mockDeliveryAddressSnapshot(hcmc) } : {}),
@@ -898,9 +903,7 @@ export function mockQuoteSeed(
         {
           id: lineId(1),
           lineNo: 1,
-          sku: "LY-GIAY-DEMO-16OZ-DO",
-          designName: "Ly giấy 16oz đỏ in logo",
-          productName: "Ly giấy 16oz",
+          ...MOCK_RED_CUP,
           cartons: 60,
           unitsPerCarton: 1000,
           // Drawn from a pricing request (18/12): one price per line, cartons per delivery batch.
@@ -911,19 +914,15 @@ export function mockQuoteSeed(
         {
           id: lineId(2),
           lineNo: 2,
-          sku: "NAP-LY-DEMO-90-TRANG",
-          designName: "Nắp ly 90mm in logo",
-          productName: "Nắp ly 90mm",
+          ...MOCK_BROWN_BAG,
           cartons: 30,
-          unitsPerCarton: 2000,
-          tiers: [{ minQuantity: 10, unitPrice: 180 }],
+          unitsPerCarton: 250,
+          tiers: [{ minQuantity: 10, unitPrice: 3200 }],
           batchCartons: [15, 15],
           ...VAT,
         },
       ],
-      fees: [
-        { id: feeId(1), kind: "PLATE_FEE", sku: "LY-GIAY-DEMO-16OZ-DO", amount: 1_500_000, ...VAT },
-      ],
+      fees: [{ id: feeId(1), kind: "PLATE_FEE", sku: MOCK_RED_CUP.sku, amount: 1_500_000, ...VAT }],
       history: [
         { revision: 1, toStatus: "DRAFT", changedAt: at(-2) },
         { revision: 1, fromStatus: "DRAFT", toStatus: "SENT", changedAt: at(-1) },
@@ -944,9 +943,7 @@ export function mockQuoteSeed(
         {
           id: lineId(3),
           lineNo: 1,
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
-          designName: "Ly giấy 12oz logo xanh",
-          productName: "Ly giấy 12oz",
+          ...MOCK_GREEN_CUP,
           cartons: 50,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -960,7 +957,7 @@ export function mockQuoteSeed(
         {
           id: feeId(4),
           kind: "CARTON_SURCHARGE",
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
+          sku: MOCK_GREEN_CUP.sku,
           amount: MOCK_CARTON_SURCHARGE.perCarton * 50,
           ...VAT,
           reason: MOCK_CARTON_SURCHARGE.reason,
@@ -993,9 +990,7 @@ export function mockQuoteSeed(
         {
           id: lineId(4),
           lineNo: 1,
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
-          designName: "Ly giấy 12oz logo xanh",
-          productName: "Ly giấy 12oz",
+          ...MOCK_GREEN_CUP,
           cartons: 20,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -1027,9 +1022,7 @@ export function mockQuoteSeed(
         {
           id: lineId(5),
           lineNo: 1,
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
-          designName: "Ly giấy 12oz logo xanh",
-          productName: "Ly giấy 12oz",
+          ...MOCK_GREEN_CUP,
           cartons: 60,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -1042,7 +1035,7 @@ export function mockQuoteSeed(
         {
           id: feeId(2),
           kind: "PLATE_FEE",
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
+          sku: MOCK_GREEN_CUP.sku,
           amount: 1_500_000,
           ...VAT,
         },
@@ -1080,9 +1073,7 @@ export function mockQuoteSeed(
         {
           id: lineId(6),
           lineNo: 1,
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
-          designName: "Ly giấy 12oz logo xanh",
-          productName: "Ly giấy 12oz",
+          ...MOCK_GREEN_CUP,
           cartons: 40,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -1109,9 +1100,7 @@ export function mockQuoteSeed(
         {
           id: lineId(8),
           lineNo: 1,
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
-          designName: "Ly giấy 12oz logo xanh",
-          productName: "Ly giấy 12oz",
+          ...MOCK_GREEN_CUP,
           cartons: 40,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,

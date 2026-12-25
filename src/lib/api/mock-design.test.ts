@@ -90,7 +90,8 @@ afterEach(() => {
 it("the app's route table serves the design mock (seeded, memory storage in tests)", async () => {
   // The count is `totalElements` of a one-row page of DRAFTs: the BE has no draft-count route.
   const { data } = await api.get("/designs", { params: { status: "DRAFT", size: 1 } });
-  expect(data).toMatchObject({ totalElements: 2, size: 1 });
+  // Two in no project, three in the seeded projects.
+  expect(data).toMatchObject({ totalElements: 5, size: 1 });
 });
 
 describe("design mock routes", () => {

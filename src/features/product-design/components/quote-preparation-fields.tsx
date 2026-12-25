@@ -7,8 +7,8 @@ import { STORE_ROUTES } from "@/constants";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 import { addressMapPoint } from "@/lib/domain/customer-address";
 
-import { Alert, LocationMap } from "@/components/shared";
-import { Button } from "@/components/ui/button";
+import { LocationMap } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -20,6 +20,7 @@ import {
 
 import { QuoteConflictFields } from "./quote-conflict-fields";
 import { QuoteDestinationField } from "./quote-destination-field";
+import { FIELD_ERROR } from "./quote-request-status";
 import { SEPARATE_DESTINATION } from "../quote-options-rules";
 
 import type { ProjectQuoteRequestInput } from "../types";
@@ -44,7 +45,7 @@ export function QuotePreparationFields({
   // The chosen address on the map, when it has a point; the pin is moved in the address book only.
   const chosen = state.addresses.find((address) => address.addressId === state.addressId);
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-5">
       <QuoteDestinationField state={state} disabled={disabled} />
       {state.destination === SEPARATE_DESTINATION ? (
         <div className="grid gap-2">
@@ -87,43 +88,43 @@ export function QuotePreparationFields({
           />
           <LocationMap point={chosen ? addressMapPoint(chosen) : null} />
           {error ? (
-            <p id="quote-address-error" role="alert" className="text-danger-ink text-sm">
+            <p id="quote-address-error" role="alert" className={FIELD_ERROR}>
               {error}
             </p>
           ) : null}
           {state.book.error ? (
-            <Alert tone="danger">
+            <Notice
+              urgent
+              retryLabel={L.retry}
+              retrying={state.book.isFetching}
+              onRetry={() => void state.book.refetch()}
+            >
               {L.addressError}
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11"
-                onClick={() => void state.book.refetch()}
-              >
-                {L.retry}
-              </Button>
-            </Alert>
+            </Notice>
           ) : null}
           {!state.book.isLoading && !state.book.error && state.addresses.length === 0 ? (
-            <p className="text-ink-secondary text-sm">
+            <p className="text-note">
               {L.noAddress}{" "}
-              <Link href={STORE_ROUTES.account.addresses} className="text-accent underline">
-                {L.address}
+              <Link
+                href={STORE_ROUTES.account.addresses}
+                className="font-semibold underline underline-offset-4"
+              >
+                {L.addAddress}
               </Link>
             </p>
           ) : null}
         </div>
       ) : null}
       {state.message ? (
-        <p role="alert" className="text-ink-secondary text-sm">
+        <p role="alert" className="text-note text-warning-ink font-semibold text-pretty">
           {state.message}
         </p>
       ) : null}
       {!state.message && state.options.isError ? (
         // Fail-open: quote-options could not be read; the ask can still be sent (BE checks it).
-        <p className="text-ink-tertiary text-xs">{L.optionsUnchecked}</p>
+        <p className="text-note text-ink-secondary text-pretty">{L.optionsUnchecked}</p>
       ) : null}
-      {askNow ? <p className="text-ink-secondary text-sm">{L.alreadyAsked}</p> : null}
+      {askNow ? <p className="text-note font-semibold text-pretty">{L.alreadyAsked}</p> : null}
       <QuoteConflictFields state={state} disabled={disabled} shown={shown} />
     </div>
   );

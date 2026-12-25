@@ -1,157 +1,195 @@
 "use client";
 
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
-import type { z } from "zod";
-import { Skeleton } from "@/components/shared";
-import { ToneBadge } from "@/components/storefront/tone-badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { CONTRACT_STATUS, statusMetaOf } from "@/lib/domain/status-map";
-import { formatDateTime } from "@/lib/format/date";
-import { pdfInputSchema } from "../contract-signing-schemas";
-import { checkContractFile, isSigningUnavailable } from "../contract-signing-api";
-import { useContractVerification } from "../contract-signing-queries";
-import { describeSigningError } from "../contract-signing-rules";
+import Link from "next/link";
 
-function CheckFile({ code }: { code: string }) {
-  const [hidden, setHidden] = useState(false);
-  const form = useForm<z.input<typeof pdfInputSchema>, unknown, z.output<typeof pdfInputSchema>>({
-    resolver: zodResolver(pdfInputSchema),
-  });
-  const mutation = useMutation({
-    mutationFn: (file: File) => checkContractFile(code, file),
-    onError: (error) => {
-      if (isSigningUnavailable(error)) setHidden(true);
-    },
-  });
-  if (hidden) return null;
-  const field = form.register("file");
+import { cta } from "@/components/storefront/cta";
+import { DeskCover, DeskTitle, deskColumn } from "@/components/storefront/desk/desk-page";
+import { Notice } from "@/components/storefront/desk/notice";
+import { PageNotice } from "@/components/storefront/page-notice";
+import { SITE_PAGES } from "@/constants/site-pages";
+import { cn } from "@/lib/cn";
+import { formatDate, formatTime } from "@/lib/format/date";
+
+import { useContractVerification } from "../contract-signing-queries";
+import { ContractFileCheck } from "./contract-file-check";
+
+import type { Verification } from "../contract-signing-schemas";
+import type { ReactNode } from "react";
+
+const NAME = "Xác minh hợp đồng";
+
+/** The page of a contract one holds on paper or as a file: what is known of it large on its cover. */
+export function VerificationPage({
+  found,
+  about,
+  children,
+}: {
+  /** What was found out; before that the page has only its name. */
+  found?: string;
+  about?: string | undefined;
+  children: ReactNode;
+}) {
   return (
-    <form
-      className="border-border-default space-y-3 border-t pt-4"
-      noValidate
-      onSubmit={form.handleSubmit(({ file }) => mutation.mutate(file!))}
-    >
-      <h2 className="text-ink-primary font-semibold">Kiểm tra file</h2>
-      <p className="text-ink-secondary text-sm">
-        Chọn PDF để đối chiếu SHA-256 với bản hợp đồng đã ký lưu trong hệ thống.
-      </p>
-      <div className="space-y-1.5">
-        <Label htmlFor="verification-file">File PDF (tối đa 20 MB)</Label>
-        <Input
-          id="verification-file"
-          type="file"
-          className="min-h-11 py-2"
-          accept="application/pdf,.pdf"
-          disabled={mutation.isPending}
-          {...field}
-          onChange={(event) => {
-            mutation.reset();
-            void field.onChange(event);
-          }}
-        />
-        {form.formState.errors.file && (
-          <p role="alert" className="text-danger-ink text-sm">
-            {form.formState.errors.file.message}
-          </p>
-        )}
-      </div>
-      <Button type="submit" className="min-h-11" disabled={mutation.isPending}>
-        {mutation.isPending ? "Đang kiểm tra..." : "Kiểm tra file"}
-      </Button>
-      {mutation.data?.matches !== undefined && (
-        <p
-          role="status"
-          className={mutation.data.matches ? "text-positive-ink" : "text-danger-ink"}
-        >
-          {mutation.data.matches
-            ? "File khớp chính xác với bản hợp đồng đã ký trong hệ thống."
-            : "File không khớp với bản hợp đồng đã ký trong hệ thống."}
-        </p>
-      )}
-      {mutation.isSuccess && mutation.data.matches === undefined && (
-        <p role="status">Dịch vụ chưa cung cấp kết quả đối chiếu. Vui lòng thử lại sau.</p>
-      )}
-      {mutation.error && (
-        <p role="alert" className="text-danger-ink text-sm">
-          {describeSigningError(mutation.error)}
-        </p>
-      )}
-    </form>
+    <div data-full="">
+      <DeskCover tone="moss" className="pt-10">
+        {found ? <p className="text-support text-ink-secondary">{NAME}</p> : null}
+        <DeskTitle className="mt-1">{found ?? NAME}</DeskTitle>
+        {about ? (
+          <p className="text-support text-ink-secondary mt-2 tabular-nums">{about}</p>
+        ) : null}
+      </DeskCover>
+      <div className={cn(deskColumn, "pt-10 pb-20")}>{children}</div>
+    </div>
   );
 }
+
+export function VerificationSkeleton() {
+  return (
+    <VerificationPage>
+      <div role="status" aria-label="Đang xác minh hợp đồng">
+        <span
+          aria-hidden="true"
+          className="bg-bg-subtle block h-80 max-w-[60rem] animate-pulse rounded-[var(--r-sm)] motion-reduce:animate-none"
+        />
+      </div>
+    </VerificationPage>
+  );
+}
+
+export function VerificationFailed({
+  onRetry,
+  retrying = false,
+}: {
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <VerificationPage>
+      <PageNotice title="Chưa tải được kết quả xác minh" onRetry={onRetry} retrying={retrying}>
+        Quý khách kiểm tra kết nối mạng rồi thử lại.
+      </PageNotice>
+    </VerificationPage>
+  );
+}
+
+/** One side of the contract as on its last page: who, over the line it signed on; the seller's stamp lies across it. */
+function Signed({
+  side,
+  name,
+  at,
+  stamped = false,
+}: {
+  side: string;
+  name?: string | undefined;
+  at?: string | null | undefined;
+  stamped?: boolean;
+}) {
+  return (
+    <section aria-label={side} className="flex min-w-0 flex-col">
+      <p className="text-note text-ink-secondary">{side}</p>
+      <p className="text-support font-semibold text-balance">{name ?? "Chưa có tên"}</p>
+      <div className="border-ink-primary relative mt-auto border-b pt-20 pb-2">
+        {at && stamped ? (
+          <span
+            aria-hidden="true"
+            className="border-print-brick text-print-brick text-sub absolute bottom-9 left-0 -rotate-3 rounded-[var(--r-sm)] border-2 px-5 py-1 font-semibold"
+          >
+            Đã ký
+          </span>
+        ) : null}
+        <p className={cn("text-note tabular-nums", !at && "text-ink-secondary")}>
+          {at ? (
+            <time dateTime={at}>
+              Ký lúc {formatTime(at)} ngày {formatDate(at)}
+            </time>
+          ) : (
+            "Chưa có thời điểm ký"
+          )}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/** What the contract is to a reader today: signed by both, unless it has ended since. */
+function verdict({ status, customerSignedAt, companySignedAt }: Verification): string {
+  if (status === "CANCELLED") return "Hợp đồng này đã hủy";
+  if (status === "LIQUIDATED") return "Hợp đồng này đã thanh lý";
+  return customerSignedAt && companySignedAt
+    ? "Hai bên đã ký hợp đồng này"
+    : "Hợp đồng này có trong hệ thống";
+}
+
+/**
+ * The public page behind the code on a signed contract: whoever holds the paper reads whose it is and when each side
+ * signed, and checks a file against it. The BE tells no amounts and no person here, only the two companies.
+ */
 export function ContractVerificationScreen({ code }: { code: string }) {
   const query = useContractVerification(code);
-  const data = query.data;
+  if (query.isPending) return <VerificationSkeleton />;
+  if (query.isError)
+    return <VerificationFailed onRetry={() => void query.refetch()} retrying={query.isFetching} />;
+  const contract = query.data;
+  if (!contract)
+    return (
+      <VerificationPage found="Không tìm thấy hợp đồng này">
+        <PageNotice
+          alert
+          title="Quý khách kiểm tra lại mã trên hợp đồng"
+          action={
+            <Link href={SITE_PAGES.contact.href} className={cta({ look: "outline" })}>
+              Liên hệ
+            </Link>
+          }
+        >
+          Mã không đúng, hoặc hợp đồng chưa đủ chữ ký của hai bên. Mã xác minh nằm ở trang cuối của
+          hợp đồng đã ký.
+        </PageNotice>
+      </VerificationPage>
+    );
+  const { contractNumber, revision, documentSha256 } = contract;
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:px-6">
-      <h1 className="font-display text-ink-primary text-2xl font-semibold">Xác minh hợp đồng</h1>
-      <section
-        className="border-border-default bg-bg-surface space-y-4 rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--card-shadow)]"
-        aria-label="Kết quả xác minh hợp đồng"
-      >
-        {query.isPending ? (
-          <Skeleton role="status" aria-label="Đang xác minh hợp đồng" className="h-52 w-full" />
-        ) : query.isError ? (
-          <div role="alert" className="space-y-3">
-            <p>Chưa tải được kết quả xác minh. Vui lòng thử lại.</p>
-            <Button variant="outline" className="min-h-11" onClick={() => void query.refetch()}>
-              Thử lại
-            </Button>
-          </div>
-        ) : !data ? (
-          <p role="status">
-            Không tìm thấy hợp đồng hoặc dịch vụ xác minh chưa khả dụng. Vui lòng kiểm tra mã và
-            liên hệ bên bán.
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-ink-primary font-mono font-semibold break-all">
-                {data.contractNumber ?? "Hợp đồng"}
-              </h2>
-              <ToneBadge {...statusMetaOf(CONTRACT_STATUS, data.status, "Đang cập nhật")} />
+    <VerificationPage
+      found={verdict(contract)}
+      about={[contractNumber, revision != null ? `bản ${revision}` : null]
+        .filter(Boolean)
+        .join(" · ")}
+    >
+      <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="space-y-8">
+          <article
+            aria-label="Kết quả xác minh hợp đồng"
+            data-sheet=""
+            className="bg-bg-surface text-ink-primary px-8 pt-7 pb-10 shadow-[var(--sh-leaf)]"
+          >
+            <h2 className="border-border-default text-section border-b pb-4 font-semibold">
+              Hợp đồng mua bán
+            </h2>
+            <div className="mt-6 grid gap-x-12 gap-y-10 sm:grid-cols-2">
+              <Signed
+                side="Bên bán"
+                name={contract.sellerName}
+                at={contract.companySignedAt}
+                stamped
+              />
+              <Signed side="Bên mua" name={contract.buyerName} at={contract.customerSignedAt} />
             </div>
-            <dl className="space-y-3 text-sm">
-              {(
-                [
-                  ["Phiên bản", data.revision],
-                  ["Bên bán", data.sellerName],
-                  ["Bên mua", data.buyerName],
-                  [
-                    "Khách hàng ký lúc",
-                    data.customerSignedAt && formatDateTime(data.customerSignedAt),
-                  ],
-                  ["Công ty ký lúc", data.companySignedAt && formatDateTime(data.companySignedAt)],
-                  ["SHA-256", data.documentSha256],
-                ] as const
-              ).map(
-                ([label, value]) =>
-                  value != null && (
-                    <div key={label} className="space-y-1">
-                      <dt className="text-ink-secondary">{label}</dt>
-                      <dd className="text-ink-primary break-all">{value}</dd>
-                    </div>
-                  ),
-              )}
+          </article>
+          {contract.testCertificate ? (
+            <Notice title="Chữ ký số của bên bán dùng chứng thư thử nghiệm">
+              Chứng thư số dùng thử của hệ thống, không do tổ chức cung cấp dịch vụ chứng thực chữ
+              ký số cấp.
+            </Notice>
+          ) : null}
+          {documentSha256 ? (
+            <dl className="text-note">
+              <dt className="text-ink-secondary">Mã nhận dạng tệp (SHA-256)</dt>
+              <dd className="break-all">{documentSha256}</dd>
             </dl>
-            {data.testCertificate && (
-              <p
-                role="note"
-                className="bg-bg-subtle text-ink-secondary rounded-[var(--r-md)] p-3 text-sm"
-              >
-                Chứng thư số dùng thử của hệ thống, không do tổ chức cung cấp dịch vụ chứng thực chữ
-                ký số cấp.
-              </p>
-            )}
-            <CheckFile code={code} />
-          </>
-        )}
-      </section>
-    </main>
+          ) : null}
+        </div>
+        <ContractFileCheck code={code} />
+      </div>
+    </VerificationPage>
   );
 }

@@ -6,10 +6,11 @@ import { describeApiError } from "@/lib/api/describe-error";
  */
 const EINVOICE_MESSAGES: Record<string, string> = {
   EINVOICE_NOT_FOUND:
-    "Không tìm thấy hóa đơn này trong tài khoản của bạn, hoặc hóa đơn chưa được phát hành. Hãy tải lại trang.",
+    "Không tìm thấy hóa đơn này trong tài khoản của Quý khách, hoặc hóa đơn chưa được phát hành.",
   // fileLink: the provider has not returned the file yet.
   EINVOICE_NOT_ISSUED: "Hóa đơn này chưa có tệp để tải. Vui lòng thử lại sau.",
-  CUSTOMER_NOT_FOUND: "Tài khoản chưa được liên kết với hồ sơ khách hàng. Hãy chat với Sale.",
+  CUSTOMER_NOT_FOUND:
+    "Tài khoản chưa được liên kết với hồ sơ khách hàng. Quý khách nhắn cho chúng tôi để được hỗ trợ.",
   STORAGE_ERROR: "Kho lưu tệp đang gián đoạn. Vui lòng thử lại sau ít phút.",
 };
 

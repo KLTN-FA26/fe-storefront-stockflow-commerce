@@ -9,8 +9,8 @@ import { useWithdrawMergeAsk } from "../quote-request-mutations";
 import type { ProjectQuoteRequest } from "../types";
 
 /**
- * A request that is a merge ask (flow audit §4.1), on the project page: "Chờ Sale thêm vào QT-…"
- * with "Rút yêu cầu gộp" while it waits; merged, declined (with Sales' reason) or withdrawn after.
+ * A request that is a merge ask (flow audit §4.1), on the project page: that it waits for us, by its quote
+ * with "Rút yêu cầu gộp" while it waits; merged, declined (with our reason) or withdrawn after.
  * Nothing for an ordinary request.
  */
 export function ProjectMergeAsk({
@@ -31,7 +31,7 @@ export function ProjectMergeAsk({
     <div className="grid gap-2">
       <MergeAskStatus merge={merge} />
       {merge.state === "DECLINED" && request.status === "OPEN" ? (
-        <p className="text-ink-secondary text-sm">{M.declinedNowRequest}</p>
+        <p className="text-ink-secondary text-note">{M.declinedNowRequest}</p>
       ) : null}
       {waiting && offered ? (
         <div>

@@ -12,7 +12,7 @@ import type { SemanticTone } from "./types";
  * contract, an order, an installment and a payment milestone, and the badge tone of each. The pages
  * and the chat cards both read these tables, so a quote followed from a chat card to its page shows
  * the same words in the same colour. A status that waits on the customer is worded from the
- * customer's side ("Chờ bạn phản hồi", "Chờ bạn ký").
+ * customer's side ("Chờ Quý khách trả lời", "Chờ Quý khách ký").
  *
  * Tone priority when a status could fit several: special > danger > positive > warning > info >
  * muted > neutral. UNKNOWN is a value newer than this FE (`tolerantEnum`): never the raw code.
@@ -61,7 +61,7 @@ export const QUOTE_REVISING_STATUS = {
 
 export const QUOTE_STATUS: Readonly<Record<QuoteStatusKey, StatusMeta>> = {
   DRAFT: { label: "Nháp", tone: "neutral" },
-  SENT: { label: "Chờ bạn phản hồi", tone: "warning" },
+  SENT: { label: "Chờ Quý khách trả lời", tone: "warning" },
   CHANGES_REQUESTED: { label: "Đã yêu cầu sửa", tone: "info" },
   ACCEPTED: { label: "Đã chấp nhận", tone: "positive" },
   EXPIRED: { label: "Hết hiệu lực", tone: "muted" },
@@ -104,7 +104,7 @@ export type ContractStatusKey =
 
 export const CONTRACT_STATUS: Readonly<Record<ContractStatusKey, StatusMeta>> = {
   DRAFT: { label: "Nháp", tone: "neutral" },
-  SENT: { label: "Chờ bạn ký", tone: "warning" },
+  SENT: { label: "Chờ Quý khách ký", tone: "warning" },
   CHANGES_REQUESTED: { label: "Đã yêu cầu chỉnh sửa", tone: "info" },
   CUSTOMER_SIGNED: { label: "Đã ký, chờ công ty ký", tone: "info" },
   SIGNED: { label: "Đã ký", tone: "positive" },
@@ -115,12 +115,6 @@ export const CONTRACT_STATUS: Readonly<Record<ContractStatusKey, StatusMeta>> = 
   LIQUIDATED: { label: "Thanh lý", tone: "muted" },
   CANCELLED: { label: "Đã hủy", tone: "danger" },
   UNKNOWN: { label: "Đang cập nhật", tone: "neutral" },
-};
-
-/** Compact contract index labels; the document itself keeps its existing wording. */
-export const CONTRACT_INDEX_STATUS: Readonly<Record<ContractStatusKey, StatusMeta>> = {
-  ...CONTRACT_STATUS,
-  SENT: { ...CONTRACT_STATUS.SENT, label: "Chờ ký" },
 };
 
 // ── Order, by the status group the BE reports to a customer (CustomerOrders.StatusGroup) plus
@@ -151,7 +145,8 @@ export const ORDER_STATUS: Readonly<Record<OrderDisplayGroupKey, StatusMeta>> = 
   AWAITING_PAYMENT: { label: "Chờ thanh toán", tone: "warning" },
   UNDER_REVIEW: { label: "Đang xem xét", tone: "warning" },
   CONFIRMED: { label: "Đã xác nhận", tone: "positive" },
-  AWAITING_STOCK: { label: "Đang chờ hàng", tone: "info" },
+  // Its production order has been sent and the goods are on their way to the warehouse: to the customer, being made.
+  AWAITING_STOCK: { label: "Đang sản xuất", tone: "info" },
   IN_PRODUCTION: { label: "Đang sản xuất", tone: "info" },
   PREPARING: { label: "Đang chuẩn bị hàng", tone: "info" },
   SHIPPING: { label: "Đang giao hàng", tone: "info" },
@@ -176,8 +171,8 @@ export type DeliveryBatchStateKey =
   "AWAITING_STOCK" | "READY" | "IN_DELIVERY" | "DELIVERED" | "CLOSED" | "UNKNOWN";
 
 export const DELIVERY_BATCH_STATE: Readonly<Record<DeliveryBatchStateKey, StatusMeta>> = {
-  AWAITING_STOCK: { label: "Chờ hàng", tone: "neutral" },
-  READY: { label: "Sẵn sàng", tone: "info" },
+  AWAITING_STOCK: { label: "Đang chuẩn bị", tone: "neutral" },
+  READY: { label: "Sẵn sàng giao", tone: "info" },
   IN_DELIVERY: { label: "Đang giao", tone: "info" },
   DELIVERED: { label: "Đã giao", tone: "positive" },
   // Closed without (all of) its goods delivered: nothing more comes for it.

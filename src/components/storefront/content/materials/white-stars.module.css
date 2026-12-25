@@ -1,0 +1,80 @@
+/* Flat ink from edge to edge, and on each stock the star that is left out of it. */
+.sky {
+  position: relative;
+  z-index: 10;
+  display: grid;
+  align-items: end;
+  overflow: clip;
+}
+.run,
+.still {
+  position: absolute;
+  inset: 0;
+}
+.run {
+  --ink: var(--tried-ink);
+  --second: var(--tried-second);
+  overflow: clip;
+}
+/* As tall as the ink leaves it over the words. */
+.star {
+  --words: calc(var(--lines) * var(--text-section) * var(--text-section--line-height) + 3rem);
+  position: absolute;
+  top: 2.25rem;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 2.25rem - var(--words));
+  overflow: visible;
+}
+/* The bare foot of the stocks, where the ink on the plastic throws its shadow on the kraft under it. */
+.foot::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(100cqw - var(--seam) + 0.375rem);
+  height: 0.75rem;
+  background: rgb(from var(--stock-ink) r g b / 24%);
+  transform-origin: left;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .white-screen {
+      view-timeline: --sky block;
+      view-timeline-inset: var(--header-h) 0px;
+    }
+    .run,
+    .still,
+    .foot::before {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --sky;
+      animation-range: entry 30% entry 96%;
+    }
+    .run {
+      animation-name: over;
+    }
+    .still {
+      animation-name: back;
+    }
+    .foot::before {
+      animation-name: along;
+      animation-range-start: entry 74%;
+    }
+  }
+}
+@keyframes over {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes back {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes along {
+  from {
+    transform: scaleX(0);
+  }
+}

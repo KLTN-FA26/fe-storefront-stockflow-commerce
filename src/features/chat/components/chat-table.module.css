@@ -1,0 +1,162 @@
+/*
+ * The chat is one table in the orders' green. The conversations lie on the green itself; the one being read is a sheet of
+ * the page's paper, and its row in the list is the tab of that sheet: one paper, without a seam.
+ */
+.table {
+  /* What lies on the green takes the words that read there (`data-words`); a sheet of paper on it asks for these back. */
+  --page-paper: var(--bg-surface);
+  --page-subtle: var(--bg-subtle);
+  --page-muted: var(--bg-muted);
+  --page-line: var(--border-default);
+  --page-line-strong: var(--border-strong);
+  --page-ink: var(--ink-primary);
+  --page-ink-2: var(--ink-secondary);
+  --page-ink-3: var(--ink-tertiary);
+  --page-accent: var(--accent);
+  --page-ink-inverse: var(--ink-inverse);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: calc(100dvh - var(--header-h));
+  overflow: hidden;
+  background: var(--ground);
+}
+@media (min-width: 64rem) {
+  .table {
+    grid-template-columns: clamp(19.5rem, 2.4rem + 19.5vw, 28rem) minmax(0, 1fr);
+  }
+  /* Nobody has written yet: the whole table is the opening screen's. */
+  .table:has([data-alone]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.table:has([data-alone]) > aside {
+  display: none;
+}
+
+.leaf {
+  --bg-surface: var(--page-paper);
+  --bg-subtle: var(--page-subtle);
+  --bg-muted: var(--page-muted);
+  --border-default: var(--page-line);
+  --border-strong: var(--page-line-strong);
+  --ink-primary: var(--page-ink);
+  --ink-secondary: var(--page-ink-2);
+  --ink-tertiary: var(--page-ink-3);
+  --ink-inverse: var(--page-ink-inverse);
+  --accent: var(--page-accent);
+  --brand: var(--page-ink);
+}
+
+/* What the primitives draw themselves with, read again on the green: desk.css resolves it for the page and its sheets. */
+.inks {
+  --foreground: var(--ink-primary);
+  --background: var(--bg-surface);
+  --primary: var(--ink-primary);
+  --primary-foreground: var(--bg-surface);
+  --accent-foreground: var(--ink-primary);
+  --border: var(--border-default);
+  --input: var(--border-strong);
+  --ring: var(--ink-primary);
+}
+
+/* Rows run to the list's edge, where the open one goes on into the sheet: a scrollbar would stand in the seam. */
+.rows {
+  scrollbar-width: none;
+}
+.rows::-webkit-scrollbar {
+  display: none;
+}
+
+/* The tab of the open sheet: round where it lies on the green, and hollowed out where it runs into the sheet. */
+.tab {
+  --bend: 0.75rem;
+  position: absolute;
+  inset: 0 0 0 0.5rem;
+  border-radius: var(--r-md) 0 0 var(--r-md);
+  background: var(--page-paper);
+}
+.tab::before,
+.tab::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: var(--bend);
+  height: var(--bend);
+  --half: calc(var(--bend) / 2);
+}
+.tab::before {
+  bottom: 100%;
+  border-bottom-right-radius: var(--bend);
+  box-shadow: var(--half) var(--half) 0 var(--half) var(--page-paper);
+}
+.tab::after {
+  top: 100%;
+  border-top-right-radius: var(--bend);
+  box-shadow: var(--half) calc(-1 * var(--half)) 0 var(--half) var(--page-paper);
+}
+
+/* The talk and, from a wide window up, the order's cover beside it. */
+.talk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+@media (min-width: 80rem) {
+  .talk[data-docket="open"] {
+    grid-template-columns: minmax(0, 1fr) clamp(18rem, 4.6rem + 16.75vw, 34rem);
+  }
+}
+
+/* The sheet one writes on: a shade brighter than the page by day, a shade lighter than it at night. */
+.writing {
+  background: color-mix(in srgb, var(--stock-white) 55%, var(--bg-surface));
+  border-color: var(--border-strong);
+  transition: border-color 160ms;
+}
+.writing:focus-within {
+  border-color: var(--ink-primary);
+}
+:global(:root[data-theme="dark"]) .writing {
+  background: var(--bg-subtle);
+}
+.words {
+  /* One line stands in the middle of the buttons beside it. */
+  --air: calc((2.75rem - 1lh) / 2);
+  field-sizing: content;
+  min-height: 2.75rem;
+  max-height: calc(6lh + 2 * var(--air));
+  padding-block: var(--air);
+}
+
+/* A new message comes up from the sheet it was written on. */
+.arrive {
+  animation: arrive 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+/* The message just jumped to is marked for a moment. */
+.found {
+  animation: found 1600ms ease-out;
+}
+@keyframes found {
+  from,
+  40% {
+    outline-color: var(--accent);
+  }
+  to {
+    outline-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrive {
+    animation: none;
+  }
+}

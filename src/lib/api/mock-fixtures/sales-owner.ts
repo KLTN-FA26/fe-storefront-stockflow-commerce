@@ -28,6 +28,19 @@ export const MOCK_SALES_OPTIONS: MockSalesOption[] = [
   { userId: "0193b6a0-0000-7000-8000-000000000103", name: "Phạm Quốc Bảo" },
 ];
 
+/** `GET /customers/me/legal-profile` of the demo customer: the buyer its contracts name (mock-fixtures/contracts.ts). */
+export const MOCK_LEGAL_PROFILE = {
+  legalName: "Công ty TNHH Cà Phê Sáng",
+  taxCode: "0398765432",
+  registeredAddress: "45 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh",
+  representativeName: "Nguyễn Hoài Nam",
+  representativeTitle: "Giám đốc",
+  invoiceEmail: "hoadon@example.vn",
+  bankName: "Vietcombank",
+  bankAccountNumber: "0071001234567",
+  bankAccountHolder: "CONG TY TNHH CA PHE SANG",
+};
+
 const COOLDOWN_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 

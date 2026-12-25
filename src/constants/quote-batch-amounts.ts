@@ -10,6 +10,6 @@ export const QUOTE_BATCH_AMOUNTS_TEXT = {
   goods: "Tiền hàng",
   surcharge: "Phụ phí",
   plateFees: "Phí khuôn",
-  tax: "VAT",
+  tax: "Thuế GTGT",
   total: "Tổng",
 } as const;

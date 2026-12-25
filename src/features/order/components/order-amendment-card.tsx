@@ -6,7 +6,6 @@ import Link from "next/link";
 import { STORE_ROUTES } from "@/constants";
 import { QUOTE_SUPPLEMENT_LABELS as S } from "@/constants/quote-supplement";
 
-import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 
@@ -18,18 +17,15 @@ import type { z } from "zod";
 
 type OrderAmendment = z.infer<typeof appliedOrderAmendmentSchema>;
 
-const CARD =
-  "rounded-[var(--r-lg)] border border-border-default bg-bg-surface p-[var(--card-pad)] shadow-[var(--card-shadow)]";
-
 function Totals({ amendment, currency }: { amendment: OrderAmendment; currency: string }) {
   const { totalBefore, totalAfter } = amendment;
   if (totalBefore == null && totalAfter == null) return null;
   return (
-    <p className="text-ink-secondary text-sm">
+    <p className="text-note">
       {S.amendedTotals}:{" "}
       <span className="inline-flex flex-wrap items-center gap-1 tabular-nums">
         {totalBefore != null ? (
-          <span className="text-ink-tertiary line-through">
+          <span className="text-ink-secondary line-through">
             {formatMoney(totalBefore, currency)}
           </span>
         ) : null}
@@ -37,7 +33,7 @@ function Totals({ amendment, currency }: { amendment: OrderAmendment; currency: 
           <ArrowRight aria-label={S.after} className="size-3.5" />
         ) : null}
         {totalAfter != null ? (
-          <span className="text-ink-primary font-medium">{formatMoney(totalAfter, currency)}</span>
+          <span className="font-semibold">{formatMoney(totalAfter, currency)}</span>
         ) : null}
       </span>
     </p>
@@ -63,33 +59,32 @@ export function OrderAmendmentCard({
   if (!latest) return null;
   const notice = amendmentContractNotice(latest, contract);
   return (
-    <section className={cn(CARD, "space-y-3")} aria-labelledby="order-amendment-heading">
-      <h2
-        id="order-amendment-heading"
-        className="font-display text-ink-primary text-base font-semibold"
-      >
+    <section className="space-y-3" aria-labelledby="order-amendment-heading">
+      <h3 id="order-amendment-heading" className="text-support font-semibold">
         {S.amendedTitle}
-      </h2>
-      <ul className="grid gap-2">
+      </h3>
+      <ul className="space-y-3">
         {amendments.map((amendment) => (
-          <li key={amendment.supplementQuoteId} className="grid gap-0.5">
-            <Link
-              href={STORE_ROUTES.account.quotes.detail(amendment.supplementQuoteId)}
-              className="text-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded-sm text-sm font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-            >
-              {S.amendedBy(amendment.supplementNumber)}
-            </Link>
-            {amendment.appliedAt ? (
-              <span className="text-ink-tertiary text-xs tabular-nums">
-                {formatDateTime(amendment.appliedAt)}
-              </span>
-            ) : null}
+          <li key={amendment.supplementQuoteId}>
+            <p className="flex flex-wrap items-baseline gap-x-3">
+              <Link
+                href={STORE_ROUTES.account.quotes.detail(amendment.supplementQuoteId)}
+                className="text-support font-semibold underline underline-offset-4"
+              >
+                {S.amendedBy(amendment.supplementNumber)}
+              </Link>
+              {amendment.appliedAt ? (
+                <span className="text-note text-ink-secondary tabular-nums">
+                  {formatDateTime(amendment.appliedAt)}
+                </span>
+              ) : null}
+            </p>
             <Totals amendment={amendment} currency={currency} />
           </li>
         ))}
       </ul>
       {notice ? (
-        <p role="status" className="text-ink-primary text-sm">
+        <p role="status" className="text-support max-w-[44em] text-pretty">
           {notice}
         </p>
       ) : null}

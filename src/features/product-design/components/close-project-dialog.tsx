@@ -1,6 +1,5 @@
 "use client";
 
-import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,8 +12,10 @@ import {
 
 import { describeProjectError } from "../errors";
 import { useArchiveProject } from "../mutations";
+import { FIELD_ERROR } from "./quote-request-status";
+import { useDialogFocus } from "./use-dialog-focus";
+
 import type { DesignProject } from "../types";
-import { DIALOG_FIXED_FOOTER } from "./quote-request-parts";
 
 /**
  * "Đóng dự án" (docs 12 BR-22): the project turns read-only for good. A refusal (a design went
@@ -30,6 +31,7 @@ export function CloseProjectDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const archive = useArchiveProject(project.id);
+  const focus = useDialogFocus();
   return (
     <Dialog
       open={open}
@@ -39,23 +41,23 @@ export function CloseProjectDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="bg-bg-surface border-border-default max-h-[90dvh] gap-4 overflow-y-auto rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0 sm:max-w-md">
+      <DialogContent className="sm:max-w-lg" {...focus}>
         <DialogHeader>
-          <DialogTitle className="text-ink-primary text-lg font-semibold">
-            Đóng dự án này?
-          </DialogTitle>
-          <DialogDescription className="text-ink-secondary text-sm">
-            {`Dự án "${project.name}" sẽ chỉ để xem, không mở lại được. Các bản bên trong vẫn mở và dùng riêng lẻ được.`}
+          <DialogTitle>Đóng dự án này?</DialogTitle>
+          <DialogDescription className="text-pretty">
+            Dự án “{project.name}” không nhận thêm bản mới và không mở lại được. Các bản bên trong
+            vẫn dùng được.
           </DialogDescription>
         </DialogHeader>
         {archive.isError ? (
-          <Alert tone="danger">{describeProjectError(archive.error)}</Alert>
+          <p role="alert" className={FIELD_ERROR}>
+            {describeProjectError(archive.error)}
+          </p>
         ) : null}
-        <DialogFooter className={DIALOG_FIXED_FOOTER}>
+        <DialogFooter className="gap-3">
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 rounded-[var(--r-md)] px-4"
             disabled={archive.isPending}
             onClick={() => onOpenChange(false)}
           >
@@ -63,7 +65,6 @@ export function CloseProjectDialog({
           </Button>
           <Button
             type="button"
-            className="min-h-11 rounded-[var(--r-md)] px-4"
             disabled={archive.isPending}
             onClick={() =>
               archive.mutate({ version: project.version }, { onSuccess: () => onOpenChange(false) })

@@ -1,96 +1,46 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { cn } from "cn";
+import Link from "next/link";
+import { useState } from "react";
 
-import { InstallmentReceipts } from "@/components/storefront/installment-receipts";
-import { ToneBadge, TONE_BADGE_CLASSES } from "@/components/storefront/tone-badge";
+import { ReceiptsPanel, ReceiptsToggle } from "@/components/storefront/installment-receipts";
 import { InstallmentTransferSection } from "@/components/storefront/transfer-instructions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { STORE_ROUTES } from "@/constants";
-import { formatDate } from "@/lib/format/date";
+import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format/money";
 import {
-  REMAINDER_TEXT,
   installmentDueNote,
-  installmentStatusMeta,
   installmentTitle,
-  isRemainder,
   isPayable,
-  isDueNow,
   type Installment,
 } from "@/lib/installments";
+
+import { quietLink } from "../../shared/links";
+import { linkedMark, useLinkedRow } from "../linked-row";
+import { receivedOf } from "../received";
 import { milestoneText } from "../milestone-text";
+import { Reckoning, Standing, UnderReview } from "./installment-standing";
 
-function Cell({
-  label,
-  value,
-  strong = false,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-ink-secondary">{label}</dt>
-      <dd
-        className={cn(
-          "tabular-nums",
-          strong ? "text-danger-ink font-semibold" : "text-ink-primary font-medium",
-        )}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-/** "Chuyển khoản": the transfer details of an owing installment, asked from the BE when opened. */
-function TransferDisclosure({
-  installment,
-  open,
-  onOpenChange,
-}: {
+interface MyInstallmentRowProps {
   installment: Installment;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const panelId = `my-installment-transfer-${installment.installmentId}`;
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={`${open ? "Ẩn" : "Xem"} thông tin chuyển khoản ${installmentTitle(installment)}, đơn ${installment.orderNumber}`}
-        className="min-h-11 w-full justify-between rounded-[var(--r-md)] px-3 sm:w-auto sm:gap-3"
-        onClick={() => onOpenChange(!open)}
-      >
-        {open ? "Ẩn chuyển khoản" : "Chuyển khoản"}
-        <ChevronDown
-          aria-hidden
-          className={cn("size-4 transition-transform", open && "rotate-180")}
-        />
-      </Button>
-      {open ? (
-        <div id={panelId}>
-          <InstallmentTransferSection installmentId={installment.installmentId} />
-        </div>
-      ) : null}
-    </>
-  );
+  /** With a way to pay it from here; without, the row only tells how it stands. */
+  withTransfer?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  invoiceHref?: string | undefined;
+  /** Named by the link the page was opened from: brought into the window and marked. */
+  deepLinked?: boolean;
+  /** Under a heading that already names the order: do not repeat it on the row. */
+  grouped?: boolean;
+  /** Where the page keeps its one slip, by id: the row's button shows it there, and nothing opens under the row. */
+  slipId?: string;
 }
 
 /**
- * One installment of the customer's contracts: which order and contract, what it is for, the money,
- * its due day and standing - an overdue one highlighted (overdue is a flag, WF-05 fix plan §8). With
- * `withTransfer` (the "Thanh toán" page, SF-UX-39) an owing one opens its transfer details in place;
- * otherwise the order page holds them, and the row links there.
+ * One installment: what it is for, how it stands and until when, what is left to pay, and the way to pay it. A line parts
+ * it from the next. The order's page opens the slip under the row; the payments page keeps one slip beside its list.
  */
 export function MyInstallmentRow({
   installment,
@@ -100,121 +50,126 @@ export function MyInstallmentRow({
   invoiceHref,
   deepLinked = false,
   grouped = false,
-}: {
-  installment: Installment;
-  withTransfer?: boolean;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  invoiceHref?: string | undefined;
-  deepLinked?: boolean;
-  /** Under a group header that already names the order and contract: do not repeat them on the row. */
-  grouped?: boolean;
-}) {
+  slipId,
+}: MyInstallmentRowProps) {
   const [ownOpen, setOwnOpen] = useState(deepLinked);
   const open = controlledOpen ?? ownOpen;
-  const changeOpen = onOpenChange ?? setOwnOpen;
-  useEffect(() => {
-    if (deepLinked || controlledOpen) {
-      const row = document.getElementById(`installment-${installment.installmentId}`);
-      row?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-      row?.focus({ preventScroll: true });
-    }
-  }, [deepLinked, controlledOpen, installment.installmentId]);
+  const [receiptsOpen, setReceiptsOpen] = useState(false);
+  const id = `installment-${installment.installmentId}`;
+  useLinkedRow(id, deepLinked);
+
   const money = (amount: number) => formatMoney(amount, installment.currency);
-  const meta = installmentStatusMeta(installment);
-  const underReview = isPayable(installment) && (installment.receivedUnderReview ?? 0) > 0;
-  const overdue = installment.overdue;
+  const payable = isPayable(installment);
+  const pays = withTransfer && payable;
+  const received = receivedOf(installment);
+  const paidSome = installment.paidAmount > 0;
+  // A part of it may have been taken off: beside "Đã thanh toán" stands what was paid.
+  const settled = installment.status === "PAID" ? installment.paidAmount : installment.amount;
+  const note = installmentDueNote(installment);
+  const milestone = milestoneText(installment);
+  const named = `thông tin chuyển khoản ${installmentTitle(installment)}, đơn ${installment.orderNumber}`;
+  const onSlip = Boolean(slipId) && open;
+  const panelId = `my-installment-transfer-${installment.installmentId}`;
+
   return (
     <li
-      id={`installment-${installment.installmentId}`}
+      id={id}
       tabIndex={-1}
-      data-overdue={overdue || undefined}
-      className={cn(
-        "space-y-2 rounded-[var(--r-md)] border p-3 text-sm sm:p-4",
-        // Overdue is flagged by its badge and a red edge, not a red-washed block.
-        "bg-bg-surface border-border-default",
-        overdue && "border-l-danger border-l-2",
-      )}
+      data-overdue={installment.overdue || undefined}
+      data-pays={pays || undefined}
+      className="group/row border-border-default text-note scroll-mt-[calc(var(--header-h)+1.5rem)] border-t py-3 focus:outline-none"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          {grouped ? null : (
-            <Link
-              href={STORE_ROUTES.account.orders.detail(installment.orderId)}
-              className="text-accent focus-visible:ring-accent inline-flex min-h-11 items-center rounded font-semibold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-            >
-              Đơn <span className="ml-1 font-mono">{installment.orderNumber}</span>
-            </Link>
+      <div className={cn("@container", linkedMark)}>
+        {/* Every row of a list keeps the room of the button once one of them has it: the amounts stand in one column. */}
+        <div
+          className={cn(
+            "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1.5 @[46rem]:grid-cols-[minmax(0,1fr)_10rem_minmax(8.5rem,auto)]",
+            slipId
+              ? "@[46rem]:[ul:has(>[data-pays])_&]:grid-cols-[minmax(0,1fr)_10rem_minmax(8.5rem,auto)_9rem]"
+              : "@[46rem]:[ul:has(>[data-pays])_&]:grid-cols-[minmax(0,1fr)_10rem_minmax(8.5rem,auto)_10.5rem]",
           )}
-          <p className="text-ink-secondary">
-            <span>{installmentTitle(installment)}</span>
-            {milestoneText(installment) ? <> · {milestoneText(installment)}</> : null}
-          </p>
-          {grouped ? null : (
-            <Link
-              className="text-accent inline-flex min-h-11 items-center font-mono text-xs hover:underline"
-              href={`${STORE_ROUTES.account.orders.detail(installment.orderId)}?tab=contract`}
-            >
-              HĐ {installment.contractNumber}
-            </Link>
-          )}
-          {invoiceHref ? (
-            <Link
-              className={cn(
-                "text-accent inline-flex min-h-11 items-center text-xs hover:underline",
-                !grouped && "ml-3",
+        >
+          <div className="min-w-0">
+            <p className="text-support font-semibold text-pretty">
+              {installmentTitle(installment)}
+            </p>
+            <p className="text-ink-secondary flex flex-wrap items-center gap-x-4 tabular-nums empty:hidden">
+              {grouped ? null : (
+                <Link
+                  href={STORE_ROUTES.account.orders.detail(installment.orderId)}
+                  className={quietLink}
+                >
+                  Đơn {installment.orderNumber}
+                </Link>
               )}
-              href={invoiceHref}
+              {milestone ? <span>{milestone}</span> : null}
+              {invoiceHref ? (
+                <Link href={invoiceHref} className={quietLink}>
+                  Hóa đơn
+                </Link>
+              ) : null}
+              {paidSome ? (
+                <ReceiptsToggle
+                  installment={installment}
+                  open={receiptsOpen}
+                  onToggle={() => setReceiptsOpen(!receiptsOpen)}
+                  className={cn("-my-2.5", quietLink)}
+                />
+              ) : null}
+            </p>
+          </div>
+          <Standing installment={installment} />
+          <p className="text-support text-right font-semibold whitespace-nowrap tabular-nums">
+            <span className="sr-only">{payable ? "Còn phải trả " : "Số tiền "}</span>
+            {money(payable ? installment.outstanding : settled)}
+          </p>
+          {pays ? (
+            <Button
+              type="button"
+              // The one whose slip lies beside the list says so, filled, where the others wait outlined.
+              variant={onSlip ? "default" : "outline"}
+              {...(slipId
+                ? { "aria-pressed": open, "aria-controls": slipId }
+                : { "aria-expanded": open, "aria-controls": panelId })}
+              aria-label={`${onSlip ? "Đang hiện" : open ? "Ẩn" : "Xem"} ${named}`}
+              className="order-2 justify-self-end @[46rem]:order-none"
+              onClick={() => (onOpenChange ?? setOwnOpen)(slipId ? true : !open)}
             >
-              Hóa đơn
-            </Link>
+              {onSlip ? "Đang hiện" : open ? "Ẩn thông tin" : "Chuyển khoản"}
+              {slipId ? null : (
+                <ChevronDown
+                  aria-hidden
+                  className={cn(
+                    "size-4 transition-transform motion-reduce:transition-none",
+                    open && "rotate-180",
+                  )}
+                />
+              )}
+            </Button>
           ) : null}
-        </div>
-        <div className="flex items-center gap-2">
-          {underReview ? (
-            <ToneBadge
-              tone="info"
-              size="sm"
-              label={`Đã nhận ${money(installment.receivedUnderReview ?? 0)}, đang kiểm`}
-            />
+          <Reckoning installment={installment} />
+          <UnderReview installment={installment} />
+          {note ? (
+            <p className="text-ink-secondary order-3 col-span-full max-w-[38em] text-pretty">
+              {note}
+            </p>
           ) : null}
-          <Badge
-            className={cn("h-7 rounded-full px-3 font-semibold", TONE_BADGE_CLASSES[meta.tone])}
-          >
-            {meta.label}
-          </Badge>
+          {paidSome && receiptsOpen ? (
+            <ReceiptsPanel installment={installment} className="order-3 col-span-full" />
+          ) : null}
         </div>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
-        <Cell label="Số tiền" value={money(installment.amount)} />
-        <Cell label="Đã thanh toán" value={money(installment.paidAmount)} />
-        {/* audit r2 money L-5: Số tiền − Đã thanh toán ≠ Còn phải trả khi đợt đã được giảm (đóng phần còn lại, hàng trả / hoàn về) */}
-        {(installment.reducedAmount ?? 0) > 0 ? (
-          <Cell label="Đã giảm" value={money(installment.reducedAmount ?? 0)} />
-        ) : null}
-        <Cell label="Còn phải trả" value={money(installment.outstanding)} strong={overdue} />
-        <Cell
-          label="Hạn thanh toán"
-          value={
-            installment.dueDate
-              ? formatDate(installment.dueDate)
-              : isRemainder(installment)
-                ? REMAINDER_TEXT.noDueDate
-                : "Chưa có"
-          }
-          strong={overdue}
-        />
-      </dl>
-      {installmentDueNote(installment) ? (
-        <p className="text-ink-secondary">{installmentDueNote(installment)}</p>
+      {pays && open && !slipId ? (
+        <div
+          id={panelId}
+          className="animate-in fade-in slide-in-from-top-2 mt-4 mb-3 max-w-[46rem] duration-200 motion-reduce:animate-none"
+        >
+          <InstallmentTransferSection
+            installmentId={installment.installmentId}
+            received={received}
+          />
+        </div>
       ) : null}
-      {installment.milestone === "BEFORE_DELIVERY" && isDueNow(installment) ? (
-        <Badge variant="outline">Chờ thanh toán để giao</Badge>
-      ) : null}
-      {withTransfer && isPayable(installment) ? (
-        <TransferDisclosure installment={installment} open={open} onOpenChange={changeOpen} />
-      ) : null}
-      {withTransfer ? <InstallmentReceipts installment={installment} /> : null}
     </li>
   );
 }

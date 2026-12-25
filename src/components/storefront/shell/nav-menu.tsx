@@ -1,66 +1,83 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 
+import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Unbroken, withUnits } from "../content/unbroken";
+import { IntentLink } from "../intent-link";
+import { useMenu } from "./use-menu";
 
-import type { NavLink } from "./nav-config";
+import type { SitePage } from "@/constants/site-pages";
+import type { CSSProperties } from "react";
 
 /**
- * A header entry that opens a short list of pages ("Chính sách", "Hướng dẫn"). Radix gives the menu its keyboard and
- * screen-reader behaviour; each item is a real link. The trigger carries the current bar on any of its pages, and the
- * page itself is `aria-current` in the open list.
+ * A header entry that opens a few pages ("Chính sách", "Hướng dẫn") like a printer's swatch book: under the header, one
+ * leaf a page, each in the colour the page opens on, with what one comes for. They lie on the page with a shade of
+ * their own: a ground under them would cut the page's title at an edge nobody sees. The button carries the current bar on
+ * any of its pages, and the page itself is `aria-current` among the leaves.
  */
 export function NavMenu({
   label,
   links,
+  container,
   className,
   currentClassName,
   idleClassName,
 }: {
   label: string;
-  links: readonly NavLink[];
+  links: readonly SitePage[];
+  /** The column the leaves line up on, the header's own. */
+  container: string;
   className: string;
   currentClassName: string;
   idleClassName: string;
 }) {
-  const pathname = usePathname();
-  const current = links.some((link) => link.href === pathname);
+  const { open, pathname, close, entry, button, panel } = useMenu();
+  const current = links.find((link) => link.href === pathname);
+
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger
-        data-current={current || undefined}
+    <div className="contents" {...entry}>
+      <button
+        {...button}
+        data-current={current ? "" : undefined}
         className={cn(
           className,
-          "data-[state=open]:text-ink-primary gap-1 [&>svg]:transition-transform data-[state=open]:[&>svg]:rotate-180",
-          current ? currentClassName : idleClassName,
+          "cursor-pointer gap-1",
+          // Open is not where one is: the bar is kept for that, an open menu only darkens its word and turns its arrow.
+          current ? currentClassName : open ? "text-ink-primary" : idleClassName,
         )}
       >
         {label}
-        <ChevronDown aria-hidden="true" className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-56 p-1.5">
-        {links.map((link) => (
-          <DropdownMenuItem
-            key={link.href}
-            asChild
-            className="focus:bg-bg-muted focus:text-ink-primary min-h-10 cursor-pointer px-3 text-sm aria-[current=page]:font-semibold"
-          >
-            <Link href={link.href} aria-current={link.href === pathname ? "page" : undefined}>
-              {link.label}
-            </Link>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        {/* The bar says it to the eye only: which page is open is otherwise told inside the closed menu. */}
+        {current ? <span className="sr-only">, đang xem: {current.label}</span> : null}
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("size-4 transition-transform", open && "rotate-180")}
+        />
+      </button>
+      <div {...panel} className="swatches absolute inset-x-0 top-full">
+        <ul className={cn(container, "relative grid auto-cols-fr grid-flow-col")}>
+          {links.map((link, index) => (
+            <li key={link.href} className="grid" style={{ "--leaf": index } as CSSProperties}>
+              <IntentLink
+                href={link.href}
+                aria-current={link.href === pathname ? "page" : undefined}
+                data-passage=""
+                onClick={close}
+                {...onTone(link.tone)}
+                className="swatch bg-bg-surface text-ink-primary flex flex-col px-5 pt-16 pb-4 focus-visible:-outline-offset-4"
+              >
+                <span className="text-sub font-semibold text-balance">
+                  <Unbroken text={link.label} />
+                </span>{" "}
+                <span className="text-note mt-1 text-pretty">{withUnits(link.says)}</span>
+              </IntentLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }

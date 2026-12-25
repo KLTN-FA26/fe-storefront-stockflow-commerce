@@ -16,7 +16,7 @@ export function CopyOrderNumber({ orderNumber }: { orderNumber: string }) {
       toast.success("Đã sao chép mã đơn");
     } catch {
       // Clipboard can be blocked (insecure origin, permissions); the code stays visible to type.
-      toast.error("Không sao chép được mã đơn", "Bạn có thể chọn và sao chép mã thủ công.");
+      toast.error("Không sao chép được mã đơn", "Quý khách có thể chọn và sao chép mã bằng tay.");
     }
   };
 
@@ -24,7 +24,7 @@ export function CopyOrderNumber({ orderNumber }: { orderNumber: string }) {
     <Button
       type="button"
       variant="ghost"
-      className="text-ink-secondary hover:text-ink-primary min-h-11 min-w-11 rounded-full"
+      className="text-ink-secondary hover:text-ink-primary -mx-2 min-h-11 min-w-11 rounded-full"
       onClick={() => void copy()}
       aria-label={`Sao chép mã đơn ${orderNumber}`}
     >

@@ -4,11 +4,12 @@ import { useState, type KeyboardEvent } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { MapPin } from "lucide-react";
 
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { cn } from "@/lib/cn";
 
+import { FieldError } from "../../shared/field-error";
 import { ADDRESS_GEO_LABELS } from "../labels";
 import { useAddressSuggestions } from "../queries";
 import { ADDRESS_SUGGESTION_RULES } from "../schemas";
@@ -110,7 +111,6 @@ export function AddressAutocomplete({
         aria-invalid={!!error}
         aria-describedby={error ? `${errorId} ${statusId}` : statusId}
         autoComplete="off"
-        className="h-11"
         placeholder={placeholder}
         {...registration}
         onChange={(event) => {
@@ -125,7 +125,7 @@ export function AddressAutocomplete({
         role="listbox"
         aria-label={ADDRESS_GEO_LABELS.suggestions}
         hidden={!expanded}
-        className="bg-bg-surface border-border-default absolute right-0 left-0 z-50 overflow-hidden rounded-[var(--r-md)] border shadow-[var(--sh-md)]"
+        className="bg-bg-surface border-border-default absolute right-0 left-0 z-50 overflow-hidden rounded-[var(--r-sm)] border shadow-[var(--sh-leaf)]"
       >
         {suggestions.map((suggestion, index) => (
           <li
@@ -134,22 +134,18 @@ export function AddressAutocomplete({
             role="option"
             aria-selected={index === active}
             className={cn(
-              "text-ink-primary flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 text-sm",
+              "text-ink-primary text-note flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2",
               index === active ? "bg-bg-muted" : "hover:bg-bg-subtle",
             )}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => pick(suggestion)}
           >
-            <MapPin aria-hidden className="text-ink-tertiary size-4 shrink-0" />
+            <MapPin aria-hidden="true" className="text-ink-secondary size-4 shrink-0" />
             <span>{suggestion.description}</span>
           </li>
         ))}
       </ul>
-      {error && (
-        <p id={errorId} className="text-danger-ink text-xs">
-          {error}
-        </p>
-      )}
+      <FieldError id={errorId} message={error} />
       <AddressGeoStatus id={statusId} located={located} />
     </div>
   );

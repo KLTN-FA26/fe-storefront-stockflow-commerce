@@ -1,5 +1,4 @@
-import { FEES_HEADING } from "@/constants/quote-fees";
-
+import { FeeLines } from "@/components/storefront/desk/fee-lines";
 import { cartonSurchargeFeeText, quoteFeeLabel } from "@/lib/domain/quote-fees";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
@@ -27,38 +26,16 @@ export function OrderFeeList({
   fees: readonly OrderFee[];
   currency: Order["currency"];
 }) {
-  if (fees.length === 0) return null;
   const money = (amount: number) => formatMoney(amount, currency);
   return (
-    <div className="border-border-default border-t pt-3">
-      <h3 className="text-ink-primary text-sm font-semibold">{FEES_HEADING}</h3>
-      <ul className="divide-border-default divide-y">
-        {fees.map((fee, index) => {
-          const detail = cartonSurchargeFeeText(surchargeOf(fee), money, formatNumber);
-          return (
-            <li
-              key={`${fee.kind ?? "fee"}-${fee.sku ?? ""}-${index}`}
-              className="flex items-start justify-between gap-4 py-2 text-sm"
-            >
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-ink-primary">{quoteFeeLabel(fee.kind)}</p>
-                {fee.sku ? <p className="text-ink-tertiary font-mono text-xs">{fee.sku}</p> : null}
-                {detail ? (
-                  <p className="text-ink-secondary text-xs tabular-nums">{detail}</p>
-                ) : null}
-              </div>
-              <div className="shrink-0 text-right tabular-nums">
-                <p className="text-ink-primary font-semibold">
-                  {fee.amount == null ? "—" : money(fee.amount)}
-                </p>
-                {fee.taxAmount != null ? (
-                  <p className="text-ink-tertiary text-xs">VAT {money(fee.taxAmount)}</p>
-                ) : null}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <FeeLines
+      fees={fees.map((fee, index) => ({
+        key: `${fee.kind ?? "fee"}-${fee.sku ?? ""}-${index}`,
+        name: quoteFeeLabel(fee.kind),
+        about: [fee.sku, cartonSurchargeFeeText(surchargeOf(fee), money, formatNumber)],
+        amount: fee.amount == null ? null : money(fee.amount),
+        tax: fee.taxAmount == null ? null : `Thuế GTGT ${money(fee.taxAmount)}`,
+      }))}
+    />
   );
 }

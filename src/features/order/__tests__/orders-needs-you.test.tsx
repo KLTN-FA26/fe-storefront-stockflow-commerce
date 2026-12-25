@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
-import { beInstallment } from "@/lib/installments/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { OrdersScreen } from "../components/orders-screen";
@@ -20,26 +19,7 @@ const awaitingContract = {
 function backend(orders: unknown[]) {
   return vi.spyOn(api, "get").mockImplementation(async (url: string) => {
     if (url === "/identity/me/permissions") {
-      return {
-        data: { roles: ["CUSTOMER"], permissions: ["payment-installments:READ"], dataScope: "OWN" },
-      };
-    }
-    if (url === "/installments/me") {
-      return {
-        data: bePage({
-          items: [
-            beInstallment(),
-            beInstallment({
-              installmentId: "6c7d8e9f-0000-4000-8000-000000000002",
-              seq: 2,
-              status: "DUE",
-              overdue: true,
-              paidAmount: 0,
-              outstanding: 354_900,
-            }),
-          ],
-        }),
-      };
+      return { data: { roles: ["CUSTOMER"], permissions: [], dataScope: "OWN" } };
     }
     if (url === "/orders/me")
       return { data: bePage({ items: orders, totalElements: orders.length }) };
@@ -53,24 +33,42 @@ afterEach(() => {
   signOut();
 });
 
-describe("orders list — Cần xử lý (SF-UX-28)", () => {
-  it("shows contract status, installment progress and next due facts once alongside the next action", async () => {
+/** The row of one order, found by the way into it. */
+async function rowOf(orderNumber: string) {
+  const link = await screen.findByRole("link", { name: new RegExp(`Xem đơn ${orderNumber}`) });
+  return within(link.closest("article")!);
+}
+
+describe("orders list — what waits on the customer (SF-UX-28)", () => {
+  it("names the next payment with its amount and day, and how much is paid already", async () => {
     backend([
       {
-        ...awaitingContract,
-        contractStatus: "CHANGES_REQUESTED",
+        ...beCard,
         installmentsPaid: 1,
         installmentsTotal: 3,
-        nextDueDate: "2026-12-15",
+        nextDueDate: "2099-12-15",
         nextDueAmount: 21_000_000,
       },
     ]);
     renderWithProviders(<OrdersScreen />);
-    await screen.findByText(awaitingContract.orderNumber);
-    expect(screen.getAllByText("Đã yêu cầu chỉnh sửa")).toHaveLength(1);
-    expect(screen.getAllByText("Đã trả 1/3 đợt")).toHaveLength(1);
-    expect(screen.getByText(/Hạn 15\/12\/2026 · 21\.000\.000/)).toBeInTheDocument();
-    expect(screen.getAllByText("Xem hợp đồng")).toHaveLength(1);
+    const row = await rowOf(beCard.orderNumber);
+    expect(row.getByText("Đã trả 1/3 đợt")).toBeInTheDocument();
+    expect(row.getByText(/^Đợt tới 21\.000\.000\s₫, hạn 15\/12\/2099$/)).toBeInTheDocument();
+  });
+
+  it("says an order waits for the company once the customer has signed, which its state does not tell", async () => {
+    const signed = { ...awaitingContract, contractStatus: "CUSTOMER_SIGNED" };
+    const toSign = {
+      ...awaitingContract,
+      orderId: "0b7d3c1e-0000-4000-8000-00000000000a",
+      orderNumber: "SO-20261120-900002",
+      contractStatus: "SENT",
+    };
+    backend([signed, toSign]);
+    renderWithProviders(<OrdersScreen />);
+    const company = /chờ công ty ký/;
+    expect((await rowOf(signed.orderNumber)).getByText(company)).toBeInTheDocument();
+    expect((await rowOf(toSign.orderNumber)).queryByText(company)).not.toBeInTheDocument();
   });
 
   it("omits missing and null payment facts", async () => {
@@ -86,42 +84,33 @@ describe("orders list — Cần xử lý (SF-UX-28)", () => {
       },
     ]);
     renderWithProviders(<OrdersScreen />);
-    await screen.findByText(beCard.orderNumber);
+    await rowOf(beCard.orderNumber);
     expect(screen.queryByText(/Đã trả .* đợt/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Hạn /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/hạn/i)).not.toBeInTheDocument();
   });
 
-  it("asks for the orders waiting on the customer and lists those with an overdue installment", async () => {
+  it("asks the BE for the orders waiting on the customer alone, and keeps that view in the address", async () => {
     const get = backend([awaitingContract]);
     const user = userEvent.setup();
     const onUrlUpdate = vi.fn();
     renderWithProviders(<OrdersScreen />, { onUrlUpdate });
 
-    await screen.findByText(awaitingContract.orderNumber);
-    // The tab counts what waits on the customer: the order to sign, and the other order whose
-    // installment is overdue (UI/UX 27/11, sf-06).
-    await user.click(await screen.findByRole("button", { name: "Cần xử lý (2)" }));
+    await rowOf(awaitingContract.orderNumber);
+    const views = within(screen.getByRole("group", { name: "Lọc đơn hàng" }));
+    await user.click(views.getByRole("button", { name: "Chờ ký, chờ thanh toán" }));
 
     expect(
-      await screen.findByRole("button", { name: "Cần xử lý (2)", pressed: true }),
+      await views.findByRole("button", { name: "Chờ ký, chờ thanh toán", pressed: true }),
     ).toBeInTheDocument();
+    expect(views.getByRole("button", { name: "Tất cả" })).toHaveAttribute("aria-pressed", "false");
     expect(get).toHaveBeenCalledWith(
       "/orders/me",
       expect.objectContaining({
         params: { page: 0, size: 10, status: ["PENDING_CONTRACT", "PENDING_PAYMENT"] },
       }),
     );
-    expect(screen.getByRole("button", { name: /^Cần xử lý/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
     expect(onUrlUpdate).toHaveBeenLastCalledWith(
       expect.objectContaining({ queryString: "?xem=can-xu-ly" }),
-    );
-    const overdue = await screen.findByRole("region", { name: "Đơn có đợt thanh toán quá hạn" });
-    expect(within(overdue).getByRole("link", { name: "Đơn SO-20260907-000431" })).toHaveAttribute(
-      "href",
-      "/account/orders/0b7d3c1e-0000-4000-8000-000000000001",
     );
   });
 
@@ -133,7 +122,9 @@ describe("orders list — Cần xử lý (SF-UX-28)", () => {
       return { data: bePage({ items: [], totalElements: 0, totalPages: 0 }) };
     });
     renderWithProviders(<OrdersScreen />, { searchParams: "?xem=can-xu-ly" });
-    expect(await screen.findByText("Không có đơn nào cần bạn xử lý")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Xem tất cả đơn" })).toBeInTheDocument();
+    expect(await screen.findByText("Không có đơn nào ở mục này")).toBeInTheDocument();
+    // The way on shows the other orders; only then is the customer told there are none.
+    await userEvent.setup().click(screen.getByRole("button", { name: "Xem tất cả đơn" }));
+    expect(await screen.findByText("Quý khách chưa có đơn hàng nào")).toBeInTheDocument();
   });
 });

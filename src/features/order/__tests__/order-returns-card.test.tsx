@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
-import { beReturn, RETURN_ID } from "@/lib/returns/__tests__/fixtures";
+import { beReturn, ORDER_LINE_ID, RETURN_ID } from "@/lib/returns/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { OrderReturnsCard } from "../components/order-returns-card";
@@ -46,7 +46,19 @@ describe("OrderReturnsCard", () => {
     renderWithProviders(<OrderReturnsCard order={order({ deliveryState: "DELIVERED" })} />);
     const link = await screen.findByRole("link", { name: /RMA-20261110-0001/ });
     expect(link).toHaveAttribute("href", `/account/returns/${RETURN_ID}`);
-    expect(screen.getByText("Chờ gửi hàng về")).toBeInTheDocument();
+    expect(screen.getByText(/^Chờ gửi hàng về, hạn/)).toBeInTheDocument();
+  });
+
+  it("counts what goes back in cartons where the order was made in cartons, else in pieces", async () => {
+    backend(["sales-rmas:READ"]);
+    const { unmount } = renderWithProviders(
+      <OrderReturnsCard order={order({ deliveryState: "DELIVERED" })} />,
+    );
+    expect(await screen.findByText(/^2 cái · gửi/)).toBeInTheDocument();
+    unmount();
+    const lines = [{ ...beOrder.lines[0], lineId: ORDER_LINE_ID, cartons: 5, unitsPerCarton: 2 }];
+    renderWithProviders(<OrderReturnsCard order={order({ deliveryState: "DELIVERED", lines })} />);
+    expect(await screen.findByText(/^1 thùng · gửi/)).toBeInTheDocument();
   });
 
   it("asks nothing before delivery or without sales-rmas:READ", async () => {

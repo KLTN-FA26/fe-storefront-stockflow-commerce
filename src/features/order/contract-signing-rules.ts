@@ -3,9 +3,12 @@ import { FLOW_TEXT } from "@/constants/order-contract-signing-rules-text";
 import { QUOTE_SUPPLEMENT_LABELS } from "@/constants/quote-supplement";
 
 import { ApiError } from "@/lib/api/error";
-import { vnDayOf } from "@/lib/format/date";
+import { formatDate, vnDayOf } from "@/lib/format/date";
+
+import { displayGroup } from "./lifecycle";
 
 import type { Contract } from "./contract-schemas";
+import type { Order } from "./types";
 
 /** BE audit 2026-12-04: neither pending merge asks nor unpublished adjustments invite signing. */
 export function contractWaitingText(
@@ -16,12 +19,78 @@ export function contractWaitingText(
   return contract?.supplementInPreparation ? FINAL.supplementInPreparation : null;
 }
 
+/** The supplementary quote to answer before the contract can be signed (flow audit §6.4), when the customer may see it. */
+export function supplementBeforeSigning(
+  order: Pick<Order, "status" | "statusGroup" | "openSupplement">,
+  contract: Contract | null | undefined,
+) {
+  const supplement = order.openSupplement ?? contract?.openSupplement;
+  const unsigned = displayGroup(order) === "AWAITING_CONTRACT" || contract?.status === "SENT";
+  return unsigned && supplement?.visibleToCustomer ? supplement : null;
+}
+
+/** The contract is with the customer to sign, nothing about it still being settled. */
+const awaitsSignature = (
+  order: Pick<Order, "openSupplement">,
+  contract: Contract | null | undefined,
+): contract is Contract =>
+  contract?.status === "SENT" &&
+  !contract.signedAt &&
+  !contract.mergeAskPending &&
+  !contract.supplementInPreparation &&
+  !(order.openSupplement ?? contract.openSupplement);
+
+/** The last day to sign has passed: only we can give more time (the BE refuses the signature until then). */
+const lateToSign = (contract: Pick<Contract, "overdueToSign" | "signBy">, now: Date) =>
+  contract.overdueToSign === true || Boolean(contract.signBy && contract.signBy < vnDayOf(now));
+
+/** What a contract waiting for the customer's signature asks for: the signature, or first more time for it. */
+export function signatureAsked(
+  order: Pick<Order, "openSupplement">,
+  contract: Contract | null | undefined,
+  now = new Date(),
+): "sign" | "extend" | null {
+  if (!awaitsSignature(order, contract)) return null;
+  if (lateToSign(contract, now)) return "extend";
+  return contract.canSign === false ? null : "sign";
+}
+
+/**
+ * Where an order stands while its contract is on the way to both signatures, when that says more than the order's own
+ * state: what the customer answers first, what they wait for, or that only the company's signature is missing.
+ */
+export function contractStanding(
+  order: Pick<Order, "status" | "statusGroup" | "openSupplement" | "sourceQuoteNumber">,
+  contract: Contract | null | undefined,
+  now = new Date(),
+): { state?: string; says: string } | null {
+  if (supplementBeforeSigning(order, contract))
+    return { says: QUOTE_SUPPLEMENT_LABELS.beforeSigning };
+  const waiting = contractWaitingText(contract, order.sourceQuoteNumber);
+  if (waiting) return { says: waiting };
+  if (contract?.status === "CUSTOMER_SIGNED" && displayGroup(order) === "AWAITING_CONTRACT")
+    return {
+      state: "Chờ công ty ký hợp đồng",
+      says: "Quý khách đã ký. Hợp đồng có hiệu lực khi công ty hoàn tất ký.",
+    };
+  const day = contract?.signBy ? formatDate(contract.signBy) : null;
+  switch (signatureAsked(order, contract, now)) {
+    case "extend":
+      return {
+        state: "Đã quá hạn ký hợp đồng",
+        says: `${day ? `Hạn ký là ngày ${day}. ` : ""}Quý khách nhắn cho chúng tôi để gia hạn.`,
+      };
+    case "sign":
+      return day ? { says: `Quý khách ký chậm nhất ${day} để đơn được xử lý.` } : null;
+    default:
+      return null;
+  }
+}
+
 // HOP-DONG-API lifecycle: only SENT may be signed or returned for changes; deadline is a VN calendar day.
 export function contractSigningActions(contract: Contract, permitted: boolean, now = new Date()) {
-  const overdue =
-    contract.overdueToSign === true || Boolean(contract.signBy && contract.signBy < vnDayOf(now));
   return {
-    overdue,
+    overdue: lateToSign(contract, now),
     sign:
       permitted &&
       contract.status === "SENT" &&

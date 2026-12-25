@@ -16,9 +16,10 @@ export type DocumentKind =
 
 /** Codes any of the papers may answer. */
 const COMMON: Record<string, string> = {
-  CUSTOMER_NOT_FOUND: "Tài khoản chưa được liên kết với hồ sơ khách hàng. Hãy chat với Sale.",
+  CUSTOMER_NOT_FOUND:
+    "Tài khoản chưa được liên kết với hồ sơ khách hàng. Vui lòng nhắn cho chúng tôi.",
   SELLER_PROFILE_UNAVAILABLE:
-    "Thông tin doanh nghiệp bán hàng chưa được thiết lập nên chưa lập được giấy tờ. Vui lòng thử lại sau hoặc chat với Sale.",
+    "Chưa lập được giấy tờ vì thông tin bên bán chưa đủ. Vui lòng thử lại sau hoặc nhắn cho chúng tôi.",
   STORAGE_ERROR: "Kho lưu tệp đang gián đoạn. Vui lòng thử lại sau ít phút.",
 };
 
@@ -31,17 +32,19 @@ const BY_KIND: Record<
     codes: {
       // ContractPaperService.appendix: nothing moved since signing, so there is no appendix.
       NOT_FOUND: "Hợp đồng chưa có phụ lục: lịch giao hàng chưa thay đổi so với hợp đồng đã ký.",
-      SALES_CONTRACT_NOT_FOUND: "Không tìm thấy hợp đồng của đơn này trong tài khoản của bạn.",
+      SALES_CONTRACT_NOT_FOUND:
+        "Không tìm thấy hợp đồng của đơn này trong tài khoản của Quý khách.",
       SALES_CONTRACT_STATUS_INVALID: "Hợp đồng chưa được hai bên ký nên chưa có phụ lục.",
     },
     notFound: "Hợp đồng chưa có phụ lục: lịch giao hàng chưa thay đổi so với hợp đồng đã ký.",
   },
   contractLiquidation: {
     codes: {
-      NOT_FOUND: "Không tìm thấy hợp đồng của đơn này trong tài khoản của bạn.",
-      SALES_CONTRACT_NOT_FOUND: "Không tìm thấy hợp đồng của đơn này trong tài khoản của bạn.",
+      NOT_FOUND: "Không tìm thấy hợp đồng của đơn này trong tài khoản của Quý khách.",
+      SALES_CONTRACT_NOT_FOUND:
+        "Không tìm thấy hợp đồng của đơn này trong tài khoản của Quý khách.",
     },
-    notFound: "Không tìm thấy hợp đồng của đơn này trong tài khoản của bạn.",
+    notFound: "Không tìm thấy hợp đồng của đơn này trong tài khoản của Quý khách.",
     // SALES_CONTRACT_STATUS_INVALID without `details.reason` (contract unsigned, an older BE) and any
     // other 409: the paper says both sides owe each other nothing more, so it waits until that is
     // true. With a reason, `liquidationRefusalMessage` says which and how much.
@@ -50,7 +53,8 @@ const BY_KIND: Record<
   },
   returnReceiptVoucher: {
     codes: {
-      RETURN_REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu trả hàng này trong tài khoản của bạn.",
+      RETURN_REQUEST_NOT_FOUND:
+        "Không tìm thấy yêu cầu trả hàng này trong tài khoản của Quý khách.",
       GOODS_RECEIPT_NOT_FOUND:
         "Kho chưa xác nhận nhận hàng trả của yêu cầu này nên chưa có phiếu nhập kho.",
     },
@@ -58,19 +62,19 @@ const BY_KIND: Record<
   },
   refundConfirmation: {
     codes: {
-      REFUND_RECORD_NOT_FOUND: "Không tìm thấy lần hoàn tiền này trong tài khoản của bạn.",
+      REFUND_RECORD_NOT_FOUND: "Không tìm thấy lần hoàn tiền này trong tài khoản của Quý khách.",
       REFUND_RECORD_ALREADY_VOIDED:
         "Lần hoàn tiền này đã được kế toán hủy ghi nhận nên không có phiếu hoàn tiền. Trang đã được cập nhật.",
     },
-    notFound: "Không tìm thấy lần hoàn tiền này trong tài khoản của bạn.",
+    notFound: "Không tìm thấy lần hoàn tiền này trong tài khoản của Quý khách.",
   },
   paymentConfirmation: {
     codes: {
-      INSTALLMENT_NOT_FOUND: "Không tìm thấy đợt thanh toán này trong tài khoản của bạn.",
+      INSTALLMENT_NOT_FOUND: "Không tìm thấy đợt thanh toán này trong tài khoản của Quý khách.",
       PAYMENT_RECEIPT_NOT_FOUND:
         "Khoản thanh toán này không còn được ghi nhận cho đợt (kế toán đã hủy hoặc chuyển sang đợt khác). Hãy tải lại trang.",
     },
-    notFound: "Không tìm thấy khoản thanh toán này trong tài khoản của bạn.",
+    notFound: "Không tìm thấy khoản thanh toán này trong tài khoản của Quý khách.",
   },
   debtReconciliation: {
     codes: {
@@ -78,17 +82,17 @@ const BY_KIND: Record<
         "Kỳ đối chiếu không hợp lệ: ngày bắt đầu phải trước hoặc bằng ngày kết thúc, và ngày kết thúc không sau hôm nay.",
       UNSUPPORTED_PARAMETER: "Kỳ đối chiếu không hợp lệ. Hãy chọn lại ngày.",
     },
-    notFound: "Chưa có số liệu công nợ để đối chiếu trong tài khoản của bạn.",
+    notFound: "Chưa có số liệu công nợ để đối chiếu trong tài khoản của Quý khách.",
   },
   einvoiceAgreement: {
     codes: {
       EINVOICE_NOT_FOUND:
-        "Không tìm thấy biên bản thỏa thuận của hóa đơn này: hóa đơn điều chỉnh / thay thế chưa được phát hành cho bạn.",
+        "Không tìm thấy biên bản thỏa thuận của hóa đơn này: hóa đơn điều chỉnh / thay thế chưa được phát hành.",
       EINVOICE_CORRECTION_NOT_APPLICABLE:
         "Hóa đơn này không điều chỉnh hay thay thế hóa đơn nào nên không có biên bản thỏa thuận.",
     },
     notFound:
-      "Không tìm thấy biên bản thỏa thuận của hóa đơn này: hóa đơn điều chỉnh / thay thế chưa được phát hành cho bạn.",
+      "Không tìm thấy biên bản thỏa thuận của hóa đơn này: hóa đơn điều chỉnh / thay thế chưa được phát hành.",
   },
 };
 
@@ -130,8 +134,8 @@ export function liquidationRefusalMessage(error: unknown): string | null {
   const back = money(parsed.data.toRefund);
   const left =
     [
-      owed ? `bạn còn phải thanh toán ${owed}` : null,
-      back ? `bên bán còn phải hoàn cho bạn ${back}` : null,
+      owed ? `Quý khách còn phải thanh toán ${owed}` : null,
+      back ? `bên bán còn phải hoàn cho Quý khách ${back}` : null,
     ]
       .filter(Boolean)
       .join(" và ") || "số tiền hai bên chưa khớp";

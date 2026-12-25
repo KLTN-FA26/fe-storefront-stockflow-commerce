@@ -1,12 +1,15 @@
 /**
- * Seed and stand-in card payloads of the chat mock (plan Phụ lục B §B.7). The QUOTE and CONTRACT
+ * Seed ids and stand-in card payloads of the chat mock (plan Phụ lục B §B.7). The QUOTE and CONTRACT
  * cards are read from the quote and contract mocks when those answer; until they do (or for a
- * document they do not know), the local payloads below keep the demo story whole — DS-02a numbers:
+ * document they do not know), the local payloads below keep the demo story whole, with DS-02a's numbers:
  * 60 cartons × 1.000 × 1.150 đ + plate fee 1.500.000 + VAT 8% = 76.140.000 đ.
  *
  * Mock layer only.
  */
 
+import { mockSentContract } from "./contracts";
+import { MOCK_GREEN_CUP } from "./deal-goods";
+import { seedMockOrders } from "./orders";
 import { MOCK_CONTRACT_ORDER_IDS, MOCK_QUOTE_IDS } from "./wf02";
 
 const DAY = 86_400_000;
@@ -31,11 +34,13 @@ export const MOCK_CHAT_DESIGN_ID = "de510000-0000-4000-8000-000000000001";
 export const MOCK_FOREIGN_CONTEXT_ID = "f0e10000-0000-4000-8000-000000000099";
 export const MOCK_OTHER_CUSTOMER_ID = "c0ffee00-0000-4000-8000-000000000099";
 
-/** The customer's Sales: the same person the account's "Sale phụ trách" names (`sales-owner.ts`, UX round 3 K11). */
+/** The customer's salesperson: the one the account names too (`sales-owner.ts`, UX round 3 K11). */
 export const MOCK_AGENT = {
   id: "5a1e5000-0000-4000-8000-000000000001",
   name: "Trần Minh Khoa",
 };
+/** Who is signed in while the trial data is on (`mock-auth.ts`), and signs its contracts. */
+export const MOCK_CUSTOMER_NAME = "Nguyễn Hoài Nam";
 
 /** The quote mock's price tiers for the demo SKU (plan §0.2): 20 / 50 / 100 cartons. */
 const UNITS_PER_CARTON = 1000;
@@ -44,8 +49,8 @@ const VAT = 0.08;
 const tierPrice = (cartons: number) => (cartons >= 100 ? 1050 : cartons >= 50 ? 1150 : 1250);
 
 export const MOCK_QUOTE_LINE_ID = "5a1e1100-0000-4000-8000-000000000001";
-/** The number the quote mock gives `MOCK_QUOTE_IDS.sent` (mock-fixtures/quotes.ts). */
-const QUOTE_NUMBER = "QT-20261118-0105";
+/** The number the quote mock gives `MOCK_QUOTE_IDS.converted` (mock-fixtures/quotes.ts). */
+const QUOTE_NUMBER = "QT-20260905-9001";
 
 function quoteTotals(cartons: number) {
   const lineTotal = cartons * UNITS_PER_CARTON * tierPrice(cartons);
@@ -53,13 +58,13 @@ function quoteTotals(cartons: number) {
   return { lineTotal, total: Math.round(subtotal * (1 + VAT)) };
 }
 
-/** B.7.3 QUOTE payload of the demo quote, SENT, as the quote module would post it. */
+/** B.7.3 QUOTE payload of the demo quote while it still waits for its answer, as the quote module would post it. */
 export function localQuotePayload(now: Date): Record<string, unknown> {
   const cartons = 60;
   const { lineTotal, total } = quoteTotals(cartons);
   return {
-    id: MOCK_QUOTE_IDS.sent,
-    quoteId: MOCK_QUOTE_IDS.sent,
+    id: MOCK_QUOTE_IDS.converted,
+    quoteId: MOCK_QUOTE_IDS.converted,
     number: QUOTE_NUMBER,
     status: "SENT",
     revision: 1,
@@ -69,11 +74,11 @@ export function localQuotePayload(now: Date): Record<string, unknown> {
       {
         id: MOCK_QUOTE_LINE_ID,
         lineNo: 1,
-        sku: "LY-GIAY-DEMO-12OZ-XANH",
+        sku: MOCK_GREEN_CUP.sku,
         // BE QuoteCards.Line: the design's name leads; the product and variant come along.
-        name: "Ly giấy 12oz logo xanh",
-        designName: "Ly giấy 12oz logo xanh",
-        productName: "Ly giấy 12oz",
+        name: MOCK_GREEN_CUP.designName,
+        designName: MOCK_GREEN_CUP.designName,
+        productName: MOCK_GREEN_CUP.productName,
         variantName: null,
         cartons,
         unitsPerCarton: UNITS_PER_CARTON,
@@ -111,7 +116,7 @@ export function localQuoteAction(
       ok: false,
       status: 409,
       code: "INVALID_QUOTE_TRANSITION",
-      message: "Báo giá không còn chờ bạn trả lời.",
+      message: "Báo giá không còn chờ Quý khách trả lời.",
     };
   }
   if (typeof payload.validUntil === "string" && new Date(payload.validUntil) <= now) {
@@ -119,7 +124,7 @@ export function localQuoteAction(
       ok: false,
       status: 409,
       code: "QUOTE_EXPIRED",
-      message: "Báo giá đã hết hiệu lực, vui lòng liên hệ Sale để lập báo giá mới.",
+      message: "Báo giá đã hết hiệu lực. Quý khách nhắn cho chúng tôi để có báo giá mới.",
     };
   }
   if (body.version !== payload.version) {
@@ -153,7 +158,7 @@ export function localQuoteAction(
         status: 409,
         code: "QUOTE_ACCEPTANCE_CARTONS_FIXED",
         message:
-          "Số lượng do Sale chốt: chấp nhận đúng báo giá đã gửi, hoặc yêu cầu Sale sửa báo giá.",
+          "Quý khách chấp nhận đúng số thùng trong báo giá, hoặc yêu cầu chúng tôi sửa báo giá.",
       };
     }
     const { total } = quoteTotals(asked);
@@ -166,105 +171,42 @@ export function localQuoteAction(
   };
 }
 
-/** B.7.4 CONTRACT payload of the SENT contract of `MOCK_CONTRACT_ORDER_IDS.sent`. */
+/** B.7.4 CONTRACT payload of the contract waiting to be signed, with the totals and the plan its order's page has. */
 export function localContractPayload(now: Date): Record<string, unknown> {
-  const orderId = MOCK_CONTRACT_ORDER_IDS.sent;
+  const order = seedMockOrders("").find((one) => one.orderId === MOCK_CONTRACT_ORDER_IDS.sent);
+  if (!order) throw new Error("The order mock seeds no order with a contract to sign");
+  const { contractNumber, freeSampleRounds, paymentPlan, sentAt } = mockSentContract(order, now);
   return {
     id: "c0e70000-0000-4000-8000-000000000001",
     contractId: "c0e70000-0000-4000-8000-000000000001",
-    number: "HD-20261118-000001-1",
-    orderId,
-    orderNumber: "SO-20261118-000001",
+    number: contractNumber,
+    orderId: order.orderId,
+    orderNumber: order.orderNumber,
     status: "SENT",
-    totalAmount: 76_140_000,
-    currency: "VND",
-    freeSampleRounds: 1,
-    paymentPlan: [
-      {
-        seq: 1,
-        name: "Đặt cọc 30%",
-        milestone: "ON_SIGNING",
-        amount: 22_842_000,
-        percent: 30,
-        dueDays: 7,
-      },
-      {
-        seq: 2,
-        name: "Thanh toán trước giao đợt 1",
-        milestone: "BEFORE_DELIVERY",
-        amount: 22_842_000,
-        percent: 30,
-        deliveryBatchSeq: 1,
-      },
-      {
-        seq: 3,
-        name: "Thanh toán sau giao 30 ngày",
-        milestone: "AFTER_DELIVERY",
-        amount: 30_456_000,
-        percent: 40,
-        dueDays: 30,
-        deliveryBatchSeq: 2,
-      },
-    ],
-    sentAt: new Date(now.getTime() - 3 * 3_600_000).toISOString(),
+    totalAmount: order.totalAmount,
+    currency: order.currency,
+    freeSampleRounds,
+    paymentPlan,
+    sentAt,
     version: 2,
-    documentPath: `/api/v1/orders/me/${orderId}/contract/document`,
+    documentPath: `/api/v1/orders/me/${order.orderId}/contract/document`,
   };
 }
 
-/** B.7.5 PAYMENT_INFO payload: the deposit of the signed order, still owed. */
-export function localTransferPayload(
-  now: Date,
-  contract: Record<string, unknown> | null,
-): Record<string, unknown> {
-  const contractNumber =
-    typeof contract?.number === "string" ? contract.number : "HD-20261102-000014-1";
-  return {
-    installmentId: "1a5e0000-0000-4000-8000-000000000001",
-    contractId:
-      typeof contract?.contractId === "string"
-        ? contract.contractId
-        : "c0e70000-0000-4000-8000-000000000002",
-    contractNumber,
-    orderId: MOCK_CONTRACT_ORDER_IDS.signed,
-    orderNumber:
-      typeof contract?.orderNumber === "string" ? contract.orderNumber : "SO-20261102-000014",
-    seq: 1,
-    name: "Đặt cọc 30%",
-    amount: 22_842_000,
-    installmentAmount: 22_842_000,
-    currency: "VND",
-    dueDate: isoDate(new Date(now.getTime() + 7 * DAY)),
-    overdue: false,
-    status: "DUE",
-    transferContent: `${contractNumber} DOT1`,
-    reminder: false,
-    bank: {
-      bankName: "Vietcombank — CN Hồ Chí Minh",
-      bankBin: "970436",
-      accountNumber: "0071000123456",
-      accountName: "CONG TY TNHH STOCKFLOW",
-    },
-    vietQr: null,
-  };
-}
-
-/** B.7.1 QUOTE_REQUEST, design scope: Sales already drew the quote up from it (ACTED). */
-export function localDesignRequestPayload(now: Date): Record<string, unknown> {
-  return {
-    scope: "DESIGN",
-    requestId: "d5e00000-0000-4000-8000-000000000001",
-    designId: MOCK_CHAT_DESIGN_ID,
-    designName: "Ly giấy 12oz logo xanh",
-    designStatus: "APPROVED",
-    sku: "CUP-PAPER-12OZ-WHT",
-    customerSku: "LY-GIAY-DEMO-12OZ-XANH",
-    returnReason: null,
-    cartons: 60,
-    desiredDeliveryDate: isoDate(new Date(now.getTime() + 21 * DAY)),
-    requestStatus: "CLOSED",
-    requestedAt: new Date(now.getTime() - 2 * DAY).toISOString(),
-    quoteId: MOCK_QUOTE_IDS.sent,
-    quoteNumber: QUOTE_NUMBER,
-  };
-}
+/** B.7.1 QUOTE_REQUEST, design scope: the quote was already drawn up from it (ACTED). */
+export const localDesignRequestPayload = (requestedAt: string): Record<string, unknown> => ({
+  scope: "DESIGN",
+  requestId: "d5e00000-0000-4000-8000-000000000001",
+  designId: MOCK_CHAT_DESIGN_ID,
+  designName: MOCK_GREEN_CUP.designName,
+  designStatus: "APPROVED",
+  sku: "CUP-KRAFT-12OZ",
+  customerSku: MOCK_GREEN_CUP.sku,
+  returnReason: null,
+  cartons: 60,
+  desiredDeliveryDate: isoDate(new Date(Date.parse(requestedAt) + 21 * DAY)),
+  requestStatus: "CLOSED",
+  requestedAt,
+  quoteId: MOCK_QUOTE_IDS.converted,
+  quoteNumber: QUOTE_NUMBER,
+});

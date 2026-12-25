@@ -3,6 +3,12 @@
  * §B.1, §B.7): null fields are omitted, as the BE's `non_null` writes them.
  */
 
+import { fireEvent, screen } from "@testing-library/react";
+
+/** A settled paper lies folded into one line: opens it, to read what it says. */
+export const unfold = (line?: RegExp) =>
+  fireEvent.click(screen.getByRole("button", { expanded: false, ...(line ? { name: line } : {}) }));
+
 export const CONVERSATION_ID = "11111111-1111-4111-8111-111111111111";
 export const QUOTE_ID = "22222222-2222-4222-8222-222222222222";
 export const LINE_ID = "33333333-3333-4333-8333-333333333333";

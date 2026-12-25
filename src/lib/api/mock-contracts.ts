@@ -12,25 +12,37 @@ import { downloadableMockLink } from "./mock-file-link";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
 import {
   createMockContractBook,
+  type MockContractBatch,
   mockRevisingContract,
   mockSentContract,
   mockSignedContract,
   type MockContractBook,
 } from "./mock-fixtures/contracts";
-import { mockPaymentProgress, mockContractNumber } from "./mock-fixtures/installments";
-import { seedMockOrders, type MockResult } from "./mock-fixtures/orders";
+import { mockContractNumber, mockInstallmentsOf } from "./mock-fixtures/installments";
+import { MOCK_TO_SIGN_ORDER_ID, seedMockOrders, type MockResult } from "./mock-fixtures/orders";
+import { freshContractBatches, MOCK_FRESH_ORDER_ID } from "./mock-fixtures/order-fresh";
+import {
+  MOCK_ROUGH_ORDER_ID,
+  roughContractBatches,
+  roughSchedule,
+} from "./mock-fixtures/order-rough";
 import { MOCK_AMENDED_ORDER } from "./mock-fixtures/quote-supplements";
 import { MOCK_CONTRACT_ORDER_IDS, onMockChatEvent } from "./mock-fixtures/wf02";
 
 /** The demo customer's contracts over the seeded orders (the order mock seeds the same orders). */
 export function createDefaultMockContractBook(now = new Date()): MockContractBook {
-  const orders = seedMockOrders(MOCK_CUSTOMER_ID);
+  const orders = seedMockOrders(MOCK_CUSTOMER_ID, undefined, now);
   const orderOf = (orderId: string) => orders.find((order) => order.orderId === orderId);
   const sentOrder = orderOf(MOCK_CONTRACT_ORDER_IDS.sent);
+  const toSignOrder = orderOf(MOCK_TO_SIGN_ORDER_ID);
   const signedOrder = orderOf(MOCK_CONTRACT_ORDER_IDS.signed);
   // UX round 3: the sent contract waits for the order's open supplement; the amended order's is redrawn.
   const amendedOrder = orderOf(MOCK_AMENDED_ORDER.orderId);
   const amendment = amendedOrder?.amendments?.at(-1);
+  const inTwoBatches: Readonly<Record<string, MockContractBatch[]>> = {
+    [MOCK_ROUGH_ORDER_ID]: roughContractBatches,
+    [MOCK_FRESH_ORDER_ID]: freshContractBatches(now),
+  };
   return createMockContractBook(MOCK_CUSTOMER_ID, orderOf, [
     ...(sentOrder
       ? [
@@ -48,7 +60,22 @@ export function createDefaultMockContractBook(now = new Date()): MockContractBoo
           },
         ]
       : []),
+    ...(toSignOrder ? [mockSentContract(toSignOrder, now)] : []),
     ...(signedOrder ? [mockSignedContract(signedOrder)] : []),
+    ...orders
+      .filter(
+        (order) =>
+          order.customerId === MOCK_CUSTOMER_ID &&
+          order.orderId !== MOCK_CONTRACT_ORDER_IDS.signed &&
+          mockInstallmentsOf(order) !== undefined,
+      )
+      .map((order) => {
+        const contract = mockSignedContract(order, false);
+        return {
+          ...contract,
+          deliverySchedule: inTwoBatches[order.orderId] ?? contract.deliverySchedule,
+        };
+      }),
     ...(amendedOrder && amendment
       ? [
           mockRevisingContract(
@@ -58,8 +85,8 @@ export function createDefaultMockContractBook(now = new Date()): MockContractBoo
               orderId: amendedOrder.orderId,
               orderNumber: amendedOrder.orderNumber,
               totals: {
-                netAmount: Math.round(amendedOrder.totalAmount / 1.08),
-                taxAmount: amendedOrder.totalAmount - Math.round(amendedOrder.totalAmount / 1.08),
+                netAmount: amendedOrder.netAmount ?? 0,
+                taxAmount: amendedOrder.taxAmount ?? 0,
                 totalAmount: amendedOrder.totalAmount,
                 currency: "VND",
               },
@@ -122,43 +149,6 @@ export function registerContractMockRoutes(): void {
   const ok = (data: unknown) => ({ status: 200, data: { success: true, data }, headers: {} });
   const paramsOf = (config: AxiosRequestConfig) =>
     (config as AxiosRequestConfig & { _mockParams?: Record<string, string> })._mockParams ?? {};
-  registerMockRoute("GET", "/orders/me/contracts", (config) => {
-    const params = config.params ?? {};
-    const page = Math.max(0, Number(params.page) || 0);
-    const size = Math.min(200, Math.max(1, Number(params.size) || 20));
-    const search = String(params.search ?? "").toLocaleLowerCase("vi");
-    const orders = seedMockOrders(MOCK_CUSTOMER_ID);
-    const rows = contracts()
-      .list()
-      .filter(
-        (row) =>
-          (!params.status || row.status === params.status) &&
-          `${row.contractNumber} ${row.orderNumber}`.toLocaleLowerCase("vi").includes(search),
-      )
-      .map((row) => {
-        const order = orders.find((order) => order.orderId === row.orderId);
-        return {
-          id: row.id,
-          contractNumber: row.contractNumber,
-          status: row.status,
-          orderId: row.orderId,
-          orderNumber: row.orderNumber,
-          sentAt: row.sentAt,
-          signedAt: row.signedAt,
-          totalValue: row.totals.totalAmount,
-          ...(order ? mockPaymentProgress(order) : {}),
-        };
-      });
-    return ok({
-      items: rows.slice(page * size, (page + 1) * size),
-      page,
-      size,
-      totalElements: rows.length,
-      totalPages: Math.ceil(rows.length / size),
-      hasNext: (page + 1) * size < rows.length,
-      hasPrevious: page > 0,
-    });
-  });
   registerMockRoute("POST", "/orders/me/:orderId/contract/sign/otp", (config) =>
     respond(contracts().otp(orderIdOf(config))),
   );
@@ -246,7 +236,9 @@ export function registerContractMockRoutes(): void {
     respond(contracts().get(orderIdOf(config))),
   );
   registerMockRoute("GET", "/orders/me/:orderId/delivery-batches", (config) =>
-    respond(contracts().schedule(orderIdOf(config))),
+    orderIdOf(config) === MOCK_ROUGH_ORDER_ID
+      ? ok(roughSchedule)
+      : respond(contracts().schedule(orderIdOf(config))),
   );
   registerMockRoute("GET", "/orders/me/:orderId/contract/document", (config) =>
     respond(downloadableMockLink(contracts().document(orderIdOf(config), copyOf(config)))),

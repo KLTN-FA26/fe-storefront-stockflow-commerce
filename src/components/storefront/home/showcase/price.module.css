@@ -1,0 +1,128 @@
+/*
+ * What the product in front costs elsewhere: the words of the place after the products (journey/reel.ts: `price`), in the
+ * room its name and its sheet have had until then (product-showcase.module.css: `.words`).
+ */
+.price {
+  /* "đến 1.400" is as wide as that room; in a low window the words under it need the more of its height. */
+  --figure: min(calc(var(--col) * 0.077), calc(var(--stage-h) * 0.2 - 3rem));
+  --lines: 2;
+  position: absolute;
+  left: var(--pad);
+  top: clamp(1.75rem, 6svh, 4.5rem);
+  bottom: clamp(1.75rem, 6svh, 4.5rem);
+  width: calc(var(--col) * 0.27);
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+}
+
+/* One line, over the products: a long name goes on past the words' room rather than pushing the price down. */
+.what {
+  font-size: var(--text-sub);
+  line-height: var(--text-sub--line-height);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* As high with a price as without one: what is pressed stays under the hand. */
+.answer {
+  min-height: calc(
+    var(--figure) * 0.95 * var(--lines) + var(--text-read) * var(--text-read--line-height) + 0.25rem
+  );
+  margin-bottom: clamp(0.75rem, 2.4svh, 2rem);
+}
+
+.range {
+  margin-left: -0.05em;
+  font-size: var(--figure);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.range span {
+  display: block;
+  white-space: nowrap;
+}
+
+/* The two small words are as wide as each other, so the figures stand under one another. */
+.range small {
+  display: inline-block;
+  width: 1.95em;
+  margin-left: 0.15em;
+  font-size: 0.32em;
+  letter-spacing: 0;
+}
+
+.none {
+  font-size: var(--text-chapter);
+  font-weight: 600;
+  line-height: var(--text-chapter--line-height);
+  color: var(--ink-soft);
+}
+
+.answer > p + p {
+  margin-top: 0.25rem;
+  text-wrap: balance;
+}
+
+/* ---- what printing it asks for, under what it was asked by; at the foot whose prices these are */
+.advice {
+  margin-top: clamp(0.75rem, 2svh, 1.25rem);
+  text-wrap: pretty;
+}
+
+.about {
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+
+.about p {
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.links {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.links > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+}
+
+/* ---- without the film it has a screen to itself: the range in one line from edge to edge, and the rest under it */
+[data-journey]:not([data-live="true"]) .price {
+  --figure: min(calc((var(--col) - 2 * var(--page-x)) * 0.145), calc(var(--stage-h) * 0.32));
+  --lines: 1;
+  right: var(--pad);
+  width: auto;
+  display: grid;
+  grid-template: auto auto 1fr auto auto / 1fr 1fr;
+  column-gap: calc(var(--col) * 0.06);
+
+  & > :not(fieldset, .advice, .about) {
+    grid-column: 1 / -1;
+  }
+
+  & .answer {
+    align-self: center;
+  }
+
+  & .range span {
+    display: inline;
+  }
+
+  & .range small {
+    width: auto;
+  }
+
+  & .about {
+    grid-area: 4 / 2 / -1;
+    align-self: end;
+  }
+}

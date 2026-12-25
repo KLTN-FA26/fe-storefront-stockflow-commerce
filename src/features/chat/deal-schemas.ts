@@ -6,6 +6,12 @@
 
 import { z } from "zod";
 
+/** One of ours by name, without the trade our own lists add to it ("Nguyễn Minh (Sale)"): the page says it in words. */
+export const personName = z
+  .string()
+  .nullish()
+  .transform((name) => name?.replace(/\s*\(sales?\)\s*$/i, "") ?? null);
+
 const id = z.string().min(1);
 const text = z.string().nullish();
 const money = z.number().nullish();
@@ -31,7 +37,7 @@ export const chatReplyToSchema = z.object({
   seq: z.number().int(),
   kind: z.string().nullish(),
   senderType: z.string().nullish(),
-  senderName: text,
+  senderName: personName,
   excerpt: text,
   cardKind: text,
   cardNumber: text,

@@ -1,1 +1,1 @@
-export { AccountTodo } from "./components/account-todo";
+export { WaitingWork } from "./components/waiting-work";

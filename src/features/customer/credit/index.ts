@@ -1,1 +1,1 @@
-export { CreditCard } from "./components/credit-card";
+export { CreditLine } from "./components/credit-line";

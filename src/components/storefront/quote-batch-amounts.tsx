@@ -1,6 +1,5 @@
 import { QUOTE_BATCH_AMOUNTS_TEXT as T } from "@/constants/quote-batch-amounts";
 
-import { cn } from "@/lib/cn";
 import type { QuoteBatchAmount } from "@/lib/domain/quote-batch-amounts";
 import { formatDate } from "@/lib/format/date";
 import { formatNumber } from "@/lib/format/number";
@@ -14,7 +13,7 @@ interface QuoteBatchAmountsProps {
   className?: string | undefined;
 }
 
-const CELL = "px-3 py-2";
+const CELL = "py-3 pr-6 last:pr-0";
 const NUM = `${CELL} text-right whitespace-nowrap tabular-nums`;
 
 /**
@@ -32,15 +31,15 @@ export function QuoteBatchAmounts({
   const surcharge = !compact && rows.some((row) => row.surcharge > 0);
   const plateFees = !compact && rows.some((row) => row.plateFees > 0);
   return (
-    <section aria-label={T.heading} className={cn("space-y-2", className)}>
-      <h3 className="text-ink-primary flex items-baseline gap-2 text-sm font-semibold">
+    <section aria-label={T.heading} className={className}>
+      <h3 className="text-support flex items-baseline gap-2 font-semibold">
         {T.heading}
-        <span className="text-ink-tertiary text-xs font-normal">{T.hint}</span>
+        <span className="text-note text-ink-secondary font-normal">{T.hint}</span>
       </h3>
-      <div className="border-border-default overflow-x-auto rounded-[var(--r-md)] border">
-        <table className="text-ink-primary w-full text-left text-sm">
+      <div className="mt-3 overflow-x-auto">
+        <table className="text-note w-full text-left">
           <caption className="sr-only">{`${T.heading} (${T.hint})`}</caption>
-          <thead className="text-ink-secondary bg-bg-subtle border-border-default border-b text-xs">
+          <thead className="text-ink-secondary">
             <tr>
               <th scope="col" className={`${CELL} font-medium`}>
                 {T.batchColumn}
@@ -73,13 +72,13 @@ export function QuoteBatchAmounts({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-border-default divide-y">
+          <tbody className="border-border-default divide-border-default divide-y border-y">
             {rows.map((row) => (
               <tr key={row.batchNo}>
                 <th scope="row" className={`${CELL} font-medium`}>
                   {T.batch(row.batchNo)}
                   {row.deliveryDate ? (
-                    <span className="text-ink-tertiary block text-xs font-normal tabular-nums">
+                    <span className="text-ink-secondary block font-normal tabular-nums">
                       {formatDate(row.deliveryDate)}
                     </span>
                   ) : null}

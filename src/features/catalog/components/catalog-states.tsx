@@ -1,25 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
 
 import { APP_ROUTES, CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { cta } from "@/components/storefront/cta";
+import { CoverGoods } from "@/components/storefront/desk/cover-goods";
+import { deskColumn } from "@/components/storefront/desk/desk-page";
+import { PageNotice } from "@/components/storefront/page-notice";
+import { ProductGridSkeleton } from "@/components/storefront/product-grid";
 import { loginUrl } from "@/lib/auth/safe-next";
-import { Alert, EmptyState, Skeleton } from "@/components/shared";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 
 import { describeCatalogError } from "../errors";
+import { KIND_NAMES } from "../kinds";
+import { CatalogCover, CatalogSentence } from "./catalog-cover";
 
-export function CatalogGridSkeleton({ count = 8 }: { count?: number }) {
+/** What stands under a cover of the catalogue. */
+export const catalogBody = cn(deskColumn, "pt-9 pb-20");
+
+/** The first kind of goods, while they are read: its heading's place too, so nothing moves down when it comes. */
+export function KindSkeleton() {
   return (
-    <div
-      role="status"
-      aria-label="Đang tải sản phẩm"
-      className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
-    >
-      {Array.from({ length: count }, (_, i) => (
-        <Skeleton key={i} className="aspect-[4/5] w-full rounded-[var(--r-lg)]" />
-      ))}
+    <>
+      <p aria-hidden="true" className="text-sub mb-4 font-semibold">
+        <span className="text-section bg-bg-muted rounded-[var(--r-sm)] text-transparent">
+          {KIND_NAMES["ly-giay"]}
+        </span>
+      </p>
+      <ProductGridSkeleton />
+    </>
+  );
+}
+
+/** The catalogue before it is known who looks at it. */
+export function CatalogLoading() {
+  return (
+    <div data-full="">
+      <CatalogCover title="Danh mục đặt in" foot={<div className="h-12" />}>
+        <CatalogSentence />
+      </CatalogCover>
+      <div className={catalogBody}>
+        <KindSkeleton />
+      </div>
+    </div>
+  );
+}
+
+/** A search before it is known who looks at it, or what is searched. */
+export function SearchLoading() {
+  return (
+    <div data-full="">
+      <CatalogCover title="Tìm sản phẩm">
+        <p className="flex min-h-11 items-center">Đang tìm...</p>
+      </CatalogCover>
+      <div className={catalogBody}>
+        <ProductGridSkeleton />
+      </div>
     </div>
   );
 }
@@ -28,23 +64,46 @@ export function CatalogGridSkeleton({ count = 8 }: { count?: number }) {
  * The catalogue is behind a login: no price or stock for a visitor (kltn-docs 13 BR-02).
  * `from` is where to come back after signing in (the search, the product), as `/login?next=`.
  */
-export function SignInRequired({ from }: { from?: string | undefined }) {
+export function SignInRequired({ from }: { from: string }) {
   return (
-    <EmptyState
-      title="Đăng nhập để xem sản phẩm"
-      description="Cổng khách hàng chỉ dành cho khách sỉ đã được cấp tài khoản. Đăng nhập để xem sản phẩm, tình trạng còn hàng và tự thiết kế."
-      action={
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
-            <Link href={loginUrl(from)}>Đăng nhập</Link>
-          </Button>
-          {/* A business with no account asks for one (KE-HOACH sales owner §10.7). */}
-          <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
-            <Link href={APP_ROUTES.openAccount}>Gửi yêu cầu mở tài khoản</Link>
-          </Button>
-        </div>
-      }
-    />
+    <div data-full="">
+      <CatalogCover
+        title="Danh mục đặt in"
+        aside={
+          <CoverGoods
+            goods={[
+              { said: [KIND_NAMES["ly-giay"]] },
+              { said: [KIND_NAMES["ly-nhua"]] },
+              { said: [KIND_NAMES["tui-giay"]] },
+            ]}
+          />
+        }
+      >
+        <CatalogSentence />
+      </CatalogCover>
+      <div className={catalogBody}>
+        <PageNotice
+          title="Đăng nhập để xem sản phẩm"
+          action={
+            <>
+              <Link href={loginUrl(from)} className={cta({ size: "screen" })}>
+                Đăng nhập
+              </Link>
+              {/* A business with no account asks for one (KE-HOACH sales owner §10.7). */}
+              <Link
+                href={APP_ROUTES.openAccount}
+                className={cta({ size: "screen", look: "outline" })}
+              >
+                Gửi yêu cầu mở tài khoản
+              </Link>
+            </>
+          }
+        >
+          Danh mục dành cho doanh nghiệp đã có tài khoản: xem từng quy cách, tự thiết kế và hỏi báo
+          giá.
+        </PageNotice>
+      </div>
+    </div>
   );
 }
 
@@ -60,67 +119,24 @@ export function CatalogLoadError({
   retrying: boolean;
 }) {
   return (
-    <div className="space-y-3">
-      <Alert tone="danger" title={title}>
-        {describeCatalogError(error)}
-      </Alert>
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11 rounded-[var(--r-md)] px-4"
-        onClick={onRetry}
-        disabled={retrying}
-      >
-        <RefreshCw aria-hidden className="mr-2 size-4" />
-        {retrying ? "Đang thử lại..." : "Thử lại"}
-      </Button>
-    </div>
+    <PageNotice title={title} onRetry={onRetry} retrying={retrying}>
+      {describeCatalogError(error)}
+    </PageNotice>
   );
 }
 
-/** /search without a text: nothing is asked, the visitor is told what the box accepts. */
-export function SearchPrompt() {
+/** The storefront lists no variant at all yet. */
+export function NoProducts() {
   return (
-    <EmptyState
-      title="Nhập từ khóa để tìm sản phẩm"
-      description="Tìm theo tên hoặc mã SKU, gõ có dấu hay không dấu đều được."
-      action={
-        <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={STORE_ROUTES.catalog.list}>Xem tất cả sản phẩm</Link>
-        </Button>
-      }
-    />
-  );
-}
-
-export function NoProducts({ query, onClear }: { query: string | undefined; onClear: () => void }) {
-  if (query) {
-    return (
-      <EmptyState
-        title="Không tìm thấy sản phẩm phù hợp"
-        description={`Không có sản phẩm nào khớp với “${query}”. Thử từ khóa khác hoặc xem toàn bộ danh mục.`}
-        action={
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 rounded-[var(--r-md)] px-5"
-            onClick={onClear}
-          >
-            Xóa tìm kiếm
-          </Button>
-        }
-      />
-    );
-  }
-  return (
-    <EmptyState
+    <PageNotice
       title="Chưa có sản phẩm nào"
-      description="Danh mục đang được cập nhật. Vui lòng quay lại sau hoặc chat với Sale."
       action={
-        <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={STORE_ROUTES.chat.list}>{CHAT_WITH_SALES}</Link>
-        </Button>
+        <Link href={STORE_ROUTES.chat.list} className={cta({ look: "outline" })}>
+          {CHAT_WITH_SALES}
+        </Link>
       }
-    />
+    >
+      Danh mục đang được cập nhật. Quý khách nhắn cho chúng tôi sản phẩm cần in.
+    </PageNotice>
   );
 }

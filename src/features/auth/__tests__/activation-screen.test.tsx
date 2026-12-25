@@ -92,7 +92,7 @@ describe("ActivationScreen", () => {
     renderWithProviders(<ActivationScreen />);
 
     expect(
-      screen.getByRole("heading", { name: "Link kích hoạt không dùng được" }),
+      screen.getByRole("heading", { name: "Liên kết kích hoạt không dùng được" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Mật khẩu mới")).not.toBeInTheDocument();
   });
@@ -133,10 +133,10 @@ describe("ActivationScreen", () => {
     await fill(STRONG);
 
     expect(
-      await screen.findByRole("heading", { name: "Link kích hoạt không dùng được" }),
+      await screen.findByRole("heading", { name: "Liên kết kích hoạt không dùng được" }),
     ).toBeInTheDocument();
-    // "Vui lòng liên hệ Sale" comes with the way to reach them (KE-HOACH sales owner §10.7).
-    expect(screen.getByRole("link", { name: "Gửi yêu cầu liên hệ Sale" })).toHaveAttribute(
+    // "Vui lòng liên hệ nhân viên kinh doanh" comes with the way to reach them (KE-HOACH sales owner §10.7).
+    expect(screen.getByRole("link", { name: "Gửi yêu cầu liên hệ" })).toHaveAttribute(
       "href",
       "/mo-tai-khoan",
     );

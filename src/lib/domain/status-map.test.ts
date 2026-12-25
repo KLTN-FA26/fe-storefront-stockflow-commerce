@@ -26,8 +26,8 @@ import {
 
 describe("one status map per domain (SF-UX-2)", () => {
   it("words the statuses that wait on the customer from their side", () => {
-    expect(QUOTE_STATUS.SENT).toEqual({ label: "Chờ bạn phản hồi", tone: "warning" });
-    expect(CONTRACT_STATUS.SENT).toEqual({ label: "Chờ bạn ký", tone: "warning" });
+    expect(QUOTE_STATUS.SENT).toEqual({ label: "Chờ Quý khách trả lời", tone: "warning" });
+    expect(CONTRACT_STATUS.SENT).toEqual({ label: "Chờ Quý khách ký", tone: "warning" });
   });
 
   it("gives the quote page and the chat card the same label and tone", () => {
@@ -108,13 +108,13 @@ describe("trạng thái đợt giao và mốc phụ phí đổi địa điểm g
       (["AWAITING_STOCK", "READY", "IN_DELIVERY", "DELIVERED", "CLOSED"] as const).map(
         (state) => DELIVERY_BATCH_STATE[state].label,
       ),
-    ).toEqual(["Chờ hàng", "Sẵn sàng", "Đang giao", "Đã giao", "Đã đóng"]);
+    ).toEqual(["Đang chuẩn bị", "Sẵn sàng giao", "Đang giao", "Đã giao", "Đã đóng"]);
     expect(DELIVERY_BATCH_STATE.UNKNOWN.label).toBe("Đang cập nhật");
   });
 
   it("đợt trễ còn chờ giao chuyển tông cảnh báo; đợt đã giao hay đã đóng thì không", () => {
     expect(deliveryBatchStateOf("AWAITING_STOCK", true)).toEqual({
-      label: "Chờ hàng",
+      label: "Đang chuẩn bị",
       tone: "warning",
     });
     expect(deliveryBatchStateOf("DELIVERED", true)).toEqual(DELIVERY_BATCH_STATE.DELIVERED);

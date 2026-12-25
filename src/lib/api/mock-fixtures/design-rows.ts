@@ -83,6 +83,22 @@ export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
 /* ── Rows ─────────────────────────────────────────────────────────────── */
 
+export type PrintRow = {
+  methodCode: string;
+  methodName: string;
+  layout: string;
+  countedColours?: number;
+  maxColours?: number;
+  /** Once approved. */
+  confirmed?: {
+    methodCode: string;
+    methodName: string;
+    layout: string;
+    colourCount: number;
+    plateCount: number;
+  };
+};
+
 export type DesignRow = {
   id: string;
   /** Creation order: breaks ties between designs updated at the same instant. */
@@ -100,6 +116,10 @@ export type DesignRow = {
   submittedAt: string | null;
   approvedAt: string | null;
   approval: { snapshotId: string; skuCode: string; bundleChecksum: string } | null;
+  /** Seeded designs only: the print choice as the BE sends it with a design (`DesignDraftResponse.print`). */
+  print?: PrintRow;
+  /** Seeded designs only: pieces in a carton (`DesignDraftResponse.unitsPerCarton`). */
+  unitsPerCarton?: number;
   /**
    * Clones only: the `Idempotency-Key` it was made with, its source and why it is in no project.
    * The same key on the same source answers this design again (never leaves the store).
@@ -283,6 +303,8 @@ export type ProjectQuoteRequestRow = {
    * by the customer or by deleted drafts).
    */
   closedOutcome: "QUOTED" | "CLOSED_BY_STAFF" | null;
+  /** Seeded requests only: the quote sent in answer, once the customer may see it. */
+  quote?: { id: string; number: string };
   /** In the order asked; the answer sorts them by design id, as the BE does. */
   lines: Array<{ designId: string; cartons: number }>;
   /** Flow audit §4.1: the live quote this request asks to be merged into; absent on an ordinary one. */

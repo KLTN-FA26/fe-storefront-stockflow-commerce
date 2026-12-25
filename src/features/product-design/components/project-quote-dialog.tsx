@@ -1,7 +1,6 @@
 "use client";
 
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
-import { Alert, Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,11 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useReturnFocus } from "@/hooks/use-return-focus";
 import { cn } from "@/lib/cn";
 
 import { describeQuoteRequestError, isTransientFailure } from "../quote-request-errors";
 import { draftQuoteLines } from "../quote-request-schemas";
+import { QuoteAllAsked } from "./quote-all-asked";
 import { QuotePreparationFields } from "./quote-preparation-fields";
 import { QuoteRowList } from "./project-quote-row-list";
 import { ProjectQuoteDateField } from "./project-quote-rows";
@@ -25,9 +24,11 @@ import {
   DIALOG_FIXED_FOOTER,
   DIALOG_FORM,
   DIALOG_SCROLL_BODY,
+  FIELD_ERROR,
   QuoteRequestSent,
 } from "./quote-request-parts";
 import { QuoteRereadNotices } from "./quote-reread-notices";
+import { useDialogFocus } from "./use-dialog-focus";
 import { useProjectQuoteForm, type ProjectQuoteFormProps } from "./use-project-quote-form";
 
 export type { ProjectQuoteMode } from "./use-project-quote-form";
@@ -37,7 +38,7 @@ type Props = ProjectQuoteFormProps & { onClose: () => void };
 const COPY = {
   add: {
     title: L.askQuote,
-    legend: "Bản thiết kế",
+    legend: "Chọn bản thiết kế",
     send: "Gửi yêu cầu",
     addMore: "Thêm vào yêu cầu",
   },
@@ -48,38 +49,61 @@ const COPY = {
   },
 } as const;
 
+/** The form's shape while the addresses and what is asked already are read: nothing jumps when they come. */
+function FormSkeleton({ rows }: { rows: number }) {
+  const block = "bg-bg-muted rounded-[var(--r-sm)]";
+  return (
+    <div
+      role="status"
+      aria-label="Đang tải yêu cầu báo giá"
+      className="grid animate-pulse gap-4 motion-reduce:animate-none"
+    >
+      {Array.from({ length: Math.min(Math.max(rows, 1), 4) }, (_, index) => (
+        <div key={index} className="flex items-center gap-4">
+          <div className={`${block} size-16`} />
+          <div className={`${block} h-6 flex-1`} />
+          <div className={`${block} h-12 w-40`} />
+        </div>
+      ))}
+      <div className={`${block} mt-3 h-12`} />
+      <div className={`${block} h-12 w-1/2`} />
+    </div>
+  );
+}
+
 function ProjectQuoteForm({ onClose, ...props }: Props) {
   const { project, mode } = props;
   const state = useProjectQuoteForm(props);
   const { ask, base, gone } = state;
   const copy = COPY[mode];
   const title = copy.title;
+  const head = (
+    <DialogHeader>
+      <DialogTitle>{title}</DialogTitle>
+      <DialogDescription>{project.name}</DialogDescription>
+    </DialogHeader>
+  );
   if (
+    state.reading ||
     state.preparation.book.isLoading ||
     (!state.preparation.book.error && state.preparation.options.isPending)
   )
     return (
       <>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{project.name}</DialogDescription>
-        </DialogHeader>
-        <Skeleton className="h-40 w-full" />
+        {head}
+        <FormSkeleton rows={state.rows.length} />
       </>
     );
   if (ask.isSuccess) {
     return (
       <>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{project.name}</DialogDescription>
-        </DialogHeader>
+        {head}
         <QuoteRequestSent
           updated={!ask.data.created}
           projectId={project.id}
           merge={ask.data.request.merge}
         />
-        <DialogFooter className="gap-2">
+        <DialogFooter className="gap-3">
           <Button type="button" className={ACTION_BUTTON} onClick={onClose}>
             Đóng
           </Button>
@@ -88,24 +112,35 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
     );
   }
 
+  if (state.allAsked)
+    return (
+      <>
+        {head}
+        <QuoteAllAsked projectId={project.id} onClose={onClose} />
+      </>
+    );
+
   const error = ask.error;
   return (
     <form onSubmit={state.submit} noValidate className={DIALOG_FORM}>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{project.name}</DialogDescription>
-      </DialogHeader>
-      <div className={DIALOG_SCROLL_BODY}>
+      {head}
+      <div className={cn(DIALOG_SCROLL_BODY, "border-border-default gap-7 border-b pb-6")}>
         <QuoteRereadNotices reread={state.reread} />
         {gone ? null : (
           <>
             <QuoteRowList
               legend={copy.legend}
-              projectStatus={project.status}
               rows={state.rows}
               fields={state.fields}
               typed={state.typed}
               refusedRows={state.refusedRows}
+              folded={mode === "add"}
+              only={state.only}
+              unapproved={
+                mode === "add"
+                  ? props.designs.filter((design) => design.status !== "APPROVED").length
+                  : 0
+              }
               form={state.form}
               pending={ask.isPending}
             />
@@ -125,8 +160,7 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
             />
             {state.separate ? (
               <ProjectQuoteDateField
-                control={state.form.control}
-                errors={state.form.formState.errors}
+                form={state.form}
                 disabled={ask.isPending}
                 keptDate={mode === "add" ? state.preparation.keptDates(base) : undefined}
                 hinted={mode === "add"}
@@ -135,9 +169,9 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
           </>
         )}
         {error && !state.onFields && !state.movedOn ? (
-          <div role="alert">
-            <Alert tone="danger">{describeQuoteRequestError(error)}</Alert>
-          </div>
+          <p role="alert" className={FIELD_ERROR}>
+            {describeQuoteRequestError(error)}
+          </p>
         ) : null}
       </div>
       <DialogFooter className={DIALOG_FIXED_FOOTER}>
@@ -177,10 +211,10 @@ export function ProjectQuoteDialog({
   onOpenChange,
   ...props
 }: ProjectQuoteFormProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const returnFocus = useReturnFocus();
+  const focus = useDialogFocus({ waiting: true });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn(DIALOG_CONTENT_FIXED_FOOTER, "sm:max-w-lg")} {...returnFocus}>
+      <DialogContent className={cn(DIALOG_CONTENT_FIXED_FOOTER, "sm:max-w-2xl")} {...focus}>
         {open ? <ProjectQuoteForm {...props} onClose={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>

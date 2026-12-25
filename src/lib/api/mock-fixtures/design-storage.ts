@@ -4,7 +4,7 @@
  * The design store (Task 3) serialises everything into one `DesignMockSnapshot` keyed by
  * collection, and keeps binary uploads as blobs under keys like `asset/{id}` and
  * `file/{designId}/v{version}/{role}`. Two implementations sit behind one interface: IndexedDB in
- * the browser (database `stockflow-design-mock`, stores `state` and `blobs`) and a memory one for
+ * the browser (database `DB_NAME`, stores `state` and `blobs`) and a memory one for
  * tests, SSR and browsers that refuse IndexedDB (private mode, blocked storage).
  */
 
@@ -22,7 +22,8 @@ export interface DesignMockStorage {
   clear(): Promise<void>;
 }
 
-const DB_NAME = "stockflow-design-mock";
+/** Its number moves with the seed: a browser that kept an older demo starts again with the new one. */
+const DB_NAME = "stockflow-design-mock-3";
 const STATE_STORE = "state";
 const BLOB_STORE = "blobs";
 const SNAPSHOT_KEY = "snapshot";

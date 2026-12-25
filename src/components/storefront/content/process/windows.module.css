@@ -1,0 +1,201 @@
+/*
+  The windows after the opening are measured in the page's own column (--u) and in shares of their height (--h). In a
+  narrow window the line runs down the left while the customer acts and crosses over to the right for the company.
+*/
+/* A drawing as large as its window: the links under it stay in reach of the pointer. */
+.line {
+  position: absolute;
+  overflow: visible;
+  fill: var(--print-pale);
+  pointer-events: none;
+}
+/* What lies on the ground keeps its shade round it; the picture is the sheet with a tenth more on every side. */
+.shade {
+  position: absolute;
+  inset: -11.11% -12.5%;
+  background: url("/print/process-sheet.webp") center / 100% 100% no-repeat;
+}
+
+@media not all and (min-width: 64rem) {
+  .line {
+    display: none;
+  }
+  .step,
+  .hold {
+    --thick: 0.5rem;
+    position: relative;
+  }
+  .step {
+    padding-bottom: 2rem;
+  }
+  .step:last-child {
+    padding-bottom: 0;
+  }
+  .step::before,
+  .hold::before,
+  .hold::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: var(--thick);
+    background: var(--print-pale);
+  }
+  .step:first-child::before,
+  .hold::after {
+    border-start-start-radius: 1rem;
+    border-start-end-radius: 1rem;
+  }
+  .step:last-child::before,
+  .hold::before {
+    border-end-start-radius: 1rem;
+    border-end-end-radius: 1rem;
+  }
+  .yours,
+  .hold {
+    padding-left: 1.75rem;
+  }
+  .ours {
+    padding-right: 1.75rem;
+  }
+  .ours::before {
+    right: 0;
+    left: auto;
+  }
+  .crossed {
+    margin-top: 3.5rem;
+  }
+  .crossing {
+    position: absolute;
+    bottom: 100%;
+    left: calc(var(--thick) / 2);
+    width: calc(100% - var(--thick));
+    height: 3.5rem;
+    overflow: visible;
+    fill: none;
+    stroke: var(--print-pale);
+    stroke-width: var(--thick);
+  }
+  .yours .crossing {
+    transform: scaleX(-1);
+  }
+  /* The gap at a cause, and what closes it. */
+  .hold::before {
+    bottom: calc(50% + 0.75rem);
+  }
+  .hold::after {
+    top: calc(50% + 0.75rem);
+  }
+  .hold:first-child::before,
+  .hold:last-child::after {
+    border-radius: 1rem;
+  }
+  .patch {
+    position: absolute;
+    top: calc(50% - 1.5rem);
+    left: 0;
+    width: var(--thick);
+    height: 3rem;
+    background: var(--print-pale);
+  }
+}
+
+@media (min-width: 64rem) {
+  .window {
+    --h: max(30rem, calc(100dvh - var(--header-h)));
+    /* The unit of the things, which also give way to a low window. */
+    --t: min(var(--u), calc(var(--h) / 43.7));
+    /* What the window has left at either side of the column. */
+    --out: calc(50vw - 40 * var(--u));
+    display: grid;
+    grid-template-columns: calc(32 * var(--u)) calc(30 * var(--u));
+    justify-content: space-between;
+  }
+  .window .line {
+    top: 0;
+    left: calc(50% - 40 * var(--u));
+    width: calc(80 * var(--u));
+    height: 100%;
+  }
+}
+
+/*
+  The line runs on ahead of whoever scrolls into a window, and has reached the window's foot when the page stops there.
+  Where the browser cannot tie it to the scroll it is simply there.
+*/
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
+    .comesIn,
+    .runsDown,
+    .goesOut {
+      animation: down linear both;
+      animation-timeline: view();
+      animation-range: entry 18% entry 100%;
+    }
+    .comesIn {
+      animation-name: in;
+    }
+    .goesOut {
+      animation-name: out;
+    }
+  }
+}
+@keyframes down {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+/* From the right along the top, then down. */
+@keyframes in {
+  from {
+    clip-path: inset(0 calc(-1 * var(--out)) 84% calc(100% + var(--out)));
+  }
+  45% {
+    clip-path: inset(0 calc(-1 * var(--out)) 84% var(--corner));
+  }
+  to {
+    clip-path: inset(0 calc(-1 * var(--out)) 0 0);
+  }
+}
+/* Down, then along the foot to the right: two steps with a corner between them that nobody sees. */
+@keyframes out {
+  from {
+    clip-path: polygon(0 0, 100% 0, 100% 0, 50% 0, 50% 0, 0 0);
+  }
+  75% {
+    clip-path: polygon(0 0, 100% 0, 100% 92%, 50% 92%, 50% 92%, 0 92%);
+  }
+  75.01% {
+    clip-path: polygon(0 0, 100% 0, 100% 92%, 50% 92%, 50% 100%, 0 100%);
+  }
+  to {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 92%,
+      calc(100% + var(--out)) 92%,
+      calc(100% + var(--out)) 100%,
+      0 100%
+    );
+  }
+}
+
+/* The piece that closes a gap is painted downwards, as the rest of the line was. */
+.bridge {
+  transform: scaleY(0);
+  transform-origin: top;
+}
+path.bridge {
+  transform-box: fill-box;
+}
+.closed {
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bridge {
+    transition: transform 320ms cubic-bezier(0.45, 0, 0.3, 1);
+  }
+}

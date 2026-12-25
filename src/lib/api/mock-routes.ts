@@ -187,7 +187,7 @@ export function registerAllMockRoutes(): void {
       defaultTerm: "PREPAID",
       allowed: ["PREPAID", "DEPOSIT", "CREDIT"],
       depositPercent: 30,
-      creditLimit: 20_000_000,
+      creditLimit: 150_000_000,
       creditTermDays: 30,
       exposure: 12_000_000,
     },

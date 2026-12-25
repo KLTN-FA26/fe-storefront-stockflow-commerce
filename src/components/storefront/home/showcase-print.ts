@@ -1,22 +1,17 @@
-import type gsap from "gsap";
-
 import { drawArtwork } from "./cup-demo-artwork";
 import type { PrintLayout } from "./data/print-facts";
 import type { ProductLook } from "./data/product-looks";
 
 /**
- * The print of the product showcase, drawn on the product's photograph. A cup's print is worked out the way a printer
- * lays it on: every point of the photographed wall is looked up on the wall unrolled, so the hills run round the cup's
- * own surface, bend away with it at the sides and never pass its edge. A bag's lies flat on its panel. The ink is then
- * taken into the material the way that material takes it, and the thing is stood on the floor: the dark under its foot
- * and its likeness in the wet concrete.
+ * The print of a product, drawn on its photograph without WebGL; `content/product-gl` draws the same picture faster and
+ * at any size. A cup's print is worked out the way a printer lays it on: every point of the photographed wall is looked
+ * up on the wall unrolled, so the hills run round the cup's own surface, bend away with it at the sides and never pass
+ * its edge. A bag's lies flat on its panel. The ink is then taken into the material the way that material takes it, and
+ * the thing is stood on the floor: the dark under its foot and its likeness in the wet concrete.
  */
 
 /** The photograph as drawn, and the strip of floor under it that is drawn with it, in canvas pixels. */
 export const PICTURE = { width: 1080, height: 1350, floor: 210 } as const;
-
-/** While a cup turns its print is worked out at this share of the size: it is redrawn every frame, and not looked into. */
-const QUICK = 0.5;
 
 /** Every pixel of a cup's wall: where it is, how far round the wall, how far down it, and the wall's radius there. */
 interface Wall {
@@ -30,12 +25,12 @@ interface Wall {
   tall: number;
 }
 /** How far the print's rows sag toward the lens, at the wall's top and foot, in shares of the picture's height. */
-const SAG = [0.024, 0.018] as const;
+export const SAG = [0.024, 0.018] as const;
 /** The print runs this far past the measured wall, in pixels; the photograph's own outline then cuts it. */
 const OVER = 2;
 
-function unroll(wall: Extract<ProductLook, { shape: "CUP" }>["wall"], share: number): Wall {
-  const [w, h] = [PICTURE.width * share, PICTURE.height * share];
+function unroll(wall: Extract<ProductLook, { shape: "CUP" }>["wall"]): Wall {
+  const { width: w, height: h } = PICTURE;
   const top = wall.top * h;
   const tall = (wall.bottom - wall.top) * h;
   const pixel: number[] = [];
@@ -55,7 +50,7 @@ function unroll(wall: Extract<ProductLook, { shape: "CUP" }>["wall"], share: num
       // The row a point belongs to sags by how far it faces the lens, which depends on the row: two rounds settle it.
       for (let pass = 0; pass < 3; pass += 1) {
         const { left, right } = at(t);
-        half = (right - left) / 2 + OVER * share;
+        half = (right - left) / 2 + OVER;
         across = (x + 0.5 - (left + right) / 2) / half;
         if (Math.abs(across) >= 1) break;
         const sag = (SAG[0] + (SAG[1] - SAG[0]) * t) * h * Math.sqrt(1 - across * across);
@@ -89,80 +84,55 @@ const SIDES = { ONE_SIDE: 1, TWO_SIDES: 2, FULL_WRAP: "ALL" } as const satisfies
 export interface Artwork {
   /** The print laid straight: a cup's wall unrolled, or a bag's front. */
   flat: HTMLCanvasElement;
-  /** Its pixels, for a cup, whose wall is looked up point by point. */
-  dots: Uint8ClampedArray | null;
 }
 
+/** How long a cup's wall is drawn, once round, in pixels. */
+const ROUND = 1500;
+
+/** The print of a product in a layout; `fine` times as large as it is mostly looked at. */
 export function artworkOf(
   look: ProductLook,
   layout: PrintLayout,
   ink: string,
   name: string,
+  fine = 1,
 ): Artwork {
   const { width: w, height: h } = PICTURE;
   const flat = document.createElement("canvas");
   const print = { sides: SIDES[layout], clear: look.surface === "plastic" };
   if (look.shape === "BAG") {
     const { left, right, top, bottom } = look.panel;
-    flat.width = Math.round((right - left) * w * 2);
-    flat.height = Math.round((bottom - top) * h * 2);
-    drawArtwork(flat, ink, name, print);
-    return { flat, dots: null };
+    flat.width = Math.round((right - left) * w * 2 * Math.max(1, fine / 2));
+    flat.height = Math.round((flat.width * (bottom - top) * h) / ((right - left) * w));
+  } else {
+    const { wall } = look;
+    const middle = (wall.rightTop - wall.leftTop + wall.rightBottom - wall.leftBottom) / 4;
+    flat.width = Math.round(ROUND * fine);
+    flat.height = Math.round(
+      (flat.width * (wall.bottom - wall.top) * h) / (2 * Math.PI * middle * w),
+    );
   }
-  const { wall } = look;
-  const middle = (wall.rightTop - wall.leftTop + wall.rightBottom - wall.leftBottom) / 4;
-  flat.width = 1500;
-  flat.height = Math.round((1500 * (wall.bottom - wall.top) * h) / (2 * Math.PI * middle * w));
-  const ctx = flat.getContext("2d", { willReadFrequently: true });
   drawArtwork(flat, ink, name, print);
-  return { flat, dots: ctx?.getImageData(0, 0, flat.width, flat.height).data ?? null };
-}
-
-/**
- * A print on a thing that is being given another. A cup takes the new one as it turns: a layer lies on the wall from
- * `from` on, in turns counted along the turning, over the layers before it. A bag, which has only its front to show,
- * takes it in `show` (0 to 1).
- */
-export interface Layer {
-  art: Artwork;
-  from: number;
-  show: number;
-}
-/** An area of the wall, in turns (a front's middle is at a quarter), marked on the product; `by`, 0 to 1. */
-export interface Lit {
-  from: number;
-  to: number;
-  by: number;
-}
-
-/** What a product's canvas shows: the prints on it, the turning, and the stretch of it picked out on its sheet. */
-export interface Spin {
-  layers: Layer[];
-  turn: number;
-  lit: Lit;
-  /** What is turning or changing it, and how far that has come, 0 to 1. */
-  run: gsap.core.Animation | null;
+  return { flat };
 }
 
 let sheet: HTMLCanvasElement | null = null;
 let small: HTMLCanvasElement | null = null;
 const walls = new Map<string, Wall>();
 
-/** Lays the prints round the cup, `turn` turns on, on a clear sheet in the photograph's shape. */
-function wrap(on: CanvasRenderingContext2D, wall: Wall, layers: readonly Layer[], turn: number) {
+/** Lays the print round the cup, on a clear sheet in the photograph's shape. */
+function wrap(on: CanvasRenderingContext2D, wall: Wall, flat: HTMLCanvasElement) {
   const { width: w, height: h } = on.canvas;
   const image = on.createImageData(w, h);
   const out = image.data;
-  const { width: aw, height: ah } = layers[0]!.art.flat;
-  const later = layers.slice(1);
+  const { width: aw, height: ah } = flat;
+  const dots = flat.getContext("2d")?.getImageData(0, 0, aw, ah).data;
+  if (!dots) return;
   const TURN = Math.PI * 2;
   for (let i = 0; i < wall.pixel.length; i += 1) {
     const at = wall.pixel[i]! * 4;
     const angle = wall.round[i]!;
-    const place = 0.25 + angle / TURN + turn;
-    let dots = layers[0]!.art.dots;
-    for (const layer of later) if (place >= layer.from) dots = layer.art.dots;
-    if (!dots) continue;
+    const place = 0.25 + angle / TURN;
     const along = place * aw - 0.5;
     const v = Math.max(0, Math.min(ah - 1.001, (wall.down[i]! / wall.tall) * ah - 0.5));
     const y = Math.floor(v);
@@ -231,13 +201,12 @@ function soak(
   look: ProductLook,
 ) {
   const { width: w, height: h } = PICTURE;
-  const { width: iw, height: ih } = inked;
   const on = inked.getContext("2d");
   if (!on) return;
   if (look.surface === "paper") {
     // The paper's own light on the ink, then only where the paper is: its soft edge stays the photograph's.
     on.globalCompositeOperation = "multiply";
-    on.drawImage(photo, 0, 0, iw, ih);
+    on.drawImage(photo, 0, 0, w, h);
     on.globalCompositeOperation = "source-over";
     ctx.globalCompositeOperation = "source-atop";
     ctx.drawImage(inked, 0, 0, w, h);
@@ -247,112 +216,14 @@ function soak(
   // A film of ink on clear plastic: it covers what is behind, and the wall's own shine lies over it again.
   on.globalCompositeOperation = "source-atop";
   on.globalAlpha = 0.07;
-  on.drawImage(photo, 0, 0, iw, ih);
+  on.drawImage(photo, 0, 0, w, h);
   on.globalAlpha = 1;
   on.globalCompositeOperation = "destination-in";
-  on.drawImage(outlineOf(photo, look.picture), 0, 0, iw, ih);
+  on.drawImage(outlineOf(photo, look.picture), 0, 0, w, h);
   on.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 0.95;
   ctx.drawImage(inked, 0, 0, w, h);
   ctx.globalAlpha = 1;
-}
-
-/** The dashed line round an area that may be printed, on the sheet and on the product alike; in pixels of the page. */
-export const DASH = {
-  colour: "rgb(24 21 18 / 82%)",
-  width: 1.25,
-  dash: [5, 3.5],
-  off: 2.5,
-} as const;
-/** How far the rest of the product is dimmed for the area pointed at. */
-const DIMMED = 0.1;
-
-/** The area pointed at as it lies on the photographed thing: its ground, and its line `px` canvas pixels to the page's. */
-function areaOn(look: ProductLook, { from, to }: Lit, turn: number, px: number) {
-  const { width: w, height: h } = PICTURE;
-  const [ground, line] = [new Path2D(), new Path2D()];
-  const off = DASH.off * px;
-  if (look.shape === "BAG") {
-    // Only the front is to be seen, and its area ends just inside the paper.
-    if ((from + to) / 2 > 0.5 && to - from < 0.9) return null;
-    const { left, right, top, bottom } = look.panel;
-    const inside = 0.022 * w;
-    ground.rect(left * w, top * h, (right - left) * w, (bottom - top) * h);
-    line.rect(
-      left * w + inside,
-      top * h + inside,
-      (right - left) * w - 2 * inside,
-      (bottom - top) * h - 2 * inside,
-    );
-    return { ground, line };
-  }
-  const { wall } = look;
-  const tall = (wall.bottom - wall.top) * h;
-  const side = (t: number) => {
-    const left = (wall.leftTop + (wall.leftBottom - wall.leftTop) * t) * w;
-    const right = (wall.rightTop + (wall.rightBottom - wall.rightTop) * t) * w;
-    return { middle: (left + right) / 2, radius: (right - left) / 2 };
-  };
-  /** A place of the wall, `angle` round from what faces the lens. */
-  const at = (angle: number, t: number, down = 0): [number, number] => {
-    const { middle, radius } = side(t);
-    const sag = (SAG[0] + (SAG[1] - SAG[0]) * t) * h * Math.cos(angle);
-    return [middle + radius * Math.sin(angle), wall.top * h + t * tall + sag + down];
-  };
-  const round = to - from > 0.9;
-  let middle = (from + to) / 2 - 0.25 - turn;
-  middle = round ? 0 : middle - Math.round(middle);
-  const EDGE = Math.PI / 2;
-  const mean = side(0.5).radius;
-  // A frame of one width all the way down, as far round as the lens can see.
-  const reach = (t: number, more: number) => {
-    const half = round
-      ? Infinity
-      : (((to - from) / 2) * 2 * Math.PI * mean + more) / side(t).radius;
-    const see = (angle: number) => Math.max(-EDGE, Math.min(EDGE, angle));
-    return [see(middle * 2 * Math.PI - half), see(middle * 2 * Math.PI + half)] as const;
-  };
-  if (reach(0.5, 0)[0] === reach(0.5, 0)[1]) return null;
-  const steps = 40;
-  for (const [path, more] of [
-    [ground, 0],
-    [line, off],
-  ] as const) {
-    const [a, b] = reach(0, more);
-    const [c, d] = reach(1, more);
-    for (let i = 0; i <= steps; i += 1) path.lineTo(...at(a + ((b - a) * i) / steps, 0, -more));
-    const closed = path === ground;
-    const start = at(d, 1, more);
-    // Where the area goes on round the back it has no side to draw.
-    if (closed || (b < EDGE && d < EDGE)) path.lineTo(...start);
-    else path.moveTo(...start);
-    for (let i = 0; i <= steps; i += 1) path.lineTo(...at(d + ((c - d) * i) / steps, 1, more));
-    if (closed || (a > -EDGE && c > -EDGE)) path.closePath();
-  }
-  return { ground, line };
-}
-
-/** Marks the area pointed at on the thing itself, as it is marked on its sheet. */
-function pickOut(ctx: CanvasRenderingContext2D, look: ProductLook, lit: Lit, turn: number) {
-  const { width: w, height: h } = PICTURE;
-  const px = w / (ctx.canvas.getBoundingClientRect().width || w);
-  const area = areaOn(look, lit, turn, px);
-  if (!area) return;
-  const rest = new Path2D();
-  rest.rect(0, 0, w, h);
-  rest.addPath(area.ground);
-  ctx.save();
-  ctx.globalAlpha = lit.by * DIMMED;
-  ctx.globalCompositeOperation = "source-atop";
-  ctx.fillStyle = "#000";
-  ctx.fill(rest, "evenodd");
-  ctx.globalAlpha = lit.by;
-  ctx.globalCompositeOperation = "source-over";
-  ctx.strokeStyle = DASH.colour;
-  ctx.lineWidth = DASH.width * px;
-  ctx.setLineDash(DASH.dash.map((each) => each * px));
-  ctx.stroke(area.line);
-  ctx.restore();
 }
 
 /** How wide the likeness is drawn before it is laid down large: the fewer pixels, the duller the floor. */
@@ -404,66 +275,38 @@ function stand(ctx: CanvasRenderingContext2D, look: ProductLook) {
   ctx.globalCompositeOperation = "source-over";
 }
 
-/**
- * Draws the product with its print. `turn` (in turns) carries a cup's print round its wall, so a slowly turning cup
- * shows one printed front per turn, two, or the hills all the way; a bag ignores it. Given layers, it is being
- * changed from one print to the next.
- */
+/** Draws the product with its print, at the size of `PICTURE` with its strip of floor. */
 export function drawPrinted(
   canvas: HTMLCanvasElement,
   photo: CanvasImageSource,
   look: ProductLook,
-  art: Artwork | readonly Layer[],
-  turn: number,
+  { flat }: Artwork,
   /** On a page of its own ground it stands on nothing: no dark under it, no likeness in the floor. */
   onFloor = true,
-  lit?: Lit,
-  /** It is moving: drawn for this frame only. */
-  quick = false,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width: w, height: h } = PICTURE;
-  const layers: readonly Layer[] = Array.isArray(art)
-    ? (art as readonly Layer[])
-    : [{ art: art as Artwork, from: 0, show: 1 }];
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(photo, 0, 0, w, h);
-  sheet ??= document.createElement("canvas");
-  const share = quick && look.shape === "CUP" ? QUICK : 1;
-  if (sheet.width !== w * share) {
-    sheet.width = w * share;
-    sheet.height = h * share;
+  if (!sheet) {
+    sheet = document.createElement("canvas");
+    sheet.width = w;
+    sheet.height = h;
   }
   const on = sheet.getContext("2d");
-  if (!on || layers.length === 0) return;
+  if (!on) return;
   if (look.shape === "CUP") {
-    const key = `${look.picture}|${share}`;
-    const wall = walls.get(key) ?? unroll(look.wall, share);
-    walls.set(key, wall);
-    wrap(on, wall, layers, turn);
+    const wall = walls.get(look.picture) ?? unroll(look.wall);
+    walls.set(look.picture, wall);
+    wrap(on, wall, flat);
   } else {
     on.clearRect(0, 0, w, h);
     const { left, right, top, bottom } = look.panel;
     on.imageSmoothingQuality = "high";
-    layers.forEach((layer, index) => {
-      // The print before it goes as it comes.
-      const next = layers[index + 1]?.show ?? 0;
-      on.globalAlpha = layer.show * (1 - next);
-      on.globalCompositeOperation = index ? "lighter" : "source-over";
-      // A little past the paper's edge, which then cuts it.
-      on.drawImage(
-        layer.art.flat,
-        left * w - 6,
-        top * h,
-        (right - left) * w + 12,
-        (bottom - top) * h + 6,
-      );
-    });
-    on.globalAlpha = 1;
-    on.globalCompositeOperation = "source-over";
+    // A little past the paper's edge, which then cuts it.
+    on.drawImage(flat, left * w - 6, top * h, (right - left) * w + 12, (bottom - top) * h + 6);
   }
   soak(ctx, sheet, photo, look);
-  if (lit && lit.by > 0.005) pickOut(ctx, look, lit, turn);
   if (onFloor) stand(ctx, look);
 }

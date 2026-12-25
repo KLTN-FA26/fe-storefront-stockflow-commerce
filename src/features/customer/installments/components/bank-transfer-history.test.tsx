@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/error";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { BankTransferHistory } from "./bank-transfer-history";
@@ -75,47 +76,41 @@ afterEach(() => {
   signOut();
 });
 
+const unfold = async (name: string) =>
+  userEvent.setup().click(await screen.findByRole("button", { name, expanded: false }));
+
 describe("K10 bank transfer history", () => {
-  it("renders rows, Vietnam time, the recorded chip and each receipt", async () => {
+  it("says how many there are, and unfolds each one's time in Vietnam, what it paid and its receipt", async () => {
     backend();
     renderWithProviders(<BankTransferHistory />);
-    const table = await screen.findByRole("table", { name: "Lịch sử chuyển khoản" });
-    expect(within(table).getAllByRole("row")).toHaveLength(3);
-    expect(within(table).getAllByText("03/12/2026 10:15")).toHaveLength(2);
-    expect(within(table).getAllByText("FT123456", { selector: "td" })).toHaveLength(2);
-    const chips = within(table).getAllByText("Đã ghi nhận");
-    expect(chips).toHaveLength(2);
-    for (const chip of chips) expect(chip).toHaveAttribute("data-tone", "positive");
-    expect(screen.getByText("PT-001")).toBeInTheDocument();
-    expect(screen.getByText("PT-002")).toBeInTheDocument();
-    expect(screen.getByText("HD-02 DOT 2")).toHaveAttribute("title", "HD-02 DOT 2");
-    expect(screen.getByText("HD-02 DOT 2")).toHaveClass("truncate");
-    expect(screen.getByText("Đợt 2 · HD-02 · SO-02")).toBeInTheDocument();
-    expect(within(table).getAllByText(/250.000/)[0]).toHaveClass("text-right");
+    await unfold("Lịch sử chuyển khoản (2)");
+    const list = screen.getByRole("list", { name: "Lịch sử chuyển khoản" });
+    const [first, second] = [...list.children].map((row) => within(row as HTMLElement));
+    expect(list.children).toHaveLength(2);
+    expect(first!.getByText("03/12/2026 10:15")).toBeInTheDocument();
+    expect(first!.getByText(/250\.000/)).toBeInTheDocument();
+    expect(first!.getByText("Đợt 1 · Đặt cọc · Đơn SO-01")).toBeInTheDocument();
+    expect(first!.getByText("HD-01 DOT 1 · FT123456")).toBeInTheDocument();
+    expect(first!.getByText("Phiếu thu PT-001")).toBeInTheDocument();
+    // One transfer that settled two installments names both.
+    expect(second!.getByText("Đợt 1 · Đặt cọc · Đơn SO-01")).toBeInTheDocument();
+    expect(second!.getByText("Đợt 2 · Đặt cọc · Đơn SO-02")).toBeInTheDocument();
   });
 
-  it("renders the short empty state", async () => {
-    backend([]);
-    renderWithProviders(<BankTransferHistory />);
-    expect(await screen.findByText("Chưa có")).toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  });
-
-  it("sends order and installment filters to the own endpoint", async () => {
-    const get = backend();
-    renderWithProviders(<BankTransferHistory orderId="order-id" installmentId="installment-id" />);
-    await screen.findByRole("table");
-    expect(get).toHaveBeenCalledWith("/installments/me/bank-transactions", {
-      params: { page: 0, size: 5, orderId: "order-id", installmentId: "installment-id" },
-      signal: expect.anything(),
-    });
+  it("is not there while it holds nothing", async () => {
+    const get = backend([]);
+    const { container } = renderWithProviders(<BankTransferHistory />);
+    await vi.waitFor(() =>
+      expect(get).toHaveBeenCalledWith("/installments/me/bank-transactions", expect.anything()),
+    );
+    await vi.waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
   it("pages using the URL and zero-based API parameters", async () => {
     const get = backend([recorded], true, 2);
     const onUrlUpdate = vi.fn();
     renderWithProviders(<BankTransferHistory />, { onUrlUpdate });
-    await screen.findByRole("table");
+    await unfold("Lịch sử chuyển khoản (2)");
     await userEvent.setup().click(screen.getByRole("button", { name: "Trang sau" }));
     await vi.waitFor(() =>
       expect(get).toHaveBeenCalledWith("/installments/me/bank-transactions", {
@@ -126,6 +121,32 @@ describe("K10 bank transfer history", () => {
     expect(onUrlUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ queryString: "?ckTrang=2" }),
     );
+  });
+
+  it("is unfolded for an address that names one of its pages", async () => {
+    backend([recorded], true, 2);
+    renderWithProviders(<BankTransferHistory />, { searchParams: "?ckTrang=2" });
+    expect(await screen.findByRole("list", { name: "Lịch sử chuyển khoản" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trang trước" })).toBeEnabled();
+  });
+
+  it("offers to read it again when it could not be read", async () => {
+    const answer = backend([recorded]).getMockImplementation()!;
+    let down = true;
+    vi.spyOn(api, "get").mockImplementation(async (url, config) => {
+      if (url === "/installments/me/bank-transactions" && down)
+        throw new ApiError(400, "BAD_REQUEST", "down");
+      return answer(url, config);
+    });
+    renderWithProviders(<BankTransferHistory />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Chưa tải được lịch sử chuyển khoản",
+    );
+    down = false;
+    await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(
+      await screen.findByRole("button", { name: "Lịch sử chuyển khoản (1)" }),
+    ).toBeInTheDocument();
   });
 
   it("does not fetch or show history without permission", async () => {

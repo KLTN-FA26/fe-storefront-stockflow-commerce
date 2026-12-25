@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isPlaceholderImage, productShapeOf, realImage } from "./product-image";
+import { isPlaceholderImage, realImage } from "./product-image";
 
 describe("isPlaceholderImage (sf-01)", () => {
   it("knows the placeholder services the demo seed uses", () => {
@@ -20,19 +20,5 @@ describe("isPlaceholderImage (sf-01)", () => {
       "https://media.stockflow.vn/p/ly.webp",
     );
     expect(realImage(null)).toBeUndefined();
-  });
-});
-
-describe("productShapeOf", () => {
-  it.each([
-    ["Ly giấy 2 lớp in logo", "cup"],
-    ["Ly nhựa PET in logo", "cup"],
-    ["Cốc giấy 8oz", "cup"],
-    ["Hộp giấy đựng bánh in logo", "box"],
-    ["Túi kraft quai xoắn", "bag"],
-    ["Tô giấy kraft 750ml", "bowl"],
-    ["Ống hút giấy", "generic"],
-  ] as const)("%s → %s", (name, shape) => {
-    expect(productShapeOf(name)).toBe(shape);
   });
 });

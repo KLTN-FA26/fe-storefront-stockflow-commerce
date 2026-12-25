@@ -1,4 +1,5 @@
 import { ORDER_INVOICES_LABELS } from "@/constants/order-invoices";
+import { goodsOfDeal } from "@/lib/domain/goods-count";
 import { goodsName } from "@/lib/domain/goods-name";
 import { formatNumber } from "@/lib/format";
 import { isPayable, type Installment, type OrderInstallments } from "@/lib/installments";
@@ -6,20 +7,20 @@ import { isPayable, type Installment, type OrderInstallments } from "@/lib/insta
 import type { Order, OrderCard, OrderTimelineEntry, OrderVehicle, VehicleMilestone } from "./types";
 
 /**
- * What a list row says the order holds: "<first item>" or "<first item> và N sản phẩm khác"
+ * What a list row says the order holds: "<first item>" or "<first item> và N mặt hàng khác"
  * (BE `firstItemName`, already named as the customer knows it: design, else "product (variant)", else
  * the SKU code; UI/UX 27/11 sf-06); the line count alone when the BE sends none.
  * A "mặt hàng"/"sản phẩm" is an order line (one SKU), as on the detail.
  */
-export function orderItemsSummary(order: Pick<OrderCard, "firstItemName" | "lineCount">): string {
-  const first = order.firstItemName?.trim();
-  if (!first) return `${formatNumber(order.lineCount)} mặt hàng`;
-  const others = order.lineCount - 1;
-  return others > 0 ? `${first} và ${formatNumber(others)} sản phẩm khác` : first;
-}
+export const orderItemsSummary = (order: Pick<OrderCard, "firstItemName" | "lineCount">): string =>
+  goodsOfDeal(order.firstItemName, order.lineCount) ?? `${formatNumber(order.lineCount)} mặt hàng`;
 
 /** The name a line leads with (UX round 3, K8): shared with quotes, `lib/domain/goods-name`. */
 export const orderLineName = goodsName;
+
+/** Stock goods alone: the BE says of every line that it needs no production. */
+export const printsNothing = ({ lines }: Pick<Order, "lines">): boolean =>
+  lines.length > 0 && lines.every(({ production }) => production?.state === "NOT_REQUIRED");
 
 /**
  * The timeline as the customer reads it: one step per status group. The BE history has a row per
@@ -53,43 +54,53 @@ const DELIVERED_STATES: ReadonlySet<string> = new Set([
   "PARTIALLY_RETURNED",
 ]);
 
+const RECEIVED_SHIPMENTS: ReadonlySet<string> = new Set(["DELIVERED", "DELIVERED_WITH_EXCEPTIONS"]);
+
+/** Goods of the order are with the customer, all of a delivery or most of it: an invoice is due for them. */
+export const hasBeenDelivered = ({
+  deliveryState,
+  shipments,
+}: Pick<Order, "deliveryState" | "shipments">): boolean =>
+  DELIVERED_STATES.has(deliveryState ?? "") ||
+  (shipments ?? []).some(({ status }) => RECEIVED_SHIPMENTS.has(status));
+
 /**
  * What the invoices card says while it lists no invoice (owner 04/12: a short label, no notes):
  * "Đang phát hành" once a delivery succeeded (its VAT invoice is issued that day, kltn-docs 21
  * §4.1–4.2), else "Chưa có hóa đơn".
  */
-export function invoiceEmptyLabel(order: Pick<Order, "deliveryState" | "shipments">): string {
-  const delivered =
-    DELIVERED_STATES.has(order.deliveryState ?? "") ||
-    (order.shipments ?? []).some((shipment) => shipment.status === "DELIVERED");
-  return delivered ? ORDER_INVOICES_LABELS.issuing : ORDER_INVOICES_LABELS.none;
-}
+export const invoiceEmptyLabel = (order: Pick<Order, "deliveryState" | "shipments">): string =>
+  hasBeenDelivered(order) ? ORDER_INVOICES_LABELS.issuing : ORDER_INVOICES_LABELS.none;
 
 export interface PaymentSummary {
   /** The sums shown, in order: Tổng theo hợp đồng / Đã thanh toán / Còn phải thanh toán, or fewer. */
   rows: readonly ("total" | "paid" | "outstanding")[];
-  /** A cancelled order whose installments are all cancelled: what was paid is what the refund is about. */
-  cancelledAndSettled: boolean;
+  /** What was not paid of it is called off. */
+  cancelled: boolean;
 }
 
 /**
- * Which sums the payment card shows. When the order is CANCELLED and every installment is cancelled
- * (the BE then sends no `paymentStatus`) the contract total and the amount still due are both 0 and
- * mean nothing: only what the customer paid is shown, beside the refund. A cancellation fee still
- * owed keeps "Còn phải thanh toán" (`outstanding > 0`, or an order whose payment status is known).
+ * Which sums the payment card shows. The BE counts the installments not cancelled: of a CANCELLED order their total is
+ * that of no contract any more, and would stand against the order's own on the slip beside it. So only what the
+ * customer paid is shown, and what they still owe, which is a cancellation fee. No sum repeats the one installment
+ * under it that is all of it.
  */
 export function paymentSummary(
   order: Pick<Order, "status">,
-  plan: Pick<OrderInstallments, "paymentStatus" | "outstanding" | "paid">,
+  plan: Pick<OrderInstallments, "outstanding" | "paid" | "installments">,
 ): PaymentSummary {
-  const allCancelled = order.status === "CANCELLED" && plan.paymentStatus == null;
-  if (!allCancelled) return { rows: ["total", "paid", "outstanding"], cancelledAndSettled: false };
+  const live = plan.installments.filter(({ status }) => status !== "CANCELLED");
+  if (order.status !== "CANCELLED") {
+    const whole = live.length === 1 && plan.paid <= 0;
+    return { rows: whole ? [] : ["total", "paid", "outstanding"], cancelled: false };
+  }
+  const said = plan.installments.some(({ paidAmount }) => paidAmount === plan.paid);
   return {
     rows: [
-      ...(plan.paid > 0 ? (["paid"] as const) : []),
+      ...(plan.paid > 0 && !said ? (["paid"] as const) : []),
       ...(plan.outstanding > 0 ? (["outstanding"] as const) : []),
     ],
-    cancelledAndSettled: true,
+    cancelled: true,
   };
 }
 
@@ -110,19 +121,6 @@ export function nextPayable(
   return due[0] ?? null;
 }
 
-/**
- * Whether the contract's first installment is paid, for the stepper (SF-UX-30); null while no
- * installment is known (no contract signed yet, or not loaded). A cancelled one does not count.
- */
-export function firstInstallmentPaid(
-  plan: Pick<OrderInstallments, "installments"> | undefined,
-): boolean | null {
-  const first = [...(plan?.installments ?? [])]
-    .filter((installment) => installment.status !== "CANCELLED")
-    .sort((a, b) => a.seq - b.seq)[0];
-  return first ? first.status === "PAID" : null;
-}
-
 /** A journey milestone the customer may see: everything but the trip's own RETURNED (kltn-docs 17 BR-27). */
 export type CustomerVehicleMilestone = VehicleMilestone & {
   milestone: Exclude<VehicleMilestone["milestone"], "RETURNED">;
@@ -135,17 +133,4 @@ export function customerMilestones(
   return (vehicle.milestones ?? []).filter(
     (m): m is CustomerVehicleMilestone => m.milestone !== "RETURNED",
   );
-}
-
-/**
- * Whether "Đã tới nơi" must name its shipment: only when the order travels as several shipments (on one vehicle or across
- * several) — with a single shipment the code would only add noise.
- */
-export function orderHasSeveralShipments(vehicles: readonly OrderVehicle[]): boolean {
-  const codes = new Set<string>();
-  for (const vehicle of vehicles) {
-    for (const shipment of vehicle.shipments ?? []) codes.add(shipment.shipmentCode);
-    for (const m of vehicle.milestones ?? []) if (m.shipmentCode) codes.add(m.shipmentCode);
-  }
-  return codes.size > 1;
 }

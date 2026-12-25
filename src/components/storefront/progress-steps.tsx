@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
-import { Check, Minus } from "lucide-react";
+
+import { StepMark } from "./step-mark";
 
 /** `skipped`: passed without being needed (nothing due at signing, a step the flow did not take). */
 export type ProgressStepsState = "done" | "current" | "todo" | "skipped";
@@ -24,9 +25,9 @@ const SR_STATE: Record<ProgressStepsState, string> = {
 };
 
 /**
- * A horizontal stepper with a date or count under each step, drawn as the order page's `OrderStepper`
- * (same dots, line and type): the quote request's progress and an order's progress by delivery batch
- * share it. Presentational only: the caller turns its BE steps into items.
+ * How far something has come, step by step with a day or a count under each: the line of the lists (`PathLine`), wide
+ * enough to be read. It is filled as far as the work has come, and the marks of the order's docket say which steps are
+ * behind it and which it stands at.
  */
 export function ProgressSteps({
   steps,
@@ -39,65 +40,55 @@ export function ProgressSteps({
   alertLabel?: string;
   emphasisLabel?: string;
 }) {
+  const reached = steps.findLastIndex((step) => step.state !== "todo");
   return (
-    <ol className="grid auto-cols-fr grid-flow-col" aria-label={ariaLabel}>
+    <ol className="grid auto-cols-fr grid-flow-col gap-x-1.5" aria-label={ariaLabel}>
       {steps.map((step, index) => {
-        const done = step.state === "done";
         const current = step.state === "current";
-        const skipped = step.state === "skipped";
-        const reached = steps.slice(index).some((later) => later.state !== "todo");
         return (
-          <li
-            key={step.key}
-            aria-current={current ? "step" : undefined}
-            className="relative flex flex-col items-center gap-2 px-0.5 text-center"
-          >
-            {index > 0 && (
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute top-3 right-[calc(50%+0.75rem)] h-0.5 w-[calc(100%-1.5rem)] -translate-y-1/2",
-                  reached ? "bg-positive" : "bg-border-default",
-                )}
-              />
-            )}
+          <li key={step.key} aria-current={current ? "step" : undefined} className="min-w-0">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "block h-1.5 rounded-full",
+                index > reached ? "bg-border-default" : "bg-accent",
+              )}
+            />
             <span
               className={cn(
-                "relative flex size-6 items-center justify-center rounded-full border-2",
-                done && "border-positive bg-positive text-ink-inverse",
-                current && "border-accent bg-bg-surface",
-                skipped && "border-border-strong bg-bg-subtle text-ink-tertiary",
-                step.state === "todo" && "border-border-strong bg-bg-surface",
+                "text-note mt-2 flex items-center gap-1.5 pr-3 leading-snug",
+                index > reached || step.state === "skipped"
+                  ? "text-ink-secondary"
+                  : "font-semibold",
               )}
             >
-              {done && <Check aria-hidden className="size-3.5" />}
-              {current && <span className="bg-accent size-2 rounded-full" />}
-              {skipped && <Minus aria-hidden className="size-3.5" />}
+              {step.state === "done" || current ? (
+                <StepMark state={current ? "now" : "done"} className="size-[1.125rem]" />
+              ) : null}
+              <span className="min-w-0">
+                {step.label}
+                <span className="sr-only">
+                  {SR_STATE[step.state]}
+                  {step.alert ? ` (${alertLabel})` : ""}
+                </span>
+              </span>
               {step.alert ? (
                 <span
+                  aria-hidden="true"
                   data-testid="progress-step-alert"
-                  className="bg-warning border-bg-surface absolute -top-1 -right-1 size-2.5 rounded-full border-2"
+                  className="bg-warning size-2 shrink-0 rounded-full"
                 />
               ) : null}
             </span>
-            <span
-              className={cn(
-                "text-xs leading-tight",
-                current || step.emphasis ? "text-accent font-semibold" : "text-ink-secondary",
-                skipped && "text-ink-tertiary",
-              )}
-            >
-              {step.label}
-              <span className="sr-only">
-                {SR_STATE[step.state]}
-                {step.alert ? ` (${alertLabel})` : ""}
-              </span>
-            </span>
             {step.emphasis && emphasisLabel ? (
-              <span className="text-accent -mt-1 text-xs font-medium">{emphasisLabel}</span>
+              <span className="text-note text-accent block pr-3 font-semibold">
+                {emphasisLabel}
+              </span>
             ) : null}
             {step.detail ? (
-              <span className="text-ink-tertiary -mt-1 text-xs tabular-nums">{step.detail}</span>
+              <span className="text-note text-ink-secondary block pr-3 tabular-nums">
+                {step.detail}
+              </span>
             ) : null}
           </li>
         );

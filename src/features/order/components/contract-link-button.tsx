@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FileDown } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { saveFromLink } from "@/lib/documents";
@@ -8,6 +9,7 @@ import type { ContractDocument } from "../contract-schemas";
 import { isSigningUnavailable } from "../contract-signing-api";
 import { describeSigningError } from "../contract-signing-rules";
 
+/** Downloads a paper that hangs on a contract. A back end that has none yet answers so, and the button goes. */
 export function ContractLinkButton({
   label,
   load,
@@ -31,16 +33,12 @@ export function ContractLinkButton({
   };
   return (
     <div className="space-y-1">
-      <Button
-        variant="outline"
-        className="min-h-11 w-full"
-        onClick={download}
-        disabled={mutation.isPending}
-      >
+      <Button variant="link" onClick={download} disabled={mutation.isPending}>
+        <FileDown aria-hidden className="size-4" />
         {mutation.isPending ? "Đang tải..." : label}
       </Button>
       {mutation.error && (
-        <p role="alert" className="text-danger-ink text-sm">
+        <p role="alert" className="text-danger-ink text-note">
           {describeSigningError(mutation.error)}
         </p>
       )}

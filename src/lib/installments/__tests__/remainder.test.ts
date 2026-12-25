@@ -73,7 +73,7 @@ describe("đợt con 'phần còn lại' (15 BR-38)", () => {
 
   it("đến hạn vì Sale giữ hàng chờ khách thì nói vì sao (15 BR-34)", () => {
     expect(installmentDueNote({ ...original, dueBasis: "HOLD_FOR_CUSTOMER" })).toMatch(
-      /giữ hàng chờ bạn/,
+      /giữ hàng chờ Quý khách/,
     );
   });
 

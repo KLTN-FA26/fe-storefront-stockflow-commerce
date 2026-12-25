@@ -140,7 +140,7 @@ export const REMAINDER_TEXT = {
     batchSeq
       ? `Phần tiền của số thùng giao thiếu ở đợt giao ${batchSeq}. Chưa có hạn thanh toán: chỉ đến hạn khi đợt giao ${batchSeq} được giao đủ (giao bù xong).`
       : "Phần tiền của số thùng giao thiếu. Chưa có hạn thanh toán: chỉ đến hạn khi phần thiếu được giao đủ (giao bù xong).",
-  hold: "Đến hạn từ ngày Sale ghi nhận giữ hàng chờ bạn nhận.",
+  hold: "Đến hạn từ ngày chúng tôi ghi nhận giữ hàng chờ Quý khách nhận.",
 } as const;
 
 export const isRemainder = (installment: Pick<Installment, "splitRole">) =>

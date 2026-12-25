@@ -1,16 +1,25 @@
 "use client";
 
-import Link from "next/link";
-
 import { STORE_ROUTES } from "@/constants";
 import { deliveryFailureLabel } from "@/lib/domain/delivery-labels";
 import { formatDateTime } from "@/lib/format/date";
 import { formatNumber } from "@/lib/format/number";
 
+import { Facts } from "@/components/storefront/desk/paper";
+
+import { closedCardMeta, shipmentStatusMeta, tripOf } from "../../labels";
+import { useGoods } from "../use-goods";
+
+import { orderPlace, Slip, SlipLink } from "./slip";
+
 import type { OrderStatusCardPayload } from "../../card-payloads";
-import { closedCardMeta, shipmentStatusMeta } from "../../labels";
 import type { ChatCard } from "../../types";
-import { CARD_LINK, CardFrame, Fact, Facts } from "./card-frame";
+
+const WHEN: Readonly<Record<string, string>> = {
+  HANDED_OVER: "Rời kho lúc",
+  DELIVERED: "Giao lúc",
+  DELIVERY_FAILED: "Lúc",
+};
 
 /** ORDER_STATUS card (plan B.7.7): a shipment's hand-over, delivery or failure; no action. */
 export function OrderStatusCard({
@@ -20,41 +29,42 @@ export function OrderStatusCard({
   card: ChatCard;
   payload: OrderStatusCardPayload;
 }) {
+  const { goods, name } = useGoods({ orderId: payload.orderId });
   // BE supersedes every earlier ORDER_STATUS card of the order on a new shipment event, even those of
   // other shipments; the card has no action, so its own shipment status stays the truth.
   const closed = card.state === "SUPERSEDED" ? null : closedCardMeta(card.state);
   return (
-    <CardFrame
-      eyebrow="Giao hàng"
-      title={payload.orderNumber ?? "Đơn hàng"}
-      status={closed ?? shipmentStatusMeta(payload.status)}
-      footer={
-        <Link href={STORE_ROUTES.account.orders.detail(payload.orderId)} className={CARD_LINK}>
-          Xem đơn hàng
-        </Link>
+    <Slip
+      kind="Giao hàng"
+      number={tripOf(payload.shipmentCode)}
+      state={closed ?? shipmentStatusMeta(payload.status)}
+      title={name ?? payload.orderNumber}
+      goods={goods}
+      actions={
+        <SlipLink
+          href={orderPlace(STORE_ROUTES.account.orders.detail(payload.orderId), "shipping")}
+        >
+          Theo dõi giao hàng
+        </SlipLink>
       }
     >
-      <Facts>
-        {payload.shipmentCode ? (
-          <Fact label="Mã thùng">
-            <span className="font-mono">{payload.shipmentCode}</span>
-          </Fact>
-        ) : null}
-        {payload.carrierName ? <Fact label="Đơn vị vận chuyển">{payload.carrierName}</Fact> : null}
-        {payload.packageCount ? (
-          <Fact label="Số thùng" numeric>
-            {formatNumber(payload.packageCount)}
-          </Fact>
-        ) : null}
-        {payload.occurredAt ? (
-          <Fact label="Thời điểm" numeric>
-            {formatDateTime(payload.occurredAt)}
-          </Fact>
-        ) : null}
-        {payload.status === "DELIVERY_FAILED" ? (
-          <Fact label="Lý do">{deliveryFailureLabel(payload.failureReasonCode)}</Fact>
-        ) : null}
-      </Facts>
-    </CardFrame>
+      <Facts
+        size="md"
+        facts={[
+          payload.packageCount
+            ? { name: "Số lượng", value: `${formatNumber(payload.packageCount)} thùng` }
+            : null,
+          payload.occurredAt
+            ? {
+                name: WHEN[payload.status] ?? "Lúc",
+                value: formatDateTime(payload.occurredAt),
+              }
+            : null,
+          payload.status === "DELIVERY_FAILED"
+            ? { name: "Lý do", value: deliveryFailureLabel(payload.failureReasonCode) }
+            : null,
+        ]}
+      />
+    </Slip>
   );
 }

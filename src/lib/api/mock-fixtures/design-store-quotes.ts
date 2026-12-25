@@ -96,7 +96,16 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
         customerSku: customerSkuOf(design),
         returnReason: design?.status === "DRAFT" ? (design.lastReturn?.reason ?? null) : null,
         cartons: line.cartons,
-        alreadyOn: [],
+        alreadyOn: row.quote
+          ? [
+              {
+                where: "QUOTE",
+                quoteId: row.quote.id,
+                number: row.quote.number,
+                cartons: line.cartons,
+              },
+            ]
+          : [],
       };
     });
   return {
@@ -126,6 +135,7 @@ function projectView(ctx: StoreContext, row: ProjectQuoteRequestRow, project: Pr
     closedAt: row.closedAt,
     closedBy: row.closedBy,
     closedOutcome: row.closedOutcome,
+    ...(row.quote ? { quoteId: row.quote.id, quoteNumber: row.quote.number } : {}),
     lines,
     merge: row.merge ?? null,
   };

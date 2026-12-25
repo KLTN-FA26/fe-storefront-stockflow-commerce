@@ -1,17 +1,24 @@
 import { screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { QUOTE_MERGE_LABELS } from "@/constants/quote-merge";
 import { api } from "@/lib/api/client";
 import { renderWithProviders } from "@/test/render";
 
 import { MessageItem } from "../components/message-item";
 import { chatMessageDtoSchema } from "../schemas";
 
-import { CONVERSATION_ID, QUOTE_ID, cardMessageJson } from "./fixtures";
+import { CONVERSATION_ID, QUOTE_ID, cardMessageJson, unfold } from "./fixtures";
 
 // Flow audit 2026-12-03 §4: the QUOTE_REQUEST card of a merge ask says what became of it.
 
+// The pictures of the project are read apart; the merge itself never is.
+beforeEach(() => {
+  vi.spyOn(api, "get").mockRejectedValue(new Error("offline"));
+});
 afterEach(() => vi.restoreAllMocks());
+
+const reads = () => vi.mocked(api.get).mock.calls.map(([path]) => String(path));
 
 const REQUEST_ID = "44444444-4444-4444-8444-444444444444";
 const PROJECT_ID = "55555555-5555-4555-8555-555555555555";
@@ -30,12 +37,12 @@ function renderRequestCard(extra: Record<string, unknown> = {}) {
     }),
   );
   renderWithProviders(<MessageItem conversationId={CONVERSATION_ID} message={message} canAct />);
-  return screen.getByRole("region", { name: /Yêu cầu báo giá cả dự án/ });
+  if (!screen.queryByRole("region")) unfold(/Yêu cầu báo giá/);
+  return screen.getByRole("region", { name: "Yêu cầu báo giá Bộ ly mùa hè" });
 }
 
 describe("QUOTE_REQUEST card of a merge ask", () => {
-  it("reads the merge from the card payload and says 'Đã gộp vào báo giá QT-…'", async () => {
-    const get = vi.spyOn(api, "get");
+  it("reads the merge from the card payload and says 'Đã gộp vào báo giá QT-…'", () => {
     const card = renderRequestCard({
       outcome: "MERGED",
       merge: {
@@ -45,16 +52,14 @@ describe("QUOTE_REQUEST card of a merge ask", () => {
       },
     });
 
-    expect(
-      await within(card).findAllByText("Đã gộp vào báo giá QT-20261203-0004"),
-    ).not.toHaveLength(0);
-    expect(get).not.toHaveBeenCalled();
-    // Merged, not drawn up: no "Sale đã lập báo giá … từ yêu cầu này".
-    expect(within(card).queryByText(/từ yêu cầu này/)).not.toBeInTheDocument();
+    expect(within(card).getByText("Đã gộp vào báo giá QT-20261203-0004.")).toBeInTheDocument();
     expect(within(card).getByText("Đã gộp vào báo giá")).toBeInTheDocument();
+    expect(reads().filter((path) => path.includes("request"))).toEqual([]);
+    // Merged, not drawn up: the number is not told a second time as the quote made from it.
+    expect(within(card).getAllByText(/QT-20261203-0004/)).toHaveLength(1);
   });
 
-  it("shows Sales' reason when the merge was declined", async () => {
+  it("shows our reason when the merge was declined", () => {
     const card = renderRequestCard({
       status: "OPEN",
       merge: {
@@ -64,29 +69,26 @@ describe("QUOTE_REQUEST card of a merge ask", () => {
       },
     });
 
-    expect(await within(card).findByText("Sale không gộp yêu cầu này")).toBeInTheDocument();
-    expect(
-      within(card).getByText("Báo giá đã chốt lịch in, xin tách đơn riêng."),
-    ).toBeInTheDocument();
+    expect(within(card).getByText(/^Yêu cầu này không được gộp/)).toHaveTextContent(
+      "Lý do: Báo giá đã chốt lịch in, xin tách đơn riêng.",
+    );
   });
 
-  it("takes the merge from the payload when the BE sends it, without reading the requests", async () => {
-    const get = vi.spyOn(api, "get");
+  it("takes the merge from the payload when the BE sends it, without reading the requests", () => {
     const card = renderRequestCard({
       status: "OPEN",
       merge: { quoteId: QUOTE_ID, quoteNumber: "QT-20261203-0004", state: "PENDING" },
     });
 
-    expect(within(card).getByText("Chờ Sale thêm vào QT-20261203-0004")).toBeInTheDocument();
-    expect(within(card).getByText("Chờ Sale gộp vào báo giá")).toBeInTheDocument();
-    expect(get).not.toHaveBeenCalled();
+    expect(within(card).getByText("Chờ chúng tôi thêm vào QT-20261203-0004.")).toBeInTheDocument();
+    expect(within(card).getByText(QUOTE_MERGE_LABELS.statusWaiting)).toBeInTheDocument();
+    expect(reads().filter((path) => path.includes("request"))).toEqual([]);
   });
 
-  it("an ordinary request keeps its own status when the read fails", async () => {
-    vi.spyOn(api, "get").mockRejectedValue(new Error("offline"));
+  it("an ordinary request keeps its own status when the read fails", () => {
     const card = renderRequestCard({ status: "CLOSED", closeReason: "Khách hủy" });
 
-    expect(await within(card).findByText("Đã đóng")).toBeInTheDocument();
-    expect(card.querySelector("[data-merge-state]")).toBeNull();
+    expect(within(card).getByText("Đã đóng")).toBeInTheDocument();
+    expect(within(card).queryByText(/gộp/)).not.toBeInTheDocument();
   });
 });

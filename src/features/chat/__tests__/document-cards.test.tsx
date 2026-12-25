@@ -6,8 +6,9 @@ import { api } from "@/lib/api/client";
 import { renderWithProviders } from "@/test/render";
 
 import { MessageItem } from "../components/message-item";
+import { contractStatusMeta } from "../labels";
 import { chatMessageDtoSchema } from "../schemas";
-import { CONVERSATION_ID, cardMessageJson, messageJson } from "./fixtures";
+import { CONVERSATION_ID, cardMessageJson, messageJson, unfold } from "./fixtures";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -39,7 +40,7 @@ describe("ORDER_STATUS card", () => {
       cardMessageJson("ORDER_STATUS", {
         orderId: ORDER_ID,
         orderNumber: "SO-20261120-000001",
-        shipmentCode: "SHP-0001",
+        shipmentCode: "SO-1-S1",
         status: "DELIVERY_FAILED",
         failureReasonCode: "CUSTOMER_ABSENT",
         carrierName: "Giao Hàng Nhanh",
@@ -47,14 +48,16 @@ describe("ORDER_STATUS card", () => {
         occurredAt: "2026-11-20T03:00:00Z",
       }),
     );
-    const card = screen.getByRole("region", { name: /Giao hàng/ });
-    expect(within(card).getByText("Giao không thành công")).toBeInTheDocument();
+    const card = screen.getByRole("region", { name: /Giao hàng lần 1/ });
+    expect(within(card).getByText("Chưa giao được")).toBeInTheDocument();
     expect(within(card).getByText("Không gặp được người nhận")).toBeInTheDocument();
-    expect(within(card).getByText("Giao Hàng Nhanh")).toBeInTheDocument();
+    expect(within(card).getByText("3 thùng")).toBeInTheDocument();
+    // Our own truck brings the goods: no carrier is named.
+    expect(card).not.toHaveTextContent("Giao Hàng Nhanh");
     expect(card).not.toHaveTextContent("DELIVERY_FAILED");
-    expect(within(card).getByRole("link", { name: "Xem đơn hàng" })).toHaveAttribute(
+    expect(within(card).getByRole("link", { name: "Theo dõi giao hàng" })).toHaveAttribute(
       "href",
-      `/account/orders/${ORDER_ID}`,
+      `/account/orders/${ORDER_ID}?tab=shipping`,
     );
   });
 });
@@ -64,10 +67,11 @@ describe("ORDER_STATUS card superseded by a later shipment event", () => {
     renderMessage(
       cardMessageJson(
         "ORDER_STATUS",
-        { orderId: ORDER_ID, shipmentCode: "SHP-0001", status: "DELIVERED" },
+        { orderId: ORDER_ID, shipmentCode: "SO-1-S1", status: "DELIVERED" },
         { state: "SUPERSEDED" },
       ),
     );
+    unfold(/Giao hàng lần 1, đã giao/);
     const card = screen.getByRole("region", { name: /Giao hàng/ });
     expect(within(card).getByText("Đã giao")).toBeInTheDocument();
     expect(card).not.toHaveTextContent("Đã thay bằng bản mới");
@@ -98,12 +102,13 @@ describe("INVOICE card", () => {
         hasPdf: true,
       }),
     );
+    unfold(/^Hóa đơn/);
     expect(screen.queryByRole("button", { name: /XML/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Tải hóa đơn (PDF)" }));
+    await user.click(screen.getByRole("button", { name: "Tải PDF" }));
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith("https://files.example.vn/invoice.pdf"),
     );
-    expect(get.mock.calls[0]?.[0]).toBe(`/einvoices/me/${INVOICE_ID}/files/PDF`);
+    expect(get.mock.calls.map(([path]) => path)).toContain(`/einvoices/me/${INVOICE_ID}/files/PDF`);
   });
 });
 
@@ -120,7 +125,7 @@ describe("SAMPLE_APPROVAL card", () => {
       .spyOn(api, "post")
       .mockReturnValue(new Promise((resolve) => (finish = resolve)) as never);
     renderMessage(waiting());
-    await user.click(screen.getByRole("button", { name: "Duyệt mẫu" }));
+    await user.click(screen.getByRole("button", { name: "Duyệt mẫu lần 1" }));
     const dialog = await screen.findByRole("dialog", { name: "Duyệt mẫu lần 1?" });
     expect(dialog).toHaveTextContent("Duyệt rồi không đổi được.");
     expect(post).not.toHaveBeenCalled();
@@ -130,35 +135,38 @@ describe("SAMPLE_APPROVAL card", () => {
       new RegExp(`^/chat/me/conversations/${CONVERSATION_ID}/cards/[^/]+/actions$`),
     );
     expect(post.mock.calls[0]?.[1]).toEqual({ action: "APPROVE" });
-    expect(screen.getByRole("button", { name: "In lại mẫu" })).toBeDisabled();
+    // Behind the dialog, which hides them from the reader.
+    expect(within(dialog).getByRole("button", { name: /Đang gửi|Duyệt mẫu/ })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Yêu cầu in lại lần 1", hidden: true }),
+    ).toBeDisabled();
     finish({
       data: cardMessageJson("SAMPLE_APPROVAL", samplePayload({ status: "APPROVED" }), {
         state: "ACTED",
       }),
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "In lại mẫu" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Yêu cầu in lại lần 1" })).toBeEnabled(),
+    );
   });
 
   it("SF-UX-25: backing out of the confirmation sends nothing", async () => {
     const user = userEvent.setup();
     const post = vi.spyOn(api, "post");
     renderMessage(waiting());
-    await user.click(screen.getByRole("button", { name: "Duyệt mẫu" }));
-    await user.click(await screen.findByRole("button", { name: "Xem lại" }));
+    await user.click(screen.getByRole("button", { name: "Duyệt mẫu lần 1" }));
+    await user.click(await screen.findByRole("button", { name: "Quay lại" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("SF-UX-25: is titled by the goods and round, never by the production order's code", () => {
+  it("SF-UX-25: is named by the round and its goods, never by the production order's code", () => {
     renderMessage(
       cardMessageJson("SAMPLE_APPROVAL", samplePayload({ skus: ["KH-DEMO-CUP-01"] }), {
         customerActions: ["APPROVE"],
       }),
     );
-    const card = screen.getByRole("region", { name: /Duyệt mẫu in/ });
-    expect(
-      within(card).getByRole("heading", { name: "KH-DEMO-CUP-01 · lần 1" }),
-    ).toBeInTheDocument();
+    const card = screen.getByRole("region", { name: "Mẫu in lần 1 KH-DEMO-CUP-01" });
     expect(card).not.toHaveTextContent("PO-20261120-0001");
   });
 
@@ -171,7 +179,7 @@ describe("SAMPLE_APPROVAL card", () => {
       ),
     );
     expect(
-      screen.getByRole("heading", { name: "Ly giấy 12oz logo đỏ · lần 2" }),
+      screen.getByRole("region", { name: "Mẫu in lần 2 Ly giấy 12oz logo đỏ" }),
     ).toBeInTheDocument();
   });
 
@@ -183,7 +191,7 @@ describe("SAMPLE_APPROVAL card", () => {
       }),
     });
     renderMessage(waiting());
-    await user.click(screen.getByRole("button", { name: "In lại mẫu" }));
+    await user.click(screen.getByRole("button", { name: "Yêu cầu in lại lần 1" }));
     await user.click(screen.getByRole("button", { name: "Gửi yêu cầu in lại" }));
     expect(await screen.findByText("Vui lòng ghi rõ điểm cần in lại.")).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
@@ -196,30 +204,32 @@ describe("SAMPLE_APPROVAL card", () => {
     });
   });
 
-  it("a CLOSED card whose payload still says WAITING shows no waiting badge and no buttons", () => {
+  it("a CLOSED card whose payload still says WAITING waits for nobody and has no answers", () => {
     renderMessage(
       cardMessageJson("SAMPLE_APPROVAL", samplePayload({ status: "WAITING" }), {
         state: "CLOSED",
       }),
     );
+    unfold(/Mẫu in lần 1, đã đóng/);
     expect(screen.getByText("Đã đóng")).toBeInTheDocument();
-    expect(screen.queryByText("Chờ bạn duyệt")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Duyệt mẫu" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Chờ Quý khách duyệt")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Duyệt mẫu/ })).not.toBeInTheDocument();
   });
 
-  it("shows the answered round without buttons", () => {
+  it("folds the answered round into one line, and opens it without answers to give", () => {
     renderMessage(
       cardMessageJson("SAMPLE_APPROVAL", samplePayload({ status: "APPROVED" }), {
         state: "ACTED",
       }),
     );
-    expect(screen.getAllByText("Đã duyệt").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Duyệt mẫu" })).not.toBeInTheDocument();
+    unfold(/Mẫu in lần 1, đã duyệt/);
+    expect(screen.getByText("Đã duyệt")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Duyệt mẫu/ })).not.toBeInTheDocument();
   });
 });
 
 describe("image attachments (WF-02 item 52)", () => {
-  it("draws a thumbnail from the 10-minute link, while a PDF stays a download button", async () => {
+  it("draws the picture from the 10-minute link, while a PDF stays a named file", async () => {
     const get = vi.spyOn(api, "get").mockResolvedValue({
       data: { url: "https://files.example.vn/logo.png", expiresAt: "2026-11-20T04:00:00Z" },
     });
@@ -234,14 +244,14 @@ describe("image attachments (WF-02 item 52)", () => {
     );
     const image = await screen.findByRole("img", { name: "logo.png" });
     expect(image).toHaveAttribute("src", "https://files.example.vn/logo.png");
-    expect(screen.getByRole("button", { name: "Tải hop-dong.pdf" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mở hop-dong.pdf" })).toBeInTheDocument();
     expect(get).toHaveBeenCalledTimes(1);
     expect(get.mock.calls[0]?.[0]).toBe(
       `/chat/me/conversations/${CONVERSATION_ID}/attachments/img-1/link`,
     );
   });
 
-  it("fetches a fresh link when the image is opened, since the thumbnail's may have expired", async () => {
+  it("fetches a fresh link when the image is opened, since the first may have expired", async () => {
     const user = userEvent.setup();
     const get = vi
       .spyOn(api, "get")
@@ -279,7 +289,8 @@ describe("CONTRACT card waiting for the signature", () => {
         status: "CUSTOMER_SIGNED",
       }),
     );
-    expect(screen.getByText("Đã ký, chờ công ty ký")).toBeInTheDocument();
+    expect(screen.getByText(contractStatusMeta("CUSTOMER_SIGNED").label)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
   });
   it("says it waits for the customer, from their side (SF-UX-2), with no how-to note", () => {
     renderMessage(
@@ -290,14 +301,14 @@ describe("CONTRACT card waiting for the signature", () => {
         status: "SENT",
       }),
     );
-    const card = screen.getByRole("region", { name: /Hợp đồng mua bán/ });
-    expect(within(card).getByText("Chờ bạn ký")).toBeInTheDocument();
-    expect(within(card).queryByText(/Đã gửi bản ký/)).not.toBeInTheDocument();
+    const card = screen.getByRole("region", { name: /Hợp đồng HD-20261120-900001-1/ });
+    expect(within(card).getByText("Chờ Quý khách ký")).toBeInTheDocument();
+    expect(within(card).queryByText(/Đã nhận tệp/)).not.toBeInTheDocument();
   });
 });
 
 describe("WF-02 FE-8: a CANCELLED contract card", () => {
-  it("says 'Đã hủy', offers no download, signing nor order link, and says it is cancelled", () => {
+  it("says 'Đã hủy' and offers no download, signing nor order link", () => {
     renderMessage(
       cardMessageJson("CONTRACT", {
         contractId: "66666666-6666-4666-8666-666666666666",
@@ -306,13 +317,12 @@ describe("WF-02 FE-8: a CANCELLED contract card", () => {
         status: "CANCELLED",
       }),
     );
-    const card = screen.getByRole("region", { name: /Hợp đồng mua bán/ });
+    unfold(/Hợp đồng HD-20261120-900001-1, đã hủy/);
+    const card = screen.getByRole("region", { name: /Hợp đồng HD-20261120-900001-1/ });
     expect(within(card).getByText("Đã hủy")).toBeInTheDocument();
-    expect(within(card).queryByRole("button", { name: /Tải hợp đồng/ })).not.toBeInTheDocument();
-    // Owner decision 15: the order may be back in DRAFT while Sale redraws it, and its page a 404.
-    expect(within(card).queryByRole("link", { name: "Xem đơn hàng" })).not.toBeInTheDocument();
-    expect(within(card).queryByText(/gửi bản scan hoặc PDF có chữ ký/)).not.toBeInTheDocument();
-    expect(within(card).getByText("Hợp đồng đã hủy.")).toBeInTheDocument();
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+    // Owner decision 15: the order may be back in DRAFT while we redraw it, and its page a 404.
+    expect(within(card).queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("downloads the contract through its short-lived link, opening no tab (no about:blank)", async () => {
@@ -335,13 +345,15 @@ describe("WF-02 FE-8: a CANCELLED contract card", () => {
     expect((click.mock.contexts[0] as HTMLAnchorElement).href).toBe(
       "https://files.example.vn/HD.pdf",
     );
-    expect(get.mock.calls[0]?.[0]).toBe(`/orders/me/${ORDER_ID}/contract/document`);
+    expect(get.mock.calls.map(([path]) => path)).toContain(
+      `/orders/me/${ORDER_ID}/contract/document`,
+    );
     expect(open).not.toHaveBeenCalled();
     // No fallback link is offered: the file was saved.
-    expect(screen.queryByRole("link", { name: "Mở file hợp đồng" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Mở tệp/ })).not.toBeInTheDocument();
   });
 
-  it("keeps the download and the order link on a SENT contract", () => {
+  it("keeps the download and the way to sign on a SENT contract", () => {
     renderMessage(
       cardMessageJson("CONTRACT", {
         contractId: "66666666-6666-4666-8666-666666666666",
@@ -350,11 +362,11 @@ describe("WF-02 FE-8: a CANCELLED contract card", () => {
         status: "SENT",
       }),
     );
-    const card = screen.getByRole("region", { name: /Hợp đồng mua bán/ });
+    const card = screen.getByRole("region", { name: /Hợp đồng HD-20261120-900001-1/ });
     expect(within(card).getByRole("button", { name: /Tải hợp đồng/ })).toBeEnabled();
-    expect(within(card).getByRole("link", { name: "Ký hợp đồng trên cổng" })).toHaveAttribute(
+    expect(within(card).getByRole("link", { name: "Ký hợp đồng" })).toHaveAttribute(
       "href",
-      `/account/orders/${ORDER_ID}#hop-dong`,
+      `/account/orders/${ORDER_ID}?tab=contract`,
     );
   });
 });

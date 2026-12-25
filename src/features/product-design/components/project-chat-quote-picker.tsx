@@ -8,7 +8,7 @@ import { CHAT_PROJECT_QUERY_ROOT, CHAT_PROJECT_LABELS as P } from "@/constants/c
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
 
-import { Alert } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
 
 import { approvedProjectDesigns } from "../project-chat-selectors";
@@ -53,14 +53,17 @@ export function ProjectChatQuotePicker({
         </Button>
       )}
       {project.error ? (
-        <Alert tone="warning" title={P.designsError}>
-          <Button variant="ghost" onClick={() => void project.refetch()}>
-            {P.retry}
-          </Button>
-        </Alert>
+        <Notice
+          urgent
+          retryLabel={P.retry}
+          retrying={project.isFetching}
+          onRetry={() => void project.refetch()}
+        >
+          Chưa tải được các bản thiết kế của dự án.
+        </Notice>
       ) : null}
       {project.data && designs.length === 0 ? (
-        <p className="text-ink-secondary text-sm">{P.noDesigns}</p>
+        <p className="text-note text-ink-secondary">{P.noDesigns}</p>
       ) : null}
       {open && project.data && designs.length > 0 ? (
         <ProjectQuoteDialog

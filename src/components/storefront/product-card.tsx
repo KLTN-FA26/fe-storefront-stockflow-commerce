@@ -2,96 +2,165 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { PenTool } from "lucide-react";
-import { createContext, useContext, type ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-
-import { productShapeOf, realImage } from "@/lib/product-image";
+import { onTone } from "@/constants/tones";
+import { goodsPhoto } from "@/lib/catalog/goods-photo";
+import { goodsShare } from "@/lib/catalog/goods-words";
+import { cn } from "@/lib/cn";
 import { isRemoteImage } from "@/lib/remote-image";
 
-import { ProductIllustration } from "./product-illustration";
+import { CardActionContext } from "./card-action-context";
+import { goodsLook } from "./desk/goods";
+import { GoodsPicture } from "./desk/goods-picture";
 
-/**
- * The card's second button, by its key (a variant's slug): the page around the grid supplies it, so this shared card
- * knows nothing of what it does (the storefront: "Thiết kế ngay", which asks for a project first).
- */
-export const CardActionContext = createContext<((key: string) => ReactNode) | null>(null);
+interface ProductPaneProps {
+  /** What the goods are called, their code included: their kind, its ground and its picture are read from it. */
+  said: readonly (string | null | undefined)[];
+  /** The size they stand by among the others ("8oz"). */
+  size?: string | null | undefined;
+  /** The product's own picture as the catalogue sends it. */
+  imageSrc?: string | null | undefined;
+  sizes: string;
+  /** Its height and its corners. */
+  className: string;
+  /** What is written on it. */
+  children?: ReactNode;
+}
+
+/** Goods to choose from: the thing on the ground of its kind, as tall as its size makes it among the others. */
+export function ProductPane({
+  said,
+  size = null,
+  imageSrc,
+  sizes,
+  className,
+  children,
+}: ProductPaneProps) {
+  const photo = goodsPhoto(imageSrc);
+  const { style, ...tone } = onTone(photo ? "white" : goodsLook(...said).tone);
+  return (
+    <span
+      {...tone}
+      style={style}
+      className={cn(
+        "text-ink-primary bg-bg-surface @container relative block overflow-hidden",
+        className,
+      )}
+    >
+      {photo ? (
+        <Image
+          src={photo}
+          alt=""
+          fill
+          unoptimized={isRemoteImage(photo)}
+          sizes={sizes}
+          className="object-contain"
+        />
+      ) : (
+        <GoodsPicture
+          said={said}
+          sizes={sizes}
+          tall={goodsShare(size)}
+          rise={0.08}
+          className="h-full"
+        />
+      )}
+      {children}
+    </span>
+  );
+}
 
 export interface ProductCardProps {
   href: string;
   name: string;
-  imageSrc?: string | undefined;
-  imageAlt?: string | undefined;
-  /** The variant's SKU, the code a customer quotes to Sale. */
+  /** What tells it from the others of its name: the variant's own words. */
+  note?: string | null | undefined;
+  size?: string | null | undefined;
+  /** The code, in small print, and only where two cards would read the same without it. */
   sku?: string | undefined;
-  /** A short mark over the picture ("Thiết kế được"). */
-  badge?: string | undefined;
-  /** The key `CardActionContext` makes the card's second button from; without it, or a context, there is none. */
+  said: ProductPaneProps["said"];
+  imageSrc?: string | null | undefined;
+  /** The key `CardActionContext` makes the card's action from; without it, or a context, the card asks for a quote. */
   actionKey?: string | undefined;
+  /** Where the customer asks us about it. */
+  askHref: string;
+  /** Alone in its list: across the whole row, its words beside it. */
+  wide?: boolean;
 }
 
+/** One of the goods we print on: the thing itself, large, its name, and the one thing to do with it from here. */
 export function ProductCard({
   href,
   name,
-  imageSrc,
-  imageAlt,
+  note,
+  size,
   sku,
-  badge,
+  said,
+  imageSrc,
   actionKey,
+  askHref,
+  wide = false,
 }: ProductCardProps) {
   const renderAction = useContext(CardActionContext);
   const action = actionKey && renderAction ? renderAction(actionKey) : null;
-  // A placeholder service's grey box with the SKU on it counts as no image (sf-01).
-  const src = realImage(imageSrc);
+  const title = [name, size, note].filter(Boolean).join(" ");
+  const heading = [name, note].filter(Boolean).join(", ");
   return (
-    // Only the picture and the name (the card's link) light the card up: hovering a button below is the button's own.
-    <article className="bg-bg-surface border-border-default has-[[data-card-link]:hover]:border-border-strong flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--sh-sm)] transition-[border-color,box-shadow] duration-200 has-[[data-card-link]:hover]:shadow-[var(--sh-md)]">
+    <article
+      className={cn(
+        "flex h-full flex-col",
+        wide &&
+          "lg:grid lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] lg:grid-rows-2 lg:gap-x-12 lg:gap-y-1",
+      )}
+    >
       <Link
         href={href}
-        data-card-link=""
-        className="group focus-visible:ring-accent flex flex-1 flex-col focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+        className={cn(
+          "block rounded-[var(--r-md)]",
+          wide &&
+            "lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:grid-cols-subgrid lg:grid-rows-subgrid",
+        )}
       >
-        <div className="bg-bg-subtle relative aspect-square overflow-hidden">
-          {src ? (
-            <Image
-              src={src}
-              alt={imageAlt ?? name}
-              fill
-              unoptimized={isRemoteImage(src)}
-              sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, 50vw"
-              className="object-contain p-6 transition-transform duration-300 group-hover:scale-105 sm:p-8"
-            />
-          ) : (
-            <ProductIllustration shape={productShapeOf(name)} className="absolute inset-0" />
-          )}
-          {badge ? (
-            <span className="bg-bg-surface/95 text-ink-secondary border-border-default absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium shadow-[var(--sh-sm)]">
-              <PenTool aria-hidden className="size-3" />
-              {badge}
+        <ProductPane
+          said={said}
+          size={size}
+          imageSrc={imageSrc}
+          sizes="(min-width: 64rem) 34vw, 50vw"
+          className={cn("h-56 rounded-[var(--r-md)] lg:h-72 2xl:h-88", wide && "lg:row-span-2")}
+        >
+          {size ? (
+            // Smaller where four stand in a row: a wide cup reaches under it there.
+            <span className="text-sub @md:text-section absolute top-3 left-4 leading-tight font-semibold tabular-nums lg:top-4 lg:left-5">
+              {size}
             </span>
           ) : null}
-        </div>
-        <div className="flex flex-1 flex-col gap-2 p-3">
-          <h3 className="text-ink-primary group-hover:text-accent line-clamp-2 text-sm font-medium transition-colors">
-            {name}
+        </ProductPane>
+        <div className={cn(wide && "lg:self-end")}>
+          <h3 className={cn("mt-4 font-semibold text-pretty", wide ? "text-section" : "text-sub")}>
+            {heading}
           </h3>
-          {sku ? (
-            <span className="text-ink-tertiary text-[0.6875rem] break-all">
-              SKU: <span className="font-mono">{sku}</span>
-            </span>
-          ) : null}
+          {sku ? <p className="text-note text-ink-secondary">Mã hàng {sku}</p> : null}
         </div>
       </Link>
-      <div className={action ? "grid grid-cols-2 gap-2 px-3 pb-3" : "px-3 pb-3"}>
-        <Button
-          asChild
-          variant="outline"
-          className="min-h-10 w-full rounded-[var(--r-md)] px-2 text-xs sm:text-sm"
-        >
-          <Link href={href}>Xem chi tiết</Link>
-        </Button>
-        {action}
+      {/* A group by the goods' name: "Thiết kế ngay" reads the same on every card. Its page has every way on. */}
+      <div
+        role="group"
+        aria-label={title}
+        className={cn(
+          "mt-auto pt-1",
+          wide && "lg:relative lg:col-start-2 lg:row-start-2 lg:mt-0 lg:self-start",
+        )}
+      >
+        {action ?? (
+          <Link
+            href={askHref}
+            aria-label={`Hỏi báo giá ${title}`}
+            className="text-note inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          >
+            Hỏi báo giá
+          </Link>
+        )}
       </div>
     </article>
   );

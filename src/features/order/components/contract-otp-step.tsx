@@ -1,14 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useWatch } from "react-hook-form";
+
+import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { formatTime } from "@/lib/format/date";
+
+import { ContractCodeField } from "./contract-code-field";
+
+import type { ReactNode } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import type { z } from "zod";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { formatDateTime } from "@/lib/format/date";
 import type { otpDtoSchema, SigningInput } from "../contract-signing-schemas";
 
+function resendLabel(pending: boolean, seconds: number | null) {
+  if (pending) return "Đang gửi mã…";
+  return seconds ? `Gửi lại mã sau ${seconds} giây` : "Gửi lại mã";
+}
+
+/** The second step of signing: the code from the e-mail, how long it lasts, and a new one when it does not come. */
 export function ContractOtpStep({
   otp,
   form,
@@ -17,6 +29,7 @@ export function ContractOtpStep({
   locked = false,
   onResend,
   expiredByServer,
+  children,
 }: {
   otp: z.infer<typeof otpDtoSchema>;
   form: UseFormReturn<SigningInput>;
@@ -26,94 +39,65 @@ export function ContractOtpStep({
   locked?: boolean;
   onResend: () => void;
   expiredByServer: boolean;
+  /** Why the last try was refused, over the buttons. */
+  children?: ReactNode;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  const code = useWatch({ control: form.control, name: "otp" });
   const resendSeconds = otp.resendAfter
     ? Math.max(0, Math.ceil((Date.parse(otp.resendAfter) - now) / 1000))
     : null;
   const expired = expiredByServer || Boolean(otp.expiresAt && Date.parse(otp.expiresAt) <= now);
-  const { ref, ...field } = form.register("otp");
+  const spent = expired || attemptsLeft === 0;
   return (
-    <div className="space-y-3">
-      <p className="text-ink-secondary text-sm">
-        Mã xác thực đã gửi đến {otp.sentTo ?? "email của bạn"}.
+    <>
+      <p className="text-pretty">
+        Mã đã gửi tới <span className="font-semibold">{otp.sentTo ?? "email của Quý khách"}</span>
+        {otp.expiresAt ? `, dùng được đến ${formatTime(otp.expiresAt)}.` : "."}
       </p>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor="contract-otp">Mã xác thực gồm 6 chữ số</Label>
-        <Input
-          {...field}
-          ref={ref}
+        <ContractCodeField
           id="contract-otp"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={6}
-          pattern="[0-9]{6}"
-          className="min-h-11 text-lg tracking-widest tabular-nums md:text-lg"
-          aria-invalid={Boolean(form.formState.errors.otp)}
-          onChange={(event) =>
-            form.setValue("otp", event.target.value.replace(/\D/g, "").slice(0, 6), {
-              shouldValidate: true,
-            })
+          value={code}
+          error={form.formState.errors.otp?.message}
+          onChange={(digits) =>
+            form.setValue("otp", digits, { shouldValidate: form.formState.isSubmitted })
           }
-          onPaste={(event) => {
-            event.preventDefault();
-            form.setValue(
-              "otp",
-              event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6),
-              {
-                shouldValidate: true,
-              },
-            );
-          }}
         />
-        {form.formState.errors.otp && (
-          <p role="alert" className="text-danger-ink text-sm">
-            {form.formState.errors.otp.message}
+        <div className="text-note text-ink-secondary flex flex-wrap items-center gap-x-5">
+          {attemptsLeft !== undefined ? <p role="status">Còn {attemptsLeft} lần nhập mã.</p> : null}
+          <Button
+            type="button"
+            variant="link"
+            className="tabular-nums"
+            disabled={locked || pending || resendSeconds === null || resendSeconds > 0}
+            onClick={onResend}
+          >
+            {resendLabel(pending, resendSeconds)}
+          </Button>
+        </div>
+        {!locked && spent ? (
+          <p role="status" className="text-danger-ink text-note">
+            Mã đã hết hạn hoặc hết lượt nhập. Vui lòng gửi mã mới.
           </p>
-        )}
+        ) : null}
+        {resendSeconds === null ? (
+          <p className="text-ink-secondary text-note">
+            Chưa biết khi nào gửi lại được mã. Vui lòng nhắn cho chúng tôi.
+          </p>
+        ) : null}
       </div>
-      {attemptsLeft !== undefined && (
-        <p role="status" className="text-ink-secondary text-sm">
-          Còn {attemptsLeft} lần nhập mã.
-        </p>
-      )}
-      {otp.expiresAt && (
-        <p className="text-ink-secondary text-sm">Hết hạn: {formatDateTime(otp.expiresAt)}</p>
-      )}
-      {!locked && (expired || attemptsLeft === 0) && (
-        <p role="status" className="text-danger-ink text-sm">
-          Mã đã hết hạn hoặc hết lượt nhập. Vui lòng gửi mã mới.
-        </p>
-      )}
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11"
-        disabled={locked || pending || resendSeconds === null || resendSeconds > 0}
-        onClick={onResend}
-      >
-        {pending
-          ? "Đang gửi mã..."
-          : resendSeconds
-            ? `Gửi lại mã sau ${resendSeconds} giây`
-            : "Gửi lại mã"}
-      </Button>
-      {resendSeconds === null && (
-        <p className="text-ink-secondary text-sm">
-          Dịch vụ chưa cung cấp thời gian gửi lại mã. Vui lòng liên hệ Sale.
-        </p>
-      )}
-      <Button
-        type="submit"
-        className="min-h-11 w-full"
-        disabled={locked || pending || expired || attemptsLeft === 0}
-      >
-        {pending ? "Đang xác thực..." : "Xác thực và ký hợp đồng"}
-      </Button>
-    </div>
+      {children}
+      <DialogFooter>
+        <Button type="submit" disabled={locked || pending || spent}>
+          {pending ? "Đang xác thực…" : "Xác thực và ký hợp đồng"}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }

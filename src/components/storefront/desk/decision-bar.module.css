@@ -1,0 +1,6 @@
+/* The bar lies over the page: the sheet under it runs on into its shade. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 -0.5rem 1.25rem -0.5rem rgb(32 12 6 / 0.34);
+}

@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
 import { PERM } from "@/lib/auth/permission-codes";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
+
+import { isCurrentPath } from "@/components/storefront/shell/nav-link";
+import { UnreadMark } from "@/components/storefront/shell/unread-mark";
 
 import { useChatUnread } from "../queries";
 import { useChatUserQueueLive } from "../realtime";
@@ -24,34 +28,25 @@ export function useUnreadChatMessages(): number {
   return unread.data?.messages ?? 0;
 }
 
-const badgeText = (count: number) => (count > 99 ? "99+" : String(count));
-
 /** The header's chat entry with its unread badge. */
 export function ChatHeaderLink({ className }: { className: string }) {
   const count = useUnreadChatMessages();
+  const here = isCurrentPath(usePathname(), STORE_ROUTES.chat.list);
   return (
     <Link
       href={STORE_ROUTES.chat.list}
+      aria-current={here ? "page" : undefined}
       className={className}
       aria-label={count > 0 ? `${CHAT_WITH_SALES}, ${count} tin nhắn chưa đọc` : undefined}
     >
-      <span className="relative inline-flex">
-        <MessageCircle className="size-5" aria-hidden="true" />
-        {count > 0 ? (
-          <span
-            aria-hidden
-            className="bg-danger text-ink-inverse absolute -top-1.5 -right-2 flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold tabular-nums"
-          >
-            {badgeText(count)}
-          </span>
-        ) : null}
-      </span>
+      <MessageCircle className="size-5" aria-hidden="true" />
       <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">{CHAT_WITH_SALES}</span>
+      <UnreadMark count={count} word />
     </Link>
   );
 }
 
-/** The same count as a dot-badge over another chat entry (the floating button on phones). */
+/** The same count over another way into the chat (the floating button on phones), in the colours of `UnreadMark`. */
 export function ChatUnreadBadge() {
   const count = useUnreadChatMessages();
   if (count === 0) return null;
@@ -59,9 +54,9 @@ export function ChatUnreadBadge() {
     <span
       role="status"
       aria-label={`${count} tin nhắn chưa đọc`}
-      className="bg-danger text-ink-inverse pointer-events-none absolute -top-1 -right-1 flex min-h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums"
+      className="bg-print-brick text-stock-white pointer-events-none absolute -top-1 -right-1 flex min-h-5 min-w-5 items-center justify-center rounded-full px-1 text-[0.75rem] leading-none font-semibold tabular-nums"
     >
-      {badgeText(count)}
+      {count > 99 ? "99+" : count}
     </span>
   );
 }

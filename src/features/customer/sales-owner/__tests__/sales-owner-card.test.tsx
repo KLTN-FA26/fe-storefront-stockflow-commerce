@@ -46,14 +46,14 @@ afterEach(() => {
   signOut();
 });
 
-describe("SalesOwnerCard — shown or hidden (KE-HOACH sales owner §10.5)", () => {
-  it("shows the Sales' name and a chat button, never a staff e-mail or phone", async () => {
+describe("SalesOwnerCard, shown or hidden (KE-HOACH sales owner §10.5)", () => {
+  it("shows who it is and the way to write to them, never a staff e-mail or phone", async () => {
     const get = backend({ [OWNER]: owner(), [REQUESTS]: { data: [] } });
     renderWithProviders(<SalesOwnerCard />);
-    const card = await screen.findByRole("region", { name: "Sale phụ trách của bạn" });
+    const card = await screen.findByRole("region", { name: "Nhân viên kinh doanh của Quý khách" });
     expect(get).toHaveBeenCalledWith(OWNER, expect.anything());
     expect(within(card).getByText("Trần Minh Khoa")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
+    expect(within(card).getByRole("link", { name: "Nhắn tin" })).toHaveAttribute(
       "href",
       "/chat/new",
     );
@@ -64,7 +64,7 @@ describe("SalesOwnerCard — shown or hidden (KE-HOACH sales owner §10.5)", () 
   it("says who stands in while the Sales is away (BR-S07 cover)", async () => {
     backend({ [OWNER]: owner({ coverName: "Lê Thu Hà" }), [REQUESTS]: { data: [] } });
     renderWithProviders(<SalesOwnerCard />);
-    expect(await screen.findByText("(đang có Lê Thu Hà hỗ trợ thay)")).toBeInTheDocument();
+    expect(await screen.findByText("Hiện có Lê Thu Hà hỗ trợ thay.")).toBeInTheDocument();
   });
 
   it.each([
@@ -90,7 +90,7 @@ describe("SalesOwnerCard — shown or hidden (KE-HOACH sales owner §10.5)", () 
   });
 });
 
-describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH §10.5, D11, D12)", () => {
+describe("SalesOwnerCard, 'Đổi người hỗ trợ' (KE-HOACH §10.5, D11, D12)", () => {
   it.each([
     ["404", notFound()],
     ["403", new ApiError(403, "FORBIDDEN", "no")],
@@ -99,12 +99,8 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
     backend({ [OWNER]: owner(), [REQUESTS]: error });
     renderWithProviders(<SalesOwnerCard />);
     await screen.findByText("Trần Minh Khoa");
-    await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Chat tư vấn" })).toBeInTheDocument(),
-    );
-    expect(
-      screen.queryByRole("button", { name: "Yêu cầu đổi người hỗ trợ" }),
-    ).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("link", { name: "Nhắn tin" })).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Đổi người hỗ trợ" })).not.toBeInTheDocument();
   });
 
   it("sends the reason, the note and the preferred Sales, then shows the request waiting", async () => {
@@ -125,7 +121,7 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
     });
     renderWithProviders(<SalesOwnerCard />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Yêu cầu đổi người hỗ trợ" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Đổi người hỗ trợ" }));
     const dialog = await screen.findByRole("dialog");
     for (const label of [
       "Phản hồi chậm",
@@ -137,7 +133,9 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
     }
     await userEvent.click(within(dialog).getByRole("radio", { name: "Phản hồi chậm" }));
     await userEvent.type(within(dialog).getByLabelText("Ghi chú"), "Cần trả lời nhanh hơn");
-    await userEvent.click(within(dialog).getByRole("combobox", { name: "Sale bạn muốn làm việc" }));
+    await userEvent.click(
+      within(dialog).getByRole("combobox", { name: "Người Quý khách muốn làm việc cùng" }),
+    );
     await userEvent.click(await screen.findByRole("option", { name: "Phạm Quốc Bảo" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
 
@@ -153,9 +151,7 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
     expect(status).toHaveTextContent("Chờ duyệt");
     expect(status).toHaveTextContent("Lý do: Phản hồi chậm");
     // One open request at a time: no second request while this one waits.
-    expect(
-      screen.queryByRole("button", { name: "Yêu cầu đổi người hỗ trợ" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Đổi người hỗ trợ" })).not.toBeInTheDocument();
   });
 
   it("sends no preferred Sales when the list is not available, and asks for a reason first", async () => {
@@ -163,7 +159,7 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: request() });
     renderWithProviders(<SalesOwnerCard />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Yêu cầu đổi người hỗ trợ" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Đổi người hỗ trợ" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByRole("combobox")).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
@@ -190,7 +186,7 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
     vi.spyOn(api, "post").mockRejectedValue(new ApiError(409, code, "English text"));
     renderWithProviders(<SalesOwnerCard />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Yêu cầu đổi người hỗ trợ" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Đổi người hỗ trợ" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("radio", { name: "Phản hồi chậm" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
@@ -211,7 +207,8 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
           items: [
             request({
               status,
-              decisionNote: status === "REJECTED" ? "Sale hiện tại đang xử lý đơn của bạn" : null,
+              decisionNote:
+                status === "REJECTED" ? "Nhân viên hiện tại đang xử lý đơn của Quý khách" : null,
             }),
           ],
         },
@@ -221,8 +218,8 @@ describe("SalesOwnerCard — 'Yêu cầu đổi người hỗ trợ' (KE-HOACH �
     const card = await screen.findByRole("status", { name: "Yêu cầu đổi người hỗ trợ gần nhất" });
     expect(card).toHaveTextContent(label);
     if (status === "REJECTED") {
-      expect(card).toHaveTextContent("Phản hồi: Sale hiện tại đang xử lý đơn của bạn");
+      expect(card).toHaveTextContent("Phản hồi: Nhân viên hiện tại đang xử lý đơn của Quý khách");
     }
-    expect(screen.getByRole("button", { name: "Yêu cầu đổi người hỗ trợ" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Đổi người hỗ trợ" })).toBeInTheDocument();
   });
 });

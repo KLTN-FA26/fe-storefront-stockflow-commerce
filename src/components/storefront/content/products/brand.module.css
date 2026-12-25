@@ -1,0 +1,118 @@
+/* The name and the inks, on one line. */
+.brand {
+  --row: calc(var(--text-chapter) * 1.4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 3rem;
+}
+
+.field {
+  container-type: inline-size;
+  position: relative;
+}
+
+.line {
+  position: relative;
+  margin-top: 0.375rem;
+}
+
+/* Smaller the longer the name is, so it is always whole. */
+.line > * {
+  height: var(--row);
+  font-size: min(var(--text-chapter), calc(100cqi / var(--ems)));
+  line-height: var(--row);
+}
+
+.line input {
+  display: block;
+  width: 100%;
+  border-bottom: 0.125rem solid currentColor;
+  background: transparent;
+}
+
+.line input::selection {
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+/* The same words once more, unseen: they put the caret where the name ends. */
+.line span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: pre;
+  pointer-events: none;
+  -webkit-text-fill-color: transparent;
+}
+
+.line span::after {
+  content: "";
+  display: inline-block;
+  width: 0.125rem;
+  height: 1em;
+  margin-left: 0.08em;
+  vertical-align: -0.14em;
+  background: currentColor;
+}
+
+.line:focus-within span::after {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Once the products are printed, three times. */
+  .line span::after {
+    animation: caret 1s steps(1) 2s 3;
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.inks div {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  height: var(--row);
+  margin-top: 0.375rem;
+}
+
+.inks input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  overflow: clip;
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  border-radius: 50%;
+  background: var(--one) padding-box;
+  cursor: pointer;
+  forced-color-adjust: none;
+}
+
+/* Two plain halves and no gradient: a browser builds a program for one, and another for each state of the disc. */
+.inks input::before {
+  position: absolute;
+  inset: 0 0 0 50%;
+  background: var(--two);
+  content: "";
+}
+
+.inks input:hover {
+  border-color: currentColor;
+}
+
+.inks input:checked {
+  box-shadow:
+    0 0 0 0.1875rem var(--tone),
+    0 0 0 0.3125rem currentColor;
+}
+
+.inks input:focus-visible {
+  outline-offset: 0.5rem;
+  border-radius: 50%;
+}
