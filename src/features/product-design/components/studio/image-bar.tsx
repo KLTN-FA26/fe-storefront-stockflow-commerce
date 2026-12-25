@@ -7,7 +7,7 @@ import { inksOfElement, releaseInks, updateElement, type ImageElement } from "..
 import { BarDivider, BarIconButton, WrapSwitch } from "./bar-controls";
 import { BarGroup, BarMore } from "./bar-overflow";
 import { DpiBadge } from "./dpi-badge";
-import { ImagePrintFields } from "./image-print-fields";
+import { ImageColours } from "./image-colours";
 import { patchElement } from "./element-actions";
 import { replacementPatch } from "./image-actions";
 import { SaveImageToProject } from "./project-save-items";
@@ -18,7 +18,8 @@ import { acceptedFormats, firstFile, UPLOAD_MESSAGES, useAssetPicker } from "./u
 import { useInkList } from "./use-ink-list";
 
 /**
- * The image's controls in the context bar: the resolution it reaches where it sits (DPI badge),
+ * The image's controls in the context bar: the resolution it reaches where it sits (DPI badge), the
+ * colours the system read in it,
  * flipping, fitting the print area, replacing the file ("Thay ảnh": the new image keeps the place and
  * fills as much of the old frame as its ratio lets it) and bending around the cup ("Uốn theo thân
  * ly", a cup body's sector only). When the bar is narrow, the upload's progress or error moves into
@@ -27,7 +28,7 @@ import { useInkList } from "./use-ink-list";
  * it is.
  */
 export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) {
-  const { editor, surfaces, template, announce, design, prefillImageInks } = useStudio();
+  const { editor, surfaces, template, announce, design } = useStudio();
   const { pick, busy, error } = useAssetPicker();
   const inkList = useInkList();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -50,7 +51,6 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
         inksOfElement(element),
       ),
     );
-    prefillImageInks(code, element.id, asset.assetId);
   };
 
   return (
@@ -58,13 +58,14 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
       <DpiBadge compact element={element} surface={surface} minDpi={template.minDpi} />
       <BarDivider />
       {inkList.print ? (
-        <ImagePrintFields
-          designId={design.id}
-          element={element}
-          list={inkList}
-          disabled={locked}
-          onChange={patch}
-        />
+        <>
+          <ImageColours
+            designId={design.id}
+            element={element}
+            toneMode={inkList.option?.toneMode}
+          />
+          <BarDivider />
+        </>
       ) : null}
       <BarGroup id="image-flips" rank={4} disabled={locked}>
         <BarIconButton

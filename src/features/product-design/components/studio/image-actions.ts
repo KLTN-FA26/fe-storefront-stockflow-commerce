@@ -47,10 +47,7 @@ function newImageSize(asset: DesignAsset, safe: SafeBox) {
   return { widthMm, heightMm: widthMm * ratio };
 }
 
-type Services = Pick<
-  StudioServices,
-  "editor" | "surfaces" | "template" | "announce" | "prefillImageInks"
-> &
+type Services = Pick<StudioServices, "editor" | "surfaces" | "template" | "announce"> &
   Partial<Pick<StudioServices, "printConfig">>;
 
 /**
@@ -65,7 +62,7 @@ export function placeImage(
   asset: DesignAsset,
   at?: { u: number; v: number },
 ): boolean {
-  const { editor, surfaces, announce, prefillImageInks } = services;
+  const { editor, surfaces, announce } = services;
   const { activeSurface: code, readOnly, document } = editor.store.getState();
   const surface = surfaces.byCode[code];
   if (!surface || readOnly) return false;
@@ -111,14 +108,13 @@ export function placeImage(
   editor.select(element.id);
   editor.setTool("select");
   announce(STUDIO_ANNOUNCEMENTS.imageAdded);
-  prefillImageInks(code, element.id, asset.assetId);
   return true;
 }
 
 /**
  * What changes when `asset` replaces the element's image: the file and its pixel size, and a size
  * with the new ratio that fills as much of the old frame as it can, so the image stays where it is. The old image's
- * tone and inks go with it: the new one is read afresh (`prefillImageInks`).
+ * tone and inks go with it: the new one is read afresh (`useImageInks`).
  */
 export function replacementPatch(element: ImageElement, asset: DesignAsset): Partial<ImageElement> {
   const ratio = asset.heightPx / asset.widthPx;

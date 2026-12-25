@@ -1,4 +1,4 @@
-// Words of the ink list and the image's print fields (FE-02 §A4, SF-3).
+// Words of the ink list and the image's colours (FE-02 §A4, SF-3).
 
 export const INK_LABELS = {
   title: "Mực in",
@@ -13,7 +13,7 @@ export const INK_LABELS = {
   overReview:
     "Thiết kế dùng nhiều màu hơn mức thường của cách in: vẫn gửi được, Điều phối sẽ xem lại.",
   underbase: "Lót trắng dưới hình in",
-  empty: "Chưa có màu nào. Màu bạn dùng cho chữ, nét vẽ, nền sẽ tự vào danh sách này.",
+  empty: "Chưa có màu nào. Màu của chữ, hình, nét vẽ, nền và ảnh sẽ tự vào danh sách này.",
   remove: (hex: string) => `Bỏ mực ${hex}`,
   inUse: "Màu này đang được dùng, không bỏ được",
   name: (hex: string) => `Tên mực ${hex}`,
@@ -27,19 +27,14 @@ export const INK_LABELS = {
   addInk: "Thêm mực",
 } as const;
 
-export const IMAGE_PRINT_LABELS = {
-  button: "Cách in ảnh",
-  tone: "Kiểu ảnh",
-  tones: {
-    flat: "Màu đặc (logo, hình phẳng)",
-    continuous: "Ảnh chụp, chuyển màu",
-    unsure: "Không chắc",
-  },
-  photoNotAllowed: "Cách in này không in ảnh chuyển màu. Điều phối sẽ xem lại khi duyệt.",
-  inks: "Mực ảnh dùng",
-  noInks: "Thêm màu vào danh sách mực trước (qua chữ, nét vẽ, nền) rồi đánh dấu ở đây.",
-  detecting: "Đang nhận màu ảnh…",
-  detected: (count: number) => `Hệ thống nhận ra: màu đặc · ${count} màu`,
-  detectedContinuous: "Hệ thống nhận ra: ảnh chụp / chuyển màu",
-  detectedHint: "Ước tính từ ảnh — bạn sửa được; Điều phối kiểm lại khi duyệt.",
+/** What the system read in an image (docs 12 BR-05): shown, never asked. */
+export const IMAGE_COLOUR_LABELS = {
+  reading: "Đang đọc màu ảnh…",
+  unread: "Chưa đọc được màu ảnh, Điều phối sẽ kiểm tra",
+  colours: (count: number) =>
+    count === 0 ? "Ảnh này không có màu in" : `Ảnh này dùng ${count} màu`,
+  estimate: (count: number) => `Ảnh này dùng khoảng ${count} màu (ước tính)`,
+  photo: "Ảnh chụp hoặc chuyển màu, in bằng 4 màu",
+  photoRefused: "Ảnh chụp hoặc chuyển màu, cách in này không in được",
+  whiteBackground: ", có nền trắng",
 } as const;

@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 
 import { designCardView } from "../selectors";
 import type { Design } from "../types";
+import { needsSale, SaleHelp } from "./sale-help";
 import type { BundleStep } from "./studio/submission-bundle";
 import type { RowState } from "./submit-set-run";
 import { ServerNotes } from "./submit-set-server-notes";
@@ -51,7 +52,7 @@ const drawn = (step: BundleStep, fraction: number) =>
   ((DRAW_STEPS.indexOf(step) + fraction) / DRAW_STEPS.length) * 100;
 
 /** A design that did not pass: what fails, and the studio to fix it in. */
-function FailedChecks({ designId, row }: { designId: string; row: RowState & { kind: "failed" } }) {
+function FailedChecks({ design, row }: { design: Design; row: RowState & { kind: "failed" } }) {
   return (
     <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-1">
@@ -65,8 +66,9 @@ function FailedChecks({ designId, row }: { designId: string; row: RowState & { k
           </li>
         ))}
       </ul>
+      {needsSale(row.issues) ? <SaleHelp design={design} issues={row.issues} /> : null}
       <Button asChild variant="outline" className="min-h-11 self-start rounded-[var(--r-md)] px-4">
-        <Link href={STORE_ROUTES.design.detail(designId)}>Mở để sửa</Link>
+        <Link href={STORE_ROUTES.design.detail(design.id)}>Mở để sửa</Link>
       </Button>
     </div>
   );
@@ -156,7 +158,7 @@ function SetRow({ design, row }: { design: Design; row: RowState }) {
             />
           ) : null}
           {row.kind === "stopped" ? <StoppedRow designId={design.id} row={row} /> : null}
-          {row.kind === "failed" ? <FailedChecks designId={design.id} row={row} /> : null}
+          {row.kind === "failed" ? <FailedChecks design={design} row={row} /> : null}
           {row.kind === "passed" && row.server ? <ServerNotes server={row.server} /> : null}
           {row.kind === "passed" && row.notes.length > 0 ? <PrintNotes row={row} /> : null}
         </div>

@@ -211,6 +211,9 @@ export const imageAnalysisDtoSchema = z
     tone: z.enum(MEASURED_TONES).catch("UNSURE"),
     colourCount: z.number().int().nonnegative().catch(0),
     dominantColours: z.array(z.unknown()).catch([]),
+    nearWhite: z.boolean().catch(false),
+    /** It lies on a white ground of its own; absent from a BE before 2026-12-24. */
+    whiteBackground: z.boolean().catch(false),
   })
   .transform((dto) => ({
     ...dto,
@@ -259,6 +262,10 @@ const PREFLIGHT_RULE_IDS = {
   PRINT_CHOICE_MISSING: "PRINT_CHOICE_MISSING",
   PRINT_CHOICE_UNAVAILABLE: "PRINT_CHOICE_UNAVAILABLE",
   COLOR_COUNT_EXCEEDED: "COLOR_COUNT_EXCEEDED",
+  TONE_NOT_ALLOWED: "TONE_NOT_ALLOWED",
+  WHITE_NOT_AVAILABLE: "WHITE_NOT_AVAILABLE",
+  WHITE_BACKGROUND: "WHITE_BACKGROUND",
+  WHITE_AREAS_BARE: "WHITE_AREAS_BARE",
   SURFACE_NOT_IN_LAYOUT: "SURFACE_NOT_IN_LAYOUT",
   BACKGROUND_IN_FRAMES: "BACKGROUND_IN_FRAMES",
 } as const satisfies { [K in PreflightRuleId]: K };

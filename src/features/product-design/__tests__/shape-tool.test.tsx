@@ -148,7 +148,7 @@ describe("where new content goes on a cup", () => {
   it.each(cases)("%s: in the open frame, passing the print-area check", (_, option, side) => {
     const panel = cup(option);
     panel.editor.setFrameSide(side);
-    const services = { ...panel.services, servedFontCodes: null, prefillImageInks: vi.fn() };
+    const services = { ...panel.services, servedFontCodes: null };
     const surface = services.surfaces.byCode[panel.code]!;
     expect(placeShape(services, { item: tall, colors: ["#1F4D3A"] })).toBe("ok");
     expect(placeImage(services, image)).toBe(true);
@@ -180,7 +180,7 @@ describe("where new content goes on a cup", () => {
 
   it("a dropped image goes to the frame it is dropped on, whichever is open", () => {
     const panel = cup(twoSides);
-    const services = { ...panel.services, prefillImageInks: vi.fn() };
+    const services = { ...panel.services };
     const surface = services.surfaces.byCode[panel.code]!;
     const back = choiceFrames(services, surface)!.windows[1]!;
     placeImage(services, image, { u: back.u0 + 1, v: openFrameBox(services, surface).v });

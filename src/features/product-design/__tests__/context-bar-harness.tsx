@@ -59,7 +59,6 @@ export function renderBar(
     fonts: FONTS,
     sizer,
     announce,
-    prefillImageInks: vi.fn(),
     design: { id: "design-1" },
     // A v1 document (no print method): the ink controls stay hidden; their own tests set one.
     printConfig: { printOptions: [] },

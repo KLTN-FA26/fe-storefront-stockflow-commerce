@@ -1018,9 +1018,28 @@ describe("Gửi duyệt — máy chủ kiểm tra ở bước 1", () => {
     const row = await rowOf("Ly A");
     await within(row).findByText("Không đạt", {}, SLOW);
     expect(within(row).getByText("Thiết kế chưa có nội dung.")).toBeInTheDocument();
+    expect(within(row).queryByRole("link", { name: /Chat tư vấn/ })).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Chưa gửi bản nào");
     expect(posted().filter((url) => url.endsWith("/artifacts"))).toEqual([]);
     expect(rounds()).toEqual([]);
+  });
+
+  it("a colour refusal, which may be a misreading, says what Sale does and opens the chat about the design", async () => {
+    const { store } = backend;
+    const projectId = await newProject(store);
+    const a = await draftOf(store, projectId, "Ly A");
+    serverSays(a, {
+      passed: false,
+      reviewFlags: 0,
+      issues: [{ rule: "COLOR_COUNT_EXCEEDED", level: "BLOCK", message: "x" }],
+    });
+
+    await open(projectId, [a], renderers().factory);
+
+    const row = await rowOf("Ly A");
+    await within(row).findByText("Không đạt", {}, SLOW);
+    expect(within(row).getByText(/đọc sai màu, .* nhắn Sale/)).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "Chat tư vấn về Ly A" })).toBeInTheDocument();
   });
 
   it("the server's hourly limit does not stop the set: the row says the round will check again", async () => {

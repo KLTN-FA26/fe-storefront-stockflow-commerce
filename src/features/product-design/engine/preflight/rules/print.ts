@@ -1,34 +1,16 @@
-import {
-  countColours,
-  hasContinuousImage,
-  MOST_COLOURS,
-  normalizeInks,
-  type ColourRules,
-} from "../../document/inks";
+import { countColours, hasContinuousImage, MOST_COLOURS, normalizeInks } from "../../document/inks";
 import type { PointMm } from "../../geometry/types";
-import {
-  inFrame,
-  onSeam,
-  printFrames,
-  type FrameRules,
-  type PrintFrames,
-} from "../../surfaces/print-frames";
+import { inFrame, onSeam, printFrames, type PrintFrames } from "../../surfaces/print-frames";
 import type { PrintSurface } from "../../surfaces/types";
 import { isWhiteStock, type PrintAreaCode } from "../../template/schema";
 import type { PreflightInput, PreflightIssue, SurfaceScope } from "../types";
+import { coloursOfImages, whiteIssues } from "./image-colours";
+import { optionOf } from "./print-option";
 
 // FE-02 §A1, §A4, §A8 (SF-2, SF-3): a design is submitted with a print method the template still offers, and within
 // its colour limit (BE `PrintColours`: past it a BLOCK method refuses, a REVIEW one lets the coordinator judge, past 12
 // both refuse). Document-level issues: they carry neither surface nor element. Without the template's print options
 // (`variant.printOptions` absent: a caller that does not know them) nothing is checked here.
-
-/** One print option as the checks need it. */
-export type PreflightPrintOption = ColourRules &
-  FrameRules & {
-    methodCode: string;
-    printLayout: string;
-    overLimitPolicy: string;
-  };
 
 export function printIssues({ document, template, variant }: PreflightInput): PreflightIssue[] {
   const options = variant.printOptions;
@@ -53,10 +35,7 @@ export function printIssues({ document, template, variant }: PreflightInput): Pr
       },
     ];
   }
-  const option = options.find(
-    (candidate) =>
-      candidate.methodCode === print.methodCode && candidate.printLayout === print.layout,
-  );
+  const option = optionOf(options, print);
   if (!option) {
     return [
       {
@@ -66,23 +45,22 @@ export function printIssues({ document, template, variant }: PreflightInput): Pr
       },
     ];
   }
-  const { colours, limit } = countColours(
-    print,
-    option,
-    isWhiteStock(template),
-    hasContinuousImage(saved),
-  );
-  if (colours <= limit) return [];
+  const whiteStock = isWhiteStock(template);
+  const { colours, limit } = countColours(print, option, whiteStock, hasContinuousImage(saved));
+  const issues = whiteStock || option.whiteInk ? [] : whiteIssues(saved);
+  if (colours <= limit) return issues;
   const review = option.overLimitPolicy === "REVIEW" && colours <= MOST_COLOURS;
-  return [
-    {
-      ruleId: "COLOR_COUNT_EXCEEDED",
-      level: review ? "note" : "fail",
-      message: review
-        ? `Thiết kế dùng ${colours} màu, quá mức ${limit} màu của cách in: Điều phối sẽ xem lại.`
-        : `Thiết kế dùng ${colours} màu, cách in cho tối đa ${limit} màu. Bớt màu hoặc đổi cách in.`,
-    },
-  ];
+  const over = `Thiết kế dùng ${colours} màu, vượt ${colours - limit} màu so với mức ${limit} màu của cách in.`;
+  const read = coloursOfImages(saved);
+  const advice = read
+    ? "Hãy dùng ảnh ít màu hơn, bớt màu khác hoặc đổi cách in."
+    : "Bớt màu hoặc đổi cách in.";
+  issues.push({
+    ruleId: "COLOR_COUNT_EXCEEDED",
+    level: review ? "note" : "fail",
+    message: [over, read, review ? "Điều phối sẽ xem lại." : advice].filter(Boolean).join(" "),
+  });
+  return issues;
 }
 
 /**
@@ -92,12 +70,7 @@ export function printIssues({ document, template, variant }: PreflightInput): Pr
 export function documentFrames(scope: SurfaceScope): PrintFrames | null {
   const { input, surface } = scope;
   const print = input.document.print;
-  const option = print
-    ? input.variant.printOptions?.find(
-        (candidate) =>
-          candidate.methodCode === print.methodCode && candidate.printLayout === print.layout,
-      )
-    : undefined;
+  const option = print ? optionOf(input.variant.printOptions, print) : undefined;
   if (!option) return null;
   return printFrames(option, surface, input.template.model.kind === "parametric-cup");
 }

@@ -48,6 +48,26 @@ describe("editor controller", () => {
     expect(ed.store.getState().document.surfaces.FRONT!.elements).toHaveLength(1);
   });
 
+  it("derive changes the document without an undo step, and keeps what can be redone", () => {
+    const ed = createEditor({ template: bagM, document: emptyDocument(bagM), newId: seq() });
+    const seen: PrintAreaCode[][] = [];
+    ed.apply((d) => addElement(d, "FRONT", textEl("a")));
+    ed.apply((d) => addElement(d, "FRONT", textEl("b")));
+    ed.undo();
+    ed.onDocumentChange((_d, c) => seen.push(c));
+    ed.derive((d) => updateElement(d, "FRONT", "a", { name: "Đọc được" }));
+    expect(front(ed)[0]).toMatchObject({ name: "Đọc được" });
+    expect(seen).toEqual([["FRONT"]]);
+    expect(ed.store.getState()).toMatchObject({ canUndo: true, canRedo: true });
+    ed.derive((d) => d);
+    expect(seen).toHaveLength(1);
+    ed.redo();
+    expect(front(ed).map((el) => el.id)).toEqual(["a", "b"]);
+    ed.setReadOnly(true);
+    ed.derive((d) => removeElement(d, "FRONT", "a"));
+    expect(front(ed)).toHaveLength(2);
+  });
+
   it("ignores edits in read-only mode and clears a removed selection", () => {
     const ed = createEditor({ template: bagM, document: docWith("a") });
     ed.select("a");

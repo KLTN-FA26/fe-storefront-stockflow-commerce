@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DesignDocument, DesignElement } from "../document/schema";
-import type { PreflightPrintOption } from "../preflight/rules/print";
+import type { PreflightPrintOption } from "../preflight/rules/print-option";
 import { VARIANT_OK } from "../preflight/rules/variant";
 import { runPreflight } from "../preflight/run";
 import type { PreflightInput } from "../preflight/types";
@@ -21,6 +21,7 @@ const WRAP: PreflightPrintOption = {
   whiteCounts: false,
   whiteUnderbase: false,
   overLimitPolicy: "BLOCK",
+  toneMode: "PHOTO",
   bleedMm: 3,
 };
 const ONE_SIDE: PreflightPrintOption = { ...WRAP, methodCode: "SCREEN", printLayout: "ONE_SIDE" };

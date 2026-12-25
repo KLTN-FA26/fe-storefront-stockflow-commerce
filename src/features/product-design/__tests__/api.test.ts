@@ -250,6 +250,8 @@ describe("document and images", () => {
       tone: "UNSURE",
       colourCount: 0,
       dominantColours: [],
+      nearWhite: false,
+      whiteBackground: false,
     });
     expect(backend.get).toHaveBeenCalledWith(
       `/designs/${draft}/assets/${asset.assetId}/analysis`,
