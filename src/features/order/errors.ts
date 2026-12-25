@@ -13,17 +13,17 @@ const withLookup = (message: string, error: ApiError) =>
  */
 const MESSAGE_BY_CODE: Record<string, string> = {
   UNAUTHORIZED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-  FORBIDDEN: "Tài khoản của bạn không có quyền thực hiện thao tác này với đơn hàng.",
+  FORBIDDEN: "Tài khoản này không có quyền thực hiện thao tác này với đơn hàng.",
   NOT_FOUND: "Không tìm thấy đơn hàng.",
   CUSTOMER_NOT_FOUND: "Tài khoản chưa được liên kết với hồ sơ khách hàng.",
   CONFLICT: "Thao tác không phù hợp với trạng thái hiện tại của đơn hàng.",
   ORDER_NOT_CANCELLABLE:
-    "Đơn hàng đã sang bước không thể hủy. Nếu cần trả hàng, hãy chat với Sale.",
+    "Đơn hàng đã sang bước không thể hủy. Nếu cần trả hàng, Quý khách nhắn cho chúng tôi.",
   CANCELLATION_NEEDS_STAFF:
-    "Đơn đang được sản xuất nên chỉ nhân viên mới quyết định được việc hủy. Hãy chat với Sale.",
+    "Đơn đang được sản xuất nên việc hủy phải do nhân viên quyết định. Quý khách nhắn cho chúng tôi.",
   ORDER_CANCELLED: "Đơn hàng này đã được hủy.",
   ORDER_CANCELLATION_REQUEST_PENDING:
-    "Bạn đã gửi yêu cầu hủy cho đơn này và đang chờ Sale xem xét.",
+    "Quý khách đã gửi yêu cầu hủy cho đơn này. Chúng tôi đang xem xét.",
   UNSUPPORTED_PARAMETER: "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.",
   VALIDATION_FAILED: "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.",
 };
@@ -72,7 +72,7 @@ export function describeCancelError(error: unknown): string {
     );
   }
   if (isNotFound(error)) {
-    return withLookup("Không tìm thấy đơn hàng này trong tài khoản của bạn.", error);
+    return withLookup("Không tìm thấy đơn hàng này trong tài khoản của Quý khách.", error);
   }
   return describeError(error);
 }

@@ -45,7 +45,7 @@ describe("ReorderProjectQuote (HOP-DONG-API-B §B6)", () => {
     await user.click(trigger);
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByRole("checkbox", undefined, { timeout: 3000 })).toBeChecked();
-    const cartons = within(dialog).getByLabelText("Số thùng mong muốn");
+    const cartons = within(dialog).getByLabelText(/^Số thùng của /);
     expect(cartons).toHaveValue(14);
     await user.clear(cartons);
     await user.type(cartons, "20");
@@ -74,7 +74,7 @@ describe("ReorderProjectQuote without an approved design", () => {
         prefill={{ lines: [] }}
       />,
     );
-    expect(await screen.findByText("Dự án chưa có thiết kế đã duyệt.")).toBeInTheDocument();
+    expect(await screen.findByText("Dự án chưa có bản thiết kế đã duyệt.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Xem và gửi yêu cầu báo giá" })).toBeDisabled();
   });
 });

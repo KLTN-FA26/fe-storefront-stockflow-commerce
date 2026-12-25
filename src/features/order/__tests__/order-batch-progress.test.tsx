@@ -6,12 +6,12 @@ import { ApiError } from "@/lib/api/error";
 import { mockOrderProgress } from "@/lib/api/mock-fixtures/order-progress";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { OrderProgressOverview } from "../components/order-progress-overview";
-import { orderProgress } from "../lifecycle";
+import { OrderProduction } from "../components/order-production-card";
 import { batchTitle, shownBatches, stageDetail, stageItems } from "../order-batch-progress";
 import { getMyOrderProgress } from "../order-progress-api";
 import { orderProgressDtoSchema } from "../order-progress-schemas";
-import { orderId } from "./fixtures";
+import { orderDtoSchema } from "../schemas";
+import { beOrder, orderId } from "./fixtures";
 
 /** OrderProgressService.CustomerProgress as Jackson writes it (non_null). */
 const twoBatches = {
@@ -63,7 +63,6 @@ const twoBatches = {
 };
 
 const parse = (value: unknown) => orderProgressDtoSchema.parse(value);
-const derived = orderProgress("CONFIRMED", true);
 
 function answer(read: () => unknown) {
   return vi.spyOn(api, "get").mockImplementation(async () => ({ data: await read() }));
@@ -136,9 +135,18 @@ describe("order progress by batch: stages", () => {
     expect(stageDetail({ ...first!.stages[1]!, expectedAt: "2026-12-02" })).toBeNull();
   });
 
-  it("marks the customer's turn and a skipped stage", () => {
-    expect(stageItems(second!)[1]).toMatchObject({ emphasis: true, state: "current" });
-    expect(stageItems(first!)[1]).toMatchObject({ state: "skipped", label: "Thanh toán" });
+  it("leaves out the papers that hold nothing up, and marks the one that waits for the customer", () => {
+    // The payment holds the second delivery up; of the first one it is not asked, and the contract is behind both.
+    expect(stageItems(second!)[0]).toMatchObject({
+      label: "Thanh toán",
+      emphasis: true,
+      state: "current",
+    });
+    expect(stageItems(first!).map(({ label }) => label)).toEqual([
+      "Sản xuất, chuẩn bị hàng",
+      "Vận chuyển",
+      "Đã giao",
+    ]);
   });
 
   it("shows no card for an answer without stages", () => {
@@ -147,67 +155,131 @@ describe("order progress by batch: stages", () => {
   });
 });
 
-describe("order progress overview", () => {
-  const hero = { group: "CONFIRMED" as const, progress: derived, orderId };
+describe("the production sheet: how far each delivery has come", () => {
+  const order = orderDtoSchema.parse(beOrder);
+  const calledOff = orderDtoSchema.parse({
+    ...beOrder,
+    status: "CANCELLED",
+    statusGroup: "CANCELLED",
+  });
+  const card = () => screen.findByRole("region", { name: "Tiến độ theo đợt" });
 
   it("draws one row per batch with its window, a late dot and the customer's turn", async () => {
     answer(() => twoBatches);
-    renderWithProviders(<OrderProgressOverview {...hero} />);
-    const card = await screen.findByRole("region", { name: "Tiến độ theo đợt" });
-    expect(within(card).getByText("Đợt 1")).toBeInTheDocument();
-    expect(within(card).getByText("20/12/2026 – 24/12/2026")).toBeInTheDocument();
-    expect(within(card).getAllByRole("img", { name: "Trễ hạn" })).toHaveLength(1);
-    expect(within(card).getByText("Lượt của bạn")).toBeInTheDocument();
-    // The batches replace the derived stepper.
-    expect(screen.queryByRole("list", { name: "Tiến trình đơn hàng" })).not.toBeInTheDocument();
+    renderWithProviders(<OrderProduction order={order} />);
+    const batches = within(await card());
+    expect(batches.getByText("Đợt 1")).toBeInTheDocument();
+    expect(batches.getByText("20/12 – 24/12/2026")).toBeInTheDocument();
+    expect(batches.getByText("Đợt 2")).toBeInTheDocument();
+    expect(batches.getAllByRole("img", { name: "Trễ hạn" })).toHaveLength(1);
+    expect(batches.getAllByText("Chờ Quý khách")).toHaveLength(1);
   });
 
-  it("leaves the status box out beside the batches, unless it adds a reason", async () => {
+  it("holds the card's place while the batches are read", async () => {
     answer(() => twoBatches);
-    const { unmount } = renderWithProviders(<OrderProgressOverview {...hero} group="SHIPPING" />);
-    await screen.findByRole("region", { name: "Tiến độ theo đợt" });
-    expect(screen.queryByRole("heading", { name: "Đang giao hàng" })).toBeNull();
-    unmount();
-    renderWithProviders(
-      <OrderProgressOverview {...hero} group="SHIPPING" waitingHint="Chờ báo giá bổ sung" />,
-    );
-    await screen.findByRole("region", { name: "Tiến độ theo đợt" });
-    expect(screen.getByText("Chờ báo giá bổ sung")).toBeInTheDocument();
-  });
-
-  it("holds the card's place while the batches are read, with no stepper to vanish", async () => {
-    answer(() => twoBatches);
-    renderWithProviders(<OrderProgressOverview {...hero} />);
+    renderWithProviders(<OrderProduction order={order} />);
     expect(screen.getByRole("status", { name: "Đang tải tiến độ" })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Tiến trình đơn hàng" })).not.toBeInTheDocument();
-    await screen.findByRole("region", { name: "Tiến độ theo đợt" });
+    await card();
     expect(screen.queryByRole("status", { name: "Đang tải tiến độ" })).not.toBeInTheDocument();
   });
 
-  it("keeps the derived stepper when the BE has no progress (404)", async () => {
+  it.each([
+    ["the BE has no progress for the order", new ApiError(404, "NOT_FOUND", "x")],
+    ["it could not be read", new ApiError(403, "FORBIDDEN", "x")],
+  ])("still names the printed goods when %s, with no empty card", async (_, refusal) => {
     answer(() => {
-      throw new ApiError(404, "NOT_FOUND", "x");
+      throw refusal;
     });
-    renderWithProviders(<OrderProgressOverview {...hero} />);
-    expect(await screen.findByRole("list", { name: "Tiến trình đơn hàng" })).toBeInTheDocument();
+    renderWithProviders(<OrderProduction order={order} />);
+    await waitFor(() =>
+      expect(screen.queryByRole("status", { name: "Đang tải tiến độ" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(order.lines.length);
     expect(screen.queryByRole("region", { name: "Tiến độ theo đợt" })).not.toBeInTheDocument();
   });
 
-  it("keeps the derived stepper after a failed read", async () => {
-    answer(() => {
-      throw new ApiError(403, "FORBIDDEN", "x");
-    });
-    renderWithProviders(<OrderProgressOverview {...hero} />);
-    expect(await screen.findByRole("list", { name: "Tiến trình đơn hàng" })).toBeInTheDocument();
-  });
-
-  it("does not ask for the batches of an order off the happy path", async () => {
+  it("promises no printing of an order that was called off, and does not ask for its batches", () => {
     const get = answer(() => twoBatches);
-    renderWithProviders(
-      <OrderProgressOverview group="CANCELLED" progress={null} orderId={orderId} />,
-    );
-    await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toBeInTheDocument());
+    renderWithProviders(<OrderProduction order={calledOff} />);
+    expect(screen.getByRole("region", { name: "Sản xuất" })).toBeInTheDocument();
+    expect(screen.getByText("Đơn đã hủy nên không sản xuất.")).toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("the production sheet: where the printing of a line stands", () => {
+  type Said = NonNullable<(typeof beOrder.lines)[number]["production"]> | undefined;
+  /** One printed line of 1.000 pieces, as the BE sends it at that state of the order. */
+  const orderOf = (status: string, statusGroup: string, production?: Said | object) =>
+    orderDtoSchema.parse({
+      ...beOrder,
+      status,
+      statusGroup,
+      lines: [{ ...beOrder.lines[1], quantity: 1_000, production }],
+    });
+  const notStarted = { state: "NOT_STARTED", goodQuantity: 0 };
+  beforeEach(() => {
+    answer(() => ({ orderId, batches: [] }));
+  });
+
+  // CustomerOrdersService#production says NOT_STARTED until the order is released to the warehouse.
+  it.each([
+    ["CONFIRMED", "CONFIRMED", "Chưa bắt đầu sản xuất"],
+    ["AWAITING_STOCK", "AWAITING_STOCK", "Đang sản xuất"],
+    ["IN_PRODUCTION", "IN_PRODUCTION", "Đang sản xuất"],
+  ])("%s: %s says “%s”, the BE having counted nothing yet", (status, group, says) => {
+    renderWithProviders(<OrderProduction order={orderOf(status, group, notStarted)} />);
+    expect(screen.getByText(says)).toBeInTheDocument();
+    expect(screen.getByText("1.000 cái")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("says nothing of an order on hold: what it was at before is not told", () => {
+    renderWithProviders(<OrderProduction order={orderOf("ON_HOLD", "UNDER_REVIEW", notStarted)} />);
+    expect(screen.queryByText(/sản xuất$/)).not.toBeInTheDocument();
+    expect(screen.getByText("1.000 cái")).toBeInTheDocument();
+  });
+
+  it("counts the good pieces while only some of them are made", () => {
+    renderWithProviders(
+      <OrderProduction
+        order={orderOf("IN_PRODUCTION", "IN_PRODUCTION", {
+          state: "IN_PROGRESS",
+          goodQuantity: 400,
+        })}
+      />,
+    );
+    expect(screen.getByText("400/1.000 cái đạt")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: /^Tiến độ sản xuất / })).toHaveAttribute(
+      "aria-valuenow",
+      "400",
+    );
+  });
+
+  it("is over once the order was released, whether or not an older BE says so of the line", () => {
+    const done = { state: "DONE", goodQuantity: 1_000 };
+    const { unmount } = renderWithProviders(
+      <OrderProduction order={orderOf("PACKED", "PREPARING", done)} />,
+    );
+    expect(screen.getByText("Đã sản xuất xong")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    unmount();
+    renderWithProviders(<OrderProduction order={orderOf("DELIVERED", "DELIVERED")} />);
+    expect(screen.getByText("Đã sản xuất xong")).toBeInTheDocument();
+  });
+
+  // The BE says NOT_REQUIRED of a line that was made to no design, and of no other.
+  it.each([
+    ["CONFIRMED", "CONFIRMED"],
+    ["DELIVERED", "DELIVERED"],
+  ])("does not speak of printing stock goods (%s)", (status, group) => {
+    renderWithProviders(
+      <OrderProduction
+        order={orderOf(status, group, { state: "NOT_REQUIRED", goodQuantity: 0 })}
+      />,
+    );
+    expect(screen.getByText("Các mặt hàng của đơn này có sẵn, không phải in.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /mẫu in/ })).not.toBeInTheDocument();
   });
 });

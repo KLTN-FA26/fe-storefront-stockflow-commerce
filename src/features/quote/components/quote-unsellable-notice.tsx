@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
 import { UNSELLABLE_QUOTE_NOTICE } from "@/lib/domain/quote-purchasability";
 
@@ -24,20 +24,14 @@ export function QuoteUnsellableNotice({
 }: QuoteUnsellableNoticeProps) {
   return (
     <section aria-label="Báo giá có sản phẩm đã ngừng bán" className="space-y-3">
-      <Alert tone="warning">{UNSELLABLE_QUOTE_NOTICE}</Alert>
+      <Notice>{UNSELLABLE_QUOTE_NOTICE}</Notice>
       {refusal ? (
-        <p role="alert" className="text-ink-secondary text-sm">
+        <p role="alert" className="text-note">
           {refusal}
         </p>
       ) : null}
       {onRequestChanges ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 rounded-[var(--r-md)] px-4"
-          disabled={pending}
-          onClick={onRequestChanges}
-        >
+        <Button type="button" variant="outline" disabled={pending} onClick={onRequestChanges}>
           Yêu cầu sửa
         </Button>
       ) : null}

@@ -26,7 +26,7 @@ describe("order error helpers", () => {
 
   it("explains a cancelled order that is no longer visible", () => {
     expect(describeCancelError(new ApiError(404, "NOT_FOUND", "No order with id x"))).toBe(
-      "Không tìm thấy đơn hàng này trong tài khoản của bạn.",
+      "Không tìm thấy đơn hàng này trong tài khoản của Quý khách.",
     );
   });
 
@@ -54,9 +54,9 @@ describe("order error helpers", () => {
 
   it.each([
     ["ORDER_NOT_CANCELLABLE", "Nếu cần trả hàng"],
-    ["CANCELLATION_NEEDS_STAFF", "chỉ nhân viên mới quyết định"],
+    ["CANCELLATION_NEEDS_STAFF", "phải do nhân viên quyết định"],
     ["ORDER_CANCELLED", "đã được hủy"],
-    ["ORDER_CANCELLATION_REQUEST_PENDING", "đang chờ Sale xem xét"],
+    ["ORDER_CANCELLATION_REQUEST_PENDING", "Chúng tôi đang xem xét"],
   ])(
     "explains the BE cancellation code %s in Vietnamese, never its English message",
     (code, text) => {

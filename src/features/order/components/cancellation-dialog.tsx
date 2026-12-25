@@ -1,11 +1,11 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import type { z } from "zod";
 
-import { Alert } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
+import { GoodsLine } from "@/components/storefront/desk/paper";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,34 +19,40 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 
+import { formatNumber } from "@/lib/format/number";
+
 import { CUSTOMER_REASON_OPTIONS, requestReason } from "../labels";
-import type { HoldReason } from "../types";
+import { orderLineName } from "../selectors";
 import { CANCELLATION_NOTE_MAX, cancellationFormSchema } from "../schemas";
 
+import type { z } from "zod";
+import type { Order } from "../types";
+
 export type CancellationFormValues = z.output<typeof cancellationFormSchema>;
+/** No reason stands chosen: the customer gives one, or is asked for it. */
+const BLANK = { note: "" };
 
 const COPY = {
   // The BE cancels at once before release to production or the warehouse (kltn-docs 17 §4.5)…
   cancel: {
     title: "Hủy đơn hàng?",
-    description:
-      "Đơn hàng sẽ bị hủy và không thể khôi phục. Nếu bạn đã thanh toán, vui lòng chat với Sale để được hỗ trợ.",
+    description: "Đơn hàng sẽ bị hủy và không thể khôi phục.",
     confirm: "Xác nhận hủy",
-    pending: "Đang hủy...",
+    pending: "Đang hủy…",
   },
   // …and after that Sales decide (kltn-docs 17 §2, §4.4); the explanation depends on the order (requestReason).
   request: {
     title: "Gửi yêu cầu hủy đơn",
     confirm: "Gửi yêu cầu hủy",
-    pending: "Đang gửi...",
+    pending: "Đang gửi…",
   },
 } as const;
 
 interface CancellationDialogProps {
   mode: "cancel" | "request" | null;
-  /** The order's status and BE hold reason, to explain why Sales decide. */
-  orderStatus: string;
-  holdReason: HoldReason | null | undefined;
+  order: Pick<Order, "orderNumber" | "lines" | "status" | "holdReasonPublic">;
+  /** The money we have for it, in words; null when none came. */
+  received: string | null;
   onOpenChange: (open: boolean) => void;
   pending: boolean;
   /** Why the last attempt failed, kept in the dialog so the customer can fix it and retry. */
@@ -57,8 +63,8 @@ interface CancellationDialogProps {
 /** Reason + note for a cancellation, whether the BE will cancel at once or open a request. */
 export function CancellationDialog({
   mode,
-  orderStatus,
-  holdReason,
+  order,
+  received,
   onOpenChange,
   pending,
   error,
@@ -66,7 +72,9 @@ export function CancellationDialog({
 }: CancellationDialogProps) {
   const copy = COPY[mode ?? "cancel"];
   const description =
-    mode === "request" ? requestReason(orderStatus, holdReason).dialog : COPY.cancel.description;
+    mode === "request"
+      ? requestReason(order.status, order.holdReasonPublic).dialog
+      : COPY.cancel.description;
   const {
     control,
     register,
@@ -75,97 +83,107 @@ export function CancellationDialog({
     formState: { errors },
   } = useForm<CancellationFormValues>({
     resolver: zodResolver(cancellationFormSchema),
-    defaultValues: { reasonCode: "CUSTOMER_REQUEST", note: "" },
+    defaultValues: BLANK,
   });
+  const [first, ...others] = order.lines;
   const reasonCode = useWatch({ control, name: "reasonCode" });
 
   useEffect(() => {
-    if (mode) reset({ reasonCode: "CUSTOMER_REQUEST", note: "" });
+    if (mode) reset(BLANK);
   }, [mode, reset]);
 
   return (
     <Dialog open={mode !== null} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className="border-border-default bg-bg-surface gap-0 rounded-[var(--r-xl)] border p-0 shadow-[var(--sh-lg)] ring-0 sm:max-w-md"
-      >
-        <form onSubmit={handleSubmit(onSubmit)} noValidate>
-          <DialogHeader className="border-border-default border-b px-4.5 py-4">
-            <DialogTitle className="text-ink-primary font-[family-name:var(--font-display)] text-[1.05rem] leading-tight font-semibold">
-              {copy.title}
-            </DialogTitle>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5">
+          <DialogHeader>
+            <DialogTitle>{copy.title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-
-          <div className="space-y-4 px-4.5 py-4.5">
-            <DialogDescription className="text-ink-secondary text-sm leading-relaxed">
-              {description}
-            </DialogDescription>
-
-            <Controller
-              control={control}
-              name="reasonCode"
-              render={({ field }) => (
+          <GoodsLine
+            said={[first?.designName, first?.productName, first?.variantName, first?.sku]}
+            src={first?.previewUrl}
+            name={(first && orderLineName(first)) ?? first?.sku ?? "Hàng của đơn"}
+            className="items-center"
+          >
+            <p className="text-ink-secondary tabular-nums">
+              {others.length > 0 ? `và ${formatNumber(others.length)} mặt hàng khác · ` : ""}Đơn{" "}
+              {order.orderNumber}
+            </p>
+          </GoodsLine>
+          {received ? (
+            <p className="text-note text-pretty tabular-nums">
+              Chúng tôi đã nhận {received} của đơn này. Quý khách nhắn cho chúng tôi về khoản đó.
+            </p>
+          ) : null}
+          <Controller
+            control={control}
+            name="reasonCode"
+            render={({ field }) => (
+              <div>
                 <RadioGroup
-                  value={field.value}
+                  ref={field.ref}
+                  value={field.value ?? ""}
                   onValueChange={field.onChange}
                   aria-label="Lý do hủy"
-                  className="gap-1"
+                  aria-invalid={errors.reasonCode ? true : undefined}
+                  aria-describedby={errors.reasonCode ? "cancel-reason-error" : undefined}
+                  className="border-border-default gap-0 border-y py-1"
                 >
                   {CUSTOMER_REASON_OPTIONS.map((option) => (
                     <Label
                       key={option.value}
                       htmlFor={`cancel-reason-${option.value}`}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-normal"
+                      className="flex min-h-11 cursor-pointer items-center gap-3"
                     >
                       <RadioGroupItem id={`cancel-reason-${option.value}`} value={option.value} />
                       {option.label}
                     </Label>
                   ))}
                 </RadioGroup>
-              )}
-            />
-
-            <div className="space-y-1.5">
-              <Label htmlFor="cancel-note" className="text-sm font-medium">
-                Ghi chú{reasonCode === "OTHER" ? " (bắt buộc)" : " (không bắt buộc)"}
-              </Label>
-              <Textarea
-                id="cancel-note"
-                rows={3}
-                maxLength={CANCELLATION_NOTE_MAX}
-                aria-invalid={errors.note ? true : undefined}
-                aria-describedby={errors.note ? "cancel-note-error" : undefined}
-                {...register("note")}
-              />
-              {errors.note ? (
-                <p id="cancel-note-error" role="alert" className="text-danger-ink text-sm">
-                  {errors.note.message}
-                </p>
-              ) : null}
-            </div>
-
-            {error ? (
-              <div role="alert">
-                <Alert tone="danger" title="Không thực hiện được.">
-                  {error}
-                </Alert>
+                {errors.reasonCode ? (
+                  <p
+                    id="cancel-reason-error"
+                    role="alert"
+                    className="text-danger-ink text-note mt-2"
+                  >
+                    {errors.reasonCode.message}
+                  </p>
+                ) : null}
               </div>
+            )}
+          />
+          <div className="space-y-1.5">
+            <Label htmlFor="cancel-note">
+              Ghi chú{reasonCode === "OTHER" ? " (bắt buộc)" : " (không bắt buộc)"}
+            </Label>
+            <Textarea
+              id="cancel-note"
+              rows={3}
+              maxLength={CANCELLATION_NOTE_MAX}
+              aria-invalid={errors.note ? true : undefined}
+              aria-describedby={errors.note ? "cancel-note-error" : undefined}
+              {...register("note")}
+            />
+            {errors.note ? (
+              <p id="cancel-note-error" role="alert" className="text-danger-ink text-note">
+                {errors.note.message}
+              </p>
             ) : null}
           </div>
-
-          <DialogFooter className="border-border-default bg-bg-subtle mx-0 mb-0 rounded-b-[var(--r-xl)] border-t px-4.5 py-3.5">
-            <Button
-              type="button"
-              variant="outline"
-              className="border-border-strong bg-bg-surface text-ink-primary hover:bg-bg-subtle min-h-11 rounded-[var(--r-sm)] px-4"
-              onClick={() => onOpenChange(false)}
-            >
+          {error ? (
+            <Notice urgent title="Không thực hiện được">
+              {error}
+            </Notice>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Quay lại
             </Button>
             <Button
               type="submit"
               disabled={pending}
-              className="bg-danger hover:bg-danger/90 min-h-11 rounded-[var(--r-sm)] px-4 text-white disabled:opacity-50"
+              className="bg-print-brick text-stock-white hover:bg-print-brick/90"
             >
               {pending ? copy.pending : copy.confirm}
             </Button>

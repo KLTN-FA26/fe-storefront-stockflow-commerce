@@ -1,12 +1,10 @@
-import { cn } from "cn";
-
-import { LineGoods } from "@/components/storefront/line-goods";
+import { GoodsLine } from "@/components/storefront/desk/paper";
+import { ToneWord } from "@/components/storefront/tone-badge";
+import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 import { installmentTitle, type Installment } from "@/lib/installments";
-
-import { ToneBadge } from "@/components/storefront/tone-badge";
 
 import {
   batchInstallmentText,
@@ -14,12 +12,13 @@ import {
   batchWindow,
   effectiveWindowOf,
   installmentDue,
+  installmentsBesidePlan,
   installmentsOfBatch,
-  installmentsOfNoBatch,
-  unbatchedInstallmentText,
+  installmentStanding,
 } from "../contract-labels";
 import { orderLineName } from "../selectors";
-import type { BatchExceptions } from "../batch-exceptions";
+import type { ReactNode } from "react";
+import type { StatusMeta } from "@/lib/domain/status-map";
 import type {
   ContractBatch,
   ContractInstallment,
@@ -27,11 +26,8 @@ import type {
   DeliverySchedule,
 } from "../contract-schemas";
 
-/**
- * What a batch's `value` is (L-9): its goods with VAT, fees not included — the demo order's batch is
- * 27.000.000 = goods 25.000.000 + VAT 8 %, against an order total of 28.620.000 with the plate fee.
- */
-export const BATCH_VALUE_LABEL = "Giá trị hàng của đợt (gồm VAT, chưa gồm phí)";
+/** What a batch's `value` is (L-9): its goods with their tax, the order's fees not included. Said once, under the list. */
+export const BATCH_VALUE_LABEL = "Giá trị từng đợt đã có thuế GTGT, chưa gồm phí.";
 
 /** One installment's line, in danger once it is overdue. */
 function InstallmentLine({ installment, text }: { installment: Installment; text: string }) {
@@ -45,9 +41,8 @@ function InstallmentLine({ installment, text }: { installment: Installment; text
 }
 
 /**
- * Where one batch stands (E-SF1): its state, the day it was delivered, and what its installments
- * still ask - before delivery what must be paid to receive it, after delivery the due day of what
- * is paid once received.
+ * Where one batch stands (E-SF1): the day it was delivered, and what its installments still ask - before delivery what
+ * must be paid to receive it, after delivery the due day of what is paid once received.
  */
 function BatchStanding({
   view,
@@ -56,16 +51,15 @@ function BatchStanding({
   view: DeliveryBatchView | undefined;
   installments: readonly Installment[];
 }) {
-  if (!view?.deliveredAt && installments.length === 0) return null;
   return (
-    <div className="mt-1 space-y-0.5 text-xs">
+    <>
       {view?.deliveredAt ? (
-        <p className="text-ink-primary font-medium tabular-nums">
+        <p className="mt-1 font-semibold tabular-nums">
           Đã giao ngày {formatDate(view.deliveredAt)}
         </p>
       ) : null}
       {installments.length > 0 ? (
-        <ul aria-label="Thanh toán của đợt giao" className="space-y-0.5">
+        <ul aria-label="Thanh toán của đợt giao" className="mt-1">
           {installments.map((installment) => (
             <InstallmentLine
               key={installment.installmentId}
@@ -75,39 +69,40 @@ function BatchStanding({
           ))}
         </ul>
       ) : null}
-    </div>
+    </>
   );
 }
 
+const row = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-3 py-5";
+
 /**
- * Lịch giao: each batch's window, the goods × cartons = pieces, and its value (14 §4.3 step 11).
- * With the schedule in force (`effective`, 17 §5.2, BR-28) the window shown is the one in force; a
- * batch Sales moved is marked "Đã dời" with the contract's window, why and when. Without it (not
- * loaded, or the BE answered nothing for a batch) the contract's own window stays on screen.
+ * Lịch giao: each batch's window, its goods and its value (14 §4.3 step 11). With the schedule in force (`effective`, 17
+ * §5.2, BR-28) the window shown is the one in force; a batch that was moved says from when and why. Without it (not
+ * loaded, or nothing for a batch) the contract's own window stays on screen.
  *
- * With the order's installments (E-SF1) each batch also shows where it stands - its state badge,
- * the day it was delivered - and the installments tied to it; those tied to no batch are listed once
- * under the schedule. Never the cartons the warehouse holds (QUYET-DINH C5): the customer's schedule
- * does not carry them.
+ * With the order's installments (E-SF1) each batch also shows where it stands and the installments tied to it; the rest
+ * are in the plan beside it. Never the cartons the warehouse holds (QUYET-DINH C5).
  */
 export function ContractDeliverySchedule({
   batches,
   effective,
   installments = [],
-  exceptions,
+  title = "Lịch giao",
 }: {
   batches: readonly ContractBatch[];
   effective?: DeliverySchedule | undefined;
   installments?: readonly Installment[] | undefined;
-  /** P7 (17 §5.2): "Giao thất bại" / "Giao thiếu" theo số đợt — chỉ trang đơn truyền (`batchExceptionsOf`). */
-  exceptions?: BatchExceptions | undefined;
+  /** What the list is called where it has only some of the batches. */
+  title?: string;
 }) {
   if (batches.length === 0) return null;
-  const unbatched = installmentsOfNoBatch(installments);
   return (
-    <div className="space-y-2">
-      <h3 className="text-ink-primary text-sm font-semibold">Lịch giao</h3>
-      <ol className="space-y-2" aria-label="Lịch giao">
+    <section>
+      <h3 className="text-support font-semibold">{title}</h3>
+      <ol
+        className="border-border-default divide-border-default text-note mt-3 divide-y border-y"
+        aria-label={title}
+      >
         {batches.map((batch) => {
           const view = effective?.batches.find((b) => b.seq === batch.seq);
           const inForce = effectiveWindowOf(view);
@@ -117,67 +112,32 @@ export function ContractDeliverySchedule({
             batchId: view?.batchId,
           });
           return (
-            <li
-              key={batch.seq}
-              className="border-border-default rounded-[var(--r-md)] border p-3 text-sm"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-ink-primary font-medium">
-                    Đợt {batch.seq}
-                    <span className="text-ink-secondary font-normal tabular-nums">
-                      {" "}
-                      · {inForce?.window ?? batchWindow(batch)}
-                    </span>
-                    {state ? (
-                      <ToneBadge size="sm" {...state} className="ml-2 align-middle" />
-                    ) : null}
-                    {exceptions?.get(batch.seq)?.map((flag) => (
-                      <ToneBadge
-                        key={flag.label}
-                        size="sm"
-                        {...flag}
-                        className="ml-2 align-middle"
-                      />
-                    ))}
-                    {inForce?.moved ? (
-                      <ToneBadge
-                        size="sm"
-                        label="Đã dời"
-                        tone="warning"
-                        className="ml-2 align-middle"
-                      />
-                    ) : null}
-                  </p>
-                  {inForce?.moved ? (
-                    <p className="text-ink-secondary mt-0.5 text-xs">
-                      Lịch ban đầu theo hợp đồng:{" "}
-                      <span className="tabular-nums">{inForce.contractWindow}</span>
-                      {inForce.reason ? ` · ${inForce.reason}` : ""}
-                      {inForce.changedOn ? (
-                        <span className="tabular-nums"> · dời ngày {inForce.changedOn}</span>
-                      ) : null}
-                    </p>
-                  ) : null}
-                  <BatchStanding view={view} installments={tied} />
-                </div>
-                <p className="text-right tabular-nums">
-                  <span className="text-ink-secondary block text-xs">{BATCH_VALUE_LABEL}</span>
-                  <span className="text-ink-primary font-semibold">{formatMoney(batch.value)}</span>
+            <li key={batch.seq} className={row}>
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-support font-semibold">Đợt {batch.seq}</span>
+                  <span className="tabular-nums">{inForce?.window ?? batchWindow(batch)}</span>
+                  {state ? <ToneWord {...state} /> : null}
                 </p>
+                {inForce?.moved ? (
+                  <p className="text-warning-ink mt-1 tabular-nums">{inForce.moved}</p>
+                ) : null}
+                <BatchStanding view={view} installments={tied} />
               </div>
-              <ul className="mt-2 space-y-2">
+              <p className="text-support font-semibold tabular-nums">{formatMoney(batch.value)}</p>
+              <ul className="col-span-2 grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-8 gap-y-3">
                 {batch.lines.map((line) => (
-                  <li key={line.orderLineId} className="space-y-0.5">
-                    <LineGoods
-                      sku={line.sku ?? "—"}
-                      designName={orderLineName(line)}
-                      previewUrl={line.previewUrl}
-                      unitsPerCarton={line.unitsPerCarton}
-                    />
-                    <p className="text-ink-secondary tabular-nums">
-                      {formatNumber(line.cartons)} thùng = {formatNumber(line.units)} cái
-                    </p>
+                  <li key={line.orderLineId}>
+                    <GoodsLine
+                      size="sm"
+                      said={[line.designName, line.productName, line.variantName, line.sku]}
+                      src={line.previewUrl}
+                      name={orderLineName(line) ?? line.sku ?? "Hàng của đợt"}
+                    >
+                      <p className="text-ink-secondary tabular-nums">
+                        {formatNumber(line.cartons)} thùng ({formatNumber(line.units)} cái)
+                      </p>
+                    </GoodsLine>
                   </li>
                 ))}
               </ul>
@@ -185,48 +145,82 @@ export function ContractDeliverySchedule({
           );
         })}
       </ol>
-      {unbatched.length > 0 ? (
-        <div className="space-y-0.5 text-sm">
-          <p className="text-ink-primary font-medium">Các khoản không theo đợt giao</p>
-          <ul aria-label="Các khoản không theo đợt giao" className="space-y-0.5">
-            {unbatched.map((installment) => (
-              <InstallmentLine
-                key={installment.installmentId}
-                installment={installment}
-                text={unbatchedInstallmentText(installment)}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
+      <p className="text-note text-ink-secondary mt-3">{BATCH_VALUE_LABEL}</p>
+    </section>
   );
 }
 
-/** Lịch thanh toán: name, when it is due, its share and amount (14 §4.3 step 12). */
-export function ContractPaymentPlan({ plan }: { plan: readonly ContractInstallment[] }) {
-  if (plan.length === 0) return null;
+/** One payment: which it is and when it falls due, what it comes to and how it stands. */
+function PlanRow({
+  name,
+  amount,
+  standing,
+}: {
+  name: ReactNode;
+  amount: string;
+  standing: StatusMeta | null;
+}) {
   return (
-    <div className="space-y-2">
-      <h3 className="text-ink-primary text-sm font-semibold">Lịch thanh toán</h3>
-      <ol className="divide-border-default divide-y text-sm" aria-label="Lịch thanh toán">
-        {plan.map((installment) => (
-          <li key={installment.seq} className="flex items-start justify-between gap-4 py-2">
-            <div className="min-w-0">
-              <p className="text-ink-primary font-medium">
-                Đợt {installment.seq} · {installment.name}
-              </p>
-              <p className="text-ink-secondary">{installmentDue(installment)}</p>
-            </div>
-            <div className="shrink-0 text-right tabular-nums">
-              <p className="text-ink-primary font-semibold">{formatMoney(installment.amount)}</p>
-              {installment.percent != null ? (
-                <p className="text-ink-tertiary text-xs">{formatNumber(installment.percent)}%</p>
-              ) : null}
-            </div>
-          </li>
+    <li className={row}>
+      <div className="min-w-0">
+        <p>{name}</p>
+      </div>
+      <div className="text-right tabular-nums">
+        <p className="text-support font-semibold">{amount}</p>
+        {standing ? <ToneWord {...standing} /> : null}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Lịch thanh toán: each installment, when it is due, its share and amount (14 §4.3 step 12), and once the contract is
+ * signed how it stands. A fee the order was given since then (an address changed after signing) follows the plan.
+ */
+export function ContractPaymentPlan({
+  plan,
+  installments = [],
+}: {
+  plan: readonly ContractInstallment[];
+  installments?: readonly Installment[] | undefined;
+}) {
+  const beside = installmentsBesidePlan(installments, plan);
+  if (plan.length === 0 && beside.length === 0) return null;
+  return (
+    <section>
+      <h3 className="text-support font-semibold">Lịch thanh toán</h3>
+      <ol
+        className="border-border-default divide-border-default text-note mt-3 divide-y border-y"
+        aria-label="Lịch thanh toán"
+      >
+        {plan.map((item) => {
+          const installment = installments.find(({ seq }) => seq === item.seq);
+          return (
+            <PlanRow
+              key={item.seq}
+              name={
+                <>
+                  <span className="text-support font-semibold">Đợt {item.seq}</span>
+                  {` · ${installmentDue(item)}`}
+                  {item.percent != null ? ` · ${formatNumber(item.percent)}%` : null}
+                </>
+              }
+              amount={formatMoney(item.amount)}
+              standing={installment ? installmentStanding(installment) : null}
+            />
+          );
+        })}
+        {beside.map((installment) => (
+          <PlanRow
+            key={installment.installmentId}
+            name={
+              <span className="text-support font-semibold">{installmentTitle(installment)}</span>
+            }
+            amount={formatMoney(installment.amount, installment.currency)}
+            standing={installmentStanding(installment)}
+          />
         ))}
       </ol>
-    </div>
+    </section>
   );
 }

@@ -1,7 +1,5 @@
 import { MapPin } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-
 import { ADDRESS_GEO_LABELS } from "../labels";
 
 /**
@@ -13,12 +11,9 @@ export function AddressGeoStatus({ id, located }: { id: string; located: boolean
     <p
       id={id}
       aria-live="polite"
-      className={cn(
-        "flex items-center gap-1 text-xs",
-        located ? "text-ink-secondary" : "text-ink-tertiary",
-      )}
+      className="text-note text-ink-secondary flex items-center gap-1.5"
     >
-      <MapPin aria-hidden className="size-3.5 shrink-0" />
+      <MapPin aria-hidden="true" className="size-4 shrink-0" />
       {located ? ADDRESS_GEO_LABELS.located : ADDRESS_GEO_LABELS.notLocated}
     </p>
   );

@@ -10,11 +10,11 @@ import { QUOTE_CARTONS_FIXED_MESSAGE } from "@/lib/domain/quote-acceptance";
  */
 const QUOTE_MESSAGE_BY_CODE: Record<string, string> = {
   QUOTE_BEING_REVISED: L.beingRevised,
-  NOT_FOUND: "Không tìm thấy báo giá, hoặc báo giá không thuộc tài khoản của bạn.",
+  NOT_FOUND: "Không tìm thấy báo giá, hoặc báo giá không thuộc tài khoản của Quý khách.",
   CUSTOMER_NOT_FOUND: "Tài khoản chưa được liên kết với hồ sơ khách hàng.",
   OPTIMISTIC_LOCK: "Dữ liệu vừa thay đổi, đã tải lại. Hãy xem lại báo giá rồi thử lại.",
   // The PDF's 503: describeBeRefusal never shows the BE's own text for a 5xx.
-  SELLER_PROFILE_UNAVAILABLE: "Chưa tạo được file PDF lúc này. Vui lòng thử lại sau.",
+  SELLER_PROFILE_UNAVAILABLE: "Chưa tạo được tệp PDF lúc này. Vui lòng thử lại sau.",
   // VC-16: the acceptance named other cartons than the offer; the answer is the same on every quote.
   QUOTE_ACCEPTANCE_CARTONS_FIXED: QUOTE_CARTONS_FIXED_MESSAGE,
 };

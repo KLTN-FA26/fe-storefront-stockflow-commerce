@@ -70,7 +70,7 @@ async function openAcceptDialog(pricing: Record<string, unknown>) {
   renderWithProviders(
     <MessageItem conversationId={CONVERSATION_ID} message={message} canAct={true} />,
   );
-  await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
+  await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
   const dialog = await screen.findByRole("dialog");
   await waitFor(() =>
     expect(within(dialog).getByRole("button", { name: "Chấp nhận báo giá" })).toBeEnabled(),
@@ -78,8 +78,8 @@ async function openAcceptDialog(pricing: Record<string, unknown>) {
   return dialog;
 }
 
-describe("hộp chấp nhận báo giá trên chat: phụ phí, giá trị theo đợt, không phí vận chuyển (18/12)", () => {
-  it("hiện giá trị dự kiến từng đợt: số thùng và tổng", async () => {
+describe("accepting a quote in the chat: surcharge, amounts per batch, no delivery fee (18/12)", () => {
+  it("shows what each batch is expected to come to: its cartons and its total", async () => {
     const dialog = within(await openAcceptDialog(pricingJson()));
     const table = within(dialog.getByRole("region", { name: "Giá trị theo đợt" }));
     expect(table.getByText("Dự kiến")).toBeInTheDocument();
@@ -92,12 +92,12 @@ describe("hộp chấp nhận báo giá trên chat: phụ phí, giá trị theo 
     expect(dialog.queryByText(/vận chuyển/i)).not.toBeInTheDocument();
   });
 
-  it("không có bảng khi BE chưa gửi đợt nào", async () => {
+  it("has no table while the BE sends no batch", async () => {
     const dialog = within(await openAcceptDialog(pricingJson({ batchAmounts: [] })));
     expect(dialog.queryByRole("region", { name: "Giá trị theo đợt" })).not.toBeInTheDocument();
   });
 
-  it("gọi tên phụ phí, ghi đơn giá/thùng × số thùng và lý do, cả trên dòng hàng", async () => {
+  it("names the surcharge, how it was made and why, also on the goods it is for", async () => {
     const dialog = within(await openAcceptDialog(pricingJson()));
     expect(dialog.getByText("Phụ phí", { selector: "dt" }).nextElementSibling).toHaveTextContent(
       /180\.000/,
@@ -111,7 +111,7 @@ describe("hộp chấp nhận báo giá trên chat: phụ phí, giá trị theo 
     expect(dialog.queryByText("Phí khác")).not.toBeInTheDocument();
   });
 
-  it("vẫn gọi tên dòng phí vận chuyển của báo giá cũ", async () => {
+  it("still names the delivery fee of an old quote", async () => {
     const dialog = within(
       await openAcceptDialog(
         pricingJson({

@@ -1,37 +1,67 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { AlertCircle, CheckCircle2, Loader2, RotateCcw, X } from "lucide-react";
+import { ImageOff, RotateCcw, X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 
 export type EvidenceUploaderStatus = "ready" | "queued" | "working" | "done" | "failed";
 
-/** Một tệp trên ô chọn ảnh: chỉ chọn (`ready`) hoặc đang / đã tải lên. */
+/** A file of the uploader: only picked (`ready`), or on its way. */
 export interface EvidenceUploaderItem {
   key: string;
   file: File;
   status: EvidenceUploaderStatus;
-  /** 0–100 khi đang tải. */
+  /** 0 to 100 while it goes up. */
   progress?: number | undefined;
-  /** Việc đang làm, tiếng Việt ("Đang tải lên…"). */
+  /** What is being done with it, in Vietnamese ("Đang tải lên 40%"). */
   activity?: string | null | undefined;
   error?: string | null | undefined;
 }
 
-function Thumbnail({ file }: { file: File }) {
+/** One photo of a claim, wherever it stands: as a phone held upright takes it, large enough to see the fault on. */
+export const evidenceTile =
+  "relative block aspect-[4/5] w-full overflow-hidden rounded-[var(--r-sm)]";
+/** What shows round a photo that does not fill its field: a plain grey, as behind a thing one photographs. */
+export const EVIDENCE_GROUND = "clear";
+export const EVIDENCE_TILE_SIZES = "(min-width: 64rem) 22vw, 45vw";
+
+function Preview({ file }: { file: File }) {
   const url = useMemo(() => URL.createObjectURL(file), [file]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  // Ảnh cục bộ (blob:): không qua bộ tối ưu ảnh của Next.
+  // Its name says it is a photo, and it does not open as one: known here, before anybody has to refuse it.
+  const [unreadable, setUnreadable] = useState(false);
+  if (unreadable)
+    return (
+      <span
+        role="alert"
+        className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-4 text-center"
+      >
+        <ImageOff aria-hidden="true" className="mb-2 size-8" strokeWidth={1.5} />
+        <span className="text-support font-semibold text-pretty">Không mở được ảnh này</span>
+        <span className="text-note text-ink-secondary text-pretty">
+          Quý khách chọn ảnh khác giúp chúng tôi.
+        </span>
+      </span>
+    );
+  // A local picture (blob:) does not go through Next's image optimiser.
   return (
-    <Image src={url} alt={file.name} fill unoptimized sizes="10rem" className="object-cover" />
+    <Image
+      src={url}
+      alt={file.name}
+      fill
+      unoptimized
+      sizes={EVIDENCE_TILE_SIZES}
+      onError={() => setUnreadable(true)}
+      className="object-cover"
+    />
   );
 }
 
-/** Một ảnh của ô ảnh bằng chứng: xem trước, trạng thái tải, lỗi và nút thử lại / bỏ. */
+/** One photo of the uploader: its preview, how far it is on its way, and the way to drop it or to try again. */
 export function EvidenceItemCard({
   item,
   disabled,
@@ -43,75 +73,64 @@ export function EvidenceItemCard({
   onRemove: ((key: string) => void) | undefined;
   onRetry: ((key: string) => void) | undefined;
 }) {
-  const working = item.status === "working" || item.status === "queued";
-  const removable = onRemove && item.status !== "working" && item.status !== "done";
+  const { status, file } = item;
+  const working = status === "working" || status === "queued";
+  const removable = onRemove && status !== "working" && status !== "done";
   return (
-    <li
-      className={cn(
-        "border-border-default bg-bg-surface overflow-hidden rounded-[var(--r-md)] border",
-        item.status === "failed" && "border-danger",
-      )}
-    >
-      <div className="bg-bg-subtle relative aspect-square">
-        <Thumbnail file={item.file} />
-        {item.status === "done" ? (
-          <span className="bg-bg-surface text-positive absolute top-1 left-1 rounded-full">
-            <CheckCircle2 aria-hidden className="size-5" />
-          </span>
-        ) : null}
+    <li className="min-w-0">
+      <span
+        {...onTone(EVIDENCE_GROUND)}
+        className={cn(
+          evidenceTile,
+          "bg-bg-surface text-ink-primary",
+          status === "failed" && "ring-danger ring-2",
+        )}
+      >
+        <Preview file={file} />
         {removable ? (
-          <Button
+          <button
             type="button"
-            size="icon"
-            variant="secondary"
             disabled={disabled}
-            className="absolute top-1 right-1 size-8 rounded-full"
-            aria-label={`Bỏ ảnh ${item.file.name}`}
+            aria-label={`Bỏ ảnh ${file.name}`}
+            className="bg-stock-ink/75 text-stock-white hover:bg-stock-ink absolute top-2 right-2 grid size-11 cursor-pointer place-items-center rounded-[var(--r-sm)] transition-colors disabled:cursor-default disabled:opacity-50"
             onClick={() => onRemove(item.key)}
           >
-            <X aria-hidden className="size-4" />
-          </Button>
+            <X aria-hidden="true" className="size-5" />
+          </button>
         ) : null}
-      </div>
-      <div className="space-y-1.5 p-2" aria-live="polite">
-        <p className="text-ink-secondary truncate text-xs" title={item.file.name}>
-          {item.file.name}
-        </p>
+      </span>
+      <div className="text-note mt-2" aria-live="polite">
         {working ? (
           <>
-            <p className="text-ink-tertiary flex items-center gap-1 text-xs">
-              <Loader2 aria-hidden className="size-3 animate-spin" />
-              {item.activity ?? "Đang chờ tải lên"}
-            </p>
             <Progress
-              value={item.progress ?? 0}
               role="progressbar"
-              aria-label={`Tiến độ tải ${item.file.name}`}
+              value={item.progress ?? 0}
+              aria-label={`Tiến độ tải ${file.name}`}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={item.progress ?? 0}
             />
+            <p className="text-ink-secondary mt-1.5 tabular-nums">
+              {item.activity ?? "Đang chờ tải lên"}
+            </p>
           </>
         ) : null}
-        {item.status === "done" ? <p className="text-positive-ink text-xs">Đã tải lên</p> : null}
-        {item.status === "failed" ? (
+        {status === "done" ? <p className="font-medium">Đã tải lên</p> : null}
+        {status === "failed" ? (
           <>
-            <p role="alert" className="text-danger-ink flex items-start gap-1 text-xs">
-              <AlertCircle aria-hidden className="mt-0.5 size-3 shrink-0" />
+            <p role="alert" className="text-danger-ink font-medium text-pretty">
               {item.error ?? "Chưa tải được ảnh này."}
             </p>
             {onRetry ? (
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 disabled={disabled}
-                className="min-h-11 w-full rounded-[var(--r-md)]"
+                className="-mx-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 font-semibold underline underline-offset-4 disabled:cursor-default disabled:opacity-50"
                 onClick={() => onRetry(item.key)}
               >
-                <RotateCcw aria-hidden className="mr-1 size-4" />
+                <RotateCcw aria-hidden="true" className="size-4" />
                 Thử lại
-              </Button>
+              </button>
             ) : null}
           </>
         ) : null}

@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { customerTransferDtoSchema, listMyBankTransfers } from "@/lib/installments";
+import {
+  customerTransferDtoSchema,
+  getMyInstallment,
+  listMyBankTransfers,
+} from "@/lib/installments";
 
 import { api } from "./client";
 import { __resetMockAdapterForTests, activateMockAdapter } from "./mock-adapter";
@@ -28,6 +32,14 @@ describe("K10 mock and API boundary", () => {
     ).toBe(true);
     const times = all.items.map((row) => row.transactionAt);
     expect(times).toEqual([...times].sort().reverse());
+    // A transfer and the installment it paid tell the same day and the same money.
+    const paid = await Promise.all(
+      all.items.map((row) => getMyInstallment(row.matchedInstallments[0]!.installmentId)),
+    );
+    expect(paid.map(({ paidAmount }) => paidAmount)).toEqual(all.items.map((row) => row.amount));
+    expect(paid.map(({ receipts }) => receipts?.[0]?.receivedOn)).toEqual(
+      times.map((time) => time.slice(0, 10)),
+    );
     const match = all.items[0]!.matchedInstallments[0]!;
     const filtered = await listMyBankTransfers({
       orderId: match.orderId,

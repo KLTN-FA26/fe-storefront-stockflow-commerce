@@ -84,6 +84,7 @@ export function DatePicker({
         <Button
           type="button"
           variant="outline"
+          data-field=""
           className={cn(
             "border-input aria-invalid:border-destructive aria-invalid:ring-destructive/20 min-h-11 w-full justify-between gap-2 rounded-[var(--r-md)] px-3 text-base font-normal tabular-nums aria-invalid:ring-3 md:text-sm",
             className,

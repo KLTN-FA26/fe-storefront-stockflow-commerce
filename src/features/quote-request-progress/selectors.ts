@@ -36,7 +36,7 @@ function expiredQuote(step: QuoteRequestProgressStep, quoteStatus?: string | nul
 export function stepLabel(step: QuoteRequestProgressStep, quoteStatus?: string | null): string {
   const state = STATE[step.state];
   const byState = (labels: { todo: string; current: string; done: string }) =>
-    state === "current" ? labels.current : state === "todo" ? labels.todo : labels.done;
+    state === "current" ? labels.current : state === "done" ? labels.done : labels.todo;
   switch (step.key) {
     case "SALES_REVIEW":
       return state === "current" && waitsOnCustomer(step)
@@ -61,19 +61,22 @@ export function stepLabel(step: QuoteRequestProgressStep, quoteStatus?: string |
 }
 
 /**
- * Under a current step: "2/3" designs past it when the BE counts them (the design steps, the pricing
- * of the quote), then since when it is held. Nothing under a step that is not current.
+ * Under a current step: "2/3 bản" past it when the BE counts them (the design steps, the pricing
+ * of the quote), then since when it is held. Under any other nothing, but that it was not needed.
  */
 export function stepDetail(step: QuoteRequestProgressStep): string | null {
+  if (step.state === "SKIPPED") return T.skipped;
   if (step.state !== "CURRENT") return null;
   const parts: string[] = [];
-  // PREPARING_QUOTE counts the designs priced: shown while pricing, not once the quote is being written.
-  const counted = step.key !== "PREPARING_QUOTE" || step.phase === "PRICING";
+  // PREPARING_QUOTE counts the designs priced: shown while pricing, not once the quote is being written. Under a step
+  // that waits for the customer, "1/2 bản" would read as the ones to mend, not the ones past it.
+  const counted =
+    !waitsOnCustomer(step) && (step.key !== "PREPARING_QUOTE" || step.phase === "PRICING");
   if (counted && step.done != null && step.total != null && step.total > 1) {
-    parts.push(`${formatNumber(step.done)}/${formatNumber(step.total)}`);
+    parts.push(T.counted(formatNumber(step.done), formatNumber(step.total)));
   }
   if (step.since) parts.push(T.since(formatDateTime(step.since)));
-  return parts.length ? parts.join(" · ") : null;
+  return parts.length ? parts.join(", ") : null;
 }
 
 /** The BE's steps as the shared stepper draws them; the customer's turn is the quote sent to them. */
@@ -93,6 +96,16 @@ export function progressItems(progress: QuoteRequestProgress): ProgressStepsItem
         (step.key === "SENT" || (step.key === "SALES_REVIEW" && waitsOnCustomer(step))),
     };
   });
+}
+
+/** Whether the quote sent waits for the customer's answer, or has run out waiting; null at any other step. */
+export function sentQuoteState({
+  steps,
+  quoteStatus,
+}: Pick<QuoteRequestProgress, "steps" | "quoteStatus">): "waiting" | "expired" | null {
+  const step = steps.find(({ key, state }) => key === "SENT" && state === "CURRENT");
+  if (!step) return null;
+  return expiredQuote(step, quoteStatus) ? "expired" : "waiting";
 }
 
 /**

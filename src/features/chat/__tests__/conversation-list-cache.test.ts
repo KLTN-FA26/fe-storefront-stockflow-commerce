@@ -8,7 +8,7 @@ import { sortConversations, updateConversationLists } from "../conversation-list
 import { chatKeys } from "../chat-query-keys";
 import { applyConversationEvent, applyUserQueueEvent } from "../realtime";
 import { chatConversationPageDtoSchema, chatMessageDtoSchema } from "../schemas";
-import { messagePreview } from "../selectors";
+import { lastLineOf } from "../selectors";
 import type { ChatConversationPage } from "../types";
 import { conversationJson, messageJson } from "./fixtures";
 
@@ -64,7 +64,7 @@ describe("conversation list activity", () => {
       "conversation-1",
       "conversation-2",
     ]);
-    expect(messagePreview(rows(client)[0]!.lastMessage)).toBe("New reply");
+    expect(lastLineOf(rows(client)[0]!.lastMessage)?.text).toBe("New reply");
     expect(rows(client)[0]).toMatchObject({
       lastMessageAt: message().sentAt,
       unread: 3,
@@ -107,7 +107,7 @@ describe("conversation list activity", () => {
     );
     applyUserQueueEvent(client, event(message({ body: "Edited reply" }), "message.updated"));
     expect(rows(client)[0]).toMatchObject({ unread: 3, lastSeq: 4 });
-    expect(messagePreview(rows(client)[0]!.lastMessage)).toBe("Edited reply");
+    expect(lastLineOf(rows(client)[0]!.lastMessage)?.text).toBe("Edited reply");
   });
 
   it("invalidates lists missing the conversation so REST can repair page membership", () => {

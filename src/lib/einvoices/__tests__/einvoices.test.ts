@@ -59,7 +59,7 @@ describe("customer e-invoices (kltn-docs 21 §4.3, §5.2)", () => {
   it("states the customer's view: issued, issued with an adjustment, replaced", () => {
     expect(invoiceStatusMeta({ status: "ISSUED", adjusted: false }).label).toBe("Đã phát hành");
     expect(invoiceStatusMeta({ status: "ISSUED", adjusted: true }).label).toBe(
-      "Đã phát hành — có điều chỉnh",
+      "Đã phát hành, có điều chỉnh",
     );
     expect(invoiceStatusMeta({ status: "REPLACED", adjusted: false }).label).toBe("Đã bị thay thế");
   });

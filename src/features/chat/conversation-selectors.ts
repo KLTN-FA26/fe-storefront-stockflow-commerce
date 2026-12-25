@@ -1,19 +1,18 @@
 import { STORE_ROUTES } from "@/constants";
-import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
-import { FLOW_TEXT } from "@/constants/chat-selectors-text";
 import { CHAT_ATTACH_INTENTS } from "@/constants/routes";
 
-import { contextKindLabel } from "./labels";
-import { ORDER_CONTRACT_ANCHOR } from "./message-selectors";
+import { formatMoney } from "@/lib/format/money";
 
-import type { ChatContext, ChatConversation, ChatMessage } from "./types";
+import { cardKindLabel } from "./labels";
+
+import type { ChatContext, ChatMessage } from "./types";
 import type { ChatAttachIntent } from "@/constants/routes";
 
 /**
  * Where a context of the conversation opens in the customer's own pages; null when nowhere. A DRAFT quote or order
  * is not the customer's to see yet (BE: a draft quote answers 404 to the customer; 17 §5.2 for orders), so its chip
  * is not a link — it used to open a 404 page (WF-02 audit, item 6). `status` comes with the conversation detail only.
- * A contract has no page of its own: it opens its order's contract section, when the thread knows the order
+ * A contract has no page of its own: it opens its place in its order, when the thread knows the order
  * (`contractOrderId`, SF-UX-26).
  */
 export function contextHref(
@@ -38,39 +37,42 @@ export function contextHref(
       return STORE_ROUTES.account.orders.detail(context.refId);
     case "CONTRACT":
       return contractOrderId
-        ? `${STORE_ROUTES.account.orders.detail(contractOrderId)}#${ORDER_CONTRACT_ANCHOR}`
+        ? `${STORE_ROUTES.account.orders.detail(contractOrderId)}?tab=contract`
         : null;
     default:
       return null;
   }
 }
 
-/** The conversation's name: its subject, else what it is about, else a plain "chat with Sales". */
-export function conversationTitle(conversation: ChatConversation): string {
-  if (conversation.project) return conversation.project.name || P.projects;
-  if (conversation.project === null || conversation.general === true) return P.general;
-  const subject = conversation.subject?.trim();
-  if (subject) return subject;
-  const primary =
-    conversation.contexts.find((context) => context.primary) ?? conversation.contexts[0];
-  if (primary) {
-    return primary.label
-      ? `${contextKindLabel(primary.kind)} ${primary.label}`
-      : FLOW_TEXT.selectorsText1(contextKindLabel(primary.kind).toLowerCase());
-  }
-  return FLOW_TEXT.selectorsText2;
+/** What the last message of a conversation says, for its row in the list. */
+export interface LastLine {
+  /** The customer's own words, which the row marks. */
+  mine: boolean;
+  text: string;
 }
 
-/** One line of preview for the list: text, file name, or the card's fallback text. */
-export function messagePreview(message: ChatMessage | null | undefined): string {
-  if (!message) return FLOW_TEXT.selectorsText3;
-  if (message.deleted) return FLOW_TEXT.selectorsText4;
-  const author = message.senderType === "CUSTOMER" ? FLOW_TEXT.selectorsText5 : "";
-  const body = message.body?.trim();
-  if (body) return `${author}${body}`;
-  const file = message.attachments[0]?.fileName;
-  if (file) return FLOW_TEXT.selectorsText6(author, file);
-  return message.kind === "CARD" ? FLOW_TEXT.selectorsText7 : FLOW_TEXT.selectorsText8;
+/** A paper by its kind; one that asks for money by how much, since the row's tag says already that it waits. */
+function paperLineOf(card: ChatMessage["card"]): string {
+  if (card?.view.type === "TRANSFER" && card.state === "OPEN" && card.view.payload.amount > 0) {
+    const { amount, currency } = card.view.payload;
+    const money = formatMoney(amount, currency === "USD" || currency === "CNY" ? currency : "VND");
+    return `${cardKindLabel("PAYMENT_INFO")}, ${money}`;
+  }
+  return cardKindLabel(card?.kind);
+}
+
+/** The row's line under the name: what was written, a file by its name, a paper by its kind (never by its number). */
+export function lastLineOf(message: ChatMessage | null | undefined): LastLine | null {
+  if (!message) return null;
+  const mine = message.senderType === "CUSTOMER";
+  if (message.deleted) return { mine, text: "Tin nhắn đã thu hồi" };
+  if (message.kind === "CARD") return { mine, text: paperLineOf(message.card) };
+  const text =
+    message.body?.replace(/\s+/g, " ").trim() ||
+    (message.attachments.some((file) => file.contentType?.startsWith("image/"))
+      ? "Đã gửi ảnh"
+      : message.attachments[0]?.fileName);
+  return { mine, text: text || "Tin nhắn mới" };
 }
 
 /** A message the customer wrote and may still take back (C13: within 5 minutes, text or file). */

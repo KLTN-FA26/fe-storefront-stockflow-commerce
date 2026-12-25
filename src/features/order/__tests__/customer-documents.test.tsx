@@ -1,14 +1,11 @@
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { InstallmentReceipts } from "@/components/storefront/installment-receipts";
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { beInvoice } from "@/lib/einvoices/__tests__/fixtures";
 import { customerEInvoiceDtoSchema } from "@/lib/einvoices";
-import { installmentDtoSchema } from "@/lib/installments";
-import { beInstallment } from "@/lib/installments/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { OrderContractCard } from "../components/order-contract-card";
@@ -134,8 +131,8 @@ describe("contract papers on the order page (documents 1c, 2c)", () => {
     renderWithProviders(<OrderContractCard orderId={orderId} orderStatus="CLOSED" />);
     await userEvent.click(await screen.findByRole("button", { name: /biên bản thanh lý/ }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/bạn còn phải thanh toán 75\.600\.000/);
-    expect(alert).not.toHaveTextContent(/hoàn cho bạn/);
+    expect(alert).toHaveTextContent(/Quý khách còn phải thanh toán 75\.600\.000/);
+    expect(alert).not.toHaveTextContent(/phải hoàn cho/);
   });
 
   it("offers neither before the contract is signed", async () => {
@@ -205,52 +202,6 @@ describe("refund confirmation (documents 4c); no shipping fee any more (18/12)",
   });
 });
 
-describe("payment confirmations of an installment (document 5c)", () => {
-  const installment = installmentDtoSchema.parse(beInstallment());
-  const detail = beInstallment({
-    receipts: [
-      {
-        receiptId: "7a8b0000-0000-4000-8000-000000000001",
-        reference: "FT26251000001",
-        receivedOn: "2026-09-08",
-        amount: 152_100,
-        status: "RECORDED",
-        recordedAt: "2026-09-08T03:00:00Z",
-      },
-    ],
-  });
-
-  it("lists the receipts when opened and downloads one's confirmation", async () => {
-    const get = backend([], {
-      [`/installments/me/${installment.installmentId}`]: json(detail),
-      [`/installments/me/${installment.installmentId}/receipts/7a8b0000-0000-4000-8000-000000000001/confirmation`]:
-        file("Phiếu xác nhận thanh toán XNTT-260908-7A8B00-1.pdf"),
-    });
-    renderWithProviders(<InstallmentReceipts installment={installment} />);
-    expect(get).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: /Các lần đã thanh toán/ }));
-    const list = await screen.findByRole("list", { name: "Các khoản đã thanh toán" });
-    expect(within(list).getByText("FT26251000001")).toBeInTheDocument();
-    await userEvent.click(
-      within(list).getByRole("button", { name: "Tải phiếu xác nhận thanh toán FT26251000001" }),
-    );
-    await vi.waitFor(() =>
-      expect(saved).toEqual(["Phiếu xác nhận thanh toán XNTT-260908-7A8B00-1.pdf"]),
-    );
-  });
-
-  it("is not offered for an installment nothing was paid on", () => {
-    const { container } = renderWithProviders(
-      <InstallmentReceipts
-        installment={installmentDtoSchema.parse(
-          beInstallment({ paidAmount: 0, outstanding: 152_100, status: "DUE" }),
-        )}
-      />,
-    );
-    expect(container).toBeEmptyDOMElement();
-  });
-});
-
 describe("invoice row: the correction agreement and the file errors (document 7c, G3)", () => {
   it("offers the agreement on an adjustment, not on an original", async () => {
     const adjustment = customerEInvoiceDtoSchema.parse(beInvoice({ type: "ADJUSTMENT" }));
@@ -278,7 +229,8 @@ describe("invoice row: the correction agreement and the file errors (document 7c
     renderWithProviders(<InvoiceRow invoice={invoice} />);
     await userEvent.click(screen.getByRole("button", { name: /Tải PDF/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /Không tìm thấy hóa đơn này trong tài khoản của bạn/,
+      /Không tìm thấy hóa đơn này trong tài khoản/,
     );
+    expect(screen.queryByText(/No such invoice/)).toBeNull();
   });
 });

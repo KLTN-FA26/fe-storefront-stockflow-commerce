@@ -118,6 +118,3 @@ export function quoteButtonsOf(
     .filter((action): action is QuoteAction => action === "ACCEPT" || action === "REQUEST_CHANGES")
     .map((action) => ({ action, disabled: expired }));
 }
-
-/** The order page's contract section (sf-orders' `id="hop-dong"` on the order detail page). */
-export const ORDER_CONTRACT_ANCHOR = "hop-dong";

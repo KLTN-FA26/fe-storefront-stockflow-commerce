@@ -1,68 +1,55 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { RichTextView } from "@/components/shared";
+import { DeskSection } from "@/components/storefront/desk/desk-page";
+import { Facts } from "@/components/storefront/desk/paper";
 import { Button } from "@/components/ui/button";
 
-import { attributeText } from "../selectors";
-import type { CatalogVariantDetail } from "../types";
+import type { ProductFact } from "../selectors";
 
-/** Rows shown before "Xem thêm": the rest is folded, as on most shop pages. */
+/** Facts shown before "Xem thêm": the rest is folded, as on most shop pages. */
 const FACTS_FOLDED = 6;
+const FACTS_TITLE = "Thông số sản phẩm";
 
-/**
- * Brand of the product, and the descriptive attributes of this variant (BE #493, ADR-0013). The values
- * are the variant's own, not its product's (kltn-docs 13 chốt lại 2026-12-04): two variants of one cup may show
- * different specs, and an attribute the variant has no value for is not sent. Each part shows only when the BE sends
- * it; nothing at all for an older BE. Products have no category any more (kltn-docs open-questions A12).
- */
-export function ProductFacts({
-  product,
+/** What is said of the variant: its description to read, then the facts its name leaves out, each under its own name. */
+export function ProductWords({
+  html,
+  facts,
 }: {
-  product: Pick<CatalogVariantDetail, "brand" | "attributes">;
+  /** Null when there is none, or it stands on the cover. */
+  html: string | null | undefined;
+  facts: readonly ProductFact[];
 }) {
-  const facts = [
-    ...(product.brand ? [{ label: "Thương hiệu", value: product.brand.name }] : []),
-    ...(product.attributes ?? [])
-      .map((attribute) => ({ label: attribute.name, value: attributeText(attribute) }))
-      .filter((fact) => fact.value !== ""),
-  ];
   const [expanded, setExpanded] = useState(false);
-  if (facts.length === 0) return null;
   const shown = expanded ? facts : facts.slice(0, FACTS_FOLDED);
   return (
-    <section aria-label="Thông số sản phẩm" className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-ink-primary text-base font-semibold">Thông số sản phẩm</h2>
-        {facts.length > FACTS_FOLDED ? (
-          <Button
-            type="button"
-            variant="outline"
-            aria-expanded={expanded}
-            className="min-h-9 rounded-full px-4"
-            onClick={() => setExpanded((open) => !open)}
-          >
-            {expanded ? "Thu gọn" : "Xem thêm"}
-            <ChevronDown
-              aria-hidden
-              className={
-                expanded ? "size-4 rotate-180 transition-transform" : "size-4 transition-transform"
-              }
-            />
-          </Button>
-        ) : null}
-      </div>
-      <dl className="border-border-default divide-border-default divide-y overflow-hidden rounded-[var(--r-lg)] border text-sm">
-        {shown.map((fact) => (
-          <div key={fact.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            <dt className="bg-bg-subtle text-ink-secondary px-3 py-2.5 font-medium">
-              {fact.label}
-            </dt>
-            <dd className="bg-bg-surface text-ink-primary px-3 py-2.5">{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <DeskSection id="product-words-title" title={html ? "Mô tả" : FACTS_TITLE}>
+      {html ? (
+        <RichTextView
+          html={html}
+          className="text-read [&_:is(p,li)]:text-ink-primary max-w-[36em]"
+        />
+      ) : null}
+      {shown.length > 0 ? (
+        <Facts
+          label={FACTS_TITLE}
+          size="md"
+          className={html ? "mt-7" : ""}
+          facts={shown.map(({ label, value }) => ({ name: label, value }))}
+        />
+      ) : null}
+      {facts.length > FACTS_FOLDED ? (
+        <Button
+          type="button"
+          variant="link"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? "Thu gọn" : "Xem thêm"}
+        </Button>
+      ) : null}
+    </DeskSection>
   );
 }

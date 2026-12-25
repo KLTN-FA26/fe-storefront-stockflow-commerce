@@ -7,7 +7,7 @@
  * revision.
  */
 export const QUOTE_FIXED_QUANTITIES_NOTE =
-  "Số thùng do Sale chốt: bạn chấp nhận đúng số thùng trên báo giá.";
+  "Số thùng đã chốt: Quý khách chấp nhận đúng số thùng trên báo giá.";
 
 /** A sentence whose `action` words are the control that opens the change request (HOP-DONG-API §6). */
 export interface ChangeRequestHint {
@@ -26,10 +26,10 @@ export function quoteChangeRequestHint(withAddress: boolean): ChangeRequestHint 
       ? "Muốn đổi số lượng hoặc địa chỉ giao, hãy bấm "
       : "Muốn đổi số lượng, hãy bấm ",
     action: "Yêu cầu sửa",
-    after: " để Sale cập nhật báo giá.",
+    after: " để chúng tôi cập nhật báo giá.",
   };
 }
 
 /** BE 409 QUOTE_ACCEPTANCE_CARTONS_FIXED (HOP-DONG-API §1.6): an acceptance naming other cartons. */
 export const QUOTE_CARTONS_FIXED_MESSAGE =
-  "Số lượng do Sale chốt: chấp nhận đúng báo giá đã gửi, hoặc yêu cầu Sale sửa báo giá.";
+  "Số lượng ghi trên báo giá là số đã chốt: Quý khách chấp nhận đúng báo giá đã gửi, hoặc yêu cầu sửa báo giá.";

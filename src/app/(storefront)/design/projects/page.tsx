@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 
-import { DesignAreaSkeleton } from "@/features/product-design/components/design-area-skeleton";
 import { MockReviewPanel } from "@/features/product-design/components/mock-review-panel";
 import { ProjectListScreen } from "@/features/product-design/components/project-list-screen";
+import { ProjectListLoading } from "@/features/product-design/components/project-list-states";
 
 import type { Metadata } from "next";
 
@@ -12,9 +12,7 @@ export default function DesignProjectsPage() {
   return (
     <>
       {/* nuqs reads search params: Suspense keeps the rest of the route static. */}
-      <Suspense
-        fallback={<DesignAreaSkeleton section="projects" />}
-      >
+      <Suspense fallback={<ProjectListLoading />}>
         <ProjectListScreen />
       </Suspense>
       <MockReviewPanel />

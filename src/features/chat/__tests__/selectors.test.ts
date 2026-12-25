@@ -9,6 +9,7 @@ import {
   acceptsMessages,
   canTakeBack,
   contextHref,
+  lastLineOf,
   newestSeqOf,
   quoteButtonsOf,
   replaceMessages,
@@ -47,6 +48,42 @@ describe("quote buttons", () => {
       { action: "ACCEPT", disabled: true },
       { action: "REQUEST_CHANGES", disabled: true },
     ]);
+  });
+});
+
+describe("the last thing said, for a row of the list", () => {
+  const said = (fields: Record<string, unknown>) =>
+    lastLineOf(chatMessageDtoSchema.parse(messageJson(fields)));
+
+  it("is the words, on one line, and whether they are the customer's own", () => {
+    expect(said({ body: "Dạ,\nmai giao ạ", senderType: "AGENT" })).toEqual({
+      mine: false,
+      text: "Dạ, mai giao ạ",
+    });
+    expect(said({ body: "Cảm ơn", senderType: "CUSTOMER" })?.mine).toBe(true);
+  });
+
+  it("is what a file or a paper is, never a number", () => {
+    const attachments = [{ id: "a", fileName: "IMG_2031.png", contentType: "image/png" }];
+    expect(said({ kind: "ATTACHMENT", body: null, attachments })?.text).toBe("Đã gửi ảnh");
+    const sheet = [{ id: "a", fileName: "bang-ma-mau.pdf", contentType: "application/pdf" }];
+    expect(said({ kind: "ATTACHMENT", body: null, attachments: sheet })?.text).toBe(
+      "bang-ma-mau.pdf",
+    );
+    const card = (kind: string, payload: Record<string, unknown>) =>
+      lastLineOf(chatMessageDtoSchema.parse(cardMessageJson(kind, payload)))?.text;
+    expect(card("QUOTE", quotePayload())).toBe("Báo giá");
+    const transfer = { installmentId: "i", orderId: "o", seq: 1, transferContent: "HD-1" };
+    // The tag beside it says that it waits; the line says for how much.
+    expect(card("PAYMENT_REMINDER", { ...transfer, amount: 14_904_000, currency: "VND" })).toMatch(
+      /^Phiếu chuyển khoản, 14\.904\.000/,
+    );
+    expect(card("CSAT_SURVEY", { scale: 5 })).toBe("Đánh giá");
+  });
+
+  it("is that it was taken back", () => {
+    expect(said({ deleted: true, senderType: "CUSTOMER" })?.text).toBe("Tin nhắn đã thu hồi");
+    expect(lastLineOf(null)).toBeNull();
   });
 });
 
@@ -127,9 +164,9 @@ describe("context links (WF-02 audit item 6)", () => {
 });
 
 describe("SF-UX-26: contract and staff-only contexts", () => {
-  it("a contract opens its order's contract section once the order is known", () => {
+  it("a contract opens its place in its order once the order is known", () => {
     expect(contextHref({ kind: "CONTRACT", refId: "c-1" }, "o-1")).toBe(
-      "/account/orders/o-1#hop-dong",
+      "/account/orders/o-1?tab=contract",
     );
     expect(contextHref({ kind: "CONTRACT", refId: "c-1" })).toBeNull();
   });
@@ -216,9 +253,26 @@ describe("message replacement (socket message.updated)", () => {
   });
 });
 
-describe("SF-UX-27: what is promised about Sale's answer", () => {
-  it("'within minutes' only when the BE says it is business hours", () => {
-    expect(responseExpectationText({ withinBusinessHours: true })).toMatch(/trong ít phút/);
+describe("SF-UX-27: what is promised about our answer", () => {
+  const sunday = new Date("2026-11-29T03:00:00Z");
+
+  it("is the time the BE expects it by, with its day", () => {
+    const due = { expectedResponseAt: "2026-11-30T01:15:00Z", withinBusinessHours: true };
+    expect(responseExpectationText(due, sunday)).toBe("Dự kiến trả lời trước 08:15 ngày mai");
+  });
+
+  it("is an answer from the next opening on while nobody is at work", () => {
+    const opening = { expectedResponseAt: "2026-11-30T01:00:00Z", withinBusinessHours: false };
+    expect(responseExpectationText(opening, sunday)).toBe("Chúng tôi trả lời từ 08:00 ngày mai");
+  });
+
+  it("is nothing once that time has passed without an answer", () => {
+    const due = { expectedResponseAt: "2026-11-29T02:45:00Z", withinBusinessHours: true };
+    expect(responseExpectationText(due, sunday)).toBeNull();
+  });
+
+  it("is nothing during business hours alone, the next shift outside them", () => {
+    expect(responseExpectationText({ withinBusinessHours: true })).toBeNull();
     expect(responseExpectationText({ withinBusinessHours: null })).toBeNull();
     expect(responseExpectationText({})).toBeNull();
     expect(responseExpectationText({ withinBusinessHours: false })).toMatch(/Ngoài giờ làm việc/);

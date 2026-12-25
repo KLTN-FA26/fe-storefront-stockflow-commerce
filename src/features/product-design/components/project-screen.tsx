@@ -1,22 +1,28 @@
 "use client";
 
 import { STORE_ROUTES } from "@/constants";
-import { PageShell } from "@/components/storefront/layout";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 
 import { isDesignGone } from "../errors";
 import { useProject, useProjectDesigns } from "../queries";
-import { LauncherSignIn } from "./launcher-states";
 import { type DesignableCatalogue } from "./new-design-dialog";
-import { ProjectBody } from "./project-body";
+import { ProjectBody, type ProjectAsk } from "./project-body";
+import { ProjectsSignIn } from "./project-list-states";
 import { ProjectNotFound, ProjectReadError, ProjectSkeleton } from "./project-screen-states";
+
+import type { ReactNode } from "react";
+import type { WithQuote } from "./project-cover-standing";
 
 type ProjectScreenProps = {
   projectId: string;
-  /** The catalogue's printable products, for "Tạo bản mới trong dự án" and the clone dialog. */
+  /** The catalogue's printable products, for the first design and the next ones. */
   catalogue: DesignableCatalogue;
-  /** Open the project's quote request at once (`?ask=quote`, "Xin báo giá" on a design, K3). */
-  askQuote?: boolean;
+  /** What to open at once: `?ask=quote` ("Xin báo giá" on a design, K3), `?ask=design` (an empty project's shelf). */
+  ask?: ProjectAsk | undefined;
+  /** How far a quote request is, drawn by the page. */
+  renderProgress?: ((requestId: string) => ReactNode) | undefined;
+  /** What the quote that answered says of itself, read by the page. */
+  withQuote?: WithQuote | undefined;
 };
 
 /**
@@ -26,43 +32,24 @@ type ProjectScreenProps = {
 export function ProjectScreen(props: ProjectScreenProps) {
   const signedIn = useSignedIn();
   if (signedIn) return <SignedInProject {...props} />;
-  return (
-    <PageShell>
-      {signedIn === undefined ? (
-        <ProjectSkeleton />
-      ) : (
-        <LauncherSignIn from={STORE_ROUTES.design.project(props.projectId)} />
-      )}
-    </PageShell>
-  );
+  if (signedIn === undefined) return <ProjectSkeleton />;
+  return <ProjectsSignIn from={STORE_ROUTES.design.project(props.projectId)} />;
 }
 
-function SignedInProject({ projectId, catalogue, askQuote }: ProjectScreenProps) {
+function SignedInProject({ projectId, ...body }: ProjectScreenProps) {
   const project = useProject(projectId);
   const designs = useProjectDesigns(projectId);
-  const body = (() => {
-    // A project that is gone (reset, deleted elsewhere) is not kept on screen from the cache.
-    if (project.isError && isDesignGone(project.error)) return <ProjectNotFound />;
-    if (project.data) {
-      return (
-        <ProjectBody
-          project={project.data}
-          designs={designs}
-          catalogue={catalogue}
-          askQuote={askQuote ?? false}
-        />
-      );
-    }
-    if (project.isError) {
-      return (
-        <ProjectReadError
-          error={project.error}
-          onRetry={() => void project.refetch()}
-          retrying={project.isFetching}
-        />
-      );
-    }
-    return <ProjectSkeleton />;
-  })();
-  return <PageShell>{body}</PageShell>;
+  // A project that is gone (reset, deleted elsewhere) is not kept on screen from the cache.
+  if (project.isError && isDesignGone(project.error)) return <ProjectNotFound />;
+  if (project.data) return <ProjectBody project={project.data} designs={designs} {...body} />;
+  if (project.isError) {
+    return (
+      <ProjectReadError
+        error={project.error}
+        onRetry={() => void project.refetch()}
+        retrying={project.isFetching}
+      />
+    );
+  }
+  return <ProjectSkeleton />;
 }

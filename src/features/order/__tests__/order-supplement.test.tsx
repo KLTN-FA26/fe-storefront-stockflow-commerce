@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/error";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { amendmentContractNotice } from "../amendments";
+import { contractStateMeta } from "../contract-labels";
 import { ContractSigningActions } from "../components/contract-signing-actions";
 import { ContractSigningError } from "../components/contract-signing-error";
 import { OrderDetailScreen } from "../components/order-detail-screen";
@@ -141,6 +142,25 @@ describe("what the order page says about the contract after an amendment", () =>
     );
     expect(amendmentContractNotice(amendment, { status: "SIGNED", revision: 2 })).toBeNull();
   });
+
+  it("is left to the contract's own paper once that names the supplement it is redrawn for", () => {
+    const redrawn = {
+      status: "CHANGES_REQUESTED" as const,
+      revision: 1,
+      revisingFor: {
+        supplementQuoteId: SUPPLEMENT_ID,
+        supplementNumber: "QT-20261120-9001-BS1",
+        revision: 2,
+        appliedAt: "2026-11-20T03:00:00Z",
+      },
+    };
+    expect(amendmentContractNotice(amendment, redrawn)).toBeNull();
+    // Our doing: not "Đã yêu cầu chỉnh sửa", which says the customer asked for it.
+    expect(contractStateMeta(redrawn).label).toBe("Đang soạn lại");
+    expect(contractStateMeta({ status: "CHANGES_REQUESTED", revisingFor: null }).label).toBe(
+      "Đã yêu cầu chỉnh sửa",
+    );
+  });
 });
 
 describe("signing while a supplementary quote is open", () => {
@@ -191,7 +211,7 @@ describe("signing while a supplementary quote is open", () => {
       `/account/quotes/${SUPPLEMENT_ID}`,
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Yêu cầu chỉnh sửa" })).toBeInTheDocument(),
+      expect(screen.getByRole("button", { name: "Yêu cầu sửa" })).toBeInTheDocument(),
     );
     expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tải lên bản đã ký" })).not.toBeInTheDocument();
@@ -203,13 +223,17 @@ describe("OrderDetailScreen with a supplementary quote", () => {
     backend({ order: amendedOrder, amendments: [amendment] });
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
 
+    // It stands under the contract it changed.
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Hợp đồng" }));
     const card = within(await screen.findByRole("region", { name: S.amendedTitle }));
     expect(card.getByRole("link", { name: S.amendedBy("QT-20261120-9001-BS1") })).toHaveAttribute(
       "href",
       `/account/quotes/${SUPPLEMENT_ID}`,
     );
-    expect(card.getByText(/507\.000/)).toHaveClass("line-through");
-    expect(card.getByText(/650\.000/)).toBeInTheDocument();
+    // Said before and after, not only by a line through the first.
+    const totals = card.getByText(new RegExp(`^${S.amendedTotals}`));
+    expect(totals).toHaveTextContent(/507\.000.*650\.000/);
+    expect(within(totals).getByLabelText(S.after)).toBeInTheDocument();
     expect(card.getByRole("status")).toHaveTextContent(S.contractRevising(2));
   });
 
@@ -224,7 +248,7 @@ describe("OrderDetailScreen with a supplementary quote", () => {
     await userEvent.setup().click(await screen.findByRole("tab", { name: "Hợp đồng" }));
     expect(await screen.findByText(S.openHint("QT-20261120-9001-BS1"))).toBeInTheDocument();
     expect(get.mock.calls.some(([url]) => String(url).startsWith("/quotes"))).toBe(false);
-    expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /ký hợp đồng/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: S.amendedTitle })).not.toBeInTheDocument();
   });
 
@@ -232,7 +256,7 @@ describe("OrderDetailScreen with a supplementary quote", () => {
     const get = backend({ order: beOrder, contract: sentContract });
     renderWithProviders(<OrderDetailScreen orderId={orderId} />);
 
-    expect(await screen.findByRole("button", { name: "Ký hợp đồng" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Xem và ký hợp đồng" })).toBeInTheDocument();
     expect(get.mock.calls.some(([url]) => String(url).startsWith("/quotes"))).toBe(false);
   });
 });
@@ -254,7 +278,8 @@ it("shows the backend revisingFor notice without a signing action or quote searc
   });
   renderWithProviders(<OrderDetailScreen orderId={orderId} />);
   await userEvent.setup().click(await screen.findByRole("tab", { name: "Hợp đồng" }));
-  expect(await screen.findByText(S.revisingFor("QT-20261120-9001-BS1"))).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
+  // Said once, on the contract's own paper.
+  expect(await screen.findByText(`${S.revisingFor("QT-20261120-9001-BS1")}.`)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /ký hợp đồng/i })).not.toBeInTheDocument();
   expect(get.mock.calls.some(([url]) => String(url).startsWith("/quotes"))).toBe(false);
 });

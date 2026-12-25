@@ -14,34 +14,34 @@ const CANCELLATION_REQUEST: Record<string, StatusMeta & { note: string }> = {
   PENDING: {
     label: "Đang chờ xem xét",
     tone: "info",
-    note: "Sale đang xem xét. Đơn giữ nguyên trạng thái cho đến khi có quyết định.",
+    note: "Chúng tôi đang xem xét. Đơn giữ nguyên cho đến khi có trả lời.",
   },
   APPROVED: {
     label: "Đã chấp nhận",
     tone: "positive",
-    note: "Sale đã chấp nhận yêu cầu hủy của bạn.",
+    note: "Chúng tôi đã chấp nhận yêu cầu hủy của Quý khách.",
   },
   REJECTED: {
     label: "Không được chấp nhận",
     tone: "warning",
-    note: "Sale không chấp nhận yêu cầu hủy nên đơn vẫn được xử lý bình thường.",
+    note: "Chúng tôi chưa thể hủy đơn này nên đơn vẫn được làm tiếp.",
   },
   EXPIRED: {
     label: "Đã đóng",
     tone: "muted",
-    note: "Đơn đã chuyển sang bước khác trước khi Sale kịp quyết định, nên yêu cầu hủy đã được đóng.",
+    note: "Đơn đã sang bước khác trước khi chúng tôi kịp trả lời, nên yêu cầu hủy đã đóng.",
   },
 };
 export const cancellationRequestMeta = (status: string) =>
   CANCELLATION_REQUEST[status] ?? {
     label: "Đang cập nhật",
     tone: "neutral" as const,
-    note: "Hãy hỏi Sale ngay trong cuộc trò chuyện nếu bạn cần biết tình trạng yêu cầu hủy.",
+    note: "Quý khách nhắn tại đây nếu cần biết yêu cầu hủy đang ở đâu.",
   };
 /** Sales' own answer is shown for a decision only: an expiry's note is system text. */
 export const showsDecisionNote = (status: string) => status === "APPROVED" || status === "REJECTED";
 
-/** D11.2: a resolved request with nothing refunded never reads "Đã hoàn tiền" (WF-05 Q-4, SF-01). */
+/** D11.2: a resolved request with nothing refunded never reads "Được hoàn tiền" (WF-05 Q-4, SF-01). */
 export function returnRequestMeta(status: string, refundedAmount: number | null | undefined) {
   if (status === "RESOLVED" && !((refundedAmount ?? 0) > 0)) return RETURN_NOT_REFUNDED_META;
   const known = (RETURN_STATUSES as readonly string[]).includes(status);
@@ -50,24 +50,27 @@ export function returnRequestMeta(status: string, refundedAmount: number | null 
     : RETURN_STATUS_META.UNKNOWN;
 }
 
-/** D11.3: the failed delivery's case, as the customer follows it (P7 — 17 §5.7; no fault group, no basis note). */
+/**
+ * D11.3: the failed delivery's case, as the customer follows it (P7, 17 §5.7; no fault group, no basis note), in the
+ * words of the order's own page.
+ */
 const DELIVERY_FAILURE: Record<string, StatusMeta> = {
   OPEN: { label: "Chờ thống nhất cách xử lý", tone: "warning" },
-  REDELIVERY: { label: "Sẽ giao lại", tone: "info" },
-  AWAITING_CUSTOMER: { label: "Đang giữ hàng chờ bạn nhận", tone: "warning" },
+  REDELIVERY: { label: "Chờ giao lại", tone: "info" },
+  AWAITING_CUSTOMER: { label: "Hàng đang giữ ở kho", tone: "warning" },
   REDELIVERED: { label: "Đã giao lại", tone: "positive" },
-  CANCELLED: { label: "Đã hủy phần chưa giao", tone: "muted" },
+  CANCELLED: { label: "Đã dừng phần này", tone: "muted" },
 };
 export const deliveryFailureMeta = (status: string) =>
   meta(DELIVERY_FAILURE, status, "Đang cập nhật");
 
 /** What the customer does next, per case status. */
 export const DELIVERY_FAILURE_HELP: Record<string, string> = {
-  OPEN: "Giao không thành công. Sale sẽ liên hệ bạn ngay tại đây để thống nhất cách xử lý: giao lại, giao kèm đợt sau, giao tới địa chỉ mới, giữ hàng chờ bạn nhận, hoặc chấm dứt phần chưa giao.",
-  REDELIVERY: "Sale đã xếp lịch giao lại phần hàng này.",
-  AWAITING_CUSTOMER: "Hàng được giữ ở kho chờ bạn nhận. Hãy hẹn ngày nhận với Sale ngay tại đây.",
-  REDELIVERED: "Phần hàng giao không thành công đã được giao lại.",
-  CANCELLED: "Phần hàng chưa giao đã được hủy theo thỏa thuận với Sale.",
+  OPEN: "Quý khách chọn cùng chúng tôi ngay tại đây: giao lại, giao kèm đợt sau, giao tới địa chỉ mới, giữ hàng ở kho hoặc bỏ phần chưa giao.",
+  REDELIVERY: "Chúng tôi đã xếp lịch giao lại phần hàng này.",
+  AWAITING_CUSTOMER: "Hàng đang ở kho. Quý khách nhắn ngày nhận tại đây.",
+  REDELIVERED: "Phần hàng này đã được giao lại.",
+  CANCELLED: "Phần hàng chưa giao đã được hủy theo thỏa thuận với Quý khách.",
 };
 
 export const deliveryFailureHelp = (payload: {
@@ -77,7 +80,6 @@ export const deliveryFailureHelp = (payload: {
   payload.status === "OPEN" && payload.awaitingReceipt
     ? FINAL.awaitingReceipt
     : DELIVERY_FAILURE_HELP[payload.status];
-export const deliveryFailureDueText = FINAL.replyBefore;
 
 /** How the goods go again: the P7 decision (17 §4.15 bước 64) or the older ALONE / WITH_BATCH mode. */
 export function redeliveryText(
@@ -89,7 +91,7 @@ export function redeliveryText(
     return batchSeq ? `Giao cùng đợt ${batchSeq}` : "Giao cùng đợt sau";
   }
   if (mode === "REDELIVER_NEW_ADDRESS") return "Giao tới địa chỉ mới theo phụ lục";
-  if (mode === "HOLD_FOR_CUSTOMER") return "Giữ hàng ở kho chờ bạn nhận";
+  if (mode === "HOLD_FOR_CUSTOMER") return "Giữ hàng ở kho chờ Quý khách nhận";
   return null;
 }
 

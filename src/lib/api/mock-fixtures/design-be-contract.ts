@@ -154,6 +154,8 @@ export function beDraft(dto: DesignDto, templateCode: string | undefined): Recor
     reviewRequestedAt: dto.submittedAt,
     reviewedAt: dto.status === "APPROVED" ? dto.approvedAt : returned?.returnedAt,
     reviewNotes: returned?.reason,
+    print: dto.print,
+    unitsPerCarton: dto.unitsPerCarton,
     updatedAt: dto.updatedAt,
   };
 }

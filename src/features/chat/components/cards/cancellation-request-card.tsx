@@ -1,57 +1,57 @@
 "use client";
 
-import Link from "next/link";
-
 import { STORE_ROUTES } from "@/constants";
 import { formatDateTime } from "@/lib/format/date";
 
+import { Facts } from "@/components/storefront/desk/paper";
+
 import { cancellationRequestMeta, showsDecisionNote } from "../../after-sales-labels";
+import { useGoods } from "../use-goods";
+
+import { cardMoney, Slip, SlipLink } from "./slip";
+
 import type { CancellationRequestCardPayload } from "../../card-payloads-after-sales";
-import { CARD_LINK, CardFrame, Fact, Facts, cardMoney } from "./card-frame";
 
 /**
  * CANCELLATION_REQUEST card (CHAT-HOP-DONG D11.1, 17 §4.8): the customer's request to cancel an order, updated in
  * place until Sales decide. No button: the order page holds the request and its decision (16 BR-03).
  */
 export function CancellationRequestCard({ payload }: { payload: CancellationRequestCardPayload }) {
+  const { goods, name } = useGoods({ orderId: payload.orderId });
   const status = cancellationRequestMeta(payload.status);
   const decided = showsDecisionNote(payload.status);
   const retained = payload.retainedAmount ?? 0;
   return (
-    <CardFrame
-      eyebrow="Yêu cầu hủy đơn"
-      title={payload.orderNumber ?? "Đơn hàng"}
-      status={status}
-      footer={
-        <Link href={STORE_ROUTES.account.orders.detail(payload.orderId)} className={CARD_LINK}>
-          Xem đơn hàng
-        </Link>
+    <Slip
+      kind="Yêu cầu hủy đơn"
+      number={payload.orderNumber}
+      state={status}
+      title={name}
+      goods={goods}
+      actions={
+        <SlipLink href={STORE_ROUTES.account.orders.detail(payload.orderId)}>Xem đơn hàng</SlipLink>
       }
     >
-      <p className="text-ink-secondary">{status.note}</p>
-      <Facts>
-        {payload.requestedAt ? (
-          <Fact label="Gửi lúc" numeric>
-            {formatDateTime(payload.requestedAt)}
-          </Fact>
-        ) : null}
-        {payload.decidedAt && decided ? (
-          <Fact label="Sale quyết định lúc" numeric>
-            {formatDateTime(payload.decidedAt)}
-          </Fact>
-        ) : null}
-        {payload.status === "APPROVED" && retained > 0 ? (
-          <Fact label="Chi phí phần việc đã làm" numeric>
-            {cardMoney(retained, payload.currency)}
-          </Fact>
-        ) : null}
-      </Facts>
+      <p className="max-w-[38em] text-pretty">{status.note}</p>
       {payload.decisionNote && decided ? (
-        <p className="bg-bg-subtle text-ink-primary rounded-[var(--r-md)] px-3 py-2">
-          <span className="text-ink-secondary block text-xs">Sale trả lời</span>
+        <p className="max-w-[38em] text-pretty">
+          <span className="text-ink-secondary block">Trả lời của chúng tôi</span>
           {payload.decisionNote}
         </p>
       ) : null}
-    </CardFrame>
+      <Facts
+        size="md"
+        facts={[
+          payload.decidedAt && decided
+            ? { name: "Trả lời lúc", value: formatDateTime(payload.decidedAt) }
+            : payload.requestedAt
+              ? { name: "Gửi lúc", value: formatDateTime(payload.requestedAt) }
+              : null,
+          payload.status === "APPROVED" && retained > 0
+            ? { name: "Chi phí phần việc đã làm", value: cardMoney(retained, payload.currency) }
+            : null,
+        ]}
+      />
+    </Slip>
   );
 }

@@ -17,6 +17,11 @@ import { OrderHelpCard } from "../components/order-help-card";
 import { ReturnRequestScreen } from "../components/return-request-screen";
 import {
   allowedReturnReasons,
+  amountOf,
+  deliveredText,
+  lastDayOf,
+  numberedDeliveries,
+  pastDeliveries,
   quantitiesFor,
   returnClaims,
   returnFormSchema,
@@ -89,9 +94,17 @@ const storeFailure = () =>
     status: 502,
   } as AxiosResponse);
 
+const goodsPart = () => screen.findByRole("region", { name: "Hàng muốn trả" });
+/** Goods to choose from, by their code here (the fixture has no names); a chosen one is named on the slip as well. */
+const tileOf = async (sku: string, on?: HTMLElement) =>
+  (await within(on ?? (await goodsPart())).findByText(sku)).closest("li")!;
+/** All that came on one delivery. */
+const deliveryGoods = (name: string) => screen.findByRole("group", { name });
+const more = (tile: HTMLElement) => within(tile).getByRole("button", { name: "Tăng số lượng" });
+const slip = () => screen.getByRole("region", { name: "Phiếu trả hàng" });
+
 async function fillTeeDamagedWithPhoto() {
-  const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
-  await userEvent.click(within(teeRow).getByRole("button", { name: "Tăng số lượng" }));
+  await userEvent.click(more(await tileOf("TEE-CLASSIC-WHT-M")));
   await userEvent.click(screen.getByRole("radio", { name: /Hư hỏng khi vận chuyển/ }));
   await userEvent.upload(
     screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
@@ -103,6 +116,7 @@ beforeEach(() => {
   signIn();
   // jsdom has no SubtleCrypto: the slot request needs the photo's SHA-256.
   vi.stubGlobal("crypto", webcrypto);
+  vi.stubGlobal("scrollTo", vi.fn());
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -312,13 +326,13 @@ describe("returns in whole cartons (chốt 2026-12-05; 17 §4.10 bước 39)", (
     storeAnswers().mockResolvedValue({ status: 200 } as AxiosResponse);
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
 
-    const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
-    expect(within(teeRow).getByText(/Đã giao 3 thùng \(1\.000 cái\/thùng\)/)).toBeInTheDocument();
-    expect(within(teeRow).getByText(/Còn trả được 3 thùng/)).toBeInTheDocument();
-    const more = within(teeRow).getByRole("button", { name: "Tăng số lượng" });
-    await userEvent.click(more);
-    await userEvent.click(more);
-    expect(within(teeRow).getByText("= 2.000 cái")).toBeInTheDocument();
+    const tee = await tileOf("TEE-CLASSIC-WHT-M");
+    expect(within(tee).getByText(/Đã giao 3 thùng \(1\.000 cái\/thùng\)/)).toBeInTheDocument();
+    // All that came can go back: nothing more to say of it.
+    expect(within(tee).queryByText(/Còn trả được/)).toBeNull();
+    await userEvent.click(more(tee));
+    await userEvent.click(more(tee));
+    expect(within(slip()).getByText("2 thùng (2.000 cái)")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: /Hư hỏng khi vận chuyển/ }));
     await userEvent.upload(
       screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
@@ -330,15 +344,112 @@ describe("returns in whole cartons (chốt 2026-12-05; 17 §4.10 bước 39)", (
     expect(post.mock.calls[0]![1]).toMatchObject({ lines: [{ orderLineId: TEE, quantity: 2000 }] });
   });
 
-  it("sends the loose rest that is not a whole carton to Sale", async () => {
+  it("takes all that came of the goods back with one press", async () => {
+    backend(inCartons());
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Trả hết TEE-CLASSIC-WHT-M" }));
+    expect(within(slip()).getByText("3 thùng (3.000 cái)")).toBeInTheDocument();
+    expect(more(await tileOf("TEE-CLASSIC-WHT-M"))).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^Trả hết/ })).toBeNull();
+  });
+
+  it("sends the loose rest that is not a whole carton to us", async () => {
     backend(inCartons({ quantity: 400, cartons: null }));
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
 
-    const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
-    expect(within(teeRow).getByText("Không trả thêm được")).toBeInTheDocument();
+    const tee = await tileOf("TEE-CLASSIC-WHT-M");
+    expect(within(tee).getByText("Không trả thêm được")).toBeInTheDocument();
     expect(
-      within(teeRow).getByText(/Còn 400 cái lẻ không đủ thùng — chat với Sale/),
+      within(tee).getByText(/Còn 400 cái lẻ không đủ thùng, Quý khách nhắn cho chúng tôi/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("what the page says of the goods and the days", () => {
+  const S1 = "5e000000-0000-4000-8000-000000000001";
+  const S2 = "5e000000-0000-4000-8000-000000000002";
+  const arrived = (shipmentId: string, outcomeAt: string, status = "DELIVERED") => ({
+    shipmentId,
+    shipmentCode: null as string | null,
+    status,
+    outcomeAt,
+    lines: null,
+  });
+  const order = (...shipments: ReturnType<typeof arrived>[]) =>
+    orderDtoSchema.parse({ ...delivered(), shipments });
+  const open = (one: ReturnType<typeof pastDeliveries>[number], over = {}) => ({
+    ...one,
+    windowOpen: true,
+    returnable: true,
+    ...over,
+  });
+
+  it("counts in cartons as long as they are whole", () => {
+    expect(amountOf({ unitsPerCarton: 1000 }, 3000)).toBe("3 thùng");
+    expect(amountOf({ unitsPerCarton: 1000 }, 2400)).toBe("2.400 cái");
+    expect(amountOf({ unitsPerCarton: null }, 12)).toBe("12 cái");
+    const lines = returnableLines(orderDtoSchema.parse(inCartons()).lines, []);
+    expect(deliveredText(lines)).toBe("TEE-CLASSIC-WHT-M 3 thùng, MUG-CERAMIC-11OZ 1 cái");
+  });
+
+  it("knows until when each delivery could be claimed, for the page that says it is over", () => {
+    const past = pastDeliveries(
+      order(
+        arrived(S1, "2026-10-16T03:00:00Z"),
+        arrived(S2, "2026-10-17T03:00:00Z", "HANDED_OVER"),
+      ),
+      7,
+    );
+    expect(past.map(({ shipmentId }) => shipmentId)).toEqual([S1]);
+    // The 23rd is the last day; it ends at midnight in Vietnam.
+    expect(past[0]!.windowEnd?.toISOString()).toBe("2026-10-23T17:00:00.000Z");
+  });
+
+  it("numbers deliveries as the order's page does, a failed one counted too, the newest first", () => {
+    const coded = (n: number, shipmentId: string, status = "DELIVERED") => ({
+      ...arrived(shipmentId, `2026-10-${15 + n}T03:00:00Z`, status),
+      shipmentCode: `SO-1-S${n}`,
+    });
+    const delivered = order(
+      coded(1, S1),
+      coded(2, "5b1f0000-0000-4000-8000-0000000000ff", "DELIVERY_FAILED"),
+      coded(3, S2),
+    );
+    const numbers = numberedDeliveries(delivered, pastDeliveries(delivered, 7));
+    expect(numbers.map(({ number, shipment }) => [number, shipment.shipmentId])).toEqual([
+      [3, S2],
+      [1, S1],
+    ]);
+    // Deliveries without a code can only be counted.
+    const nameless = order(
+      arrived(S1, "2026-10-16T03:00:00Z"),
+      arrived(S2, "2026-10-17T03:00:00Z"),
+    );
+    expect(
+      numberedDeliveries(nameless, pastDeliveries(nameless, 7)).map(({ number }) => number),
+    ).toEqual([2, 1]);
+  });
+
+  it("names a last day only when it is one, and still ahead", () => {
+    const [first, second] = pastDeliveries(
+      order(arrived(S1, "2026-10-16T03:00:00Z"), arrived(S2, "2026-10-18T03:00:00Z")),
+      7,
+    );
+    const both = { shipments: [open(first!), open(second!)] };
+    const dayOf = (iso: string | null) => iso?.slice(0, 10) ?? null;
+    expect(lastDayOf(both, undefined, 7)).toBeNull();
+    expect(dayOf(lastDayOf(both, S1, 7))).toBe("2026-10-23");
+    expect(dayOf(lastDayOf(both, S2, 7))).toBe("2026-10-25");
+    // Two deliveries of one day: the day is known before either is chosen.
+    const sameDay = { ...both, shipments: [open(first!), open({ ...first!, shipmentId: S2 })] };
+    expect(dayOf(lastDayOf(sameDay, undefined, 7))).toBe("2026-10-23");
+    // The BE takes it back past our own count (a contract with more days): no day gone by is named.
+    const late = { ...both, shipments: [open(first!, { windowOpen: false })] };
+    expect(lastDayOf(late, S1, 7)).toBeNull();
+    expect(dayOf(lastDayOf({ shipments: [], deliveredAt: "2026-10-16T03:00:00Z" }, "", 7))).toBe(
+      "2026-10-23",
+    );
   });
 });
 
@@ -437,10 +548,64 @@ describe("ReturnRequestScreen (kltn-docs 17 §4.10)", () => {
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
 
     expect(await screen.findByRole("radio", { name: /^Khác/ })).toBeInTheDocument();
-    const mugRow = screen.getByText("MUG-CERAMIC-11OZ").closest("li")!;
-    await userEvent.click(within(mugRow).getByRole("button", { name: "Tăng số lượng" }));
+    await userEvent.click(more(await tileOf("MUG-CERAMIC-11OZ")));
     expect(screen.queryByRole("radio", { name: /^Khác/ })).toBeNull();
     expect(screen.getByText(/chỉ nhận trả khi có lỗi cụ thể/)).toBeInTheDocument();
+  });
+
+  it("never offers OTHER where every line is printed: it could not be sent", async () => {
+    const order = delivered();
+    backend({ ...order, lines: order.lines.filter((line) => line.lineId === MUG) });
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+
+    expect(await screen.findByRole("radio", { name: /Giao sai hàng/ })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /^Khác/ })).toBeNull();
+  });
+
+  it("says how long there is to send it", async () => {
+    backend(delivered(1));
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+    expect(await screen.findByText(/Còn 6 ngày để gửi yêu cầu/)).toBeInTheDocument();
+  });
+
+  it("fills the slip in as the claim is written", async () => {
+    backend(delivered());
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+    await goodsPart();
+    expect(within(slip()).getAllByText("Chưa chọn")).toHaveLength(2);
+    expect(within(slip()).getByText("Chưa có")).toBeInTheDocument();
+
+    await fillTeeDamagedWithPhoto();
+    expect(within(slip()).getByText("TEE-CLASSIC-WHT-M")).toBeInTheDocument();
+    expect(within(slip()).getByText("Hư hỏng khi vận chuyển")).toBeInTheDocument();
+    expect(within(slip()).getByText("1 ảnh")).toBeInTheDocument();
+  });
+
+  it("leads to the first part with something missing", async () => {
+    backend(delivered());
+    const post = vi.spyOn(api, "post");
+    renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
+    const goods = await goodsPart();
+    const send = () =>
+      userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu trả hàng" }));
+
+    await send();
+    // Told by the number one is led to, not by an alert of its own.
+    const missing = "Quý khách chọn ít nhất một mặt hàng và số lượng muốn trả.";
+    expect(await within(goods).findByText(missing)).toBeInTheDocument();
+    const [number] = within(goods).getAllByRole("textbox");
+    expect(number).toBeInvalid();
+    expect(number).toHaveAccessibleDescription(missing);
+    expect(goods).toContainElement(document.activeElement as HTMLElement);
+
+    await userEvent.click(more(await tileOf("TEE-CLASSIC-WHT-M")));
+    await send();
+    const faults = screen.getByRole("region", { name: "Lỗi của hàng" });
+    await vi.waitFor(() => expect(faults).toContainElement(document.activeElement as HTMLElement));
+    expect(within(faults).getByRole("radiogroup")).toHaveAccessibleDescription(
+      "Quý khách chọn lỗi của hàng.",
+    );
+    expect(post).not.toHaveBeenCalled();
   });
 
   it("refuses a video before anything is sent", async () => {
@@ -448,7 +613,7 @@ describe("ReturnRequestScreen (kltn-docs 17 §4.10)", () => {
     const post = vi.spyOn(api, "post");
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
 
-    await screen.findByText("TEE-CLASSIC-WHT-M");
+    await goodsPart();
     // As if the browser's picker let it through (drag and drop does not read `accept`).
     await userEvent
       .setup({ applyAccept: false })
@@ -465,20 +630,21 @@ describe("ReturnRequestScreen (kltn-docs 17 §4.10)", () => {
     backend(delivered());
     const post = vi.spyOn(api, "post");
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
-    const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
-    await userEvent.click(within(teeRow).getByRole("button", { name: "Tăng số lượng" }));
+    await userEvent.click(more(await tileOf("TEE-CLASSIC-WHT-M")));
     await userEvent.click(screen.getByRole("radio", { name: /Giao sai hàng/ }));
     await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu trả hàng" }));
-    expect(await screen.findByText("Thêm ít nhất 1 ảnh cho thấy vấn đề.")).toBeInTheDocument();
+    expect(await screen.findByText("Quý khách thêm ít nhất 1 ảnh chụp lỗi.")).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   });
 
   it("explains that the 7-day window has passed", async () => {
     backend(delivered(10));
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
-    expect(
-      await screen.findByText("Không thể gửi yêu cầu trả hàng cho đơn này"),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Đã hết hạn trả hàng" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nhắn cho chúng tôi" })).toHaveAttribute(
+      "href",
+      `/chat/new?kind=ORDER&id=${orderId}`,
+    );
     expect(screen.queryByRole("button", { name: "Gửi yêu cầu trả hàng" })).toBeNull();
   });
 });
@@ -502,10 +668,11 @@ describe("ReturnRequestScreen — an order delivered in several shipments (WF-05
     }));
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
 
-    expect(await screen.findByText("Chọn lần giao ở trên để chọn sản phẩm.")).toBeInTheDocument();
+    // This BE does not say what came on each: the goods stand there once their delivery is chosen.
+    const second = await deliveryGoods("Lần giao 2");
+    expect(within(await goodsPart()).queryByText("TEE-CLASSIC-WHT-M")).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: /Lần giao 2/ }));
-    const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
-    await userEvent.click(within(teeRow).getByRole("button", { name: "Tăng số lượng" }));
+    await userEvent.click(more(await tileOf("TEE-CLASSIC-WHT-M", second)));
     await userEvent.click(screen.getByRole("radio", { name: /Giao sai hàng/ }));
     await userEvent.upload(
       screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
@@ -540,10 +707,12 @@ describe("ReturnRequestScreen — an order delivered in several shipments (WF-05
     expect(screen.queryByRole("radio", { name: /Lần giao/ })).toBeNull();
   });
 
-  it("sends the customer to Sale when the deliveries carry no id", async () => {
+  it("sends the customer to us when the deliveries carry no id", async () => {
     backend({ ...delivered(), shipments: [shipment(null, 1, 2), shipment(null, 2, 1)] });
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
-    expect(await screen.findByText(/Vui lòng liên hệ Sale/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Quý khách nhắn cho chúng tôi để mở yêu cầu/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Gửi yêu cầu trả hàng" })).toBeNull();
   });
 
@@ -571,20 +740,24 @@ describe("ReturnRequestScreen — an order delivered in several shipments (WF-05
     }));
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
 
-    await userEvent.click(await screen.findByRole("radio", { name: /Lần giao 1/ }));
-    expect(screen.getByText(/tính theo lần giao đã chọn/)).toBeInTheDocument();
-    const mugRow = screen.getByText("MUG-CERAMIC-11OZ").closest("li")!;
-    expect(within(mugRow).getByText("Không trả thêm được")).toBeInTheDocument();
-    const teeRow = screen.getByText("TEE-CLASSIC-WHT-M").closest("li")!;
-    await userEvent.click(within(teeRow).getByRole("button", { name: "Tăng số lượng" }));
-    await userEvent.click(within(teeRow).getByRole("button", { name: "Tăng số lượng" }));
-    expect(within(teeRow).getByRole("button", { name: "Tăng số lượng" })).toBeDisabled();
+    // What came on each delivery stands with it; picking there chooses that delivery.
+    const first = await deliveryGoods("Lần giao 1");
+    const second = await deliveryGoods("Lần giao 2");
+    expect(
+      within(await tileOf("MUG-CERAMIC-11OZ", first)).getByText("Không trả thêm được"),
+    ).toBeInTheDocument();
+    const tee = await tileOf("TEE-CLASSIC-WHT-M", first);
+    await userEvent.click(more(tee));
+    expect(screen.getByRole("radio", { name: /Lần giao 1/ })).toBeChecked();
+    await userEvent.click(more(tee));
+    expect(more(tee)).toBeDisabled();
 
     // The second delivery brought no mug and one tee: the two chosen tees refit to that one.
     await userEvent.click(screen.getByRole("radio", { name: /Lần giao 2/ }));
-    expect(screen.queryByText("MUG-CERAMIC-11OZ")).toBeNull();
-    const teeOnS2 = screen.getByText("TEE-CLASSIC-WHT-M").closest("li")!;
-    expect(within(teeOnS2).getByRole("button", { name: "Tăng số lượng" })).toBeDisabled();
+    expect(within(second).queryByText("MUG-CERAMIC-11OZ")).toBeNull();
+    expect(more(await tileOf("TEE-CLASSIC-WHT-M", second))).toBeDisabled();
+    expect(within(tee).getByRole("textbox")).toHaveValue("0");
+    expect(within(slip()).getByText("1 cái")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: /Giao sai hàng/ }));
     await userEvent.upload(
       screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
@@ -618,9 +791,12 @@ describe("ReturnRequestScreen — an order delivered in several shipments (WF-05
       ],
     });
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
-    const first = await screen.findByRole("radio", { name: /Lần giao 1/ });
-    expect(first).toBeDisabled();
-    expect(screen.getByText("Không còn sản phẩm nào trả được")).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /Lần giao 1/ })).toBeDisabled();
+    const first = await deliveryGoods("Lần giao 1");
+    expect(within(first).getByText("Đã có yêu cầu trả hàng")).toBeInTheDocument();
+    // What it brought is still told, with nothing to choose.
+    expect(within(first).getByText("TEE-CLASSIC-WHT-M 1 cái")).toBeInTheDocument();
+    expect(within(first).queryByRole("textbox")).toBeNull();
     expect(screen.getByRole("radio", { name: /Lần giao 2/ })).toBeChecked();
   });
 
@@ -646,9 +822,10 @@ describe("ReturnRequestScreen — an order delivered in several shipments (WF-05
     const first = await screen.findByRole("radio", { name: /Lần giao 1/ });
     expect(first).toBeEnabled();
     expect(first).toBeChecked();
-    expect(screen.getByText("Còn đổi / trả được")).toBeInTheDocument();
+    expect(screen.getByText("Vẫn trả được")).toBeInTheDocument();
+    expect(screen.queryByText(/ngày để gửi yêu cầu/)).toBeNull();
     expect(screen.getByRole("radio", { name: /Lần giao 2/ })).toBeDisabled();
-    expect(screen.getByText("Đã quá hạn đổi / trả")).toBeInTheDocument();
+    expect(screen.getByText(/^Đã hết hạn trả ngày/)).toBeInTheDocument();
   });
 
   it("says nothing is left to return when the BE takes no line of the only delivery", async () => {
@@ -665,7 +842,7 @@ describe("ReturnRequestScreen — an order delivered in several shipments (WF-05
     });
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
     expect(
-      await screen.findByText(/Hiện không còn sản phẩm nào của đơn trả được/),
+      await screen.findByRole("heading", { name: "Không còn hàng nào trả được" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Gửi yêu cầu trả hàng" })).toBeNull();
   });
@@ -703,15 +880,14 @@ describe("ReturnRequestScreen — an order delivered in several shipments (WF-05
       new ApiError(422, "RETURN_SHIPMENT_REQUIRED", "Name the delivery"),
     );
     renderWithProviders(<ReturnRequestScreen orderId={orderId} />);
-    const teeRow = (await screen.findByText("TEE-CLASSIC-WHT-M")).closest("li")!;
-    await userEvent.click(within(teeRow).getByRole("button", { name: "Tăng số lượng" }));
+    await userEvent.click(more(await tileOf("TEE-CLASSIC-WHT-M")));
     await userEvent.click(screen.getByRole("radio", { name: /Giao sai hàng/ }));
     await userEvent.upload(
       screen.getByLabelText("Ảnh chụp lỗi hoặc hư hỏng"),
       new File(["x"], "sai.jpg", { type: "image/jpeg" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu trả hàng" }));
-    expect(await screen.findByText(/hãy chọn lần giao có hàng muốn trả/)).toBeInTheDocument();
+    expect(await screen.findByText(/chọn lần giao có hàng muốn trả/)).toBeInTheDocument();
   });
 });
 
@@ -744,7 +920,11 @@ describe("OrderHeaderActions return button (under Đặt lại)", () => {
       <OrderHeaderActions order={order} returnHref={`/account/orders/${orderId}/return`} />,
     );
     const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["Đặt lại", "Yêu cầu trả hàng"]);
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Đặt lại",
+      "Yêu cầu trả hàng",
+      "Nhắn về đơn này",
+    ]);
     expect(
       screen.getByRole("link", { name: "Yêu cầu trả hàng cho đơn SO-20260910-900001" }),
     ).toHaveAttribute("href", `/account/orders/${orderId}/return`);

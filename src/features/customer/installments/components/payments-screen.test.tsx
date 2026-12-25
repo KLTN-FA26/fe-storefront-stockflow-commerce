@@ -2,13 +2,14 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "@/lib/api/client";
-import { seedMockCustomerNotifications } from "@/lib/api/mock-fixtures/notifications";
 import { notificationDto } from "@/features/notification/schemas";
+import { api } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/error";
+import { seedMockCustomerNotifications } from "@/lib/api/mock-fixtures/notifications";
 import { beInstallment } from "@/lib/installments/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { paymentRows, paymentsTotals } from "../filters";
+import { stubSeen } from "../../shared/seen-stub";
 import { PAYMENTS_POLL_MS } from "../live";
 import { PaymentsScreen } from "./payments-screen";
 
@@ -18,6 +19,7 @@ const notDue = beInstallment({
   installmentId: id(2),
   seq: 2,
   name: "Trước giao",
+  milestone: "BEFORE_DELIVERY",
   status: "NOT_DUE",
   paidAmount: 0,
   outstanding: 200_000,
@@ -43,31 +45,36 @@ const overdue = beInstallment({
   dueDate: "2026-10-01",
 });
 
+const READS = ["payment-installments:READ"];
+const pageOf = (items: unknown[]) => ({
+  items,
+  page: 0,
+  size: 200,
+  totalElements: items.length,
+  totalPages: 1,
+  hasNext: false,
+  hasPrevious: false,
+});
+
+/** The BE as the page asks it: `items` may change between two readings. */
 function backend(
-  permissions = ["payment-installments:READ"],
-  items = [paid, notDue, due, overdue],
+  items: () => unknown[] = () => [paid, notDue, due, overdue],
+  permissions: string[] = READS,
 ) {
   return vi.spyOn(api, "get").mockImplementation(async (url: string) => {
     if (url === "/identity/me/permissions") {
       return { data: { roles: ["CUSTOMER"], permissions, dataScope: "OWN" } };
     }
-    if (url === "/installments/me") {
-      return {
-        data: {
-          items,
-          page: 0,
-          size: 200,
-          totalElements: items.length,
-          totalPages: 1,
-          hasNext: false,
-          hasPrevious: false,
-        },
-      };
+    if (url === "/installments/me") return { data: pageOf(items()) };
+    if (url === "/installments/me/bank-transactions") return { data: pageOf([]) };
+    if (url.startsWith("/orders/me/")) {
+      return { data: { lines: [{ sku: "CUP-1", designName: "Ly mùa lễ hội" }] } };
     }
     if (url.endsWith("/transfer-instructions")) {
+      const installmentId = url.split("/").at(-2)!;
       return {
         data: {
-          installmentId: url.split("/").at(-2),
+          installmentId,
           contractNumber: "HD-20261108-000007-1",
           orderNumber: "SO-20260907-000431",
           seq: 4,
@@ -77,195 +84,326 @@ function backend(
           accountName: "CONG TY TNHH STOCKFLOW",
           amountDue: 254_900,
           currency: "VND",
-          reference: "HD-20261108-000007-1 DOT4",
+          reference: `HD-20261108-000007-1 DOT${installmentId.at(-1)}`,
           vietQr: "mock-vietqr-payload",
         },
       };
     }
-    throw new Error(`unexpected GET ${url}`);
+    // A settled answer: anything else would be asked for again.
+    throw new ApiError(404, "NOT_FOUND", `nothing at ${url}`);
   });
 }
 
-beforeEach(() => signIn());
+const slip = () => screen.findByRole("region", { name: "Phiếu chuyển khoản" });
+const transferButtons = () =>
+  screen.getAllByRole("button", { name: /^(Xem|Đang hiện) thông tin chuyển khoản/ });
+
+beforeEach(() => {
+  stubSeen();
+  signIn();
+});
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   signOut();
 });
 
 describe("PaymentsScreen (SF-UX-39)", () => {
-  it("opens the installment QR from the parsed payment reminder link", async () => {
+  it("lists what is still to pay under its order, the overdue one first, its slip lying ready", async () => {
+    const get = backend();
+    renderWithProviders(<PaymentsScreen />);
+
+    const group = await screen.findByRole("region", { name: /^Ly mùa lễ hội Đơn / });
+    const rows = within(group).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(/Quá hạn/);
+    expect(rows[1]).toHaveTextContent("Chờ thanh toán");
+    const later = within(
+      screen.getByRole("region", { name: /^Chưa đến hạn\s*· 1 đợt · 200\.000/ }),
+    );
+    expect(later.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("region", { name: /^Đến hạn\s*· 2 đợt · 554\.900/ })).toContainElement(
+      group,
+    );
+    expect(get).toHaveBeenCalledWith(
+      "/installments/me",
+      expect.objectContaining({ params: { page: 0, size: 200 } }),
+    );
+    expect(within(group).getByRole("link", { name: /^Hợp đồng/ })).toHaveAttribute(
+      "href",
+      `/account/orders/${due.orderId}?tab=contract`,
+    );
+
+    expect(await within(await slip()).findByText("HD-20261108-000007-1 DOT4")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Mã VietQR chuyển khoản" })).toBeInTheDocument();
+    expect(transferButtons().map((button) => button.getAttribute("aria-pressed"))).toEqual([
+      "true",
+      "false",
+    ]);
+  });
+
+  it("puts another installment on the slip from its row, or by stepping through those due", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderWithProviders(<PaymentsScreen />);
+    await screen.findByText("HD-20261108-000007-1 DOT4");
+
+    await user.click(screen.getByRole("button", { name: /^Chuyển khoản trước, Đợt 2/ }));
+    expect(await screen.findByText("HD-20261108-000007-1 DOT2")).toBeInTheDocument();
+    expect(screen.queryByText("HD-20261108-000007-1 DOT4")).not.toBeInTheDocument();
+
+    await user.click(transferButtons()[0]!);
+    await user.click(await screen.findByRole("button", { name: "Đợt tiếp theo" }));
+    expect(await screen.findByText("HD-20261108-000007-1 DOT3")).toBeInTheDocument();
+    // Two are due: the one not due yet is no step of theirs.
+    expect(screen.getByRole("button", { name: "Đợt tiếp theo" })).toBeDisabled();
+  });
+
+  it("starts at the installment a payment reminder links to", async () => {
     const notice = notificationDto.parse(
       seedMockCustomerNotifications().find((row) => row.category === "PAYMENT_REMINDER"),
     );
     const searchParams = new URL(notice.link!, "https://storefront.test").search;
     const installmentId = new URLSearchParams(searchParams).get("installment")!;
-    const get = backend(undefined, [beInstallment({ ...due, installmentId })]);
+    const get = backend(() => [overdue, beInstallment({ ...due, installmentId })]);
     renderWithProviders(<PaymentsScreen />, { searchParams });
-    expect(await screen.findByText("HD-20261108-000007-1 DOT4")).toBeInTheDocument();
+    expect(
+      await screen.findByText(`HD-20261108-000007-1 DOT${installmentId.at(-1)}`),
+    ).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith(
       `/installments/me/${installmentId}/transfer-instructions`,
       expect.anything(),
     );
-    expect(screen.getByRole("button", { name: /^Ẩn thông tin chuyển khoản/ })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    expect(screen.getByRole("img", { name: "Mã VietQR chuyển khoản" })).toBeInTheDocument();
   });
 
-  it("groups installments under order and contract links", async () => {
-    backend(undefined, [
-      due,
-      overdue,
-      beInstallment({
-        orderId: id(8),
-        contractId: id(9),
-        orderNumber: "SO-2",
-        contractNumber: "HD-2",
-        status: "DUE",
-        outstanding: 10_000,
-      }),
-    ]);
-    renderWithProviders(<PaymentsScreen />);
-    const groups = await screen.findAllByRole("region", { name: /Đơn .* · / });
-    expect(groups).toHaveLength(2);
-    expect(within(groups[0]!).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(groups[1]!).getAllByRole("listitem")).toHaveLength(1);
-    const heading = within(groups[0]!).getByRole("heading");
-    expect(within(heading).getAllByRole("link")).toHaveLength(2);
-    expect(within(heading).getAllByRole("link")[1]).toHaveAttribute(
-      "href",
-      `/account/orders/${due.orderId}?tab=contract`,
-    );
-  });
-
-  it("opens and scrolls to an early installment deep link outside the default filter", async () => {
-    const get = backend();
+  it("brings a linked installment into the window, whatever the filter leaves out", async () => {
+    backend();
     const scroll = vi.fn();
     vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(scroll);
     renderWithProviders(<PaymentsScreen />, {
-      searchParams: `?installment=${notDue.installmentId}`,
+      searchParams: `?loc=qua-han&installment=${notDue.installmentId}`,
     });
-    expect(await screen.findByText("HD-20261108-000007-1 DOT4")).toBeInTheDocument();
-    expect(document.getElementById(`installment-${notDue.installmentId}`)).toHaveTextContent(
-      "Chưa đến hạn",
-    );
-    expect(get).toHaveBeenCalledWith(
-      `/installments/me/${notDue.installmentId}/transfer-instructions`,
-      expect.anything(),
-    );
+    expect(await screen.findByText("HD-20261108-000007-1 DOT2")).toBeInTheDocument();
+    const row = document.getElementById(`installment-${notDue.installmentId}`);
+    expect(row).toHaveTextContent("Đang hiện");
+    expect(row).toHaveFocus();
     expect(scroll).toHaveBeenCalled();
-    await userEvent
-      .setup()
-      .click(screen.getByRole("button", { name: /^Ẩn thông tin chuyển khoản/ }));
-    expect(screen.queryByText("HD-20261108-000007-1 DOT4")).not.toBeInTheDocument();
   });
 
-  it("lists what is due now with the overdue one first, and opens its transfer in place", async () => {
-    const get = backend();
-    const user = userEvent.setup();
-    renderWithProviders(<PaymentsScreen />);
-
-    const list = await screen.findByRole("list", { name: "Các đợt thanh toán" });
-    const rows = within(list).getAllByRole("listitem");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent("Quá hạn");
-    expect(rows[1]).toHaveTextContent("Chờ thanh toán");
-    expect(get).toHaveBeenCalledWith(
-      "/installments/me",
-      expect.objectContaining({ params: { page: 0, size: 200 } }),
-    );
-
-    await user.click(within(rows[0]!).getByRole("button", { name: /^Xem thông tin chuyển khoản/ }));
-    expect(await within(rows[0]!).findByText("HD-20261108-000007-1 DOT4")).toBeInTheDocument();
-  });
-
-  it("filters to the overdue ones, counting each filter", async () => {
+  it("opens the fold of the paid ones for a link to one of them", async () => {
     backend();
-    const user = userEvent.setup();
-    const onUrlUpdate = vi.fn();
-    renderWithProviders(<PaymentsScreen />, { onUrlUpdate });
+    renderWithProviders(<PaymentsScreen />, { searchParams: `?installment=${paid.installmentId}` });
+    const list = await screen.findByRole("list", { name: "Đã thanh toán" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    // There is nothing to transfer for it: the slip stays at what is due.
+    expect(await screen.findByText("HD-20261108-000007-1 DOT4")).toBeInTheDocument();
+  });
 
-    await user.click(await screen.findByRole("button", { name: "Quá hạn (1)" }));
-    const rows = within(screen.getByRole("list", { name: "Các đợt thanh toán" })).getAllByRole(
-      "listitem",
-    );
-    expect(rows).toHaveLength(1);
-    expect(onUrlUpdate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ queryString: "?loc=qua-han" }),
-    );
-    // A paid installment has nothing to transfer.
-    await user.click(screen.getByRole("button", { name: "Đã thanh toán (1)" }));
+  it("asks alone for a linked installment past the page it read, and says when there is none", async () => {
+    const get = backend();
+    const unlisted = id(9);
+    renderWithProviders(<PaymentsScreen />, { searchParams: `?installment=${unlisted}` });
     expect(
-      screen.queryByRole("button", { name: /thông tin chuyển khoản/ }),
+      await screen.findByText("Không tìm thấy đợt thanh toán trong liên kết."),
+    ).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith(`/installments/me/${unlisted}`, expect.anything());
+  });
+
+  it.each([
+    ["qua-han", "payments-due"],
+    ["chua-den-han", "payments-later"],
+    ["da-tra", "payments-paid"],
+  ])("goes to its part of the page for the old address ?loc=%s", async (loc, place) => {
+    backend();
+    const led: string[] = [];
+    vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      led.push(this.id);
+    });
+    renderWithProviders(<PaymentsScreen />, { searchParams: `?loc=${loc}` });
+    await screen.findByText("HD-20261108-000007-1 DOT4");
+    expect(led).toEqual([place]);
+    // Nothing is left out.
+    expect(screen.getAllByRole("region", { name: /^(Đến hạn|Chưa đến hạn)/ })).toHaveLength(2);
+  });
+
+  it("says on the slip what came already and is still looked into, with whom to ask", async () => {
+    backend(() => [{ ...due, receivedUnderReview: 210_000 }]);
+    renderWithProviders(<PaymentsScreen />);
+    const paper = within(await slip());
+    expect(await paper.findByText(/^Số tiền dưới đây chưa trừ 210\.000/)).toHaveTextContent(
+      /đã nhận, chúng tôi đang kiểm khoản này/,
+    );
+    expect(paper.getByRole("link", { name: "Nhắn về khoản này" })).toHaveAttribute(
+      "href",
+      `/chat/new?kind=ORDER&id=${due.orderId}`,
+    );
+  });
+
+  it("folds the paid ones away until they are asked for", async () => {
+    backend();
+    renderWithProviders(<PaymentsScreen />);
+    const fold = await screen.findByRole("button", { name: "Đã thanh toán (1)" });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    await userEvent.setup().click(fold);
+    const list = screen.getByRole("list", { name: "Đã thanh toán" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      within(list).queryByRole("button", { name: /thông tin chuyển khoản/ }),
     ).not.toBeInTheDocument();
   });
 
-  it("sums what is due now and what is overdue at the top", async () => {
-    backend();
-    renderWithProviders(<PaymentsScreen />);
-
-    const summary = await screen.findByLabelText("Tổng cần thanh toán");
-    // Due now: the DUE one (300.000) and the overdue one (254.900); the NOT_DUE and PAID ones are not.
-    expect(within(summary).getByText("Chờ thanh toán").nextElementSibling).toHaveTextContent(
-      /554\.900/,
+  it("tells a paid one by its goods, and opens what paid it without saying the amount twice", async () => {
+    const get = backend();
+    const answer = get.getMockImplementation()!;
+    const receipt = {
+      receiptId: "7a8b0000-0000-4000-8000-000000000001",
+      reference: "FT26251000001",
+      receivedOn: "2026-09-08",
+      amount: paid.paidAmount,
+      status: "RECORDED",
+      recordedAt: "2026-09-08T03:00:00Z",
+    };
+    get.mockImplementation(async (url, config) =>
+      url === `/installments/me/${paid.installmentId}`
+        ? { data: { ...paid, receipts: [receipt] } }
+        : answer(url, config),
     );
-    expect(within(summary).getByText("Quá hạn").nextElementSibling).toHaveTextContent(/254\.900/);
-    expect(within(summary).getByText("2 đợt")).toBeInTheDocument();
+    renderWithProviders(<PaymentsScreen />, { searchParams: "?loc=da-tra" });
+    const list = await screen.findByRole("list", { name: "Đã thanh toán" });
+    const row = within(within(list).getByRole("listitem"));
+    expect(await row.findByRole("link", { name: "Ly mùa lễ hội" })).toHaveAttribute(
+      "href",
+      `/account/orders/${paid.orderId}?tab=payments`,
+    );
+    expect(row.getByText(`Đơn ${paid.orderNumber}`)).toBeInTheDocument();
+    expect(row.getByText("08/09/2026")).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(row.getByRole("button", { name: /^Các lần đã thanh toán, Đợt 1/, expanded: false }));
+    expect(await row.findByText("FT26251000001")).toBeInTheDocument();
+    expect(row.getAllByText(/152\.100/)).toHaveLength(1);
   });
 
-  it("asks again every few seconds while money is due, so a transfer shows without a reload", async () => {
+  it("opens that fold for the old address of the paid ones", async () => {
+    backend();
+    renderWithProviders(<PaymentsScreen />, { searchParams: "?loc=da-tra" });
+    expect(await screen.findByRole("button", { name: "Đã thanh toán (1)" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("says on its cover what is due now, and how much of it is late", async () => {
+    backend();
+    renderWithProviders(<PaymentsScreen />);
+    // Due now: the DUE one (300.000) and the overdue one (254.900); the NOT_DUE and PAID ones are not.
+    expect((await screen.findByText("Số tiền đến hạn")).nextElementSibling).toHaveTextContent(
+      /554\.900/,
+    );
+    expect(screen.getByText(/254\.900.*đã quá hạn/)).toBeInTheDocument();
+  });
+
+  it("says when nothing is due, and lays the reconciliation record where the slip lies when nothing is owed", async () => {
+    backend(() => [paid]);
+    renderWithProviders(<PaymentsScreen />);
+    expect(await screen.findByText("Quý khách không có khoản nào đến hạn.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Phiếu chuyển khoản" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Biên bản đối chiếu công nợ" })).toHaveLength(1);
+  });
+
+  it("tells a customer with no contract yet how they will pay, and where their orders are", async () => {
+    backend(() => []);
+    renderWithProviders(<PaymentsScreen />);
+    expect(await screen.findByText("Quý khách chưa có đợt thanh toán nào.")).toBeInTheDocument();
+    const moments = within(screen.getByRole("region", { name: "Hợp đồng được trả theo đợt" }));
+    expect(moments.getAllByRole("listitem").map((item) => item.firstChild?.textContent)).toEqual([
+      "Khi ký hợp đồng",
+      "Trước khi giao hàng",
+      "Sau khi giao hàng",
+    ]);
+    expect(moments.getByRole("link", { name: "Xem đơn hàng" })).toHaveAttribute(
+      "href",
+      "/account/orders",
+    );
+  });
+
+  it("asks again every few seconds while money is due, and says on the slip that it came", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const get = backend();
+      let rows: unknown[] = [overdue, due];
+      const get = backend(() => rows);
       renderWithProviders(<PaymentsScreen />);
-      await screen.findByLabelText("Tổng cần thanh toán");
+      await screen.findByText("HD-20261108-000007-1 DOT4");
       const reads = () => get.mock.calls.filter(([url]) => url === "/installments/me").length;
       const before = reads();
+      rows = [
+        { ...overdue, status: "PAID", overdue: false, paidAmount: 354_900, outstanding: 0 },
+        due,
+      ];
       await vi.advanceTimersByTimeAsync(PAYMENTS_POLL_MS + 100);
       expect(reads()).toBeGreaterThan(before);
+      expect(await within(await slip()).findByText("Đã nhận đủ tiền")).toBeInTheDocument();
+      // The one just paid stays until the customer goes on to the next.
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole("button", { name: "Trả đợt tiếp theo" }));
+      expect(await screen.findByText("HD-20261108-000007-1 DOT3")).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("says so when the account cannot read installments", async () => {
-    backend([]);
-    renderWithProviders(<PaymentsScreen />);
-    expect(await screen.findByText("Tài khoản chưa xem được lịch thanh toán.")).toBeInTheDocument();
+  it("leaves a slip that could not be read as it is, for the customer to ask for again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const get = backend(() => [due]);
+      const answer = get.getMockImplementation()!;
+      let down = true;
+      get.mockImplementation(async (url, config) => {
+        if (url.endsWith("/transfer-instructions") && down)
+          throw new ApiError(400, "BAD_REQUEST", "down");
+        return answer(url, config);
+      });
+      renderWithProviders(<PaymentsScreen />);
+      const asked = () => get.mock.calls.filter(([url]) => url.endsWith("/transfer-instructions"));
+      const failed = "Chưa tải được phiếu chuyển khoản.";
+      expect(await within(await slip()).findByText(failed)).toBeInTheDocument();
+      expect(asked()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(PAYMENTS_POLL_MS + 100);
+      expect(asked()).toHaveLength(1);
+      expect(within(await slip()).getByText(failed)).toBeInTheDocument();
+
+      down = false;
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(within(await slip()).getByRole("button", { name: "Thử lại" }));
+      expect(await screen.findByText("HD-20261108-000007-1 DOT3")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
-});
 
-/** The BE fixtures with their status narrowed, as the zod schema gives them to the page. */
-const typed = (rows: ReturnType<typeof beInstallment>[]) =>
-  rows.map((row) => ({
-    ...row,
-    status: row.status as "PAID" | "NOT_DUE" | "DUE" | "PARTIALLY_PAID",
-    dueDate: row.dueDate ?? null,
-  }));
-
-describe("paymentsTotals", () => {
-  it("counts on-signing and overdue installments as due now, and overdue apart", () => {
-    const totals = paymentsTotals(typed([paid, notDue, due, overdue]));
-    expect(totals.dueNow).toEqual({ amount: 554_900, count: 2 });
-    expect(totals.overdue).toEqual({ amount: 254_900, count: 1 });
-  });
-
-  it("is zero when nothing is owed", () => {
-    expect(paymentsTotals(typed([paid, notDue]))).toEqual({
-      dueNow: { amount: 0, count: 0 },
-      overdue: { amount: 0, count: 0 },
+  it("offers to read the list again when it could not be read", async () => {
+    const answer = backend(() => [paid]).getMockImplementation()!;
+    let down = true;
+    vi.spyOn(api, "get").mockImplementation(async (url, config) => {
+      if (url === "/installments/me" && down) throw new ApiError(400, "BAD_REQUEST", "down");
+      return answer(url, config);
     });
+    renderWithProviders(<PaymentsScreen />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được các đợt thanh toán");
+    down = false;
+    await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("button", { name: "Đã thanh toán (1)" })).toBeInTheDocument();
   });
-});
 
-describe("paymentRows", () => {
-  it("sorts overdue, due, not due, paid", () => {
-    const rows = [paid, notDue, due, overdue].map((row) => ({
-      ...row,
-      status: row.status as "PAID" | "NOT_DUE" | "DUE" | "PARTIALLY_PAID",
-      dueDate: row.dueDate ?? null,
-    }));
-    expect(paymentRows(rows, "tat-ca").map((row) => row.seq)).toEqual([4, 3, 2, 1]);
+  it("says so when the account cannot read installments", async () => {
+    const get = backend(undefined, []);
+    renderWithProviders(<PaymentsScreen />);
+    expect(
+      await screen.findByRole("heading", { name: "Tài khoản này chưa xem được lịch thanh toán" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Nhắn cho chúng tôi/ })).toBeInTheDocument();
+    expect(get).not.toHaveBeenCalledWith("/installments/me", expect.anything());
   });
 });

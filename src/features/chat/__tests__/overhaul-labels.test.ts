@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { STORE_ROUTES } from "@/constants";
+
 import { productionStepOf, returnRequestMeta } from "../after-sales-labels";
-import { afterSalesLinksOf } from "../after-sales-links";
+import { afterSalesLinkOf } from "../after-sales-links";
 import {
   MERGED_STATUS,
   conversationStatusMeta,
@@ -9,9 +11,9 @@ import {
   waitingOnText,
 } from "../labels";
 import { openConversationInputSchema } from "../open-conversation-input";
-import { chatConversationDtoSchema } from "../schemas";
+import { chatConversationDtoSchema, chatMessageDtoSchema } from "../schemas";
 
-import { conversationJson } from "./fixtures";
+import { cardMessageJson, conversationJson } from "./fixtures";
 
 const STATUSES = [
   "NEW",
@@ -30,16 +32,16 @@ const STATUSES = [
 describe("chat overhaul D1: the customer's status words", () => {
   it("words every status as the contract's customer column says", () => {
     expect(STATUSES.map((status) => conversationStatusMeta(status).label)).toEqual([
-      "Đang tìm Sale hỗ trợ",
-      "Chờ Sale nhận",
-      "Chờ Sale trả lời",
+      "Đang tìm người phụ trách",
+      "Chờ người phụ trách",
+      "Chờ chúng tôi trả lời",
       "Đang trao đổi",
-      "Chờ bạn phản hồi",
-      "Sale đang hỏi bộ phận liên quan",
+      "Chờ Quý khách trả lời",
+      "Đang hỏi thêm để trả lời Quý khách",
       "Quản lý đang xem xét",
       "Đã giải quyết",
-      "Đã mở lại, chờ Sale trả lời",
-      "Đã đóng (chưa nhận được phản hồi)",
+      "Đã mở lại, chờ chúng tôi trả lời",
+      "Đã đóng vì chưa nhận được trả lời",
       "Đã đóng",
     ]);
   });
@@ -47,7 +49,7 @@ describe("chat overhaul D1: the customer's status words", () => {
   it("never shows staff jargon or the delivery word 'Đã giao' to a customer", () => {
     for (const status of STATUSES) {
       const { label } = conversationStatusMeta(status);
-      expect(label).not.toMatch(/Đã giao|nội bộ|chuyển cấp|Đang được xử lý/);
+      expect(label).not.toMatch(/Đã giao|nội bộ|chuyển cấp|Đang được xử lý|Sale|bạn/);
     }
   });
 
@@ -69,8 +71,9 @@ describe("chat overhaul D1: the customer's status words", () => {
   });
 
   it("words who the conversation waits on, and nothing for NONE or an unknown value", () => {
-    expect(waitingOnText("SALES")).toBe("Đang chờ Sale trả lời");
-    expect(waitingOnText("INTERNAL")).toBe("Sale đang hỏi bộ phận liên quan");
+    expect(waitingOnText("SALES")).toBe("Chờ chúng tôi trả lời");
+    expect(waitingOnText("CUSTOMER")).toBe("Chờ Quý khách trả lời");
+    expect(waitingOnText("INTERNAL")).toBe("Đang hỏi thêm để trả lời Quý khách");
     expect(waitingOnText("SUPERVISOR")).toBe("Quản lý đang xem xét");
     expect(waitingOnText("NONE")).toBeNull();
     expect(waitingOnText(undefined)).toBeNull();
@@ -109,19 +112,40 @@ describe("chat overhaul schemas", () => {
 });
 
 describe("D11.6 and after-sales helpers", () => {
-  it("links each order the conversation is about to its help section, never a draft one", () => {
-    expect(
-      afterSalesLinksOf([
-        { kind: "ORDER", refId: "o-1", label: "SO-1", status: "CONFIRMED" },
-        { kind: "ORDER", refId: "o-2", label: "SO-2", status: "DRAFT" },
-        { kind: "QUOTE", refId: "q-1", label: "BG-1", status: "SENT" },
-      ]),
-    ).toEqual([{ orderId: "o-1", label: "SO-1", href: "/account/orders/o-1#order-help-heading" }]);
+  it("offers of an order only what its page can take: a cancellation, a return, or nothing", () => {
+    const link = (status: string) => afterSalesLinkOf({ id: "o-1", status }, []);
+    expect(link("CONFIRMED")).toMatchObject({
+      label: "Yêu cầu hủy đơn",
+      href: "/account/orders/o-1#order-help-heading",
+    });
+    expect(link("DELIVERED")).toMatchObject({
+      label: "Yêu cầu trả hàng",
+      href: STORE_ROUTES.account.orders.newReturn("o-1"),
+    });
+    for (const status of ["PACKED", "SHIPPED", "CANCELLED", "CLOSED"]) {
+      expect(link(status)).toBeNull();
+    }
+    expect(afterSalesLinkOf(null, [])).toBeNull();
   });
 
-  it("a resolved return with nothing refunded never reads 'Đã hoàn tiền'", () => {
-    expect(returnRequestMeta("RESOLVED", 0).label).not.toBe("Đã hoàn tiền");
-    expect(returnRequestMeta("RESOLVED", 150_000).label).toBe("Đã hoàn tiền");
+  it("leads to the return already asked for instead of asking for another", () => {
+    const paper = chatMessageDtoSchema.parse(
+      cardMessageJson("RETURN_REQUEST", {
+        orderId: "o-1",
+        returnRequestId: "r-1",
+        rmaNumber: "RMA-1",
+        status: "AWAITING_RETURN",
+      }),
+    );
+    expect(afterSalesLinkOf({ id: "o-1", status: "DELIVERED" }, [paper])).toMatchObject({
+      label: "Xem yêu cầu trả hàng",
+      number: "RMA-1",
+    });
+  });
+
+  it("a resolved return with nothing refunded never reads 'Được hoàn tiền'", () => {
+    expect(returnRequestMeta("RESOLVED", 0).label).not.toBe("Được hoàn tiền");
+    expect(returnRequestMeta("RESOLVED", 150_000).label).toBe("Được hoàn tiền");
     expect(returnRequestMeta("SOMETHING_NEW", null).label).toBe("Đang cập nhật");
   });
 

@@ -5,7 +5,7 @@ import { PrintSampleListSkeleton, PrintSamplesScreen } from "@/features/print-sa
 
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: PRINT_SAMPLE_LABELS.pageTitle };
+export const metadata: Metadata = { title: PRINT_SAMPLE_LABELS.navLabel };
 
 export default function PrintSamplesPage() {
   return (

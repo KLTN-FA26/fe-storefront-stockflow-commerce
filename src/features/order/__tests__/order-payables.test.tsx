@@ -74,7 +74,7 @@ const choosePath = `/orders/me/${orderId}/payables/${PAYABLE_ID}/choice`;
 async function chooseCredit() {
   await userEvent.click(await screen.findByRole("radio", { name: /Giữ làm khoản trừ/ }));
   await userEvent.click(screen.getByRole("button", { name: "Xác nhận lựa chọn" }));
-  expect(screen.getByRole("status")).toHaveTextContent(/chat với Sale/);
+  expect(screen.getByRole("status")).toHaveTextContent(/nhắn cho chúng tôi/);
   await userEvent.click(screen.getByRole("button", { name: "Xác nhận lựa chọn" }));
 }
 
@@ -99,7 +99,7 @@ describe("OrderRefundCard — 4 số và lựa chọn của khách (P8)", () => 
       expect(screen.getByText(label).nextElementSibling).toHaveTextContent(value);
     }
     expect(screen.getByText("KT-000123")).toBeInTheDocument();
-    expect(screen.getByText("Chưa chọn — mặc định hoàn tiền.")).toBeInTheDocument();
+    expect(screen.getByText("Chưa chọn, mặc định là hoàn tiền.")).toBeInTheDocument();
     // TT-19: chỉ giữ được phần đơn còn phải hoàn (150.000 > 120.000 → 120.000).
     expect(screen.getByText(/Giữ 120\.000/)).toBeInTheDocument();
   });
@@ -135,7 +135,7 @@ describe("OrderRefundCard — 4 số và lựa chọn của khách (P8)", () => 
     renderWithProviders(<OrderRefundCard order={order()} />);
     await chooseCredit();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Đơn không còn tiền phải hoàn cho bạn: đã hoàn xong hoặc đã giữ làm khoản trừ. (Mã tra cứu: corr-1)",
+      "Đơn không còn tiền phải hoàn cho Quý khách: đã hoàn xong hoặc đã giữ làm khoản trừ. (Mã tra cứu: corr-1)",
     );
   });
 
@@ -155,7 +155,7 @@ describe("OrderRefundCard — 4 số và lựa chọn của khách (P8)", () => 
     ).toBeInTheDocument();
     expect(screen.queryByRole("radio")).toBeNull();
     // Số không còn phải trả (dữ liệu trước GT-43) không hiện.
-    expect(screen.queryByText(/không còn phải trả cho bạn/)).toBeNull();
+    expect(screen.queryByText(/không còn phải trả cho Quý khách/)).toBeNull();
   });
 
   it("GT-44: phí giao lại được hủy mà khách đã trả là một số phải trả có nhãn riêng", async () => {

@@ -28,7 +28,7 @@ const QUOTE_MESSAGE_BY_CODE: Record<string, string> = {
   DESIGN_PROJECT_ARCHIVED: "Dự án đã đóng nên chỉ yêu cầu báo giá được cho bản đã duyệt.",
   DESIGN_QUOTE_REQUEST_CLOSED: "Yêu cầu báo giá này đã đóng. Trang đã tải lại yêu cầu mới nhất.",
   QUOTE_REQUEST_ALREADY_QUOTED:
-    "Sale đã lập báo giá cho yêu cầu này nên không sửa được nữa. Khi nhận báo giá, bạn có thể yêu cầu sửa báo giá.",
+    "Chúng tôi đã lập báo giá cho yêu cầu này nên không sửa được nữa. Khi nhận báo giá, Quý khách có thể yêu cầu sửa.",
   // Flow audit §4.3–§4.5: the merge refusals; TARGET_INVALID is worded by its reason (below).
   QUOTE_MERGE_TARGET_CHANGED: M.targetChanged(null),
   QUOTE_MERGE_ASK_NOT_PENDING: M.notPending,

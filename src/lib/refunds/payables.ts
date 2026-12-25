@@ -33,42 +33,17 @@ export const knownPayableSourceText = (source: {
 }): string | null =>
   SOURCE_TEXT[source.sourceLabel ?? ""] ?? SOURCE_TEXT[source.sourceKind ?? ""] ?? null;
 export const payableSourceText = (payable: Pick<CustomerPayable, "sourceLabel" | "sourceKind">) =>
-  knownPayableSourceText(payable) ?? "Số tiền phải trả bạn";
+  knownPayableSourceText(payable) ?? "Số tiền phải trả Quý khách";
 
 export const PAYABLE_TEXT = {
-  heading: "Số tiền bên bán phải trả bạn",
   figures: {
     refundable: "Phải hoàn",
     refunded: "Đã hoàn",
     credited: "Đã chuyển thành khoản trừ",
     remaining: "Còn phải hoàn",
   },
-  chooseLabel: "Bạn muốn nhận số tiền này thế nào?",
-  confirm: "Xác nhận lựa chọn",
-  back: "Chọn lại",
-  sent: "Đã ghi nhận lựa chọn của bạn",
-  confirmAsk: {
-    REFUND: "Xác nhận nhận hoàn tiền? Kế toán sẽ chuyển khoản cho bạn.",
-    CREDIT:
-      "Xác nhận giữ làm khoản trừ? Sau khi giữ, muốn đổi lại thành hoàn tiền bạn cần chat với Sale.",
-  } satisfies Record<PayableChoice, string>,
+  sent: "Đã ghi nhận lựa chọn của Quý khách",
 } as const;
-
-/** Nhãn và hệ quả của từng lựa chọn (15 §4.5 bước 15a / 16a). `creditable` = số sẽ giữ làm khoản trừ (TT-19). */
-export function payableChoiceOption(
-  choice: PayableChoice,
-  creditable: string,
-): { label: string; consequence: string } {
-  return choice === "REFUND"
-    ? {
-        label: "Hoàn tiền",
-        consequence: "Kế toán chuyển khoản số tiền này về tài khoản của bạn.",
-      }
-    : {
-        label: "Giữ làm khoản trừ",
-        consequence: `Giữ ${creditable} để trừ vào đợt thanh toán của đơn khác của bạn. Khoản trừ không hết hạn.`,
-      };
-}
 
 /**
  * Số sẽ giữ làm khoản trừ khi khách chọn: phần nhỏ hơn giữa số tiền này và phần đơn còn phải hoàn (TT-19 — phần đã hoàn
@@ -95,18 +70,18 @@ export function payableStandingText(
   >,
   money: (amount: number) => string,
 ): string {
-  if (payable.cancelled) return "Số tiền này không còn phải trả cho bạn.";
+  if (payable.cancelled) return "Số tiền này không còn phải trả cho Quý khách.";
   if (payable.choice === "CREDIT") {
     const kept = payable.creditedAmount != null ? ` ${money(payable.creditedAmount)}` : "";
     const code = payable.creditCode ? ` (mã ${payable.creditCode})` : "";
-    return `Đã giữ${kept} làm khoản trừ${code}. Muốn đổi lại thành hoàn tiền, hãy chat với Sale.`;
+    return `Đã giữ${kept} làm khoản trừ${code}. Muốn đổi lại thành hoàn tiền, Quý khách nhắn cho chúng tôi.`;
   }
   if (payable.choice === "REFUND") {
     return payable.choiceSource === "SALES"
-      ? "Sale đã ghi lựa chọn của bạn: hoàn tiền."
-      : "Bạn đã chọn hoàn tiền.";
+      ? "Nhân viên kinh doanh đã ghi lựa chọn của Quý khách: hoàn tiền."
+      : "Quý khách đã chọn hoàn tiền.";
   }
-  return "Chưa chọn — mặc định hoàn tiền.";
+  return "Chưa chọn, mặc định là hoàn tiền.";
 }
 
 /**
@@ -118,7 +93,7 @@ export function payableChoiceInputSchema(current: PayableChoice | null) {
     choice: z
       .union([z.enum(PAYABLE_CHOICES), z.literal("")])
       .refine((value) => value !== "" && value !== current, {
-        message: "Hãy chọn một cách khác lựa chọn hiện tại",
+        message: "Quý khách chọn một cách khác lựa chọn hiện tại.",
       })
       .pipe(z.enum(PAYABLE_CHOICES)),
   });
@@ -127,10 +102,10 @@ export function payableChoiceInputSchema(current: PayableChoice | null) {
 /** Lý do BE từ chối ghi lựa chọn (`CUSTOMER_PAYABLE_CHOICE_NOT_ALLOWED`, `details.reason`) — lời khách đọc. */
 const REFUSAL_TEXT: Readonly<Record<string, string>> = {
   ALREADY_CREDIT:
-    "Số tiền này đã được giữ làm khoản trừ. Muốn đổi lại thành hoàn tiền, hãy chat với Sale.",
-  CANCELLED: "Số tiền này không còn phải trả cho bạn.",
+    "Số tiền này đã được giữ làm khoản trừ. Muốn đổi lại thành hoàn tiền, Quý khách nhắn cho chúng tôi.",
+  CANCELLED: "Số tiền này không còn phải trả cho Quý khách.",
   NOTHING_TO_REFUND:
-    "Đơn không còn tiền phải hoàn cho bạn: đã hoàn xong hoặc đã giữ làm khoản trừ.",
+    "Đơn không còn tiền phải hoàn cho Quý khách: đã hoàn xong hoặc đã giữ làm khoản trừ.",
 };
 
 const ERROR_TEXT: Readonly<Record<string, string>> = {
@@ -139,7 +114,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
   CUSTOMER_PAYABLE_NOT_FOUND:
     "Không tìm thấy số tiền này trên đơn. Thông tin mới nhất đã được tải lại.",
   OPTIMISTIC_LOCK:
-    "Số tiền này vừa được cập nhật. Thông tin mới nhất đã được tải lại — vui lòng xem lại rồi chọn.",
+    "Số tiền này vừa được cập nhật. Thông tin mới nhất đã được tải lại, Quý khách xem lại rồi chọn.",
 };
 
 /** Câu khách đọc cho lỗi khi chọn; null = không phải lỗi riêng của việc chọn (nơi gọi dùng câu chung). */

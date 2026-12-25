@@ -8,6 +8,16 @@ import { ApiError } from "@/lib/api/error";
 
 import { ChangePasswordForm } from "./change-password-form";
 
+// jsdom has no ResizeObserver; the Radix checkbox measures itself with it.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 function renderForm() {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return render(
@@ -26,6 +36,22 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ChangePasswordForm", () => {
+  it("ticks off what the new password needs while it is typed", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const met = () =>
+      screen
+        .getAllByRole("listitem")
+        .filter((rule) => rule.dataset.met === "true")
+        .map((rule) => rule.textContent);
+    expect(met()).toEqual([]);
+    await user.type(screen.getByLabelText("Mật khẩu mới"), "caphe2026");
+    expect(met()).toEqual(["Chữ thường", "Chữ số"]);
+    expect(screen.getByText("Đã có 2 trên 4 điều")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Mật khẩu mới"), "A");
+    expect(met()).toHaveLength(4);
+  });
+
   it("submits with logoutOtherDevices=false by default and does not log out locally", async () => {
     const user = userEvent.setup();
     const put = vi.spyOn(api, "put").mockResolvedValueOnce({ data: { revokedSessions: 0 } });
@@ -103,11 +129,13 @@ describe("ChangePasswordForm", () => {
 
   it("keeps an unknown server error at form level", async () => {
     const user = userEvent.setup();
-    vi.spyOn(api, "put").mockRejectedValueOnce(new ApiError(500, "INTERNAL_ERROR", "Máy chủ lỗi"));
+    vi.spyOn(api, "put").mockRejectedValueOnce(
+      new ApiError(500, "INTERNAL_ERROR", "Internal error"),
+    );
     renderForm();
     await fillValidForm(user);
     await user.click(screen.getByRole("button", { name: "Cập nhật mật khẩu" }));
-    expect(await screen.findByText("Máy chủ lỗi")).toBeInTheDocument();
+    expect(await screen.findByText(/^Hệ thống đang gặp sự cố/)).toBeInTheDocument();
   });
 
   it("prevents duplicate submits while pending", async () => {

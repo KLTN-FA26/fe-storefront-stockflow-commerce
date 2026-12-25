@@ -1,92 +1,81 @@
 import { z } from "zod";
 
 import { api } from "@/lib/api/client";
+import { REPEATED_PARAMS } from "@/lib/api/repeated-params";
+import { FIRST_ROWS, waitingPage } from "@/lib/orders/waiting-lists";
 import { beId } from "@/lib/validation/primitives";
 
-// What the account home's "Việc cần làm" counts (SF-UX-39): the customer's quotes waiting for an
-// answer and the orders whose contract waits to be signed. Only the count and the first few ids are
-// read (a link opens the one document when there is only one), so the rows are parsed loosely here
-// instead of through the quote and order features (a feature does not import another).
+// What waits for the customer, for the head of the orders page (SF-UX-39): the first of each kind and how many there are
+// in all. The rows are parsed loosely here instead of through the order and design features (a feature does not import
+// another); the quotes and the returns are read in lib/orders/waiting-lists.ts, as the lists' tabs count them too.
 
-const firstRows = 5;
+const text = z.string().nullish();
+const amount = z.number().nullish();
 
-const todoPage = <T extends z.ZodType>(row: T) =>
-  z.object({ items: z.array(row), totalElements: z.number().int().nonnegative() });
+const orderPage = waitingPage(
+  z.object({
+    orderId: beId(),
+    orderNumber: z.string().min(1),
+    firstItemName: text,
+    placedAt: text,
+    total: amount,
+    currency: text,
+    contractStatus: text,
+    deliveryState: text,
+  }),
+);
+const designPage = waitingPage(z.object({ id: beId(), name: text, reviewedAt: text }));
+const contractDto = z.object({
+  signBy: text,
+  canSign: z.boolean().nullish(),
+  mergeAskPending: z.boolean().nullish(),
+  supplementInPreparation: z.boolean().nullish(),
+  openSupplement: z.unknown().optional(),
+});
 
-const quoteRow = z.object({ id: beId(), quoteNumber: z.string().min(1) });
-const orderRow = z.object({ orderId: beId(), orderNumber: z.string().min(1) });
+export type OrderRows = z.infer<typeof orderPage>;
+export type ReturnedDesigns = z.infer<typeof designPage>;
+export type ContractTerms = z.infer<typeof contractDto>;
 
-export type TodoDocument = { id: string; number: string };
-export type TodoCount = { total: number; first: TodoDocument[] };
-/** A kind of work counted with how long its oldest item has waited (HOP-DONG-API-B §B3). */
-export type TodoWait = { total: number; oldestAt: string | null; onlyId: string | null };
-
-const withSignal = (signal?: AbortSignal) => (signal ? { signal } : {});
-
-/**
- * GET /quotes?status=SENT: sent and still valid, so waiting for the customer (the BE reports a
- * SENT quote past its validity as EXPIRED, kltn-docs 14 §5.1).
- */
-export async function countQuotesToAnswer(signal?: AbortSignal): Promise<TodoCount> {
-  const { data } = await api.get<unknown>("/quotes", {
-    params: { status: "SENT", page: 0, size: firstRows },
-    ...withSignal(signal),
+const read = async <T>(
+  schema: z.ZodType<T>,
+  url: string,
+  params: Record<string, unknown>,
+  signal?: AbortSignal,
+) => {
+  const { data } = await api.get<unknown>(url, {
+    params: { ...params, page: 0, size: FIRST_ROWS },
+    ...REPEATED_PARAMS,
+    ...(signal ? { signal } : {}),
   });
-  const page = todoPage(quoteRow).parse(data);
-  return {
-    total: page.totalElements,
-    first: page.items.map((row) => ({ id: row.id, number: row.quoteNumber })),
-  };
+  return schema.parse(data);
+};
+
+/** The contract waits for a signature: the customer's, or the company's once theirs is on it (`contractStatus`). */
+export const readContractsToSign = (signal?: AbortSignal) =>
+  read(orderPage, "/orders/me", { status: "PENDING_CONTRACT" }, signal);
+
+/** By when a contract is to be signed, and whether something about it is settled first. */
+export async function readContractTerms(
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<ContractTerms> {
+  const { data } = await api.get<unknown>(
+    `/orders/me/${encodeURIComponent(orderId)}/contract`,
+    signal ? { signal } : {},
+  );
+  return contractDto.parse(data);
 }
 
-/** GET /orders/me?status=PENDING_CONTRACT: the contract was sent and waits for the signed copy. */
-export async function countContractsToSign(signal?: AbortSignal): Promise<TodoCount> {
-  const { data } = await api.get<unknown>("/orders/me", {
-    params: { status: "PENDING_CONTRACT", page: 0, size: firstRows },
-    ...withSignal(signal),
-  });
-  const page = todoPage(orderRow).parse(data);
-  return {
-    total: page.totalElements,
-    first: page.items.map((row) => ({ id: row.orderId, number: row.orderNumber })),
-  };
-}
+/** The orders with goods on the road, or brought back from it: a delivery nobody took in leaves its order SHIPPED. */
+export const readOrdersOnTheRoad = (signal?: AbortSignal) =>
+  read(
+    orderPage,
+    "/orders/me",
+    { status: ["SHIPPED", "PARTIALLY_FULFILLED", "DELIVERY_FAILED"] },
+    signal,
+  );
 
-const designRow = z.object({ id: beId(), reviewedAt: z.string().nullish() });
-const returnRow = z.object({ id: beId(), decidedAt: z.string().nullish() });
-
-/**
- * GET /designs?returned=true&size=1 (design-designs:READ): the DRAFTs a reviewer sent back, oldest return first, so the
- * first row is the one that has waited longest.
- */
-export async function countReturnedDesigns(signal?: AbortSignal): Promise<TodoWait> {
-  const { data } = await api.get<unknown>("/designs", {
-    params: { returned: true, page: 0, size: 1 },
-    ...withSignal(signal),
-  });
-  const page = todoPage(designRow).parse(data);
-  const first = page.items[0];
-  return {
-    total: page.totalElements,
-    oldestAt: first?.reviewedAt ?? null,
-    onlyId: page.totalElements === 1 && first ? first.id : null,
-  };
-}
-
-/**
- * GET /returns/me?status=AWAITING_RETURN&sort=decidedAt,asc&size=1 (sales-rmas:READ): approved returns whose goods the
- * customer still has to send back, the oldest approval first.
- */
-export async function countReturnsToSend(signal?: AbortSignal): Promise<TodoWait> {
-  const { data } = await api.get<unknown>("/returns/me", {
-    params: { status: "AWAITING_RETURN", sort: "decidedAt,asc", page: 0, size: 1 },
-    ...withSignal(signal),
-  });
-  const page = todoPage(returnRow).parse(data);
-  const first = page.items[0];
-  return {
-    total: page.totalElements,
-    oldestAt: first?.decidedAt ?? null,
-    onlyId: page.totalElements === 1 && first ? first.id : null,
-  };
-}
+/** The designs a reviewer sent back, the oldest first (HOP-DONG-API-B §B3). */
+export const readReturnedDesigns = (signal?: AbortSignal) =>
+  read(designPage, "/designs", { returned: true }, signal);

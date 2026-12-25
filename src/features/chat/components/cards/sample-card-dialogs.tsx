@@ -1,26 +1,28 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import type { z } from "zod";
 
 import { PRINT_SAMPLE_CONFIG, PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
-
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { formatNumber } from "@/lib/format/number";
 
 import { requestReprintInputSchema } from "../../schemas";
+
 import { CardDialog } from "./card-dialog";
+import { NoteField } from "./note-field";
+
+import type { z } from "zod";
 
 type ReprintForm = z.infer<typeof requestReprintInputSchema>;
 
-/** What the customer is answering: one SKU (`line`, D137) or, on a card posted before, the whole round (null). */
+/** What the customer is answering: one SKU (`line`, D137) or every one that waits (null). */
 export interface SampleCardTarget {
   kind: "approve" | "reprint";
   line: string | null;
   name: string;
+  /** How many are answered at once. */
+  count?: number;
 }
 
 interface SampleCardDialogsProps {
@@ -54,49 +56,45 @@ export function SampleCardDialogs({
   useEffect(() => {
     if (reprintOpen) reset({ note: "" });
   }, [reprintOpen, reset]);
-  const noteError = formState.errors.note?.message;
-  const noteId = `reprint-note-${messageId}`;
+  const close = (open: boolean) => (open ? undefined : onClose());
 
   return (
     <>
-      <ConfirmDialog
+      <CardDialog
         open={target?.kind === "approve"}
-        onOpenChange={(open) => (open ? undefined : onClose())}
-        title={L.card.approveTitle(target?.name ?? "")}
+        onOpenChange={close}
+        title={
+          target?.count
+            ? `Duyệt cả ${formatNumber(target.count)} mẫu?`
+            : L.card.approveTitle(target?.name ?? "")
+        }
         description={L.card.approveDescription}
-        confirmLabel={L.approve}
-        cancelLabel={L.confirmBack}
-        variant="default"
-        onConfirm={() => onApprove(target?.line ?? null)}
+        confirm={L.approve}
+        pending={pending}
+        error={error}
+        onSubmit={(event) => {
+          event.preventDefault();
+          onApprove(target?.line ?? null);
+        }}
       />
       <CardDialog
         open={reprintOpen}
-        onOpenChange={(open) => (open ? undefined : onClose())}
+        onOpenChange={close}
         title={L.card.reprintTitle(target?.name ?? "")}
-        description={L.card.reprintDescription}
+        description="Chúng tôi in lại theo điều Quý khách ghi ở đây."
         confirm={L.card.reprintConfirm}
         pending={pending}
         error={error}
         onSubmit={handleSubmit((values) => onReprint(target?.line ?? null, values.note))}
       >
-        <div className="space-y-1.5">
-          <Label htmlFor={noteId} className="text-sm font-medium">
-            {L.noteLabel}
-          </Label>
-          <Textarea
-            id={noteId}
-            rows={4}
-            maxLength={PRINT_SAMPLE_CONFIG.noteMax}
-            aria-invalid={noteError ? true : undefined}
-            aria-describedby={noteError ? `${noteId}-error` : undefined}
-            {...register("note")}
-          />
-          {noteError ? (
-            <p id={`${noteId}-error`} role="alert" className="text-danger-ink text-sm">
-              {noteError}
-            </p>
-          ) : null}
-        </div>
+        <NoteField
+          id={`reprint-note-${messageId}`}
+          label={L.noteLabel}
+          placeholder="Màu in, vị trí hình hoặc độ nét"
+          maxLength={PRINT_SAMPLE_CONFIG.noteMax}
+          error={formState.errors.note?.message}
+          {...register("note")}
+        />
       </CardDialog>
     </>
   );

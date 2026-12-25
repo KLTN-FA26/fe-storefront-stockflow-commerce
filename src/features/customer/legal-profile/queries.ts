@@ -13,7 +13,6 @@ export function useMyLegalProfile(enabled = true) {
     queryKey: legalProfileKeys.mine,
     queryFn: ({ signal }) => getMyLegalProfile(signal),
     enabled,
-    retry: false,
     ...QUERY_TIMES.detail,
   });
 }

@@ -7,7 +7,6 @@ import {
   answerSummary,
   canAnswerRound,
   generalMediaOf,
-  listedRounds,
   mediaLabel,
   printSampleDtoSchema,
   sampleAnswersInputSchema,
@@ -85,35 +84,11 @@ describe("print-sample selectors", () => {
     expect(answerSummary(round.skus, { [LINE_B]: "REPRINT_REQUESTED" }).reprint).toEqual(["LID"]);
   });
 
-  it("lists rounds newest first and marks the one waiting; the badge counts waiting production orders", () => {
-    const rows = listedRounds([sample()]);
-    expect(rows.map((row) => [row.round.id, row.waiting])).toEqual([
-      ["r-2", true],
-      ["r-1", false],
-    ]);
+  // The order of the list itself is the feature's (features/print-sample/samples.ts and its test).
+  it("counts waiting production orders for the badge; only the round one waits on can be answered", () => {
     expect(waitingRoundCount([sample(), sample("APPROVED", null)])).toBe(1);
     expect(canAnswerRound(sample("APPROVED", "r-2"), sample().rounds[1]!)).toBe(true);
     expect(canAnswerRound(sample(), sample().rounds[0]!)).toBe(false);
-  });
-
-  it("lists every waiting round before any answered one, each with its order's number (K12)", () => {
-    const answered = printSampleDtoSchema.parse({
-      ...sample("APPROVED", null),
-      productionOrderId: "po-0",
-      salesOrderNumber: "SO-0001",
-      rounds: [{ id: "r-0", roundNo: 1, status: "APPROVED", skus: [] }],
-    });
-    const waiting = printSampleDtoSchema.parse({
-      ...sample(),
-      productionOrderId: "po-2",
-      salesOrderNumber: "SO-0002",
-      rounds: [{ id: "r-9", roundNo: 1, status: "WAITING", skus: [] }],
-      waitingRoundId: "r-9",
-    });
-    const rows = listedRounds([answered, sample(), waiting]);
-    expect(rows.map((row) => row.round.id)).toEqual(["r-2", "r-9", "r-0", "r-1"]);
-    expect(rows.find((row) => row.round.id === "r-9")?.orderNumber).toBe("SO-0002");
-    expect(rows.find((row) => row.round.id === "r-2")?.orderNumber).toBeNull();
   });
 
   it("names a photo by what it shows, never by its file name (K12)", () => {

@@ -3,19 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   allowedCancellation,
   displayGroup,
+  goodsBackHint,
   isCancellationRequestable,
   isOrderCancellable,
   isOrderTerminal,
   ORDER_DISPLAY_META,
   ORDER_STATUS_GROUP_META,
-  orderProgress,
 } from "../lifecycle";
 import { ORDER_STATUS_GROUPS, ORDER_STATUSES } from "../schemas";
+import { orderOf } from "./delivery-fixtures";
 
-const states = (group: Parameters<typeof orderProgress>[0], paid: boolean | null) =>
-  orderProgress(group, paid)!.map((step) => step.state);
-const currentStep = (group: Parameters<typeof orderProgress>[0], paid: boolean | null) =>
-  orderProgress(group, paid)!.find((step) => step.state === "current")?.id;
+// Where each of these states stands on the way of a deal: src/lib/domain/deal-steps.test.ts.
 
 describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", () => {
   it("covers the 21 BE statuses after the 4B rescope, plus the legacy IN_FULFILMENT", () => {
@@ -46,11 +44,10 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
     );
   });
 
-  it("treats a status unknown to the FE as in progress: not cancellable, not terminal, no stepper", () => {
+  it("treats a status unknown to the FE as in progress: not cancellable, not terminal", () => {
     expect(ORDER_STATUS_GROUP_META.UNKNOWN).toMatchObject({ label: "Đang xử lý", tone: "info" });
     expect(isOrderCancellable("UNKNOWN")).toBe(false);
     expect(isOrderTerminal("UNKNOWN")).toBe(false);
-    expect(orderProgress("UNKNOWN", null)).toBeNull();
   });
 
   // BE OrderStatus#customerMayCancelDirectly: false for every status since the 4B rescope.
@@ -120,12 +117,10 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
     ]);
   });
 
-  it("places the new groups on the stepper: awaiting the contract first, awaiting stock in production", () => {
-    expect(currentStep("AWAITING_CONTRACT", null)).toBe("contract");
-    expect(currentStep("CONTRACT_UPDATING", null)).toBe("contract");
-    expect(currentStep("AWAITING_STOCK", true)).toBe("production");
+  it("names what the groups of the rescope wait for: the signature, the goods being made", () => {
     expect(ORDER_STATUS_GROUP_META.AWAITING_CONTRACT.label).toBe("Chờ ký hợp đồng");
-    expect(ORDER_STATUS_GROUP_META.AWAITING_STOCK.label).toBe("Đang chờ hàng");
+    // To the warehouse it is stock to come; to the customer their goods are being printed.
+    expect(ORDER_STATUS_GROUP_META.AWAITING_STOCK.label).toBe("Đang sản xuất");
   });
 
   it("gives every group a Vietnamese label, a semantic tone and a hint", () => {
@@ -154,15 +149,12 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
     expect(ORDER_STATUS_GROUP_META.RETURN_REQUESTED.tone).not.toBe(
       ORDER_STATUS_GROUP_META.RETURNED.tone,
     );
-    // The goods reached the customer: only "Hoàn tất" is left.
-    expect(currentStep("RETURN_REQUESTED", true)).toBe("done");
   });
 
   // BE CustomerOrders folds COMPLETED into DELIVERED; the badge and hero still say it is done (A9).
   it("shows a COMPLETED order as Hoàn tất, every other order by its group", () => {
     expect(displayGroup({ status: "COMPLETED", statusGroup: "DELIVERED" })).toBe("COMPLETED");
     expect(ORDER_DISPLAY_META.COMPLETED).toMatchObject({ label: "Hoàn tất", tone: "positive" });
-    expect(orderProgress("COMPLETED", null)!.every((step) => step.state === "done")).toBe(true);
     expect(displayGroup({ status: "DELIVERED", statusGroup: "DELIVERED" })).toBe("DELIVERED");
     expect(displayGroup({ status: "RETURN_REQUESTED", statusGroup: "RETURN_REQUESTED" })).toBe(
       "RETURN_REQUESTED",
@@ -180,7 +172,6 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
     expect(ORDER_DISPLAY_META.CLOSED).toMatchObject({ label: "Đã đóng", tone: "muted" });
     expect(ORDER_DISPLAY_META.CLOSED.hint).not.toMatch(/hoàn tất khi/);
     expect(ORDER_DISPLAY_META.CLOSED.hint).toMatch(/đã đóng/);
-    expect(orderProgress("CLOSED", null)!.every((step) => step.state === "done")).toBe(true);
     // A CLOSED order of the refund branch keeps what happened to its goods.
     expect(displayGroup({ status: "CLOSED", statusGroup: "RETURNED" })).toBe("RETURNED");
     expect(displayGroup({ status: "CLOSED", statusGroup: "PARTIALLY_RETURNED" })).toBe(
@@ -196,11 +187,9 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
     expect(partly.label).not.toBe(ORDER_STATUS_GROUP_META.RETURNED.label);
     expect(partly.label).not.toMatch(/trả hàng/i);
     expect(partly.hint).toMatch(/giữ một phần hàng/);
-    expect(partly.hint).toMatch(/đơn vị vận chuyển hoàn về/);
     expect(displayGroup({ status: "PARTIALLY_REFUNDED", statusGroup: "PARTIALLY_RETURNED" })).toBe(
       "PARTIALLY_RETURNED",
     );
-    expect(orderProgress("PARTIALLY_RETURNED", true)).toBeNull();
   });
 
   // G1: also a partly fulfilled order whose deliveries are over, some shipments back or lost.
@@ -209,32 +198,26 @@ describe("order lifecycle mirrors BE OrderStatus / CustomerOrders.StatusGroup", 
       "PARTIALLY_RETURNED",
     );
     const partly = ORDER_STATUS_GROUP_META.PARTIALLY_RETURNED;
-    expect(partly.hint).toMatch(/thất lạc/);
-    expect(partly.hint).not.toMatch(/phần còn lại đã về lại kho/);
+    expect(partly.hint).toMatch(/không giao nữa/);
+    expect(partly.hint).not.toMatch(/về (lại )?kho/);
   });
 
-  it("runs contract → first installment → production → delivery → done (SF-UX-30)", () => {
-    expect(orderProgress("AWAITING_CONTRACT", null)!.map((step) => step.label)).toEqual([
-      "Hợp đồng",
-      "Thanh toán đợt đầu",
-      "Sản xuất",
-      "Giao hàng",
-      "Hoàn tất",
-    ]);
-    expect(states("AWAITING_CONTRACT", null)).toEqual(["current", "todo", "todo", "todo", "todo"]);
-    expect(states("AWAITING_PAYMENT", false)).toEqual(["done", "current", "todo", "todo", "todo"]);
-    expect(states("SHIPPING", true)).toEqual(["done", "done", "done", "current", "todo"]);
-    expect(orderProgress("CANCELLED", true)).toBeNull();
-    expect(orderProgress("RETURNED", true)).toBeNull();
-  });
-
-  it("never ticks the payment step while the first installment is owed or unknown", () => {
-    // Nothing due at signing: production runs while installment 1 is still owed.
-    expect(states("IN_PRODUCTION", false)).toEqual(["done", "owed", "current", "todo", "todo"]);
-    expect(states("IN_PRODUCTION", null)).toEqual(["done", "owed", "current", "todo", "todo"]);
-    const paid = orderProgress("IN_PRODUCTION", true)!;
-    expect(paid[1]).toEqual({ id: "firstPayment", label: "Đã trả đợt 1", state: "done" });
-    expect(currentStep("UNDER_REVIEW", false)).toBe("firstPayment");
-    expect(currentStep("UNDER_REVIEW", true)).toBe("production");
+  // One group of the BE for two endings: the page says which, or neither where it cannot know.
+  it("tells goods sent back from goods that never came, by the order's shipments", () => {
+    const ended = (statuses: string[]) =>
+      goodsBackHint(
+        orderOf({
+          status: "REFUNDED",
+          statusGroup: "RETURNED",
+          shipments: statuses.map((status) => ({ status })),
+        }),
+      );
+    expect(ended(["DELIVERED"])).toMatch(/^Quý khách đã trả lại/);
+    expect(ended(["DELIVERED_WITH_EXCEPTIONS", "RETURNED"])).toMatch(/^Quý khách đã trả lại/);
+    expect(ended(["RETURNED"])).toMatch(/^Hàng không tới được/);
+    expect(ended([])).toBeNull();
+    expect(
+      goodsBackHint(orderOf({ status: "DELIVERED", shipments: [{ status: "DELIVERED" }] })),
+    ).toBeNull();
   });
 });

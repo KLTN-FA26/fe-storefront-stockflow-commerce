@@ -13,7 +13,7 @@ import type {
 import type { ReactNode } from "react";
 import type { Control, FieldErrors } from "react-hook-form";
 
-// "Tôi muốn giao nhiều đợt" (kế hoạch 2 §C) bound to each quote request form: the switch, the list and
+// Several deliveries (kế hoạch 2 §C) bound to each quote request form: the switch, the list and
 // the batch count (HOP-DONG-API 18/12 §10) are fields of the form, the one date (`children`) shows while the switch is off. Two
 // wrappers because RHF types a control by its form; the field itself is `DesiredDatesField`.
 

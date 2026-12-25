@@ -1,88 +1,128 @@
 "use client";
 
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
-import { Alert, EmptyState, Skeleton } from "@/components/shared";
-import { Button } from "@/components/ui/button";
+import { cta } from "@/components/storefront/cta";
+import { DealRowsSkeleton } from "@/components/storefront/desk/deal-row";
+import { DeskCover, deskColumn } from "@/components/storefront/desk/desk-page";
+import { NoPaperPage } from "@/components/storefront/desk/no-paper-page";
+import { OrderListFrame } from "@/components/storefront/desk/order-list-frame";
+import { PageNotice } from "@/components/storefront/page-notice";
 import { hasErrorCode } from "@/lib/api/describe-error";
+import { cn } from "@/lib/cn";
 import { describeReturnError } from "@/lib/returns";
 
+/** The list while it is read, under its own cover. */
 export function ReturnListSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải yêu cầu trả hàng" className="space-y-3">
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-28 w-full rounded-[var(--r-lg)]" />
-      ))}
-    </div>
+    <OrderListFrame title="Trả hàng">
+      <DealRowsSkeleton label="Đang tải yêu cầu trả hàng" />
+    </OrderListFrame>
   );
 }
 
+/** One return while it is read: its cover, the claim with its photos, the slip. */
 export function ReturnDetailSkeleton() {
+  const bar = "bg-bg-subtle rounded-[var(--r-sm)]";
   return (
-    <div role="status" aria-label="Đang tải yêu cầu trả hàng" className="space-y-5">
-      <Skeleton className="h-8 w-full max-w-72" />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <Skeleton className="h-64 w-full rounded-[var(--r-lg)]" />
-        <Skeleton className="h-40 w-full rounded-[var(--r-lg)]" />
+    <div data-full="" role="status" aria-label="Đang tải yêu cầu trả hàng">
+      <DeskCover tone="moss">
+        <div aria-hidden="true" className="flex min-h-[20rem] flex-col lg:min-h-[23rem]">
+          <span className={cn(bar, "mt-12 h-14 w-full max-w-[32rem]")} />
+          <span className={cn(bar, "mt-4 h-5 w-64")} />
+          <span className={cn(bar, "mt-auto h-13 w-52")} />
+        </div>
+      </DeskCover>
+      <div
+        aria-hidden="true"
+        className={cn(
+          deskColumn,
+          "grid gap-x-16 gap-y-12 pt-10 pb-20 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start",
+        )}
+      >
+        <div className="space-y-12">
+          <span className={cn(bar, "block h-12")} />
+          <span className={cn(bar, "block h-8 w-3/5")} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {[0, 1].map((one) => (
+              <span key={one} className={cn(bar, "aspect-[4/5]")} />
+            ))}
+          </div>
+        </div>
+        <span className={cn(bar, "h-72")} />
       </div>
     </div>
   );
 }
 
-/** Lỗi khi tải: tách "chưa có hồ sơ khách hàng" khỏi lỗi mạng / 4xx / 5xx / sai hợp đồng. */
+/** A query failed with nothing on screen; "no customer profile" is no fault of the network and offers no retry. */
 export function ReturnLoadError({
-  title,
+  title = "Chưa tải được yêu cầu trả hàng",
   error,
   onRetry,
   retrying,
 }: {
-  title: string;
+  title?: string;
   error: unknown;
   onRetry: () => void;
   retrying: boolean;
 }) {
   if (hasErrorCode(error, "CUSTOMER_NOT_FOUND")) {
     return (
-      <Alert tone="warning" title="Chưa có hồ sơ khách hàng">
-        Tài khoản đăng nhập chưa được liên kết với hồ sơ khách hàng nên chưa thể xem trả hàng.
-      </Alert>
+      <PageNotice alert title="Chưa có hồ sơ khách hàng">
+        Tài khoản này chưa gắn với hồ sơ khách hàng nên chưa xem được yêu cầu trả hàng.
+      </PageNotice>
     );
   }
   return (
-    <div className="space-y-3">
-      <Alert tone="danger" title={title}>
-        {describeReturnError(error)}
-      </Alert>
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11 rounded-[var(--r-md)] px-4"
-        onClick={onRetry}
-        disabled={retrying}
-      >
-        <RefreshCw aria-hidden className="mr-2 size-4" />
-        {retrying ? "Đang thử lại..." : "Thử lại"}
-      </Button>
-    </div>
+    <PageNotice title={title} onRetry={onRetry} retrying={retrying}>
+      {describeReturnError(error)}
+    </PageNotice>
   );
 }
 
-export function NoReturnsYet({ filtered }: { filtered: boolean }) {
-  return filtered ? (
-    <EmptyState
-      title="Không có yêu cầu nào ở trạng thái này"
-      description="Chọn trạng thái khác để xem các yêu cầu trả hàng còn lại."
-    />
-  ) : (
-    <EmptyState
-      title="Bạn chưa có yêu cầu trả hàng nào"
-      description="Nếu hàng nhận được bị lỗi, mở đơn đã giao và chọn “Yêu cầu trả hàng” trong 7 ngày kể từ ngày giao."
+const returnList = { href: STORE_ROUTES.account.returns.list, label: "Trả hàng" };
+
+export function ReturnDetailError(props: {
+  error: unknown;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <NoPaperPage back={returnList} title="Yêu cầu trả hàng">
+      <ReturnLoadError {...props} title="Chưa mở được yêu cầu này" />
+    </NoPaperPage>
+  );
+}
+
+/** A wrong address, or a return of another customer: the BE answers both alike. */
+export function ReturnNotFound() {
+  return (
+    <NoPaperPage back={returnList} title="Không tìm thấy yêu cầu trả hàng">
+      <p className="text-read max-w-[36em] text-pretty">
+        Đường dẫn có thể không đúng, hoặc yêu cầu không thuộc tài khoản của Quý khách.
+      </p>
+      <Link href={returnList.href} className={cn(cta({ look: "outline" }), "mt-6")}>
+        Xem các yêu cầu trả hàng
+      </Link>
+    </NoPaperPage>
+  );
+}
+
+/** A view with nothing in it, as distinct from no returns at all. */
+export function NoReturnsInView({ onShowAll }: { onShowAll: () => void }) {
+  return (
+    <PageNotice
+      title="Không có yêu cầu nào ở mục này"
       action={
-        <Button asChild variant="outline" className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={STORE_ROUTES.account.orders.list}>Xem đơn hàng</Link>
-        </Button>
+        <button
+          type="button"
+          className={cn(cta({ look: "outline" }), "cursor-pointer")}
+          onClick={onShowAll}
+        >
+          Xem tất cả yêu cầu
+        </button>
       }
     />
   );

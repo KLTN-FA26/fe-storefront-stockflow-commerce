@@ -26,7 +26,7 @@ export function invoiceStatusMeta(invoice: Pick<CustomerEInvoice, "status" | "ad
   tone: SemanticTone;
 } {
   if (invoice.status === "REPLACED") return { label: "Đã bị thay thế", tone: "muted" };
-  if (invoice.adjusted) return { label: "Đã phát hành — có điều chỉnh", tone: "info" };
+  if (invoice.adjusted) return { label: "Đã phát hành, có điều chỉnh", tone: "info" };
   return { label: "Đã phát hành", tone: "positive" };
 }
 

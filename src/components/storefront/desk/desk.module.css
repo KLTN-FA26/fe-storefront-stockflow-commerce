@@ -1,0 +1,34 @@
+/*
+ * The pages of the desk share one grid: what a page puts in it lies in the site's column, and what says `data-full` runs
+ * from edge to edge, a cover or a page that lays its own bands.
+ */
+.desk {
+  --gutter: 1rem;
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(var(--gutter), 1fr) [page-start]
+    minmax(0, calc(var(--page-w) - 2 * var(--gutter))) [page-end]
+    minmax(var(--gutter), 1fr) [full-end];
+  align-content: start;
+  min-height: calc(100dvh - var(--header-h));
+}
+@media (min-width: 40rem) {
+  .desk {
+    --gutter: 1.5rem;
+  }
+}
+@media (min-width: 64rem) {
+  .desk {
+    --gutter: var(--page-x);
+  }
+}
+.desk > * {
+  grid-column: page;
+  min-width: 0;
+}
+.desk > :not([data-full]) {
+  padding-block: 2rem 5rem;
+}
+.desk > [data-full] {
+  grid-column: full;
+}

@@ -1,95 +1,104 @@
 "use client";
 
-import { FLOW_TEXT } from "@/constants/chat-chat-thread-screen-text";
-import { CHAT_DEAL_TEXT } from "@/constants/chat-deal-text";
+import { useRef, useState } from "react";
 
 import { describeBeRefusal } from "@/lib/api/describe-error";
+import { cn } from "@/lib/cn";
 
 import { toast } from "@/components/shared/Toast";
-import { Button } from "@/components/ui/button";
 
-import { DEAL_DESIGN_KEY, dealNameOf, sendTagOf } from "../deal-selectors";
+import { asksOf, supplementsBeforeSigning } from "../asks";
+import { DEAL_DESIGN_KEY, messageDealOf, sendTagOf } from "../deal-selectors";
 import { CHAT_MESSAGE_BY_CODE } from "../labels";
-import { acceptsMessages, conversationTitle } from "../selectors";
+import { stillOutgoing, useDraft, useOutgoing } from "../outgoing";
+import { acceptsMessages } from "../selectors";
+import { talkNameOf } from "../talk-name";
 
-import { LoadError, MessagesSkeleton, ThreadSkeleton } from "./chat-states";
+import css from "./chat-table.module.css";
+import { MessagesSkeleton, ThreadSkeleton } from "./chat-skeletons";
+import { NextAsk } from "./cards/next-ask";
+import { OrderFactsProvider, orderFactsOf } from "./cards/order-facts";
 import { ContinuedNotice } from "./continued-notice";
-import { DealFilterRow } from "./deal-filter-row";
-import { DealTonesProvider } from "./deal-tag";
+import { Docket } from "./docket";
+import { DropZone } from "./drop-zone";
+import { FilterLine } from "./filter-line";
+import { LoadError, TalkError } from "./load-error";
 import { MergedHistory } from "./merged-history";
+import { OlderMessages } from "./older-messages";
+import { TalkHead } from "./talk-head";
+import { useTalkGoods } from "./talk-picture";
 import { ThreadComposeArea } from "./thread-compose-area";
-import { ThreadSidePanel } from "./thread-context-panel";
 import { CsatPanel } from "./thread-footer";
 import { ThreadLog } from "./thread-log";
-import { ThreadTop } from "./thread-top";
 import { useChatThreadState } from "./use-chat-thread-state";
+import { useChosenFiles } from "./use-chosen-files";
+import { useDocketShown } from "./use-docket-shown";
+import { usePaperAnswer } from "./use-paper-answer";
+import { useSender } from "./use-sender";
 
 import type { ChatThreadProps } from "../thread-types";
-import type { ChatMessageDeal } from "../types";
-import type { ComposerDealContext } from "./composer-deal-chip";
+import type { ChatMessage, ChatMessageDeal } from "../types";
+import type { ComposerDealContext } from "./composer-tag";
 import type { useDealThread } from "./use-deal-thread";
 
-/** The composer's "Gắn:" tag for the deal filter on, while its chip was not removed. */
+/** The deal the next message belongs to: the one the talk is filtered by, while it was not taken off. */
 function filterTagOf(deal: ReturnType<typeof useDealThread>): ChatMessageDeal | null {
   if (!deal.filter || deal.detached) return null;
   if (deal.filter === DEAL_DESIGN_KEY) return { key: DEAL_DESIGN_KEY, design: true };
   const found = deal.deals.data?.deals.find((candidate) => candidate.key === deal.filter);
-  return { key: deal.filter, design: false, label: found ? dealNameOf(found) : null };
+  return found ? messageDealOf(found) : { key: deal.filter, design: false };
 }
 
+/** One conversation: the sheet it is read and written on, and the order's docket lying beside it. */
 export function ChatThreadScreen({
   conversationId,
   renderProjectActions,
   renderGeneralQuote,
 }: ChatThreadProps) {
-  const {
-    canUpdate,
-    detail,
-    timeline,
-    deal,
-    signedCopies,
-    contractOrders,
-    takeBack,
-    endedByServer,
-    setEndedByServer,
-    attach,
-    setAttach,
-    continued,
-    setContinued,
-  } = useChatThreadState(conversationId);
+  const state = useChatThreadState(conversationId);
+  const { canUpdate, detail, whole, timeline, deal, signedCopies } = state;
+  const { draft, setDraft } = useDraft(conversationId);
+  const files = useChosenFiles(draft, setDraft);
+  const writeAnswer = usePaperAnswer(draft, setDraft);
+  const picker = useRef<HTMLInputElement>(null);
+  const words = useRef<HTMLTextAreaElement>(null);
+  const written = useOutgoing(conversationId);
+  const goods = useTalkGoods(detail.data);
+  const [docketShown, setDocketShown] = useDocketShown();
+  const [docketOver, setDocketOver] = useState(false);
+  const sender = useSender(conversationId, whole, {
+    onEnded: () => state.setEndedByServer(true),
+    onRefused: deal.dropTag,
+    onFileSent: () => {
+      if (state.attach) void state.setAttach(null);
+    },
+  });
+
   if (detail.isPending) return <ThreadSkeleton />;
   if (detail.error || !detail.data) {
     return (
-      <div className="w-full px-4 py-5 sm:px-6">
-        <LoadError
-          title={FLOW_TEXT.chatThreadScreenText1}
-          error={detail.error}
-          onRetry={() => void detail.refetch()}
-          backToList
-        />
-      </div>
+      <TalkError
+        title="Chưa mở được cuộc trò chuyện"
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+      />
     );
   }
 
   const conversation = detail.data;
+  const name = talkNameOf(conversation, goods);
   const merged = conversation.mergedIntoId ?? null;
-  const writable = !merged && acceptsMessages(conversation) && !endedByServer;
+  const writable = !merged && acceptsMessages(conversation) && !state.endedByServer;
+  const composing = writable && canUpdate;
   const surveyOnScreen = timeline.some(
     (message) => message.card?.kind === "CSAT_SURVEY" && message.card.state === "OPEN",
   );
-  const onTakeBack = (messageId: string) =>
-    takeBack.mutate(messageId, {
-      onError: (failure) =>
-        toast.error(
-          FLOW_TEXT.chatThreadScreenText2,
-          describeBeRefusal(failure, CHAT_MESSAGE_BY_CODE),
-        ),
-    });
-
-  const context = { conversation, contractOrders, renderProjectActions, renderGeneralQuote };
   // Under a deal filter the pages and their states are the filter's (`useDealThread`).
   const messages = deal.pages;
-  const composing = writable && canUpdate;
+  // What is on its way under another deal than the one shown waits in "Tất cả" with the rest.
+  const outgoing = stillOutgoing(written, whole).filter(
+    (item) => !deal.filter || item.tag.deal === deal.filter,
+  );
   const dealContext: ComposerDealContext = {
     replyTo: deal.replyTo,
     onCancelReply: () => deal.setReplyTo(null),
@@ -99,103 +108,155 @@ export function ChatThreadScreen({
     onSent: deal.sent,
     onRefused: deal.dropTag,
   };
-  const dealsView = deal.showFilters ? deal.deals.data : undefined;
+  const deals = deal.deals.data;
+  const asks = asksOf(whole, signedCopies);
+  const jump = (target: { id: string; seq: number }) => {
+    setDocketOver(false);
+    void deal.jumpTo(target);
+  };
+  // Under a filter the most pressing of what is shown leads, as in the docket beside it.
+  const next = asks.find((ask) => !deal.filter || ask.deal === deal.filter);
+  const reply = (message: ChatMessage, answer?: string) => {
+    deal.setReplyTo(message);
+    if (answer) writeAnswer(answer);
+    words.current?.focus();
+  };
 
   return (
-    // The right pane of the chat area (ChatShell): header bar, messages filling the middle, composer at the foot;
-    // from `lg` up the context panel stands to their right.
-    <DealTonesProvider value={deal.tones}>
-      <div className="flex min-h-0 flex-1">
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <ThreadTop {...context} />
-          {continued && !merged ? (
-            <ContinuedNotice
-              title={conversationTitle(conversation)}
-              onDismiss={() => void setContinued(null)}
-            />
-          ) : null}
-          {dealsView ? (
-            <DealFilterRow deals={dealsView} active={deal.filter} onChange={deal.setFilter} />
-          ) : null}
-          <ThreadLog
-            // A new filter is a new list: it opens at its newest message.
-            key={deal.filter ?? ""}
-            conversationId={conversationId}
-            timeline={timeline}
-            canAct={canUpdate}
-            onTakeBack={writable ? onTakeBack : undefined}
-            signedCopies={signedCopies}
-            onReply={composing ? deal.setReplyTo : undefined}
-            onJump={(target) => void deal.jumpTo(target)}
-            flashId={deal.flashId}
-            before={
-              <>
-                <MergedHistory sources={conversation.mergedFrom} />
-                {messages.hasNextPage ? (
-                  <div className="flex justify-center">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-11 rounded-[var(--r-md)] px-4"
-                      disabled={messages.isFetchingNextPage}
-                      onClick={() => void messages.fetchNextPage()}
-                    >
-                      {messages.isFetchingNextPage
-                        ? FLOW_TEXT.chatThreadScreenText3
-                        : FLOW_TEXT.chatThreadScreenText4}
-                    </Button>
-                  </div>
-                ) : null}
-              </>
-            }
-            status={
-              messages.isPending ? (
-                <MessagesSkeleton />
-              ) : messages.error && !messages.data ? (
-                <LoadError
-                  title={FLOW_TEXT.chatThreadScreenText5}
-                  error={messages.error}
-                  onRetry={() => void messages.refetch()}
-                />
-              ) : timeline.length === 0 ? (
-                <p className="text-ink-secondary py-8 text-center text-sm">
-                  {deal.filter ? CHAT_DEAL_TEXT.emptyFilter : FLOW_TEXT.chatThreadScreenText6}
-                </p>
-              ) : undefined
-            }
-            after={
-              conversation.canRate && !surveyOnScreen && canUpdate ? (
-                <CsatPanel conversationId={conversationId} />
-              ) : null
-            }
-          />
-          <ThreadComposeArea
-            conversationId={conversationId}
-            merged={merged}
-            canUpdate={canUpdate}
-            writable={writable}
-            conversation={conversation}
-            attach={attach}
-            onEnded={() => setEndedByServer(true)}
-            onReopened={() => setEndedByServer(false)}
-            onSignedCopyDone={() => void setAttach(null)}
-            dealContext={dealContext}
-          />
-        </section>
-        <ThreadSidePanel
-          {...context}
-          dealPanel={
-            dealsView
-              ? {
-                  deals: dealsView,
-                  active: deal.filter,
-                  onFilter: deal.setFilter,
-                  onJump: (target) => void deal.jumpTo(target),
-                }
-              : null
-          }
+    <div className={css.talk} data-docket={docketShown ? "open" : "shut"}>
+      <DropZone
+        onFiles={composing ? files.add : undefined}
+        className="bg-bg-surface flex min-h-0 min-w-0 flex-col lg:rounded-t-[var(--r-md)]"
+      >
+        <TalkHead
+          conversation={conversation}
+          name={name}
+          docketShown={docketShown}
+          onDocket={() => setDocketShown(!docketShown)}
+          onDocketOver={() => setDocketOver(true)}
         />
-      </div>
-    </DealTonesProvider>
+        {state.continued && !merged ? (
+          <ContinuedNotice title={name} onDismiss={() => void state.setContinued(null)} />
+        ) : null}
+        {deal.filter ? (
+          <FilterLine
+            tag={filterTagOf(deal)}
+            filter={deal.filter}
+            onClear={() => deal.setFilter(null)}
+          />
+        ) : null}
+        <OrderFactsProvider value={orderFactsOf(deals?.deals ?? [])}>
+          <NextAsk value={next?.messageId ?? null}>
+            <ThreadLog
+              // A new filter is a new list: it opens at its newest message.
+              key={deal.filter ?? ""}
+              conversationId={conversationId}
+              timeline={timeline}
+              outgoing={outgoing}
+              onRetry={sender.retry}
+              onDrop={sender.drop}
+              agent={conversation.assignedAgentName}
+              namesDeals={!deal.filter && (deals?.deals.length ?? 0) > 1}
+              canAct={canUpdate}
+              onTakeBack={
+                writable
+                  ? (messageId) =>
+                      state.takeBack.mutate(messageId, {
+                        onError: (failure) =>
+                          toast.error(
+                            "Không thu hồi được tin nhắn",
+                            describeBeRefusal(failure, CHAT_MESSAGE_BY_CODE),
+                          ),
+                      })
+                  : undefined
+              }
+              signedCopies={signedCopies}
+              supplements={supplementsBeforeSigning(whole)}
+              onReply={composing ? reply : undefined}
+              onJump={jump}
+              flashId={deal.flashId}
+              before={
+                <>
+                  <MergedHistory sources={conversation.mergedFrom} />
+                  {messages.hasNextPage ? (
+                    <OlderMessages
+                      busy={messages.isFetchingNextPage}
+                      onLoad={() => void messages.fetchNextPage()}
+                    />
+                  ) : null}
+                </>
+              }
+              status={
+                messages.isPending ? (
+                  <MessagesSkeleton />
+                ) : messages.error && !messages.data ? (
+                  <LoadError
+                    title="Chưa tải được tin nhắn"
+                    error={messages.error}
+                    onRetry={() => void messages.refetch()}
+                  />
+                ) : timeline.length + outgoing.length === 0 ? (
+                  <p className="text-support text-ink-secondary pb-2">
+                    {deal.filter
+                      ? "Chưa có tin nhắn về nội dung này."
+                      : "Quý khách nhắn tin đầu tiên."}
+                  </p>
+                ) : undefined
+              }
+              after={
+                conversation.canRate && !surveyOnScreen && canUpdate ? (
+                  <CsatPanel conversationId={conversationId} />
+                ) : null
+              }
+            />
+          </NextAsk>
+        </OrderFactsProvider>
+        <ThreadComposeArea
+          conversationId={conversationId}
+          merged={merged}
+          canUpdate={canUpdate}
+          writable={writable}
+          conversation={conversation}
+          attach={state.attach}
+          onReopened={() => state.setEndedByServer(false)}
+          onSignedCopyDone={() => void state.setAttach(null)}
+          sender={sender}
+          files={files}
+          picker={picker}
+          textRef={words}
+          dealContext={dealContext}
+        />
+      </DropZone>
+      {docketOver ? (
+        // The talk stays in sight behind it: a click there goes back to it, as Escape does.
+        <div
+          aria-hidden="true"
+          onClick={() => setDocketOver(false)}
+          className="bg-stock-ink/40 absolute inset-0 z-10 xl:hidden"
+        />
+      ) : null}
+      <Docket
+        conversation={conversation}
+        talkName={name}
+        deals={deals}
+        reading={deal.deals.isPending}
+        filter={deal.filter}
+        onFilter={deal.setFilter}
+        timeline={whole}
+        asks={asks}
+        contractOrders={state.contractOrders}
+        onJump={jump}
+        onFile={composing ? () => picker.current?.click() : undefined}
+        over={docketOver}
+        onClose={() => setDocketOver(false)}
+        renderProjectActions={renderProjectActions}
+        renderGeneralQuote={renderGeneralQuote}
+        className={cn(
+          "max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10 max-xl:w-full max-xl:sm:w-96",
+          docketOver ? "flex" : "max-xl:hidden",
+          docketShown ? "xl:flex" : "xl:hidden",
+        )}
+      />
+    </div>
   );
 }

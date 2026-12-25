@@ -58,7 +58,7 @@ export const areQuoteLinesApproved = (
 
 /** One row: the designs that can join the request ("add"), or the open request's lines ("edit"). */
 export type QuoteRow = {
-  design?: Pick<Design, "previewUrl" | "product"> | undefined;
+  design?: Pick<Design, "previewUrl" | "product" | "variant"> | undefined;
   customerSku?: string | null | undefined;
   designId: string;
   name: string;

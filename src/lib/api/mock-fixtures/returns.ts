@@ -17,6 +17,8 @@ import {
   type MockReturnClaim,
 } from "./orders";
 
+export { seedMockReturns } from "./returns-seed";
+
 const ok = (data: unknown, status = 200): MockResult => ({
   status,
   data: { success: true, data, timestamp: new Date().toISOString() },
@@ -71,7 +73,14 @@ export interface MockReturn {
   receivedAt: string | null;
   closedAt: string | null;
   lines: MockReturnLine[];
-  evidence: { id: string; stage: "CLAIM"; originalName: string; uploadedAt: string }[];
+  evidence: {
+    id: string;
+    stage: "CLAIM";
+    originalName: string;
+    uploadedAt: string;
+    /** The picture a seeded photo shows; one uploaded here has none, as while the BE still makes its thumbnail. */
+    photo?: string;
+  }[];
   history: { status: Status; occurredAt: string }[];
   /** WF-05 BE-23: a parcel of it is being counted on a DRAFT return receipt (`countParcel` hook). */
   receiptDraftOpen?: boolean;
@@ -79,10 +88,11 @@ export interface MockReturn {
   custodyChoice?: "SEND_BACK" | "DESTROY_ON_BEHALF" | null;
   /** WF-05 Q-4: why units that came back were not refunded (fixed code), as Sales proposed it. */
   refusalReason?: string | null;
+  /** What Sales wrote for the customer beside that reason. */
+  refusalNote?: string | null;
   version: number;
 }
 
-const DAY = 86_400_000;
 const WINDOW_DAYS = MOCK_RETURN_WINDOW_DAYS;
 const DEADLINE_DAYS = 14;
 const MAX_EVIDENCE = 10;
@@ -105,7 +115,18 @@ function claimed(line: MockReturnLine, status: Status): number {
   return 0;
 }
 
-const money = (line: MockReturnLine) => line.unitPrice * line.refundQuantity;
+/** What comes back for a line, its 8 % VAT included as on the order (`CustomerReturnResponse.Line.refundAmount`). */
+const money = (line: MockReturnLine) => Math.round(line.unitPrice * line.refundQuantity * 1.08);
+
+/** BE `ReturnOutcome`: how a RESOLVED return ended. */
+const outcomeOf = (refunded: number | null, r: MockReturn) =>
+  refunded === null
+    ? null
+    : refunded > 0
+      ? "REFUNDED"
+      : r.refusalReason
+        ? "REFUSED"
+        : "NOTHING_TO_REFUND";
 
 function toCustomer(r: MockReturn) {
   const refunded = r.status === "RESOLVED" ? r.lines.reduce((s, l) => s + money(l), 0) : null;
@@ -130,6 +151,7 @@ function toCustomer(r: MockReturn) {
     currency: "VND",
     refundedAmount: refunded,
     offsetAmount: refunded === null ? null : 0,
+    outcome: outcomeOf(refunded, r),
     lines: r.lines.map((l) => ({
       id: l.id,
       orderLineId: l.orderLineId,
@@ -143,11 +165,12 @@ function toCustomer(r: MockReturn) {
       ...(l.variantName ? { variantName: l.variantName } : {}),
     })),
     discrepancies: [],
-    evidence: r.evidence.map((e) => ({ ...e, thumbnailUrl: null })),
+    evidence: r.evidence.map(({ photo, ...e }) => ({ ...e, thumbnailUrl: photo ?? null })),
     history: r.history,
     receiptDraftOpen: r.receiptDraftOpen ?? false,
     custodyChoice: r.custodyChoice ?? null,
     refusalReason: r.refusalReason ?? null,
+    refusalNote: r.refusalNote ?? null,
     version: r.version,
   };
 }
@@ -177,6 +200,7 @@ function toRow(r: MockReturn) {
     settlementAmount: c.refundedAmount,
     refundedAmount: c.refundedAmount,
     offsetAmount: c.offsetAmount,
+    outcome: c.outcome,
     currency: "VND",
     vatAdjustmentRequired: false,
     closedAt: r.closedAt,
@@ -210,7 +234,7 @@ export function createMockReturnBook(
   /** Signed uploads of claim photos (BE `StagedUploads`), by uploadId. */
   const uploads = new Map<
     string,
-    { returnId: string; name: string; received: boolean; attached: boolean }
+    { returnId: string; name: string; received: boolean; attached: boolean; photo?: string }
   >();
   /** BE `ReturnRequest.requireEvidenceAllowed` for a CLAIM photo. */
   const refuseEvidence = (r: MockReturn): MockResult | null => {
@@ -460,11 +484,12 @@ export function createMockReturnBook(
       );
     },
 
-    /** PUT /__mock-storage/{uploadId}: the object store taking the bytes of a slot. */
-    receiveUpload(uploadId: string): MockResult {
+    /** PUT /__mock-storage/{uploadId}: the object store taking the bytes of a slot; `photo` is where they can be seen. */
+    receiveUpload(uploadId: string, photo?: string): MockResult {
       const upload = uploads.get(uploadId);
       if (!upload) return fail(403, "FORBIDDEN", "No such signed upload");
       upload.received = true;
+      if (photo) upload.photo = photo;
       return { status: 200, data: "" };
     },
 
@@ -489,6 +514,7 @@ export function createMockReturnBook(
         stage: "CLAIM",
         originalName: upload.name,
         uploadedAt: now().toISOString(),
+        ...(upload.photo ? { photo: upload.photo } : {}),
       });
       r.version += 1;
       return ok(toCustomer(r), 201);
@@ -496,9 +522,8 @@ export function createMockReturnBook(
 
     /** GET /returns/{id}/evidence/{evidenceId}/download-url */
     evidenceLink(id: string, evidenceId: string): MockResult {
-      const r = own(id);
-      if (!r || !r.evidence.some((e) => e.id === evidenceId)) return missing();
-      return ok({ url: "/stockflowcommerce-icon.svg" });
+      const photo = own(id)?.evidence.find((e) => e.id === evidenceId);
+      return photo ? ok({ url: photo.photo ?? "/stockflowcommerce-icon.svg" }) : missing();
     },
 
     /** POST /returns/{id}/cancellation */
@@ -552,82 +577,3 @@ export function createMockReturnBook(
 }
 
 export type MockReturnBook = ReturnType<typeof createMockReturnBook>;
-
-/**
- * Two returns of the seeded orders so the screens have something to show: one waiting for its
- * goods on the DELIVERED order, one refunded on the RETURNED order. Seeded dates are in the past,
- * so the window of every seeded order is closed and new returns are refused (as the BE would).
- */
-export function seedMockReturns(
-  customerId: string,
-  orderOf: (orderId: string) => Readonly<MockOrder> | undefined,
-  orderIds: { awaiting: string; resolved: string },
-): MockReturn[] {
-  const make = (
-    orderId: string,
-    n: number,
-    status: Status,
-    reasonCode: string,
-  ): MockReturn | undefined => {
-    const order = orderOf(orderId);
-    const line = order?.lines[0];
-    const delivered = order && deliveredAt(order);
-    if (!order || !line || !delivered) return undefined;
-    const at = (days: number) => new Date(Date.parse(delivered) + days * DAY).toISOString();
-    const resolved = status === "RESOLVED";
-    const shipment = order.shipments?.find((s) => s.lines.some((l) => l.lineId === line.lineId));
-    return {
-      id: `7e7a0000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`,
-      rmaNumber: `RMA-${delivered.slice(0, 10).replaceAll("-", "")}-${String(n).padStart(4, "0")}`,
-      requestId: `7e7a9999-0000-4000-8000-${n.toString(16).padStart(12, "0")}`,
-      orderId,
-      orderNumber: order.orderNumber,
-      shipmentId: shipment?.shipmentId ?? null,
-      customerId,
-      status,
-      reasonCode,
-      description: resolved ? "Bản in bị lem ở mặt sau." : "Thùng bị móp, 1 cái vỡ.",
-      requestedAt: at(1),
-      returnDeadline: at(16),
-      returnWarehouseName: "Kho Bình Dương",
-      returnWarehouseAddress: "12 Đại lộ Bình Dương, Bình Dương",
-      rejectionReason: null,
-      receivedAt: resolved ? at(4) : null,
-      closedAt: resolved ? at(6) : null,
-      lines: [
-        {
-          id: `7e7a1111-0000-4000-8000-${n.toString(16).padStart(12, "0")}`,
-          orderLineId: line.lineId,
-          sku: line.sku,
-          customPrinted: !!line.designSnapshotId,
-          unitPrice: line.unitPrice,
-          requestedQuantity: 1,
-          approvedQuantity: 1,
-          receivedQuantity: resolved ? 1 : null,
-          refundQuantity: resolved ? 1 : 0,
-        },
-      ],
-      evidence: [
-        {
-          id: `e71d0000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`,
-          stage: "CLAIM",
-          originalName: "anh-loi.jpg",
-          uploadedAt: at(1),
-        },
-      ],
-      history: resolved
-        ? (
-            ["REQUESTED", "AWAITING_RETURN", "RECEIVED", "SETTLEMENT_PENDING", "RESOLVED"] as const
-          ).map((s, i) => ({ status: s, occurredAt: at(1 + i) }))
-        : [
-            { status: "REQUESTED", occurredAt: at(1) },
-            { status: "AWAITING_RETURN", occurredAt: at(2) },
-          ],
-      version: resolved ? 4 : 1,
-    };
-  };
-  return [
-    make(orderIds.awaiting, 1, "AWAITING_RETURN", "DAMAGED_IN_TRANSIT"),
-    make(orderIds.resolved, 2, "RESOLVED", "PRINT_DEFECT"),
-  ].filter((r): r is MockReturn => r !== undefined);
-}

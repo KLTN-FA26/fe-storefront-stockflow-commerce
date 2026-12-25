@@ -39,7 +39,7 @@ describe("project chat quote picker", () => {
     const user = userEvent.setup();
     const trigger = await screen.findByRole(
       "button",
-      { name: "Yêu cầu báo giá" },
+      { name: "Xin báo giá mới" },
       { timeout: 3000 },
     );
     await waitFor(() => expect(trigger).toBeEnabled());
@@ -49,7 +49,7 @@ describe("project chat quote picker", () => {
       await within(dialog).findAllByRole("checkbox", undefined, { timeout: 3000 }),
     ).toHaveLength(1);
     expect(within(dialog).getByRole("checkbox")).toBeChecked();
-    await user.type(await within(dialog).findByLabelText("Số thùng mong muốn"), "40");
+    await user.type(await within(dialog).findByLabelText(/^Số thùng của /), "40");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
     expect(
       await within(dialog).findByText(/Đã gửi yêu cầu/, undefined, { timeout: 3000 }),
@@ -65,11 +65,11 @@ describe("project chat quote picker", () => {
       <ProjectChatQuotePicker projectId={project.id} conversationId={conversationId} />,
     );
     const user = userEvent.setup();
-    const trigger = await screen.findByRole("button", { name: "Yêu cầu báo giá" });
+    const trigger = await screen.findByRole("button", { name: "Xin báo giá mới" });
     await waitFor(() => expect(trigger).toBeEnabled());
     await user.click(trigger);
     const dialog = await screen.findByRole("dialog");
-    await user.type(await within(dialog).findByLabelText("Số thùng mong muốn"), "40");
+    await user.type(await within(dialog).findByLabelText(/^Số thùng của /), "40");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(
@@ -85,7 +85,7 @@ describe("project chat quote picker", () => {
     expect(
       await screen.findByText("Dự án chưa có thiết kế đã duyệt.", undefined, { timeout: 3000 }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Yêu cầu báo giá" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xin báo giá mới" })).toBeDisabled();
   });
 });
 
@@ -97,8 +97,8 @@ describe("chosen from the general conversation", () => {
     renderWithProviders(<ProjectChatQuotePicker projectId={project.id} chosen={chosen} />);
     const user = userEvent.setup();
     const dialog = await screen.findByRole("dialog", undefined, { timeout: 3000 });
-    expect(screen.queryByRole("button", { name: "Yêu cầu báo giá" })).not.toBeInTheDocument();
-    await user.type(await within(dialog).findByLabelText("Số thùng mong muốn"), "40");
+    expect(screen.queryByRole("button", { name: "Xin báo giá mới" })).not.toBeInTheDocument();
+    await user.type(await within(dialog).findByLabelText(/^Số thùng của /), "40");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
     await waitFor(() => expect(chosen.onSent).toHaveBeenCalledTimes(1), { timeout: 3000 });
     expect(chosen.onClose).not.toHaveBeenCalled();
@@ -128,10 +128,10 @@ describe("from the general conversation: the project first", () => {
     const choose = await screen.findByRole("dialog", { name: P.chooseProject });
     const option = await within(choose).findByRole(
       "button",
-      { name: "Bộ ly sẵn sàng" },
+      { name: /^Bộ ly sẵn sàng ?1 bản đã duyệt$/ },
       { timeout: 3000 },
     );
-    expect(within(choose).queryByRole("button", { name: "Bộ nháp trống" })).toBeNull();
+    expect(within(choose).queryByRole("button", { name: /^Bộ nháp trống/ })).toBeNull();
     await user.click(option);
 
     const dialog = await screen.findByRole(
@@ -139,7 +139,7 @@ describe("from the general conversation: the project first", () => {
       { name: /^(Yêu cầu báo giá|Sửa yêu cầu)$/ },
       { timeout: 3000 },
     );
-    await user.type(await within(dialog).findByLabelText("Số thùng mong muốn"), "40");
+    await user.type(await within(dialog).findByLabelText(/^Số thùng của /), "40");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu" }));
     await waitFor(() => expect(onSent).toHaveBeenCalledWith(ready.id), { timeout: 3000 });
   });
