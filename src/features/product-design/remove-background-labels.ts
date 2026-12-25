@@ -6,6 +6,8 @@ export const REMOVE_BACKGROUND_LABELS = {
   preview: "Ảnh sau khi xóa nền",
   strength: "Mức xóa nền",
   strengthHint: "Còn sót nền hoặc bóng đổ thì kéo lên. Hình bị mất chi tiết thì kéo xuống.",
+  shadow: "Xóa cả bóng đổ",
+  shadowHint: "Tắt đi nếu phần mờ đó là của hình.",
   inside: "Xóa cả nền bên trong hình",
   insideHint: "Ví dụ lỗ của chữ O. Tắt đi nếu phần đó là màu của hình.",
   cancel: "Hủy",

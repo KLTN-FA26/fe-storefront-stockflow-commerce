@@ -41,6 +41,7 @@ export function useCutout(code: PrintAreaCode, element: ImageElement) {
   const { pick, error: uploadError } = useAssetPicker();
   const [chosen, setChosen] = useState<number | null>(null);
   const [inside, setInside] = useState(false);
+  const [takeShadow, setShadow] = useState(true);
   const [applying, setApplying] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const open = useRef(true);
@@ -65,6 +66,7 @@ export function useCutout(code: PrintAreaCode, element: ImageElement) {
   });
 
   const ground = source.data?.ground;
+  const shadow = takeShadow && ground?.kind === "plain" && !ground.greyShapes;
   const strength = chosen ?? (ground?.kind === "plain" ? ground.strength : 0);
   const shownStrength = useDeferredValue(strength);
   const preview = useMemo(
@@ -74,15 +76,16 @@ export function useCutout(code: PrintAreaCode, element: ImageElement) {
             colour: source.data.ground.colour,
             strength: shownStrength,
             inside,
+            shadow,
           })
         : null,
-    [source.data, shownStrength, inside],
+    [source.data, shownStrength, inside, shadow],
   );
 
   const run = async (): Promise<string | null> => {
     if (source.data?.ground.kind !== "plain") return L.failed;
     const { full, ground } = source.data;
-    const cut = removeGround(full, { colour: ground.colour, strength, inside });
+    const cut = removeGround(full, { colour: ground.colour, strength, inside, shadow });
     if (cut.painted === 0) return L.nothingLeft;
     const file = await cutoutFile(cut.image, element.name || "anh");
     if (file.size > template.maxFileSizeMb * BYTES_PER_MB)
@@ -114,6 +117,8 @@ export function useCutout(code: PrintAreaCode, element: ImageElement) {
     setStrength: setChosen,
     inside,
     setInside,
+    takeShadow,
+    setShadow,
     apply,
     applying,
     error: problem ?? uploadError,

@@ -9,6 +9,8 @@ export type RemovalOptions = {
   strength: number;
   /** Take the ground's colour out of what the subject encloses too: the hole of an "O". */
   inside: boolean;
+  /** Take the subject's soft shadow on the ground out too. */
+  shadow: boolean;
 };
 
 export const PAINTED_ALPHA = 128;
@@ -20,6 +22,9 @@ export const noiseOf = ({ strength }: RemovalOptions) => Math.max(MIN_NOISE, 2 *
 /** What the cut makes of each pixel; from 2 on, a kept one that many steps from a removed one less one. */
 export const KEPT = 0;
 export const REMOVED = 1;
+/** Taken out as the subject's shadow on the ground. */
+export const SHADED = 255;
+export const isCut = (state: number) => state === REMOVED || state === SHADED;
 
 /** The largest channel difference between pixel `i` and `colour`. */
 export function distance(data: Uint8ClampedArray, i: number, colour: Rgb): number {

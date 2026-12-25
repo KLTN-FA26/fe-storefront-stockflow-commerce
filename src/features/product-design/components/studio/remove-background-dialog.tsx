@@ -1,7 +1,5 @@
 "use client";
 
-import { useId } from "react";
-
 import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,22 +10,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 
 import { MAX_STRENGTH, MIN_STRENGTH, type ImageElement, type PrintAreaCode } from "../../engine";
 import { REMOVE_BACKGROUND_LABELS as L } from "../../remove-background-labels";
 import { CutoutPreview } from "./cutout-preview";
+import { CutoutSwitch } from "./cutout-switch";
 import { SliderField } from "./slider-field";
 import { useCutout } from "./use-cutout";
 
-/** From this share of the image, ground enclosed by the subject is worth asking about (below it is noise). */
-const ENCLOSED_SHARE = 0.0005;
+/** From this share of the image, enclosed ground or a shadow is worth asking about (below it is noise). */
+const WORTH_ASKING = 0.0005;
 
 /**
  * "Xóa nền ảnh" (docs 12 BR-29): shows the image without its plain ground before anything changes. The strength starts
- * at what the image's own border asks for; the switch appears only when the subject encloses some of the ground.
+ * at what the image's own border asks for; a switch appears only when there is a shadow, or ground the subject encloses.
  */
 export function RemoveBackgroundDialog({
   code,
@@ -38,11 +35,11 @@ export function RemoveBackgroundDialog({
   element: ImageElement;
   onClose: () => void;
 }) {
-  const insideId = useId();
   const cutout = useCutout(code, element);
-  const { source, ground, preview, inside, applying, error } = cutout;
+  const { source, ground, preview, inside, takeShadow, applying, error } = cutout;
   const nothingLeft = preview?.painted === 0;
-  const hasInside = inside || (preview?.enclosed ?? 0) > ENCLOSED_SHARE;
+  const hasInside = inside || (preview?.enclosed ?? 0) > WORTH_ASKING;
+  const hasShadow = !takeShadow || (preview?.shadow ?? 0) > WORTH_ASKING;
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -86,22 +83,23 @@ export function RemoveBackgroundDialog({
               />
               <p className="text-ink-tertiary text-xs">{L.strengthHint}</p>
             </div>
+            {hasShadow ? (
+              <CutoutSwitch
+                label={L.shadow}
+                hint={L.shadowHint}
+                checked={takeShadow}
+                disabled={applying}
+                onChange={cutout.setShadow}
+              />
+            ) : null}
             {hasInside ? (
-              <Label
-                htmlFor={insideId}
-                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-normal"
-              >
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-sm">{L.inside}</span>
-                  <span className="text-ink-tertiary text-xs">{L.insideHint}</span>
-                </span>
-                <Switch
-                  id={insideId}
-                  checked={inside}
-                  disabled={applying}
-                  onCheckedChange={cutout.setInside}
-                />
-              </Label>
+              <CutoutSwitch
+                label={L.inside}
+                hint={L.insideHint}
+                checked={inside}
+                disabled={applying}
+                onChange={cutout.setInside}
+              />
             ) : null}
             {nothingLeft ? <Alert tone="warning">{L.nothingLeft}</Alert> : null}
           </>

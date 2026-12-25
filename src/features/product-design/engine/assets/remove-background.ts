@@ -3,6 +3,7 @@ import {
   borderOf,
   distance,
   eachNeighbour,
+  isCut,
   KEPT,
   noiseOf,
   PAINTED_ALPHA,
@@ -10,6 +11,7 @@ import {
   type PixelImage,
   type RemovalOptions,
 } from "./cutout-pixels";
+import { takeShadow } from "./cutout-shadow";
 
 export type Removal = {
   image: PixelImage;
@@ -17,6 +19,8 @@ export type Removal = {
   removed: number;
   painted: number;
   enclosed: number;
+  /** The share taken out as the subject's shadow. */
+  shadow: number;
 };
 
 export const MIN_STRENGTH = 5;
@@ -25,6 +29,8 @@ export const MAX_STRENGTH = 100;
 /** An island smaller than this share of the image, and nearly the ground's colour, is noise. */
 const SPECK_SHARE = 0.00002;
 const MIN_SPECK_PIXELS = 9;
+
+const NO_SHADOW = { taken: 0, enclosed: 0 };
 
 /** Takes out small islands of nearly the ground's colour: the noise of a photographed or compressed ground. */
 function removeSpecks(image: PixelImage, state: Uint8Array, queue: Int32Array, o: RemovalOptions) {
@@ -79,13 +85,14 @@ export function removeGround(image: PixelImage, options: RemovalOptions): Remova
     if (options.inside) state[i] = REMOVED;
     else enclosed++;
   }
+  const shadow = options.shadow ? takeShadow(image, state, queue, options) : NO_SHADOW;
   removeSpecks(image, state, queue, options);
 
   const out = new Uint8ClampedArray(data);
   let removed = 0;
   let painted = 0;
   for (let i = 0; i < total; i++) {
-    if (state[i] === REMOVED) {
+    if (isCut(state[i]!)) {
       if (!clear(i)) removed++;
       out.fill(0, i * 4, i * 4 + 4);
     } else if (!clear(i)) painted++;
@@ -95,6 +102,7 @@ export function removeGround(image: PixelImage, options: RemovalOptions): Remova
     image: { data: out, width, height },
     removed: removed / total,
     painted: painted / total,
-    enclosed: enclosed / total,
+    enclosed: (enclosed + shadow.enclosed) / total,
+    shadow: shadow.taken / total,
   };
 }

@@ -1,12 +1,13 @@
 import {
   distance,
   eachNeighbour,
+  isCut,
   KEPT,
   noiseOf,
-  REMOVED,
   type PixelImage,
   type RemovalOptions,
 } from "./cutout-pixels";
+import { groundBeside } from "./cutout-shadow";
 
 /** The blended edge of a subject: 3 px (JPEG's halo in a small image), and one more per 1,000 px of the image. */
 const PIXELS_PER_EDGE_PIXEL = 1000;
@@ -23,7 +24,7 @@ function markEdge(state: Uint8Array, width: number, edge: number): number[] {
     if (state[i] !== KEPT) continue;
     let touches = false;
     eachNeighbour(i, width, total, (next) => {
-      touches ||= state[next] === REMOVED;
+      touches ||= isCut(state[next]!);
     });
     if (touches) marked.push(i);
   }
@@ -62,7 +63,7 @@ function subjectBeside(
   for (let ny = Math.max(0, y - reach); ny <= Math.min(height - 1, y + reach); ny++) {
     for (let nx = Math.max(0, x - reach); nx <= Math.min(width - 1, x + reach); nx++) {
       const n = ny * width + nx;
-      if (state[n] === REMOVED) continue;
+      if (isCut(state[n]!)) continue;
       const off = distance(data, n, colour);
       if (off <= strength) continue;
       if (off > most) [most, clearest] = [off, n];
@@ -93,19 +94,22 @@ export function clearEdge(
   for (const i of markEdge(state, width, edge)) {
     const from = subjectBeside(image, state, i, edge + 1, o);
     if (from < 0) continue;
+    const ground = o.shadow ? groundBeside(image, state, i, edge, o.colour) : o.colour;
     const [p, s] = [i * 4, from * 4];
     let dot = 0;
     let length = 0;
     for (let c = 0; c < 3; c++) {
-      const whole = (data[s + c] ?? 0) - o.colour[c]!;
-      dot += ((data[p + c] ?? 0) - o.colour[c]!) * whole;
+      const whole = (data[s + c] ?? 0) - ground[c]!;
+      dot += ((data[p + c] ?? 0) - ground[c]!) * whole;
       length += whole * whole;
     }
+    // A subject as dark as its shadow there: nothing tells the two apart.
+    if (length <= o.strength ** 2) continue;
     const share = Math.min(1, Math.max(0, dot / length));
     if (share >= SOLID_BLEND) continue;
     // Off the line between the two it is a colour of its own (a thin outline), not a blend.
     const own = [0, 1, 2].some((c) => {
-      const blend = o.colour[c]! + share * ((data[s + c] ?? 0) - o.colour[c]!);
+      const blend = ground[c]! + share * ((data[s + c] ?? 0) - ground[c]!);
       return Math.abs((data[p + c] ?? 0) - blend) > noise;
     });
     if (own) continue;

@@ -1,8 +1,10 @@
 import { borderOf, distance, PAINTED_ALPHA, type PixelImage, type Rgb } from "./cutout-pixels";
+import { hasGreyShape } from "./grey-shape";
 
 /** What an image lies on, read on its border. */
 export type Ground =
-  | { kind: "plain"; colour: Rgb; strength: number }
+  /** `greyShapes`: the subject has some of its own, so its shadow cannot be told from it. */
+  | { kind: "plain"; colour: Rgb; strength: number; greyShapes: boolean }
   /** The border is see-through already. */
   | { kind: "transparent" }
   /** No one colour runs round the border: a photo, a pattern, a picture to the edge. */
@@ -59,5 +61,6 @@ export function readGround(image: PixelImage): Ground {
     kind: "plain",
     colour,
     strength: Math.min(MAX_READ_STRENGTH, CLEAN_STRENGTH + quiet),
+    greyShapes: hasGreyShape(image, colour),
   };
 }

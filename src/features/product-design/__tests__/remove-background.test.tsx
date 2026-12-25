@@ -47,6 +47,12 @@ const inBox = (x: number, y: number, inset: number) =>
 const LOGO = pixels((x, y) => (inBox(x, y, 8) ? RED : WHITE));
 /** The logo with a white hole in it. */
 const RING = pixels((x, y) => (inBox(x, y, 8) && !inBox(x, y, 15) ? RED : WHITE));
+/** The logo with a shadow fading to its right. */
+const SHADOWED = pixels((x, y) => {
+  if (inBox(x, y, 8)) return RED;
+  const v = x >= 52 && y >= 8 && y < 32 ? Math.min(255, 175 + (x - 52) * 10) : 255;
+  return [v, v, v, 255];
+});
 const PHOTO = pixels((x, y) => [x * 4, y * 6, 255 - x * 4, 255]);
 const CUT = pixels((x, y) => (inBox(x, y, 8) ? RED : [0, 0, 0, 0]));
 
@@ -228,6 +234,17 @@ describe("what the dialog offers", () => {
     expect(inside).not.toBeChecked();
     await user.click(inside);
     expect(inside).toBeChecked(); // and it stays, though nothing enclosed is left
+  });
+
+  it("the shadow out by itself, and a switch to keep it, only when there is one", async () => {
+    const user = userEvent.setup();
+    await studioWithLogo(user);
+    read.mockResolvedValue(SHADOWED);
+    const dialog = await openFromBar(user);
+    const shadow = await dialog.findByRole("switch", { name: /Xóa cả bóng đổ/ });
+    expect(shadow).toBeChecked();
+    await user.click(shadow);
+    expect(shadow).not.toBeChecked(); // and it stays, to be put back on
   });
 
   it("no cut while the strength takes the whole subject out", async () => {
