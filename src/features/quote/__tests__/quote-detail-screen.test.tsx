@@ -7,6 +7,7 @@ import { ToastProvider } from "@/components/shared/Toast";
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
 import { PERM } from "@/lib/auth/permission-codes";
+import { QUOTE_REVISING_STATUS } from "@/lib/domain/status-map";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { QuoteDetailScreen } from "../components/quote-detail-screen";
@@ -20,6 +21,8 @@ vi.mock("next/navigation", () => ({
 
 let permissions: string[];
 
+const goodsList = () => screen.findByRole("list", { name: "Các mặt hàng" });
+
 function backend(quote: Record<string, unknown> | (() => Record<string, unknown>)) {
   return vi.spyOn(api, "get").mockImplementation(async (url: string) => {
     if (url === "/identity/me/permissions") {
@@ -31,7 +34,7 @@ function backend(quote: Record<string, unknown> | (() => Record<string, unknown>
   });
 }
 
-/** The action row's "Yêu cầu sửa", after the hint's link of the same name on a SENT quote. */
+/** The answer bar's "Yêu cầu sửa", after the hint's of the same name on a SENT quote. */
 const changeRequestButton = async () =>
   (await screen.findAllByRole("button", { name: "Yêu cầu sửa" })).at(-1)!;
 
@@ -49,11 +52,12 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
   it("shows each line's quantity read only: the customer does not choose cartons (VC-16)", async () => {
     backend(beTwoLineQuote);
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    expect(await screen.findByText("60 thùng = 60.000 cái")).toBeInTheDocument();
-    expect(screen.getByText("30 thùng = 60.000 cái")).toBeInTheDocument();
+    const [cup, lid] = within(await goodsList()).getAllByRole("listitem");
+    expect(cup).toHaveTextContent(/Số lượng 60 thùng 60\.000 cái/);
+    expect(lid).toHaveTextContent(/Số lượng 30 thùng 60\.000 cái/);
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Số thùng do Sale chốt: bạn chấp nhận đúng số thùng trên báo giá/),
+      screen.getByText(/Số thùng đã chốt: Quý khách chấp nhận đúng số thùng trên báo giá/),
     ).toBeInTheDocument();
   });
 
@@ -62,12 +66,16 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    const accept = within(await screen.findByRole("region", { name: "Chấp nhận báo giá" }));
-    expect(accept.getByText("Tổng có VAT").nextElementSibling).toHaveTextContent(/76\.140\.000/);
+    const slip = within(await screen.findByRole("region", { name: "Tổng báo giá" }));
+    expect(slip.getByText("Tổng có thuế GTGT").nextElementSibling).toHaveTextContent(
+      /76\.140\.000/,
+    );
     await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent(/Tổng có VAT 76\.140\.000/);
-    expect(dialog).toHaveTextContent(/Bạn chưa phải thanh toán ở bước này/);
+    expect(within(dialog).getByText("Tổng có thuế GTGT").nextElementSibling).toHaveTextContent(
+      /76\.140\.000/,
+    );
+    expect(dialog).toHaveTextContent(/Quý khách chưa phải thanh toán ở bước này/);
   });
 
   it("opens the change request from the hint's 'Yêu cầu sửa', beside one action button", async () => {
@@ -75,7 +83,7 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     const hint = (await screen.findByText(/Muốn đổi số lượng, hãy bấm/)).closest("p")!;
-    // The hint's words and the action row's button: one control each, the same dialog.
+    // The hint's words and the bar's button: one control each, the same dialog.
     expect(screen.getAllByRole("button", { name: "Yêu cầu sửa" })).toHaveLength(2);
     await user.click(within(hint).getByRole("button", { name: "Yêu cầu sửa" }));
     const dialog = await screen.findByRole("dialog");
@@ -99,17 +107,19 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
       proposed: { subtotal: 69000000, fees: 3500000, tax: 5800000, total: 78300000 },
     });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const accept = within(await screen.findByRole("region", { name: "Chấp nhận báo giá" }));
-    expect(accept.getByText("Tiền hàng").nextElementSibling).toHaveTextContent(/69\.000\.000/);
-    expect(accept.getByText("Phí khuôn / bản in").nextElementSibling).toHaveTextContent(
+    const slip = within(await screen.findByRole("region", { name: "Tổng báo giá" }));
+    expect(slip.getByText("Tiền hàng").nextElementSibling).toHaveTextContent(/69\.000\.000/);
+    expect(slip.getByText("Phí khuôn / bản in").nextElementSibling).toHaveTextContent(
       /1\.500\.000/,
     );
-    expect(accept.getByText("Phí vận chuyển").nextElementSibling).toHaveTextContent(/2\.000\.000/);
-    expect(accept.getByText("Thuế VAT").nextElementSibling).toHaveTextContent(/5\.800\.000/);
-    expect(accept.getByText("Tổng có VAT").nextElementSibling).toHaveTextContent(/78\.300\.000/);
+    expect(slip.getByText("Phí vận chuyển").nextElementSibling).toHaveTextContent(/2\.000\.000/);
+    expect(slip.getByText("Thuế GTGT").nextElementSibling).toHaveTextContent(/5\.800\.000/);
+    expect(slip.getByText("Tổng có thuế GTGT").nextElementSibling).toHaveTextContent(
+      /78\.300\.000/,
+    );
   });
 
-  it("puts the validity and the days left in the header of a SENT quote", async () => {
+  it("puts the validity and the days left on the cover of a SENT quote", async () => {
     backend({ ...beSentQuote, validUntil: "2099-12-04T02:00:00Z" });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     expect(await screen.findByText(/^Hiệu lực đến 04\/12\/2099 09:00/)).toBeInTheDocument();
@@ -125,7 +135,9 @@ describe("QuoteDetailScreen — what the customer decides on (SF-UX-16..20)", ()
     });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     // The line, and its plate fee named by the same design (K8).
-    expect(await screen.findAllByText("Ly cà phê Nhà Mình")).toHaveLength(2);
+    const goods = within(await screen.findByRole("region", { name: "Sản phẩm" }));
+    expect(goods.getAllByText("Ly cà phê Nhà Mình")).toHaveLength(2);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ly cà phê Nhà Mình");
     expect(screen.getByText(/1\.000 cái\/thùng/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Xem ảnh thiết kế Ly cà phê Nhà Mình (mở tab mới)" }),
@@ -138,11 +150,10 @@ describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
     backend(beSentQuote);
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    const line = (await screen.findByText("LY-GIAY-DEMO-12OZ-XANH", { selector: "span" })).closest(
-      "li",
-    )!;
-    expect(within(line).getByText("60 thùng = 60.000 cái")).toBeInTheDocument();
-    expect(within(line).getByText("Đơn giá / thùng")).toBeInTheDocument();
+    const line = within(await goodsList()).getByRole("listitem");
+    expect(line).toHaveTextContent(/LY-GIAY-DEMO-12OZ-XANH/);
+    expect(line).toHaveTextContent(/60 thùng 60\.000 cái/);
+    expect(line).toHaveTextContent(/1\.150\s₫\/cái 1\.150\.000\s₫\/thùng/);
     expect(within(line).queryByText("Số thùng tối thiểu")).toBeNull();
     expect(within(line).queryByText(/Từ 50 thùng/)).toBeNull();
     expect(within(line).getByText(/69\.000\.000/)).toBeInTheDocument();
@@ -181,7 +192,7 @@ describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
 
     expect(
       await screen.findByText(
-        "Số lượng do Sale chốt: chấp nhận đúng báo giá đã gửi, hoặc yêu cầu Sale sửa báo giá.",
+        "Số lượng ghi trên báo giá là số đã chốt: Quý khách chấp nhận đúng báo giá đã gửi, hoặc yêu cầu sửa báo giá.",
       ),
     ).toBeInTheDocument();
   });
@@ -220,12 +231,11 @@ describe("QuoteDetailScreen — accepting (TC-F03-01)", () => {
 });
 
 describe("QuoteDetailScreen — the answers always in reach (UX round 3, K7, K9)", () => {
-  it("keeps the total and both answers in one sticky bar, opening the same confirmation", async () => {
+  it("keeps the total and both answers on one bar, opening the confirmation", async () => {
     backend(beSentQuote);
     const user = userEvent.setup();
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     const bar = await screen.findByRole("region", { name: "Trả lời báo giá" });
-    expect(bar).toHaveClass("sticky", "bottom-0");
     expect(within(bar).getByText(/76\.140\.000/)).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Yêu cầu sửa" })).toBeEnabled();
     await user.click(within(bar).getByRole("button", { name: "Chấp nhận báo giá" }));
@@ -246,7 +256,7 @@ describe("QuoteDetailScreen — the answers always in reach (UX round 3, K7, K9)
       lines: [{ ...cup, productName: "Ly giấy 12oz", variantName: "Xanh" }],
     });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const lines = within(await screen.findByRole("region", { name: /Sản phẩm/ }));
+    const lines = within(await screen.findByRole("region", { name: "Sản phẩm" }));
     expect(lines.getAllByText("Ly giấy 12oz (Xanh)")).toHaveLength(2);
     expect(lines.getAllByText(/LY-GIAY-DEMO-12OZ-XANH/).length).toBeGreaterThan(0);
   });
@@ -254,7 +264,7 @@ describe("QuoteDetailScreen — the answers always in reach (UX round 3, K7, K9)
   it("says the price already includes delivery to the address, with no word of a shipping fee", async () => {
     backend({ ...beAddressedQuote, fees: [] });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    const address = await screen.findByRole("region", { name: "Địa chỉ giao hàng" });
+    const address = await screen.findByRole("region", { name: "Giao hàng" });
     expect(address).toHaveTextContent("Giá đã gồm giao tới địa chỉ này.");
     expect(address).not.toHaveTextContent(/vận chuyển/);
   });
@@ -300,43 +310,54 @@ describe("QuoteDetailScreen — read only (TC-F03-03)", () => {
     backend(beSentQuote);
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    await screen.findAllByText("LY-GIAY-DEMO-12OZ-XANH");
+    await goodsList();
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Chấp nhận báo giá" })).not.toBeInTheDocument(),
     );
   });
 
-  it("links a converted quote to its order, and the chat about the quote", async () => {
+  it("leads to the order made from it, lays that order's papers out, and to the chat about the quote", async () => {
+    const orderId = "0c0e0000-0000-4000-8000-000000000001";
     backend({
       ...beSentQuote,
       status: "CONVERTED",
       convertedOrder: {
-        orderId: "0c0e0000-0000-4000-8000-000000000001",
+        orderId,
         orderNumber: "SO-20260910-900001",
         status: "PENDING_CONTRACT",
         total: 76140000,
       },
     });
-    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    renderWithProviders(
+      <QuoteDetailScreen quoteId={quoteId} orderPapers={(id) => <p>Hồ sơ của {id}</p>} />,
+    );
 
-    expect(await screen.findByRole("link", { name: "Xem đơn SO-20260910-900001" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Mở đơn SO-20260910-900001" })).toHaveAttribute(
       "href",
-      "/account/orders/0c0e0000-0000-4000-8000-000000000001",
+      `/account/orders/${orderId}`,
     );
-    // The primary CTA and the document chain both lead to the converted order.
-    const chain = within(screen.getByRole("navigation", { name: "Chứng từ liên quan" }));
-    expect(chain.getByRole("link", { name: /SO-20260910-900001/ })).toHaveAttribute(
-      "href",
-      "/account/orders/0c0e0000-0000-4000-8000-000000000001",
-    );
-    expect(chain.getAllByRole("listitem")).toHaveLength(5);
-    expect(chain.getByRole("listitem", { current: "step" })).toHaveTextContent(
+    expect(screen.getByText(`Hồ sơ của ${orderId}`)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: `Nhắn về báo giá ${beSentQuote.quoteNumber}` }),
+    ).toHaveAttribute("href", `/chat/new?kind=QUOTE&id=${quoteId}`);
+  });
+
+  it("lays out the papers still to come while it is open, and none once it has run out", async () => {
+    backend(beSentQuote);
+    const { unmount } = renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    const papers = within(await screen.findByRole("list", { name: "Hồ sơ của đơn" }));
+    expect(papers.getAllByRole("listitem")).toHaveLength(6);
+    expect(papers.getByRole("listitem", { current: "step" })).toHaveTextContent(
       beSentQuote.quoteNumber,
     );
-    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
-      "href",
-      `/chat/new?kind=QUOTE&id=${quoteId}`,
-    );
+    expect(papers.queryByRole("link")).not.toBeInTheDocument();
+    unmount();
+
+    vi.restoreAllMocks();
+    backend({ ...beSentQuote, status: "EXPIRED" });
+    renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
+    await screen.findByText("Hết hiệu lực");
+    expect(screen.queryByRole("list", { name: "Hồ sơ của đơn" })).not.toBeInTheDocument();
   });
 
   it("leaves out the fee line of a quote without fees (sf-05)", async () => {
@@ -360,7 +381,7 @@ describe("QuoteDetailScreen — read only (TC-F03-03)", () => {
 });
 
 describe("QuoteDetailScreen — a line that can no longer be bought (WF-02 FE-1)", () => {
-  const NOTICE = "Báo giá có sản phẩm đã ngừng bán. Bạn có thể yêu cầu Sale sửa báo giá.";
+  const NOTICE = "Báo giá có sản phẩm đã ngừng bán. Quý khách có thể yêu cầu sửa báo giá.";
   const withVerdict = (purchasability: string | null) => ({
     ...beSentQuote,
     lines: beSentQuote.lines.map((line) => ({ ...line, purchasability })),
@@ -406,7 +427,9 @@ describe("QuoteDetailScreen — a line that can no longer be bought (WF-02 FE-1)
     backend(withVerdict("PRODUCT_INACTIVE"));
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
     expect(await screen.findByText(NOTICE)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Yêu cầu sửa" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Yêu cầu sửa" })).not.toBeInTheDocument(),
+    );
   });
 
   it("shows the BE's SKU_NOT_SELLABLE message once the re-read quote blocks accepting", async () => {
@@ -443,7 +466,7 @@ describe("QuoteDetailScreen — asking for changes", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu sửa" }));
     expect(
-      await within(dialog).findByText("Hãy ghi rõ bạn muốn sửa gì trong báo giá."),
+      await within(dialog).findByText("Hãy ghi rõ điều cần sửa trong báo giá."),
     ).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
 
@@ -517,7 +540,7 @@ describe("QuoteDetailScreen — a quote Sale is revising (PR #388)", () => {
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
     expect(
-      await screen.findByText(/Sale đang soạn bản sửa theo yêu cầu của bạn/),
+      await screen.findByText("Quý khách đã yêu cầu sửa. Chúng tôi sẽ gửi bản mới."),
     ).toBeInTheDocument();
     expect(screen.queryByText("Hiệu lực đến")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Chấp nhận báo giá" })).not.toBeInTheDocument();
@@ -528,7 +551,10 @@ describe("QuoteDetailScreen — a quote Sale is revising (PR #388)", () => {
     backend(revising);
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
 
-    const history = (await screen.findByRole("heading", { name: "Lịch sử" })).closest("section")!;
+    const history = await screen.findByRole("region", { name: "Lịch sử báo giá" });
+    await userEvent
+      .setup()
+      .click(within(history).getByRole("button", { name: "Lịch sử báo giá", expanded: false }));
     expect(within(history).queryByText(/^Nháp/)).not.toBeInTheDocument();
     expect(within(history).getAllByRole("listitem")).toHaveLength(2);
   });
@@ -580,10 +606,15 @@ describe("QuoteDetailScreen — a quote Sale is revising (PR #388)", () => {
     expect(screen.queryByText("Chưa chấp nhận được báo giá.")).not.toBeInTheDocument();
   });
 
-  it("CONVERTED without an order yet says Sale is drawing up the contract", async () => {
+  it("CONVERTED without an order yet says the contract is being drawn up", async () => {
     backend({ ...beSentQuote, status: "CONVERTED" });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    expect(await screen.findByText("Chờ hợp đồng")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Chúng tôi đang lập hợp đồng. Quý khách sẽ nhận hợp đồng để ký ở trang đơn hàng và trong chat.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Mở đơn/ })).not.toBeInTheDocument();
   });
 });
 
@@ -623,7 +654,7 @@ describe("QuoteDetailScreen — the PDF", () => {
 
     await user.click(await screen.findByRole("button", { name: /Tải PDF báo giá/ }));
     expect(
-      await screen.findByText("Chưa tạo được file PDF lúc này. Vui lòng thử lại sau."),
+      await screen.findByText("Chưa tạo được tệp PDF lúc này. Vui lòng thử lại sau."),
     ).toBeInTheDocument();
     expect(pdfAccept).toBe("application/pdf, application/json");
   });
@@ -636,7 +667,7 @@ describe("QuoteDetailScreen — the PDF", () => {
     await user.click(await screen.findByRole("button", { name: /Tải PDF báo giá/ }));
     expect(
       await screen.findByText(
-        "Không tìm thấy báo giá, hoặc báo giá không thuộc tài khoản của bạn.",
+        "Không tìm thấy báo giá, hoặc báo giá không thuộc tài khoản của Quý khách.",
       ),
     ).toBeInTheDocument();
   });
@@ -652,11 +683,11 @@ describe("Sales withdrawal (flow audit 2026-12-03)", () => {
       revisionNote: "Điều chỉnh lịch giao theo trao đổi.",
     });
     renderWithProviders(<QuoteDetailScreen quoteId={quoteId} />);
-    expect(await screen.findByText("Sale đang sửa báo giá")).toBeInTheDocument();
+    expect(await screen.findByText(QUOTE_REVISING_STATUS.label)).toBeInTheDocument();
     expect(screen.getByText("Điều chỉnh lịch giao theo trao đổi.")).toBeInTheDocument();
     expect(screen.getByText("Dự án: Bộ ly quán Nhà Mình")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Chấp nhận báo giá" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Bạn đã yêu cầu sửa/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Quý khách đã yêu cầu sửa/)).not.toBeInTheDocument();
   });
   it("maps QUOTE_BEING_REVISED to Vietnamese and refreshes after an acceptance race", async () => {
     let withdrawn = false;
@@ -685,7 +716,7 @@ describe("Sales withdrawal (flow audit 2026-12-03)", () => {
     await user.click(await screen.findByRole("button", { name: "Chấp nhận báo giá" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Chấp nhận" }));
-    await screen.findByText("Sale đang sửa báo giá");
+    await screen.findByText(QUOTE_REVISING_STATUS.label);
     expect(screen.getByText("Cập nhật phí vận chuyển.")).toBeInTheDocument();
     expect(screen.getAllByText("Chờ bản mới").length).toBeGreaterThan(0);
     expect(get.mock.calls.filter(([url]) => url === "/quotes/" + quoteId).length).toBeGreaterThan(

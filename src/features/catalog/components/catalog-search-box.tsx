@@ -1,18 +1,45 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 import { STORE_ROUTES } from "@/constants";
 import { cn } from "@/lib/cn";
+import { goodsPhoto } from "@/lib/catalog/goods-photo";
+import { goodsTitle } from "@/lib/catalog/goods-words";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
+import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { useCurrentSearch } from "../current-search-store";
 import { CATALOG_QUERY_MAX } from "../schemas";
 import { useCompletions } from "../use-completions";
+
+import type { SearchSuggestion } from "../types";
+
+/** A product the search found, told by its picture and its name; by its code too when that is what was typed. */
+function Completion({ found, typed }: { found: SearchSuggestion; typed: string }) {
+  const sku = found.sku ?? "";
+  const byCode = sku.toLowerCase().includes(typed.trim().toLowerCase());
+  return (
+    <>
+      <GoodsPicture
+        said={[sku, found.title]}
+        src={goodsPhoto(found.imageUrl)}
+        sizes="3rem"
+        className="size-12 shrink-0 rounded-[var(--r-sm)]"
+      />
+      <span className="min-w-0">
+        <span className="text-ink-primary line-clamp-2 font-medium">
+          {goodsTitle(found.title, sku)}
+        </span>
+        {byCode ? <span className="text-ink-secondary block break-all">{sku}</span> : null}
+      </span>
+    </>
+  );
+}
 
 /**
  * The header search box with completions (the first variants GET /catalog/variants finds). Without a
@@ -24,6 +51,7 @@ import { useCompletions } from "../use-completions";
 export function CatalogSearchBox({ className }: { className?: string | undefined }) {
   const router = useRouter();
   const listId = useId();
+  const field = useRef<HTMLInputElement>(null);
   const signedIn = useSignedIn();
   const current = useCurrentSearch();
   const seed = current?.q ?? "";
@@ -67,11 +95,12 @@ export function CatalogSearchBox({ className }: { className?: string | undefined
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
       className={cn(
-        "bg-bg-subtle ring-border-default focus-within:ring-accent relative flex h-11 w-full items-center rounded-[var(--r-md)] ring-1 ring-inset focus-within:ring-2",
+        "group/search bg-bg-subtle ring-border-default focus-within:ring-accent relative flex h-11 w-full items-center rounded-[var(--r-md)] ring-1 ring-inset focus-within:ring-2",
         className,
       )}
     >
       <Input
+        ref={field}
         type="search"
         name="q"
         role="combobox"
@@ -107,8 +136,24 @@ export function CatalogSearchBox({ className }: { className?: string | undefined
             setActive((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
           }
         }}
-        className="text-ink-primary placeholder:text-ink-tertiary h-full flex-1 rounded-[var(--r-md)] border-0 bg-transparent pl-3 shadow-none focus-visible:ring-0 dark:bg-transparent"
+        className="text-ink-primary placeholder:text-ink-tertiary h-full flex-1 rounded-[var(--r-md)] border-0 bg-transparent pl-3 shadow-none focus-visible:ring-0 dark:bg-transparent [&::-webkit-search-cancel-button]:hidden"
       />
+      {value ? (
+        // In place of the browser's own cross, whose ink does not follow the ground of the header. The keyboard has Escape.
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Xóa chữ đang tìm"
+          className="text-ink-secondary hover:text-ink-primary hidden size-9 shrink-0 cursor-pointer place-items-center group-focus-within/search:grid group-hover/search:grid"
+          onClick={() => {
+            setValue("");
+            setOpen(false);
+            field.current?.focus();
+          }}
+        >
+          <X className="size-4.5" aria-hidden="true" />
+        </button>
+      ) : null}
       <Button
         type="submit"
         variant="ghost"
@@ -131,16 +176,13 @@ export function CatalogSearchBox({ className }: { className?: string | undefined
             role="option"
             aria-selected={index === active}
             className={cn(
-              "flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 text-sm",
+              "text-note flex cursor-pointer items-center gap-3 p-2",
               index === active ? "bg-bg-muted" : "hover:bg-bg-subtle",
             )}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => go(STORE_ROUTES.catalog.detail(suggestion.slug))}
           >
-            <span className="text-ink-primary truncate">{suggestion.title}</span>
-            {suggestion.sku ? (
-              <span className="text-ink-tertiary shrink-0 font-mono text-xs">{suggestion.sku}</span>
-            ) : null}
+            <Completion found={suggestion} typed={value} />
           </li>
         ))}
       </ul>

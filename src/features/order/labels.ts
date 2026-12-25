@@ -6,8 +6,6 @@ import type {
   DeliveryState,
   HoldReason,
   ProductionState,
-  VehicleMilestone,
-  VehicleShipment,
 } from "./types";
 
 // Customer-facing wording for the BE's enums. UNKNOWN (a value newer than this FE) always has a
@@ -22,16 +20,25 @@ export const PRODUCTION_STATE_LABEL: Record<ProductionState, string> = {
   UNKNOWN: "Đang cập nhật tiến độ",
 };
 
+export const PRODUCTION_STATE_TONE: Record<ProductionState, SemanticTone> = {
+  NOT_REQUIRED: "neutral",
+  NOT_STARTED: "neutral",
+  IN_PROGRESS: "info",
+  DONE: "positive",
+  CANCELLED: "muted",
+  UNKNOWN: "neutral",
+};
+
 export const DELIVERY_STATE_LABEL: Record<DeliveryState, string> = {
-  NOT_SHIPPED: "Chưa giao cho đơn vị vận chuyển",
+  NOT_SHIPPED: "Chưa giao",
   IN_TRANSIT: "Đang trên đường giao",
   PARTIALLY_DELIVERED: "Đã giao một phần",
-  DELIVERY_FAILED: "Giao không thành công",
+  DELIVERY_FAILED: "Chưa giao được",
   DELIVERED: "Đã giao",
   RETURNED: "Đã trả lại",
   // WF-05 F-2: never "Đã trả lại" for an order whose customer kept a delivered part. The rest may also
-  // be a shipment the carrier lost (BE-35 for a partly fulfilled order), so not "về kho" either.
-  PARTIALLY_RETURNED: "Bạn giữ một phần hàng; phần còn lại đã trả về hoặc thất lạc",
+  // be a shipment lost on the way (BE-35 for a partly fulfilled order), so not "về kho" either.
+  PARTIALLY_RETURNED: "Quý khách giữ một phần",
   UNKNOWN: "Đang cập nhật",
 };
 
@@ -40,11 +47,11 @@ export const DELIVERY_STATE_LABEL: Record<DeliveryState, string> = {
  * hold comes before CONFIRMED, so nothing is in production yet and a refusal refunds all of it.
  */
 export const CREDIT_HOLD_REFUND =
-  "Nếu hạn mức không được duyệt, hợp đồng bị hủy bỏ và bạn được hoàn lại toàn bộ số tiền đã trả.";
+  "Nếu hạn mức không được duyệt, hợp đồng bị hủy bỏ và Quý khách được hoàn lại toàn bộ số tiền đã trả.";
 
 /** D58 §2.K: đơn giữ vì hàng giao chưa thành công — khách trao đổi với Sale, không thao tác trong hệ thống. */
 export const DELIVERY_DECISION_HOLD =
-  "Lần giao hàng chưa thành công. Vui lòng liên hệ Sale để chọn giao lại hoặc hủy phần chưa giao.";
+  "Lần giao hàng chưa thành công. Vui lòng nhắn cho chúng tôi để chọn giao lại hoặc hủy phần chưa giao.";
 
 /** Why an ON_HOLD order waits (BE holdReasonPublic): the only things a customer is told. */
 export const HOLD_REASON_LABEL: Record<HoldReason, string> = {
@@ -55,7 +62,7 @@ export const HOLD_REASON_LABEL: Record<HoldReason, string> = {
 };
 
 export const CANCELLATION_REASON_LABEL: Record<CancellationReasonCode, string> = {
-  CUSTOMER_REQUEST: "Theo yêu cầu của bạn",
+  CUSTOMER_REQUEST: "Theo yêu cầu của Quý khách",
   PAYMENT_NOT_RECEIVED: "Chưa nhận được thanh toán đúng hạn",
   PAYMENT_FAILED: "Thanh toán không thành công",
   OUT_OF_STOCK: "Không đủ hàng để giao",
@@ -90,34 +97,34 @@ export function requestReason(
 ): { help: string; dialog: string } {
   if (status === "ON_HOLD" && holdReason === "AWAITING_CREDIT_APPROVAL") {
     return {
-      help: `Đơn đang chờ duyệt hạn mức công nợ, chưa chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Bạn có thể gửi yêu cầu hủy để Sale xử lý, hoặc chat với Sale.`,
-      dialog: `Đơn đang chờ duyệt hạn mức công nợ và chưa được chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Yêu cầu hủy của bạn sẽ được Sale xem xét; đơn giữ nguyên cho đến khi có quyết định.`,
+      help: `Đơn đang chờ duyệt hạn mức công nợ, chưa chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Quý khách có thể gửi yêu cầu hủy, hoặc nhắn cho chúng tôi.`,
+      dialog: `Đơn đang chờ duyệt hạn mức công nợ và chưa được chuyển cho sản xuất hoặc kho. ${CREDIT_HOLD_REFUND} Yêu cầu hủy của Quý khách sẽ được xem xét; đơn giữ nguyên cho đến khi có quyết định.`,
     };
   }
   if (status === "ON_HOLD" && holdReason === "AWAITING_DELIVERY_DECISION") {
     return {
-      help: `${DELIVERY_DECISION_HOLD} Bạn cũng có thể gửi yêu cầu hủy để Sale xử lý.`,
-      dialog: `${DELIVERY_DECISION_HOLD} Yêu cầu hủy của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; phần đã giao giữ nguyên.`,
+      help: `${DELIVERY_DECISION_HOLD} Quý khách cũng có thể gửi yêu cầu hủy để chúng tôi xem xét.`,
+      dialog: `${DELIVERY_DECISION_HOLD} Yêu cầu hủy của Quý khách được xem xét theo điều khoản hợp đồng; phần đã giao giữ nguyên.`,
     };
   }
   if (status === "ON_HOLD") {
     return {
-      help: "Đơn đang được chúng tôi xem xét. Bạn có thể gửi yêu cầu hủy để Sale xử lý, hoặc chat với Sale.",
+      help: "Đơn đang được chúng tôi xem xét. Quý khách có thể gửi yêu cầu hủy, hoặc nhắn cho chúng tôi.",
       dialog:
-        "Đơn đang được chúng tôi xem xét. Yêu cầu hủy của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; đơn giữ nguyên cho đến khi có quyết định.",
+        "Đơn đang được chúng tôi xem xét. Yêu cầu hủy của Quý khách được xem xét theo điều khoản hợp đồng; đơn giữ nguyên cho đến khi có quyết định.",
     };
   }
   if (BEFORE_RELEASE.has(status)) {
     return {
-      help: "Đơn chưa chuyển cho kho. Bạn có thể gửi yêu cầu hủy để Sale xử lý theo hợp đồng, hoặc chat với Sale.",
+      help: "Đơn chưa chuyển cho kho. Quý khách có thể gửi yêu cầu hủy; chúng tôi xem xét theo hợp đồng.",
       dialog:
-        "Đơn chưa được chuyển cho kho. Yêu cầu hủy của bạn sẽ được Sale xem xét theo điều khoản hợp đồng; tiền đã thanh toán (nếu có) được hoàn theo hợp đồng. Đơn giữ nguyên cho đến khi có quyết định.",
+        "Đơn chưa được chuyển cho kho. Yêu cầu hủy của Quý khách được xem xét theo điều khoản hợp đồng; tiền đã thanh toán (nếu có) được hoàn theo hợp đồng. Đơn giữ nguyên cho đến khi có quyết định.",
     };
   }
   return {
-    help: "Đơn đã chuyển cho sản xuất hoặc kho nên cần Sale xem xét việc hủy. Bạn có thể gửi yêu cầu hủy hoặc chat với Sale.",
+    help: "Đơn đã chuyển cho sản xuất hoặc kho nên việc hủy cần được xem xét. Quý khách có thể gửi yêu cầu hủy hoặc nhắn cho chúng tôi.",
     dialog:
-      "Đơn đã được chuyển cho sản xuất hoặc kho nên bạn không thể tự hủy. Yêu cầu của bạn sẽ được Sale xem xét; việc hủy có thể phát sinh chi phí cho phần việc đã làm. Đơn giữ nguyên cho đến khi có quyết định.",
+      "Đơn đã được chuyển cho sản xuất hoặc kho nên Quý khách không thể tự hủy. Yêu cầu sẽ được xem xét; việc hủy có thể phát sinh chi phí cho phần việc đã làm. Đơn giữ nguyên cho đến khi có quyết định.",
   };
 }
 
@@ -133,57 +140,26 @@ export const CANCELLATION_REQUEST_META: Record<
   PENDING: {
     label: "Đang chờ xem xét",
     tone: "info",
-    note: "Sale đang xem xét. Đơn giữ nguyên trạng thái cho đến khi có quyết định.",
+    note: "Chúng tôi đang xem xét. Đơn giữ nguyên trạng thái cho đến khi có quyết định.",
   },
   APPROVED: {
     label: "Đã chấp nhận",
     tone: "positive",
-    note: "Sale đã chấp nhận yêu cầu hủy của bạn.",
+    note: "Yêu cầu hủy của Quý khách đã được chấp nhận.",
   },
   REJECTED: {
     label: "Không được chấp nhận",
     tone: "warning",
-    note: "Sale không chấp nhận yêu cầu hủy nên đơn vẫn được xử lý bình thường.",
+    note: "Yêu cầu hủy không được chấp nhận nên đơn vẫn được xử lý bình thường.",
   },
   EXPIRED: {
     label: "Đã đóng",
     tone: "muted",
-    note: "Đơn đã được đóng gói, giao đi, kết thúc hoặc hủy theo cách khác trước khi Sale kịp quyết định, vì vậy yêu cầu hủy này đã được đóng. Hãy xem trạng thái hiện tại của đơn; nếu cần hỗ trợ hoặc muốn trả hàng, hãy chat với Sale.",
+    note: "Đơn đã sang bước khác trước khi yêu cầu được duyệt.",
   },
   UNKNOWN: {
     label: "Đang cập nhật",
     tone: "muted",
-    note: "Hãy chat với Sale nếu bạn cần biết tình trạng yêu cầu hủy này.",
+    note: "Cần biết tình trạng yêu cầu hủy này, Quý khách nhắn cho chúng tôi.",
   },
 };
-
-/**
- * Journey milestones of a vehicle as the customer reads them (kltn-docs 09 §4.5, 17 BR-27): the driver's "left the warehouse"
- * and "arrived" (per shipment); old trips keep the carrier's PICKED_UP / IN_TRANSIT. RETURNED is never shown to the customer.
- */
-export const VEHICLE_MILESTONE_LABEL: Record<
-  Exclude<VehicleMilestone["milestone"], "RETURNED">,
-  string
-> = {
-  DEPARTED: "Xe đã rời kho",
-  ARRIVED: "Đã tới nơi",
-  PICKED_UP: "Đã lấy hàng",
-  IN_TRANSIT: "Đang giao",
-  UNKNOWN: "Đang cập nhật",
-};
-
-/** Outcome of one shipment on a vehicle, in the customer's wording. */
-export const VEHICLE_SHIPMENT_STATUS_LABEL: Record<VehicleShipment["status"], string> = {
-  READY_TO_DISPATCH: "Chưa giao",
-  HANDED_OVER: "Đang giao",
-  DELIVERED: "Đã giao",
-  DELIVERED_WITH_EXCEPTIONS: "Đã giao, có ngoại lệ",
-  DELIVERY_FAILED: "Giao thất bại",
-  RETURNED: "Đã trả",
-  CANCELLED: "Đã hủy",
-  UNKNOWN: "Đang cập nhật",
-};
-
-/** "nhận 8 / không nhận 2 thùng" under a shipment delivered with exceptions (kltn-docs 09 §5.1). */
-export const vehicleCartonsLabel = (received: number, notReceived: number) =>
-  `nhận ${received} / không nhận ${notReceived} thùng`;

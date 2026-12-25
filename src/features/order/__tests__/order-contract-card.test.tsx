@@ -9,7 +9,7 @@ import { renderWithProviders, signIn, signOut } from "@/test/render";
 import { beInstallment, beOrderInstallments } from "@/lib/installments/__tests__/fixtures";
 
 import { OrderContractCard } from "../components/order-contract-card";
-import { OrderReorder } from "../components/order-reorder";
+import { OrderHeaderActions } from "../components/order-header-actions";
 import { contractDtoSchema, deliveryScheduleDtoSchema } from "../contract-schemas";
 
 const orderId = "0c0e0000-0000-4000-8000-000000000001";
@@ -98,21 +98,23 @@ describe("OrderContractCard (WF-02 D3)", () => {
 
     expect(await screen.findByText("HD-20260910-900001-1")).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith(`/orders/me/${orderId}/contract`, expect.anything());
-    expect(screen.getByText("Chờ bạn ký")).toBeInTheDocument();
+    expect(screen.getByText("Chờ Quý khách ký")).toBeInTheDocument();
 
     const schedule = screen.getByRole("list", { name: "Lịch giao" });
-    expect(within(schedule).getAllByText(/^30 thùng = 30\.000 cái$/)).toHaveLength(2);
+    expect(within(schedule).getAllByText("30 thùng (30.000 cái)")).toHaveLength(2);
     expect(within(schedule).getAllByText(/37\.260\.000/)).toHaveLength(2);
 
     const plan = screen.getByRole("list", { name: "Lịch thanh toán" });
-    expect(within(plan).getByText("Khi ký hợp đồng")).toBeInTheDocument();
-    expect(within(plan).getByText("30%")).toBeInTheDocument();
+    const rows = within(plan).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent(/^Đợt 1 · khi ký hợp đồng · 30%/);
     expect(within(plan).getByText(/22\.842\.000/)).toBeInTheDocument();
-    expect(within(plan).getByText("Trước khi giao hàng · đợt giao 1")).toBeInTheDocument();
-    expect(within(plan).getByText("30 ngày sau khi giao hàng · đợt giao 2")).toBeInTheDocument();
+    expect(rows[1]).toHaveTextContent(/^Đợt 2 · trước lần giao 1/);
+    expect(rows[2]).toHaveTextContent(/^Đợt 3 · 30 ngày sau lần giao 2/);
 
-    expect(screen.getByText("Tổng có VAT").nextElementSibling).toHaveTextContent(/76\.140\.000/);
-    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
+    expect(screen.getByText("Giá trị hợp đồng").nextElementSibling).toHaveTextContent(
+      /76\.140\.000/,
+    );
+    expect(screen.getByRole("link", { name: "Hỏi về hợp đồng này" })).toHaveAttribute(
       "href",
       `/chat/new?kind=CONTRACT&id=${contractId}`,
     );
@@ -175,14 +177,38 @@ describe("OrderContractCard (WF-02 D3)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("is left out while the order has no contract sent (404 SALES_CONTRACT_NOT_FOUND)", async () => {
-    const get = vi
-      .spyOn(api, "get")
-      .mockRejectedValue(new ApiError(404, "SALES_CONTRACT_NOT_FOUND", "Chưa có hợp đồng"));
-    const { container } = renderWithProviders(<OrderContractCard orderId={orderId} />);
+  it("says when there will be a contract while none was sent (404 SALES_CONTRACT_NOT_FOUND)", async () => {
+    vi.spyOn(api, "get").mockRejectedValue(
+      new ApiError(404, "SALES_CONTRACT_NOT_FOUND", "Chưa có hợp đồng"),
+    );
+    renderWithProviders(<OrderContractCard orderId={orderId} orderStatus="PENDING_CONTRACT" />);
 
-    await waitFor(() => expect(get).toHaveBeenCalled());
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(await screen.findByText(/^Chưa có hợp đồng\. Khi chúng tôi gửi/)).toBeInTheDocument();
+    // Having none yet is no failure, and there is nothing to act on.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("promises no contract for an order cancelled before it had one", async () => {
+    vi.spyOn(api, "get").mockRejectedValue(
+      new ApiError(404, "SALES_CONTRACT_NOT_FOUND", "Chưa có hợp đồng"),
+    );
+    renderWithProviders(<OrderContractCard orderId={orderId} orderStatus="CANCELLED" />);
+
+    expect(await screen.findByText("Đơn đã hủy trước khi có hợp đồng.")).toBeInTheDocument();
+    expect(screen.queryByText(/Khi chúng tôi gửi/)).not.toBeInTheDocument();
+  });
+
+  it("does not take a contract it could not read for one that was never sent", async () => {
+    vi.spyOn(api, "get")
+      .mockRejectedValueOnce(new ApiError(400, "UNSUPPORTED_PARAMETER", "bad id"))
+      .mockResolvedValue({ data: beContract });
+    renderWithProviders(<OrderContractCard orderId={orderId} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được hợp đồng");
+    expect(screen.queryByText(/^Chưa có hợp đồng/)).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText(beContract.contractNumber)).toBeInTheDocument();
   });
 
   it("downloads the document link the BE gives, opening no tab (no about:blank)", async () => {
@@ -300,7 +326,7 @@ describe("OrderContractCard — signing and terms (SF-UX-24, SF-UX-36, L-9)", ()
 
     expect(await screen.findByRole("button", { name: /Tải hợp đồng/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat tư vấn" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Hỏi về hợp đồng này" })).toHaveAttribute(
       "href",
       `/chat/new?kind=CONTRACT&id=${contractId}`,
     );
@@ -308,13 +334,16 @@ describe("OrderContractCard — signing and terms (SF-UX-24, SF-UX-36, L-9)", ()
     expect(container.querySelector("section#hop-dong")).not.toBeNull();
   });
 
-  it("has no signing steps once signed", async () => {
+  it("takes no more signing or changes once signed", async () => {
+    const asked = { canSign: true, canRequestChanges: true };
     vi.spyOn(api, "get").mockResolvedValue({
-      data: { ...beContract, status: "SIGNED", signedOn: "2026-11-18" },
+      data: { ...beContract, ...asked, status: "SIGNED", signedOn: "2026-11-18" },
     });
     renderWithProviders(<OrderContractCard orderId={orderId} />);
     expect(await screen.findByText("Đã ký")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Các bước ký hợp đồng" })).not.toBeInTheDocument();
+    for (const name of ["Ký hợp đồng", "Yêu cầu sửa", "Tải lên bản đã ký"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("shows the free sample rounds, the complaint period and what a batch's value includes", async () => {
@@ -327,15 +356,14 @@ describe("OrderContractCard — signing and terms (SF-UX-24, SF-UX-36, L-9)", ()
     expect(screen.getByText("Thời hạn khiếu nại").nextElementSibling).toHaveTextContent(
       "10 ngày sau mỗi đợt giao",
     );
-    expect(
-      screen.getAllByText("Giá trị hàng của đợt (gồm VAT, chưa gồm phí)").length,
-    ).toBeGreaterThan(0);
+    // Said once, for every batch of the list.
+    expect(screen.getByText("Giá trị từng đợt đã có thuế GTGT, chưa gồm phí.")).toBeInTheDocument();
   });
 });
 
 /**
  * The customer sees the delivery schedule in force (17 §5.2, BR-28): the window Sales moved to, a
- * "Đã dời" mark with the contract's original window and why, and nothing internal (no note, no
+ * from which one of the contract's and why, and nothing internal (no note, no
  * evidence, no staff). BE `GET /orders/me/{id}/delivery-batches`, customer view.
  */
 describe("OrderContractCard — the window in force (kltn-docs 17 BR-28)", () => {
@@ -390,31 +418,28 @@ describe("OrderContractCard — the window in force (kltn-docs 17 BR-28)", () =>
 
   const scheduleList = () => screen.getByRole("list", { name: "Lịch giao" });
 
-  it("asks for the schedule in force and shows the window in force with a 'Đã dời' mark, the contract's window and why", async () => {
+  it("asks for the schedule in force, and says of a moved window from when and why", async () => {
     const get = answer(() => movedSchedule());
     renderWithProviders(<OrderContractCard orderId={orderId} />);
 
-    expect(await screen.findByText("Đã dời")).toBeInTheDocument();
+    // A one-day window is a deadline (kế hoạch 2 §B): one day, not a range.
+    const moved = await screen.findByText("Đã dời từ 23/12/2026 theo đề nghị của Quý khách");
     expect(get).toHaveBeenCalledWith(SCHEDULE_PATH, expect.anything());
     const items = within(scheduleList()).getAllByRole("listitem", { name: "" });
     const second = items.find((item) => /Đợt 2/.test(item.textContent ?? ""));
     expect(second).toBeDefined();
-    expect(second).toHaveTextContent("28/12/2026 – 30/12/2026");
-    // A one-day window is a deadline (kế hoạch 2 §B).
-    expect(second).toHaveTextContent("Lịch ban đầu theo hợp đồng: Giao chậm nhất 23/12/2026");
-    expect(second).toHaveTextContent("Theo đề nghị của quý khách");
-    expect(second).toHaveTextContent("dời ngày 28/11/2026");
+    expect(second).toHaveTextContent("28/12 – 30/12/2026");
+    expect(second).toContainElement(moved);
     // The batch that did not move is as signed, with no mark
     const first = items.find((item) => /Đợt 1/.test(item.textContent ?? ""));
-    expect(first).toHaveTextContent("09/12/2026 – 11/12/2026");
+    expect(first).toHaveTextContent("09/12 – 11/12/2026");
     expect(first).not.toHaveTextContent("Đã dời");
-    expect(screen.getAllByText("Đã dời")).toHaveLength(1);
   });
 
   it("says the seller was late when the reason is SELLER_DELAY", async () => {
     answer(() => movedSchedule("SELLER_DELAY"));
     renderWithProviders(<OrderContractCard orderId={orderId} />);
-    expect(await screen.findByText(/Do bên bán giao trễ so với lịch/)).toBeInTheDocument();
+    expect(await screen.findByText(/vì chúng tôi giao trễ so với lịch/)).toBeInTheDocument();
   });
 
   it("never shows the Sales note, the consent evidence or who moved it, even if the BE sent them", async () => {
@@ -429,7 +454,7 @@ describe("OrderContractCard — the window in force (kltn-docs 17 BR-28)", () =>
     });
     answer(() => schedule);
     const { container } = renderWithProviders(<OrderContractCard orderId={orderId} />);
-    await screen.findByText("Đã dời");
+    await screen.findByText(/^Đã dời/);
     for (const internal of [
       "kẹt kho",
       "3f6c9a52",
@@ -448,7 +473,7 @@ describe("OrderContractCard — the window in force (kltn-docs 17 BR-28)", () =>
     }));
     renderWithProviders(<OrderContractCard orderId={orderId} />);
     await waitFor(() => expect(scheduleList()).toBeInTheDocument());
-    expect(screen.queryByText("Đã dời")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Đã dời/)).not.toBeInTheDocument();
   });
 
   it("keeps the contract's windows, with no error shown, while the schedule cannot be read", async () => {
@@ -459,7 +484,7 @@ describe("OrderContractCard — the window in force (kltn-docs 17 BR-28)", () =>
       .getAllByRole("listitem")
       .find((item) => /Đợt 2/.test(item.textContent ?? ""));
     expect(second).toHaveTextContent("23/12/2026");
-    expect(screen.queryByText("Đã dời")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Đã dời/)).not.toBeInTheDocument();
     expect(container.textContent).not.toContain("Boom");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -467,8 +492,8 @@ describe("OrderContractCard — the window in force (kltn-docs 17 BR-28)", () =>
 
 /**
  * E-SF1 (HOP-DONG-API-2 §E2, BS2/BS3): each batch shows its state, the day it was delivered and the
- * installments tied to it; those tied to no batch are listed once under the schedule; the cartons
- * the warehouse holds never reach the customer (QUYET-DINH C5).
+ * installments tied to it; those tied to no batch stand once in the payment schedule beside it; the
+ * cartons the warehouse holds never reach the customer (QUYET-DINH C5).
  */
 describe("OrderContractCard — trạng thái đợt giao và thanh toán theo đợt (E-SF1)", () => {
   const signed = { ...beContract, status: "SIGNED", signedOn: "2026-11-18" };
@@ -583,13 +608,11 @@ describe("OrderContractCard — trạng thái đợt giao và thanh toán theo �
       return { data: signed };
     });
 
-  const batchItem = (seq: number) => {
-    const item = within(screen.getByRole("list", { name: "Lịch giao" }))
-      .getAllByRole("listitem")
-      .find((li) => li.textContent?.startsWith(`Đợt ${seq} ·`));
-    expect(item).toBeDefined();
-    return item!;
-  };
+  /** One batch: its number stands alone, where an installment's is followed by its name. */
+  const batchItem = (seq: number) =>
+    within(screen.getByRole("list", { name: "Lịch giao" }))
+      .getByText(`Đợt ${seq}`)
+      .closest("li")!;
   const delivered = () => screen.findByText("Đã giao ngày 10/12/2026");
 
   it("schema nhận state, late, deliveredAt của đợt giao", () => {
@@ -634,7 +657,8 @@ describe("OrderContractCard — trạng thái đợt giao và thanh toán theo �
     await delivered();
     expect(within(batchItem(1)).getByText("Đã giao")).toHaveAttribute("data-tone", "positive");
     expect(batchItem(1)).toHaveTextContent("Đã giao ngày 10/12/2026");
-    expect(within(batchItem(2)).getByText("Chờ hàng")).toBeInTheDocument();
+    // One simply still to come has its days and no word: it may not even be paid for yet.
+    expect(within(batchItem(2)).queryByText("Đang chuẩn bị")).toBeNull();
     expect(batchItem(2)).not.toHaveTextContent("Đã giao ngày");
   });
 
@@ -643,7 +667,7 @@ describe("OrderContractCard — trạng thái đợt giao và thanh toán theo �
       schedule: () => schedule([view({ state: "READY", late: true, deliveredAt: undefined })]),
     });
     renderWithProviders(<OrderContractCard orderId={orderId} />);
-    expect(await screen.findByText("Sẵn sàng")).toHaveAttribute("data-tone", "warning");
+    expect(await screen.findByText("Sẵn sàng giao")).toHaveAttribute("data-tone", "warning");
   });
 
   it("trạng thái lạ hiện Đang cập nhật, không hiện mã thô", async () => {
@@ -694,20 +718,21 @@ describe("OrderContractCard — trạng thái đợt giao và thanh toán theo �
     expect(batchItem(2)).not.toHaveTextContent("trả sau khi nhận");
   });
 
-  it("khoản không gắn đợt giao hiện một lần dưới lịch giao, kể cả phụ phí đổi địa điểm giao", async () => {
+  it("khoản không gắn đợt giao nằm một lần trong lịch thanh toán, kể cả phụ phí đổi địa điểm giao", async () => {
     answer();
     renderWithProviders(<OrderContractCard orderId={orderId} />);
-    const unbatched = await screen.findByRole("list", { name: "Các khoản không theo đợt giao" });
-    const items = within(unbatched).getAllByRole("listitem");
-    expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("Đợt 1 · Đặt cọc khi ký: đã trả");
-    expect(items[1]).toHaveTextContent(
-      /^Phụ phí đổi địa điểm giao: còn 1\.100\.000.* · hạn ngày 28\/11\/2026$/,
-    );
-    expect(screen.getAllByText("Đợt 1 · Đặt cọc khi ký: đã trả")).toHaveLength(1);
-    expect(
-      within(screen.getByRole("list", { name: "Lịch giao" })).queryByText(/Đặt cọc khi ký/),
-    ).toBeNull();
+    const fee = await screen.findByText("Phụ phí đổi địa điểm giao");
+    const plan = within(screen.getByRole("list", { name: "Lịch thanh toán" }));
+    const rows = plan.getAllByRole("listitem");
+    // The three installments the contract lists, then the fee opened since it was signed.
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toHaveTextContent(/^Đợt 1 · khi ký hợp đồng/);
+    expect(within(rows[0]!).getByText("Đã thanh toán")).toHaveAttribute("data-tone", "positive");
+    expect(rows[3]).toBe(fee.closest("li"));
+    expect(rows[3]).toHaveTextContent(/1\.100\.000/);
+    expect(rows[3]).toHaveTextContent(/hạn ngày 28\/11\/2026/);
+    const deliveries = within(screen.getByRole("list", { name: "Lịch giao" }));
+    expect(deliveries.queryByText(/Đặt cọc khi ký|Phụ phí/)).toBeNull();
   });
 
   it("BE cũ chưa có deliveryBatchId: khoản vẫn nằm đúng đợt theo số đợt", async () => {
@@ -735,14 +760,15 @@ describe("OrderContractCard — trạng thái đợt giao và thanh toán theo �
     await screen.findByText("HD-20260910-900001-1");
     await waitFor(() => expect(batchItem(1)).toHaveTextContent("trả sau khi nhận"));
     expect(within(batchItem(1)).queryByText("Đã giao")).toBeNull();
-    expect(within(batchItem(1)).queryByText("Chờ hàng")).toBeNull();
+    expect(within(batchItem(1)).queryByText("Đang chuẩn bị")).toBeNull();
   });
 });
 
-describe("OrderReorder (WF-02 D4, SF-UX-35)", () => {
+describe("ordering the same goods again (WF-02 D4, SF-UX-35)", () => {
   it("opens the reorder page of a delivered order", () => {
     render(
-      <OrderReorder
+      <OrderHeaderActions
+        returnHref={null}
         order={{
           orderId,
           orderNumber: "SO-20260910-900001",
@@ -758,8 +784,9 @@ describe("OrderReorder (WF-02 D4, SF-UX-35)", () => {
   });
 
   it("is not offered before the goods arrived", () => {
-    const { container } = render(
-      <OrderReorder
+    render(
+      <OrderHeaderActions
+        returnHref={null}
         order={{
           orderId,
           orderNumber: "SO-20260910-900001",
@@ -768,6 +795,9 @@ describe("OrderReorder (WF-02 D4, SF-UX-35)", () => {
         }}
       />,
     );
-    expect(container).toBeEmptyDOMElement();
+    // Only what one may do at any time.
+    expect(screen.getAllByRole("link").map(({ textContent }) => textContent)).toEqual([
+      "Nhắn về đơn này",
+    ]);
   });
 });

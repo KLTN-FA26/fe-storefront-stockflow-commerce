@@ -1,73 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
 
-import { STORE_ROUTES } from "@/constants";
-import { Alert, EmptyState, Skeleton } from "@/components/shared";
-import { ToneBadge } from "@/components/storefront/tone-badge";
-import { Button } from "@/components/ui/button";
+import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { cta } from "@/components/storefront/cta";
+import { DealRowsSkeleton } from "@/components/storefront/desk/deal-row";
+import { DealSkeleton } from "@/components/storefront/desk/deal-skeleton";
+import { FirstOne } from "@/components/storefront/desk/first-one";
+import { NoPaperPage } from "@/components/storefront/desk/no-paper-page";
+import { Notice } from "@/components/storefront/desk/notice";
+import { PageNotice } from "@/components/storefront/page-notice";
+import { cn } from "@/lib/cn";
 
-import { QUOTE_REVISING_STATUS, quoteStatusMetaOf } from "@/lib/domain/status-map";
 import { describeQuoteError, isApiError } from "../errors";
-import type { QuoteStatus } from "../types";
 
-export function QuoteStatusBadge({
-  status,
-  size,
-  revising,
-  supplement,
-}: {
-  status: QuoteStatus;
-  size?: "sm" | "md";
-  revising?: boolean;
-  supplement?: boolean;
-}) {
-  const { label, tone } = revising
-    ? QUOTE_REVISING_STATUS
-    : quoteStatusMetaOf(status, supplement ? "SUPPLEMENT" : null);
-  return <ToneBadge label={label} tone={tone} {...(size ? { size } : {})} />;
-}
+export const QuoteListSkeleton = () => (
+  <DealRowsSkeleton label="Đang tải danh sách báo giá" rows={3} />
+);
 
-export function QuoteListSkeleton() {
-  return (
-    <div role="status" aria-label="Đang tải danh sách báo giá" className="space-y-3">
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-32 w-full rounded-[var(--r-lg)]" />
-      ))}
-    </div>
-  );
-}
-
-export function QuoteDetailSkeleton() {
-  return (
-    <div role="status" aria-label="Đang tải báo giá" className="space-y-5">
-      <div className="space-y-2">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-8 w-full max-w-72" />
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-        <Skeleton className="h-72 w-full rounded-[var(--r-lg)]" />
-        <Skeleton className="h-56 w-full rounded-[var(--r-lg)]" />
-      </div>
-    </div>
-  );
-}
-
-function RetryButton({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className="min-h-11 rounded-[var(--r-md)] px-4"
-      onClick={onRetry}
-      disabled={retrying}
-    >
-      <RefreshCw aria-hidden className="mr-2 size-4" />
-      {retrying ? "Đang thử lại..." : "Thử lại"}
-    </Button>
-  );
-}
+export const QuoteDetailSkeleton = () => <DealSkeleton label="Đang tải báo giá" />;
 
 /** A query failed with nothing on screen: no customer profile, or a 4xx/5xx/network/contract error. */
 export function QuoteLoadError({
@@ -83,18 +34,15 @@ export function QuoteLoadError({
 }) {
   if (isApiError(error) && error.code === "CUSTOMER_NOT_FOUND") {
     return (
-      <Alert tone="warning" title="Chưa có hồ sơ khách hàng">
-        Tài khoản đăng nhập chưa được liên kết với hồ sơ khách hàng nên chưa thể xem báo giá.
-      </Alert>
+      <PageNotice alert title="Chưa có hồ sơ khách hàng">
+        Tài khoản này chưa gắn với hồ sơ khách hàng nên chưa xem được báo giá.
+      </PageNotice>
     );
   }
   return (
-    <div className="space-y-3">
-      <Alert tone="danger" title={title}>
-        {describeQuoteError(error)}
-      </Alert>
-      <RetryButton onRetry={onRetry} retrying={retrying} />
-    </div>
+    <PageNotice title={title} onRetry={onRetry} retrying={retrying}>
+      {describeQuoteError(error)}
+    </PageNotice>
   );
 }
 
@@ -109,40 +57,87 @@ export function QuoteStaleNotice({
   retrying: boolean;
 }) {
   return (
-    <div role="status" className="space-y-3">
-      <Alert tone="warning" title="Chưa cập nhật được dữ liệu mới nhất">
-        Đang hiển thị dữ liệu đã tải trước đó. {describeQuoteError(error)}
-      </Alert>
-      <RetryButton onRetry={onRetry} retrying={retrying} />
-    </div>
+    <Notice title="Chưa cập nhật được dữ liệu mới nhất" onRetry={onRetry} retrying={retrying}>
+      Trang đang hiện dữ liệu đã tải trước đó. {describeQuoteError(error)}
+    </Notice>
+  );
+}
+
+const quotePage = { href: STORE_ROUTES.account.quotes.list, label: "Báo giá" };
+
+/** One quote that could not be read: the way back to the list stays. */
+export function QuoteDetailError(props: {
+  error: unknown;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <NoPaperPage back={quotePage} title="Báo giá">
+      <QuoteLoadError {...props} title="Chưa mở được báo giá này" />
+    </NoPaperPage>
+  );
+}
+
+/** A wrong address, a quote not sent yet or another customer's: the BE answers all three alike. */
+export function QuoteNotFound() {
+  return (
+    <NoPaperPage back={quotePage} title="Không tìm thấy báo giá">
+      <PageNotice
+        title="Có ba lý do thường gặp"
+        action={
+          <>
+            <Link href={STORE_ROUTES.chat.new} className={cta()}>
+              {CHAT_WITH_SALES}
+            </Link>
+            <Link href={quotePage.href} className={cta({ look: "outline" })}>
+              Xem các báo giá
+            </Link>
+          </>
+        }
+      >
+        Đường dẫn không đúng, báo giá chưa được gửi, hoặc báo giá không thuộc tài khoản của Quý
+        khách.
+      </PageNotice>
+    </NoPaperPage>
   );
 }
 
 /** No quote at all yet: quotes come from a quote request on an approved design, or from chat. */
 export function NoQuotesYet() {
   return (
-    <EmptyState
-      title="Bạn chưa có báo giá nào"
-      description="Gửi yêu cầu báo giá từ một thiết kế đã duyệt, hoặc chat với Sale. Báo giá Sale gửi sẽ hiện tại đây."
+    <FirstOne
+      title="Quý khách chưa có báo giá nào"
+      goods={["Túi kraft trắng", "Ly giấy trắng", "Ly nhựa PP"]}
       action={
-        <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={STORE_ROUTES.design.projects}>Xem dự án thiết kế</Link>
-        </Button>
+        <>
+          <Link href={STORE_ROUTES.design.projects} className={cta()}>
+            Mở dự án thiết kế
+          </Link>
+          <Link href={STORE_ROUTES.chat.new} className={cta({ look: "outline" })}>
+            {CHAT_WITH_SALES}
+          </Link>
+        </>
       }
-    />
+    >
+      Quý khách gửi yêu cầu từ một thiết kế đã duyệt, hoặc nhắn cho chúng tôi. Báo giá sẽ hiện tại
+      đây.
+    </FirstOne>
   );
 }
 
 /** Quotes exist, but none with the chosen status. */
 export function NoQuotesForFilter({ onClear }: { onClear: () => void }) {
   return (
-    <EmptyState
-      title="Không có báo giá nào ở trạng thái này"
-      description="Chọn trạng thái khác hoặc xem tất cả báo giá."
+    <PageNotice
+      title="Không có báo giá nào ở mục này"
       action={
-        <Button type="button" className="min-h-11 rounded-[var(--r-md)] px-5" onClick={onClear}>
+        <button
+          type="button"
+          className={cn(cta({ look: "outline" }), "cursor-pointer")}
+          onClick={onClear}
+        >
           Xem tất cả báo giá
-        </Button>
+        </button>
       }
     />
   );

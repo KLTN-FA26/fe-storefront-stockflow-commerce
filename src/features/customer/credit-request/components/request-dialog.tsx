@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
-import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,18 +15,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { formatNumber } from "@/lib/format/number";
 
+import { FieldError } from "../../shared/field-error";
 import { describeCreditRequestError, useSubmitCreditRequest } from "../mutations";
 import { creditRequestFormSchema } from "../schemas";
 
 import type { CreditRequest, CreditRequestFormValues, CreditRequestInput } from "../schemas";
-
-const DIALOG =
-  "bg-bg-surface border-border-default max-h-[90dvh] gap-4 overflow-y-auto rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0";
-const BUTTON = "min-h-11 rounded-[var(--r-md)] px-4";
-// The footer band reaches the dialog's edges: the dialog pads with --card-pad, not the primitive's 1rem.
-const FOOTER =
-  "-mx-[var(--card-pad)] -mb-[var(--card-pad)] shrink-0 gap-2 rounded-b-[var(--r-xl)] px-[var(--card-pad)]";
+import type { FocusEvent, ReactNode } from "react";
 
 function Field({
   id,
@@ -38,17 +33,13 @@ function Field({
   id: string;
   label: string;
   error?: string | undefined;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid content-start gap-2">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="text-danger-ink text-xs">
-          {error}
-        </p>
-      ) : null}
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }
@@ -65,71 +56,71 @@ function RequestForm({
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<CreditRequestFormValues, unknown, CreditRequestInput>({
     resolver: zodResolver(creditRequestFormSchema),
     defaultValues: { requestedLimit: "", requestedTermDays: "30", reason: "" },
   });
   const send = handleSubmit((input) => submit.mutate(input, { onSuccess: onDone }));
-  const a11y = (id: string, error?: string) => ({
+  const field = (id: string, error?: string) => ({
     id,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": error ? `${id}-error` : undefined,
   });
 
   return (
-    <form onSubmit={send} noValidate className="grid gap-4">
+    <form onSubmit={send} noValidate className="grid gap-5">
       <DialogHeader>
         <DialogTitle>Đề nghị cấp hạn mức</DialogTitle>
         <DialogDescription>
-          Sale sẽ xem xét rồi chuyển kế toán duyệt. Bạn nhận thông báo khi đề nghị có kết quả, và có
-          thể tải giấy tờ bổ sung sau khi gửi.
+          Chúng tôi xem xét và báo cho Quý khách khi có kết quả. Giấy tờ có thể bổ sung sau khi gửi.
         </DialogDescription>
       </DialogHeader>
-      <Field id="credit-limit" label="Hạn mức muốn xin (₫)" error={errors.requestedLimit?.message}>
-        <Input
-          {...a11y("credit-limit", errors.requestedLimit?.message)}
-          inputMode="numeric"
-          className="min-h-11 tabular-nums"
-          {...register("requestedLimit")}
-        />
-      </Field>
-      <Field
-        id="credit-term"
-        label="Số ngày thanh toán sau khi giao"
-        error={errors.requestedTermDays?.message}
-      >
-        <Input
-          {...a11y("credit-term", errors.requestedTermDays?.message)}
-          inputMode="numeric"
-          className="min-h-11 tabular-nums"
-          {...register("requestedTermDays")}
-        />
-      </Field>
+      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+        <Field id="credit-limit" label="Hạn mức đề nghị (₫)" error={errors.requestedLimit?.message}>
+          <Input
+            {...field("credit-limit", errors.requestedLimit?.message)}
+            inputMode="numeric"
+            className="tabular-nums"
+            {...register("requestedLimit", {
+              // Its zeros are counted by eye: once typed, the sum stands in groups of three.
+              onBlur: (event: FocusEvent<HTMLInputElement>) => {
+                const sum = creditRequestFormSchema.shape.requestedLimit.safeParse(
+                  event.target.value,
+                );
+                if (sum.success) setValue("requestedLimit", formatNumber(sum.data));
+              },
+            })}
+          />
+        </Field>
+        <Field
+          id="credit-term"
+          label="Trả sau khi giao (ngày)"
+          error={errors.requestedTermDays?.message}
+        >
+          <Input
+            {...field("credit-term", errors.requestedTermDays?.message)}
+            inputMode="numeric"
+            className="tabular-nums"
+            {...register("requestedTermDays")}
+          />
+        </Field>
+      </div>
       <Field id="credit-reason" label="Lý do (không bắt buộc)" error={errors.reason?.message}>
         <Textarea
-          {...a11y("credit-reason", errors.reason?.message)}
+          {...field("credit-reason", errors.reason?.message)}
           rows={3}
           {...register("reason")}
         />
       </Field>
-      {submit.error ? (
-        <div role="alert">
-          <Alert tone="danger">{describeCreditRequestError(submit.error)}</Alert>
-        </div>
-      ) : null}
-      <DialogFooter className={FOOTER}>
-        <Button
-          type="button"
-          variant="outline"
-          className={BUTTON}
-          disabled={submit.isPending}
-          onClick={onClose}
-        >
+      <FieldError message={submit.error ? describeCreditRequestError(submit.error) : undefined} />
+      <DialogFooter>
+        <Button type="button" variant="outline" disabled={submit.isPending} onClick={onClose}>
           Hủy
         </Button>
-        <Button type="submit" className={BUTTON} disabled={submit.isPending}>
-          {submit.isPending ? "Đang gửi..." : "Gửi đề nghị"}
+        <Button type="submit" disabled={submit.isPending}>
+          {submit.isPending ? "Đang gửi…" : "Gửi đề nghị"}
         </Button>
       </DialogFooter>
     </form>
@@ -147,7 +138,7 @@ export function CreditRequestDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={DIALOG}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         {open ? <RequestForm onDone={onDone} onClose={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>

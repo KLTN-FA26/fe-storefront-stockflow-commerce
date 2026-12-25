@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { renderWithProviders } from "@/test/render";
 
-import { ConversationRow } from "../components/conversation-row";
 import { MessageItem } from "../components/message-item";
+import { TalkRow } from "../components/talk-row";
 import { chatConversationDtoSchema, chatMessageDtoSchema } from "../schemas";
 
 import { cardMessageJson, conversationJson, quotePayload, CONVERSATION_ID } from "./fixtures";
@@ -38,7 +38,7 @@ describe("project document card fields", () => {
     expect(screen.queryByRole("button", { name: "Tải hợp đồng" })).not.toBeInTheDocument();
   });
 
-  it("links a project row to its own conversation (the list groups several per project) and shows unread and latest document status", () => {
+  it("names a talk by its project and leads to it, with what is unread and whose turn it is", () => {
     const conversation = chatConversationDtoSchema.parse(
       conversationJson({
         project: { id: CONVERSATION_ID, name: "Bộ ly" },
@@ -53,13 +53,17 @@ describe("project document card fields", () => {
         },
       }),
     );
-    renderWithProviders(<ConversationRow conversation={conversation} />);
-    expect(screen.getByRole("link")).toHaveAttribute("href", `/chat/${CONVERSATION_ID}`);
-    expect(screen.getByLabelText("2 tin chưa đọc")).toBeInTheDocument();
-    expect(screen.getByText(/QT-1/)).toBeInTheDocument();
+    renderWithProviders(<TalkRow conversation={conversation} />);
+    const row = screen.getByRole("link");
+    expect(row).toHaveAttribute("href", `/chat/${CONVERSATION_ID}`);
+    expect(screen.getByLabelText("2 tin nhắn chưa đọc")).toBeInTheDocument();
+    expect(row).toHaveTextContent("Bộ ly");
+    expect(row).toHaveTextContent("Chờ Quý khách trả lời");
+    // A name, never a code.
+    expect(row).not.toHaveTextContent("QT-1");
   });
 
-  it("names a transfer card's status once, and shows no line without a status (K6)", () => {
+  it("says of a transfer that it waits for payment, and nothing without a status (K6)", () => {
     const row = (status: string | null) =>
       chatConversationDtoSchema.parse(
         conversationJson({
@@ -73,12 +77,11 @@ describe("project document card fields", () => {
           },
         }),
       );
-    const { unmount } = renderWithProviders(<ConversationRow conversation={row("DUE")} />);
-    expect(screen.getByText("Thông tin chuyển khoản HD-20261102-000014-1")).toBeInTheDocument();
-    expect(screen.getByText("Chờ thanh toán")).toBeInTheDocument();
-    expect(screen.queryByText(/Trạng thái mới nhất/)).not.toBeInTheDocument();
-    unmount();
-    renderWithProviders(<ConversationRow conversation={row(null)} />);
+    const { unmount } = renderWithProviders(<TalkRow conversation={row("DUE")} />);
+    expect(screen.getAllByText("Chờ thanh toán")).toHaveLength(1);
     expect(screen.queryByText(/HD-20261102-000014-1/)).not.toBeInTheDocument();
+    unmount();
+    renderWithProviders(<TalkRow conversation={row(null)} />);
+    expect(screen.queryByText(/Chờ|HD-20261102-000014-1/)).not.toBeInTheDocument();
   });
 });

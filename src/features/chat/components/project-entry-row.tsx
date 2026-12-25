@@ -1,14 +1,14 @@
 "use client";
 
-import { FolderOpen } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useQueryState } from "nuqs";
 
 import { STORE_ROUTES } from "@/constants";
-import { CHAT_PROJECT_ENTRY_TEXT as T } from "@/constants/chat-thread-panel-text";
 
 import { cn } from "@/lib/cn";
+
+import { GoodsWindows } from "./goods-windows";
+import { NoDesignYet, ProjectGoods } from "./project-goods";
+import { rowShape, rowTint } from "./talk-row";
 
 /** A design project of the customer's, as the inbox lists it before it has a conversation of its own. */
 export interface ChatProjectEntry {
@@ -17,35 +17,34 @@ export interface ChatProjectEntry {
 }
 
 /**
- * One project without a conversation yet: it opens the new-chat screen about the project (BE C1 with a
- * DESIGN_PROJECT context resolves the project's own conversation, `openOfProject`), where the first message opens it.
+ * One project nobody wrote about yet: it opens the first message about the project (BE C1 with a DESIGN_PROJECT context
+ * resolves the project's own conversation, `openOfProject`).
  */
-export function ProjectEntryRow({ project }: { project: ChatProjectEntry }) {
-  const href = STORE_ROUTES.chat.about("DESIGN_PROJECT", project.id);
-  const [kind] = useQueryState("kind");
-  const [id] = useQueryState("id");
-  const active =
-    usePathname() === STORE_ROUTES.chat.new && kind === "DESIGN_PROJECT" && id === project.id;
+export function ProjectEntryRow({
+  project,
+  current,
+}: {
+  project: ChatProjectEntry;
+  current: boolean;
+}) {
   return (
     <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "focus-visible:ring-accent flex min-h-16 items-center gap-3 rounded-[var(--r-md)] px-3 py-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
-        active ? "bg-accent/10" : "hover:bg-bg-subtle",
-      )}
+      href={STORE_ROUTES.chat.about("DESIGN_PROJECT", project.id)}
+      aria-current={current ? "page" : undefined}
+      className={cn(rowShape, rowTint(current))}
     >
-      <span
-        aria-hidden
-        className="bg-bg-muted text-ink-secondary flex size-11 shrink-0 items-center justify-center rounded-full"
-      >
-        <FolderOpen className="size-5" />
-      </span>
-      <span className="min-w-0 flex-1 space-y-0.5">
-        <span className="text-ink-primary line-clamp-2 block text-sm font-semibold break-words">
-          {T.title(project.name)}
-        </span>
-        <span className="text-accent block text-xs font-medium">{T.start}</span>
+      <ProjectGoods projectId={project.id}>
+        {(goods) =>
+          goods ? (
+            <GoodsWindows goods={goods} most={1} sizes="56px" className="size-14 shrink-0" />
+          ) : (
+            <NoDesignYet className="size-14 shrink-0" />
+          )
+        }
+      </ProjectGoods>
+      <span className="min-w-0 flex-1">
+        <span className="text-support block truncate font-semibold">{project.name}</span>
+        <span className="text-note text-ink-secondary block">Bắt đầu trao đổi</span>
       </span>
     </Link>
   );

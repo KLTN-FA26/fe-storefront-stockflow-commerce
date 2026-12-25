@@ -1,141 +1,128 @@
 "use client";
-import { useState } from "react";
+
 import Link from "next/link";
 import { parseAsInteger, useQueryState } from "nuqs";
-import { EmptyState, PageHeader, Skeleton } from "@/components/shared";
-import { SurfaceCard } from "@/components/storefront/layout";
-import { ListPagination } from "@/components/storefront/list-pagination";
-import { ToneBadge } from "@/components/storefront/tone-badge";
-import { Button } from "@/components/ui/button";
-import { STORE_ROUTES } from "@/constants";
-import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
-import { useMyEInvoices } from "@/lib/einvoices/queries";
-import {
-  getMyEInvoiceFile,
-  invoiceNumberText,
-  invoiceStatusMeta,
-  type CustomerEInvoice,
-  type EInvoiceFileKind,
-} from "@/lib/einvoices";
-import { formatDate } from "@/lib/format/date";
-import { formatMoney } from "@/lib/format/money";
 
-function InvoiceDownloads({ invoice }: { invoice: CustomerEInvoice }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const download = async (kind: EInvoiceFileKind) => {
-    setBusy(true);
-    setError(false);
-    try {
-      const file = await getMyEInvoiceFile(invoice.id, kind);
-      window.open(file.url, "_blank", "noopener,noreferrer");
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  };
+import { cta } from "@/components/storefront/cta";
+import { ListPagination } from "@/components/storefront/list-pagination";
+import { PageNotice } from "@/components/storefront/page-notice";
+import { STORE_ROUTES } from "@/constants";
+import { describeApiError } from "@/lib/api/describe-error";
+import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
+import { invoiceNumberText, type CustomerEInvoice } from "@/lib/einvoices";
+import { useMyEInvoices } from "@/lib/einvoices/queries";
+
+import { MoneyFrame } from "../installments/components/money-frame";
+import { OrderGroup, OrderGroupsSkeleton } from "../shared/order-group";
+import { InvoicePaper } from "./invoice-paper";
+import { InvoiceRow } from "./invoice-row";
+
+/** One order's invoices together, the order with the newest one first: a correction stands beside what it corrects. */
+function byOrder(invoices: readonly CustomerEInvoice[]) {
+  const groups = new Map<string, CustomerEInvoice[]>();
+  for (const invoice of invoices) {
+    const group = groups.get(invoice.orderId);
+    if (group) group.push(invoice);
+    else groups.set(invoice.orderId, [invoice]);
+  }
+  return [...groups];
+}
+
+function InvoiceList({ invoices }: { invoices: readonly CustomerEInvoice[] }) {
+  const numbers = new Map(invoices.map((invoice) => [invoice.id, invoiceNumberText(invoice)]));
   return (
-    <div className="flex flex-wrap gap-2">
-      {(["PDF", "XML"] as const).map((kind) => (
-        <Button
-          key={kind}
-          variant="outline"
-          className="min-h-11 rounded-[var(--r-md)] px-4"
-          disabled={busy}
-          aria-label={`Tải ${kind} hóa đơn ${invoiceNumberText(invoice)}`}
-          onClick={() => void download(kind)}
-        >
-          {kind}
-        </Button>
-      ))}
-      {error ? <p role="alert">Không tải được</p> : null}
-    </div>
+    <ul aria-label="Hóa đơn của Quý khách" className="space-y-10">
+      {byOrder(invoices).map(([orderId, group]) => {
+        const orderHref = `${STORE_ROUTES.account.orders.detail(orderId)}?tab=invoices`;
+        return (
+          <li key={orderId}>
+            <OrderGroup
+              id={`invoices-of-${orderId}`}
+              orderId={orderId}
+              orderNumber={group[0]?.orderNumber ?? orderId}
+              href={orderHref}
+            >
+              <ul>
+                {group.map((invoice) => (
+                  <InvoiceRow
+                    key={invoice.id}
+                    invoice={invoice}
+                    orderHref={orderHref}
+                    numberOf={(id) => numbers.get(id)}
+                  />
+                ))}
+              </ul>
+            </OrderGroup>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
+/** The other side of "Thanh toán": every e-invoice issued to the customer, order by order, with its two files. */
 export function InvoicesScreen() {
   const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(1));
   const permissions = useMyPermissions();
-  const allowed = useHasPermission("einvoices:READ") && !permissions.isPending;
-  const query = useMyEInvoices(Math.max(0, page - 1), allowed);
+  const holds = useHasPermission("einvoices:READ");
+  const query = useMyEInvoices(Math.max(0, page - 1), holds && !permissions.isPending);
+  const { data } = query;
+
+  if (!permissions.isPending && !holds) {
+    return (
+      <MoneyFrame>
+        <PageNotice
+          title="Tài khoản này chưa xem được hóa đơn"
+          action={
+            <Link href={STORE_ROUTES.chat.new} className={cta()}>
+              Nhắn cho chúng tôi để mở quyền xem
+            </Link>
+          }
+        />
+      </MoneyFrame>
+    );
+  }
   return (
-    <>
-      <PageHeader title="Hóa đơn" titleHidden />
-      <div className="space-y-4">
-        {permissions.isPending ? (
-          <Skeleton
-            role="status"
-            aria-label="Đang tải"
-            className="h-40 w-full rounded-[var(--r-lg)]"
-          />
-        ) : !allowed ? (
-          <EmptyState title="Chưa có quyền xem" />
-        ) : query.isPending ? (
-          <Skeleton
-            role="status"
-            aria-label="Đang tải"
-            className="h-40 w-full rounded-[var(--r-lg)]"
-          />
-        ) : query.isError ? (
-          <div role="alert">
-            Không tải được{" "}
-            <Button
-              variant="outline"
-              className="min-h-11 rounded-[var(--r-md)] px-4"
-              onClick={() => void query.refetch()}
-            >
-              Thử lại
-            </Button>
-          </div>
-        ) : (
+    <MoneyFrame aside={<InvoicePaper />}>
+      <div className="@container">
+        {data ? (
           <>
-            {!query.data.items.length ? (
-              <EmptyState title="Chưa có hóa đơn" />
+            {data.items.length > 0 ? (
+              <InvoiceList invoices={data.items} />
             ) : (
-              <ul aria-label="Hóa đơn của tôi" className="space-y-3">
-                {query.data.items.map((invoice) => (
-                  <li key={invoice.id}>
-                    <SurfaceCard className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]">
-                      <div className="min-w-0 space-y-2">
-                        <p className="font-mono font-semibold">{invoiceNumberText(invoice)}</p>
-                        <Link
-                          className="text-accent text-sm hover:underline"
-                          href={`${STORE_ROUTES.account.orders.detail(invoice.orderId)}?tab=invoices`}
-                        >
-                          Đơn{" "}
-                          <span className="font-mono">
-                            {invoice.orderNumber ?? invoice.orderId}
-                          </span>
-                        </Link>
-                        <p className="text-ink-secondary text-sm">
-                          {formatDate(invoice.issueDate)}
-                        </p>
-                      </div>
-                      <span className="font-semibold tabular-nums sm:text-right">
-                        {formatMoney(invoice.grandTotal)}
-                      </span>
-                      <span className="sm:justify-self-center">
-                        <ToneBadge {...invoiceStatusMeta(invoice)} />
-                      </span>
-                      <InvoiceDownloads invoice={invoice} />
-                    </SurfaceCard>
-                  </li>
-                ))}
-              </ul>
+              <PageNotice
+                title="Chưa có hóa đơn"
+                action={
+                  <Link href={STORE_ROUTES.account.orders.list} className={cta()}>
+                    Xem đơn hàng
+                  </Link>
+                }
+              >
+                Hóa đơn đầu tiên có sau khi một đơn hàng của Quý khách được giao thành công.
+              </PageNotice>
             )}
             <ListPagination
               label="Phân trang hóa đơn"
-              page={query.data.page + 1}
-              totalPages={query.data.totalPages}
-              hasPrevious={query.data.hasPrevious}
-              hasNext={query.data.hasNext}
+              page={data.page + 1}
+              totalPages={data.totalPages}
+              hasPrevious={data.hasPrevious}
+              hasNext={data.hasNext}
               busy={query.isFetching}
               onPageChange={(next) => void setPage(next)}
             />
           </>
+        ) : query.isError ? (
+          <PageNotice
+            title="Chưa tải được hóa đơn"
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          >
+            {describeApiError(query.error)}
+          </PageNotice>
+        ) : (
+          <OrderGroupsSkeleton label="Đang tải hóa đơn" />
         )}
       </div>
-    </>
+    </MoneyFrame>
   );
 }

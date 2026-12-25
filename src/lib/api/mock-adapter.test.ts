@@ -46,6 +46,10 @@ afterEach(() => {
  * Any design URL does to see which adapter answers it.
  */
 const drafts = (url = "/designs") => api.get(url, { params: { status: "DRAFT", size: 1 } });
+/** Two in no project, three in the seeded projects (`design-seed.ts`). */
+const SEEDED_DRAFTS = 5;
+/** All of them: the base seed's and those of the demo projects (`design-seed-projects.ts`). */
+const SEEDED_DESIGNS = 19;
 
 /** An adapter standing for the BE: answers `{ real: true }` to everything. */
 const backend = () =>
@@ -137,7 +141,7 @@ describe("mock adapter settles like a real HTTP adapter", () => {
       "http://localhost:3000/api/designs",
       "https://be.example.vn/api/v1/designs?x=1",
     ]) {
-      expect((await drafts(url)).data).toMatchObject({ totalElements: 2 });
+      expect((await drafts(url)).data).toMatchObject({ totalElements: SEEDED_DRAFTS });
     }
   });
 });
@@ -167,8 +171,8 @@ describe("activateMockAdapter", () => {
     expect((await api.get("/customers/me")).status).toBe(200);
     expect(setUp).not.toHaveBeenCalled();
 
-    expect((await drafts()).data).toMatchObject({ totalElements: 2 });
-    expect((await api.get("/designs")).data).toMatchObject({ totalElements: 4 });
+    expect((await drafts()).data).toMatchObject({ totalElements: SEEDED_DRAFTS });
+    expect((await api.get("/designs")).data).toMatchObject({ totalElements: SEEDED_DESIGNS });
     expect(setUp).toHaveBeenCalledTimes(1);
   });
 
@@ -179,9 +183,9 @@ describe("activateMockAdapter", () => {
 
     activateMockAdapter();
     activateDesignMockAdapter();
-    expect((await drafts()).data).toMatchObject({ totalElements: 2 });
+    expect((await drafts()).data).toMatchObject({ totalElements: SEEDED_DRAFTS });
     expect((await api.get("/customers/me")).status).toBe(200);
-    expect((await drafts()).data).toMatchObject({ totalElements: 2 });
+    expect((await drafts()).data).toMatchObject({ totalElements: SEEDED_DRAFTS });
 
     expect(setUp).toHaveBeenCalledTimes(1);
   });
@@ -252,7 +256,7 @@ describe("activateDesignMockAdapter", () => {
     expect(previous).toHaveBeenCalledTimes(1);
 
     // Answered by the design mock's own seeded store and route table, not by the previous adapter.
-    expect((await drafts()).data).toMatchObject({ totalElements: 2 });
+    expect((await drafts()).data).toMatchObject({ totalElements: SEEDED_DRAFTS });
     const missing = await api.get(`/designs/${UNKNOWN_DESIGN}`).catch((err: unknown) => err);
     expect(missing).toBeInstanceOf(ApiError);
     expect(missing).toMatchObject({ status: 404, code: "NOT_FOUND" });
@@ -270,7 +274,7 @@ describe("activateDesignMockAdapter", () => {
       "http://localhost:3000/api/designs",
       "http://localhost:3000/api/v1/designs",
     ]) {
-      expect((await drafts(url)).data).toMatchObject({ totalElements: 2 });
+      expect((await drafts(url)).data).toMatchObject({ totalElements: SEEDED_DRAFTS });
     }
     const other = await api.get("http://localhost:3000/api/orders/me?page=1");
     expect(other.data).toEqual({ real: true });
@@ -288,6 +292,6 @@ describe("activateDesignMockAdapter", () => {
     const response = await drafts();
 
     expect(response.status).toBe(200);
-    expect(response.data).toMatchObject({ totalElements: 2 });
+    expect(response.data).toMatchObject({ totalElements: SEEDED_DRAFTS });
   });
 });

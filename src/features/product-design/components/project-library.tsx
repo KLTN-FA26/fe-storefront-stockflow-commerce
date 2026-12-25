@@ -1,87 +1,131 @@
 "use client";
 
-import { useState } from "react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { useEffect, useRef, useState } from "react";
 
-import { Alert, ConfirmDialog } from "@/components/shared";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Notice } from "@/components/storefront/desk/notice";
+import { Button } from "@/components/ui/button";
 
 import { describeProjectError } from "../errors";
-import { libraryActions } from "../library-rules";
 import { useDeleteLibraryItem } from "../library-mutations";
+import { libraryActions } from "../library-rules";
 import { useProjectLibrary } from "../queries";
-import type { DesignProject, LibraryItem } from "../types";
-import { LibraryImagesPanel, LibraryTextsPanel } from "./project-library-panels";
+import { AskFirstDialog } from "./ask-first-dialog";
+import { LibraryImages, LibrarySkeleton, LibraryTexts } from "./project-library-panels";
 
-const TAB =
-  "text-ink-secondary hover:text-ink-primary data-active:bg-bg-surface data-active:text-ink-primary focus-visible:ring-accent/40 min-h-10 flex-none rounded-[var(--r-md)] px-4 text-sm focus-visible:border-transparent focus-visible:ring-2 focus-visible:outline-none data-active:shadow-sm";
+import type { DesignProject, LibraryImage, LibraryItem, LibraryText } from "../types";
+
+/** Open or not is in the address (`?view=library`), so a reload or a shared link keeps it. */
+const viewParam = parseAsStringLiteral(["designs", "library"]).withDefault("designs");
+
+/** The project's own pictures and texts, under its designs: rarely needed here, so closed until asked for. */
+export function ProjectLibraryBlock({
+  project,
+  settled,
+}: {
+  project: DesignProject;
+  /** What stands above has its height: a link to the library can be brought to it. */
+  settled: boolean;
+}) {
+  const [view, setView] = useQueryState("view", viewParam);
+  const open = view === "library";
+  const [linked] = useState(open);
+  const block = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (linked && settled) block.current?.scrollIntoView({ block: "start" });
+  }, [linked, settled]);
+  return (
+    <section
+      ref={block}
+      aria-labelledby="project-library-title"
+      className="border-border-strong scroll-mt-[calc(var(--header-h)+1.5rem)] border-t pt-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <div>
+          <h2 id="project-library-title" className="text-sub font-semibold">
+            Thư viện dự án
+          </h2>
+          <p className="text-support text-ink-secondary">
+            Ảnh và mẫu chữ dùng chung cho mọi bản trong dự án.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          aria-expanded={open}
+          aria-controls="project-library"
+          onClick={() => void setView(open ? null : "library")}
+        >
+          {open ? "Thu gọn" : "Mở thư viện"}
+        </Button>
+      </div>
+      {open ? (
+        <div id="project-library" className="mt-8">
+          <ProjectLibrary project={project} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
 
 /**
- * The project's library on its page (spec 2026-11-12 §5): "Ảnh" (upload, "n/30", grid, delete with
- * confirm) and "Chữ" (the saved text styles, delete; they are only made from the studio). A closed
- * project's library is read-only (`libraryActions`). Deleting never touches the designs that used
- * an item (docs 12 BR-18), and the confirm says so.
+ * The project's library (spec 2026-11-12 §5): its images (upload, n/30, delete with a confirmation) and the saved text
+ * styles (deleted here, made only in the design tool). A closed project's library is read-only (`libraryActions`).
+ * Deleting never touches the designs that used an item (docs 12 BR-18), and the confirmation says so.
  */
 export function ProjectLibrary({ project }: { project: DesignProject }) {
   const library = useProjectLibrary(project.id);
   const remove = useDeleteLibraryItem(project.id);
   const [removing, setRemoving] = useState<LibraryItem | null>(null);
   const items = library.data;
-  const gates = libraryActions(project, items ?? []);
-  const shared = {
-    items,
-    isError: library.isError,
-    error: library.error,
-    retrying: library.isFetching,
-    onRetry: () => void library.refetch(),
-    removeGate: gates.remove,
-    onRemove: (item: LibraryItem) => {
-      remove.reset();
-      setRemoving(item);
-    },
+  if (!items) {
+    return library.isError ? (
+      <Notice
+        urgent
+        title="Chưa tải được thư viện"
+        onRetry={() => void library.refetch()}
+        retrying={library.isFetching}
+      >
+        {describeProjectError(library.error)}
+      </Notice>
+    ) : (
+      <LibrarySkeleton />
+    );
+  }
+  const gates = libraryActions(project, items);
+  const askRemove = (item: LibraryItem) => {
+    remove.reset();
+    setRemoving(item);
   };
-
   return (
-    <section aria-labelledby="project-library-title" className="space-y-3">
-      <h2 id="project-library-title" className="sr-only">
-        Thư viện dự án
-      </h2>
-      <p className="text-ink-secondary text-sm">
-        Ảnh và mẫu chữ dùng chung cho các bản trong dự án. Đặt vào bản nào thì bản đó giữ một bản
-        sao riêng.
-      </p>
-      <Tabs defaultValue="images">
-        <TabsList
-          aria-label="Thư viện dự án"
-          className="bg-bg-muted h-auto p-1 group-data-horizontal/tabs:h-auto"
-        >
-          <TabsTrigger value="images" className={TAB}>
-            Ảnh
-          </TabsTrigger>
-          <TabsTrigger value="texts" className={TAB}>
-            Chữ
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="images" className="space-y-3 pt-2">
-          <LibraryImagesPanel projectId={project.id} addGate={gates.addImage} {...shared} />
-        </TabsContent>
-        <TabsContent value="texts" className="space-y-3 pt-2">
-          <LibraryTextsPanel {...shared} />
-        </TabsContent>
-      </Tabs>
+    <div className="space-y-12">
+      <LibraryImages
+        projectId={project.id}
+        images={items.filter((item): item is LibraryImage => item.kind === "IMAGE")}
+        addGate={gates.addImage}
+        removeGate={gates.remove}
+        onRemove={askRemove}
+      />
+      <LibraryTexts
+        texts={items.filter((item): item is LibraryText => item.kind === "TEXT")}
+        removeGate={gates.remove}
+        onRemove={askRemove}
+      />
       {remove.isError ? (
-        <div role="alert">
-          <Alert tone="danger">{describeProjectError(remove.error)}</Alert>
-        </div>
+        <p role="alert" className="text-support text-danger-ink">
+          {describeProjectError(remove.error)}
+        </p>
       ) : null}
-      <ConfirmDialog
+      <AskFirstDialog
         open={removing !== null}
         onOpenChange={(open) => (open ? undefined : setRemoving(null))}
         title={removing?.kind === "TEXT" ? "Xóa mẫu chữ này?" : "Xóa ảnh này?"}
-        description={`"${removing?.name ?? ""}" sẽ bị xóa khỏi thư viện. Các bản đã dùng nó không bị ảnh hưởng, kể cả bản đã gửi duyệt.`}
-        confirmLabel="Xóa"
-        cancelLabel="Hủy"
+        keep="Hủy"
+        deed="Xóa"
         onConfirm={() => removing && remove.mutate(removing)}
-      />
-    </section>
+      >
+        {`“${removing?.name ?? ""}” sẽ bị xóa khỏi thư viện. Các bản đã dùng nó không bị ảnh hưởng, kể cả bản đã gửi duyệt.`}
+      </AskFirstDialog>
+    </div>
   );
 }

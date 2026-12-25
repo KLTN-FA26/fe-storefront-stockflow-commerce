@@ -74,16 +74,6 @@ export function useProjectDesigns(id: string) {
   });
 }
 
-/**
- * The previews of a project card (F-26): the BE's list has none, so each card reads its project's
- * detail (one request, cached and shared with the project's page). Empty until it is read, and
- * when it cannot be: the card then shows no strip, nothing more.
- */
-export function useProjectPreviews(id: string): readonly string[] {
-  const { data } = useQuery(projectQuery(id));
-  return data?.previewUrls ?? [];
-}
-
 /** A project's library: images and text styles, newest first (a closed project's is readable). */
 export function useProjectLibrary(id: string) {
   return useQuery({

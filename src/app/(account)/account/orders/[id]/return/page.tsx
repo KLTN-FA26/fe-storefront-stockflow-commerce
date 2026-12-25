@@ -2,9 +2,5 @@ import { ReturnRequestScreen } from "@/features/order/components/return-request-
 
 export default async function ReturnRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return (
-    <div className="max-w-3xl">
-      <ReturnRequestScreen orderId={id} />
-    </div>
-  );
+  return <ReturnRequestScreen orderId={id} />;
 }

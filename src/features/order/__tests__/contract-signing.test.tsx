@@ -22,6 +22,7 @@ import {
   uploadContractSignature,
   checkContractFile,
 } from "../contract-signing-api";
+import { ContractFiles } from "../components/order-contract-files";
 import { ContractSigningActions } from "../components/contract-signing-actions";
 import { ContractVerificationScreen } from "../components/contract-verification-screen";
 import { ContractEvidence, ContractRevisions } from "../components/contract-evidence";
@@ -149,7 +150,7 @@ describe("contract signing rules and parsers", () => {
       "đã thay đổi",
     );
     expect(describeSigningError(new ApiError(503, "CONTRACT_INSPECTION_BUSY", "busy"))).toBe(
-      "Hệ thống đang kiểm tra một file khác, vui lòng thử lại sau ít phút.",
+      "Hệ thống đang kiểm tra một tệp khác, vui lòng thử lại sau ít phút.",
     );
     // VERSION_CONFLICT is no BE ErrorCode: it reads as any unknown refusal.
     expect(describeSigningError(new ApiError(409, "VERSION_CONFLICT", "x"))).toBe(
@@ -178,7 +179,7 @@ describe("contract signing rules and parsers", () => {
     if (!(body instanceof FormData)) throw new Error("Expected multipart form data");
     expect(body.get("version")).toBe("3");
     expect(body.get("signerName")).toBe(input.signerName);
-    expect(await checkContractFile("a/b", file)).toEqual({ matches: true });
+    expect(await checkContractFile("a/b", file)).toMatchObject({ matches: true });
     expect(post.mock.calls[1]?.[0]).toBe("/public/contract-verifications/a%2Fb/check");
   });
 });
@@ -200,7 +201,7 @@ describe("contract signing screens", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument(),
     );
-    expect(screen.queryByRole("button", { name: "Yêu cầu chỉnh sửa" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yêu cầu sửa" })).not.toBeInTheDocument();
   });
   it("keeps read-only customers from signing or requesting changes", async () => {
     vi.spyOn(api, "get").mockResolvedValue({
@@ -210,7 +211,7 @@ describe("contract signing screens", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument(),
     );
-    expect(screen.queryByRole("button", { name: "Yêu cầu chỉnh sửa" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yêu cầu sửa" })).not.toBeInTheDocument();
   });
   it.each(["UNREADABLE", "FUTURE_KIND"])("shows rejected inspection evidence for %s", (kind) => {
     const evidence = contractDtoSchema.parse({
@@ -226,15 +227,15 @@ describe("contract signing screens", () => {
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
     const user = userEvent.setup();
     renderWithProviders(<ContractSigningActions contract={contract} />);
-    await user.click(screen.getByRole("button", { name: "Yêu cầu chỉnh sửa" }));
-    await user.click(screen.getByRole("button", { name: "Xác nhận gửi yêu cầu" }));
+    await user.click(screen.getByRole("button", { name: "Yêu cầu sửa" }));
+    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu sửa" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Nhập ít nhất 10 ký tự");
     expect(post).not.toHaveBeenCalled();
     await user.type(
-      screen.getByLabelText("Lý do cần chỉnh sửa (10–2.000 ký tự)"),
+      screen.getByLabelText("Nội dung cần sửa (từ 10 ký tự)"),
       "Điều chỉnh lịch giao hàng",
     );
-    await user.click(screen.getByRole("button", { name: "Xác nhận gửi yêu cầu" }));
+    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu sửa" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(`/orders/me/${contract.orderId}/contract/change-request`, {
         version: 3,
@@ -260,8 +261,11 @@ describe("contract signing screens", () => {
         <ContractEvidence contract={signed} />
       </>,
     );
-    expect(screen.getByText("Nguyễn Văn An · Giám đốc")).toBeInTheDocument();
-    expect(screen.getByText("Bản scan — không có chữ ký số")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Bên mua" })).toBeInTheDocument();
+    expect(screen.getByText("Nguyễn Văn An")).toBeInTheDocument();
+    expect(screen.getByText("Giám đốc")).toBeInTheDocument();
+    // A scan is no digital signature, and the page does not let it pass for one.
+    expect(screen.getByText("Bản scan, không có chữ ký số")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
   });
   it("names the supplement that ended a revision, never BE's English note", async () => {
@@ -318,6 +322,7 @@ describe("contract signing screens", () => {
     renderWithProviders(
       <>
         <ContractEvidence contract={signed} />
+        <ContractFiles orderId={signed.orderId} contract={signed} orderStatus="CONFIRMED" />
         <ContractRevisions contract={signed} />
       </>,
     );
@@ -360,7 +365,13 @@ describe("contract signing screens", () => {
     await user.paste("123 456");
     post.mockResolvedValue({ data: {} });
     await user.click(screen.getByRole("button", { name: "Xác thực và ký hợp đồng" }));
+    // Signed by one side is not in force yet: the last step says whose turn it is.
     await screen.findByText(/Hợp đồng có hiệu lực khi công ty hoàn tất ký/);
+    const dialog = screen.getByRole("dialog", { name: "Quý khách đã ký hợp đồng" });
+    expect(within(dialog).getByText("Bên mua đã ký").nextElementSibling).toHaveTextContent(
+      input.signerName,
+    );
+    expect(within(dialog).getByText("Bên bán").nextElementSibling).toHaveTextContent("Chờ ký");
     expect(post).toHaveBeenLastCalledWith(`/orders/me/${contract.orderId}/contract/sign`, {
       version: 3,
       otp: "123456",
@@ -368,6 +379,61 @@ describe("contract signing screens", () => {
       signerTitle: input.signerTitle,
       consent: true,
     });
+  });
+  it("says which step of the signing one is at, and until what time the code is good", async () => {
+    permissions();
+    // 16:20 in Vietnam, whatever the zone of the browser.
+    vi.useFakeTimers({ now: new Date("2026-12-25T09:10:00Z"), shouldAdvanceTime: true });
+    try {
+      vi.spyOn(api, "post").mockResolvedValue({
+        data: {
+          sentTo: "k***@example.vn",
+          expiresAt: "2026-12-25T09:20:00Z",
+          resendAfter: "2026-12-25T09:11:00Z",
+        },
+      });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const named = { ...contract, buyerSigner: { name: "Trần Thị Bình", title: "Kế toán" } };
+      renderWithProviders(<ContractSigningActions contract={named} />);
+      await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }));
+      expect(screen.getByRole("dialog", { name: "Ký hợp đồng" })).toHaveAccessibleDescription(
+        /^HD-1 · Bước 1\/3/,
+      );
+      // The signer the contract names is there to begin with.
+      expect(screen.getByLabelText("Họ tên người ký")).toHaveValue("Trần Thị Bình");
+      expect(screen.getByLabelText("Chức danh người ký")).toHaveValue("Kế toán");
+      for (const checkbox of screen.getAllByRole("checkbox")) await user.click(checkbox);
+      await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }));
+      const code = await screen.findByRole("dialog", { name: "Nhập mã xác thực (OTP)" });
+      expect(code).toHaveAccessibleDescription(/^HD-1 · Bước 2\/3/);
+      expect(code).toHaveTextContent("dùng được đến 16:20");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("sends no code before the signer is named and has stated both things", async () => {
+    permissions();
+    const post = vi.spyOn(api, "post");
+    const user = userEvent.setup();
+    renderWithProviders(<ContractSigningActions contract={contract} />);
+    await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }));
+    await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }));
+    expect(await screen.findByText("Nhập họ tên người ký")).toBeInTheDocument();
+    expect(screen.getByText("Nhập chức danh người ký")).toBeInTheDocument();
+    expect(screen.getByText("Vui lòng xác nhận đã đọc và đồng ý ký điện tử.")).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+  it("takes no more tries of a code once none is left, and asks for a new one", async () => {
+    const { user, post } = await openOtp();
+    post.mockRejectedValue(
+      new ApiError(422, "CONTRACT_OTP_INVALID", "Invalid OTP", undefined, undefined, {
+        attemptsLeft: 0,
+      }),
+    );
+    await user.type(screen.getByLabelText("Mã xác thực gồm 6 chữ số"), "000000");
+    await user.click(screen.getByRole("button", { name: "Xác thực và ký hợp đồng" }));
+    expect(await screen.findByText(/Vui lòng gửi mã mới\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xác thực và ký hợp đồng" })).toBeDisabled();
   });
   it("shows attempts left and maps OTP failures into Vietnamese", async () => {
     const { user, post } = await openOtp();
@@ -388,7 +454,7 @@ describe("contract signing screens", () => {
     await user.click(screen.getByRole("button", { name: "Xác thực và ký hợp đồng" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(
-      "Bạn đã nhập sai mã quá số lần cho phép. Nhắn Sale để gia hạn ký.",
+      "Quý khách đã nhập sai mã quá số lần cho phép. Hãy nhắn cho chúng tôi để gia hạn ký.",
     );
     expect(within(alert).getByRole("link")).toHaveAttribute(
       "href",
@@ -409,7 +475,9 @@ describe("contract signing screens", () => {
     await user.type(screen.getByLabelText("Chức danh người ký"), input.signerTitle);
     for (const checkbox of screen.getAllByRole("checkbox")) await user.click(checkbox);
     await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nhắn Sale để gia hạn ký");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Hãy nhắn cho chúng tôi để gia hạn ký.",
+    );
     expect(screen.getByRole("button", { name: "Gửi mã xác thực" })).toBeDisabled();
   });
   it("explains deadline and disables both signing paths", async () => {
@@ -417,9 +485,39 @@ describe("contract signing screens", () => {
     renderWithProviders(
       <ContractSigningActions contract={{ ...contract, signBy: "2020-01-01" }} />,
     );
-    expect(screen.getByRole("button", { name: "Ký hợp đồng" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Tải lên bản đã ký" })).toBeDisabled();
-    expect(screen.getByText("Quá hạn ký")).toBeInTheDocument();
+    // Each of the two says why it cannot be used, to whoever reaches it by ear.
+    const why = "Đã quá hạn ký. Quý khách nhắn cho chúng tôi để gia hạn.";
+    for (const name of ["Ký hợp đồng", "Tải lên bản đã ký"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+      expect(screen.getByRole("button", { name })).toHaveAccessibleDescription(why);
+    }
+    expect(screen.getByRole("status")).toHaveTextContent(why);
+  });
+  it("sends a contract signed on paper with who signed it, and nothing that is no PDF", async () => {
+    permissions();
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
+    // As if dropped on the field, which does not read `accept`.
+    const user = userEvent.setup({ applyAccept: false });
+    renderWithProviders(<ContractSigningActions contract={contract} />);
+    await user.click(screen.getByRole("button", { name: "Tải lên bản đã ký" }));
+    const file = screen.getByLabelText("Bản đã ký (PDF, tối đa 20 MB)");
+    await user.type(screen.getByLabelText("Họ tên người ký"), input.signerName);
+    await user.type(screen.getByLabelText("Chức danh người ký"), input.signerTitle);
+    await user.upload(file, new File(["abc"], "signed.txt", { type: "text/plain" }));
+    await user.click(screen.getByRole("button", { name: "Tải lên và xác nhận ký" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/tệp PDF/);
+    expect(post).not.toHaveBeenCalled();
+
+    const signed = new File(["%PDF-1.4"], "signed.pdf", { type: "application/pdf" });
+    await user.upload(file, signed);
+    await user.click(screen.getByRole("button", { name: "Tải lên và xác nhận ký" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    const [path, body] = post.mock.calls[0]!;
+    expect(path).toBe(`/orders/me/${contract.orderId}/contract/sign/upload`);
+    if (!(body instanceof FormData)) throw new Error("Expected multipart form data");
+    expect(body.get("signerName")).toBe(input.signerName);
+    expect(body.get("signerTitle")).toBe(input.signerTitle);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
   it("hides unsupported signing after an optional endpoint refusal", async () => {
     const { user, post } = await openOtp();
@@ -430,33 +528,84 @@ describe("contract signing screens", () => {
     expect(screen.queryByRole("button", { name: "Ký hợp đồng" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tải hợp đồng HD-1" })).toBeInTheDocument();
   });
-  it.each([true, false])("public file check renders matches=%s", async (matches) => {
-    vi.spyOn(api, "get").mockResolvedValue({
-      data: {
-        contractNumber: "HD-1",
-        status: "SIGNED",
-        testCertificate: true,
-        documentSha256: "abc",
-      },
-    });
-    vi.spyOn(api, "post").mockResolvedValue({ data: { matches } });
+});
+
+describe("the public page of a signed contract", () => {
+  const signed = {
+    contractNumber: "HD-1",
+    revision: 2,
+    sellerName: "Bên bán A",
+    buyerName: "Bên mua B",
+    status: "SIGNED",
+    customerSignedAt: "2026-10-15T03:00:00Z",
+    companySignedAt: "2026-10-15T03:42:00Z",
+    testCertificate: true,
+    documentSha256: "abc",
+  };
+  const found = (over: Record<string, unknown> = {}) =>
+    vi.spyOn(api, "get").mockResolvedValue({ data: { ...signed, ...over } });
+
+  it("says that both sides signed, who they are and when each did", async () => {
+    found();
+    renderWithProviders(<ContractVerificationScreen code="demo" />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Hai bên đã ký hợp đồng này" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("HD-1 · bản 2")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Bên bán" })).toHaveTextContent(
+      /Bên bán A.*Ký lúc 10:42 ngày 15\/10\/2026/,
+    );
+    expect(screen.getByRole("region", { name: "Bên mua" })).toHaveTextContent(
+      /Bên mua B\s*Ký lúc 10:00 ngày 15\/10\/2026/,
+    );
+    // Not an authority's certificate: whoever relies on the page has to know.
+    expect(screen.getByText(/Chứng thư số dùng thử/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["CANCELLED", "Hợp đồng này đã hủy"],
+    ["LIQUIDATED", "Hợp đồng này đã thanh lý"],
+    ["COMPLETED", "Hai bên đã ký hợp đồng này"],
+  ])("does not pass a contract that ended for one in force: %s", async (status, title) => {
+    found({ status });
+    renderWithProviders(<ContractVerificationScreen code="demo" />);
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ matches: true, file: "ORIGINAL" }, "tệp gốc đã ký số"],
+    [{ matches: true, file: "VIEW_COPY" }, "bản để xem và in"],
+    [{ matches: true }, "Tệp khớp với hợp đồng đã ký"],
+    [{ matches: false, file: null }, "Tệp không khớp với hợp đồng đã ký"],
+    [{}, "Chưa có kết quả so tệp"],
+  ])("tells what a file is when the server answers %j", async (answer, said) => {
+    found();
+    vi.spyOn(api, "post").mockResolvedValue({ data: answer });
     const user = userEvent.setup();
     renderWithProviders(<ContractVerificationScreen code="demo" />);
     await user.upload(
-      await screen.findByLabelText("File PDF (tối đa 20 MB)"),
+      await screen.findByLabelText("Tệp PDF, tối đa 20 MB"),
       new File(["%PDF-1.4"], "test.pdf", { type: "application/pdf" }),
     );
-    await user.click(screen.getByRole("button", { name: "Kiểm tra file" }));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      matches ? "File khớp chính xác" : "File không khớp",
-    );
-    expect(screen.getByRole("note")).toHaveTextContent("Chứng thư số dùng thử");
+    await user.click(screen.getByRole("button", { name: "Kiểm tra" }));
+    expect(await screen.findByText(new RegExp(said))).toHaveAttribute("role", "status");
   });
-  it("public not-found leaves no upload form", async () => {
+
+  it("leaves no field to send a file where no contract was found", async () => {
     vi.spyOn(api, "get").mockRejectedValue(new ApiError(404, "NOT_FOUND", "Missing"));
     renderWithProviders(<ContractVerificationScreen code="missing" />);
-    expect(await screen.findByText(/Không tìm thấy hợp đồng/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("File PDF (tối đa 20 MB)")).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Không tìm thấy hợp đồng này" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Tệp PDF, tối đa 20 MB")).not.toBeInTheDocument();
+  });
+
+  it("offers another try when the page could not be read", async () => {
+    const get = vi.spyOn(api, "get").mockRejectedValue(new ApiError(503, "DOWN", "Down"));
+    const user = userEvent.setup();
+    renderWithProviders(<ContractVerificationScreen code="demo" />);
+    await user.click(await screen.findByRole("button", { name: "Thử lại" }));
+    expect(get).toHaveBeenCalledTimes(2);
   });
 });
 

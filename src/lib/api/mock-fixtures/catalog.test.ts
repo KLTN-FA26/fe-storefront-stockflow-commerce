@@ -56,8 +56,8 @@ describe("mock catalogue mirrors the BE catalogue rules (by variant, kltn-docs 1
     expect(pageOf(catalog().variantList({ q: "LY GIAY" })).items.map((c) => c.slug)).toContain(
       "cup-paper-8oz-wht",
     );
-    expect(pageOf(catalog().variantList({ q: "hoodie-ess" })).items.map((c) => c.slug)).toEqual([
-      "hoodie-ess-blk-l",
+    expect(pageOf(catalog().variantList({ q: "cup-pp-700" })).items.map((c) => c.slug)).toEqual([
+      "cup-pp-700ml",
     ]);
     expect(pageOf(catalog().variantList({ q: "zzzz-nothing" })).totalElements).toBe(0);
   });

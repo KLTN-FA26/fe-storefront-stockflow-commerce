@@ -33,7 +33,8 @@ export function Logo({ variant = "full", height = 32, decorative = false, classN
       height={height}
       priority
       className={cn("block w-auto shrink-0 select-none", className)}
-      style={{ height }}
+      // In rem, so it grows with the page around it; the same as `height` pixels wherever the page does not grow.
+      style={{ height: `${height / 16}rem` }}
       draggable={false}
     />
   );

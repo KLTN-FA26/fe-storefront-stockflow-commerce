@@ -21,6 +21,22 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   };
 }
 
+// jsdom lays nothing out, so nothing ever comes into its window: a test that wants something seen brings its own observer.
+if (typeof globalThis.IntersectionObserver === "undefined") {
+  globalThis.IntersectionObserver = class implements IntersectionObserver {
+    readonly root = null;
+    readonly rootMargin = "";
+    readonly scrollMargin = "";
+    readonly thresholds = [];
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+  };
+}
+
 // jsdom lacks the pointer-capture and scrolling APIs used by Radix Select; node-environment tests have no DOM.
 if (typeof HTMLElement !== "undefined") {
   for (const [name, value] of Object.entries({
@@ -32,4 +48,12 @@ if (typeof HTMLElement !== "undefined") {
     if (!(name in HTMLElement.prototype))
       Object.defineProperty(HTMLElement.prototype, name, { configurable: true, value });
   }
+}
+
+// Under jsdom a file is read into a buffer of another realm, which Node's SubtleCrypto refuses; a view on it is taken.
+const subtle = globalThis.crypto?.subtle;
+if (subtle) {
+  const digest = subtle.digest.bind(subtle);
+  subtle.digest = (algorithm, data) =>
+    digest(algorithm, ArrayBuffer.isView(data) ? data : new Uint8Array(data));
 }

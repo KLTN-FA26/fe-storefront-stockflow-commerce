@@ -27,8 +27,9 @@ const step = (
 /**
  * The customer's five steps of a request (BE QuoteRequestProgress.forCustomer), over the mock's rows:
  * the design steps count the request's designs, a request whose designs are all approved waits for Sales
- * to confirm it, and one closed as QUOTED is being drafted (the mock never sends the quote, so no quoteId:
- * as the BE, a quote the customer was not shown is not named). Jackson's non_null: no null fields.
+ * to confirm it, and one closed as QUOTED is being drafted: only a seeded request names the quote that answered it (as
+ * the BE, a quote the customer was not shown is not named), sent and still to be answered. Jackson's non_null: no null
+ * fields.
  */
 function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
   const statuses = row.lines
@@ -61,6 +62,14 @@ function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
           })
         : step("TECHNICAL_REVIEW", "TODO", "PRODUCTION_COORDINATOR", { done: approved, total }),
   ];
+  if (row.quote) {
+    return [
+      ...steps,
+      step("PREPARING_QUOTE", "DONE", "SALES", { done: total, total }),
+      step("SENT", "CURRENT", HOLDER_CUSTOMER, { since: row.closedAt ?? since }),
+      step("CUSTOMER_ANSWER", "TODO", "SALES"),
+    ];
+  }
   if (quoted) {
     steps.push(
       step("PREPARING_QUOTE", "CURRENT", "SALES", {
@@ -86,5 +95,10 @@ function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
 export function quoteRequestProgressOf(ctx: StoreContext, requestId: string): MockResult {
   const row = ctx.state().projectQuoteRequests.find((r) => r.id === requestId);
   if (!row) return fail(404, "NOT_FOUND", "Quote request not found");
-  return ok({ requestId: row.id, requestStatus: row.status, steps: stepsOf(ctx, row) });
+  return ok({
+    requestId: row.id,
+    requestStatus: row.status,
+    ...(row.quote ? { quoteId: row.quote.id, quoteNumber: row.quote.number } : {}),
+    steps: stepsOf(ctx, row),
+  });
 }

@@ -86,7 +86,7 @@ describe("returnEligibility (BE ReturnRequest.deliveredShipment + requireReturna
     expect(result.kind === "open" && result.shipments.map((s) => s.lines)).toEqual([lines, null]);
   });
 
-  it("sends the customer to Sale when several deliveries carry no id to name", () => {
+  it("sends the customer to the staff when several deliveries carry no id to name", () => {
     expect(
       returnEligibility(
         { status: "DELIVERED", shipments: [delivered(null, SECOND), delivered(null, SECOND)] },
@@ -177,17 +177,17 @@ describe("per-delivery claims and refusals", () => {
 
   it("explains the shipment refusals in Vietnamese", () => {
     expect(describeReturnError(new ApiError(422, "RETURN_SHIPMENT_REQUIRED", "x"))).toContain(
-      "Vui lòng liên hệ Sale",
+      "nhắn cho chúng tôi nếu không thấy lần đó",
     );
     expect(describeReturnError(new ApiError(409, "RETURN_SHIPMENT_NOT_DELIVERED", "x"))).toContain(
-      "chưa giao thành công",
+      "chưa thành công",
     );
     expect(describeReturnError(new ApiError(409, "RETURN_GOODS_PARTLY_RECEIVED", "x"))).toContain(
       "không thể rút",
     );
     // WF-05 Q-15: the delivery chosen was settled by a return already.
     expect(describeReturnError(new ApiError(409, "RETURN_SHIPMENT_NOT_RETURNABLE", "x"))).toContain(
-      "đã được xử lý trả hàng và hoàn tiền",
+      "đã được trả và hoàn tiền",
     );
     expect(describeReturnError(new ApiError(409, "RETURN_ORDER_NOT_RETURNABLE", "x"))).toContain(
       "đã đóng",
@@ -199,7 +199,7 @@ describe("per-delivery claims and refusals", () => {
       describeReturnError(new ApiError(status, code, "English developer text"));
     expect(text(409, "RETURN_EVIDENCE_REQUIRED")).toContain("ít nhất một ảnh");
     expect(text(409, "RETURN_GOODS_REQUIRED")).toContain("gửi về kho trước khi hoàn tiền");
-    expect(text(429, "RATE_LIMITED")).toContain("thao tác quá nhanh");
+    expect(text(429, "RATE_LIMITED")).toContain("Thao tác quá nhanh");
     expect(text(409, "CONFLICT")).toContain("tải lại trang");
     for (const code of ["RETURN_EVIDENCE_REQUIRED", "RETURN_GOODS_REQUIRED", "CONFLICT"]) {
       expect(text(409, code)).not.toContain("English");

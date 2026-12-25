@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -84,7 +84,8 @@ describe("ChatListScreen with no conversation yet (a phone shows only this list)
     await waitFor(() => expect(conversationLinks()[0]).toBe(selected));
     expect(selected).toHaveAttribute("aria-current", "page");
     expect(selected).toHaveTextContent("Newest project reply");
-    expect(selected).toHaveTextContent("1");
+    // It is being read beside the list: nothing to count.
+    expect(within(selected).queryByLabelText(/chưa đọc/)).not.toBeInTheDocument();
   });
 
   it("keeps pagination usable when all conversations on the page were merged", async () => {
@@ -103,8 +104,10 @@ describe("ChatListScreen with no conversation yet (a phone shows only this list)
     const onUrlUpdate = vi.fn();
     renderWithProviders(<ChatListScreen />, { onUrlUpdate });
 
-    expect(await screen.findByText("Chưa có cuộc trao đổi")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Phân trang cuộc trò chuyện" })).toBeVisible();
+    expect(
+      await screen.findByRole("navigation", { name: "Phân trang cuộc trò chuyện" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Đang trao đổi" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Trang trước" })).toBeDisabled();
     await userEvent.setup().click(screen.getByRole("button", { name: "Trang sau" }));
     await waitFor(() =>
@@ -119,8 +122,7 @@ describe("ChatListScreen with no conversation yet (a phone shows only this list)
     const retry = vi.fn();
     renderWithProviders(<ChatListScreen onRetryProjects={retry} />);
 
-    expect(await screen.findByText("Lỗi dự án")).toBeVisible();
-    expect(screen.queryByText("Chưa có cuộc trao đổi")).not.toBeInTheDocument();
+    expect(await screen.findByText("Chưa tải được danh sách dự án.")).toBeVisible();
     await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
     expect(retry).toHaveBeenCalledOnce();
   });
@@ -134,46 +136,56 @@ describe("ChatListScreen with no conversation yet (a phone shows only this list)
     });
     renderWithProviders(<ChatListScreen projects={[{ id: "p-a", name: "Phương" }]} />);
 
-    expect(await screen.findByText("Lỗi dự án")).toBeVisible();
+    expect(await screen.findByText("Chưa tải được danh sách dự án.")).toBeVisible();
     expect(screen.queryByText("Bắt đầu trao đổi")).not.toBeInTheDocument();
     probeFails = false;
     await userEvent.setup().click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByRole("link", { name: /Dự án Phương/ })).toHaveAttribute(
+    // Nothing else is listed: the fold of such projects is open by itself.
+    expect(await screen.findByRole("link", { name: /^Phương/ })).toHaveAttribute(
       "href",
       "/chat/new?kind=DESIGN_PROJECT&id=p-a",
     );
-    expect(screen.queryByText("Lỗi dự án")).not.toBeInTheDocument();
+    expect(screen.queryByText("Chưa tải được danh sách dự án.")).not.toBeInTheDocument();
     expect(get.mock.calls.filter(([, config]) => projectIdOf(config) === "p-a")).toHaveLength(2);
   });
 
-  it("has no extra-conversation action", async () => {
+  it("offers one new conversation, and only to who may write", async () => {
+    let permissions: typeof PERMISSIONS = PERMISSIONS;
     vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
-      data: url === "/identity/me/permissions" ? PERMISSIONS : EMPTY_PAGE,
+      data: url === "/identity/me/permissions" ? permissions : EMPTY_PAGE,
     }));
-    renderWithProviders(<ChatListScreen />);
+    const { unmount } = renderWithProviders(<ChatListScreen />);
+    expect(await screen.findByRole("link", { name: "Cuộc trò chuyện mới" })).toHaveAttribute(
+      "href",
+      "/chat/new",
+    );
+    unmount();
 
-    expect(await screen.findByText("Chưa có cuộc trao đổi")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Nhắn cho Sale" })).not.toBeInTheDocument();
+    permissions = { ...PERMISSIONS, permissions: ["chat-conversations:READ"] };
+    renderWithProviders(<ChatListScreen />);
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Cuộc trò chuyện mới" })).not.toBeInTheDocument(),
+    );
   });
 
-  it("lets a long conversation title run to two lines instead of cutting it at one (S04-5)", async () => {
-    const title = "Xác nhận địa chỉ nhận hàng của đơn SO-20261124-000007 giao đợt 2";
+  it("names a row by what it is about, not by a subject made of document numbers (S04-5)", async () => {
+    const subject = "Đơn SO-20261124-000007";
     vi.spyOn(api, "get").mockImplementation(async (url: string) => ({
       data:
         url === "/identity/me/permissions"
           ? PERMISSIONS
           : {
               ...EMPTY_PAGE,
-              items: [conversationJson({ subject: title })],
+              items: [conversationJson({ subject, project: { id: "p-1", name: "Bộ ly mùa hè" } })],
               totalElements: 1,
               totalPages: 1,
             },
     }));
     renderWithProviders(<ChatListScreen />);
 
-    const heading = await screen.findByRole("heading", { name: title });
-    expect(heading).toHaveClass("line-clamp-2");
-    expect(heading).not.toHaveClass("truncate");
+    const list = await screen.findByRole("list", { name: "Đang trao đổi" });
+    expect(within(list).getByRole("link")).toHaveTextContent(/^Bộ ly mùa hè/);
+    expect(list).not.toHaveTextContent(subject);
   });
 });
 
@@ -201,7 +213,100 @@ describe("the business-hours note shows once (UX round 3 K11)", () => {
     route.pathname = "/chat/c4a70000-0000-4000-8000-000000000001";
     outOfHours();
     renderWithProviders(<ChatListScreen />);
-    await screen.findAllByRole("heading", { level: 2 });
+    // The conversation has the page's title then.
+    expect(screen.getByRole("heading", { level: 2, name: "Chat tư vấn" })).toBeInTheDocument();
+    await screen.findByRole("list", { name: "Đang trao đổi" });
     expect(screen.queryByText(/Ngoài giờ làm việc/)).not.toBeInTheDocument();
+  });
+});
+
+describe("looking a talk up in a long list", () => {
+  const CUPS = "0a000000-0000-4000-8000-000000000001";
+  const BAGS = "0a000000-0000-4000-8000-000000000002";
+  const about = (id: string, fields: Record<string, unknown> = {}) =>
+    conversationJson({ id, subject: `Trao đổi ${id}`, ...fields });
+  const delivered = (refId: string) => [
+    { id: "x", kind: "ORDER", refId, label: "SO-1", status: "DELIVERED" },
+  ];
+
+  function serve(count: number) {
+    const others = Array.from({ length: count - 2 }, (_, index) => about(`c-${index}`));
+    const items = [
+      ...others,
+      about("cups", { status: "RESOLVED", contexts: delivered(CUPS) }),
+      about("bags", {
+        project: { id: "p-1", name: "Bộ quà Trung thu" },
+        contexts: delivered(BAGS),
+      }),
+    ];
+    const goods: Record<string, string> = { [CUPS]: "Ly đỏ lễ hội", [BAGS]: "Túi kraft đỏ" };
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url === "/identity/me/permissions") return { data: PERMISSIONS };
+      const designName = goods[url.replace("/orders/me/", "")];
+      // What the goods are printed on is no name of theirs.
+      if (designName) return { data: { lines: [{ designName, productName: "Hàng trắng" }] } };
+      return { data: { ...EMPTY_PAGE, items, totalElements: count, totalPages: 1 } };
+    });
+  }
+  const hrefs = () =>
+    screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"))
+      .filter((href) => href !== "/chat/new");
+
+  it("offers no search over a list one takes in at a glance", async () => {
+    serve(4);
+    renderWithProviders(<ChatListScreen />);
+    await screen.findByRole("list", { name: "Đang trao đổi" });
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+
+  it("finds one by its goods or by the project it is called by, an ended one too", async () => {
+    serve(12);
+    const user = userEvent.setup();
+    renderWithProviders(<ChatListScreen />);
+    const search = await screen.findByRole("searchbox", { name: "Tìm cuộc trò chuyện" });
+    await user.type(search, "ly do");
+    await waitFor(() => expect(hrefs()).toEqual(["/chat/cups"]));
+    await user.clear(search);
+    await user.type(search, "trung thu");
+    await waitFor(() => expect(hrefs()).toEqual(["/chat/bags"]));
+    await user.clear(search);
+    // Its goods are its picture; the talk goes by the project's name.
+    await user.type(search, "tui kraft");
+    await waitFor(() => expect(hrefs()).toEqual(["/chat/bags"]));
+    await user.type(search, " trang");
+    expect(await screen.findByText("Không có cuộc trò chuyện nào khớp.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Xóa từ khóa" }));
+    expect(hrefs().length).toBeGreaterThan(9);
+  });
+});
+
+describe("projects nobody wrote about yet", () => {
+  it("lie folded, and unfold for the one whose first message is on screen", async () => {
+    vi.spyOn(api, "get").mockImplementation(async (url: string, config?: unknown) => ({
+      data:
+        url === "/identity/me/permissions"
+          ? PERMISSIONS
+          : projectIdOf(config)
+            ? EMPTY_PAGE
+            : { ...EMPTY_PAGE, items: [conversationJson()], totalElements: 1, totalPages: 1 },
+    }));
+    const projects = [{ id: "p-9", name: "Ly giấy Tết 2027" }];
+    const { unmount } = renderWithProviders(<ChatListScreen projects={projects} />);
+    expect(await screen.findByRole("button", { name: "Dự án chưa trao đổi (1)" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    unmount();
+
+    route.pathname = "/chat/new";
+    renderWithProviders(<ChatListScreen projects={projects} />, {
+      searchParams: "?kind=DESIGN_PROJECT&id=p-9",
+    });
+    expect(await screen.findByRole("link", { name: /Ly giấy Tết 2027/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 });

@@ -112,23 +112,3 @@ export const earlierRoundsOf = (sample: PrintSample, round: SampleRound): Sample
 /** The number of the sales order a sample is for (BE `salesOrderNumber`, K12); null when the BE could not read it. */
 export const sampleOrderNumber = (sample: Pick<PrintSample, "salesOrderNumber">): string | null =>
   sample.salesOrderNumber?.trim() || null;
-
-/**
- * The list's rows: production orders in the BE's order (a round waiting first), each one's rounds newest first, the
- * round its production order waits on marked.
- */
-export function listedRounds(
-  samples: readonly PrintSample[],
-): { round: SampleRound; waiting: boolean; orderNumber: string | null }[] {
-  const rows = samples.flatMap((sample) =>
-    [...sample.rounds]
-      .sort((a, b) => b.roundNo - a.roundNo)
-      .map((round) => ({
-        round,
-        waiting: canAnswerRound(sample, round),
-        orderNumber: sampleOrderNumber(sample),
-      })),
-  );
-  // UX round 3, K12: every round waiting for an answer before any answered one, whichever order it is of.
-  return [...rows.filter((row) => row.waiting), ...rows.filter((row) => !row.waiting)];
-}

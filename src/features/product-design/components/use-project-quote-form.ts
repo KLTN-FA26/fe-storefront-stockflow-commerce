@@ -2,11 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { STORE_ROUTES } from "@/constants";
-import { FLOW_TEXT } from "@/constants/product-design-use-project-quote-form-text";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 
 import { hasErrorCode } from "@/lib/api/describe-error";
@@ -80,8 +79,8 @@ export type QuotePrefill = {
 /** Why a row the BE refused (`details.designIds`) cannot be chosen again. */
 const refusalNote = (error: unknown) =>
   hasErrorCode(error, "DESIGN_PROJECT_ARCHIVED")
-    ? FLOW_TEXT.useProjectQuoteFormText1
-    : FLOW_TEXT.useProjectQuoteFormText2;
+    ? "Dự án đã đóng nên chỉ chọn được bản đã duyệt."
+    : "Bản này chưa duyệt nên chưa chọn được.";
 
 /**
  * The state of the project quote dialog's form: its rows, what it sends ("add" through
@@ -181,6 +180,17 @@ export function useProjectQuoteForm({
           : null,
     ),
   });
+  // Which designs are free is known only once the requests and the address's quotes are read. One alone is the one meant:
+  // it starts chosen, and what is left to say is its cartons.
+  const free = rows.filter((row) => !row.disabled);
+  const only = mode === "add" && !prefill && free.length === 1 ? rows.indexOf(free[0]!) : -1;
+  const known = !requests.isPending && !preparation.options.isPending;
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!known || begun.current) return;
+    begun.current = true;
+    if (only >= 0) form.setValue(`lines.${only}.chosen`, true);
+  }, [known, only, form]);
   const { fields } = useFieldArray({ control: form.control, name: "lines" });
   const typed = useWatch({ control: form.control, name: "lines" });
   const reread = useQuoteRequestReread(project.id, (fresh) => {
@@ -246,7 +256,7 @@ export function useProjectQuoteForm({
         return;
       }
       add.mutate(conversationId ? { ...input, conversationId } : input, {
-        // A new request opens the chat with Sale, where its card is (docs 12 §4.11.34). Push, so Back
+        // A new request opens the chat with us, where its card is (docs 12 §4.11.34). Push, so Back
         // returns to the project. A changed request keeps the sent screen with its chat link.
         onSuccess: (outcome) => {
           if (outcome.created && redirectToChat)
@@ -274,12 +284,19 @@ export function useProjectQuoteForm({
     reread,
     submit,
     gone,
+    /** An add whose project's requests are not read yet: which designs are free is not known. */
+    reading: mode === "add" && requests.isPending && requests.failureCount === 0,
+    /** Nothing left to ask, and nothing sent from here: every approved design is on a request or a quote. */
+    allAsked: mode === "add" && ask.isIdle && rows.length > 0 && rows.every((row) => row.disabled),
     /** Said by the re-read's notice, not by the error alert. */
     movedOn: mode === "edit" && (isQuoteRequestConflict(error) || isQuoteRequestClosed(error)),
     /** The refusal is shown under its fields. */
     onFields: error !== null && projectQuoteFieldErrorsOf(error) !== null,
+    /** The row whose cartons are the one thing left to say; -1 when there is a choice. */
+    only,
+    // Nothing chosen does not lock the button: a send says at the list what is missing.
     blocked:
-      !typed.some((line, index) => line.chosen && !rows[index]?.disabled) ||
+      rows.every((row) => row.disabled || refusedRows.has(row.designId)) ||
       isCustomerInactive(error) ||
       gone ||
       reread.holding ||

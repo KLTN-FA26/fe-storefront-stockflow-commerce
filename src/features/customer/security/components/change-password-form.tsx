@@ -1,200 +1,121 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, LoaderCircle } from "lucide-react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { useWatch } from "react-hook-form";
 
-import { Alert } from "@/components/shared/Alert";
-import { toast } from "@/components/shared/Toast";
+import { PasswordInput } from "@/components/shared/PasswordInput";
+import { cta } from "@/components/storefront/cta";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { APP_ROUTES } from "@/constants";
 
-import { changePasswordSchema, type ChangePasswordFormValues } from "../schemas";
-import { useChangePassword } from "../mutations";
+import { FieldError } from "../../shared/field-error";
+import { usePasswordChange } from "../use-password-change";
+import { PasswordRules } from "./password-rules";
 
-function fieldError(error: { message?: string } | undefined, id: string) {
-  return error?.message ? (
-    <p id={id} className="text-danger-ink text-sm" role="alert">
-      {error.message}
-    </p>
-  ) : null;
-}
+const FIELDS = [
+  {
+    name: "currentPassword",
+    id: "current-password",
+    label: "Mật khẩu hiện tại",
+    fill: "current-password",
+  },
+  { name: "newPassword", id: "new-password", label: "Mật khẩu mới", fill: "new-password" },
+  {
+    name: "confirmNewPassword",
+    id: "confirm-new-password",
+    label: "Xác nhận mật khẩu mới",
+    fill: "new-password",
+  },
+] as const;
 
+/** Three fields, what the new password still needs under its own; beside them the way on for one who cannot fill the first. */
 export function ChangePasswordForm() {
-  const mutation = useChangePassword();
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const form = useForm<ChangePasswordFormValues>({
-    resolver: zodResolver(changePasswordSchema),
-    defaultValues: {
-      currentPassword: "",
-      newPassword: "",
-      confirmNewPassword: "",
-      logoutOtherDevices: false,
-    },
-    mode: "onBlur",
+  const { form, saving, refusal, signedOut, submit } = usePasswordChange();
+  const { errors, isDirty } = form.formState;
+  const [typed, others] = useWatch({
+    control: form.control,
+    name: ["newPassword", "logoutOtherDevices"],
   });
-
-  const onSubmit = form.handleSubmit((values) => {
-    if (mutation.isPending) return;
-    setServerError(null);
-    setSuccessMessage(null);
-    mutation.mutate(
-      {
-        currentPassword: values.currentPassword,
-        newPassword: values.newPassword,
-        logoutOtherDevices: values.logoutOtherDevices,
-      },
-      {
-        onSuccess: (result) => {
-          form.reset();
-          if (values.logoutOtherDevices && result.revokedSessions > 0) {
-            const message = `Đổi mật khẩu thành công. ${result.revokedSessions} thiết bị khác đã được đăng xuất.`;
-            setSuccessMessage(message);
-            toast.success(message);
-          } else {
-            setSuccessMessage("Đổi mật khẩu thành công.");
-            toast.success("Đổi mật khẩu thành công.");
-          }
-        },
-        onError: (error) => {
-          if (error.code === "INVALID_CURRENT_PASSWORD") {
-            form.setError("currentPassword", {
-              type: "server",
-              message: "Mật khẩu hiện tại không đúng",
-            });
-            return;
-          }
-
-          if (error.code === "PASSWORD_UNCHANGED") {
-            form.setError("newPassword", {
-              type: "server",
-              message: "Mật khẩu mới phải khác mật khẩu hiện tại",
-            });
-            return;
-          }
-
-          if (error.code === "VALIDATION_FAILED") {
-            let mapped = false;
-            for (const detail of error.fieldErrorDetails) {
-              if (detail.field === "currentPassword" || detail.field === "newPassword") {
-                form.setError(detail.field, { type: "server", message: detail.message });
-                mapped = true;
-              }
-            }
-            if (mapped) return;
-          }
-
-          setServerError(
-            error.code === "RATE_LIMITED"
-              ? "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau."
-              : error.message,
-          );
-        },
-      },
-    );
-  });
-
-  const errors = form.formState.errors;
 
   return (
-    <section className="bg-bg-surface border-border-default rounded-[var(--r-lg)] border p-[var(--card-pad)] shadow-[var(--card-shadow)]">
-      <div className="mb-4">
-        <h2 className="font-display text-ink-primary text-base font-semibold">Đổi mật khẩu</h2>
-        <p className="text-ink-secondary mt-0.5 text-sm">
-          Dùng mật khẩu dài từ 10 đến 72 ký tự, gồm chữ hoa, chữ thường và chữ số.
-        </p>
-      </div>
+    <div className="grid items-start gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_28.5rem]">
+      <form onSubmit={submit} noValidate className="max-w-[44rem] space-y-6">
+        {refusal ? (
+          <Notice urgent title="Chưa đổi được mật khẩu">
+            {refusal}
+          </Notice>
+        ) : null}
+        {signedOut !== null && !isDirty ? (
+          <Notice title="Mật khẩu đã được đổi">
+            {signedOut > 0 ? `${signedOut} thiết bị khác đã được đăng xuất. ` : null}
+            Lần đăng nhập sau, Quý khách dùng mật khẩu mới.
+          </Notice>
+        ) : null}
 
-      {serverError && (
-        <Alert tone="danger" title="Không thể đổi mật khẩu" className="mb-5">
-          {serverError}
-        </Alert>
-      )}
+        {FIELDS.map(({ name, id, label, fill }) => {
+          const fault = errors[name]?.message;
+          return (
+            <div key={id} className="grid gap-2">
+              <Label htmlFor={id}>{label}</Label>
+              <PasswordInput
+                id={id}
+                autoComplete={fill}
+                aria-invalid={Boolean(fault)}
+                aria-describedby={
+                  [fault ? `${id}-error` : null, name === "newPassword" ? "password-rules" : null]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
+                {...form.register(name)}
+              />
+              <FieldError id={`${id}-error`} message={fault} />
+              {name === "newPassword" ? <PasswordRules typed={typed} /> : null}
+            </div>
+          );
+        })}
 
-      {successMessage && !form.formState.isDirty && (
-        <div className="text-positive-ink mb-5 flex items-center gap-2 text-sm" role="status">
-          <CheckCircle2 className="size-4" aria-hidden="true" /> {successMessage}
-        </div>
-      )}
-
-      <form onSubmit={onSubmit} noValidate className="space-y-5">
-        <div className="space-y-2">
-          <Label htmlFor="current-password">Mật khẩu hiện tại</Label>
-          <Input
-            id="current-password"
-            className="h-11"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={Boolean(errors.currentPassword)}
-            aria-describedby={errors.currentPassword ? "current-password-error" : undefined}
-            {...form.register("currentPassword")}
-          />
-          {fieldError(errors.currentPassword, "current-password-error")}
-        </div>
-
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="new-password">Mật khẩu mới</Label>
-            <Input
-              id="new-password"
-              className="h-11"
-              type="password"
-              autoComplete="new-password"
-              aria-invalid={Boolean(errors.newPassword)}
-              aria-describedby={errors.newPassword ? "new-password-error" : undefined}
-              {...form.register("newPassword")}
-            />
-            {fieldError(errors.newPassword, "new-password-error")}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="confirm-new-password">Xác nhận mật khẩu mới</Label>
-            <Input
-              id="confirm-new-password"
-              className="h-11"
-              type="password"
-              autoComplete="new-password"
-              aria-invalid={Boolean(errors.confirmNewPassword)}
-              aria-describedby={
-                errors.confirmNewPassword ? "confirm-new-password-error" : undefined
+        <div>
+          <label className="text-support flex min-h-11 cursor-pointer items-center gap-3">
+            <Checkbox
+              checked={others}
+              aria-describedby="other-devices-hint"
+              onCheckedChange={(checked) =>
+                form.setValue("logoutOtherDevices", checked === true, { shouldDirty: true })
               }
-              {...form.register("confirmNewPassword")}
             />
-            {fieldError(errors.confirmNewPassword, "confirm-new-password-error")}
-          </div>
+            Đăng xuất khỏi các thiết bị khác
+          </label>
+          <p id="other-devices-hint" className="text-note text-ink-secondary pl-8">
+            Thiết bị Quý khách đang dùng vẫn giữ đăng nhập.
+          </p>
         </div>
 
-        <label className="border-border-default bg-bg-muted/30 flex cursor-pointer items-start gap-3 rounded-[var(--r-md)] border p-3">
-          <input
-            type="checkbox"
-            className="accent-accent mt-1 size-4"
-            {...form.register("logoutOtherDevices")}
-          />
-          <span>
-            <span className="text-ink-primary block text-sm font-medium">
-              Đăng xuất khỏi các thiết bị khác
-            </span>
-            <span className="text-ink-secondary mt-1 block text-xs">
-              Khi bật, mọi phiên hoạt động khác sẽ bị thu hồi ngay lập tức. Thiết bị hiện tại vẫn
-              được đăng nhập.
-            </span>
-          </span>
-        </label>
-
-        <Button
-          type="submit"
-          disabled={mutation.isPending}
-          className="h-11 rounded-[var(--r-md)] px-5"
-        >
-          {mutation.isPending && (
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          )}
-          {mutation.isPending ? "Đang cập nhật..." : "Cập nhật mật khẩu"}
+        <Button type="submit" disabled={saving}>
+          {saving ? "Đang cập nhật…" : "Cập nhật mật khẩu"}
         </Button>
       </form>
-    </section>
+      <aside className="text-support max-w-[44rem] space-y-8 lg:pt-1">
+        <section aria-labelledby="forgotten-heading" className="space-y-2">
+          <h2 id="forgotten-heading" className="font-semibold">
+            Quên mật khẩu hiện tại?
+          </h2>
+          <p className="text-pretty">Chúng tôi gửi liên kết đặt lại mật khẩu qua email.</p>
+          <Link href={APP_ROUTES.forgotPassword} className={cta({ look: "outline" })}>
+            Đặt lại qua email
+          </Link>
+        </section>
+        <section aria-labelledby="known-heading" className="space-y-2">
+          <h2 id="known-heading" className="font-semibold">
+            Người khác biết mật khẩu?
+          </h2>
+          <p className="text-pretty">
+            Quý khách đổi mật khẩu và chọn đăng xuất khỏi các thiết bị khác.
+          </p>
+        </section>
+      </aside>
+    </div>
   );
 }

@@ -1,9 +1,5 @@
-import { OrderDetailSkeleton } from "@/features/order/components/order-states";
+import { OrderTaskSkeleton } from "@/features/order/components/order-task-skeleton";
 
 export default function ReturnRequestLoading() {
-  return (
-    <div className="max-w-3xl">
-      <OrderDetailSkeleton />
-    </div>
-  );
+  return <OrderTaskSkeleton label="Đang tải đơn hàng" />;
 }

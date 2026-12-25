@@ -9,20 +9,20 @@ import { renderWithProviders } from "@/test/render";
 
 import { Button } from "@/components/ui/button";
 
-import { ThreadSidePanel } from "../components/thread-context-panel";
+import { Docket } from "../components/docket";
 import { chatConversationDtoSchema } from "../schemas";
 
 import { conversationJson, CONVERSATION_ID } from "./fixtures";
 
-// The general conversation "Trao đổi chung" asks a quote too: the design feature's project picker
-// sits in its context panel, and once sent the customer lands in that project's conversation.
+// The general conversation asks a quote too: the design feature's project picker sits in the docket
+// beside it, and once sent the customer lands in that project's conversation.
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
   usePathname: () => "/chat/general",
 }));
-vi.mock("../components/project-dossier", () => ({ ProjectDossier: () => null }));
+vi.mock("../components/project-papers", () => ({ ProjectPapers: () => null }));
 
 const PROJECT_ID = "5a1e0000-0000-4000-8000-0000000000aa";
 const general = conversationJson({ id: "general", subject: null });
@@ -41,11 +41,21 @@ function serve(permissions: string[]) {
 }
 
 /** Stands in for the design feature's picker the workspace passes: one button that "sends". */
-function renderTop(row: Record<string, unknown> = general) {
+function renderDocket(row: Record<string, unknown> = general) {
   return renderWithProviders(
-    <ThreadSidePanel
+    <Docket
       conversation={chatConversationDtoSchema.parse(row)}
+      talkName="Trao đổi chung"
+      deals={undefined}
+      reading={false}
+      filter={null}
+      onFilter={vi.fn()}
+      timeline={[]}
+      asks={[]}
       contractOrders={{}}
+      onJump={vi.fn()}
+      over={false}
+      onClose={vi.fn()}
       renderProjectActions={() => <p>project actions</p>}
       renderGeneralQuote={(onSent) => (
         <Button onClick={() => onSent(PROJECT_ID)}>picker sends</Button>
@@ -62,14 +72,14 @@ afterEach(() => {
 describe("Yêu cầu báo giá from the general conversation", () => {
   it("lands in the chosen project's conversation once the request is sent", async () => {
     serve(["chat-conversations:READ"]);
-    renderTop();
+    renderDocket();
     await userEvent.setup().click(await screen.findByRole("button", { name: "picker sends" }));
     expect(push).toHaveBeenCalledWith(STORE_ROUTES.chat.project(PROJECT_ID));
   });
 
   it("is not offered to a customer who cannot read the chat", async () => {
     serve([]);
-    renderTop();
+    renderDocket();
     // Permissions are optimistic while read: the slot goes once they say no.
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "picker sends" })).not.toBeInTheDocument(),
@@ -78,7 +88,7 @@ describe("Yêu cầu báo giá from the general conversation", () => {
 
   it("keeps a project conversation's own actions, with no project to choose", async () => {
     serve(["chat-conversations:READ"]);
-    renderTop(projectRow);
+    renderDocket(projectRow);
     expect(await screen.findByText("project actions")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "picker sends" })).not.toBeInTheDocument();
   });

@@ -11,6 +11,8 @@
  * read it without a cycle.
  */
 
+import { MOCK_BROWN_BAG, MOCK_GREEN_CUP } from "./deal-goods";
+
 import type { MockQuote, MockQuoteTier } from "./quotes";
 
 export const MOCK_SUPPLEMENT_IDS = {
@@ -32,6 +34,7 @@ export const MOCK_SUPPLEMENTED_ORDER = {
 export const MOCK_AMENDED_ORDER = {
   orderId: "0c0e0000-0000-4000-8000-000000000002",
   orderNumber: "SO-20261015-900002",
+  quoteNumber: "QT-20261012-0071",
   supplementNumber: "QT-20261012-0071-BS1",
   appliedAt: "2026-11-20T03:00:00Z",
   /** 40 cartons of the 12oz cup at 1.250 đ, VAT 8 %. */
@@ -58,7 +61,7 @@ export function mockSupplementQuotes(customerId: string, now: Date): MockQuote[]
   const at = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString();
   return [
     {
-      // 60 → 80 cartons of the cup, and a lid added: Sales re-priced the order before it was signed.
+      // 60 → 80 cartons of the cup, and a bag added: Sales re-priced the order before it was signed.
       id: MOCK_SUPPLEMENT_IDS.open,
       quoteNumber: `${BASE.number}-BS1`,
       customerId,
@@ -86,9 +89,7 @@ export function mockSupplementQuotes(customerId: string, now: Date): MockQuote[]
             cartonsBefore: 60,
             unitPriceBefore: 1150,
           },
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
-          designName: "Ly giấy 12oz logo xanh",
-          productName: "Ly giấy 12oz",
+          ...MOCK_GREEN_CUP,
           cartons: 80,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,
@@ -98,14 +99,12 @@ export function mockSupplementQuotes(customerId: string, now: Date): MockQuote[]
           id: lineId(21),
           lineNo: 2,
           amendment: { role: "ADD" },
-          sku: "NAP-LY-DEMO-90-TRANG",
-          designName: "Nắp ly 90mm in logo",
-          productName: "Nắp ly 90mm",
+          ...MOCK_BROWN_BAG,
           cartons: 30,
-          unitsPerCarton: 2000,
+          unitsPerCarton: 250,
           tiers: [
-            { minQuantity: 10, unitPrice: 180 },
-            { minQuantity: 50, unitPrice: 160 },
+            { minQuantity: 10, unitPrice: 3200 },
+            { minQuantity: 50, unitPrice: 3000 },
           ],
           ...VAT,
         },
@@ -145,9 +144,7 @@ export function mockSupplementQuotes(customerId: string, now: Date): MockQuote[]
             unitPriceBefore: 1250,
           },
           lineNo: 1,
-          sku: "LY-GIAY-DEMO-12OZ-XANH",
-          designName: "Ly giấy 12oz logo xanh",
-          productName: "Ly giấy 12oz",
+          ...MOCK_GREEN_CUP,
           cartons: 60,
           unitsPerCarton: 1000,
           tiers: CUP_TIERS,

@@ -1,11 +1,12 @@
 import Link from "next/link";
 
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { Notice } from "@/components/storefront/desk/notice";
 
 import {
   describeSigningError,
-  isOtpLocked,
   isMergeAskPending,
+  isOtpLocked,
   isSupplementInPreparation,
 } from "../contract-signing-rules";
 
@@ -17,20 +18,17 @@ import {
  */
 export function ContractSigningError({ error, orderId }: { error: unknown; orderId: string }) {
   const waiting = isSupplementInPreparation(error) || isMergeAskPending(error);
-  const askSales = waiting || isOtpLocked(error);
   return (
-    <div role="alert" className="space-y-1 text-sm">
-      <p className={waiting ? "text-warning-ink" : "text-danger-ink"}>
-        {describeSigningError(error)}
-      </p>
-      {askSales ? (
+    <Notice urgent>
+      {describeSigningError(error)}{" "}
+      {waiting || isOtpLocked(error) ? (
         <Link
           href={STORE_ROUTES.chat.about("ORDER", orderId)}
-          className="text-accent inline-flex min-h-11 items-center font-medium"
+          className="font-semibold whitespace-nowrap underline underline-offset-4"
         >
           {CHAT_WITH_SALES}
         </Link>
       ) : null}
-    </div>
+    </Notice>
   );
 }

@@ -1,3 +1,5 @@
+import "@/components/storefront/content/motion.css";
+
 import { AuthSplit } from "@/components/storefront/auth/auth-split";
 
 import type { ReactNode } from "react";

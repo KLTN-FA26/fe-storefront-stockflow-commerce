@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/storefront/intent-link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleCheck, KeyRound, Loader2, TriangleAlert, type LucideIcon } from "lucide-react";
@@ -50,11 +50,11 @@ export function ResetPasswordScreen() {
     return (
       <Panel
         icon={TriangleAlert}
-        title="Link đặt lại không dùng được"
-        body={`Link sai, đã dùng, đã có link mới hơn, hoặc đã quá ${RESET_LINK_MINUTES} phút.`}
+        title="Liên kết đặt lại không dùng được"
+        body={`Liên kết sai, đã dùng, đã có liên kết mới hơn hoặc đã quá ${RESET_LINK_MINUTES} phút.`}
       >
         <Button asChild className="min-h-11 w-full rounded-[var(--r-md)]">
-          <Link href={APP_ROUTES.forgotPassword}>Gửi link mới</Link>
+          <Link href={APP_ROUTES.forgotPassword}>Gửi liên kết mới</Link>
         </Button>
         <BackToLogin />
       </Panel>

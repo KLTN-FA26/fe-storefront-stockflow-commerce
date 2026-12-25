@@ -7,7 +7,7 @@ import { QUOTE_MERGE_LABELS as M } from "@/constants/quote-merge";
 import { mergeAskSummary } from "@/lib/domain/quote-merge-ask";
 import { MERGE_ASK_TONES } from "@/lib/domain/status-map";
 
-import { Alert } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,7 +32,7 @@ export function MergeAskStatus({ merge }: { merge: Parameters<typeof mergeAskSum
   const summary = mergeAskSummary(merge);
   if (!summary) return null;
   return (
-    <div className="grid gap-1 text-sm" data-merge-state={summary.state}>
+    <div className="text-note grid gap-1" data-merge-state={summary.state}>
       <ToneBadge
         size="sm"
         tone={MERGE_ASK_TONES[summary.state] ?? "neutral"}
@@ -97,16 +97,12 @@ export function MergeWithdrawal({
                 <RadioGroupItem id={"merge-withdrawal-" + choice.mode} value={choice.mode} />
                 <Label htmlFor={"merge-withdrawal-" + choice.mode} className="grid flex-1 gap-0.5">
                   <span>{choice.label}</span>
-                  <span className="text-ink-tertiary text-xs font-normal">{choice.hint}</span>
+                  <span className="text-ink-tertiary text-note font-normal">{choice.hint}</span>
                 </Label>
               </div>
             ))}
           </RadioGroup>
-          {error ? (
-            <div role="alert">
-              <Alert tone="danger">{error}</Alert>
-            </div>
-          ) : null}
+          {error ? <Notice urgent>{error}</Notice> : null}
           <DialogFooter className="gap-2">
             <Button
               type="button"

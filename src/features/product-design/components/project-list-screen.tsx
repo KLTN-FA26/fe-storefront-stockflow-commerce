@@ -1,51 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useQueryStates } from "nuqs";
 import { Plus } from "lucide-react";
+import { useQueryStates } from "nuqs";
+import { useEffect, useState } from "react";
 
 import { STORE_ROUTES } from "@/constants";
+import { deskColumn, deskTab } from "@/components/storefront/desk/desk-page";
 import { ListPagination } from "@/components/storefront/list-pagination";
-import { PageShell } from "@/components/storefront/layout";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "@/lib/cn";
+import { cta } from "@/components/storefront/cta";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
+import { cn } from "@/lib/cn";
 
 import { useProjects } from "../queries";
 import { CreateProjectDialog } from "./create-project-dialog";
-import { DesignAreaSkeleton } from "./design-area-skeleton";
 import { DesignWaitingNotice } from "./design-list-states";
-import { LauncherSignIn } from "./launcher-states";
-import { ProjectCard } from "./project-card";
 import {
   NoClosedProjects,
   NoProjectsYet,
-  ProjectListSkeleton,
+  ProjectListLoading,
   ProjectLoadError,
+  ProjectsSignIn,
 } from "./project-list-states";
-import {
-  PROJECT_TAB_IDS,
-  PROJECT_TABS,
-  projectListUrlState,
-  toProjectTab,
-} from "./project-list-tabs";
+import { PROJECT_TAB_IDS, PROJECT_TABS, projectListUrlState } from "./project-list-tabs";
+import { ProjectShelf, ProjectShelvesSkeleton, shelfGrid } from "./project-shelf";
+import { ProjectsCover } from "./projects-cover";
 
-/** Twelve divides the one-, two- and three-column grids evenly. */
+/** Six rows of two. */
 const PROJECT_PAGE_SIZE = 12;
-
-const TITLE = "Dự án thiết kế";
 
 /** `/design/projects`: signed-in customers only (ruling R18). */
 export function ProjectListScreen() {
   const signedIn = useSignedIn();
   if (signedIn) return <SignedInProjectList />;
-  if (signedIn === undefined) return <DesignAreaSkeleton section="projects" />;
-  return (
-    <PageShell title={TITLE}>
-      <LauncherSignIn from={STORE_ROUTES.design.projects} />
-    </PageShell>
-  );
+  if (signedIn === undefined) return <ProjectListLoading />;
+  return <ProjectsSignIn from={STORE_ROUTES.design.projects} />;
 }
 
 function SignedInProjectList() {
@@ -65,37 +53,40 @@ function SignedInProjectList() {
     }
   }, [url.page, page, data, isPlaceholderData, setUrl]);
 
-  const showActive = () => void setUrl({ tab: null, page: null });
   let body;
   // A kept-previous page with nothing in it is the other tab's answer: do not show it as this tab's.
-  // Another tab's cards (kept as placeholder while this tab loads) must not stand in for its own.
+  // Another tab's shelves (kept as placeholder while this tab loads) must not stand in for its own.
   const otherTabShown =
     isPlaceholderData && data?.items.some((p) => p.status !== PROJECT_TABS[tab].status) === true;
   if (isPending || (isPlaceholderData && data?.totalElements === 0) || otherTabShown) {
     body = (
       <div className="space-y-4">
         {isPaused && <DesignWaitingNotice />}
-        <ProjectListSkeleton />
+        <ProjectShelvesSkeleton />
       </div>
     );
   } else if (error && !data) {
     body = <ProjectLoadError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
   } else if (!data || data.totalElements === 0) {
-    body = tab === "active" ? <NoProjectsYet /> : <NoClosedProjects onShowActive={showActive} />;
+    body =
+      tab === "active" ? (
+        <NoProjectsYet onCreate={() => setCreating(true)} />
+      ) : (
+        <NoClosedProjects onShowActive={() => void setUrl({ tab: null, page: null })} />
+      );
   } else {
+    // The project touched last leads when they do not make even rows, so no row ends in a hole.
+    const leads = data.items.length % 2 === 1;
     body = (
       <>
         <ul
           aria-label="Danh sách dự án"
           aria-busy={isPlaceholderData}
-          className={cn(
-            "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4",
-            isPlaceholderData && "opacity-60",
-          )}
+          className={cn(shelfGrid, isPlaceholderData && "opacity-60")}
         >
-          {data.items.map((project) => (
-            <li key={project.id}>
-              <ProjectCard project={project} />
+          {data.items.map((project, index) => (
+            <li key={project.id} className={cn(leads && index === 0 && "lg:col-span-2")}>
+              <ProjectShelf project={project} wide={leads && index === 0} />
             </li>
           ))}
         </ul>
@@ -113,47 +104,36 @@ function SignedInProjectList() {
   }
 
   return (
-    <PageShell
-      title={TITLE}
-      subtitle="Gom các bản thiết kế của một bộ sản phẩm và gửi duyệt."
-      actions={
-        <Button
-          type="button"
-          className="min-h-11 rounded-[var(--r-md)] px-5"
-          onClick={() => setCreating(true)}
-        >
-          <Plus aria-hidden className="size-4" />
-          Tạo dự án
-        </Button>
-      }
-    >
-      <Tabs
-        value={tab}
-        onValueChange={(next) => void setUrl({ tab: toProjectTab(next), page: null })}
-        className="gap-5"
-      >
-        <TabsList
-          aria-label="Lọc dự án theo trạng thái"
-          className="bg-bg-muted h-auto p-1 group-data-horizontal/tabs:h-auto"
-        >
-          {PROJECT_TAB_IDS.map((id) => (
-            <TabsTrigger
-              key={id}
-              value={id}
-              className="text-ink-secondary hover:text-ink-primary data-active:bg-bg-surface data-active:text-ink-primary focus-visible:ring-accent/40 min-h-10 flex-none rounded-[var(--r-md)] px-4 text-sm focus-visible:border-transparent focus-visible:ring-2 focus-visible:outline-none data-active:shadow-sm"
-            >
-              {PROJECT_TABS[id].label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent
-          value={tab}
-          className="focus-visible:ring-accent focus-visible:ring-offset-bg-base rounded-[var(--r-lg)] text-base focus-visible:ring-2 focus-visible:ring-offset-4"
-        >
-          {body}
-        </TabsContent>
-      </Tabs>
+    <div data-full="">
+      <ProjectsCover
+        action={
+          <button
+            type="button"
+            className={cn(cta({ size: "screen" }), "cursor-pointer")}
+            onClick={() => setCreating(true)}
+          >
+            <Plus aria-hidden className="size-5" />
+            Tạo dự án
+          </button>
+        }
+        foot={
+          <div role="group" aria-label="Lọc dự án theo trạng thái" className="flex gap-7">
+            {PROJECT_TAB_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={tab === id}
+                className={deskTab}
+                onClick={() => void setUrl({ tab: id, page: null })}
+              >
+                {PROJECT_TABS[id].label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+      <div className={cn(deskColumn, "pt-10 pb-20")}>{body}</div>
       <CreateProjectDialog open={creating} onOpenChange={setCreating} />
-    </PageShell>
+    </div>
   );
 }

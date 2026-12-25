@@ -61,7 +61,12 @@ export function emptyDossier(projectId: string, deps: MockChatDeps) {
   };
 }
 
-export function dossierFromConversation(c: StoredConversation, deps: MockChatDeps) {
+/** `statusOf`: where an order stands now; its contract's card does not say. */
+export function dossierFromConversation(
+  c: StoredConversation,
+  deps: MockChatDeps,
+  statusOf: (orderId: string) => string | null,
+) {
   const project = projectOfConversation(c, deps);
   const cards = c.messages.filter((m) => m.visibility === "CUSTOMER" && m.card && !m.deleted);
   const location = (m: (typeof cards)[number]) => ({
@@ -119,7 +124,7 @@ export function dossierFromConversation(c: StoredConversation, deps: MockChatDep
         return {
           id: p.orderId,
           number: p.orderNumber,
-          status: "PENDING_PAYMENT",
+          status: statusOf(String(p.orderId)) ?? "PENDING_PAYMENT",
           total: p.totalAmount ?? 0,
           currency: p.currency ?? "VND",
           quoteNumber: null,

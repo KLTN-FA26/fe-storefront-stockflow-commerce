@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { FileText } from "lucide-react";
 
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
 
 import { approvedProjectDesigns } from "../project-chat-selectors";
@@ -40,19 +40,19 @@ export function ReorderProjectQuote({
       <Button
         type="button"
         variant={current ? "default" : "outline"}
-        className="min-h-11 rounded-[var(--r-md)] px-4"
         aria-busy={project.isPending}
         disabled={!project.data || designs.length === 0}
         onClick={() => setOpen(true)}
       >
-        <FileText aria-hidden className="mr-2 size-4" />
         Xem và gửi yêu cầu báo giá
       </Button>
       {project.data && designs.length === 0 ? (
-        <p className="text-ink-secondary text-sm">Dự án chưa có thiết kế đã duyệt.</p>
+        <p className="text-note text-ink-secondary">Dự án chưa có bản thiết kế đã duyệt.</p>
       ) : null}
       {project.error ? (
-        <p className="text-danger-ink text-sm">Chưa đọc được dự án. Tải lại trang để thử lại.</p>
+        <Notice urgent onRetry={() => void project.refetch()} retrying={project.isFetching}>
+          Chưa đọc được dự án này.
+        </Notice>
       ) : null}
       {open && project.data ? (
         <ProjectQuoteDialog

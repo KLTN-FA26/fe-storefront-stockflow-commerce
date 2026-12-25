@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
+
+import { IntentLink } from "../intent-link";
 
 /**
  * Whether `href` is the page the customer is on: the exact path, or a page below it (`/design` covers
@@ -21,38 +22,36 @@ export function currentHref(pathname: string | null, hrefs: readonly string[]): 
   return matches.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
-type NavLinkProps = Omit<ComponentProps<typeof Link>, "href" | "className"> & {
+type NavLinkProps = Omit<ComponentProps<typeof IntentLink>, "href" | "className"> & {
   href: string;
   /** Every href of the same nav, to pick the most specific current one. */
   siblings: readonly string[];
+  /** The entry a page of another address belongs to (a quote lies among the orders). */
+  place?: string | null | undefined;
   className: string;
   currentClassName: string;
   idleClassName: string;
-  /** Other sections this link stands for, so it stays current on their pages too (one header link for two rail pages). */
-  alsoCurrentOn?: readonly string[];
 };
 
 /**
- * A nav link that says where the customer is (WCAG 2.4.8 / H1): `aria-current="page"` and the current style on the
- * page's own link only. It replaces a fixed accent colour that made one link look selected on every page.
+ * A nav link that says where the customer is (WCAG 2.4.8 / H1): the current style on the one entry the page belongs to,
+ * `aria-current="page"` on its own link and `"true"` on the place it is found in.
  */
 export function NavLink({
   href,
   siblings,
+  place,
   className,
   currentClassName,
   idleClassName,
-  alsoCurrentOn = [],
   ...rest
 }: NavLinkProps) {
-  const pathname = usePathname();
-  const current =
-    currentHref(pathname, siblings) === href ||
-    alsoCurrentOn.some((other) => isCurrentPath(pathname, other));
+  const own = currentHref(usePathname(), siblings);
+  const current = own === href ? "page" : own === null && place === href ? "true" : undefined;
   return (
-    <Link
+    <IntentLink
       href={href}
-      aria-current={current ? "page" : undefined}
+      aria-current={current}
       className={cn(className, current ? currentClassName : idleClassName)}
       {...rest}
     />

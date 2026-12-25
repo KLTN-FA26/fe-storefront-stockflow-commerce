@@ -1,34 +1,42 @@
 "use client";
 
-import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api/error";
-import type { Contract } from "../contract-schemas";
-import { requestContractOtp, signContract, isSigningUnavailable } from "../contract-signing-api";
+
+import { isSigningUnavailable, requestContractOtp, signContract } from "../contract-signing-api";
+import { useContractAction } from "../contract-signing-queries";
 import { isOtpLocked } from "../contract-signing-rules";
 import {
-  ELECTRONIC_CONSENT,
-  signingInputSchema,
   signingConsentSchema,
+  signingInputSchema,
   type SigningInput,
 } from "../contract-signing-schemas";
-import { useContractAction } from "../contract-signing-queries";
-import { ContractDownloadButton } from "./contract-download-button";
-import { ContractSignerFields } from "./contract-signer-fields";
-import { ContractSigningError } from "./contract-signing-error";
-import { ContractOtpStep } from "./contract-otp-step";
 
+import { ContractConsentStep } from "./contract-consent-step";
+import { ContractOtpStep } from "./contract-otp-step";
+import { ContractSignedStep } from "./contract-signed-step";
+import { ContractSigningError } from "./contract-signing-error";
+
+import type { Contract } from "../contract-schemas";
+
+const STEPS = {
+  consent: { title: "Ký hợp đồng", said: "Bước 1/3: Đọc và xác nhận" },
+  otp: { title: "Nhập mã xác thực (OTP)", said: "Bước 2/3: Xác thực email" },
+  signed: { title: "Quý khách đã ký hợp đồng", said: "Bước 3/3: Hoàn tất" },
+} as const;
+
+/** Signing a contract in the browser: read and state who signs, enter the code from the e-mail, done. */
 export function ContractSigningDialog({
   contract,
   onClose,
@@ -38,7 +46,7 @@ export function ContractSigningDialog({
   onClose: () => void;
   onUnavailable: () => void;
 }) {
-  const [step, setStep] = useState<"consent" | "otp" | "success">("consent");
+  const [step, setStep] = useState<keyof typeof STEPS>("consent");
   const [attemptsLeft, setAttemptsLeft] = useState<number>();
   const form = useForm<SigningInput>({
     resolver: zodResolver(signingInputSchema),
@@ -50,8 +58,6 @@ export function ContractSigningDialog({
       otp: "",
     },
   });
-  const read = useWatch({ control: form.control, name: "read" });
-  const consent = useWatch({ control: form.control, name: "consent" });
   const otp = useMutation({
     mutationFn: () => requestContractOtp(contract.orderId),
     onSuccess: (data) => {
@@ -71,7 +77,7 @@ export function ContractSigningDialog({
   const sign = useContractAction(
     contract.orderId,
     (input: SigningInput) => signContract(contract.orderId, contract.version, input),
-    "Đã ký hợp đồng, chờ công ty ký.",
+    null,
   );
   const pending = otp.isPending || sign.isPending;
   const sendOtp = () => {
@@ -84,7 +90,7 @@ export function ContractSigningDialog({
   };
   const submit = form.handleSubmit((input) =>
     sign.mutate(input, {
-      onSuccess: () => setStep("success"),
+      onSuccess: () => setStep("signed"),
       onError: (error) => {
         if (isSigningUnavailable(error)) {
           onUnavailable();
@@ -98,6 +104,8 @@ export function ContractSigningDialog({
   const error = otp.error ?? sign.error;
   // 429 CONTRACT_OTP_LOCKED: no code is issued until Sales extend the deadline, so none is asked for.
   const locked = isOtpLocked(otp.error) || isOtpLocked(sign.error);
+  const refusal = error ? <ContractSigningError error={error} orderId={contract.orderId} /> : null;
+  const { title, said } = STEPS[step];
   return (
     <Dialog
       open
@@ -106,91 +114,53 @@ export function ContractSigningDialog({
       }}
     >
       <DialogContent
-        className="bg-bg-surface border-border-default max-h-[90dvh] overflow-y-auto rounded-[var(--r-xl)] sm:max-w-lg"
+        className="max-h-[92dvh] overflow-y-auto sm:max-w-xl"
         showCloseButton={!pending}
       >
         <DialogHeader>
-          <DialogTitle>Ký hợp đồng</DialogTitle>
-          <DialogDescription>
-            {contract.contractNumber} ·{" "}
-            {step === "consent"
-              ? "Bước 1: Đọc và xác nhận"
-              : step === "otp"
-                ? "Bước 2: Xác thực email"
-                : "Bước 3: Hoàn tất"}
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="tabular-nums">
+            {contract.contractNumber} · {said}
           </DialogDescription>
         </DialogHeader>
-        {step === "success" ? (
-          <div className="space-y-4">
-            <p role="status">
-              Đã ký, chờ công ty ký. Hợp đồng có hiệu lực khi công ty hoàn tất ký.
-            </p>
-            <Button className="min-h-11 w-full" onClick={onClose}>
-              Hoàn tất
-            </Button>
-          </div>
+        {step === "signed" ? (
+          <ContractSignedStep
+            contract={contract}
+            signer={{ name: form.getValues("signerName"), title: form.getValues("signerTitle") }}
+            onClose={onClose}
+          />
         ) : (
-          <form onSubmit={submit} className="space-y-4" noValidate>
-            <fieldset disabled={pending} className="space-y-4">
+          <form onSubmit={submit} noValidate>
+            <fieldset disabled={pending} className="grid gap-5">
               {step === "consent" ? (
-                <>
-                  <ContractDownloadButton
-                    orderId={contract.orderId}
-                    contractNumber={contract.contractNumber}
-                    label="Tải hợp đồng PDF"
-                  />
-                  <label className="flex min-h-11 items-start gap-3 text-sm">
-                    <Checkbox
-                      checked={read}
-                      onCheckedChange={(value) =>
-                        form.setValue("read", value === true, { shouldValidate: true })
-                      }
-                    />
-                    Tôi đã đọc và hiểu nội dung hợp đồng.
-                  </label>
-                  <ContractSignerFields register={form.register} errors={form.formState.errors} />
-                  <label className="flex min-h-11 items-start gap-3 text-sm">
-                    <Checkbox
-                      checked={consent}
-                      onCheckedChange={(value) =>
-                        form.setValue("consent", value === true, { shouldValidate: true })
-                      }
-                    />
-                    <span>{ELECTRONIC_CONSENT}</span>
-                  </label>
-                  {(form.formState.errors.read || form.formState.errors.consent) && (
-                    <p role="alert" className="text-danger-ink text-sm">
-                      Vui lòng xác nhận đã đọc và đồng ý ký điện tử.
-                    </p>
-                  )}
-                  <Button
-                    type="button"
-                    className="min-h-11 w-full"
-                    disabled={locked}
-                    onClick={sendOtp}
-                  >
-                    {pending ? "Đang gửi mã..." : "Gửi mã xác thực"}
-                  </Button>
-                </>
-              ) : otp.isPending ? (
-                <p role="status">Đang gửi mã xác thực...</p>
+                <ContractConsentStep
+                  contract={contract}
+                  form={form}
+                  pending={pending}
+                  locked={locked}
+                  onContinue={sendOtp}
+                  onClose={onClose}
+                >
+                  {refusal}
+                </ContractConsentStep>
+              ) : otp.data ? (
+                <ContractOtpStep
+                  otp={otp.data}
+                  form={form}
+                  attemptsLeft={attemptsLeft}
+                  pending={pending}
+                  locked={locked}
+                  expiredByServer={
+                    sign.error instanceof ApiError && sign.error.code === "CONTRACT_OTP_EXPIRED"
+                  }
+                  onResend={sendOtp}
+                >
+                  {refusal}
+                </ContractOtpStep>
               ) : (
-                otp.data && (
-                  <ContractOtpStep
-                    otp={otp.data}
-                    form={form}
-                    attemptsLeft={attemptsLeft}
-                    pending={pending}
-                    locked={locked}
-                    expiredByServer={
-                      sign.error instanceof ApiError && sign.error.code === "CONTRACT_OTP_EXPIRED"
-                    }
-                    onResend={sendOtp}
-                  />
-                )
+                <p role="status">Đang gửi mã xác thực…</p>
               )}
             </fieldset>
-            {error && <ContractSigningError error={error} orderId={contract.orderId} />}
           </form>
         )}
       </DialogContent>

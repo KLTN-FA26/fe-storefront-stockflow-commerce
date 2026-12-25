@@ -35,17 +35,17 @@ describe("LogoutButton", () => {
 });
 
 describe("HeaderAccountLink", () => {
-  it("is the account when signed in and the login page when not", async () => {
-    signIn();
-    const { rerender } = render(<HeaderAccountLink className="x" />);
-    expect(screen.getByRole("link", { name: /Tài khoản/ })).toHaveAttribute("href", "/account");
-
+  it("is the login page for a visitor, and gives way to a customer's own name (shell/account-menu.tsx)", async () => {
     signOut();
-    rerender(<HeaderAccountLink className="x" />);
-    expect(await screen.findByRole("link", { name: /Đăng nhập/ })).toHaveAttribute(
+    const { rerender } = render(<HeaderAccountLink className="x" />);
+    expect(await screen.findByRole("link", { name: "Đăng nhập" })).toHaveAttribute(
       "href",
       "/login",
     );
+
+    signIn();
+    rerender(<HeaderAccountLink className="x" />);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
 

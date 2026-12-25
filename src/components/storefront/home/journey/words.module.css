@@ -1,0 +1,129 @@
+/*
+ * What is said at each place: a headline and one fact, where that place's own picture has room for them, never two alike
+ * in a row. Their sizes are the page's (globals.css); what is lettered on the hall's wall is sized with the wall.
+ */
+.words {
+  position: absolute;
+  z-index: 3;
+  left: var(--pad);
+  color: var(--ink);
+}
+
+.words h2 > span {
+  display: block;
+  white-space: nowrap;
+}
+
+.words p {
+  max-width: 27rem;
+  margin-top: 1.25rem;
+  text-wrap: balance;
+}
+
+.words strong {
+  font-weight: 600;
+}
+
+/* Beside the cup, level with its middle. */
+.words[data-copy="design"] {
+  top: 46%;
+  translate: 0 -50%;
+}
+
+/* Low on the dark wood, over the names at the foot. */
+.words[data-copy="quote"] {
+  bottom: clamp(6rem, 15%, 9rem);
+}
+
+/* Level with the two signatures. */
+.words[data-copy="signed"] {
+  top: 45%;
+  translate: 0 -50%;
+}
+
+/* High in the dark beside the press: the stacks have the rest. */
+.words[data-copy="print"] {
+  top: 9%;
+}
+
+/* The still picture's table comes up a little higher than the film's (journey.module.css). */
+:global([data-journey]:not([data-live="true"])) .words[data-copy="print"] {
+  top: 7.5%;
+}
+
+/* In the sky, on one line: nearer to the header where a low, wide window leaves less of it over the roof's edge. */
+.words[data-copy="truck"] {
+  --roof: calc(var(--stage-h) * 0.3725 - var(--frame-w) * 0.069);
+  top: min(6.5%, calc(var(--roof) - 7.4rem));
+}
+
+.words[data-copy="truck"] h2 > span {
+  display: inline;
+}
+
+.words[data-copy="truck"] p {
+  max-width: none;
+  margin-top: 0.5rem;
+}
+
+/* ---- lettered on the end wall of the hall ---- */
+.words[data-copy="warehouse"] {
+  left: 0;
+  top: 0;
+}
+
+/* The film puts its middle on the middle of the wall and gives it the wall's size (projection.ts: `onWall`). */
+.wall {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.wall > div {
+  position: absolute;
+  width: 40em;
+  translate: -50% -50%;
+  font-size: 1rem;
+}
+
+.wall h2 {
+  font-size: 8.5em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.wall p {
+  max-width: 17em;
+  margin: 1em 0 0 0.3em;
+  font-size: 2.125em;
+  line-height: 1.35;
+}
+
+/* Without the film the wall is where journey.module.css has it, and its letters as large as it. */
+:global([data-journey]:not([data-live="true"])) .wall {
+  left: calc(var(--window) / 2);
+  top: calc(var(--stage-h) * 0.4);
+}
+
+:global([data-journey]:not([data-live="true"])) .wall > div {
+  font-size: calc(var(--frame-w) * 0.0068);
+}
+
+/* What the cup's print is once it lies open beside it: under its middle (layout.ts: `sheet`). */
+.caption {
+  display: none;
+}
+
+:global([data-journey][data-live="true"]) .caption {
+  display: block;
+  position: absolute;
+  z-index: 3;
+  left: var(--sheet-x);
+  top: calc(var(--sheet-y) + 1.25rem);
+  translate: -50% 0;
+  color: var(--ink);
+  font-weight: 600;
+  opacity: 0;
+}

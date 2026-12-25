@@ -3,12 +3,12 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
+import { cn } from "@/lib/cn";
 
-import { Button } from "@/components/ui/button";
+const side =
+  "bg-bg-surface border-border-strong hover:bg-bg-subtle absolute top-1/2 grid size-12 -translate-y-1/2 cursor-pointer place-items-center rounded-[var(--r-sm)] border transition-colors";
 
-const NAV = "min-h-11 rounded-[var(--r-md)]";
-
-/** The gallery's foot: previous and next, as large targets for a thumb (the arrow keys do the same). */
+/** Previous and next at the two sides of the photo, large enough for a thumb (the arrow keys do the same). */
 export function SampleGalleryNav({
   onPrevious,
   onNext,
@@ -17,15 +17,23 @@ export function SampleGalleryNav({
   onNext: () => void;
 }) {
   return (
-    <footer className="border-border-default flex items-center justify-between gap-2 border-t px-4 py-2">
-      <Button type="button" variant="outline" className={NAV} onClick={onPrevious}>
-        <ChevronLeft aria-hidden />
-        {L.gallery.previous}
-      </Button>
-      <Button type="button" variant="outline" className={NAV} onClick={onNext}>
-        {L.gallery.next}
-        <ChevronRight aria-hidden />
-      </Button>
-    </footer>
+    <>
+      <button
+        type="button"
+        aria-label={L.gallery.previous}
+        className={cn(side, "left-3 sm:left-6")}
+        onClick={onPrevious}
+      >
+        <ChevronLeft aria-hidden="true" className="size-6" />
+      </button>
+      <button
+        type="button"
+        aria-label={L.gallery.next}
+        className={cn(side, "right-3 sm:right-6")}
+        onClick={onNext}
+      >
+        <ChevronRight aria-hidden="true" className="size-6" />
+      </button>
+    </>
   );
 }

@@ -1,64 +1,75 @@
 "use client";
 
-import { useEffect } from "react";
 import { parseAsInteger, useQueryState } from "nuqs";
+import { useEffect, useState } from "react";
 
-import { Skeleton } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { ListPagination } from "@/components/storefront/list-pagination";
-import { StatusBadge } from "@/components/storefront/status-badge";
-import { Button } from "@/components/ui/button";
+import { describeApiError } from "@/lib/api/describe-error";
 import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { formatDateTime } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { installmentNumber, useMyBankTransfers, type CustomerTransfer } from "@/lib/installments";
 
-import { INSTALLMENTS_PERMISSION } from "./my-installments";
+import { INSTALLMENTS_PERMISSION } from "../permissions";
+import { Fold } from "./fold";
 
-function MatchLabels({ transfer }: { transfer: CustomerTransfer }) {
+const TITLE = "Lịch sử chuyển khoản";
+
+/** What one transfer paid: one receipt may settle several installments, of several orders (15 BR-05). */
+function Paid({ transfer }: { transfer: CustomerTransfer }) {
   const matches = transfer.matchedInstallments.length ? transfer.matchedInstallments : [transfer];
   return (
-    <ul className="space-y-1">
-      {matches.map((match, index) => (
-        <li key={index} title={match.installmentName ?? undefined}>
-          {[
-            match.installmentSeq != null ? `Đợt ${installmentNumber(match.installmentSeq)}` : null,
-            match.contractNumber,
-            match.orderNumber,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "—"}
-        </li>
-      ))}
+    <ul className="font-medium">
+      {matches.map((match, index) => {
+        const words = [
+          match.installmentSeq != null ? `Đợt ${installmentNumber(match.installmentSeq)}` : null,
+          match.installmentName ?? null,
+          match.orderNumber ? `Đơn ${match.orderNumber}` : null,
+        ].filter(Boolean);
+        return words.length > 0 ? <li key={index}>{words.join(" · ")}</li> : null;
+      })}
     </ul>
   );
 }
 
-/** K10: read-only evidence belonging to the signed-in customer, optionally scoped to an order/step. */
-export function BankTransferHistory({
-  orderId,
-  installmentId,
-}: {
-  orderId?: string;
-  installmentId?: string;
-}) {
+function Transfer({ transfer }: { transfer: CustomerTransfer }) {
+  const { transactionAt, amount, content, bankReference, receiptNumber } = transfer;
+  return (
+    <li className="border-border-default text-note grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-0.5 border-t py-3 tabular-nums @[46rem]:grid-cols-[9.5rem_minmax(0,1fr)_auto]">
+      <time dateTime={transactionAt} className="text-ink-secondary col-span-2 @[46rem]:col-span-1">
+        {formatDateTime(transactionAt)}
+      </time>
+      <div className="min-w-0">
+        <Paid transfer={transfer} />
+        <p className="text-ink-secondary [overflow-wrap:anywhere]">
+          {[content, bankReference].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+      <div className="text-right">
+        <p className="text-support font-semibold whitespace-nowrap">{formatMoney(amount, "VND")}</p>
+        {receiptNumber ? (
+          <p className="text-ink-secondary whitespace-nowrap">Phiếu thu {receiptNumber}</p>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * K10: the transfers the bank feed recorded for the customer. A record to look something up in: folded, and there only
+ * once it holds something.
+ */
+export function BankTransferHistory({ className }: { className?: string }) {
   const signedIn = useSignedIn();
   const permissions = useMyPermissions();
   const allowed = useHasPermission(INSTALLMENTS_PERMISSION) && !permissions.isPending;
-  const [urlPage, setPage] = useQueryState(
-    installmentId ? `ckTrang-${installmentId}` : "ckTrang",
-    parseAsInteger.withDefault(1),
-  );
+  const [urlPage, setPage] = useQueryState("ckTrang", parseAsInteger.withDefault(1));
   const page = Math.max(1, urlPage);
-  const query = useMyBankTransfers(
-    {
-      page: page - 1,
-      size: orderId || installmentId ? 5 : 10,
-      ...(orderId ? { orderId } : {}),
-      ...(installmentId ? { installmentId } : {}),
-    },
-    signedIn === true && allowed,
-  );
+  // An address that names a page of it asks to see it.
+  const [open, setOpen] = useState(page > 1);
+  const query = useMyBankTransfers({ page: page - 1, size: 10 }, signedIn === true && allowed);
   const { data } = query;
 
   useEffect(() => {
@@ -68,92 +79,33 @@ export function BankTransferHistory({
   }, [data, page, urlPage, setPage]);
 
   if (!allowed || signedIn !== true) return null;
+  // Not announced before it is known to hold something; between its pages the place is kept.
+  if (query.isPending && !open) return null;
+  if (data && data.items.length === 0) return null;
+  if (!data && query.isError) {
+    return (
+      <div className={className}>
+        <Notice
+          urgent
+          title="Chưa tải được lịch sử chuyển khoản."
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        >
+          {describeApiError(query.error)}
+        </Notice>
+      </div>
+    );
+  }
 
   return (
-    <section
-      aria-label="Lịch sử chuyển khoản"
-      className="border-border-default hidden space-y-3 border-t pt-4 lg:block"
-    >
-      <h3 className="text-ink-primary text-base font-semibold">Lịch sử chuyển khoản</h3>
-      {query.isPending ? (
-        <Skeleton role="status" aria-label="Đang tải" className="h-20 w-full" />
-      ) : query.isError && !data ? (
-        <div className="flex items-center gap-3">
-          <p role="alert" className="text-ink-secondary text-sm">
-            Chưa tải được
-          </p>
-          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-            Thử lại
-          </Button>
-        </div>
-      ) : data?.items.length === 0 ? (
-        <p className="text-ink-secondary text-sm">Chưa có</p>
-      ) : data ? (
+    <Fold title={TITLE} count={data?.totalElements} open={open} onOpenChange={setOpen}>
+      {data ? (
         <>
-          <div className="overflow-x-auto">
-            <table className="text-ink-primary w-full text-left text-sm">
-              <caption className="sr-only">Lịch sử chuyển khoản</caption>
-              <thead className="text-ink-secondary bg-bg-subtle border-border-default border-b text-xs">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">
-                    Ngày giờ
-                  </th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">
-                    Số tiền
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-medium">
-                    Nội dung
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-medium">
-                    Mã GD ngân hàng
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-medium">
-                    Ghi vào
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-medium">
-                    Trạng thái
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-border-default divide-y">
-                {data.items.map((transfer) => (
-                  <tr key={transfer.id}>
-                    <td className="px-3 py-3 tabular-nums">
-                      <time dateTime={transfer.transactionAt}>
-                        {formatDateTime(transfer.transactionAt)}
-                      </time>
-                    </td>
-                    <td className="px-3 py-3 text-right font-medium whitespace-nowrap tabular-nums">
-                      {formatMoney(transfer.amount, "VND")}
-                    </td>
-                    <td
-                      className="max-w-48 truncate px-3 py-3"
-                      title={transfer.content || undefined}
-                    >
-                      {transfer.content || "—"}
-                    </td>
-                    <td className="max-w-40 px-3 py-3 font-mono text-xs break-words">
-                      {transfer.bankReference || "—"}
-                    </td>
-                    <td className="px-3 py-3 text-xs">
-                      <MatchLabels transfer={transfer} />
-                    </td>
-                    <td className="space-y-1 px-3 py-3 whitespace-nowrap">
-                      <StatusBadge domain="customerTransfer" status={transfer.status} />
-                      {transfer.status === "RECORDED" && transfer.receiptNumber ? (
-                        <p
-                          className="text-ink-secondary font-mono text-xs"
-                          aria-label="Số phiếu thu"
-                        >
-                          {transfer.receiptNumber}
-                        </p>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul aria-label={TITLE}>
+            {data.items.map((transfer) => (
+              <Transfer key={transfer.id} transfer={transfer} />
+            ))}
+          </ul>
           <ListPagination
             label="Phân trang chuyển khoản"
             page={data.page + 1}
@@ -164,7 +116,18 @@ export function BankTransferHistory({
             onPageChange={(next) => void setPage(next)}
           />
         </>
-      ) : null}
-    </section>
+      ) : (
+        <div role="status" aria-label="Đang tải lịch sử chuyển khoản">
+          {[0, 1, 2].map((row) => (
+            <div
+              key={row}
+              className="border-border-default flex h-18 animate-pulse items-center border-t motion-reduce:animate-none"
+            >
+              <span className="bg-bg-muted h-5 w-2/3 rounded-[var(--r-sm)]" />
+            </div>
+          ))}
+        </div>
+      )}
+    </Fold>
   );
 }

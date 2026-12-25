@@ -1,75 +1,93 @@
 import { describe, expect, it } from "vitest";
 
-import { groundHorizon, lineUp, shortest, SPOTS, standing, thingOf } from "../../shelf-layout";
+import {
+  between,
+  bodyOf,
+  homesOf,
+  inFront,
+  roomEnds,
+  thingOf,
+  type Thing,
+  type View,
+} from "../../shelf-layout";
+import { WORDS } from "../../showcase/stage";
 import { PRODUCT_LOOKS } from "../product-looks";
 
-const heights = Object.values(PRODUCT_LOOKS).map((look) => look.tall);
 const things = Object.values(PRODUCT_LOOKS).map(thingOf);
-const windows = [
-  [1465, 676],
-  [1838, 716],
-  [1425, 836],
-  [1905, 1016],
-] as const;
 
-describe("the products' ground", () => {
-  it("stands every product on one floor, at sizes that agree with where it stands", () => {
-    for (const [width, height] of windows) {
-      const view = { width, height, horizon: groundHorizon(width, height) };
-      for (let at = 0; at < SPOTS.length; at += 0.25) {
-        const all = heights.map((_, index) => standing(index, at, heights, view));
-        const eye = (all[0]!.y - view.horizon) / all[0]!.scale;
-        for (const each of all) {
-          // Whatever its distance, the lens is the same height over the ground it stands on.
-          expect((each.y - view.horizon) / each.scale).toBeCloseTo(eye, 6);
-          expect(each.y).toBeLessThanOrEqual(height * 0.936);
+/** Windows as they are met, with the page's column in them (globals.css: `--page-w`, `--page-x`). */
+const views = (
+  [
+    [1853, 856, 1760, 88],
+    [1280, 656, 1280, 64],
+    [1425, 836, 1380, 72],
+    [3440, 1212, 2480, 124],
+  ] as const
+).map(([width, height, column, margin]): View => ({
+  width,
+  height,
+  left: (width - column) / 2 + margin,
+  column,
+}));
+
+const each = (check: (view: View, all: readonly Thing[]) => void) => {
+  for (const view of views) for (const count of [6, 4, 1]) check(view, things.slice(0, count));
+};
+
+describe("where the products stand", () => {
+  it("gives everyone a place in which nothing stands before anything else", () => {
+    each((view, all) => {
+      const homes = homesOf(all, view);
+      const bodies = all.map((thing, index) => bodyOf(thing, homes[index]!));
+      bodies.forEach((body, index) => {
+        const next = bodies[index + 1];
+        if (next) expect(body.left + body.width).toBeLessThan(next.left);
+        else expect(body.left + body.width).toBeLessThan(view.width);
+        for (const thing of all) {
+          const front = bodyOf(thing, inFront(thing, view));
+          expect(front.left + front.width).toBeLessThan(body.left);
         }
-      }
-    }
-  });
-
-  it("moves without a jump, whichever way round", () => {
-    const view = { width: 1465, height: 676, horizon: groundHorizon(1465, 676) };
-    for (let at = -7; at < 7; at += 0.01) {
-      heights.forEach((_, index) => {
-        const a = standing(index, at, heights, view);
-        const b = standing(index, at + 0.01, heights, view);
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(12);
-        expect(Math.abs(Math.log(a.scale / b.scale))).toBeLessThan(0.03);
       });
-    }
-    expect(shortest(0, 5, 6)).toBe(-1);
-    expect(shortest(5, 0, 6)).toBe(1);
+    });
   });
 
-  it("keeps everything behind the front one inside the window, and two bags apart", () => {
-    for (const [width, height] of windows) {
-      const view = { width, height, horizon: groundHorizon(width, height) };
-      for (let at = 0; at < things.length; at += 1) {
-        const line = lineUp(things, at, view);
-        line.forEach((each, index) => {
-          const edge = each.x + things[index]!.half * each.scale;
-          if (index !== at) expect(edge).toBeLessThanOrEqual(width - 23.9);
-        });
-        const first = (at + 1) % things.length;
-        const second = (at + 2) % things.length;
-        if (!things[first]!.wide || !things[second]!.wide) continue;
-        const gap =
-          line[second]!.x -
-          things[second]!.half * line[second]!.scale -
-          (line[first]!.x + things[first]!.half * line[first]!.scale);
-        expect(gap).toBeGreaterThanOrEqual(23.9);
+  it("keeps the words and their sheet clear of whatever stands in front", () => {
+    each((view, all) => {
+      const end = roomEnds(all, view);
+      expect(end).toBeGreaterThanOrEqual(view.left + (WORDS - 0.01) * view.column);
+      for (const thing of all)
+        expect(bodyOf(thing, inFront(thing, view)).left).toBeGreaterThan(end);
+    });
+  });
+
+  it("shows the one in front whole", () => {
+    each((view, all) => {
+      for (const thing of all) {
+        const front = bodyOf(thing, inFront(thing, view));
+        expect(front.top).toBeGreaterThan(0.05 * view.height);
+        expect(front.top + front.height).toBeLessThan(0.95 * view.height);
       }
-    }
+    });
   });
 
-  it("lines them up without a jump", () => {
-    const view = { width: 1465, height: 676, horizon: groundHorizon(1465, 676) };
-    for (let at = -7; at < 7; at += 0.01) {
-      const [a, b] = [lineUp(things, at, view), lineUp(things, at + 0.01, view)];
-      a.forEach((each, index) => {
-        expect(Math.hypot(each.x - b[index]!.x, each.y - b[index]!.y)).toBeLessThan(16);
-      });
-    }
+  it("lets one walk to the front in a straight line, ever nearer", () => {
+    const view = views[0]!;
+    const homes = homesOf(things, view);
+    things.forEach((thing, index) => {
+      const [home, front] = [homes[index]!, inFront(thing, view)];
+      let before = home.scale;
+      for (let out = 0.1; out <= 1.0001; out += 0.1) {
+        const at = between(home, front, out);
+        expect(at.scale).toBeGreaterThan(before);
+        before = at.scale;
+        const [along, down] = [
+          (at.x - home.x) / (front.x - home.x),
+          (at.y - home.y) / (front.y - home.y),
+        ];
+        expect(along).toBeCloseTo(down, 6);
+      }
+      const there = between(home, front, 1);
+      for (const key of ["x", "y", "scale"] as const) expect(there[key]).toBeCloseTo(front[key], 6);
+    });
   });
 });

@@ -1,9 +1,1 @@
-import { QuoteDetailSkeleton } from "@/features/quote/components/quote-states";
-
-export default function QuoteDetailLoading() {
-  return (
-    <div>
-      <QuoteDetailSkeleton />
-    </div>
-  );
-}
+export { QuoteDetailSkeleton as default } from "@/features/quote/components/quote-states";

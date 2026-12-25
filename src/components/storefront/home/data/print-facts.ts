@@ -182,14 +182,6 @@ export async function loadPrintFacts(): Promise<PrintFacts | null> {
   }
 }
 
-/** A column is shown only when every method has its figure: a half-filled column reads as "none" for the gaps. */
-export function hasEvery(
-  rows: readonly PrintMethodFact[],
-  key: "minQuantity" | "leadTimeDays",
-): boolean {
-  return rows.length > 0 && rows.every((row) => typeof row[key] === "number" && row[key] > 0);
-}
-
 export interface LayoutMethod {
   name: string;
   frameWidthMm?: number | undefined;
@@ -221,15 +213,4 @@ export function layoutsOf(
         : [];
     }),
   })).filter((row) => row.methods.length > 0);
-}
-
-/** The flat print area of a cup's wall (the first one stored as an annular sector), or null when none is published. */
-export function cupWrapArea(facts: PrintFacts | null): PrintAreaFact | null {
-  for (const type of facts?.productTypes ?? []) {
-    for (const template of type.templates) {
-      const area = template.printAreas.find((each) => each.shape === "annular-sector");
-      if (area) return area;
-    }
-  }
-  return null;
 }

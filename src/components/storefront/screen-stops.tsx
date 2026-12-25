@@ -71,6 +71,51 @@ function placeOf(target: Element, stops: readonly Stop[]): number {
   return Math.min(stops.at(-1)!.to, Math.max(stop.from, at));
 }
 
+/** What tells that the visitor has taken the page in hand. */
+const HANDS = ["wheel", "keydown", "pointerdown", "touchstart"] as const;
+
+/**
+ * Stands the page where the element its address names is read. The browser goes there by itself as well, as late as the
+ * end of the loading, and knows nothing of whole screens: once it rests the page is put right, unless the visitor has
+ * already gone on.
+ */
+function arriveAt(place: () => number, stood: () => void): () => void {
+  const stand = () => window.scrollTo({ top: place(), behavior: "instant" });
+  let frame = 0;
+  let last = window.scrollY;
+  let rests = 0;
+  const putRight = () => {
+    rests = window.scrollY === last ? rests + 1 : 0;
+    last = window.scrollY;
+    if (rests < 4) {
+      frame = requestAnimationFrame(putRight);
+      return;
+    }
+    leave();
+    stand();
+    stood();
+  };
+  const leave = () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("load", putRight);
+    for (const hand of HANDS) window.removeEventListener(hand, leave);
+  };
+  stand();
+  for (const hand of HANDS) window.addEventListener(hand, leave, { passive: true });
+  if (document.readyState === "complete") frame = requestAnimationFrame(putRight);
+  else window.addEventListener("load", putRight, { once: true });
+  return leave;
+}
+
+/** The colour an element stands on: its own, or that of the nearest one around it that has any. */
+export function groundOf(element: Element): string {
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    const { backgroundColor } = getComputedStyle(at);
+    if (backgroundColor && !/^transparent$|, 0\)$/.test(backgroundColor)) return backgroundColor;
+  }
+  return "";
+}
+
 /**
  * Has the page it stands on scrolled from one whole screen to the next (scroll-stops.ts), or glide, with links to a section of the page,
  * an address that names one and a footer that grows. A visitor who asked for less motion scrolls freely.
@@ -113,7 +158,12 @@ export function ScreenStops({
     };
     const named = namedBy(window.location.hash);
     const isNamed = isOpened() && named !== null;
-    if (isNamed) window.scrollTo({ top: placeOf(named, all()), behavior: "instant" });
+    const arrived = isNamed
+      ? arriveAt(
+          () => placeOf(named, all()),
+          () => stops.still(),
+        )
+      : undefined;
     const stops = createScrollStops({
       stops: all,
       focused: () => {
@@ -140,9 +190,14 @@ export function ScreenStops({
       // The link itself still hears the click: a table of contents marks the entry chosen.
       event.preventDefault();
       window.history.pushState(null, "", link.hash);
+      // A far jump goes through the colour it arrives on, not through a grey of its own.
+      if (cover.current) cover.current.style.backgroundColor = groundOf(target);
       stops.visit(placeOf(target, all()));
-      // The next Tab goes on from there.
-      if (target.tabIndex < 0) target.tabIndex = -1;
+      // The next Tab goes on from there; once the focus has left it is no place for a pointer to give it back to.
+      if (target.tabIndex < 0) {
+        target.tabIndex = -1;
+        target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+      }
       target.style.outline = "none";
       target.focus({ preventScroll: true });
     };
@@ -153,6 +208,7 @@ export function ScreenStops({
     const finish = () => {
       if (end.current !== finish) return;
       end.current = null;
+      arrived?.();
       size.disconnect();
       document.removeEventListener("click", follow, { capture: true });
       after?.();

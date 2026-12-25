@@ -1,0 +1,177 @@
+/*
+ * The payment slip. All of it is measured in the page's drawing unit, so it is one thing at every size of the window;
+ * the paper itself is cut by scripts/cut-payment-slip.py to 25.5 by 24 units a part.
+ */
+.slip {
+  display: grid;
+  grid-template: calc(24 * var(--u)) auto / repeat(3, calc(25.5 * var(--u)));
+  row-gap: calc(1.8 * var(--u));
+  isolation: isolate;
+}
+.part {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+
+/* A part turns about the foot of its holes and then moves off, as paper comes away; its shadow goes along. */
+.paper,
+.shadow {
+  grid-area: 1 / 1;
+  translate: var(--x, 0) var(--y, 0);
+  rotate: var(--turn, 0deg);
+  transition:
+    rotate 460ms cubic-bezier(0.5, 0, 0.2, 1),
+    translate 460ms cubic-bezier(0.5, 0, 0.15, 1) 120ms;
+}
+.paper {
+  position: relative;
+  z-index: 1;
+  transform-origin: var(--hinge) 100%;
+}
+.shadow {
+  width: calc(31.5 * var(--u));
+  height: calc(30 * var(--u));
+  max-width: none;
+  margin: calc(-3 * var(--u));
+  transform-origin: calc(3 * var(--u) + var(--hinge)) calc(27 * var(--u));
+}
+.sheet {
+  position: absolute;
+  top: calc(-0.25 * var(--u));
+  left: calc(-0.25 * var(--u));
+  width: calc(26 * var(--u));
+  height: calc(24.5 * var(--u));
+  max-width: none;
+}
+
+.part {
+  --hinge: 0px;
+}
+.part:first-child {
+  --hinge: calc(25.5 * var(--u));
+}
+/* Pointed at, a part gives a little at its first holes. */
+.part:first-child:not([data-pressed]):has(.paper:is(:hover, :focus-visible)) {
+  --turn: -0.35deg;
+}
+.part:nth-child(2):not([data-pressed]):has(.paper:is(:hover, :focus-visible)) {
+  --turn: 0.35deg;
+}
+.part:first-child[data-pressed] {
+  --x: calc(-0.9 * var(--u));
+  --turn: -1.3deg;
+}
+.part:nth-child(2)[data-pressed] {
+  --x: calc(0.9 * var(--u));
+  --turn: 0.9deg;
+}
+/* The last part lies apart until the contract has it; then it hangs on the one before, wherever that lies. */
+.part:last-child {
+  --x: calc(1.7 * var(--u));
+  --turn: 2deg;
+}
+.part:last-child:not([data-pressed]):has(.paper:is(:hover, :focus-visible)) {
+  --turn: 1.5deg;
+}
+.part[data-pressed] + .part:last-child {
+  --x: calc(2.6 * var(--u));
+}
+.part:last-child[data-pressed] {
+  --x: 0px;
+  --turn: 0deg;
+}
+.part[data-pressed] + .part:last-child[data-pressed] {
+  --x: calc(0.9 * var(--u));
+  --y: calc(25.5 * var(--u) * sin(0.9deg));
+  --turn: 0.9deg;
+}
+
+/* What is printed on a part. */
+.head,
+.words,
+.payer {
+  right: calc(1.5 * var(--u));
+  left: calc(1.9 * var(--u));
+}
+.head {
+  top: calc(1 * var(--u));
+}
+.words {
+  top: calc(4.5 * var(--u));
+}
+.due {
+  margin-block: calc(0.2 * var(--u)) calc(0.6 * var(--u));
+  font-size: calc(2.75 * var(--u));
+  line-height: calc(3.15 * var(--u));
+}
+.payer {
+  bottom: calc(0.35 * var(--u));
+}
+.payer > :last-child {
+  line-height: calc(2.5 * var(--u));
+}
+
+/* What a part sets going, under it wherever it lies. The words are laid out at their full size and shown smaller. */
+.sets {
+  translate: var(--x, 0) 0;
+  height: calc(4.7 * var(--u));
+  margin-left: calc(1.9 * var(--u));
+  transition: translate 460ms cubic-bezier(0.5, 0, 0.15, 1) 60ms;
+}
+.large {
+  position: relative;
+  display: block;
+  width: fit-content;
+  font-size: calc(2.6 * var(--u));
+  line-height: calc(3.2 * var(--u));
+  white-space: nowrap;
+  transform-origin: 0 0;
+  scale: 0.66;
+  transition: scale 460ms cubic-bezier(0.5, 0, 0.15, 1) 60ms;
+}
+.part[data-pressed] .large {
+  scale: 1;
+}
+a.large {
+  text-decoration: underline 0.05em;
+  text-underline-offset: 0.16em;
+}
+/* The same words in the visitor's ink, which runs over them once the part is pressed. */
+.large::after {
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  color: var(--tried-ink);
+  text-decoration: inherit;
+  clip-path: inset(-0.25em 100% -0.25em -0.1em);
+  transition: clip-path 620ms cubic-bezier(0.45, 0.05, 0.45, 1) 120ms;
+}
+.part[data-pressed] .large::after {
+  clip-path: inset(-0.25em -0.1em);
+}
+
+/* The edge a slip was torn at, from near: what is drawn is the ground over it and in its holes, not the paper. */
+.edge {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(2.6 * var(--edge));
+  background: url("/print/payment-slip-edge.webp") 50% 0 / calc(6 * var(--edge)) 100% repeat-x;
+  --edge: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .part:last-child :is(.paper, .shadow) {
+    animation: tear 1000ms cubic-bezier(0.55, 0, 0.2, 1) 500ms backwards;
+  }
+  @keyframes tear {
+    0% {
+      translate: 0 0;
+      rotate: 0deg;
+    }
+    48% {
+      translate: 0 0;
+      rotate: 1.7deg;
+    }
+  }
+}

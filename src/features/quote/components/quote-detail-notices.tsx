@@ -1,6 +1,4 @@
-import { FLOW_TEXT } from "@/constants/quote-quote-detail-screen-text";
-
-import { Alert } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 
 import { describeQuoteError } from "../errors";
 import { QuoteStaleNotice } from "./quote-states";
@@ -23,21 +21,18 @@ export function QuoteDetailNotices({
   expiredRefusal,
   legacy,
 }: QuoteDetailNoticesProps) {
+  if (!error && !expiredRefusal && !legacy) return null;
   return (
-    <>
+    <div className="space-y-4">
       {error ? <QuoteStaleNotice error={error} onRetry={onRetry} retrying={retrying} /> : null}
       {expiredRefusal ? (
-        <div role="alert">
-          <Alert tone="warning" title={FLOW_TEXT.quoteDetailScreenText2}>
-            {describeQuoteError(expiredRefusal)}
-          </Alert>
-        </div>
+        <Notice urgent title="Báo giá đã hết hiệu lực">
+          {describeQuoteError(expiredRefusal)}
+        </Notice>
       ) : null}
       {legacy ? (
-        <Alert tone="info" title={FLOW_TEXT.quoteDetailScreenText3}>
-          {FLOW_TEXT.quoteDetailScreenText4}
-        </Alert>
+        <Notice title="Báo giá theo mẫu cũ">Quý khách chỉ xem được, không trả lời ở đây.</Notice>
       ) : null}
-    </>
+    </div>
   );
 }

@@ -1,14 +1,13 @@
-import Link from "next/link";
-
 import { cn } from "@/lib/cn";
 
-import { withUnits } from "./unbroken";
+import { IntentLink } from "../intent-link";
+import { Unbroken, withUnits } from "./unbroken";
 
 import type { ReactNode } from "react";
 
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 
-export type RichPart = string | { label: string; href: string };
+type RichPart = string | { label: string; href: string };
 
 /** Splits `text` into plain runs and `[label](href)` links. Anything else, brackets included, stays text. */
 export function parseRich(text: string): RichPart[] {
@@ -27,7 +26,7 @@ export function parseRich(text: string): RichPart[] {
 
 const contentLink = cn(
   "m-link underline decoration-1 underline-offset-[0.2em]",
-  "focus-visible:ring-accent rounded-[var(--r-sm)] focus-visible:ring-2 focus-visible:outline-none",
+  " rounded-[var(--r-sm)]",
 );
 
 /** A link of the content pages: in-site paths through next/link, the rest as plain anchors. */
@@ -44,9 +43,9 @@ export function ContentLink({
   const className = cn(contentLink, !plain && "text-accent");
   if (href.startsWith("/")) {
     return (
-      <Link href={href} className={className}>
+      <IntentLink href={href} className={className}>
         {children}
-      </Link>
+      </IntentLink>
     );
   }
   return (
@@ -61,10 +60,11 @@ export function RichText({ text }: { text: string }) {
     <>
       {parseRich(text).map((part, index) =>
         typeof part === "string" ? (
-          withUnits(part)
+          <Unbroken key={index} text={withUnits(part)} />
         ) : (
           <ContentLink key={`${part.href}-${index}`} href={part.href}>
-            {part.label}
+            {/* A page's name breaks as badly as a word does; a longer one has to be let. */}
+            {part.label.length <= 24 ? part.label.replaceAll(" ", "\u00a0") : part.label}
           </ContentLink>
         ),
       )}

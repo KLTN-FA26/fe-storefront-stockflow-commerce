@@ -5,7 +5,7 @@
  * đầu ngày sau ngày cuối, giờ Việt Nam).
  */
 
-import { formatDate } from "@/lib/format/date";
+import { formatDate, vnDayOf } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 
 import type { CustomerDeliveryFailure } from "./delivery-failure-schemas";
@@ -13,49 +13,42 @@ import type { CustomerDeliveryFailure } from "./delivery-failure-schemas";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const DELIVERY_FAILURE_CARD = {
-  title: "Giao hàng chưa thành công",
-  lot: (index: number) => `Lô ${index}`,
   awaitingReply: (lastDay: string) =>
-    `Hàng đã về kho. Vui lòng trả lời Sale trước hết ngày ${lastDay}: giao lại hay hủy phần chưa giao.`,
-  inTransit: "Hàng đang được hãng chở về kho.",
+    `Hàng đã về kho. Quý khách trả lời chậm nhất ngày ${lastDay}: giao lại hay hủy phần chưa giao.`,
+  inTransit: "Hàng đang trên đường về kho.",
   ownTrip: "Sẽ giao lại bằng chuyến riêng.",
   withBatch: (seq: number) => `Sẽ giao lại cùng đợt ${seq}.`,
   scheduled: "Sẽ giao lại.",
   redelivered: "Đã giao lại.",
   cancelled: "Phần chưa giao của đơn đã được hủy.",
-  returned: "Hàng đã về kho; bạn không cần chọn gì.",
-  // P7 (17 §4.15): Sale liên hệ khách rồi ghi quyết định; khách thấy cách giao lại, không thấy nhóm lỗi
-  open: "Sale sẽ liên hệ bạn để thống nhất cách xử lý: giao lại, giao kèm đợt sau, giao tới địa chỉ mới, giữ hàng chờ bạn nhận, hoặc chấm dứt phần chưa giao.",
-  replyBy: (day: string) => `Vui lòng trả lời Sale trước hết ngày ${day}.`,
+  returned: "Hàng đã về kho; Quý khách không cần chọn gì.",
+  // P7 (17 §4.15): thống nhất với khách rồi bên bán ghi quyết định; khách thấy cách giao lại, không thấy nhóm lỗi
+  open: "Quý khách nhắn cho chúng tôi cách xử lý: giao lại, giao kèm đợt sau, giao tới địa chỉ mới, giữ hàng chờ nhận, hoặc dừng phần chưa giao.",
+  replyBy: (day: string) => `Quý khách trả lời chậm nhất ngày ${day}.`,
   separate: "Sẽ giao lại bằng một chuyến riêng.",
   newAddress: "Sẽ giao lại tới địa chỉ mới theo phụ lục đổi địa chỉ.",
-  holding: "Hàng đang được giữ ở kho chờ bạn nhận. Hãy hẹn ngày nhận với Sale.",
-  terminated: "Phần chưa giao của đơn đã được chấm dứt theo thỏa thuận với Sale.",
+  holding:
+    "Hàng đang được giữ ở kho chờ Quý khách nhận. Quý khách nhắn cho chúng tôi để hẹn ngày nhận.",
+  terminated: "Phần chưa giao của đơn đã được chấm dứt theo thỏa thuận hai bên.",
   fee: (total: string, tax: string | null) =>
     tax === null
-      ? `Phí giao lại ${total} (đã gồm VAT)`
-      : `Phí giao lại ${total} (đã gồm VAT ${tax})`,
+      ? `Phí giao lại ${total} (đã gồm thuế GTGT)`
+      : `Phí giao lại ${total} (đã gồm thuế GTGT ${tax})`,
 } as const;
 
 const C = DELIVERY_FAILURE_CARD;
 
-/** Ngày cuối khách được trả lời ("dd/MM/yyyy"), hoặc null khi chưa có / hỏng. */
-export function decisionLastDay(decisionDueAt: string | null | undefined): string | null {
-  if (!decisionDueAt) return null;
-  const due = Date.parse(decisionDueAt);
-  return Number.isNaN(due) ? null : formatDate(new Date(due - DAY_MS).toISOString());
+/** Ngày cuối khách được trả lời (`yyyy-MM-dd`), hoặc null khi chưa có / hỏng. */
+export function lastDayToAnswer({
+  replyDueOn,
+  decisionDueAt,
+}: Pick<CustomerDeliveryFailure, "replyDueOn" | "decisionDueAt">): string | null {
+  if (replyDueOn) return replyDueOn;
+  const due = Date.parse(decisionDueAt ?? "");
+  return Number.isNaN(due) ? null : vnDayOf(new Date(due - DAY_MS));
 }
 
-/**
- * Ca P7 chưa đóng (cờ "Giao thất bại — chờ xử lý" của đợt, 17 §5.5) — kể cả "Chờ khách hẹn lại"; ca cũ: chờ quyết / sẽ
- * giao lại.
- */
-export const isOpenDeliveryFailure = (failure: Pick<CustomerDeliveryFailure, "state">) =>
-  ["OPEN", "REDELIVERY", "AWAITING_CUSTOMER", "AWAITING_DECISION", "REDELIVERY_SCHEDULED"].includes(
-    failure.state,
-  );
-
-/** Dòng trạng thái của một lô hoàn về; giá trị lạ → null (chỉ còn tiêu đề "Giao hàng chưa thành công"). */
+/** Dòng trạng thái của một lô hoàn về; giá trị lạ → null. */
 export function deliveryFailureStateText(failure: CustomerDeliveryFailure): string | null {
   switch (failure.state) {
     case "OPEN":
@@ -69,8 +62,8 @@ export function deliveryFailureStateText(failure: CustomerDeliveryFailure): stri
     case "AWAITING_CUSTOMER":
       return C.holding;
     case "AWAITING_DECISION": {
-      const lastDay = decisionLastDay(failure.decisionDueAt);
-      return lastDay ? C.awaitingReply(lastDay) : C.inTransit;
+      const lastDay = lastDayToAnswer(failure);
+      return lastDay ? C.awaitingReply(formatDate(lastDay)) : C.inTransit;
     }
     case "REDELIVERY_SCHEDULED":
       if (failure.redeliveryMode === "OWN_TRIP") return C.ownTrip;

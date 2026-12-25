@@ -2,23 +2,24 @@ import { describe, expect, it } from "vitest";
 
 import { chatDealsDtoSchema } from "../deal-schemas";
 import {
-  dealPanelOf,
-  dealTimelineOf,
-  dealTonesOf,
+  dealNumbersOf,
+  dealOfContexts,
   dealsInOrder,
+  dealTimelineOf,
   isKnownFilter,
-  messageDealNameOf,
+  outsideDeals,
+  quotedLineOf,
+  quotedLineOfMessage,
   sendTagOf,
-  dealChipsThatFit,
 } from "../deal-selectors";
 import { chatMessageDtoSchema } from "../schemas";
 
-import { messageJson } from "./fixtures";
+import { cardMessageJson, messageJson } from "./fixtures";
 
 import type { MessagePages } from "../message-selectors";
 import type { ChatContext, ChatMessage } from "../types";
 
-// Chat by deal, option A: the pure rules behind the filter row, the filtered thread, the send tag and the panel.
+// Chat by deal, option A: the pure rules behind the docket's choice, the filtered thread, the send tag and the quotes.
 
 const A = "0193a0b4-0000-7000-8000-000000000012";
 const B = "0193f0c2-0000-7000-8000-000000000019";
@@ -43,17 +44,15 @@ const deals = chatDealsDtoSchema.parse({
   ],
 });
 
-describe("order and tones", () => {
-  it("keeps deals oldest key first and gives each a stable tone; Thiết kế is neutral", () => {
+describe("the deals of a conversation", () => {
+  it("keeps them oldest key first, whatever order the BE lists them in", () => {
     expect(dealsInOrder(deals.deals).map((deal) => deal.key)).toEqual([A, B]);
-    const tones = dealTonesOf(deals.deals);
-    expect(tones.get(A)).toBe("positive");
-    expect(tones.get(B)).toBe("special");
-    expect(tones.get("DESIGN")).toBe("neutral");
   });
 
-  it("words the server's DESIGN tag (label null) as Thiết kế", () => {
-    expect(messageDealNameOf({ key: "DESIGN", design: true, label: null })).toBe("Thiết kế");
+  it("calls a deal by its numbers while its goods are not known, and the design topic by its name", () => {
+    expect(dealNumbersOf({ key: A, label: "QT-A · SO-A" })).toBe("QT-A · SO-A");
+    expect(dealNumbersOf({ key: B, label: null, quoteNumber: "QT-B" })).toBe("QT-B");
+    expect(dealNumbersOf({ key: "DESIGN", design: true, label: null })).toBe("Thiết kế");
   });
 
   it("knows only the deals listed, and DESIGN", () => {
@@ -109,32 +108,100 @@ describe("sendTagOf", () => {
   });
 });
 
-describe("dealChipsThatFit", () => {
-  const row = { gap: 6, all: 80, design: 90, more: 50 };
-  it("shows every chip when they fit, or when nothing was measured", () => {
-    expect(dealChipsThatFit({ ...row, available: 600, deals: [150, 150] })).toBe(2);
-    expect(dealChipsThatFit({ ...row, available: 0, deals: [150, 150, 150] })).toBe(3);
-  });
-  it("folds the chips with no room into +n, keeping as many as fit beside it", () => {
-    // 80 + 90 + 3 x 150 + 4 gaps = 644 > 500; with +n: 80 + 50 + 90 + 2 x 150 + 4 gaps = 544 > 500; one chip: 388.
-    expect(dealChipsThatFit({ ...row, available: 500, deals: [150, 150, 150] })).toBe(1);
-    expect(dealChipsThatFit({ ...row, available: 200, deals: [150, 150] })).toBe(0);
-  });
-});
-
-describe("dealPanelOf", () => {
-  it("keeps a deal's documents in its block, designs in Thiết kế, the rest under Khác", () => {
+describe("outsideDeals", () => {
+  it("leaves of the attached documents those no deal of the conversation holds", () => {
     const contexts = [
       { id: "1", kind: "QUOTE", refId: A, label: "QT-A" },
       { id: "2", kind: "ORDER", refId: "o-a", label: "SO-A" },
       { id: "3", kind: "QUOTE", refId: "hidden", label: "QT-X" },
       { id: "4", kind: "DESIGN", refId: "d-1", label: "Logo" },
-      { id: "5", kind: "DESIGN_PROJECT", refId: "p-1", label: "Tết" },
     ] as ChatContext[];
-    const panel = dealPanelOf(deals, contexts);
-    expect(panel.deals.map((deal) => deal.key)).toEqual([A, B]);
-    expect(panel.designs.map((context) => context.id)).toEqual(["4"]);
-    expect(panel.others.map((context) => context.id)).toEqual(["3", "5"]);
-    expect(panel.designCount).toBe(1);
+    expect(outsideDeals(deals.deals, contexts).map(({ id }) => id)).toEqual(["3", "4"]);
+  });
+});
+
+describe("dealOfContexts", () => {
+  const context = (kind: string, refId: string, attachedAt: string, status = "SENT") =>
+    ({ id: `${kind}-${refId}`, kind, refId, label: refId, status, attachedAt }) as ChatContext;
+
+  it("is the order last attached, before any quote", () => {
+    const deal = dealOfContexts([
+      context("ORDER", "SO-1", "2026-10-01T00:00:00Z"),
+      context("ORDER", "SO-2", "2026-11-01T00:00:00Z", "IN_PRODUCTION"),
+      context("QUOTE", "QT-9", "2026-12-01T00:00:00Z"),
+    ]);
+    expect(deal).toMatchObject({
+      key: "SO-2",
+      order: { id: "SO-2", number: "SO-2", status: "IN_PRODUCTION" },
+      quote: null,
+    });
+  });
+
+  it("is the quote where there is no order, and never a draft", () => {
+    expect(dealOfContexts([context("QUOTE", "QT-9", "2026-12-01T00:00:00Z")])).toMatchObject({
+      order: null,
+      quote: { id: "QT-9" },
+    });
+    expect(
+      dealOfContexts([
+        context("QUOTE", "QT-9", "2026-12-01T00:00:00Z", "DRAFT"),
+        context("DESIGN", "d-1", "2026-12-01T00:00:00Z"),
+      ]),
+    ).toBeUndefined();
+  });
+});
+
+describe("what a reply quotes", () => {
+  type Quoted = NonNullable<ChatMessage["replyTo"]>;
+  const said = (overrides: Partial<Quoted>): Quoted => ({
+    id: "m",
+    seq: 1,
+    senderType: null,
+    senderName: null,
+    kind: "TEXT",
+    excerpt: null,
+    cardKind: null,
+    cardNumber: null,
+    ...overrides,
+  });
+
+  it("names a paper by its kind and number, and a person by name", () => {
+    expect(quotedLineOf(said({ cardKind: "QUOTE", cardNumber: "QT-A" }))).toEqual({
+      who: "Báo giá QT-A",
+      what: null,
+    });
+    expect(
+      quotedLineOf(said({ senderType: "AGENT", senderName: "Minh", excerpt: "Dạ được." })),
+    ).toEqual({ who: "Minh", what: "Dạ được." });
+    expect(quotedLineOf(said({ senderType: "CUSTOMER" }))).toEqual({
+      who: "Quý khách",
+      what: "Tệp đính kèm",
+    });
+  });
+
+  it("does not repeat words that were taken back", () => {
+    const quoted = quotedLineOf(said({ senderType: "AGENT", deleted: true }));
+    expect(quoted).toEqual({ who: "Chúng tôi", what: "Tin nhắn đã thu hồi" });
+  });
+
+  it("quotes a message of the thread the same way", () => {
+    expect(quotedLineOfMessage(message({ body: "Dạ được.", senderName: "Minh" }))).toEqual({
+      who: "Minh",
+      what: "Dạ được.",
+    });
+  });
+
+  it("knows a paper about one delivery by that delivery, not by the order that has several", () => {
+    const card = cardMessageJson("DELIVERY_FAILURE", {
+      caseId: "case-1",
+      orderId: "o-a",
+      orderNumber: "SO-A",
+      shipmentCode: "SHP-7",
+      status: "OPEN",
+    });
+    expect(quotedLineOfMessage(chatMessageDtoSchema.parse(card) as ChatMessage)).toEqual({
+      who: "Giao hàng chưa thành công SHP-7",
+      what: null,
+    });
   });
 });

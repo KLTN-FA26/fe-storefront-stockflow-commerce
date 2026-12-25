@@ -3,10 +3,11 @@
 import type { HTMLAttributes } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/cn";
 
+import { FieldError } from "../../shared/field-error";
 import type { AddressFormInput, AddressFormValues } from "../types";
 import { AddressLine1Field } from "./address-line1-field";
 import { AddressRegionFields } from "./address-region-fields";
@@ -22,8 +23,8 @@ interface TextFieldConfig {
 }
 
 const CONTACT_FIELDS: readonly TextFieldConfig[] = [
-  { name: "recipientName", label: "Người nhận", placeholder: "Nguyễn Văn A" },
-  { name: "phone", label: "Số điện thoại", placeholder: "0901234567", inputMode: "tel" },
+  { name: "recipientName", label: "Người nhận", placeholder: "Ví dụ: Nguyễn Văn A" },
+  { name: "phone", label: "Số điện thoại", placeholder: "Ví dụ: 0901234567", inputMode: "tel" },
 ];
 
 const STREET_FIELDS: readonly TextFieldConfig[] = [
@@ -35,7 +36,7 @@ const STREET_FIELDS: readonly TextFieldConfig[] = [
   {
     name: "postalCode",
     label: "Mã bưu chính (không bắt buộc)",
-    placeholder: "700000",
+    placeholder: "Ví dụ: 700000",
     inputMode: "numeric",
   },
 ];
@@ -43,7 +44,7 @@ const STREET_FIELDS: readonly TextFieldConfig[] = [
 /** Recipient, phone, province → ward cascade and street lines, in reading order. */
 export function AddressDetailFields({ form }: { form: AddressForm }) {
   return (
-    <div className="bg-bg-surface border-border-default grid gap-4 rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-sm sm:grid-cols-2">
+    <div className="grid items-start gap-x-6 gap-y-5 sm:grid-cols-2">
       {CONTACT_FIELDS.map((field) => (
         <TextField key={field.name} form={form} {...field} />
       ))}
@@ -74,18 +75,13 @@ function TextField({
       </Label>
       <Input
         id={name}
-        className="h-11"
         placeholder={placeholder}
         inputMode={inputMode}
         aria-invalid={!!error}
         aria-describedby={error ? errorId : undefined}
         {...form.register(name)}
       />
-      {error && (
-        <p id={errorId} className="text-danger-ink text-xs">
-          {error}
-        </p>
-      )}
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }

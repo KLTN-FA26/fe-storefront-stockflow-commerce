@@ -20,7 +20,9 @@ describe("QuoteRequestSent (UX round 3 K14)", () => {
   it("offers no Chat tư vấn when the customer asked from a conversation", () => {
     window.history.replaceState(null, "", "/chat/c4a70000-0000-4000-8000-000000000001");
     render(<QuoteRequestSent updated={false} projectId={PROJECT} />);
-    expect(screen.getByText("Đã gửi yêu cầu, Sale sẽ liên hệ qua chat.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Đã gửi yêu cầu. Nhân viên kinh doanh sẽ trả lời trong phần chat."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Chat tư vấn" })).not.toBeInTheDocument();
   });
 

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useVietnamAddresses } from "@/hooks/use-vietnam-addresses";
 
 import type { LeadFormInput, LeadFormValues } from "../schemas";
-import { fieldA11y, INPUT, LeadField } from "./lead-field";
+import { fieldA11y, LeadField } from "./lead-field";
 
 const LABEL = "Tỉnh/Thành phố";
 
@@ -34,7 +34,6 @@ export function LeadProvinceField({
         <Input
           {...fieldA11y("lead-province", message)}
           autoComplete="address-level1"
-          className={INPUT}
           name={name}
           value={value}
           onChange={onChange}
@@ -45,14 +44,17 @@ export function LeadProvinceField({
   }
 
   return (
-    <SearchableCombobox
-      label={LABEL}
-      value={provinces.find((option) => option.label === value)?.value ?? ""}
-      displayValue={value}
-      options={provinces}
-      loading={loading}
-      error={message}
-      onSelect={(option) => onChange(option.label)}
-    />
+    // The picker makes up its own id: whoever leads to the field finds it in here (`lead-errors.tsx`).
+    <div id="lead-province">
+      <SearchableCombobox
+        label={LABEL}
+        value={provinces.find((option) => option.label === value)?.value ?? ""}
+        displayValue={value}
+        options={provinces}
+        loading={loading}
+        error={message}
+        onSelect={(option) => onChange(option.label)}
+      />
+    </div>
   );
 }

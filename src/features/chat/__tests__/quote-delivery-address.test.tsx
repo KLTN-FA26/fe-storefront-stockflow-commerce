@@ -35,7 +35,7 @@ async function openAcceptDialog(pricing: Record<string, unknown>) {
   renderWithProviders(
     <MessageItem conversationId={CONVERSATION_ID} message={message} canAct={true} />,
   );
-  await user.click(screen.getByRole("button", { name: "Chấp nhận" }));
+  await user.click(screen.getByRole("button", { name: "Chấp nhận báo giá" }));
   const dialog = await screen.findByRole("dialog");
   // Accepting waits for the quote to be read (SF-UX-21).
   await waitFor(() =>
@@ -44,8 +44,8 @@ async function openAcceptDialog(pricing: Record<string, unknown>) {
   return dialog;
 }
 
-describe("địa chỉ giao trong hộp chấp nhận báo giá trên chat (VC-8)", () => {
-  it("hiện địa chỉ, nói chấp nhận là đồng ý giao tới đó và muốn đổi thì yêu cầu Sale sửa", async () => {
+describe("the delivery address where a quote is accepted in the chat (VC-8)", () => {
+  it("shows it, says that accepting agrees to it, and that another one is a change request", async () => {
     const dialog = await openAcceptDialog(
       pricingJson({
         recipientName: "Trần Thu Hà",
@@ -72,7 +72,7 @@ describe("địa chỉ giao trong hộp chấp nhận báo giá trên chat (VC-8
     expect(await screen.findByRole("button", { name: "Gửi yêu cầu sửa" })).toBeInTheDocument();
   });
 
-  it("đọc được địa chỉ thiếu trường: hiện phần có, không lỗi", async () => {
+  it("reads an address with parts missing: shows what there is", async () => {
     const dialog = await openAcceptDialog(
       pricingJson({ recipientName: "Trần Thu Hà", provinceName: "Thành phố Hà Nội" }),
     );
@@ -81,7 +81,7 @@ describe("địa chỉ giao trong hộp chấp nhận báo giá trên chat (VC-8
     expect(within(block).getByText("Thành phố Hà Nội")).toBeInTheDocument();
   });
 
-  it("chia rõ tiền hàng, từng khoản phí (có phí vận chuyển), VAT và tổng (14 BR-09)", async () => {
+  it("tells the goods, each fee, the tax and the total apart (14 BR-09)", async () => {
     const dialog = await openAcceptDialog({
       ...pricingJson(),
       fees: [
@@ -94,11 +94,11 @@ describe("địa chỉ giao trong hộp chấp nhận báo giá trên chat (VC-8
     expect(row("Tiền hàng")).toHaveTextContent(/69\.000\.000/);
     expect(row("Phí khuôn / bản in")).toHaveTextContent(/1\.500\.000/);
     expect(row("Phí vận chuyển")).toHaveTextContent(/2\.000\.000/);
-    expect(row("Thuế VAT")).toHaveTextContent(/5\.800\.000/);
-    expect(row("Tổng có VAT")).toHaveTextContent(/78\.300\.000/);
+    expect(row("Thuế GTGT")).toHaveTextContent(/5\.800\.000/);
+    expect(row("Tổng có thuế GTGT")).toHaveTextContent(/78\.300\.000/);
   });
 
-  it("báo giá cũ không có địa chỉ: hộp chấp nhận không hiện gì thêm", async () => {
+  it("says nothing of an address on an old quote that has none", async () => {
     const dialog = await openAcceptDialog(pricingJson());
     expect(
       within(dialog).queryByRole("region", { name: "Địa chỉ giao hàng" }),

@@ -17,10 +17,10 @@ export function LinePrintText({ print }: { print: OrderLine["print"] }) {
   if (!print) return null;
   const layout = LAYOUTS[print.layout] ?? print.layout;
   return (
-    <p className="text-ink-secondary flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+    <p className="text-note flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>{`${print.methodName} · ${layout} · ${print.colourCount} màu (${print.plateCount} bản)`}</span>
       {print.belowMinimum === true ? (
-        <span className="bg-warning/10 text-warning-ink rounded-full px-2 py-0.5 font-medium">
+        <span className="text-warning-ink font-semibold">
           {print.minOrderQuantity != null
             ? `Dưới số lượng tối thiểu (${formatNumber(print.minOrderQuantity)} cái)`
             : "Dưới số lượng tối thiểu"}

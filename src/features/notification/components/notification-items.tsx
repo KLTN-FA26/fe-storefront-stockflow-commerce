@@ -1,74 +1,52 @@
+import { NOTIFICATION_CATEGORIES, NOTIFICATION_LABELS } from "@/constants/notifications";
+
+import { cn } from "@/lib/cn";
 import {
-  AlertTriangle,
-  Banknote,
-  FileSignature,
-  FileText,
-  OctagonAlert,
-  Printer,
-  type LucideIcon,
-} from "lucide-react";
-
-import { NOTIFICATION_LABELS } from "@/constants/notifications";
-
-import { formatDateTime } from "@/lib/format/date";
-
-import { Badge } from "@/components/ui/badge";
+  daysUntil,
+  formatDate,
+  formatDateTime,
+  formatDayMonth,
+  formatTime,
+  vnDayOf,
+} from "@/lib/format/date";
 
 import type { NotificationItem } from "../types";
 
+/** "08:14" today, "Hôm qua", then the day, with its year once that is not the present one. */
+function timeOf(iso: string, now: Date = new Date()): string {
+  const days = daysUntil(iso, now);
+  if (days === 0) return formatTime(iso);
+  if (days === -1) return "Hôm qua";
+  const at = new Date(iso);
+  return vnDayOf(at).slice(0, 4) === vnDayOf(now).slice(0, 4)
+    ? formatDayMonth(at)
+    : formatDate(iso);
+}
+
+const CODE = /([A-Z]{2,}(?:-[A-Z0-9]+)+)/;
+
+/** A title whose numbers of papers stay whole: "SO-20260910-900001" is never cut at one of its hyphens. */
+const Title = ({ children }: { children: string }) =>
+  children.split(CODE).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 /**
- * Only a notice that needs attention carries a badge (SF-UX-14): a routine one (INFO) is told by
- * its title. The words are in the primary ink, which passes 4.5:1 on the light tint in both themes
- * (WCAG 1.4.3); the tone is carried by the icon and the border, never by coloured text alone.
+ * A quote or a contract sent to be answered is all in its title; the body says it once more. One that warns (a quote
+ * about to end) has the day in its body, so it keeps it.
  */
-const SEVERITY_BADGE: Partial<
-  Record<NotificationItem["severity"], { className: string; icon: LucideIcon; iconClass: string }>
-> = {
-  WARN: {
-    className: "border-warning/50 bg-warning/10",
-    icon: AlertTriangle,
-    iconClass: "text-warning",
-  },
-  CRITICAL: {
-    className: "border-danger/50 bg-danger/10",
-    icon: OctagonAlert,
-    iconClass: "text-danger",
-  },
-};
-
-function SeverityBadge({ severity }: { severity: NotificationItem["severity"] }) {
-  const badge = SEVERITY_BADGE[severity];
-  if (!badge) return null;
-  const Icon = badge.icon;
-  return (
-    <Badge variant="outline" className={`text-ink-primary gap-1 ${badge.className}`}>
-      <Icon aria-hidden className={`size-3.5 ${badge.iconClass}`} />
-      {NOTIFICATION_LABELS.severity[severity]}
-    </Badge>
-  );
-}
-
-/** What a notice is about, for the categories the customer acts on (constants/notifications.ts). */
-const CATEGORY_ICON: Record<keyof typeof NOTIFICATION_LABELS.category, LucideIcon> = {
-  PAYMENT_REMINDER: Banknote,
-  QUOTE: FileText,
-  SALES_CONTRACT: FileSignature,
-  PRINT_SAMPLE: Printer,
-};
-
-const isTaggedCategory = (category: string): category is keyof typeof CATEGORY_ICON =>
-  Object.hasOwn(CATEGORY_ICON, category);
-
-function CategoryTag({ category }: { category: string }) {
-  if (!isTaggedCategory(category)) return null;
-  const Icon = CATEGORY_ICON[category];
-  return (
-    <span className="text-ink-secondary inline-flex items-center gap-1 text-xs font-medium">
-      <Icon aria-hidden className="size-3.5" />
-      {NOTIFICATION_LABELS.category[category]}
-    </span>
-  );
-}
+const TITLE_SAYS_ALL: ReadonlySet<string> = new Set([
+  NOTIFICATION_CATEGORIES.quote,
+  NOTIFICATION_CATEGORIES.salesContract,
+]);
+const bodyOf = ({ body, category, severity }: NotificationItem) =>
+  severity === "INFO" && TITLE_SAYS_ALL.has(category) ? null : body;
 
 export function NotificationItems({
   items,
@@ -79,32 +57,47 @@ export function NotificationItems({
 }) {
   return (
     <ul aria-label={NOTIFICATION_LABELS.title} className="divide-border-default divide-y">
-      {items.map((item) => (
-        <li key={item.id}>
-          <button
-            type="button"
-            onClick={() => onSelect(item)}
-            className={`hover:bg-bg-subtle focus-visible:ring-accent flex min-h-11 w-full flex-col gap-1.5 px-4 py-3 text-left text-sm focus-visible:ring-2 focus-visible:outline-none ${item.read ? "" : "bg-info/5"}`}
-          >
-            <span className="flex w-full items-center justify-between gap-2">
-              <span className="flex items-center gap-2">
-                <CategoryTag category={item.category} />
-                <SeverityBadge severity={item.severity} />
+      {items.map((item) => {
+        const body = bodyOf(item);
+        return (
+          <li key={item.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(item)}
+              className="hover:bg-bg-muted text-note relative w-full cursor-pointer py-3.5 pr-5 pl-9 text-left transition-colors focus-visible:-outline-offset-2"
+            >
+              {item.read ? null : (
+                <span
+                  aria-hidden="true"
+                  className="bg-print-brick absolute top-[1.375rem] left-4 size-2 rounded-full"
+                />
+              )}
+              <span
+                className={cn("block text-pretty", item.read ? "font-medium" : "font-semibold")}
+              >
+                {item.read ? null : <span className="sr-only">Chưa đọc. </span>}
+                <Title>{item.title}</Title>
               </span>
-              <span className="text-ink-tertiary ml-auto text-xs tabular-nums">
-                {formatDateTime(item.createdAt)}
+              {body ? (
+                <span className="text-ink-secondary mt-0.5 block text-pretty">
+                  <Title>{body}</Title>
+                </span>
+              ) : null}
+              <span className="text-ink-secondary mt-1 flex flex-wrap gap-x-2 tabular-nums">
+                {/* SF-UX-14: how much a notice matters is said only where the title might be read past. */}
+                {item.severity === "CRITICAL" ? (
+                  <span className="text-danger-ink font-semibold">
+                    {NOTIFICATION_LABELS.critical}
+                  </span>
+                ) : null}
+                <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)}>
+                  {timeOf(item.createdAt)}
+                </time>
               </span>
-            </span>
-            <span className="text-ink-primary flex items-center gap-2 font-semibold">
-              {!item.read && <span aria-hidden className="bg-info size-2 shrink-0 rounded-full" />}
-              {item.title}
-            </span>
-            {item.body && (
-              <span className="text-ink-secondary line-clamp-2 text-xs">{item.body}</span>
-            )}
-          </button>
-        </li>
-      ))}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

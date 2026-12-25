@@ -7,14 +7,11 @@ import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
 import { pendingMergeAskOn } from "@/lib/domain/quote-merge-ask";
 
-import { cn } from "@/lib/utils";
 import { toast } from "@/components/shared/Toast";
 import { MergeAskStatus, MergeWithdrawal } from "@/components/storefront/merge-ask";
 
 import { useWithdrawQuoteMergeAsk } from "../mutations";
 import { useProjectMergeAsks } from "../queries";
-
-import { QUOTE_CARD } from "./quote-lines";
 
 import type { Quote } from "../types";
 
@@ -44,16 +41,12 @@ export function QuoteMergeAskNotice({
       : null);
   if (!ask?.merge) return null;
   return (
-    <section className={cn(QUOTE_CARD, "space-y-3")} aria-labelledby="quote-merge-ask-heading">
-      <h2
-        id="quote-merge-ask-heading"
-        className="font-display text-ink-primary text-base font-semibold"
-      >
+    <section className="space-y-3" aria-labelledby="quote-merge-ask-heading">
+      <h2 id="quote-merge-ask-heading" className="text-sub font-semibold">
         {M.onQuoteWaiting}
       </h2>
       <MergeAskStatus merge={ask.merge} />
-      <p className="text-ink-secondary text-sm">{M.onQuoteWaitingHint(ask.lines.length)}</p>
-      <ul className="text-ink-primary grid gap-1 text-sm">
+      <ul aria-label={M.onQuoteWaitingHint(ask.lines.length)} className="text-support">
         {ask.lines.map((line) => (
           <li key={line.designId}>{line.designName}</li>
         ))}

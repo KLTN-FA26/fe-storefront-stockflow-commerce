@@ -1,0 +1,64 @@
+/*
+ * The thing stands on the floor of its field: `--tall` is its height there, in shares of the field, and the photograph is
+ * scaled and moved by where the thing begins and ends on it, so a cup and a bag of different photographs stand alike.
+ * On a field too narrow for that it is as large as the width takes (`--wide`: its width for its height), and stands
+ * higher: no hall of empty air over it.
+ */
+.field {
+  container-type: size;
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.stand,
+.shade {
+  --high: min(var(--tall) * 100cqh, 84cqw / var(--wide));
+  --floor: max(var(--rise) * 100cqh, (100cqh - var(--high)) * 0.44);
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+}
+.stand {
+  --photo: calc(var(--high) / (var(--foot) - var(--top)));
+  bottom: calc(var(--floor) - (1 - var(--foot)) * var(--photo));
+  width: auto;
+  height: var(--photo);
+  aspect-ratio: var(--ratio);
+  max-width: none;
+}
+/* What it stands on: a short soft shade under the foot, no line of floor. */
+.shade {
+  bottom: calc(var(--floor) - 0.045 * var(--high));
+  width: calc(var(--high) * 0.74);
+  height: calc(var(--high) * 0.085);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(24 12 6 / 0.42), rgb(24 12 6 / 0));
+}
+/*
+ * A preview the design tool made: the product is drawn in the middle of its square, with air around. On a narrow field
+ * only that air goes over the edges, and in height nothing does, unless it is asked to be seen from nearer (`--close`).
+ */
+.design {
+  --side: calc(min(146cqw, 100cqh) * var(--close, 1));
+  position: absolute;
+  top: 53%;
+  left: 50%;
+  translate: -50% -50%;
+  width: var(--side);
+  height: var(--side);
+  max-width: none;
+  object-fit: contain;
+}
+.lift {
+  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+:is(a, button, article):hover .lift,
+:is(a, button):focus-visible .lift {
+  transform: translateY(-2.5cqh) scale(1.03);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(a, button, article):hover .lift,
+  :is(a, button):focus-visible .lift {
+    transform: none;
+  }
+}

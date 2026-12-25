@@ -21,11 +21,26 @@ import { ReturnDetailScreen } from "../components/return-detail-screen";
 import { ReturnsScreen } from "../components/returns-screen";
 
 const notFound = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
+vi.mock("next/navigation", () => ({
+  notFound: () => notFound(),
+  usePathname: () => "/account/returns",
+}));
 
-beforeEach(() => signIn());
+beforeEach(() => {
+  signIn();
+  // jsdom has none: the rows stay unseen, and the list shows what the BE lists by itself.
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   notFound.mockClear();
   signOut();
 });
@@ -64,6 +79,9 @@ const row = (over: Record<string, unknown> = {}) => {
   };
 };
 
+const rowOf = async (name: RegExp) =>
+  (await screen.findByRole("link", { name })).closest("article")!;
+
 describe("money L-6: the return list says why nothing was refunded", () => {
   it("a RESOLVED row with a refusal reason reads it in Vietnamese; an unknown code shows no raw code", async () => {
     vi.spyOn(api, "get").mockResolvedValue({
@@ -79,11 +97,11 @@ describe("money L-6: the return list says why nothing was refunded", () => {
       ]),
     });
     renderWithProviders(<ReturnsScreen />);
-    const first = await screen.findByRole("link", { name: /RMA-20261110-0001/ });
+    const first = await rowOf(/RMA-20261110-0001/);
     expect(
       within(first).getByText("Lý do không hoàn: Hư hỏng do bảo quản/sử dụng"),
     ).toBeInTheDocument();
-    const second = screen.getByRole("link", { name: /RMA-20261110-0002/ });
+    const second = await rowOf(/RMA-20261110-0002/);
     expect(within(second).queryByText(/Lý do không hoàn/)).toBeNull();
     expect(within(second).queryByText(/SOMETHING_NEW/)).toBeNull();
   });
@@ -93,8 +111,8 @@ describe("money L-6: the return list says why nothing was refunded", () => {
       data: page([row({ status: "SETTLEMENT_PENDING", refusalReason: "CUSTOMER_DAMAGE" })]),
     });
     renderWithProviders(<ReturnsScreen />);
-    const link = await screen.findByRole("link", { name: /RMA-20261110-0001/ });
-    expect(within(link).queryByText(/Lý do không hoàn/)).toBeNull();
+    const item = await rowOf(/RMA-20261110-0001/);
+    expect(within(item).queryByText(/Lý do không hoàn/)).toBeNull();
   });
 });
 
@@ -113,11 +131,11 @@ describe("RAD-1: part of a refunded return can stay the customer's", () => {
     renderWithProviders(<ReturnDetailScreen returnId={RETURN_ID} />);
     expect(
       await screen.findByText(
-        /Một phần hàng bạn gửi về không được hoàn tiền\. Lý do: Hư hỏng do bảo quản\/sử dụng/,
+        /Một phần hàng gửi về không được hoàn tiền\. Lý do: Hư hỏng do bảo quản\/sử dụng/,
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Với phần hàng không được hoàn tiền, bạn đã chọn nhận lại/),
+      screen.getByText(/Phần hàng không được hoàn tiền sẽ gửi trả Quý khách/),
     ).toBeInTheDocument();
   });
 });

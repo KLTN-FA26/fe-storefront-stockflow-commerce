@@ -1,6 +1,7 @@
 import type { PrintAreaFact, PrintLayout } from "./data/print-facts";
 import type { ProductLook } from "./data/product-looks";
-import { type Artwork, DASH, PICTURE } from "./showcase-print";
+import { DASH } from "./showcase/pick-out";
+import { type Artwork, PICTURE } from "./showcase-print";
 
 /**
  * The product's sheet laid flat beside it: a cup's wall unrolled into its fan, or a bag's strip of front, side, back
@@ -336,11 +337,45 @@ export interface Showing {
   pickedBy: number;
 }
 
-/** Draws the sheet with its middle at (x, y) of the canvas, `ratio` canvas pixels to one of the page. */
+/** How light clear plastic is across a sheet of it: as pale as the cups stand on the floor of the home page, … */
+const ON_FLOOR = [
+  [0, 86],
+  [0.26, 80],
+  [0.4, 92],
+  [0.5, 82],
+  [0.8, 80],
+  [1, 86],
+] as const;
+/** … or, over a dark ground, a film one sees through, with the light of one lamp along it. */
+const OVER_DARK = [
+  [0, 24],
+  [0.27, 13],
+  [0.335, 14],
+  [0.36, 36],
+  [0.4, 30],
+  [0.43, 14],
+  [0.8, 12],
+  [1, 22],
+] as const;
+
+/** Where a sheet is drawn: its middle, and how many canvas pixels there are to one of the page. */
+export interface Place {
+  x: number;
+  y: number;
+  ratio: number;
+  fine: boolean;
+  /**
+   * It hangs by itself over a dark ground: paper is as white as it is, film is clear and has white printed under its
+   * whole area, without which no ink would be seen on it.
+   */
+  overDark?: boolean;
+}
+
+/** Draws the sheet into the canvas, which it clears. */
 export function drawSheet(
   canvas: HTMLCanvasElement,
   { sheet, stock, before, mix, facing, dim, picked, pickedBy }: Showing,
-  { x, y, ratio, fine }: { x: number; y: number; ratio: number; fine: boolean },
+  { x, y, ratio, fine, overDark = false }: Place,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -357,27 +392,24 @@ export function drawSheet(
     if (clear(each)) {
       const [left, right] = [placeOn(sheet, 0, 0.5)[0], placeOn(sheet, 1, 0.5)[0]];
       const sheen = ctx.createLinearGradient(left, -sheet.high / 2, right, sheet.high / 2);
-      // As pale as the cups themselves stand on this floor: that is the ground their ink is read against.
-      for (const [stop, light] of [
-        [0, 86],
-        [0.26, 80],
-        [0.4, 92],
-        [0.5, 82],
-        [0.8, 80],
-        [1, 86],
-      ] as const)
+      for (const [stop, light] of overDark ? OVER_DARK : ON_FLOOR)
         sheen.addColorStop(stop, `rgb(214 215 223 / ${light}%)`);
       ctx.fillStyle = sheen;
       ctx.fill(outline);
-      ctx.strokeStyle = "rgb(240 244 248 / 60%)";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgb(240 244 248 / ${overDark ? 78 : 60}%)`;
+      ctx.lineWidth = overDark ? 1.25 : 1;
       ctx.stroke(outline);
+      if (overDark) {
+        ctx.fillStyle = "rgb(247 244 236)";
+        for (const area of areasOf(sheet))
+          ctx.fill(stretch(sheet, sheet.top, sheet.foot, (v) => edgeAt(sheet, area, v)));
+      }
     } else {
       ctx.save();
       ctx.shadowColor = "rgb(0 0 0 / 55%)";
       ctx.shadowBlur = 22 * ratio;
       ctx.shadowOffsetY = 9 * ratio;
-      ctx.fillStyle = each.look.stock;
+      ctx.fillStyle = overDark ? "rgb(246 243 235)" : each.look.stock;
       ctx.fill(outline);
       ctx.restore();
     }
@@ -405,7 +437,7 @@ export function drawSheet(
     sheet.high / 2,
   );
   fall.addColorStop(0, "rgb(20 14 8 / 4%)");
-  fall.addColorStop(1, "rgb(20 14 8 / 26%)");
+  fall.addColorStop(1, `rgb(20 14 8 / ${overDark ? 14 : 26}%)`);
   ctx.globalCompositeOperation = "source-atop";
   ctx.fillStyle = fall;
   ctx.fill(outline);

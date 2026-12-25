@@ -6,13 +6,13 @@
  *    draft) answers 404 SALES_CONTRACT_NOT_FOUND;
  *  - the customer's copy names no back-office actor and never carries `creditWarning`;
  *  - /document links the signed file once signed, else the PDF as sent.
- * Two contracts are seeded: SENT on the order awaiting its contract (DS-02a: 2 delivery batches of
- * 30 cartons, 3 installments) and SIGNED on the seeded PENDING_PAYMENT order, whose plan is the
- * installments that order already has (installments.ts).
+ * Seeded: SENT on the order awaiting its contract (DS-02a: 2 delivery batches of 30 cartons, 3
+ * installments), and SIGNED on every order past signing, whose plan is the installments that order
+ * already has (installments.ts).
  * NON_NULL serialisation: absent optional fields are omitted, never sent as null.
  */
 
-import { mockContractNumber, mockInstallmentsOf } from "./installments";
+import { mockContractNumber, mockInstallmentId, mockInstallmentsOf } from "./installments";
 import type { MockOrder, MockOrderAmendment, MockResult } from "./orders";
 
 const ok = (data: unknown): MockResult => ({
@@ -42,7 +42,14 @@ export interface MockContractBatch {
   windowStart?: string;
   windowEnd?: string;
   value: number;
-  lines: Array<{ orderLineId: string; sku: string; cartons: number; units: number }>;
+  lines: Array<{
+    orderLineId: string;
+    sku: string;
+    cartons: number;
+    units: number;
+    designName?: string;
+    previewUrl?: string;
+  }>;
 }
 
 export interface MockContractInstallment {
@@ -179,7 +186,7 @@ const SELLER = {
   representative: "Trần Minh Quân",
 };
 const BUYER = {
-  name: "Khách hàng demo",
+  name: "Công ty TNHH Cà Phê Sáng",
   taxCode: "0398765432",
   address: "45 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh",
   representative: "Nguyễn Hoài Nam",
@@ -188,28 +195,39 @@ const BUYER = {
 const DAY = 86_400_000;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+/** The goods of an order's line as its contract names them. */
+const contractGoods = (line: MockOrder["lines"][number]) => ({
+  orderLineId: line.lineId,
+  sku: line.sku,
+  ...(line.designName ? { designName: line.designName } : {}),
+  ...(line.previewUrl ? { previewUrl: line.previewUrl } : {}),
+  ...(line.productName ? { productName: line.productName } : {}),
+  ...(line.variantName ? { variantName: line.variantName } : {}),
+});
+
 /**
- * DS-02a's contract (plan §3 step 7, 9): 60 cartons in two batches of 30, a 30 % deposit on signing,
- * before-delivery tied to batch 1, 30 days after delivery tied to batch 2 — 76.140.000 đ in all.
+ * DS-02a's contract (plan §3 step 7, 9): the order's goods in two equal batches, a 30 % deposit on signing,
+ * before-delivery tied to batch 1, 30 days after delivery tied to batch 2.
  */
 export function mockSentContract(order: MockOrder, now: Date): MockContract {
-  const line = order.lines[0]!;
-  const cartons = 60;
-  const perCarton = line.quantity / cartons;
-  const batchNet = 30 * perCarton * line.unitPrice;
-  const batchValue = batchNet + Math.round(batchNet * 0.08);
+  const half = order.lines.reduce((sum, line) => sum + line.lineTotal, 0) / 2;
+  const batchValue = half + Math.round(half * 0.08);
   const batch = (seq: number, fromDays: number): MockContractBatch => ({
     seq,
     windowStart: isoDay(now.getTime() + fromDays * DAY),
     windowEnd: isoDay(now.getTime() + (fromDays + 2) * DAY),
     value: batchValue,
-    lines: [{ orderLineId: line.lineId, sku: line.sku, cartons: 30, units: 30 * perCarton }],
+    lines: order.lines.map((line) => ({
+      ...contractGoods(line),
+      cartons: (line.cartons ?? 0) / 2,
+      units: line.quantity / 2,
+    })),
   });
   const total = order.totalAmount;
   const deposit = Math.round(total * 0.3);
   const rest = total - deposit;
   return {
-    id: "c0a70000-0000-4000-8000-000000000001",
+    id: `c0a7${order.orderId.slice(4)}`,
     contractNumber: mockContractNumber(order),
     orderId: order.orderId,
     orderNumber: order.orderNumber,
@@ -221,7 +239,12 @@ export function mockSentContract(order: MockOrder, now: Date): MockContract {
     seller: SELLER,
     buyer: BUYER,
     freeSampleRounds: 2,
-    totals: { netAmount: 70_500_000, taxAmount: 5_640_000, totalAmount: total, currency: "VND" },
+    totals: {
+      netAmount: order.netAmount ?? total,
+      taxAmount: order.taxAmount ?? 0,
+      totalAmount: total,
+      currency: "VND",
+    },
     deliverySchedule: [batch(1, 21), batch(2, 35)],
     paymentPlan: [
       { seq: 1, name: "Đặt cọc khi ký", milestone: "ON_SIGNING", percent: 30, amount: deposit },
@@ -252,19 +275,38 @@ export function mockSentContract(order: MockOrder, now: Date): MockContract {
   };
 }
 
+/** The letters of a verification code (BE: no 0/O, 1/I/L). */
+const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const codeOf = (orderId: string) => {
+  const n = Number.parseInt(orderId.slice(-4), 16);
+  return Array.from({ length: 12 }, (_, i) => CODE_LETTERS[(n * (i + 3) + i) % 31]).join("");
+};
+
+/** The order whose signed contract the tests of the signature page read by its id and code. */
+const DEMO_SIGNED = {
+  id: "c0a70000-0000-4000-8000-000000000002",
+  revision: 2,
+  verificationCode: "ABCDEFGHJKMN",
+};
+
 /** A signed contract whose plan is the installments the order already has (installments.ts). */
-export function mockSignedContract(order: MockOrder): MockContract {
+export function mockSignedContract(order: MockOrder, demo = true): MockContract {
   const installments = mockInstallmentsOf(order) ?? [];
-  const tax = Math.round(order.totalAmount - order.totalAmount / 1.08);
+  const tax = order.taxAmount ?? Math.round(order.totalAmount - order.totalAmount / 1.08);
   const signedAt = order.placedAt;
+  const countersignedAt = new Date(Date.parse(signedAt) + 42 * 60_000).toISOString();
   return {
-    id: "c0a70000-0000-4000-8000-000000000002",
+    ...(demo
+      ? DEMO_SIGNED
+      : {
+          id: mockInstallmentId(order.orderId, 0),
+          revision: 1,
+          verificationCode: codeOf(order.orderId),
+        }),
     contractNumber: mockContractNumber(order),
     orderId: order.orderId,
     orderNumber: order.orderNumber,
-    status: "SIGNED",
-    revision: 2,
-    verificationCode: "ABCDEFGHJKMN",
+    status: order.status === "COMPLETED" ? "COMPLETED" : "SIGNED",
     customerSignedAt: signedAt,
     customerSignature: {
       method: "OTP",
@@ -276,7 +318,7 @@ export function mockSignedContract(order: MockOrder): MockContract {
     companySignature: {
       signerName: "Trần Minh Quân",
       signerTitle: "Giám đốc",
-      signedAt,
+      signedAt: countersignedAt,
       testCertificate: true,
     },
     seller: SELLER,
@@ -292,12 +334,11 @@ export function mockSignedContract(order: MockOrder): MockContract {
       {
         seq: 1,
         windowStart: isoDay(Date.parse(order.placedAt) + 14 * DAY),
-        windowEnd: isoDay(Date.parse(order.placedAt) + 14 * DAY),
+        windowEnd: isoDay(Date.parse(order.placedAt) + 16 * DAY),
         value: order.totalAmount,
         lines: order.lines.map((line) => ({
-          orderLineId: line.lineId,
-          sku: line.sku,
-          cartons: line.quantity,
+          ...contractGoods(line),
+          cartons: line.cartons ?? line.quantity,
           units: line.quantity,
         })),
       },
@@ -321,6 +362,16 @@ export function mockSignedContract(order: MockOrder): MockContract {
     version: 5,
   };
 }
+
+/** Where a batch stands (BE BatchState), by where its order does: a seeded order leaves as a whole. */
+const BATCH_STATE: Partial<Record<MockOrder["status"], string>> = {
+  READY_TO_FULFILL: "READY",
+  IN_FULFILMENT: "READY",
+  SHIPPED: "IN_DELIVERY",
+  DELIVERED: "DELIVERED",
+  COMPLETED: "DELIVERED",
+  RETURNED: "DELIVERED",
+};
 
 /**
  * Where the order's PDF lives: the signed file once signed, else the contract as sent; `?copy=sent`
@@ -656,22 +707,23 @@ export function createMockContractBook(
     },
 
     /**
-     * GET /orders/me/{orderId}/delivery-batches: the schedule in force of an order with a contract
-     * sent. The mock moves no window after signing (see `appendixAvailable`), so the window in force is
-     * the contract's and no batch has a move. No seeded order has shipped, so every batch waits for its
-     * goods, on time. As the customer's `CustomerBatchView`: never `heldCartons` (QUYET-DINH C5).
+     * GET /orders/me/{orderId}/delivery-batches: the schedule in force of an order whose contract is signed (none has a
+     * batch before that, BE DeliveryBatchService). The mock moves no window after signing (see `appendixAvailable`), so
+     * the window in force is the contract's and no batch has a move. As the customer's `CustomerBatchView`: never
+     * `heldCartons` (QUYET-DINH C5).
      */
     schedule(orderId: string): MockResult {
-      const contract = own(orderId) ? sent(orderId) : undefined;
-      if (!contract) return refusal(orderId);
+      const order = own(orderId);
+      const contract = order ? sent(orderId) : undefined;
+      if (!order || !contract) return refusal(orderId);
       return ok({
         orderId: contract.orderId,
         orderNumber: contract.orderNumber,
         contractNumber: contract.contractNumber,
-        batches: contract.deliverySchedule.map((batch) => ({
+        batches: (contract.signedOn ? contract.deliverySchedule : []).map((batch) => ({
           batchId: mockBatchId(contract.orderId, batch.seq),
           seq: batch.seq,
-          state: "AWAITING_STOCK",
+          state: BATCH_STATE[order.status] ?? "AWAITING_STOCK",
           late: false,
           ...(batch.windowStart ? { contractWindowStart: batch.windowStart } : {}),
           ...(batch.windowEnd ? { contractWindowEnd: batch.windowEnd } : {}),

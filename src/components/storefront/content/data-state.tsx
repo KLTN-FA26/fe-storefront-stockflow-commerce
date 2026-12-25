@@ -37,7 +37,7 @@ export function DataUnavailable({
           <button
             type="button"
             onClick={onRetry}
-            className="text-accent focus-visible:ring-accent cursor-pointer rounded-[var(--r-sm)] underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:ring-2 focus-visible:outline-none"
+            className="text-accent cursor-pointer rounded-[var(--r-sm)] underline decoration-1 underline-offset-[0.2em] hover:decoration-2"
           >
             Tải lại
           </button>

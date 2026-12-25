@@ -2,13 +2,11 @@
 
 import { notFound } from "next/navigation";
 
-import { FLOW_TEXT } from "@/constants/order-order-detail-screen-text";
-
 import { isNotFound } from "../errors";
 import { isValidOrderId } from "../schemas";
 
 import { OrderDetailContent } from "./order-detail-content";
-import { OrderDetailSkeleton, OrderLoadError, OrderWaitingNotice } from "./order-states";
+import { OrderDetailError, OrderDetailSkeleton, OrderWaitingNotice } from "./order-states";
 import { useOrderDetailScreen } from "./use-order-detail-screen";
 
 export function OrderDetailScreen({ orderId: rawOrderId }: { orderId: string }) {
@@ -29,14 +27,7 @@ export function OrderDetailScreen({ orderId: rawOrderId }: { orderId: string }) 
   // Another customer's order or a missing one: the BE answers 404 NOT_FOUND for both.
   if (isNotFound(error)) notFound();
   if (!order) {
-    return (
-      <OrderLoadError
-        title={FLOW_TEXT.orderDetailScreenText1}
-        error={error}
-        onRetry={() => void refetch()}
-        retrying={isFetching}
-      />
-    );
+    return <OrderDetailError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
   }
 
   return <OrderDetailContent state={state} order={order} />;

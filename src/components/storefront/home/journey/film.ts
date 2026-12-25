@@ -1,3 +1,7 @@
+import { sizeCanvas } from "./canvas-size";
+import { BEYOND, DOCK, NEAR } from "./layout";
+import { layStrips } from "./strips";
+
 /**
  * The projector: the camera's way from the printed blanks through the warehouse to the dock and down to the ground
  * (reel.ts), on one canvas the size of the window.
@@ -40,25 +44,29 @@ vec2 relief(sampler2D depth, vec2 at, float shift) {
 const ROOMS = {
   /**
    * a: the photograph's box in the window (left, top, width, height), which the picture goes on beyond to the left and
-   * below; b.x: the lens to one side, b.y: how far the print has come over the blanks, b.z: how much of it is seen.
+   * below, and past that end of it into the dark; b.x: the lens to one side, b.y: how much of it is seen. What the lens
+   * comes out of has a finer picture of its own, `blanksNear` (plate-print.ts), which runs out into the other.
    */
   blanks: `
-uniform sampler2D bare, blanks, blanksDepth;
+uniform sampler2D blanks, blanksDepth, blanksNear;
 vec3 blanksAt(vec2 at, vec4 a, vec4 b) {
+  const vec2 CORNER = vec2(${NEAR.left}, ${NEAR.top}), SIZE = vec2(${NEAR.width}, ${NEAR.height});
   vec2 q = relief(blanksDepth, (at - a.xy) / a.zw + vec2(b.x * 0.75, 0.0), b.x);
-  vec2 round = vec2((q.x + 0.6) / 1.6, q.y / 1.35);
-  float inked = smoothstep(0.0, 0.16, b.y * 1.2 - q.x);
-  return mix(look(bare, round), look(blanks, round), inked) * b.z;
+  vec2 round = vec2((q.x + ${BEYOND.left}) / ${1 + BEYOND.left}, q.y / ${1 + BEYOND.below});
+  vec2 near = (q - CORNER) / SIZE;
+  vec2 inside = smoothstep(0.0, 0.14, near) * smoothstep(0.0, 0.14, 1.0 - near);
+  vec3 c = mix(look(blanks, round), look(blanksNear, near), inside.x * inside.y);
+  return c * mix(0.2, 1.0, smoothstep(-0.3, 0.05, round.x)) * b.y;
 }`,
   /**
-   * a: where the aisle's far end is in the window and how far down it the lens is; b.x: how far its light has come
-   * from the far end to the near one, b.y: how much of it is seen.
+   * a: where the aisle's far end is in the window, how far down the aisle the lens is and how close it draws what it
+   * sees; b.x: how far the aisle's light has come from the far end to the near one, b.y: how much of it is seen.
    */
   aisle: `
 uniform sampler2D aisle;
 vec3 aisleAt(vec2 at, vec4 a, vec4 b) {
   const vec2 END = vec2(0.4943, 0.5127);  // where the photograph has it
-  vec2 r = (at - a.xy) * view * vec2(1.77778, 1.0);
+  vec2 r = (at - a.xy) * view * vec2(1.77778, 1.0) / a.w;
   float t = 1.0 - a.z;
   t = min(t, (r.x < 0.0 ? -0.174 : 0.185) / (abs(r.x) < 1e-4 ? 1e-4 * (r.x < 0.0 ? -1.0 : 1.0) : r.x));
   t = min(t, r.y > 0.0 ? 0.1218 / max(r.y, 1e-4) : 0.363 / max(-r.y, 1e-4));
@@ -68,7 +76,10 @@ vec3 aisleAt(vec2 at, vec4 a, vec4 b) {
   float lit = mix(0.075, 1.0, smoothstep(near, near + 0.6, b.x * 1.6));
   return look(aisle, END + p.xy / p.z / vec2(1.77778, 1.0)) * lit * b.y;
 }`,
-  /** a: where the lens is, in metres, and how far it looks down; b: the point it is drawn close about, how close, how much is seen. */
+  /**
+   * a: where the lens is, in metres, and how far it looks down; b: the point it is drawn close about, how close, how much
+   * is seen. The picture goes on beyond the photograph to the right and below, as far as the lens looks from anywhere.
+   */
   dock: `
 uniform sampler2D dock;
 uniform float foot;                      // the photograph of the dock hangs this much lower than the window's middle
@@ -90,12 +101,12 @@ vec3 dockAt(vec2 at, vec4 a, vec4 b) {
   if (r.y < -1e-4) {
     near = -a.y / r.y;
     vec3 p = a.xyz + r * near;
-    q = dockUv(vec3(p.x, -1.45, min(p.z, -2.4)));
+    q = dockUv(vec3(p.x, -1.45, min(p.z, -3.4)));
   }
   float t = (WALL - a.z) / r.z;
   vec3 p = a.xyz + r * t;
   if (t > 0.0 && t < near && p.y < EAVE) q = dockUv(p - vec3(0.0, 1.45, 0.0));
-  return look(dock, q) * b.w;
+  return look(dock, q / vec2(${DOCK.across}, ${DOCK.down})) * b.w;
 }`,
 } as const;
 
@@ -124,7 +135,7 @@ void main() {
 }`;
 
 const SAMPLERS: Record<Room, readonly string[]> = {
-  blanks: ["bare", "blanks", "blanksDepth"],
+  blanks: ["blanks", "blanksDepth", "blanksNear"],
   aisle: ["aisle"],
   dock: ["dock"],
 };
@@ -142,8 +153,16 @@ export interface Frame {
 }
 
 export interface Film {
-  /** Puts a picture in the projector under that name. */
-  put(name: string, picture: TexImageSource): void;
+  /**
+   * Puts a picture in the projector under that name, a strip at a time, waiting for `next` before each: a large one is
+   * more than a frame's work. The one before it is shown until it is there whole; false when it was given up (`late`).
+   */
+  lay(
+    name: string,
+    picture: ImageBitmap | HTMLCanvasElement,
+    next: () => Promise<void>,
+    late?: () => boolean,
+  ): Promise<boolean>;
   has(...names: string[]): boolean;
   /** The pictures a leg is made of. */
   needs(leg: Leg): readonly string[];
@@ -151,13 +170,14 @@ export interface Film {
   ready(): boolean;
   /** False when the frame could not be drawn: a picture or a shader is still on its way. */
   draw(frame: Frame): boolean;
+  /** The same for a frame nobody is to see: a picture that is not here yet is left black. */
+  rehearse(frame: Frame): void;
   dispose(): void;
 }
 
-const WIDEST = 1920;
-
 /** Null when WebGL 2 is not to be had. */
 export function openFilm(canvas: HTMLCanvasElement): Film | null {
+  sizeCanvas(canvas);
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,
@@ -191,6 +211,7 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  /** The pictures that are there whole. */
   const pictures = new Map<string, WebGLTexture>();
   let stands = false;
   const ready = () => {
@@ -203,64 +224,72 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
     }
     return (stands = true);
   };
+  let gone = false;
+  const hold = (texture: WebGLTexture) => {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+  };
+  const blank = () => {
+    const texture = gl.createTexture();
+    hold(texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    return texture;
+  };
   const needs = (leg: Leg) => LEGS[leg].flatMap((room) => SAMPLERS[room]);
   const sets = (instant: Instant) =>
     new Float32Array(Array.from({ length: 16 }, (_, at) => instant[at >> 2]?.[at & 3] ?? 0));
+  const draw = (frame: Frame, whole = true) => {
+    const names = needs(frame.leg);
+    if (!ready() || gl.isContextLost()) return false;
+    if (whole && !names.every((name) => pictures.has(name))) return false;
+    const { program, places } = programs.get(frame.leg)!;
+    const place = (name: string) => {
+      if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name));
+      return places.get(name)!;
+    };
+    if (!sizeCanvas(canvas)) return false;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(program);
+    names.forEach((name, unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, pictures.get(name) ?? null);
+      gl.uniform1i(place(name), unit);
+    });
+    const { opens, closes } = frame;
+    gl.uniform2f(place("view"), ...frame.view);
+    gl.uniform4fv(place("here"), sets(opens));
+    gl.uniform4fv(place("then"), sets(closes));
+    gl.uniform1i(place("taps"), opens === closes ? 1 : TAPS);
+    if (frame.leg === "dock") gl.uniform1f(place("foot"), frame.foot);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return true;
+  };
   return {
     ready,
     needs,
     has: (...names) => names.every((name) => pictures.has(name)),
-    put(name, picture) {
-      let texture = pictures.get(name);
-      if (!texture) {
-        texture = gl.createTexture();
-        pictures.set(name, texture);
-      }
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
-      gl.generateMipmap(gl.TEXTURE_2D);
-    },
-    draw(frame) {
-      const names = needs(frame.leg);
-      if (!ready() || gl.isContextLost() || !names.every((name) => pictures.has(name)))
+    async lay(name, picture, next, late = () => false) {
+      const texture = blank();
+      const over = () => gone || late();
+      if (!(await layStrips(gl, picture, { hold: () => hold(texture), next, gone: over }))) {
+        gl.deleteTexture(texture);
         return false;
-      const { program, places } = programs.get(frame.leg)!;
-      const place = (name: string) => {
-        if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name));
-        return places.get(name)!;
-      };
-      const ratio = Math.min(
-        window.devicePixelRatio || 1,
-        1.5,
-        WIDEST / Math.max(1, canvas.clientWidth),
-      );
-      const width = Math.round(canvas.clientWidth * ratio);
-      const height = Math.round(canvas.clientHeight * ratio);
-      if (!width || !height) return false;
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      gl.viewport(0, 0, width, height);
-      gl.useProgram(program);
-      names.forEach((name, unit) => {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, pictures.get(name)!);
-        gl.uniform1i(place(name), unit);
-      });
-      const { opens, closes } = frame;
-      gl.uniform2f(place("view"), ...frame.view);
-      gl.uniform4fv(place("here"), sets(opens));
-      gl.uniform4fv(place("then"), sets(closes));
-      gl.uniform1i(place("taps"), opens === closes ? 1 : TAPS);
-      if (frame.leg === "dock") gl.uniform1f(place("foot"), frame.foot);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      const before = pictures.get(name);
+      if (before) gl.deleteTexture(before);
+      pictures.set(name, texture);
       return true;
     },
+    draw: (frame) => draw(frame),
+    rehearse(frame) {
+      draw(frame, false);
+      gl.flush();
+    },
     dispose() {
+      gone = true;
       for (const { program } of programs.values()) gl.deleteProgram(program);
       for (const texture of pictures.values()) gl.deleteTexture(texture);
       gl.deleteShader(vertex);
@@ -270,11 +299,15 @@ export function openFilm(canvas: HTMLCanvasElement): Film | null {
 }
 
 /** A picture's file, decoded away from the page's own thread. */
-export async function fetchPicture(src: string): Promise<ImageBitmap> {
+export async function fetchPicture(
+  src: string,
+  options?: ImageBitmapOptions,
+): Promise<ImageBitmap> {
   const answer = await fetch(src);
   if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
   return createImageBitmap(await answer.blob(), {
     premultiplyAlpha: "none",
     colorSpaceConversion: "none",
+    ...options,
   });
 }

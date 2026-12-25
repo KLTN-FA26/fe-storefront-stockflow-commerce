@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { designBackend } from "@/features/product-design/__tests__/design-backend";
@@ -25,15 +25,15 @@ afterEach(() => {
 
 /** The variant page as the route composes it: the catalog screen with the design feature's entry. */
 describe("the variant page of a customizable product", () => {
-  it("offers 'Thiết kế' for a variant with a print configuration, beside the Sale chat", async () => {
+  it("offers a design for a variant with a print configuration, beside the chat about it", async () => {
     await designBackend();
     renderWithProviders(<VariantWithDesign slug={CUP} />);
 
-    expect(await screen.findByRole("button", { name: "Thiết kế" }, WAIT)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Chat tư vấn" })).toHaveLength(1);
+    expect(await screen.findByRole("button", { name: "Thiết kế ngay" }, WAIT)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Hỏi báo giá" })).toHaveLength(1);
   });
 
-  it("offers the Sale chat once for a variant without one, and says why it takes no design", async () => {
+  it("offers the chat once for a variant without one, and says why it takes no design", async () => {
     await designBackend({
       printConfigFor: (slug, sku) => (sku === CUP_SKU ? null : printConfigFor(slug, sku)),
     });
@@ -42,7 +42,8 @@ describe("the variant page of a customizable product", () => {
     expect(
       await screen.findByText("Quy cách này chưa nhận thiết kế", undefined, WAIT),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Chat tư vấn" })).toHaveLength(1);
-    expect(screen.queryByRole("link", { name: "Thiết kế" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Hỏi báo giá" })).toHaveLength(1);
+    const cover = screen.getByRole("heading", { level: 1 }).closest("header")!;
+    expect(within(cover).queryByRole("button", { name: "Thiết kế ngay" })).not.toBeInTheDocument();
   });
 });

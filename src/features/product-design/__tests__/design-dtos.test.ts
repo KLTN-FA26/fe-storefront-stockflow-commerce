@@ -415,11 +415,11 @@ describe("the BE's error codes, as the customer reads them (F-2)", () => {
     [
       409,
       "DESIGN_DRAFT_LIMIT_REACHED",
-      "Bạn đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
+      "Quý khách đã có 50 bản nháp. Hãy xóa bớt trước khi tạo bản mới.",
     ],
     [404, "PRINT_CONFIG_NOT_FOUND", "Quy cách này chưa nhận thiết kế."],
     [409, "PRODUCT_NOT_CUSTOMIZABLE", "Sản phẩm này hiện không nhận thiết kế."],
-    [409, "CUSTOMER_NOT_ACTIVE", "Tài khoản của bạn hiện chưa thể bắt đầu thiết kế mới."],
+    [409, "CUSTOMER_NOT_ACTIVE", "Tài khoản của Quý khách hiện chưa thể bắt đầu thiết kế mới."],
     [400, "VALIDATION_FAILED", "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại."],
     [400, "UNSUPPORTED_PARAMETER", "Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại."],
   ])("%i %s", (status, code, message) => {

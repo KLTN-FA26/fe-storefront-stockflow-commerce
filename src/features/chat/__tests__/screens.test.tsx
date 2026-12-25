@@ -43,8 +43,11 @@ describe("TC-F13-01: opening a conversation about one of the customer's document
       .spyOn(api, "post")
       .mockResolvedValue({ data: conversationJson({ id: "c-new" }) });
     renderWithProviders(<ChatNewScreen kind="QUOTE" id="q-123" />);
-    await user.type(screen.getByLabelText(/Bạn cần Sale hỗ trợ gì/), "Cho mình hỏi về báo giá");
-    await user.click(screen.getByRole("button", { name: "Bắt đầu trò chuyện" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Nội dung tin nhắn" }),
+      "Cho mình hỏi về báo giá",
+    );
+    await user.click(screen.getByRole("button", { name: "Gửi tin nhắn" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0]?.[0]).toBe("/chat/me/conversations");
     expect(post.mock.calls[0]?.[1]).toMatchObject({
@@ -55,11 +58,11 @@ describe("TC-F13-01: opening a conversation about one of the customer's document
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat/c-new"));
   });
 
-  it("sends no context for 'Chat tư vấn' about nothing in particular", async () => {
+  it("may be opened without a word, and about nothing in particular sends no context", async () => {
     const user = userEvent.setup();
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: conversationJson() });
     renderWithProviders(<ChatNewScreen />);
-    await user.click(screen.getByRole("button", { name: "Bắt đầu trò chuyện" }));
+    await user.click(screen.getByRole("button", { name: "Mở cuộc trò chuyện" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0]?.[1]).toEqual({});
   });
@@ -70,11 +73,11 @@ describe("TC-F13-01: opening a conversation about one of the customer's document
       new ApiError(404, "CHAT_CONTEXT_NOT_FOUND", "Không tìm thấy chứng từ."),
     );
     renderWithProviders(<ChatNewScreen kind="ORDER" id="someone-elses-order" />);
-    await user.click(screen.getByRole("button", { name: "Bắt đầu trò chuyện" }));
+    await user.click(screen.getByRole("button", { name: "Mở cuộc trò chuyện" }));
     expect(
-      await screen.findByText(/không tìm thấy nội dung này trong tài khoản của bạn/i),
+      await screen.findByText(/không tìm thấy nội dung này trong tài khoản của Quý khách/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chat tư vấn không gắn nội dung" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Nhắn không kèm chứng từ" })).toHaveAttribute(
       "href",
       "/chat/new",
     );
@@ -86,7 +89,7 @@ describe("TC-F13-03: an internal note in the data is never rendered", () => {
   it("drops INTERNAL_NOTE / STAFF messages from the thread", async () => {
     const messages = {
       items: [
-        messageJson({ seq: 3, body: "Sale trả lời khách" }),
+        messageJson({ seq: 3, body: "Bên em trả lời ạ" }),
         messageJson({
           seq: 2,
           kind: "INTERNAL_NOTE",
@@ -106,14 +109,14 @@ describe("TC-F13-03: an internal note in the data is never rendered", () => {
       data: { conversationId: CONVERSATION_ID, seq: 3 },
     });
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    expect(await screen.findByText("Sale trả lời khách")).toBeInTheDocument();
-    expect(screen.getByText("BG-20261118-0001")).toBeInTheDocument();
+    expect(await screen.findByText("Bên em trả lời ạ")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Báo giá BG-20261118-0001/ })).toBeInTheDocument();
     expect(screen.queryByText(/Ghi chú nội bộ/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Internal note/i)).not.toBeInTheDocument();
   });
 });
 
-describe("the thread header's Sale line (audit item 12)", () => {
+describe("who answers, at the head of the talk (audit item 12)", () => {
   const open = async (agentOnline: boolean, withinBusinessHours?: boolean) => {
     vi.spyOn(api, "get").mockImplementation(async (url: string) => {
       if (url === "/identity/me/permissions") return { data: PERMISSIONS };
@@ -121,6 +124,7 @@ describe("the thread header's Sale line (audit item 12)", () => {
       return {
         data: conversationJson({
           agentOnline,
+          assignedAgentName: "Nguyễn Minh",
           ...(withinBusinessHours === undefined
             ? { expectedResponseAt: "2099-11-20T09:00:00Z" }
             : { withinBusinessHours }),
@@ -128,17 +132,19 @@ describe("the thread header's Sale line (audit item 12)", () => {
       };
     });
     renderWithProviders(<ChatThreadScreen conversationId={CONVERSATION_ID} />);
-    await screen.findByText("Sale:");
+    expect((await screen.findByText("Nguyễn Minh")).parentElement).toHaveTextContent(
+      "Nguyễn Minh, nhân viên kinh doanh",
+    );
   };
 
-  it("Sale không trực tuyến: không ghi Ngoại tuyến, vẫn có giờ phản hồi dự kiến", async () => {
+  it("never says somebody is offline; when to expect the answer stands either way", async () => {
     await open(false);
     expect(screen.queryByText(/Ngoại tuyến/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Đang trực tuyến/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Sale dự kiến phản hồi/)).toBeInTheDocument();
+    expect(screen.getByText(/^Dự kiến trả lời trước 16:00/)).toBeInTheDocument();
   });
 
-  it("says Đang trực tuyến only when the BE says the Sale is online", async () => {
+  it("says Đang trực tuyến only when the BE says so", async () => {
     await open(true);
     expect(screen.getByText(/Đang trực tuyến/)).toBeInTheDocument();
   });

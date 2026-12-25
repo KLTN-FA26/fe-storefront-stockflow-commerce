@@ -1,51 +1,47 @@
-import Image from "next/image";
-
+import { ABOUT } from "@/content/pages/about";
 import { cn } from "@/lib/cn";
-import { ABOUT, ABOUT_PICTURE } from "@/content/pages/about";
 
-import { CartonFigure, ProductRow } from "./about-figures";
-import { LampUp } from "./lamp-lit";
-import { openingHeight } from "./opening";
-import { contentContainer, ReadingStretch, ClosingLinks } from "./page-frame";
-import { ReadingBody, type SlotRenderer } from "./reading-page";
+import { InkPatches } from "./about/ink-patches";
+import { PressSheet } from "./about/press-sheet";
+import css from "./about/press.module.css";
+import { Statements } from "./about/statements";
+import { Opening, openingTitle } from "./opening";
+import { PageEnding } from "./page-ending";
 import { Unbroken } from "./unbroken";
 
-/** The about page: one sentence saying what the company does, over the place where it does it: the lamps of the hall
- * are turned on as the page opens. */
-export function AboutPage({ slots }: { slots: Readonly<Record<string, SlotRenderer>> }) {
-  const { title, summary, updated } = ABOUT;
+import type { ReactNode } from "react";
+
+/**
+ * The about page is a sheet of paper cups in the visitor's print, larger than the window. In its bare margin, where a
+ * printer signs, the company says what it is; `imprint` is its registered data. Under it, on the same ink, the three
+ * things a customer should know of it.
+ */
+export function AboutPage({ imprint }: { imprint: ReactNode }) {
+  const { title, summary } = ABOUT;
   return (
-    <div data-ground="slate" className="bg-bg-surface text-ink-primary">
-      <header
-        data-stop=""
-        className={cn(openingHeight, "bg-stock-ink text-stock-paper flex flex-col")}
+    <div data-ground="slate" className={cn(css.press, "bg-bg-surface text-ink-primary")}>
+      <Opening
+        tone="paper"
+        className="flex"
+        behind={
+          <PressSheet className="absolute top-5 right-0 bottom-0 left-[calc(50%-var(--page-w)/2+var(--page-x)+(var(--page-w)-2*var(--page-x))*0.385)] [--piece:28svh]" />
+        }
       >
-        <div className={cn(contentContainer, "shrink-0 pt-9 pb-10")}>
-          <h1 className="text-sub font-semibold">{title}</h1>
-          <p className="heading-page text-chapter mt-2 max-w-[calc(76*var(--u))]">
-            <Unbroken text={summary[0] ?? ""} />
-          </p>
+        <div className="flex w-[calc(28.5*var(--u))] flex-col justify-between gap-y-6 pt-8 pb-10">
+          <div>
+            <h1 className={openingTitle}>{title}</h1>
+            <p id="lam-gi" className="text-section mt-5 font-medium">
+              <Unbroken text={summary} />
+            </p>
+          </div>
+          <InkPatches />
+          <div id="phap-nhan" className="scroll-mt-[calc(var(--header-h)+2rem)]">
+            {imprint}
+          </div>
         </div>
-        <div className="relative flex-1">
-          <Image
-            src={ABOUT_PICTURE.src}
-            alt={ABOUT_PICTURE.alt}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-[50%_54%]"
-          />
-          <LampUp />
-        </div>
-      </header>
-      <ReadingStretch>
-        <ReadingBody
-          content={ABOUT}
-          slots={slots}
-          figures={{ products: <ProductRow />, carton: <CartonFigure /> }}
-        />
-      </ReadingStretch>
-      <ClosingLinks links={ABOUT.related} updated={updated} />
+      </Opening>
+      <Statements />
+      <PageEnding from="about" />
     </div>
   );
 }

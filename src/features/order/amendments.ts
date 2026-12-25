@@ -18,13 +18,14 @@ const SIGNED: ReadonlySet<string> = new Set([
  * What the order page says about the contract after a supplement was applied (flow audit §6.6):
  * Sales redraw it (revision `contractRevision`), then send it again for signing. The customer sees
  * no DRAFT contract (404), so a contract absent or older than that revision is still being redrawn;
- * one sent at that revision waits for the signature; one signed at it needs no word.
+ * one sent at that revision waits for the signature; one signed at it needs no word. Nor does one that names the
+ * supplement it is redrawn for: the contract's own paper, right above, says so.
  */
 export function amendmentContractNotice(
   amendment: OrderAmendment,
   contract: Pick<Contract, "status" | "revision" | "revisingFor"> | null | undefined,
 ): string | null {
-  if (contract?.revisingFor) return S.revisingFor(contract.revisingFor.supplementNumber);
+  if (contract?.revisingFor) return null;
   if (amendment.contractRevision == null && !contract) return null;
   const wanted = amendment.contractRevision ?? null;
   const current = contract?.revision ?? null;

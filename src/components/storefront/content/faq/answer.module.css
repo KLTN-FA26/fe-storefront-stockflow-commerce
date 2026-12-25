@@ -1,0 +1,74 @@
+.field {
+  height: 100%;
+}
+
+/* As tall as the window at most, and it stays in it where the questions beside it are longer than that. */
+.words {
+  position: sticky;
+  top: var(--header-h);
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  width: calc(26 * var(--u));
+  height: min(100%, calc(100svh - var(--header-h)));
+  min-height: fit-content;
+  padding: var(--wall-top) 0 var(--wall-foot) calc(2.5 * var(--u));
+  row-gap: calc(1.4 * var(--u));
+}
+
+/* Beside the page's title; what follows begins beside the first of the questions. */
+.asked {
+  min-height: calc(var(--wall-title) - 1.4 * var(--u));
+  text-wrap: balance;
+}
+
+/* As wide as the field, whatever it says, up to the height a short one may take. */
+.figure {
+  margin: 0 0 0.05em -0.05em;
+  font-size: min(calc(9.4 * var(--u)), calc(23.5 * var(--u) / var(--wide)));
+  line-height: 1.08;
+}
+
+/* Under the small words before it, a letter with two marks above it asks for more room than the line has. */
+.figure[data-stacked] {
+  margin-top: 0.16em;
+}
+
+/* A g, a y or a comma hangs into the line that goes on from it. */
+.figure[data-hangs] {
+  margin-bottom: 0.13em;
+}
+
+.statement {
+  font-size: calc(var(--size) * var(--u));
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+
+.on {
+  margin-top: auto;
+  border-radius: var(--r-sm);
+}
+
+@media (width < 64rem), print, (scripting: none) {
+  .words {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 1.5rem;
+  }
+
+  .asked {
+    display: none;
+  }
+
+  .figure {
+    font-size: 3.5rem;
+  }
+
+  .statement {
+    font-size: 1.5rem;
+  }
+}

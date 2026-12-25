@@ -26,7 +26,7 @@ const PERMISSIONS = {
   dataScope: "OWN",
 };
 const CONTRACT_ID = "66666666-6666-4666-8666-666666666666";
-const PROMPT = "Gửi bản hợp đồng đã ký: chọn file PDF hoặc ảnh";
+const PROMPT = "Gửi hợp đồng đã ký, tệp PDF hoặc ảnh chụp";
 
 beforeEach(() => replace.mockReset());
 afterEach(() => vi.restoreAllMocks());
@@ -53,7 +53,7 @@ describe("the signed contract's hand-off from the order page to the chat (attach
       .spyOn(api, "post")
       .mockResolvedValue({ data: conversationJson({ id: "c-new" }) });
     renderWithProviders(<ChatNewScreen kind="CONTRACT" id={CONTRACT_ID} attach="pdf" />);
-    expect(screen.getByText(/Rồi chọn file đã ký/)).toBeInTheDocument();
+    expect(screen.getByText(/để Quý khách gửi bản đã ký/)).toBeInTheDocument();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat/c-new?attach=pdf"));
     // One request, with the contract as context and no first message.
     expect(post).toHaveBeenCalledTimes(1);
@@ -68,8 +68,8 @@ describe("the signed contract's hand-off from the order page to the chat (attach
     vi.spyOn(api, "get").mockResolvedValue({ data: PERMISSIONS });
     vi.spyOn(api, "post").mockRejectedValue(new ApiError(500, "SERVER_ERROR", "boom"));
     renderWithProviders(<ChatNewScreen kind="CONTRACT" id={CONTRACT_ID} attach="pdf" />);
-    expect(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" })).toBeInTheDocument();
-    expect(screen.getByText("Không mở được cuộc trò chuyện.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mở cuộc trò chuyện" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Chưa mở được cuộc trò chuyện");
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -79,7 +79,7 @@ describe("the signed contract's hand-off from the order page to the chat (attach
     const user = userEvent.setup();
     renderWithProviders(<ChatNewScreen kind="QUOTE" id="q-1" attach="pdf" />);
     expect(screen.queryByText(/hợp đồng đã ký/)).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" }));
+    await user.click(await screen.findByRole("button", { name: "Mở cuộc trò chuyện" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat/c-new"));
   });
 });
@@ -115,9 +115,9 @@ describe("the thread's prompt for the signed contract", () => {
     openThread("?attach=pdf");
     expect(await screen.findByText(PROMPT)).toBeInTheDocument();
     expect(click).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Chọn file hợp đồng" }));
+    await user.click(screen.getByRole("button", { name: "Chọn hợp đồng" }));
     expect(click).toHaveBeenCalledTimes(1);
-    const picker = screen.getByLabelText<HTMLInputElement>("Chọn ảnh hoặc file PDF");
+    const picker = screen.getByLabelText<HTMLInputElement>("Chọn ảnh hoặc tệp PDF");
     expect(picker.accept).toContain("application/pdf");
     expect(picker.accept).toContain("image/jpeg");
   });
@@ -126,7 +126,7 @@ describe("the thread's prompt for the signed contract", () => {
     backend();
     const user = userEvent.setup();
     const updates = openThread("?attach=pdf");
-    await user.click(await screen.findByRole("button", { name: "Ẩn lời nhắc gửi hợp đồng đã ký" }));
+    await user.click(await screen.findByRole("button", { name: "Ẩn lời nhắc gửi hợp đồng" }));
     expect(screen.queryByText(PROMPT)).not.toBeInTheDocument();
     await waitFor(() => expect(updates.at(-1)?.searchParams.has("attach")).toBe(false));
   });
@@ -140,7 +140,7 @@ describe("the thread's prompt for the signed contract", () => {
     const updates = openThread("?attach=pdf");
     await screen.findByText(PROMPT);
     const scan = new File(["%PDF-1.7"], "hop-dong-da-ky.pdf", { type: "application/pdf" });
-    await user.upload(screen.getByLabelText("Chọn ảnh hoặc file PDF"), scan);
+    await user.upload(screen.getByLabelText("Chọn ảnh hoặc tệp PDF"), scan);
     // Choosing alone does not count: the prompt stays until the file is sent.
     expect(screen.getByText(PROMPT)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Gửi tin nhắn" }));
@@ -196,7 +196,7 @@ describe("opening the conversation at once after a quote request (open=now)", ()
     vi.spyOn(api, "get").mockResolvedValue({ data: PERMISSIONS });
     vi.spyOn(api, "post").mockRejectedValue(new ApiError(500, "SERVER_ERROR", "boom"));
     renderWithProviders(<ChatNewScreen kind="DESIGN_PROJECT" id={PROJECT_ID} open="now" />);
-    expect(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mở cuộc trò chuyện" })).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -206,10 +206,10 @@ describe("opening the conversation at once after a quote request (open=now)", ()
     const { unmount } = renderWithProviders(
       <ChatNewScreen kind="DESIGN_PROJECT" id={PROJECT_ID} />,
     );
-    expect(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mở cuộc trò chuyện" })).toBeInTheDocument();
     unmount();
     renderWithProviders(<ChatNewScreen open="now" />);
-    expect(await screen.findByRole("button", { name: "Bắt đầu trò chuyện" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mở cuộc trò chuyện" })).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   });
 });

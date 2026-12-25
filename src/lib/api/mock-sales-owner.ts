@@ -1,11 +1,12 @@
 /**
- * Mock routes for the customer's Sales and the change requests (`/customers/me/sales-owner`, `/sales-options`,
+ * Mock routes for the customer's legal details, their Sales and the change requests (`/customers/me/sales-owner`, `/sales-options`,
  * `/sales-owner-change-requests`) and the public lead form (`POST /public/leads`), over one book per page
  * (mock-fixtures/sales-owner.ts).
  */
 
 import { registerMockRoute } from "./mock-adapter";
 import {
+  MOCK_LEGAL_PROFILE,
   createMockSalesOwnerBook,
   mockLeadResponse,
   type MockSalesOwnerBook,
@@ -26,6 +27,9 @@ const respond = ({ status, data }: { status: number; data: unknown }) => ({
 });
 
 export function registerSalesOwnerMockRoutes(): void {
+  registerMockRoute("GET", "/customers/me/legal-profile", () =>
+    respond({ status: 200, data: MOCK_LEGAL_PROFILE }),
+  );
   registerMockRoute("GET", "/customers/me/sales-owner", () => respond(salesOwner().owner()));
   registerMockRoute("GET", "/customers/me/sales-options", () => respond(salesOwner().options()));
   registerMockRoute("GET", "/customers/me/sales-owner-change-requests", () =>

@@ -1,0 +1,186 @@
+/* The samples of first-paint.tsx. Their places are a little off the pixel grid on purpose: things in motion are. */
+.patch {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.25rem;
+  width: 40rem;
+  height: 3rem;
+  overflow: clip;
+  contain: strict;
+  pointer-events: none;
+  background: var(--stock-paper);
+  color: var(--stock-ink);
+  font-size: 0.875rem;
+}
+.patch > * {
+  flex: none;
+}
+
+/*
+ * Their work is done with the first screen. Left where they are they would be painted once more, in programs of yet
+ * another kind, with whatever changes in the header: the first press there took a quarter of a second.
+ */
+.patch,
+.large {
+  animation: done 1ms step-end 1.2s forwards;
+}
+@keyframes done {
+  to {
+    visibility: hidden;
+  }
+}
+
+.clip {
+  position: relative;
+  width: 1.28rem;
+  height: 1.16rem;
+  margin: 0.15rem;
+  overflow: clip;
+  border-radius: 0.3125rem;
+}
+.clip[data-wide] {
+  width: 18.47rem;
+}
+.patch [data-own] {
+  will-change: transform;
+}
+
+.box,
+.soft,
+.frame,
+.word,
+.lines {
+  position: absolute;
+}
+.box {
+  top: 0.21rem;
+  left: 0.2rem;
+  width: 0.75rem;
+  height: 0.5625rem;
+  background: var(--stock-kraft);
+}
+.soft {
+  top: 0.375rem;
+  left: -0.1875rem;
+  width: 0.75rem;
+  height: 0.5625rem;
+  border-radius: 0.1875rem;
+  background: var(--print-pale);
+}
+.frame {
+  top: 0.75rem;
+  left: 0.3125rem;
+  width: 1.875rem;
+  height: 0.5625rem;
+  border: 1px solid var(--stock-ink);
+}
+.word {
+  top: -0.25rem;
+  left: 0.0625rem;
+}
+.lines {
+  top: 0;
+  left: 0;
+  width: 18.75rem;
+  height: 1.125rem;
+}
+
+.hatch,
+.mixed,
+.shade,
+.glow,
+.cast,
+.plain {
+  width: 0.58rem;
+  height: 0.55rem;
+}
+.hatch {
+  background: linear-gradient(135deg, var(--stock-kraft) 0 2px, transparent 2px 9px);
+}
+.mixed {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--stock-kraft) 40%, var(--stock-ink)) 0 2px,
+    transparent 2px 9px
+  );
+}
+.shade {
+  background: linear-gradient(
+    90deg,
+    var(--stock-ink) 0,
+    var(--print-coffee) 10%,
+    var(--print-brick) 20%,
+    var(--stock-kraft) 40%,
+    var(--print-pale) 60%,
+    transparent
+  );
+}
+.glow {
+  background: radial-gradient(circle, var(--print-pale), transparent);
+}
+.cast {
+  background: var(--stock-white);
+  filter: drop-shadow(var(--sh-leaf));
+}
+.plain {
+  background: var(--print-pale);
+}
+.half {
+  opacity: 0.5;
+  will-change: opacity;
+}
+.shape {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* In the header's own colour, so it cannot be seen there: a layer that lies slanted has edges of its own to soften. */
+.slant {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.25rem;
+  z-index: -1;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: inherit;
+  rotate: 3deg;
+  will-change: transform;
+}
+
+/*
+ * A letter taller than 162px is drawn from a distance field: by one program alone, by another beside a large shape.
+ * Each stands in a layer of its own, for one large shape in a layer changes how everything in it is drawn.
+ */
+.large {
+  position: fixed;
+  top: 0;
+  left: 42rem;
+  z-index: 1;
+  width: 4rem;
+  height: 3rem;
+  overflow: clip;
+  contain: strict;
+  pointer-events: none;
+  background: var(--stock-paper);
+  color: var(--stock-ink);
+  font-size: 11rem;
+  line-height: 3rem;
+}
+
+.large[data-own] {
+  left: 47rem;
+  width: 19rem;
+  background: none;
+  will-change: transform;
+}
+
+.large svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 18.75rem;
+  height: 1.125rem;
+}

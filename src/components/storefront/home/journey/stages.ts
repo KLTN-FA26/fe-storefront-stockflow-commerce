@@ -1,64 +1,94 @@
-import { LANDING_FACTS } from "../data/landing-facts";
+import { FACTS } from "@/content/facts";
 
 import type { LandingAssetId } from "../data/landing-assets";
 
-const F = LANDING_FACTS;
+/** What is said at one place of the journey: a headline and one fact, set where that place's picture has room. */
+export interface Words {
+  /** Where they stand (journey.module.css, `.words[data-copy=…]`), and what the film fades them by. */
+  at: "design" | "quote" | "signed" | "print" | "warehouse" | "truck";
+  /** The headline, broken into the phrases it is read in. */
+  lines: readonly string[];
+  /** The figure it turns on, if it has one, and the rest of the sentence. */
+  figure?: string;
+  fact: string;
+}
 
 export interface Stage {
   id: "design" | "papers" | "print" | "warehouse" | "truck";
   /** The short name on the progress rail. */
   rail: string;
-  /** The headline, already broken into the lines that are revealed one by one. */
-  lines: readonly string[];
-  body: string;
-  /** The one fact, and what it counts. */
-  figure: { value: number | string; unit: string; label: string };
+  words: readonly Words[];
   plate: LandingAssetId;
 }
 
-/**
- * The five stages: one headline, one fact, one line each. No fact stands anywhere else on the page - the contract's
- * other figures are the ledger's (landing-facts.ts).
- */
+/** The five stages of an order. No fact stands anywhere else on the page: the contract's others are the ledger's. */
 export const STAGES: readonly Stage[] = [
   {
     id: "design",
     rail: "Thiết kế",
-    lines: ["Đặt logo lên ly,", "kiểm tra tệp tự động"],
-    body: "Hệ thống kiểm tra định dạng, độ phân giải và vùng in của tệp Quý khách tải lên.",
-    figure: { value: F.imageMinDpi, unit: "DPI", label: "độ phân giải ảnh tối thiểu" },
     plate: "P1",
+    words: [
+      {
+        at: "design",
+        lines: ["Đặt logo", "lên ly"],
+        fact: "Độ phân giải, vùng in và số màu được kiểm tra tự động.",
+      },
+    ],
   },
   {
     id: "papers",
     rail: "Báo giá, hợp đồng",
-    lines: ["Báo giá theo thùng,", "ký hợp đồng bằng OTP"],
-    body: `Hợp đồng ghi rõ các đợt giao hàng và đợt thanh toán. Thời hạn ký mặc định là ${F.contractSigningDays}\u00a0ngày.`,
-    figure: { value: F.quoteValidDays, unit: "ngày", label: "hiệu lực của báo giá" },
     plate: "P8",
+    words: [
+      {
+        at: "quote",
+        lines: ["Báo giá", "theo thùng"],
+        figure: `${FACTS.quoteValidityDays}\u00a0ngày`,
+        fact: "hiệu lực mặc định của báo giá",
+      },
+      {
+        at: "signed",
+        lines: ["Ký hợp đồng", "bằng OTP"],
+        figure: `${FACTS.signDays}\u00a0ngày`,
+        fact: "là thời hạn ký mặc định",
+      },
+    ],
   },
   {
     id: "print",
     rail: "Mẫu in và sản xuất",
-    lines: ["Duyệt mẫu in", "trước khi sản xuất"],
-    body: "Sản xuất hàng loạt được thực hiện theo mẫu in Quý khách đã duyệt.",
-    figure: { value: F.freeSampleRounds, unit: "lần", label: "in mẫu miễn phí mỗi mặt hàng" },
     plate: "S3",
+    words: [
+      {
+        at: "print",
+        lines: ["Duyệt mẫu in", "trước khi sản xuất"],
+        figure: `${FACTS.freeSampleRounds}\u00a0lần`,
+        fact: "in mẫu miễn phí cho mỗi mặt hàng",
+      },
+    ],
   },
   {
     id: "warehouse",
     rail: "Lưu kho",
-    lines: ["Lưu kho", "đến ngày giao hàng"],
-    body: "Vị trí từng thùng được tra cứu bằng mã. Số thùng đã đặt được giữ riêng cho Quý khách đến ngày giao hàng.",
-    figure: { value: 1, unit: "mã", label: "riêng cho từng thùng" },
     plate: "S6",
+    words: [
+      {
+        at: "warehouse",
+        lines: ["Mỗi thùng", "một mã", "riêng"],
+        fact: "Kho tra mã là biết thùng nằm ở vị trí nào.",
+      },
+    ],
   },
   {
     id: "truck",
     rail: "Giao hàng",
-    lines: ["Giao hàng nguyên chuyến,", "theo lịch hợp đồng"],
-    body: "Thanh toán bằng chuyển khoản theo hợp đồng, không thu tiền khi giao hàng.",
-    figure: { value: "Đã gồm", unit: "", label: "phí vận chuyển trong đơn giá" },
     plate: "P5",
+    words: [
+      {
+        at: "truck",
+        lines: ["Giao hàng", "theo lịch trong hợp đồng"],
+        fact: "Quý khách theo dõi từng chuyến xe trong tài khoản.",
+      },
+    ],
   },
 ];

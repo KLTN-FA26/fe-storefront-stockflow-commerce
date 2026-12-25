@@ -22,7 +22,7 @@ export function PlateKeepNote({
   return (
     <p
       className={cn(
-        "text-xs tabular-nums",
+        "text-note tabular-nums",
         expired ? "text-warning-ink font-medium" : "text-ink-secondary",
         className,
       )}

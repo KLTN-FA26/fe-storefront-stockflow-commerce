@@ -1,0 +1,162 @@
+/*
+ * One print over three stocks that run on under both screens: white board, kraft, and clear plastic that lies on the
+ * kraft; a third of the window each, or as much at the sides as the title needs beside the page's edge.
+ */
+.page {
+  --window: max(36rem, 100dvh - var(--header-h));
+  --edge: max(var(--page-x), (100cqw - var(--page-w)) / 2 + var(--page-x));
+  --gutter: 2rem;
+  --seam: max(33.3334cqw, var(--edge) + 4 * var(--text-page-title) + 2 * var(--gutter));
+  /* How much of an ink stands on plastic. */
+  --film-ink: 0.92;
+  /* The lines a sentence over the second screen's foot takes. */
+  --lines: 2;
+  container-type: inline-size;
+}
+@media (width < 74rem) {
+  .page {
+    --gutter: 1rem;
+    --lines: 3;
+  }
+}
+@media (width < 60rem) {
+  .page {
+    --edge: var(--gutter);
+    --seam: 33.3334cqw;
+    --lines: 4;
+  }
+}
+.fields {
+  display: grid;
+  grid-template-columns: var(--seam) minmax(0, 1fr) var(--seam);
+}
+.on-board {
+  --from: 0px;
+  --wide: var(--seam);
+}
+.on-kraft {
+  --from: var(--seam);
+  --wide: calc(100cqw - 2 * var(--seam));
+}
+.on-film {
+  --from: calc(100cqw - var(--seam));
+  --wide: var(--seam);
+}
+
+/* ---------------------------------------------------------------- stocks */
+
+/* `ground` lies under the print, `skin` over it: what the ink misses of the paper, and the light on the plastic. */
+.ground,
+.skin {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.skin {
+  z-index: 20;
+}
+.ground > *,
+.skin > * {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--from);
+  width: var(--wide);
+}
+.ground > * {
+  background-size: 64rem;
+}
+.skin > * {
+  background-size: 32rem;
+}
+.ground .on-board {
+  background-color: var(--stock-white);
+  background-image: url("/print/stock-white.webp");
+}
+.ground .on-kraft {
+  right: 0;
+  width: auto;
+  background-image: url("/print/stock-kraft.webp");
+}
+.ground .on-film {
+  background-color: rgb(from var(--stock-white) r g b / 24%);
+}
+.skin .on-board {
+  background-image: url("/print/tooth-white.webp");
+}
+.skin .on-kraft {
+  background-image: url("/print/tooth-kraft.webp");
+}
+/* Light from one large window lies broadly across the plastic, more of it to be seen on what is bare than on ink. */
+:is(.ground, .skin) .on-film::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    113deg,
+    rgb(from var(--stock-white) r g b / 4%) 12%,
+    rgb(from var(--stock-white) r g b / 12%) 24%,
+    rgb(from var(--stock-white) r g b / 38%) 38%,
+    rgb(from var(--stock-white) r g b / 52%) 46%,
+    rgb(from var(--stock-white) r g b / 40%) 54%,
+    rgb(from var(--stock-white) r g b / 16%) 68%,
+    rgb(from var(--stock-white) r g b / 4%) 82%
+  );
+}
+.skin .on-film::after {
+  opacity: 0.24;
+}
+/* Its cut edge catches the light and keeps some of it from the kraft beside it. */
+:is(.ground, .skin) .on-film::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.ground .on-film::before {
+  right: 100%;
+  width: 1.25rem;
+  background: linear-gradient(
+    to left,
+    rgb(from var(--stock-ink) r g b / 30%),
+    rgb(from var(--stock-ink) r g b / 9%) 40%,
+    transparent
+  );
+}
+.skin .on-film::before {
+  left: 0;
+  width: 0.1875rem;
+  background: rgb(from var(--stock-white) r g b / 80%);
+}
+
+/* ------------------------------------------------------------------ inks */
+
+.field {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--from);
+  width: var(--wide);
+  overflow: clip;
+  --first: var(--ink);
+  --other: var(--second);
+}
+/* Kraft drinks an ink, and its own brown goes into it. White board leaves it as it is. */
+.field.on-kraft {
+  --first: rgb(from var(--ink) calc(r * 0.76) calc(g * 0.6) calc(b * 0.42));
+  --other: rgb(from var(--second) calc(r * 0.76) calc(g * 0.6) calc(b * 0.42));
+}
+.first {
+  fill: var(--first);
+}
+.other {
+  fill: var(--other);
+}
+/* On plastic it lies on top and lets a little light through; white has to be printed there. */
+.on-film .inks {
+  opacity: var(--film-ink);
+}
+.white {
+  fill: var(--stock-white);
+  opacity: 0.96;
+}

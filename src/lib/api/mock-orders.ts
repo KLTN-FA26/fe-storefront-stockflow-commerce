@@ -16,7 +16,7 @@ import { registerDocumentMockRoutes } from "./mock-documents";
 import { registerBankTransferMockRoutes } from "./mock-bank-transfers";
 import { downloadableMockLink } from "./mock-file-link";
 import { MOCK_CUSTOMER_ID } from "./mock-customer-addresses";
-import { MOCK_DESIGN_IDS, MOCK_PROJECT_IDS } from "./mock-fixtures/design-seed";
+import { MOCK_PROJECT_IDS } from "./mock-fixtures/design-seed";
 import {
   createMockOrderBook,
   seedMockOrders,
@@ -31,8 +31,60 @@ import {
   seedMockReturns,
   type MockReturnBook,
 } from "./mock-fixtures/returns";
+import { MOCK_FRESH_ORDER_ID } from "./mock-fixtures/order-fresh";
 import { mockOrderProgress } from "./mock-fixtures/order-progress";
+import {
+  MOCK_ROUGH_ORDER_ID,
+  roughProgress,
+  roughShortfallCards,
+  roughVehicles,
+} from "./mock-fixtures/order-rough";
 import { onMockChatEvent, type MockChatEvent } from "./mock-fixtures/wf02";
+
+/** The part of an order's detail its progress is worked out from. */
+type ProgressOf = Omit<Parameters<typeof mockOrderProgress>[0], "history"> & {
+  timeline: { status: string; occurredAt: string }[];
+};
+
+/** A line of an order as `book.get` answers it: what "Đặt lại" reads of it. */
+interface OrderedLine {
+  sku: string;
+  designName?: string;
+  cartons?: number;
+  unitsPerCarton?: number;
+}
+
+/** The designs the old orders were printed from (the closed project of design-seed-projects.ts), by their goods. */
+const REORDER_DESIGNS = [
+  ["CUP-PET", "7d51f000-0000-4000-8000-000000000602"],
+  ["CUP-KR", "7d51f000-0000-4000-8000-000000000603"],
+  ["LY-GIAY-DEMO-12OZ", "7d51f000-0000-4000-8000-000000000603"],
+  ["LY-GIAY-DEMO-16OZ", "7d51f000-0000-4000-8000-000000000601"],
+  ["BAG-", "7d51f000-0000-4000-8000-000000000604"],
+  ["TUI-", "7d51f000-0000-4000-8000-000000000604"],
+  ["CUP-", "7d51f000-0000-4000-8000-000000000601"],
+] as const;
+
+/** An old order's goods as lines of a request: each design once, so a second paper cup is one not approved yet. */
+function reorderLines(lines: readonly OrderedLine[]) {
+  const taken = new Set<string>();
+  return lines.map(({ sku, designName, cartons, unitsPerCarton }) => {
+    const designId =
+      REORDER_DESIGNS.find(([start, id]) => sku.startsWith(start) && !taken.has(id))?.[1] ?? null;
+    if (designId) taken.add(designId);
+    return {
+      sku,
+      designName: designName ?? null,
+      designId,
+      designSnapshotId: null,
+      cartons: cartons ?? 0,
+      unitsPerCarton: unitsPerCarton ?? null,
+      requestable: designId !== null,
+      blockedReason: designId ? null : "DESIGN_NOT_APPROVED",
+      purchasability: "PURCHASABLE",
+    };
+  });
+}
 
 const respond = (result: MockResult) => ({ status: result.status, data: result.data, headers: {} });
 
@@ -94,13 +146,13 @@ export function registerOrderMockRoutes(
   registerMockRoute("GET", "/orders/me/:orderId", (config) =>
     respond(book.get(pathParams(config).orderId ?? "")),
   );
-  // "Đặt lại" (HOP-DONG-API-B §B6): an order the customer sees, read as the quote request of the cups project with the
-  // approved cup; one line is blocked for its design and one is plain goods. Another customer's order is a 404, as is a
-  // DRAFT (the order book hides those).
+  // "Đặt lại" (HOP-DONG-API-B §B6): the goods of an order the customer sees, read as a quote request of the project
+  // they were designed in. Another customer's order is a 404, as is a DRAFT (the order book hides those).
   registerMockRoute("GET", "/orders/me/:orderId/reorder-draft", (config) => {
     const orderId = pathParams(config).orderId ?? "";
     const found = book.get(orderId);
     if (found.status !== 200) return respond(found);
+    const { lines } = (found.data as { data: { lines: OrderedLine[] } }).data;
     return respond({
       status: 200,
       data: {
@@ -111,71 +163,42 @@ export function registerOrderMockRoutes(
           desiredBatchCount: 2,
           projects: [
             {
-              projectId: MOCK_PROJECT_IDS.cups,
-              projectName: "Bộ ly quán Nhà Mình",
-              projectStatus: "ACTIVE",
-              lines: [
-                {
-                  sku: "CUP-PAPER-12OZ-WHT",
-                  designName: "Ly cà phê Nhà Mình 12oz",
-                  designId: MOCK_DESIGN_IDS.approved,
-                  designSnapshotId: MOCK_DESIGN_IDS.approvedSnapshot,
-                  cartons: 14,
-                  unitsPerCarton: 1000,
-                  requestable: true,
-                  blockedReason: null,
-                  purchasability: "PURCHASABLE",
-                },
-                {
-                  sku: "CUP-PAPER-8OZ-WHT",
-                  designName: "Ly cà phê Sáng 8oz",
-                  designId: MOCK_DESIGN_IDS.pending,
-                  designSnapshotId: null,
-                  cartons: 6,
-                  unitsPerCarton: 1000,
-                  requestable: false,
-                  blockedReason: "DESIGN_NOT_APPROVED",
-                  purchasability: "PURCHASABLE",
-                },
-              ],
+              projectId: MOCK_PROJECT_IDS.closed,
+              projectName: "Ly và túi mang đi",
+              // Closed, and still asked for: a closed project takes designs already approved.
+              projectStatus: "ARCHIVED",
+              lines: reorderLines(lines),
             },
           ],
-          withoutProject: [
-            {
-              sku: "LID-90-PP",
-              designName: null,
-              designId: null,
-              designSnapshotId: null,
-              cartons: 4,
-              unitsPerCarton: 1000,
-              requestable: false,
-              blockedReason: "NO_DESIGN",
-              purchasability: "PURCHASABLE",
-            },
-          ],
+          withoutProject: [],
         },
         timestamp: new Date().toISOString(),
       },
     });
   });
-  // BE CustomerShippingController: the mock books no vehicle, so an order of the customer has none
-  // (the page then shows no tracking instead of a failed read on every shipped order).
+  // BE CustomerShippingController: the mock books no vehicle, so an order of the customer has none, but for the one
+  // whose delivery is told in full (mock-fixtures/order-rough.ts). The page of the others shows no tracking.
   registerMockRoute("GET", "/fulfillment/orders/me/:orderId/vehicles", (config) => {
-    const found = book.get(pathParams(config).orderId ?? "");
+    const orderId = pathParams(config).orderId ?? "";
+    const found = book.get(orderId);
     return found.status === 200
-      ? { status: 200, data: { success: true, data: [] }, headers: {} }
+      ? {
+          status: 200,
+          data: { success: true, data: orderId === MOCK_ROUGH_ORDER_ID ? roughVehicles : [] },
+          headers: {},
+        }
       : respond(found);
   });
   // BE OrderProgressController#mine: the order by delivery batch (mock-fixtures/order-progress.ts).
   registerMockRoute("GET", "/fulfillment/orders/me/:orderId/progress", (config) => {
     const found = book.get(pathParams(config).orderId ?? "");
     if (found.status !== 200) return respond(found);
-    const order = (found.data as { data: Parameters<typeof mockOrderProgress>[0] }).data;
-    return {
-      status: 200,
-      data: { success: true, data: mockOrderProgress(order) },
-      headers: {},
-    };
+    const order = (found.data as { data: ProgressOf }).data;
+    const progress =
+      order.orderId === MOCK_ROUGH_ORDER_ID
+        ? roughProgress
+        : mockOrderProgress({ ...order, history: order.timeline });
+    return { status: 200, data: { success: true, data: progress }, headers: {} };
   });
   registerMockRoute("GET", "/einvoices/me", (config) =>
     respond(book.myEInvoices(queryParams(config))),
@@ -196,6 +219,10 @@ export function registerOrderMockRoutes(
   registerMockRoute("GET", "/refunds/me/orders/:orderId", (config) =>
     respond(book.myOrderRefund(pathParams(config).orderId ?? "")),
   );
+  registerMockRoute("POST", "/orders/me/:orderId/payables/:payableId/choice", (config) => {
+    const { orderId = "", payableId = "" } = pathParams(config);
+    return respond(book.choosePayable(orderId, payableId, bodyOf(config)));
+  });
   registerMockRoute("GET", "/installments/me", (config) =>
     respond(book.myInstallments(queryParams(config))),
   );
@@ -211,35 +238,21 @@ export function registerOrderMockRoutes(
   registerMockRoute("GET", "/installments/me/:installmentId", (config) =>
     respond(book.installment(pathParams(config).installmentId ?? "")),
   );
-  // P7 (hợp đồng API P7 §C): mock không ghi kết quả giao nên không lập thẻ "Giao thiếu N thùng" — không bịa thẻ.
+  // P7 (hợp đồng API P7 §C): the mock records no result of a delivery, so only the order whose delivery is told in full
+  // (mock-fixtures/order-rough.ts) has a "Giao thiếu N thùng" card.
   registerMockRoute("GET", "/orders/me/:orderId/shortfall-cards", (config) => {
-    const found = book.get(pathParams(config).orderId ?? "");
+    const orderId = pathParams(config).orderId ?? "";
+    const found = book.get(orderId);
     return found.status === 200
-      ? { status: 200, data: { success: true, data: [] }, headers: {} }
+      ? {
+          status: 200,
+          data: { success: true, data: orderId === MOCK_ROUGH_ORDER_ID ? roughShortfallCards : [] },
+          headers: {},
+        }
       : respond(found);
   });
-  // P8 (hợp đồng API P8 §D1): mock không sinh số phải trả khách nên không có khoản trừ — không bịa khoản trừ.
-  registerMockRoute("GET", "/customer-credits/me/summary", () => ({
-    status: 200,
-    data: { success: true, data: { currency: "VND", openCount: 0, remaining: 0 } },
-    headers: {},
-  }));
-  registerMockRoute("GET", "/customer-credits/me", () => ({
-    status: 200,
-    data: {
-      success: true,
-      data: {
-        items: [],
-        page: 0,
-        size: 200,
-        totalElements: 0,
-        totalPages: 0,
-        hasNext: false,
-        hasPrevious: false,
-      },
-    },
-    headers: {},
-  }));
+  registerMockRoute("GET", "/customer-credits/me/summary", () => respond(book.myCreditTotals()));
+  registerMockRoute("GET", "/customer-credits/me", () => respond(book.myCredits()));
   registerMockRoute("POST", "/orders/:orderId/cancellation", (config) =>
     respond(book.cancel(pathParams(config).orderId ?? "", bodyOf(config))),
   );
@@ -252,7 +265,7 @@ function defaultReturnBook(book: MockOrderBook): MockReturnBook {
     book.customerId,
     orderOf,
     seedMockReturns(book.customerId, orderOf, {
-      awaiting: seededMockOrderId(seededMockOrderIndex("DELIVERED")),
+      awaiting: MOCK_FRESH_ORDER_ID,
       resolved: seededMockOrderId(seededMockOrderIndex("RETURNED")),
     }),
   );
@@ -273,7 +286,12 @@ export function registerReturnMockRoutes(returns: MockReturnBook): void {
     respond(returns.beginUpload(pathParams(config).returnId ?? "", bodyOf(config))),
   );
   registerMockRoute("PUT", "/__mock-storage/:uploadId", (config) =>
-    respond(returns.receiveUpload(pathParams(config).uploadId ?? "")),
+    respond(
+      returns.receiveUpload(
+        pathParams(config).uploadId ?? "",
+        config.data instanceof Blob ? URL.createObjectURL?.(config.data) : undefined,
+      ),
+    ),
   );
   // One path, two bodies as on the BE: multipart `file`, or JSON `{uploadId}` of a signed upload.
   registerMockRoute("POST", "/returns/:returnId/evidence", (config) => {

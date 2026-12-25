@@ -1,5 +1,7 @@
-import { PRINT_ZONES } from "../data/landing-assets";
-import { printBand } from "./cup-composite";
+import { cardRests } from "./card";
+import { CUP_WALL, printBand } from "./cup-composite";
+import { ROOM_LIGHT } from "./cup-photo";
+import { buildProgram } from "./gl-program";
 
 /**
  * The print band as a real sheet of paper: wrapped round the photographed cup, opened, laid flat as the template a
@@ -18,7 +20,7 @@ import { printBand } from "./cup-composite";
 
 // ---- the band's figures, in the cup picture's own pixels (800 x 1000)
 const PICTURE = { width: 800, height: 1000 } as const;
-const zone = PRINT_ZONES.cup;
+const zone = CUP_WALL;
 const AXIS = ((zone.centre + zone.footCentre) / 2) * PICTURE.width;
 /** Where the cup's axis is across its picture. */
 export const CUP_AXIS = AXIS / PICTURE.width;
@@ -142,12 +144,7 @@ float noise(vec2 p) {
 float fibre(vec2 p) {
   return noise(p * vec2(0.16, 0.62)) * 0.5 + noise(p * vec2(0.5, 0.21) + 31.0) * 0.3 + noise(p * 0.035) * 0.4 - 0.6;
 }
-vec3 plate(vec3 c) { // what the stylesheet does to the cup's picture: the cut-out brought into the room's light
-  c *= 0.94;
-  vec3 s = vec3(dot(c, vec3(.393, .769, .189)), dot(c, vec3(.349, .686, .168)), dot(c, vec3(.272, .534, .131)));
-  c = mix(c, s, 0.12);
-  return mix(vec3(dot(c, vec3(.213, .715, .072))), c, 1.06);
-}
+const vec3 ROOM = vec3(${ROOM_LIGHT.join()}); // the photograph has it already (cup-photo.ts)
 void main() {
   float along = vBand.x, down = vBand.y, opened = vBand.z;
   float widen = mix(size.z, size.w, down / size.y);
@@ -174,7 +171,9 @@ void main() {
 
   // On the cup: the photograph's light.
   vec4 shot = texture(photo, (vStage - cupBox.xy) / cupBox.zw);
-  vec3 onCup = plate(ink * shot.rgb) * (1.0 + grain * 0.07);
+  // Cut out by hand it is not quite solid anywhere: what lies under it would show through as a ghost.
+  shot.a = min(1.0, shot.a * 1.012);
+  vec3 onCup = ink * shot.rgb * (1.0 + grain * 0.07);
   // Off it: the lamp above on the right, the room from the left, the sheet's own shading.
   vec3 lamp = normalize(vec3(0.42, 0.62, 0.66));
   float key = max(dot(n, lamp), 0.0);
@@ -182,7 +181,7 @@ void main() {
   vec3 light = vec3(1.0, 0.975, 0.93) * key * 0.9 + vec3(0.72, 0.78, 0.84) * room * 0.2 + 0.1;
   if (!front_) light = max(light * 0.62, vec3(0.42));
   float sheen = pow(max(dot(reflect(-lamp, n), vec3(0.0, 0.0, 1.0)), 0.0), 18.0) * covered;
-  vec3 free = plate(ink * light * (1.0 + grain * 0.1)) + sheen * vec3(0.10, 0.095, 0.08);
+  vec3 free = ink * light * ROOM * (1.0 + grain * 0.1) + sheen * vec3(0.10, 0.095, 0.08);
   // The cut edge catches the light.
   free += (1.0 - smoothstep(0.0, 2.6, edge)) * 0.09;
 
@@ -240,28 +239,12 @@ function turner(pose: BandPose) {
   };
 }
 
-function compile(gl: WebGL2RenderingContext): WebGLProgram | null {
-  const program = gl.createProgram();
-  for (const [kind, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
-  ] as const) {
-    const shader = gl.createShader(kind);
-    if (!shader) return null;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(program);
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
-  if (process.env.NODE_ENV !== "production") console.warn(gl.getProgramInfoLog(program));
-  gl.deleteProgram(program);
-  return null;
-}
-
-/** Sets the sheet up on `canvas`; null without WebGL 2, and then the cup keeps its printed band. */
-export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): BandScene | null {
+/** Sets the sheet up on `canvas`; null without WebGL 2, and then the cup keeps the print drawn on it (cup-composite.ts). */
+export async function mountBand(
+  canvas: HTMLCanvasElement,
+  cup: CanvasImageSource,
+): Promise<BandScene | null> {
+  await cardRests();
   const gl = canvas.getContext("webgl2", {
     alpha: true,
     antialias: true,
@@ -269,7 +252,7 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
     powerPreference: "low-power",
   });
   if (!gl || gl.isContextLost()) return null;
-  const program = compile(gl);
+  const program = await buildProgram(gl, VERTEX, FRAGMENT);
   if (!program) return null;
   gl.useProgram(program);
 
@@ -280,7 +263,7 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
     names.map((name) => [name, gl.getUniformLocation(program, name)]),
   ) as Record<(typeof names)[number], WebGLUniformLocation | null>;
 
-  // ---- the sheet's grid; the cup it stands round, seen only by the depth test
+  // ---- the sheet's grid
   const vertices = new Float32Array((TOTAL + 1) * (ROWS + 3) * STRIDE);
   const lines = ROWS + 3;
   const indices = new Uint16Array(TOTAL * (lines - 1) * 6);
@@ -293,35 +276,33 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
       n += 6;
     }
   }
-  const CUP_SIDES = 48;
-  const block = new Float32Array((CUP_SIDES + 1) * 2 * STRIDE);
-  const makeArray = (data: Float32Array, use: number) => {
-    const array = gl.createVertexArray();
-    const buffer = gl.createBuffer();
-    gl.bindVertexArray(array);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, use);
-    for (const [slot, count, offset] of [
-      [0, 3, 0],
-      [1, 3, 3],
-      [2, 4, 6],
-    ] as const) {
-      gl.enableVertexAttribArray(slot);
-      gl.vertexAttribPointer(slot, count, gl.FLOAT, false, STRIDE * 4, offset * 4);
-    }
-    return { array, buffer };
-  };
-  const sheet = makeArray(vertices, gl.DYNAMIC_DRAW);
+  const sheet = gl.createVertexArray();
+  const buffer = gl.createBuffer();
+  gl.bindVertexArray(sheet);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
+  for (const [slot, count, offset] of [
+    [0, 3, 0],
+    [1, 3, 3],
+    [2, 4, 6],
+  ] as const) {
+    gl.enableVertexAttribArray(slot);
+    gl.vertexAttribPointer(slot, count, gl.FLOAT, false, STRIDE * 4, offset * 4);
+  }
   const elements = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-  const solid = makeArray(block, gl.DYNAMIC_DRAW);
+  // The printed side, as the triangles above go round it.
+  gl.frontFace(gl.CW);
 
   // ---- textures: the artwork, the one before it, the photograph of the bare cup
   const makeTexture = (unit: number, mips: boolean) => {
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
+    // Until it has a picture: a texture without any is not one the browser draws with.
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(
@@ -494,41 +475,30 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
       const key = `${ink}|${text}`;
       if (!ink || key === drawn) return;
       if (keepOld && drawn) current = 1 - current;
-      const first = !drawn;
       drawn = key;
-      const art = printBand(ink, text);
-      for (const index of first || !keepOld ? [0, 1] : [current]) {
-        gl.activeTexture(gl.TEXTURE0 + index);
-        gl.bindTexture(gl.TEXTURE_2D, arts[index]!);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-      }
+      gl.activeTexture(gl.TEXTURE0 + current);
+      gl.bindTexture(gl.TEXTURE_2D, arts[current]!);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, printBand(ink, text));
+      gl.generateMipmap(gl.TEXTURE_2D);
+      if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     },
     draw(pose) {
       gl.clearColor(0, 0, 0, 0);
-      gl.depthMask(true);
-      gl.colorMask(true, true, true, true);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (!drawn || pose.opacity <= 0) return;
       const k = pose.cupHeight / PICTURE.height;
-      /** Rolls the grid for a pose and sets the lens for it. */
-      const set = (next: BandPose) => {
+      /** Rolls the grid for a pose, sets the lens for it and draws it. */
+      const paper = (next: BandPose, free: boolean) => {
         roll(next);
         const eye = eyeOf(next, k);
-        gl.bindVertexArray(sheet.array);
-        gl.bindBuffer(gl.ARRAY_BUFFER, sheet.buffer);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
         gl.uniform2f(at.eye, eye.x, eye.y);
         gl.uniform1f(at.lens, eye.lens);
-      };
-      const paper = () => {
-        gl.uniform1f(at.opacity, pose.opacity);
+        gl.uniform1f(at.free_, free ? 1 : 0);
         gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
       };
 
       gl.uniform2f(at.stage, size.width, size.height);
-      gl.uniform1f(at.free_, 0);
       gl.uniform1i(at.art, current);
       gl.uniform1i(at.before, 1 - current);
       gl.uniform1i(at.photo, 2);
@@ -542,60 +512,28 @@ export function mountBand(canvas: HTMLCanvasElement, cup: HTMLImageElement): Ban
       gl.uniform4f(at.size, ARC * MIDDLE, SLANT, OUTER / MIDDLE, INNER / MIDDLE);
       gl.uniform1f(at.wipe, pose.wipe);
       gl.uniform1f(at.turn, pose.turn);
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthFunc(gl.LEQUAL);
+      gl.uniform1f(at.opacity, pose.opacity);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-      // The cup hides what is behind it, until the sheet has left it.
-      if (pose.place < 1) {
-        const eye = eyeOf({ ...pose, place: 0 }, k);
-        gl.uniform2f(at.eye, eye.x, eye.y);
-        gl.uniform1f(at.lens, eye.lens);
-        const cupTop = pose.cupY - pose.cupHeight / 2;
-        let o = 0;
-        for (let i = 0; i <= CUP_SIDES; i += 1) {
-          const angle = (i / CUP_SIDES) * Math.PI * 2;
-          for (const down of [115, 915]) {
-            const wall = R_TOP + ((R_FOOT - R_TOP) * (down - zone.top * 1000)) / WALL;
-            const radius = wall * 0.982;
-            block[o] = pose.cupX + Math.sin(angle) * radius * k;
-            block[o + 1] = cupTop + down * k;
-            block[o + 2] = Math.cos(angle) * radius * k;
-            // Well inside the band, where nothing is cut off.
-            block[o + 6] = block[o + 7] = SLANT / 2;
-            o += STRIDE;
-          }
-        }
-        gl.bindVertexArray(solid.array);
-        gl.bindBuffer(gl.ARRAY_BUFFER, solid.buffer);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, block);
-        gl.colorMask(false, false, false, false);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, (CUP_SIDES + 1) * 2);
-        gl.colorMask(true, true, true, true);
-      }
-
-      if (pose.open <= 0 && pose.place <= 0) {
-        set(pose);
-        paper();
-        return;
-      }
       // The cup keeps its print: what comes off is the template it was printed from. The turns are the free sheet's; with
-      // them the print would sink into the cup and come out of it again in splinters.
-      set({ ...pose, open: 0, place: 0, lean: 0, swing: 0, tilt: 0 });
-      paper();
+      // them the print would sink into the cup and come out of it again in splinters. Only its printed side is drawn:
+      // through the soft edge of the photograph the bare inside of the far half showed as a pale line down the cup.
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      paper({ ...pose, open: 0, place: 0, lean: 0, swing: 0, tilt: 0 }, false);
+      gl.disable(gl.CULL_FACE);
+      if (pose.open <= 0 && pose.place <= 0) return;
       // It comes out from behind the cup: whatever the moment, the cup stands whole and its print is seen once.
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      set(pose);
-      gl.uniform1f(at.free_, 1);
-      paper();
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      paper(pose, true);
     },
     dispose() {
       gl.deleteProgram(program);
       for (const texture of [...arts, photo]) gl.deleteTexture(texture);
-      for (const buffer of [sheet.buffer, solid.buffer, elements]) gl.deleteBuffer(buffer);
-      gl.deleteVertexArray(sheet.array);
-      gl.deleteVertexArray(solid.array);
+      for (const each of [buffer, elements]) gl.deleteBuffer(each);
+      gl.deleteVertexArray(sheet);
     },
   };
 }
