@@ -1,612 +1,315 @@
 /**
- * Demo conversations of chat by deal, option A (contract `chat-deal-api.md`, mockup `chat-deal-mockup.html`):
+ * Demo conversations of chat by deal, option A (contract `chat-deal-api.md`):
  *
- * - "Ly giấy Tết 2027": two deals the customer sees (cups: quote → order → contract → installments → a delivered
- *   batch → an invoice; lids: a request and a quote waiting for them), "Thiết kế" messages, a message of no deal, a
- *   Sales message of a deal still in draft (the customer sees it untagged), and replies that joined their deal.
- * - "Hộp bánh Trung thu": four deals, so the filter row folds them into its "Giao dịch 4 ▾" menu.
- *
- * Built by the chat mock's own writers, so seq, ids and views follow the same rules as everything else.
+ * - "Bộ ly quán Nhà Mình": an order whose print sample waits to be approved, one that leaves once its second part is
+ *   paid, a quote to answer, messages about the design, one of a deal still in draft (the customer sees it untagged) and
+ *   replies that joined their deal.
+ * - "Ly và túi Trung thu": four orders, one of them on its way, and a request being priced.
  *
  * Mock layer only.
  */
 
-import type { StoredConversation, StoredMessage } from "./chat";
-import type { MockDeal } from "./chat-deals";
+import { dealOfOrder, papersOf, reachedAt, sampleOf } from "./chat-seed-order-papers";
 import {
-  MOCK_AGENT,
-  localContractPayload,
-  localQuotePayload,
-  localTransferPayload,
-} from "./chat-seed";
-import { MOCK_DESIGN_IDS } from "./design-seed";
+  clock,
+  DAY,
+  emptyTalk,
+  HOUR,
+  office,
+  officeBefore,
+  talkWriter,
+  workday,
+  type ChatSeedContext,
+  type Payload,
+} from "./chat-seed-writer";
+import { MOCK_BROWN_BAG, MOCK_RED_CUP } from "./deal-goods";
+import { mockSourceQuoteId, seededMockOrderId } from "./orders";
+import { createMockQuoteBook, mockQuoteSeed } from "./quotes";
+import { MOCK_QUOTE_IDS } from "./wf02";
 
 export const MOCK_CHAT_DEAL_IDS = {
-  /** Two deals, "Thiết kế", replies: the demo of the filter row and the panel grouped by deal. */
+  /** Three deals, "Thiết kế", replies: every step of an order side by side. */
   projectThread: "c4a70000-0000-4000-8000-000000000010",
-  /** Four deals: the filter row's menu. */
+  /** Four deals. */
   manyDealsThread: "c4a70000-0000-4000-8000-000000000011",
 } as const;
 
-/** Deal keys are UUIDv7 quote ids: they sort in the order the quotes were made. */
-export const MOCK_DEAL_KEYS = {
-  cups: "0193a0b4-0000-7000-8000-000000000012",
-  lids: "0193f0c2-0000-7000-8000-000000000019",
-  /** Sales' draft: the customer cannot see it yet. */
-  draft: "0194a100-0000-7000-8000-000000000021",
-  boxes: [
-    "0193d000-0000-7000-8000-000000000001",
-    "0193d000-0000-7000-8000-000000000002",
-    "0193d000-0000-7000-8000-000000000003",
-    "0193d000-0000-7000-8000-000000000004",
-  ],
+/** The orders of the two conversations, as the order mock numbers them. */
+const ORDER = {
+  /** Its second sample waits for the customer. */
+  sampled: seededMockOrderId(13),
+  /** Ready to leave, its second part unpaid. */
+  packed: seededMockOrderId(22),
+  /** On its way. */
+  shipped: seededMockOrderId(14),
+  older: [seededMockOrderId(15), seededMockOrderId(8), seededMockOrderId(19)],
 } as const;
 
-// The design mock seeds the same two projects (`MOCK_PROJECT_IDS.tet` / `.mooncake`, pinned by chat-deals.test). They
-// are written out, not imported: the chat mock must seed even when the design mock's seed module is unavailable.
-const PROJECT = { id: "5a1e3300-0000-4000-8000-0000000000a1", name: "Ly giấy Tết 2027" };
-const BOX_PROJECT = { id: "5a1e3300-0000-4000-8000-0000000000a2", name: "Hộp bánh Trung thu" };
-const CUPS_ORDER = { id: "0193b7aa-0000-7000-8000-000000000034", number: "SO-20261120-0034" };
-const CUPS_CONTRACT = { id: "0193c1d0-0000-7000-8000-000000000021", number: "HD-20261120-0021" };
+/** A deal's key is the id of its standard quote. */
+export const MOCK_DEAL_KEYS = {
+  sampled: mockSourceQuoteId(ORDER.sampled),
+  packed: mockSourceQuoteId(ORDER.packed),
+  quoted: MOCK_QUOTE_IDS.sent,
+  /** Still being drawn up: the customer cannot see it yet. */
+  draft: "5a1e0000-0000-4000-8000-0000000000d1",
+  festival: [ORDER.shipped, ...ORDER.older].map(mockSourceQuoteId),
+} as const;
 
-type Post = (
-  c: StoredConversation,
-  message: Omit<StoredMessage, "id" | "seq" | "sentAt" | "attachments" | "deleted"> &
-    Partial<Pick<StoredMessage, "sentAt" | "attachments">>,
-) => StoredMessage;
+// The design mock seeds the same two projects (`MOCK_PROJECT_IDS.cups` / `.mooncake`, pinned by chat-deals.test) and
+// their requests. They are written out, not imported: the chat mock must seed even when the design mock's seed module is
+// unavailable.
+const CAFE = {
+  id: "5a1e3300-0000-4000-8000-000000000001",
+  name: "Bộ ly quán Nhà Mình",
+  requestId: "d36f0e4d-7781-46b4-82aa-30fbdc088c22",
+};
+const FESTIVAL = {
+  id: "5a1e3300-0000-4000-8000-0000000000a2",
+  name: "Ly và túi Trung thu",
+  requestId: "39ab7bd9-70f6-4e68-8623-359bd97d0a22",
+};
 
-export interface DealSeedContext {
-  customerId: string;
-  at: Date;
-  add: (c: StoredConversation) => void;
-  post: Post;
-  attach: (
-    c: StoredConversation,
-    kind: string,
-    refId: string,
-    label?: string,
-    status?: string,
-  ) => void;
-  register: (deal: MockDeal) => void;
-}
-
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-
-const conversation = (id: string, customerId: string, createdAt: string): StoredConversation => ({
-  id,
-  customerId,
-  status: "ACTIVE",
-  agentOnline: true,
-  assigned: true,
-  createdAt,
-  contexts: [],
-  messages: [],
-  customerReadSeq: 0,
-  general: false,
+const requestOf = (
+  project: typeof CAFE,
+  requestedAt: string,
+  designs: readonly (readonly [id: string, name: string, cartons: number])[],
+  fields: Payload,
+): Payload => ({
+  scope: "PROJECT",
+  requestId: project.requestId,
+  projectId: project.id,
+  projectName: project.name,
+  desiredDeliveryDate: new Date(Date.parse(requestedAt) + 45 * DAY).toISOString().slice(0, 10),
+  requestedAt,
+  lines: designs.map(([id, designName, cartons]) => ({
+    designId: `7d51f000-0000-4000-8000-000000000${id}`,
+    designName,
+    designStatus: "APPROVED",
+    customerSku: null,
+    cartons,
+  })),
+  ...fields,
 });
 
-/** A QUOTE card's payload for one line of `cartons` at `unitPrice`, 10% VAT. */
-function quote(
-  at: Date,
-  fields: {
-    id: string;
-    number: string;
-    status: string;
-    project: { id: string; name: string };
-    name: string;
-    cartons: number;
-    unitPrice: number;
-    validDays?: number;
-  },
-) {
-  const units = fields.cartons * 1000;
-  const lineTotal = units * fields.unitPrice;
-  return {
-    ...localQuotePayload(at),
-    id: fields.id,
-    quoteId: fields.id,
-    number: fields.number,
-    status: fields.status,
-    projectId: fields.project.id,
-    projectName: fields.project.name,
-    version: 1,
-    validUntil: new Date(at.getTime() + (fields.validDays ?? 10) * DAY).toISOString(),
-    lines: [
-      {
-        id: `${fields.id.slice(0, 24)}0000000000aa`,
-        lineNo: 1,
-        sku: null,
-        name: fields.name,
-        designName: fields.name,
-        cartons: fields.cartons,
-        unitsPerCarton: 1000,
-        units,
-        unitPrice: fields.unitPrice,
-        lineTotal,
-      },
-    ],
-    proposedTotal: Math.round(lineTotal * 1.1),
-  };
-}
+/** A quote's card payload: the quote mock's own, else (tests) read from the same seed. */
+const quoteOf = (ctx: ChatSeedContext, quoteId: string): Payload =>
+  ctx.quotePayload(quoteId) ??
+  createMockQuoteBook(ctx.customerId, mockQuoteSeed(ctx.customerId, ctx.at), {
+    now: () => ctx.at,
+  }).cardPayload(quoteId) ??
+  {};
 
-function seedProjectThread(ctx: DealSeedContext, ago: (ms: number) => string) {
-  const { at, post } = ctx;
-  const agent = { senderId: MOCK_AGENT.id, senderName: MOCK_AGENT.name };
-  const customer = { senderId: ctx.customerId, senderName: "Bạn" };
-  const shown = { visibility: "CUSTOMER" as const };
+function seedProjectTalk(ctx: ChatSeedContext) {
+  const { at } = ctx;
+  const ago = (days: number) => new Date(at.getTime() - days * DAY).toISOString();
+  const packed = ctx.order(ORDER.packed);
+  const sampled = ctx.order(ORDER.sampled);
+  const quote = quoteOf(ctx, MOCK_DEAL_KEYS.quoted);
+  const opened = officeBefore(packed.placedAt, 9, "09:12");
 
+  const c = emptyTalk(MOCK_CHAT_DEAL_IDS.projectThread, ctx.customerId, { createdAt: opened });
+  ctx.add(c);
+  ctx.attach(c, "DESIGN_PROJECT", CAFE.id, CAFE.name, "ACTIVE");
+  for (const order of [packed, sampled]) {
+    ctx.attach(c, "ORDER", order.orderId, order.orderNumber, order.status);
+    ctx.register(dealOfOrder(order, CAFE));
+  }
+  ctx.attach(c, "QUOTE", MOCK_DEAL_KEYS.quoted, String(quote.number), String(quote.status));
+  const waiting = { projectId: CAFE.id, order: null, contract: null, installments: null };
   ctx.register({
-    key: MOCK_DEAL_KEYS.cups,
-    projectId: PROJECT.id,
+    ...waiting,
+    key: MOCK_DEAL_KEYS.quoted,
     quote: {
-      id: MOCK_DEAL_KEYS.cups,
-      number: "QT-20261118-0012",
-      status: "CONVERTED",
+      id: MOCK_DEAL_KEYS.quoted,
+      number: String(quote.number),
+      status: String(quote.status),
       visible: true,
     },
-    order: {
-      ...CUPS_ORDER,
-      status: "SHIPPED",
-      total: 96_800_000,
-      currency: "VND",
-      visible: true,
-    },
-    contract: { ...CUPS_CONTRACT, status: "SIGNED", visible: true },
-    installments: {
-      paid: 2,
-      total: 3,
-      paidAmount: 67_760_000,
-      totalAmount: 96_800_000,
-      outstanding: 29_040_000,
-      nextDueDate: new Date(at.getTime() + 14 * DAY).toISOString().slice(0, 10),
-      nextDueAmount: 29_040_000,
-    },
-    shipping: {
-      deliveryBatches: 2,
-      shipments: [
-        {
-          id: "0193d2a0-0000-7000-8000-000000000007",
-          code: "SH-20261129-0007",
-          status: "DELIVERED",
-          deliveryBatchSeq: 1,
-          handedOverAt: ago(6 * DAY + 8 * HOUR),
-          outcomeAt: ago(6 * DAY),
-        },
-      ],
-    },
-    invoices: [
-      {
-        id: "0193e0f0-0000-7000-8000-000000000123",
-        code: "EI-20261130-0123",
-        symbol: "C26TAA",
-        invoiceNumber: 123,
-        issueDate: ago(5 * DAY).slice(0, 10),
-        grandTotal: 48_400_000,
-        currency: "VND",
-        status: "ISSUED",
-      },
-    ],
-  });
-  ctx.register({
-    key: MOCK_DEAL_KEYS.lids,
-    projectId: PROJECT.id,
-    quote: { id: MOCK_DEAL_KEYS.lids, number: "QT-20261126-0019", status: "SENT", visible: true },
-    order: null,
-    contract: null,
-    installments: null,
     shipping: null,
     invoices: [],
   });
   ctx.register({
+    ...waiting,
     key: MOCK_DEAL_KEYS.draft,
-    projectId: PROJECT.id,
     quote: {
       id: MOCK_DEAL_KEYS.draft,
-      number: "QT-20261204-0021",
+      number: "QT-20261224-0121",
       status: "DRAFT",
       visible: false,
     },
-    order: null,
-    contract: null,
-    installments: null,
     shipping: null,
     invoices: [],
   });
 
-  const c = conversation(MOCK_CHAT_DEAL_IDS.projectThread, ctx.customerId, ago(18 * DAY));
-  ctx.add(c);
-  ctx.attach(c, "DESIGN", MOCK_DESIGN_IDS.approved, "Ly 12oz Tết v3", "APPROVED");
-  ctx.attach(c, "DESIGN", MOCK_DESIGN_IDS.pending, "Nắp 90 mm logo v1", "APPROVED");
-  ctx.attach(c, "QUOTE", MOCK_DEAL_KEYS.cups, "QT-20261118-0012", "CONVERTED");
-  ctx.attach(c, "ORDER", CUPS_ORDER.id, CUPS_ORDER.number, "SHIPPED");
-  ctx.attach(c, "CONTRACT", CUPS_CONTRACT.id, CUPS_CONTRACT.number, "SIGNED");
-  ctx.attach(c, "QUOTE", MOCK_DEAL_KEYS.lids, "QT-20261126-0019", "SENT");
-
-  post(c, {
-    ...shown,
-    ...customer,
-    kind: "ATTACHMENT",
-    senderType: "CUSTOMER",
-    deal: "DESIGN",
-    body: "Mình gửi bản in ly 12oz mẫu Tết, nhờ bên em xem giúp.",
-    attachments: [
+  const say = talkWriter(ctx, c);
+  // The first order: drawn, printed, and kept in our warehouse until its second part is paid.
+  say.file(
+    [
       {
         id: "a7700000-0000-4000-8000-000000000001",
-        fileName: "ly-12oz-tet-v2.png",
-        contentType: "image/png",
-        sizeBytes: 947_534,
-        url: "/logo.png",
+        fileName: "ly-nong-nha-minh.webp",
+        contentType: "image/webp",
+        sizeBytes: 148_733,
+        url: "/print/cup-front-account.webp",
       },
     ],
-    sentAt: ago(18 * DAY),
+    opened,
+    "Đây là hình in của quán, nhờ bên bạn xem giúp.",
+    { deal: "DESIGN" },
+  );
+  say.we(
+    "Dạ, dòng chữ dưới chân ly nằm sát mép nên chúng tôi dời lên một chút. Quý khách xem lại trong dự án.",
+    clock(opened, "10:05"),
+    { deal: "DESIGN" },
+  );
+  const first = papersOf(packed, CAFE, at);
+  say.paper("QUOTE", first.quote(), officeBefore(packed.placedAt, 5, "10:20"));
+  say.paper("CONTRACT", first.contract(), clock(packed.placedAt, "13:30"));
+  say.paper("PAYMENT_INFO", first.transfer(1), clock(packed.placedAt, "13:31"));
+
+  // The second: signed early, printed late.
+  const second = papersOf(sampled, CAFE, at);
+  say.paper("QUOTE", second.quote(), officeBefore(sampled.placedAt, 5, "10:20"));
+  say.paper("CONTRACT", second.contract(), clock(sampled.placedAt, "13:30"));
+  say.paper("PAYMENT_INFO", second.transfer(1), clock(sampled.placedAt, "13:31"));
+  say.customer(
+    "Quán đang sửa mặt bằng nên đợt này bên bạn in vào cuối năm giúp mình.",
+    clock(sampled.placedAt, "14:20", 1),
+    { deal: MOCK_DEAL_KEYS.sampled },
+  );
+  say.we(
+    "Dạ, chúng tôi giữ lịch in cuối năm và gửi mẫu để Quý khách duyệt trước.",
+    clock(sampled.placedAt, "14:41", 1),
+    { deal: MOCK_DEAL_KEYS.sampled },
+  );
+  const ready = reachedAt(packed, "READY_TO_FULFILL");
+  const arrived = clock(ready, "15:40");
+  say.paper("PRODUCTION_PROGRESS", first.progress("ARRIVED"), arrived, "OPEN");
+  say.customer(
+    "Hàng cứ để ở kho giúp mình, quán mở lại thì mình trả nốt rồi nhận.",
+    clock(arrived, "16:05"),
+    { deal: MOCK_DEAL_KEYS.packed },
+  );
+
+  say.paper(
+    "PRODUCTION_PROGRESS",
+    second.progress("SAMPLE_PENDING"),
+    office(ago(8), "09:00"),
+    "OPEN",
+  );
+  const { reprinted, waiting: asked } = sampleOf(sampled, at);
+  say.paper("SAMPLE_APPROVAL", reprinted, office(ago(7), "15:10"));
+  say.we("Dạ, chúng tôi nâng hình trên ly kraft lên rồi in lại mẫu.", office(ago(6), "16:00"), {
+    deal: MOCK_DEAL_KEYS.sampled,
   });
-  post(c, {
-    ...shown,
-    ...agent,
-    kind: "TEXT",
-    senderType: "AGENT",
-    deal: "DESIGN",
-    body: "Logo lệch 2 mm, em chỉnh thành bản v3 rồi ạ.",
-    sentAt: ago(18 * DAY - 40 * 60_000),
-  });
-  const cupsQuote = quote(at, {
-    id: MOCK_DEAL_KEYS.cups,
-    number: "QT-20261118-0012",
-    status: "CONVERTED",
-    project: PROJECT,
-    name: "Ly giấy 12oz in Tết",
-    cartons: 40,
-    unitPrice: 2_200,
-  });
-  post(c, {
-    ...shown,
-    ...agent,
-    kind: "CARD",
-    senderType: "AGENT",
-    body: "Báo giá QT-20261118-0012",
-    card: {
-      kind: "QUOTE",
-      state: "ACTED",
-      payload: {
-        ...cupsQuote,
-        convertedOrderId: CUPS_ORDER.id,
-        convertedOrderNumber: CUPS_ORDER.number,
-      },
-    },
-    sentAt: ago(17 * DAY),
-  });
-  const contract = {
-    ...localContractPayload(at),
-    id: CUPS_CONTRACT.id,
-    contractId: CUPS_CONTRACT.id,
-    number: CUPS_CONTRACT.number,
-    orderId: CUPS_ORDER.id,
-    orderNumber: CUPS_ORDER.number,
-    status: "SIGNED",
-    totalAmount: 96_800_000,
-    signedOn: ago(15 * DAY).slice(0, 10),
-    paymentPlan: [
+  const requested = office(ago(4), "16:20");
+  say.paper(
+    "QUOTE_REQUEST",
+    requestOf(
+      CAFE,
+      requested,
+      [
+        ["201", MOCK_RED_CUP.designName, 60],
+        ["202", MOCK_BROWN_BAG.designName, 30],
+      ],
       {
-        seq: 1,
-        name: "Đặt cọc",
-        milestone: "ON_SIGNING",
-        amount: 29_040_000,
-        percent: 30,
-        dueDays: 7,
-      },
-      {
-        seq: 2,
-        name: "Trước giao lô 1",
-        milestone: "BEFORE_DELIVERY",
-        amount: 38_720_000,
-        percent: 40,
-        deliveryBatchSeq: 1,
-      },
-      {
-        seq: 3,
-        name: "Sau giao lô 2",
-        milestone: "AFTER_DELIVERY",
-        amount: 29_040_000,
-        percent: 30,
-        dueDays: 14,
-        deliveryBatchSeq: 2,
-      },
-    ],
-    documentPath: `/api/v1/orders/me/${CUPS_ORDER.id}/contract/document`,
-  };
-  post(c, {
-    ...shown,
-    kind: "CARD",
-    senderType: "SYSTEM",
-    body: `Hợp đồng ${CUPS_CONTRACT.number}`,
-    card: { kind: "CONTRACT", state: "ACTED", payload: contract },
-    sentAt: ago(15 * DAY),
-  });
-  const transfer = (
-    seq: number,
-    name: string,
-    amount: number,
-    status: string,
-    reminder = false,
-  ) => ({
-    ...localTransferPayload(at, contract),
-    installmentId: `1a5e0000-0000-4000-8000-0000000000a${seq}`,
-    projectId: PROJECT.id,
-    projectName: PROJECT.name,
-    orderId: CUPS_ORDER.id,
-    orderNumber: CUPS_ORDER.number,
-    seq,
-    name,
-    amount: status === "PAID" ? 0 : amount,
-    installmentAmount: amount,
-    status,
-    reminder,
-    transferContent: `HD0021 DOT${seq}`,
-    dueDate: new Date(at.getTime() + (reminder ? 14 : -10) * DAY).toISOString().slice(0, 10),
-  });
-  post(c, {
-    ...shown,
-    kind: "CARD",
-    senderType: "SYSTEM",
-    body: "Thông tin chuyển khoản HD0021 DOT1",
-    card: {
-      kind: "PAYMENT_INFO",
-      state: "ACTED",
-      payload: transfer(1, "Đặt cọc", 29_040_000, "PAID"),
-    },
-    sentAt: ago(15 * DAY - 5 * 60_000),
-  });
-  post(c, {
-    ...shown,
-    ...customer,
-    kind: "TEXT",
-    senderType: "CUSTOMER",
-    body: "Bên mình muốn làm thêm nắp ly 90 mm in logo cho dự án này.",
-    sentAt: ago(9 * DAY),
-  });
-  post(c, {
-    ...shown,
-    kind: "CARD",
-    senderType: "SYSTEM",
-    body: `Yêu cầu báo giá cả dự án: ${PROJECT.name}`,
-    card: {
-      kind: "QUOTE_REQUEST",
-      state: "ACTED",
-      payload: {
-        scope: "PROJECT",
-        requestId: "0193f0a0-0000-7000-8000-000000000007",
-        projectId: PROJECT.id,
-        projectName: PROJECT.name,
         status: "CLOSED",
-        desiredDeliveryDate: new Date(at.getTime() + 10 * DAY).toISOString().slice(0, 10),
-        requestedAt: ago(9 * DAY - 4 * 60_000),
-        lines: [
-          {
-            designId: MOCK_DESIGN_IDS.pending,
-            designName: "Nắp 90 mm logo v1",
-            designStatus: "APPROVED",
-            customerSku: "NAP-90-LOGO",
-            cartons: 20,
-          },
-        ],
-        quoteId: MOCK_DEAL_KEYS.lids,
-        quoteNumber: "QT-20261126-0019",
         outcome: "QUOTED",
+        quoteId: MOCK_DEAL_KEYS.quoted,
+        quoteNumber: quote.number,
       },
-    },
-    sentAt: ago(9 * DAY - 4 * 60_000),
-  });
-  const lids = post(c, {
-    ...shown,
-    ...agent,
-    kind: "CARD",
-    senderType: "AGENT",
-    body: "Báo giá QT-20261126-0019",
-    card: {
-      kind: "QUOTE",
-      state: "OPEN",
-      payload: quote(at, {
-        id: MOCK_DEAL_KEYS.lids,
-        number: "QT-20261126-0019",
-        status: "SENT",
-        project: PROJECT,
-        name: "Nắp ly 90 mm in logo",
-        cartons: 20,
-        unitPrice: 700,
-        validDays: 5,
-      }),
-    },
-    sentAt: ago(9 * DAY - 6 * HOUR),
-  });
-  post(c, {
-    ...shown,
-    kind: "CARD",
-    senderType: "SYSTEM",
-    body: "Thông tin chuyển khoản HD0021 DOT2",
-    card: {
-      kind: "PAYMENT_INFO",
-      state: "ACTED",
-      payload: transfer(2, "Trước giao lô 1", 38_720_000, "PAID"),
-    },
-    sentAt: ago(7 * DAY),
-  });
-  post(c, {
-    ...shown,
-    kind: "CARD",
-    senderType: "SYSTEM",
-    body: "Đơn SO-20261120-0034 đã giao lô 1",
-    card: {
-      kind: "ORDER_STATUS",
-      state: "ACTED",
-      payload: {
-        orderId: CUPS_ORDER.id,
-        orderNumber: CUPS_ORDER.number,
-        shipmentId: "0193d2a0-0000-7000-8000-000000000007",
-        shipmentCode: "SH-20261129-0007",
-        status: "DELIVERED",
-        packageCount: 20,
-        occurredAt: ago(6 * DAY),
-      },
-    },
-    sentAt: ago(6 * DAY),
-  });
-  post(c, {
-    ...shown,
-    kind: "CARD",
-    senderType: "SYSTEM",
-    body: "Hóa đơn 0000123",
-    card: {
-      kind: "INVOICE",
-      state: "ACTED",
-      payload: {
-        id: "0193e0f0-0000-7000-8000-000000000123",
-        code: "EI-20261130-0123",
-        status: "ISSUED",
-        orderId: CUPS_ORDER.id,
-        orderNumber: CUPS_ORDER.number,
-        symbol: "C26TAA",
-        invoiceNumber: 123,
-        issueDate: ago(5 * DAY).slice(0, 10),
-        currency: "VND",
-        subtotal: 44_000_000,
-        taxTotal: 4_400_000,
-        grandTotal: 48_400_000,
-        hasPdf: true,
-        hasXml: true,
-      },
-    },
-    sentAt: ago(5 * DAY),
-  });
-  post(c, {
-    ...shown,
-    ...agent,
-    kind: "TEXT",
-    senderType: "AGENT",
-    deal: MOCK_DEAL_KEYS.draft,
-    body: "Em đang lập thêm báo giá cốc 16oz cho đợt sau, gửi chị trong tuần ạ.",
-    sentAt: ago(4 * DAY),
-  });
-  const ask = post(c, {
-    ...shown,
-    ...customer,
-    kind: "TEXT",
-    senderType: "CUSTOMER",
-    deal: MOCK_DEAL_KEYS.lids,
-    replyToId: lids.id,
-    body: "Nếu lấy 30 thùng thì đơn giá nắp còn bao nhiêu em?",
-    sentAt: ago(DAY),
-  });
-  post(c, {
-    ...shown,
-    ...agent,
-    kind: "TEXT",
-    senderType: "AGENT",
-    deal: MOCK_DEAL_KEYS.lids,
-    replyToId: ask.id,
-    body: "Dạ 30 thùng còn 650 ₫/cái, em sửa báo giá gửi lại chị trong sáng nay.",
-    sentAt: ago(DAY - 15 * 60_000),
-  });
-  const reminder = post(c, {
-    ...shown,
-    kind: "CARD",
-    senderType: "SYSTEM",
-    body: "Nhắc thanh toán HD0021 DOT3",
-    card: {
-      kind: "PAYMENT_REMINDER",
-      state: "OPEN",
-      payload: transfer(3, "Sau giao lô 2", 29_040_000, "DUE", true),
-    },
-    sentAt: ago(5 * HOUR),
-  });
-  post(c, {
-    ...shown,
-    ...customer,
-    kind: "TEXT",
-    senderType: "CUSTOMER",
-    deal: MOCK_DEAL_KEYS.cups,
+    ),
+    requested,
+  );
+
+  const reminder = say.paper(
+    "PAYMENT_REMINDER",
+    { ...first.transfer(2), reminder: true },
+    workday(at, 2, "17:00"),
+    "OPEN",
+  );
+  say.customer("Quán sắp mở lại, trong tuần này mình chuyển nhé.", workday(at, 2, "17:21"), {
+    deal: MOCK_DEAL_KEYS.packed,
     replyToId: reminder.id,
-    body: "Đợt 3 bên mình chuyển ngay khi nhận lô 2 nhé.",
-    sentAt: ago(3 * HOUR),
   });
-  post(c, {
-    ...shown,
-    ...customer,
-    kind: "TEXT",
-    senderType: "CUSTOMER",
-    deal: "DESIGN",
-    body: "Gửi thêm bản nắp in 2 màu để tham khảo.",
-    sentAt: ago(HOUR),
-  });
-  c.customerReadSeq = c.messages.at(-1)?.seq ?? 0;
+
+  const offer = say.paper("QUOTE", quote, workday(at, 1, "08:40"), "OPEN");
+  const ask = say.customer(
+    "Nếu lấy 30 thùng ly trước thì đơn giá có đổi không ạ?",
+    workday(at, 1, "10:12"),
+    { deal: MOCK_DEAL_KEYS.quoted, replyToId: offer.id },
+  );
+  say.we(
+    "Dạ 30 thùng vẫn 1.150 ₫/cái. Quý khách bấm yêu cầu sửa trên báo giá, chúng tôi gửi bản mới.",
+    workday(at, 1, "10:26"),
+    { deal: MOCK_DEAL_KEYS.quoted, replyToId: ask.id },
+  );
+  say.we(
+    "Chúng tôi đang lập thêm báo giá ly 8oz cho quán, xong sẽ gửi tại đây.",
+    workday(at, 1, "10:28"),
+    { deal: MOCK_DEAL_KEYS.draft },
+  );
+
+  say.we(
+    "Hình trên ly kraft đã lên đúng chỗ. Thùng mẫu cũng đang trên đường tới quán.",
+    workday(at, 1, "15:18"),
+    { deal: MOCK_DEAL_KEYS.sampled },
+  );
+  say.paper("SAMPLE_APPROVAL", asked, workday(at, 1, "15:20"), "OPEN");
+  say.customer(
+    "Nhìn ảnh ổn rồi. Mai có thùng mẫu mình xem lại rồi duyệt.",
+    workday(at, 1, "19:42"),
+    { deal: MOCK_DEAL_KEYS.sampled },
+  );
+  say.read();
 }
 
-function seedManyDealsThread(ctx: DealSeedContext, ago: (ms: number) => string) {
-  const agent = { senderId: MOCK_AGENT.id, senderName: MOCK_AGENT.name };
-  const boxes = [
-    { number: "QT-20261010-0003", status: "ACCEPTED", state: "ACTED", name: "Hộp bánh 4 cái" },
-    {
-      number: "QT-20261015-0007",
-      status: "CHANGES_REQUESTED",
-      state: "ACTED",
-      name: "Hộp bánh 6 cái",
-    },
-    { number: "QT-20261020-0011", status: "EXPIRED", state: "EXPIRED", name: "Túi giấy quai xách" },
-    { number: "QT-20261101-0002", status: "SENT", state: "OPEN", name: "Hộp bánh 2 cái" },
-  ];
-  const c = conversation(MOCK_CHAT_DEAL_IDS.manyDealsThread, ctx.customerId, ago(60 * DAY));
+function seedFestivalTalk(ctx: ChatSeedContext) {
+  const { at } = ctx;
+  const orders = [ORDER.shipped, ...ORDER.older].map((id) => ctx.order(id));
+  const [shipped] = orders;
+  if (!shipped) return;
+  const papers = papersOf(shipped, FESTIVAL, at);
+  const opened = officeBefore(shipped.placedAt, 6, "08:50");
+
+  const c = emptyTalk(MOCK_CHAT_DEAL_IDS.manyDealsThread, ctx.customerId, { createdAt: opened });
   ctx.add(c);
-  boxes.forEach((box, index) => {
-    const key = MOCK_DEAL_KEYS.boxes[index] ?? "";
-    ctx.register({
-      key,
-      projectId: BOX_PROJECT.id,
-      quote: { id: key, number: box.number, status: box.status, visible: true },
-      order: null,
-      contract: null,
-      installments: null,
-      shipping: null,
-      invoices: [],
-    });
-    ctx.attach(c, "QUOTE", key, box.number, box.status);
-    ctx.post(c, {
-      visibility: "CUSTOMER",
-      ...agent,
-      kind: "CARD",
-      senderType: "AGENT",
-      body: `Báo giá ${box.number}`,
-      card: {
-        kind: "QUOTE",
-        state: box.state,
-        payload: quote(ctx.at, {
-          id: key,
-          number: box.number,
-          status: box.status,
-          project: BOX_PROJECT,
-          name: box.name,
-          cartons: 30 + index * 10,
-          unitPrice: 3_000 + index * 500,
-          validDays: box.status === "EXPIRED" ? -3 : 7,
-        }),
-      },
-      sentAt: ago((50 - index * 12) * DAY),
-    });
-  });
-  ctx.post(c, {
-    visibility: "CUSTOMER",
-    ...agent,
-    kind: "TEXT",
-    senderType: "AGENT",
-    deal: MOCK_DEAL_KEYS.boxes[3],
-    body: "Báo giá hộp 2 cái còn hiệu lực 7 ngày, chị xem giúp em nhé.",
-    sentAt: ago(2 * DAY),
-  });
-  c.customerReadSeq = c.messages.at(-1)?.seq ?? 0;
+  ctx.attach(c, "DESIGN_PROJECT", FESTIVAL.id, FESTIVAL.name, "ACTIVE");
+  for (const order of [...orders].reverse()) {
+    ctx.attach(c, "ORDER", order.orderId, order.orderNumber, order.status);
+    ctx.register(dealOfOrder(order, FESTIVAL));
+  }
+
+  const say = talkWriter(ctx, c);
+  say.customer("Quán lấy thêm ly và túi, giống lần trước ạ.", opened);
+  say.we("Dạ, chúng tôi gửi báo giá theo số thùng lần trước.", clock(opened, "09:14"));
+  say.paper("QUOTE", papers.quote(), officeBefore(shipped.placedAt, 5, "10:20"));
+  say.paper("CONTRACT", papers.contract(), clock(shipped.placedAt, "13:30"));
+  say.paper("PAYMENT_INFO", papers.transfer(1), clock(shipped.placedAt, "13:31"));
+  const left = reachedAt(shipped, "SHIPPED");
+  const code = `${shipped.orderNumber}-S1`;
+  say.paper("ORDER_STATUS", papers.shipped(code, "HANDED_OVER", left), left, "OPEN");
+  const requested = office(new Date(at.getTime() - 26 * HOUR).toISOString(), "15:02");
+  say.paper(
+    "QUOTE_REQUEST",
+    requestOf(
+      FESTIVAL,
+      requested,
+      [
+        ["301", "Ly Trung thu", 40],
+        ["302", "Túi Trung thu", 20],
+      ],
+      { status: "OPEN" },
+    ),
+    requested,
+    "OPEN",
+  );
+  say.we("Chúng tôi đang tính giá ly và túi, xong sẽ gửi tại đây.", clock(requested, "15:20"));
+  say.read();
 }
 
 /** Seeds both demo conversations and registers their deals. */
-export function seedDealConversations(ctx: DealSeedContext) {
-  const ago = (ms: number) => new Date(ctx.at.getTime() - ms).toISOString();
-  seedProjectThread(ctx, ago);
-  seedManyDealsThread(ctx, ago);
+export function seedDealConversations(ctx: ChatSeedContext) {
+  seedProjectTalk(ctx);
+  seedFestivalTalk(ctx);
 }

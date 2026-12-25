@@ -31,6 +31,12 @@ export const STOREFRONT_REDIRECTS = [
     permanent: false,
   },
   {
+    // Every contract is read in the order it belongs to; the list of its own is gone (25/12/2026).
+    source: "/account/contracts",
+    destination: "/account/orders",
+    permanent: false,
+  },
+  {
     // The returns policy was "Đổi trả" until 22/12/2026; it promises no exchange, so it is "Trả hàng và khiếu nại".
     // Links already shared keep working.
     source: "/doi-tra-khieu-nai",

@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 
-import { Alert, SearchableCombobox, type ComboboxOption } from "@/components/shared";
-import { Button } from "@/components/ui/button";
+import { SearchableCombobox, type ComboboxOption } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { useVietnamAddresses } from "@/hooks/use-vietnam-addresses";
 
 import { GEO_FIELDS } from "../schemas";
@@ -71,19 +71,12 @@ export function AddressRegionFields({ form }: { form: AddressForm }) {
   return (
     <>
       {regionError && (
-        <div className="space-y-2 sm:col-span-2">
-          <Alert tone="warning" title="Chưa tải được danh sách tỉnh/thành, phường/xã">
-            {regionError.message}
-          </Alert>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 rounded-[var(--r-md)]"
-            onClick={retry}
-          >
-            Thử lại
-          </Button>
-        </div>
+        <Notice
+          urgent
+          className="sm:col-span-2"
+          title="Chưa tải được danh sách tỉnh/thành, phường/xã"
+          onRetry={retry}
+        />
       )}
       <SearchableCombobox
         label="Tỉnh/Thành phố"

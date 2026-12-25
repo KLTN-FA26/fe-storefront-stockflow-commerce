@@ -1,126 +1,103 @@
 "use client";
 
-import { useState } from "react";
 import { notFound } from "next/navigation";
+import { useRef } from "react";
 
-import { Alert, ConfirmDialog } from "@/components/shared";
+import { deskColumn } from "@/components/storefront/desk/desk-page";
+import { HistoryFold } from "@/components/storefront/desk/history-fold";
 import { DocumentDownloadButton } from "@/components/storefront/document-download-button";
-import { Button } from "@/components/ui/button";
+import { ProgressSteps } from "@/components/storefront/progress-steps";
+import { bringIntoView } from "@/lib/bring-into-view";
+import { cn } from "@/lib/cn";
 import { getMyReturnReceiptVoucher } from "@/lib/documents";
-import {
-  RETURN_REASON_LABEL,
-  describeReturnError,
-  canWithdrawReturn,
-  withdrawHeldByCount,
-  goodsReceived,
-  isReturnNotFound,
-  isWithdrawable,
-  useCancelMyReturn,
-  useMyReturn,
-} from "@/lib/returns";
+import { formatDateTime } from "@/lib/format/date";
+import { goodsReceived, isReturnNotFound, useMyReturn, type CustomerReturn } from "@/lib/returns";
 import { beId } from "@/lib/validation/primitives";
 
-import { ReturnDetailHeader } from "./return-detail-header";
-import { ReturnNextStep } from "./return-next-step";
-import { ReturnHistoryCard, ReturnLinesCard, ReturnMoneyCard } from "./return-detail-sections";
-import { ReturnPhotosCard } from "./return-photos-card";
-import { ReturnDetailSkeleton, ReturnLoadError } from "./return-states";
+import { returnedGoods, useOrderLines, type OrderLines } from "../goods";
+import { historyLabel, returnWay } from "../progress";
+import { ReturnClaim } from "./return-claim";
+import { ReturnCover } from "./return-cover";
+import { ReturnSlip } from "./return-slip";
+import { ReturnDetailError, ReturnDetailSkeleton } from "./return-states";
+import { ReturnWithdrawal } from "./return-withdrawal";
 
 const isId = (value: string) => beId().safeParse(value).success;
 
-export function ReturnDetailScreen({ returnId: raw }: { returnId: string }) {
-  const returnId = raw.toLowerCase();
-  const valid = isId(returnId);
-  const { data: request, isPending, isFetching, error, refetch } = useMyReturn(returnId, valid);
-  const withdraw = useCancelMyReturn();
-  const [confirming, setConfirming] = useState(false);
-
-  if (!valid || isReturnNotFound(error)) notFound();
-  if (isPending) return <ReturnDetailSkeleton />;
-  if (!request) {
-    return (
-      <ReturnLoadError
-        title="Không tải được yêu cầu trả hàng"
-        error={error}
-        onRetry={() => void refetch()}
-        retrying={isFetching}
-      />
-    );
-  }
+function ReturnDetail({
+  request,
+  ordered,
+}: {
+  request: CustomerReturn;
+  ordered: OrderLines | undefined;
+}) {
+  const claim = useRef<HTMLElement>(null);
+  const goods = returnedGoods(request, ordered);
+  const way = returnWay(request);
+  // The cover's button leads down to the photos, and to the field that takes them.
+  const toPhotos = () => {
+    bringIntoView(claim.current);
+    claim.current?.querySelector<HTMLInputElement>("input[type=file]")?.focus({
+      preventScroll: true,
+    });
+  };
 
   return (
-    <div className="space-y-5">
-      <ReturnDetailHeader request={request} />
-
-      <div role="status">
-        <ReturnNextStep request={request} />
-      </div>
-      {withdraw.error ? (
-        <Alert tone="danger" title="Chưa rút được yêu cầu">
-          {describeReturnError(withdraw.error)}
-        </Alert>
-      ) : null}
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-        <div className="min-w-0 space-y-5">
-          <section className="border-border-default bg-bg-surface space-y-1 rounded-[var(--r-lg)] border p-[var(--card-pad)] text-sm shadow-[var(--card-shadow)]">
-            <p className="text-ink-tertiary text-xs">Lý do</p>
-            <p className="text-ink-primary font-medium">
-              {RETURN_REASON_LABEL[request.reasonCode]}
-            </p>
-            {request.description ? (
-              <p className="text-ink-secondary whitespace-pre-line">{request.description}</p>
-            ) : null}
-          </section>
-          <ReturnLinesCard request={request} />
-          <ReturnPhotosCard request={request} />
+    <div data-full="">
+      <ReturnCover request={request} goods={goods} onAddPhoto={toPhotos} />
+      <div
+        className={cn(
+          deskColumn,
+          "grid gap-x-16 gap-y-12 pt-10 pb-20 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start",
+        )}
+      >
+        <div className="min-w-0 space-y-12">
+          {way.length > 0 ? (
+            // A return that ended early keeps its steps as long as those of a whole one.
+            <div className={cn(way.length === 2 && "sm:w-1/2", way.length === 3 && "sm:w-3/4")}>
+              <ProgressSteps steps={way} ariaLabel="Các bước của yêu cầu trả hàng" />
+            </div>
+          ) : null}
+          <ReturnClaim ref={claim} request={request} />
         </div>
-        <div className="space-y-5">
-          <ReturnMoneyCard request={request} />
+        <aside className="min-w-0 space-y-8 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
+          <ReturnSlip request={request} goods={goods} />
           {goodsReceived(request) ? (
             // Mẫu 01-VT of what the warehouse confirmed received (documents/endpoints.md 3c).
             <DocumentDownloadButton
               kind="returnReceiptVoucher"
-              className="w-full"
               label="Tải phiếu nhập kho"
               ariaLabel={`Tải phiếu nhập kho hàng trả ${request.rmaNumber}`}
               load={() => getMyReturnReceiptVoucher(request.id, request.rmaNumber)}
             />
           ) : null}
-          <ReturnHistoryCard request={request} />
-          {canWithdrawReturn(request) ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="border-border-strong text-danger-ink hover:bg-bg-subtle min-h-11 w-full rounded-[var(--r-md)]"
-              disabled={withdraw.isPending}
-              onClick={() => setConfirming(true)}
-            >
-              {withdraw.isPending ? "Đang rút..." : "Rút yêu cầu trả hàng"}
-            </Button>
-          ) : withdrawHeldByCount(request) ? (
-            // WF-05 BE-23: the warehouse is counting a parcel on a draft receipt.
-            <p className="text-ink-secondary text-sm">
-              Kho đang kiểm đếm một thùng hàng trả của yêu cầu này nên tạm thời chưa rút được yêu
-              cầu. Khi kho xác nhận hoặc hủy lần kiểm đếm, trang sẽ cập nhật.
-            </p>
-          ) : isWithdrawable(request.status) ? (
-            // A parcel is already in the warehouse (WF-05 TH-3): Sales settle what came back.
-            <p className="text-ink-secondary text-sm">
-              Kho đã nhận một phần hàng nên không rút được yêu cầu.
-            </p>
-          ) : null}
-        </div>
+          <ReturnWithdrawal request={request} />
+          <HistoryFold
+            title="Lịch sử"
+            items={(request.history ?? []).map(({ status, occurredAt }, index) => ({
+              id: `${status}-${index}`,
+              label: historyLabel(status, request),
+              time: formatDateTime(occurredAt),
+            }))}
+          />
+        </aside>
       </div>
-
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title="Rút yêu cầu trả hàng?"
-        description="Yêu cầu sẽ đóng lại và đơn tiếp tục chờ hoàn tất. Nếu cần trả hàng sau này, bạn phải gửi yêu cầu mới trong hạn đổi / trả."
-        confirmLabel="Rút yêu cầu"
-        onConfirm={() => withdraw.mutate({ returnId: request.id })}
-      />
     </div>
   );
+}
+
+/** One request to send goods back (kltn-docs 17 §4.10), from asking to the refund. */
+export function ReturnDetailScreen({ returnId: raw }: { returnId: string }) {
+  const returnId = raw.toLowerCase();
+  const valid = isId(returnId);
+  const { data: request, isPending, isFetching, error, refetch } = useMyReturn(returnId, valid);
+  const ordered = useOrderLines(request?.orderId);
+
+  if (!valid || isReturnNotFound(error)) notFound();
+  // The goods are named by the order: waited for, so the title does not change under the reader's eyes.
+  if (isPending || (request && ordered.isPending)) return <ReturnDetailSkeleton />;
+  if (!request) {
+    return <ReturnDetailError error={error} onRetry={() => void refetch()} retrying={isFetching} />;
+  }
+  return <ReturnDetail request={request} ordered={ordered.data} />;
 }

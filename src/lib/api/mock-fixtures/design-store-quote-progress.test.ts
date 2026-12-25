@@ -3,18 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import { quoteRequestProgressDtoSchema } from "@/features/quote-request-progress/schemas";
 import { settle } from "@/test/fake-backend";
 
-import { MOCK_DESIGN_IDS } from "./design-seed";
+import { MOCK_DESIGN_IDS, MOCK_PROJECT_IDS } from "./design-seed";
 import { createMemoryStorage } from "./design-storage";
 import { createDesignMockStore } from "./design-store";
 
 const NOW = new Date("2026-12-18T03:00:00Z");
 const { returned, approved } = MOCK_DESIGN_IDS;
 
-async function store(storage = createMemoryStorage()) {
+async function store(storage = createMemoryStorage(), seedProjects = false) {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   let ids = 0;
   const created = await createDesignMockStore({
     storage,
+    seedProjects,
     now: () => NOW,
     newId: () => `5e5e0000-0000-4000-8000-${(0x3000 + ids++).toString(16).padStart(12, "0")}`,
     readImageSize: async () => ({ widthPx: 10, heightPx: 10 }),
@@ -89,6 +90,23 @@ describe("design mock quote request progress", () => {
     const progress = await progressOf(s, requestId);
     expect(progress.steps[2]).toMatchObject({ state: "CURRENT", phase: "DRAFTING" });
     expect(progress.quoteId).toBeUndefined();
+  });
+
+  it("waits for the customer's answer once the quote was sent, and names that quote", async () => {
+    const s = await store(createMemoryStorage(), true);
+    const [request] = settle(await s.projectQuoteRequests(MOCK_PROJECT_IDS.cups)).data as {
+      id: string;
+    }[];
+    const progress = await progressOf(s, request!.id);
+    expect(progress.quoteNumber).toBe("QT-20261118-0105");
+    expect(progress.steps.map((step) => step.state)).toEqual([
+      "DONE",
+      "DONE",
+      "DONE",
+      "CURRENT",
+      "TODO",
+    ]);
+    expect(progress.steps[3]).toMatchObject({ key: "SENT", holder: { role: "CUSTOMER" } });
   });
 
   it("answers 404 for a request it does not hold", async () => {

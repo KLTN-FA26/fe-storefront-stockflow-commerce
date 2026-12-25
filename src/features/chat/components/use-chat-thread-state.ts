@@ -59,7 +59,8 @@ export function useChatThreadState(conversationId: string) {
   return {
     canUpdate,
     detail,
-    messages,
+    /** Every message read so far, whatever deal is shown. */
+    whole,
     timeline,
     deal,
     signedCopies,

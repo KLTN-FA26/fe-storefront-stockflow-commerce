@@ -1,18 +1,34 @@
 /**
- * Demo conversations of the chat overhaul (CHAT-HOP-DONG §5): an order's after-sales thread waiting on another team
- * with the four new cards (cancellation request, return request, failed delivery, printing progress), a general
- * conversation still waiting for Sales' answer, and a legacy conversation merged into it (D7), kept only as hidden
- * data: merging is gone (C1, D129), so the list never shows it and the general one never names it. Built by the chat
- * mock's own writers, so seq, ids and views follow the same rules as everything else in the store.
+ * Demo conversations of the chat overhaul (CHAT-HOP-DONG §5): a delivered order's thread with what can come after the
+ * goods have left (shipments, invoices, a cancellation refused, a return), waiting on another team; a general conversation still waiting for our answer; and a legacy conversation merged into it (D7), kept only as
+ * hidden data: merging is gone (C1, D129), so the list never shows it and the general one never names it.
  *
  * Mock layer only.
  */
 
-import type { StoredConversation, StoredMessage } from "./chat";
-import { MOCK_AGENT } from "./chat-seed";
+import { dealOfOrder, invoicesOf, papersOf, reachedAt } from "./chat-seed-order-papers";
+import {
+  clock,
+  DAY,
+  emptyTalk,
+  HOUR,
+  office,
+  officeAfter,
+  officeBefore,
+  talkWriter,
+  workday,
+  type ChatSeedContext,
+  type Payload,
+} from "./chat-seed-writer";
+import { MOCK_GREEN_CUP } from "./deal-goods";
+import { MOCK_FRESH_ORDER_ID } from "./order-fresh";
+import { seedMockReturns } from "./returns-seed";
+import { MOCK_QUOTE_IDS } from "./wf02";
+
+import type { MockOrder } from "./orders";
 
 export const MOCK_CHAT_OVERHAUL_IDS = {
-  /** About a delivered order: WAITING_ON_INTERNAL, the four after-sales cards. */
+  /** About a delivered order: WAITING_ON_INTERNAL, the after-sales cards. */
   afterSalesThread: "c4a70000-0000-4000-8000-000000000004",
   /** General, ACTIVE, the customer's last message unanswered. */
   generalThread: "c4a70000-0000-4000-8000-000000000005",
@@ -20,224 +36,174 @@ export const MOCK_CHAT_OVERHAUL_IDS = {
   mergedThread: "c4a70000-0000-4000-8000-000000000006",
 } as const;
 
-/** The seeded return of the delivered order (mock-fixtures/returns.ts `seedMockReturns`, n = 1). */
-const SEEDED_RETURN_ID = "7e7a0000-0000-4000-8000-000000000001";
-
-type Post = (
-  c: StoredConversation,
-  message: Omit<StoredMessage, "id" | "seq" | "sentAt" | "attachments" | "deleted"> &
-    Partial<Pick<StoredMessage, "sentAt" | "attachments">>,
-) => StoredMessage;
-
-export interface OverhaulSeedContext {
-  customerId: string;
-  at: Date;
-  add: (c: StoredConversation) => void;
-  post: Post;
-  attach: (c: StoredConversation, kind: string, refId: string, label?: string) => void;
-  /** The delivered order the after-sales cards are about, and its number when the order mock knows it. */
-  order: { id: string; number?: string | undefined };
-}
-
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-
-const conversation = (
-  id: string,
-  customerId: string,
-  fields: Partial<StoredConversation> & Pick<StoredConversation, "status" | "createdAt">,
-): StoredConversation => ({
-  id,
-  customerId,
-  agentOnline: true,
-  assigned: true,
-  contexts: [],
-  messages: [],
-  customerReadSeq: 0,
-  general: false,
-  ...fields,
+/** D11.1, refused: the goods were already being printed. */
+const refusedCancellation = (order: MockOrder, requestedAt: string): Payload => ({
+  requestId: "cc0c0000-0000-4000-8000-000000000001",
+  orderId: order.orderId,
+  orderNumber: order.orderNumber,
+  status: "REJECTED",
+  reasonCode: "CUSTOMER_REQUEST",
+  requestedAt,
+  decidedAt: new Date(Date.parse(requestedAt) + 3 * HOUR).toISOString(),
+  decisionNote: "Hàng đang in theo thiết kế riêng của Quý khách nên chúng tôi không hủy được.",
+  currency: order.currency,
 });
 
-/** The four D11 payloads, at the states a demo shows best. */
-function afterSalesCards(ctx: OverhaulSeedContext, ago: (ms: number) => string) {
-  const order = {
-    orderId: ctx.order.id,
-    ...(ctx.order.number ? { orderNumber: ctx.order.number } : {}),
+/** D11.2: the return the return mock holds for this order, with its number, its deadline and its cartons. */
+function returnPaper(ctx: ChatSeedContext, order: MockOrder): Payload | null {
+  const [row] = seedMockReturns(
+    ctx.customerId,
+    (id) => (id === order.orderId ? order : undefined),
+    { awaiting: order.orderId, resolved: "" },
+    ctx.at,
+  );
+  if (!row) return null;
+  return {
+    returnRequestId: row.id,
+    rmaNumber: row.rmaNumber,
+    orderId: row.orderId,
+    orderNumber: row.orderNumber,
+    status: row.status,
+    requestedAt: row.requestedAt,
+    returnDeadline: row.returnDeadline,
+    lines: row.lines.map((line) => ({
+      sku: line.sku,
+      productName:
+        order.lines.find(({ lineId }) => lineId === line.orderLineId)?.designName ??
+        line.productName,
+      requestedQuantity: line.requestedQuantity,
+      approvedQuantity: line.approvedQuantity,
+    })),
+    currency: order.currency,
   };
-  const dueIn = (days: number) =>
-    new Date(ctx.at.getTime() + days * DAY).toISOString().slice(0, 10);
-  return [
-    {
-      kind: "PRODUCTION_PROGRESS",
-      state: "OPEN",
-      body: "Tiến độ in đợt 1",
-      sentAt: ago(6 * DAY),
-      payload: {
-        productionOrderId: "9d0d0000-0000-4000-8000-000000000001",
-        ...order,
-        batchSeq: 1,
-        stage: "ARRIVED",
-        expectedCompletionDate: dueIn(-5),
-        cartonsOrdered: 40,
-        cartonsReceived: 40,
-        updatedAt: ago(5 * DAY),
-      },
-    },
-    {
-      kind: "CANCELLATION_REQUEST",
-      state: "CLOSED",
-      body: "Yêu cầu hủy đơn",
-      sentAt: ago(4 * DAY),
-      payload: {
-        requestId: "cc0c0000-0000-4000-8000-000000000001",
-        ...order,
-        status: "REJECTED",
-        reasonCode: "CUSTOMER_REQUEST",
-        requestedAt: ago(4 * DAY),
-        decidedAt: ago(4 * DAY - 3 * HOUR),
-        decisionNote: "Hàng đã in xong theo mẫu riêng của anh/chị nên bên em không hủy được ạ.",
-        currency: "VND",
-      },
-    },
-    {
-      kind: "DELIVERY_FAILURE",
-      state: "OPEN",
-      body: "Giao không thành công",
-      sentAt: ago(2 * DAY),
-      payload: {
-        caseId: "dfc00000-0000-4000-8000-000000000001",
-        ...order,
-        shipmentCode: "SH-20261128-0003",
-        status: "REDELIVERY",
-        awaitingReceipt: false,
-        dueAt: dueIn(3),
-        reasonCode: "CUSTOMER_ABSENT",
-        redeliveryMode: "WITH_BATCH",
-        travelsWithBatchSeq: 2,
-        currency: "VND",
-        updatedAt: ago(DAY),
-      },
-    },
-    {
-      kind: "RETURN_REQUEST",
-      state: "OPEN",
-      body: "Yêu cầu trả hàng",
-      sentAt: ago(20 * HOUR),
-      payload: {
-        returnRequestId: SEEDED_RETURN_ID,
-        rmaNumber: "RMA-DEMO-0001",
-        ...order,
-        status: "AWAITING_RETURN",
-        returnDeadline: dueIn(10),
-        lines: [
-          {
-            sku: "LY-GIAY-DEMO-12OZ-XANH",
-            productName: "Ly giấy 12oz logo xanh",
-            requestedQuantity: 2,
-            approvedQuantity: 1,
-          },
-        ],
-        currency: "VND",
-        updatedAt: ago(18 * HOUR),
-      },
-    },
-  ];
 }
 
-export function seedOverhaulConversations(ctx: OverhaulSeedContext): void {
-  const ago = (ms: number) => new Date(ctx.at.getTime() - ms).toISOString();
-  const agent = { senderId: MOCK_AGENT.id, senderName: MOCK_AGENT.name };
-  const customer = { senderType: "CUSTOMER" as const, senderId: ctx.customerId, senderName: "Bạn" };
-  const ids = MOCK_CHAT_OVERHAUL_IDS;
-
-  const afterSales = conversation(ids.afterSalesThread, ctx.customerId, {
-    subject: "Giao lại và trả hàng đơn ly giấy",
+function seedAfterSalesTalk(ctx: ChatSeedContext) {
+  const { at } = ctx;
+  const order = ctx.order(MOCK_FRESH_ORDER_ID);
+  const papers = papersOf(order, null, at);
+  const quoted = officeBefore(order.placedAt, 5, "10:20");
+  const c = emptyTalk(MOCK_CHAT_OVERHAUL_IDS.afterSalesThread, ctx.customerId, {
+    subject: "Trả hai thùng bị móp",
     status: "WAITING_ON_INTERNAL",
-    createdAt: ago(6 * DAY),
+    createdAt: quoted,
   });
-  ctx.add(afterSales);
-  ctx.attach(afterSales, "ORDER", ctx.order.id, ctx.order.number);
-  for (const card of afterSalesCards(ctx, ago)) {
-    ctx.post(afterSales, {
-      kind: "CARD",
-      visibility: "CUSTOMER",
-      senderType: "SYSTEM",
-      body: card.body,
-      card: { kind: card.kind, state: card.state, payload: card.payload },
-      sentAt: card.sentAt,
-    });
-  }
-  ctx.post(afterSales, {
-    kind: "TEXT",
-    visibility: "CUSTOMER",
-    ...customer,
-    body: "Phí giao lại lần này bên mình tính thế nào ạ?",
-    sentAt: ago(3 * HOUR),
-  });
-  ctx.post(afterSales, {
-    kind: "TEXT",
-    visibility: "CUSTOMER",
-    senderType: "AGENT",
-    ...agent,
-    body: "Dạ em đang hỏi Kế toán về phí giao lại, có kết quả em báo anh/chị ngay ạ.",
-    sentAt: ago(2 * HOUR),
-  });
-  afterSales.customerReadSeq = afterSales.messages.at(-1)?.seq ?? 0;
+  ctx.add(c);
+  ctx.attach(c, "ORDER", order.orderId, order.orderNumber, order.status);
+  ctx.register(dealOfOrder(order, null));
 
-  const general = conversation(ids.generalThread, ctx.customerId, {
-    subject: "Hỏi chung về mẫu ly giấy",
-    status: "ACTIVE",
-    createdAt: ago(5 * DAY),
+  const say = talkWriter(ctx, c);
+  say.paper("QUOTE", papers.quote(), quoted);
+  say.paper("CONTRACT", papers.contract(), clock(order.placedAt, "13:40"));
+  say.paper("PAYMENT_INFO", papers.transfer(1), clock(order.placedAt, "13:41"));
+  say.paper(
+    "CANCELLATION_REQUEST",
+    refusedCancellation(order, clock(order.placedAt, "09:15", 5)),
+    clock(order.placedAt, "09:15", 5),
+    "CLOSED",
+  );
+  const shipped = reachedAt(order, "SHIPPED");
+  say.paper(
+    "PRODUCTION_PROGRESS",
+    papers.progress("ARRIVED"),
+    new Date(Date.parse(shipped) - 5 * HOUR).toISOString(),
+    "OPEN",
+  );
+  const trips = order.shipments ?? [];
+  const invoices = invoicesOf(order);
+  const back = returnPaper(ctx, order);
+  const claimed = String(back?.requestedAt ?? new Date(at.getTime() - 5 * DAY).toISOString());
+  const claim = () => {
+    if (back) say.paper("RETURN_REQUEST", back, claimed, "OPEN");
+    say.we(
+      "Chúng tôi đã duyệt trả hai thùng móp. Quý khách gửi về kho theo thông tin trong yêu cầu.",
+      officeAfter(claimed, "15:10"),
+    );
+  };
+  // Each delivery with its invoice, and the claim against the first one between the two.
+  trips.forEach(({ shipmentCode, outcomeAt = shipped }, index) => {
+    say.paper(
+      "ORDER_STATUS",
+      papers.shipped(shipmentCode, "DELIVERED", outcomeAt),
+      outcomeAt,
+      index < trips.length - 1 ? "SUPERSEDED" : "OPEN",
+    );
+    const invoice = invoices.find((one) => one.shipmentCode === shipmentCode);
+    if (invoice) say.paper("INVOICE", invoice, clock(outcomeAt, "10:30"), "ACTED");
+    if (index === 0) claim();
+  });
+  say.customer("Phí gửi hai thùng về kho thì bên nào trả ạ?", workday(at, 1, "10:40"));
+  say.we(
+    "Dạ, chúng tôi đang hỏi kế toán về phí gửi trả, có câu trả lời sẽ nhắn Quý khách tại đây.",
+    workday(at, 1, "11:05"),
+  );
+  say.read();
+}
+
+function seedGeneralTalk(ctx: ChatSeedContext) {
+  const { at } = ctx;
+  const quote = ctx.quotePayload(MOCK_QUOTE_IDS.changesRequested);
+  const opened = workday(at, 9, "14:02");
+  const general = emptyTalk(MOCK_CHAT_OVERHAUL_IDS.generalThread, ctx.customerId, {
+    subject: "Hỏi về ly và túi giấy",
     general: true,
+    createdAt: opened,
   });
   ctx.add(general);
-  ctx.post(general, {
-    kind: "TEXT",
-    visibility: "CUSTOMER",
-    ...customer,
-    body: "Shop có mẫu ly giấy 2 lớp màu kraft không ạ?",
-    sentAt: ago(5 * DAY),
-  });
-  ctx.post(general, {
-    kind: "TEXT",
-    visibility: "CUSTOMER",
-    senderType: "AGENT",
-    ...agent,
-    body: "Dạ có ạ, bên em có ly 2 lớp kraft 8oz, 12oz và 16oz.",
-    sentAt: ago(5 * DAY - HOUR),
-  });
+  const say = talkWriter(ctx, general);
+  const cup = MOCK_GREEN_CUP.designName.toLowerCase();
+  say.customer(`Cho mình giá 50 thùng ${cup}, giao Hà Nội ạ.`, opened);
+  say.we("Dạ, chúng tôi lập báo giá rồi gửi Quý khách tại đây.", clock(opened, "14:11"));
+  if (quote) {
+    ctx.attach(general, "QUOTE", String(quote.quoteId), String(quote.number), String(quote.status));
+    say.paper("QUOTE", quote, office(String(quote.sentAt), "10:20"));
+  }
+  say.customer("Túi giấy trắng in logo một màu có làm được không ạ?", workday(at, 2, "14:02"));
+  say.we("Dạ được. Quý khách gửi hình mẫu, chúng tôi xem giúp.", workday(at, 2, "14:16"));
+  say.file(
+    [
+      {
+        id: "a7700000-0000-4000-8000-000000000002",
+        fileName: "tui-trang-mau.webp",
+        contentType: "image/webp",
+        sizeBytes: 212_480,
+        url: "/print/product-bag-kraft-white.webp",
+      },
+    ],
+    workday(at, 2, "14:40"),
+    "Mình muốn giống túi này.",
+  );
+  say.we(
+    "Dạ, hình này in một màu được. Túi có quai giấy xoắn như trong ảnh.",
+    workday(at, 2, "15:03"),
+  );
 
-  const merged = conversation(ids.mergedThread, ctx.customerId, {
-    subject: "Giá ly 16oz kraft",
+  const merged = emptyTalk(MOCK_CHAT_OVERHAUL_IDS.mergedThread, ctx.customerId, {
+    subject: "Giá ly giấy kraft",
     status: "CLOSED",
-    createdAt: ago(3 * DAY),
     general: true,
+    createdAt: workday(at, 3, "10:05"),
     mergedIntoId: general.id,
-    mergedAt: ago(DAY),
-    resolvedAt: ago(DAY),
+    mergedAt: workday(at, 1, "09:00"),
+    resolvedAt: workday(at, 1, "09:00"),
   });
   ctx.add(merged);
-  ctx.post(merged, {
-    kind: "TEXT",
-    visibility: "CUSTOMER",
-    ...customer,
-    body: "Cho mình xin giá ly 16oz kraft, khoảng 30 thùng.",
-    sentAt: ago(3 * DAY),
-  });
+  const aside = talkWriter(ctx, merged);
+  aside.customer("Cho mình xin giá ly giấy kraft, khoảng 30 thùng.", workday(at, 3, "10:05"));
   ctx.post(merged, {
     kind: "SYSTEM",
     visibility: "CUSTOMER",
     senderType: "SYSTEM",
     body: `Cuộc trò chuyện này đã được gộp vào «${general.subject ?? ""}»`,
-    sentAt: ago(DAY),
+    sentAt: workday(at, 1, "09:00"),
   });
-  merged.customerReadSeq = merged.messages.at(-1)?.seq ?? 0;
-  ctx.post(general, {
-    kind: "TEXT",
-    visibility: "CUSTOMER",
-    ...customer,
-    body: "Vậy giá ly 16oz kraft 30 thùng là bao nhiêu ạ?",
-    sentAt: ago(40 * 60_000),
-  });
-  general.customerReadSeq = general.messages.at(-1)?.seq ?? 0;
+  aside.read();
+
+  say.customer("Nếu in thêm mặt sau túi thì giá thay đổi thế nào ạ?", workday(at, 1, "18:05"));
+  say.read();
+}
+
+export function seedOverhaulConversations(ctx: ChatSeedContext): void {
+  seedAfterSalesTalk(ctx);
+  seedGeneralTalk(ctx);
 }

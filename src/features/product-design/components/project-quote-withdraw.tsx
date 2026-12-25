@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { Alert, ConfirmDialog } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 
 import {
@@ -13,7 +12,7 @@ import {
 } from "../quote-request-errors";
 import { useWithdrawProjectQuoteRequest } from "../quote-request-mutations";
 import type { DesignProject, ProjectQuoteRequest } from "../types";
-import { ACTION_BUTTON } from "./quote-request-parts";
+import { AskFirstDialog } from "./ask-first-dialog";
 import { QuoteRereadNotices } from "./quote-reread-notices";
 import { useQuoteRequestReread } from "./use-quote-request-reread";
 
@@ -21,7 +20,7 @@ import { useQuoteRequestReread } from "./use-quote-request-reread";
  * "Rút yêu cầu báo giá" (BR-25.3): the customer closes the project's open request themselves, after
  * a confirmation (`lines: []` with the `requestId` and `version` last read). A request that moved
  * on (409 `CONFLICT`, quoted, closed) is read again and the customer told
- * (`useQuoteRequestReread`). `button` sits with the section's buttons, `notices` under them.
+ * (`useQuoteRequestReread`). `button` sits with the paper's buttons, `notices` above them.
  */
 export function useProjectQuoteWithdraw(
   project: Pick<DesignProject, "id" | "name">,
@@ -56,22 +55,22 @@ export function useProjectQuoteWithdraw(
     <>
       <Button
         type="button"
-        variant="outline"
-        className={ACTION_BUTTON}
+        variant="link"
         disabled={withdraw.isPending || reread.holding}
         onClick={() => setConfirming(true)}
       >
-        {withdraw.isPending ? "Đang rút yêu cầu..." : "Rút yêu cầu báo giá"}
+        {withdraw.isPending ? "Đang rút yêu cầu..." : "Rút yêu cầu"}
       </Button>
-      <ConfirmDialog
+      <AskFirstDialog
         open={confirming}
         onOpenChange={setConfirming}
         title="Rút yêu cầu báo giá?"
-        description={`Yêu cầu báo giá đang mở của dự án ${project.name} sẽ được đóng, Sale sẽ không lập báo giá cho yêu cầu này. Bạn có thể gửi yêu cầu mới sau.`}
-        confirmLabel="Rút yêu cầu"
-        cancelLabel="Giữ yêu cầu"
+        keep="Giữ yêu cầu"
+        deed="Rút yêu cầu"
         onConfirm={confirm}
-      />
+      >
+        {`Yêu cầu của dự án “${project.name}” sẽ đóng và không có báo giá. Quý khách gửi yêu cầu mới lúc nào cũng được.`}
+      </AskFirstDialog>
     </>
   ) : null;
 
@@ -79,9 +78,9 @@ export function useProjectQuoteWithdraw(
     <>
       <QuoteRereadNotices reread={reread} />
       {error && !movedOn ? (
-        <div role="alert">
-          <Alert tone="danger">{describeQuoteRequestError(error)}</Alert>
-        </div>
+        <p role="alert" className="text-note text-danger-ink text-pretty">
+          {describeQuoteRequestError(error)}
+        </p>
       ) : null}
     </>
   );

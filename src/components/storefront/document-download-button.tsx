@@ -51,19 +51,19 @@ export function DocumentDownloadButton({
         type="button"
         variant="outline"
         className={cn(
-          "min-h-11 rounded-[var(--r-md)] px-4",
-          size === "sm" && "px-3 text-sm",
+          "min-h-11 rounded-[var(--r-sm)] px-4",
+          size === "sm" && "text-note px-3",
           className,
         )}
         disabled={busy}
         aria-label={ariaLabel ?? label}
         onClick={download}
       >
-        <FileDown aria-hidden className="mr-2 size-4" />
+        <FileDown aria-hidden className="size-4" />
         {busy ? "Đang tải..." : label}
       </Button>
       {error ? (
-        <p role="alert" className="text-danger-ink text-sm">
+        <p role="alert" className="text-danger-ink text-note">
           {error}
         </p>
       ) : null}

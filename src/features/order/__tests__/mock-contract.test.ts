@@ -38,9 +38,9 @@ describe("mock order fixtures satisfy the FE order contract", () => {
 });
 
 describe("mock delivery schedule satisfies the FE contract (17 §5.2)", () => {
-  it("answers GET /orders/me/{id}/delivery-batches for an order with a contract, window in force = the contract's", () => {
+  it("answers GET /orders/me/{id}/delivery-batches for a signed contract, window in force = the contract's", () => {
     const book = createDefaultMockContractBook();
-    const result = book.schedule(MOCK_CONTRACT_ORDER_IDS.sent);
+    const result = book.schedule(MOCK_CONTRACT_ORDER_IDS.signed);
     expect(result.status).toBe(200);
     const schedule = deliveryScheduleDtoSchema.parse(dataOf(result));
     expect(schedule.batches.length).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe("mock delivery schedule satisfies the FE contract (17 §5.2)", () => {
   });
 
   it("lịch giao mock có batchId dạng UUID, state và late như CustomerBatchView, không có heldCartons (BS2)", () => {
-    const result = createDefaultMockContractBook().schedule(MOCK_CONTRACT_ORDER_IDS.sent);
+    const result = createDefaultMockContractBook().schedule(MOCK_CONTRACT_ORDER_IDS.signed);
     expect(JSON.stringify(dataOf(result))).not.toContain("heldCartons");
     const schedule = deliveryScheduleDtoSchema.parse(dataOf(result));
     const ids = schedule.batches.map((batch) => batch.batchId);
@@ -62,6 +62,11 @@ describe("mock delivery schedule satisfies the FE contract (17 §5.2)", () => {
       expect(batch.late).toBe(false);
       expect(batch.deliveredAt).toBeUndefined();
     }
+  });
+
+  it("has no batch in force before the contract is signed, as the BE (DeliveryBatchService)", () => {
+    const result = createDefaultMockContractBook().schedule(MOCK_CONTRACT_ORDER_IDS.sent);
+    expect(deliveryScheduleDtoSchema.parse(dataOf(result)).batches).toEqual([]);
   });
 
   it("answers 404 for an order with no contract sent, like the contract itself", () => {

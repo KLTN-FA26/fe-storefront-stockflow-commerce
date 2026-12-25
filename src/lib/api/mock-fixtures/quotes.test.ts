@@ -47,12 +47,12 @@ describe("mock quotes mirror the BE quote rules", () => {
 
   it("prices the SENT quote like the BE: tier by SKU cartons, VAT 8 % line by line, plate fee", () => {
     const quote = quoteOf(book().get(IDS.sent));
-    // 60 × 1000 × 1150 + 30 × 2000 × 180 = 79.800.000; fee 1.500.000; VAT 8 % of each.
+    // 60 × 1000 × 1150 + 30 × 250 × 3200 = 93.000.000; fee 1.500.000; VAT 8 % of each.
     expect(quote.proposed).toEqual({
-      subtotal: 79_800_000,
+      subtotal: 93_000_000,
       fees: 1_500_000,
-      tax: 6_504_000,
-      total: 87_804_000,
+      tax: 7_560_000,
+      total: 102_060_000,
     });
   });
 
@@ -88,7 +88,7 @@ describe("mock quotes mirror the BE quote rules", () => {
     expect(accepted.status).toBe("ACCEPTED");
     expect(accepted.version).toBe(quote.version + 1);
     expect(accepted.lines[0]).toMatchObject({ acceptedCartons: 60, acceptedUnitPrice: 1150 });
-    expect(accepted.lines[1]).toMatchObject({ acceptedCartons: 30, acceptedUnitPrice: 180 });
+    expect(accepted.lines[1]).toMatchObject({ acceptedCartons: 30, acceptedUnitPrice: 3200 });
     expect(accepted.accepted?.total).toBe(quote.proposed?.total);
     // Answered once: a second answer is a stale version.
     expect(body(b.accept(IDS.sent, { version: quote.version })).errorCode).toBe("OPTIMISTIC_LOCK");
@@ -140,7 +140,7 @@ describe("mock quotes mirror the BE quote rules", () => {
       status: "SENT",
       version: 3,
       currency: "VND",
-      proposedTotal: 87_804_000,
+      proposedTotal: 102_060_000,
     });
     const lines = payload.lines as Array<{ id: string; unitPrice: number; lineTotal: number }>;
     expect(lines[0]).toMatchObject({ unitPrice: 1150, lineTotal: 69_000_000 });
@@ -155,7 +155,7 @@ describe("mock quotes mirror the BE quote rules", () => {
     expect(quoteOf(b.cardAction(IDS.sent, "ACCEPT", { version: 3 })).status).toBe("ACCEPTED");
     expect(b.cardPayload(IDS.sent)).toMatchObject({
       status: "ACCEPTED",
-      acceptedTotal: 87_804_000,
+      acceptedTotal: 102_060_000,
     });
     expect(b.cardPayload(IDS.draft)).toBeNull();
   });

@@ -96,8 +96,8 @@ export type CustomerShortfallCard = z.output<typeof customerShortfallCardSchema>
 
 /** Trạng thái thẻ như khách đọc (17 §5.8; GT-43: `SENT` = chờ Sale xử lý, khách không chọn). */
 const STATUS: Readonly<Record<string, StatusMeta>> = {
-  SENT: { label: "Đang chờ cửa hàng xử lý", tone: "warning" },
-  ANSWERED: { label: "Chờ Sale thực hiện", tone: "info" },
+  SENT: { label: "Chờ thống nhất cách xử lý", tone: "warning" },
+  ANSWERED: { label: "Chờ chúng tôi thực hiện", tone: "info" },
   EXECUTED: { label: "Đã thực hiện", tone: "positive" },
   SUPERSEDED: { label: "Đã thay bằng thẻ mới", tone: "muted" },
   EXPIRED: { label: "Hết hiệu lực", tone: "muted" },
@@ -111,26 +111,33 @@ export const SHORTFALL_TEXT = {
   trip: (code: string) => `Chuyến ${code}`,
   deliveredOn: (date: string) => `Giao ngày ${date}`,
   line: (shipped: number, received: number, missing: number) =>
-    `Giao ${shipped} · đã nhận ${received} · thiếu ${missing} thùng`,
+    `Giao ${shipped} thùng, nhận ${received}, thiếu ${missing}`,
   under: (percent: number, cartons: number) =>
-    `Số thùng thiếu nằm trong dung sai số lượng của hợp đồng (${percent}%, tối đa ${cartons} thùng): phần thiếu được bớt theo hợp đồng.`,
+    `Số thùng thiếu nằm trong dung sai số lượng của hợp đồng (${percent}%, tối đa ${cartons} thùng), nên phần thiếu được bớt theo hợp đồng.`,
   above: (percent: number, cartons: number) =>
-    `Số thùng thiếu vượt dung sai số lượng của hợp đồng (${percent}%, tối đa ${cartons} thùng): cửa hàng thống nhất với bạn cách xử lý.`,
-  noThreshold: "Cửa hàng thống nhất với bạn cách xử lý phần thiếu.",
+    `Số thùng thiếu vượt dung sai số lượng của hợp đồng (${percent}%, tối đa ${cartons} thùng), nên hai bên thống nhất cách xử lý.`,
+  noThreshold: "Chúng tôi thống nhất với Quý khách cách xử lý phần thiếu.",
   optionsLabel: "Các cách xử lý",
-  contactSales: "Vui lòng liên hệ Sale phụ trách để thống nhất hướng xử lý.",
-  due: (date: string) =>
-    `Vui lòng liên hệ Sale phụ trách để thống nhất hướng xử lý trước hết ngày ${date}; quá hạn, phần thiếu sẽ được bớt.`,
-  dueLegacy: (date: string) =>
-    `Vui lòng liên hệ Sale phụ trách để thống nhất hướng xử lý trước hết ngày ${date}.`,
-  awaitingSales: "Sale sẽ thực hiện cách xử lý này, bạn không cần làm gì thêm.",
+  contactSales: "Vui lòng nhắn cho chúng tôi để thống nhất cách xử lý.",
+  /** `missing`: how many cartons it is about, where the place that shows it knows. */
+  due: (date: string, missing?: number) =>
+    `Quý khách trả lời chậm nhất ngày ${date}. Quá hạn, chúng tôi bớt ${
+      missing ? `${missing} thùng này` : "phần thiếu"
+    } khỏi đơn.`,
+  dueLegacy: (date: string) => `Quý khách trả lời chậm nhất ngày ${date}.`,
+  /** Every installment is paid: said once above the ways, none of which asks for money. */
+  paidUp: "Quý khách đã trả đủ, không phải trả thêm.",
+  /** The batch it would travel with is the one that was not taken. */
+  withRedelivery: "Giao bù cùng lần giao lại",
+  withRedeliveryWay: "Số thùng thiếu đi cùng lần giao lại, không thu phí.",
+  awaitingSales: "Chúng tôi sẽ thực hiện cách xử lý này, Quý khách không cần làm gì thêm.",
   executed: (date: string) => `Đã thực hiện ngày ${date}.`,
   reducedMoney:
-    "Số tiền phải trả của đơn đã giảm tương ứng. Nếu bạn đã trả dư, xem mục Hoàn tiền của đơn để chọn hoàn tiền hoặc giữ làm khoản trừ.",
-  makeUp: (code: string) => `Chuyến giao bù ${code}`,
+    "Số tiền phải trả của đơn đã giảm tương ứng. Nếu đã trả dư, Quý khách chọn hoàn tiền hoặc giữ làm khoản trừ ở mục Hoàn tiền của đơn.",
+  makeUp: (code: string) => `Hàng bù đi trong lô ${code}.`,
   /** Giao bù đã thực hiện mà BE chưa tạo lô giao bù (P7c chưa làm — mã lô giao bù vắng). */
-  makeUpPending: "Đã thực hiện — chờ tạo lô giao bù",
-  superseded: "Kết quả giao đã được điều chỉnh — xem thẻ mới.",
+  makeUpPending: "Chuyến giao bù đang được xếp.",
+  superseded: "Kết quả giao đã được điều chỉnh, vui lòng xem thẻ mới.",
   expired: "Không còn thùng thiếu cần xử lý.",
 } as const;
 
@@ -140,26 +147,36 @@ export const SHORTFALL_CHOICE_LABEL: Readonly<
   MAKE_UP_WITH_NEXT_BATCH: (seq) =>
     seq === null ? "Giao bù kèm đợt sau" : `Giao bù kèm đợt ${seq}`,
   MAKE_UP_SEPARATE: () => "Giao bù riêng",
-  REDUCE: () => "Bớt",
+  REDUCE: () => "Bớt khỏi đơn",
 };
+
+/** What each way does with an order that is paid in full: no word of money still to come. */
+export const SHORTFALL_CHOICE_PAID_UP: Readonly<Record<ShortfallChoice, string>> = {
+  MAKE_UP_WITH_NEXT_BATCH: "Số thùng thiếu đi cùng đợt giao kế tiếp, không thu phí.",
+  MAKE_UP_SEPARATE: "Giao bù bằng chuyến riêng ngay khi đủ hàng, chúng tôi chịu mọi chi phí.",
+  REDUCE:
+    "Bớt số thùng thiếu khỏi đơn. Quý khách nhận lại tiền của số thùng này, hoặc giữ làm khoản trừ cho đơn khác.",
+};
+
+/** True whether or not the missing cartons have been paid for. */
+export const SHORTFALL_DUE_LATER =
+  "Nếu chưa trả tiền cho số thùng này, khoản đó đến hạn khi giao bù xong.";
 
 /** Hệ quả của từng hướng (17 §4.16 bước 71) — không phí, không tiền nội bộ. */
 export const SHORTFALL_CHOICE_CONSEQUENCE: Readonly<Record<ShortfallChoice, string>> = {
-  MAKE_UP_WITH_NEXT_BATCH:
-    "Số thùng thiếu đi cùng đợt giao kế tiếp, không thu phí. Phần tiền của số thùng này đến hạn khi giao bù xong.",
-  MAKE_UP_SEPARATE:
-    "Giao bù bằng chuyến riêng ngay khi đủ hàng, bên bán chịu mọi chi phí. Phần tiền của số thùng này đến hạn khi giao bù xong.",
+  MAKE_UP_WITH_NEXT_BATCH: `${SHORTFALL_CHOICE_PAID_UP.MAKE_UP_WITH_NEXT_BATCH} ${SHORTFALL_DUE_LATER}`,
+  MAKE_UP_SEPARATE: `${SHORTFALL_CHOICE_PAID_UP.MAKE_UP_SEPARATE} ${SHORTFALL_DUE_LATER}`,
   REDUCE:
-    "Bớt số thùng thiếu khỏi đơn. Số tiền phải trả giảm tương ứng; đã trả dư thì bạn chọn hoàn tiền hoặc giữ làm khoản trừ ở mục Hoàn tiền của đơn.",
+    "Bớt số thùng thiếu khỏi đơn. Số tiền phải trả giảm tương ứng; nếu đã trả dư, Quý khách chọn hoàn tiền hoặc giữ làm khoản trừ ở mục Hoàn tiền của đơn.",
 };
 
-/** Nhóm lý do thiếu khách thấy (16 §4.6 bước 22a): hư / sai hàng / thất lạc — không chi tiết sự cố. */
+/** Nhóm lý do thiếu khách thấy (16 §4.6 bước 22a), viết thường vì luôn đứng trong câu — không chi tiết sự cố. */
 const REASON_GROUP: Readonly<Record<string, string>> = {
-  WET: "Hư hỏng",
-  TORN: "Hư hỏng",
-  CRUSHED: "Hư hỏng",
-  WRONG_ITEM: "Sai hàng",
-  MISSING: "Thất lạc",
+  WET: "hư hỏng",
+  TORN: "hư hỏng",
+  CRUSHED: "hư hỏng",
+  WRONG_ITEM: "sai hàng",
+  MISSING: "thất lạc",
 };
 export const shortfallReasonText = (reasons: readonly string[]): string | null => {
   const groups = [...new Set(reasons.map((reason) => REASON_GROUP[reason]).filter(Boolean))];
@@ -220,8 +237,8 @@ export function chosenShortfallText(
  * Bảng tra thay cho `switch` để mã nguồn không so chuỗi trùng tên vai trò (no-role-name-access.test.ts).
  */
 const CHOSEN_TEXT_BY_SOURCE: Partial<Record<string, (label: string) => string>> = {
-  SALES: (label) => `Sale đã chọn: ${label}`,
-  CUSTOMER: (label) => `Bạn đã chọn: ${label}`,
+  SALES: (label) => `Chúng tôi đã chọn: ${label}`,
+  CUSTOMER: (label) => `Quý khách đã chọn: ${label}`,
   UNDER_THRESHOLD: (label) => `Cách xử lý: ${label} (trong dung sai của hợp đồng)`,
-  EXPIRED: (label) => `Cách xử lý: ${label} (quá hạn thống nhất với Sale)`,
+  EXPIRED: (label) => `Cách xử lý: ${label} (đã quá hạn thống nhất)`,
 };

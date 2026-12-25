@@ -1,5 +1,3 @@
-import type { SemanticTone } from "@/lib/domain/types";
-
 import type { CreditRequest, CreditRequestStatus } from "./schemas";
 
 /**
@@ -16,16 +14,14 @@ export const CREDIT_REQUEST_TRANSITIONS = {
   UNKNOWN: [],
 } as const satisfies Record<CreditRequestStatus, readonly CreditRequestStatus[]>;
 
-export const CREDIT_REQUEST_STATUS_META: Record<
-  CreditRequestStatus,
-  { label: string; tone: SemanticTone }
-> = {
-  SUBMITTED: { label: "Chờ Sale xem xét", tone: "info" },
-  PENDING_APPROVAL: { label: "Chờ kế toán duyệt", tone: "warning" },
-  APPROVED: { label: "Đã duyệt", tone: "positive" },
-  REJECTED: { label: "Bị từ chối", tone: "danger" },
-  WITHDRAWN: { label: "Đã rút", tone: "muted" },
-  UNKNOWN: { label: "Không rõ", tone: "neutral" },
+/** Where a request stands, as the customer reads it: who looks at it in our office is not theirs to follow. */
+export const CREDIT_REQUEST_STATUS_LABELS: Record<CreditRequestStatus, string> = {
+  SUBMITTED: "Đang xem xét",
+  PENDING_APPROVAL: "Chờ duyệt",
+  APPROVED: "Đã duyệt",
+  REJECTED: "Không được duyệt",
+  WITHDRAWN: "Đã rút",
+  UNKNOWN: "Đang cập nhật",
 };
 
 export type CreditRequestAction = "withdraw" | "attach";

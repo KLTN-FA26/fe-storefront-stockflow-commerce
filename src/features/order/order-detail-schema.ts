@@ -118,7 +118,7 @@ export const cancelOrderInputSchema = z
 /** The dialog's form: the reasons a customer can give, and a note that OTHER cannot do without. */
 export const cancellationFormSchema = z
   .object({
-    reasonCode: z.enum(CUSTOMER_CANCELLATION_REASONS),
+    reasonCode: z.enum(CUSTOMER_CANCELLATION_REASONS, { error: "Quý khách chọn lý do hủy." }),
     note: z.string().trim().max(CANCELLATION_NOTE_MAX, FLOW_TEXT.orderDetailSchemaText2),
   })
   .refine((form) => form.reasonCode !== "OTHER" || form.note.length > 0, {

@@ -8,11 +8,18 @@ import {
   claimsByOrderLine,
   type CustomerReturn,
   type CustomerReturnReason,
+  type ReturnEligibility,
   type ReturnShipmentLine,
   type ReturnableShipment,
 } from "@/lib/returns";
 
-import type { OrderLine } from "./types";
+import { lastReturnDay, returnWindowEnd } from "@/lib/domain/return-window";
+import { formatNumber } from "@/lib/format/number";
+
+import { deliveriesOf } from "./deliveries";
+import { orderLineName } from "./selectors";
+
+import type { Order, OrderLine } from "./types";
 
 /** Quyền mở yêu cầu trả hàng (CUSTOMER có `sales-rmas:CREATE` scope OWN). */
 export const RETURN_CREATE_PERMISSION = "sales-rmas:CREATE";
@@ -25,6 +32,9 @@ export const RETURN_CREATE_PERMISSION = "sales-rmas:CREATE";
 export interface ReturnableLine {
   lineId: string;
   sku: string;
+  /** The customer's design on it and its picture (R5-3); null for goods without one, or when the BE sends none. */
+  designName: string | null;
+  previewUrl: string | null;
   /** Tên sản phẩm và biến thể (BE); null khi BE không biết SKU — khi đó chỉ hiện mã SKU. */
   productName: string | null;
   variantName: string | null;
@@ -39,7 +49,7 @@ export interface ReturnableLine {
   max: number;
   /** Số khách chọn được trên form: thùng nguyên (`max` chia `unitsPerCarton`, làm tròn xuống), không thì cái. */
   choosable: number;
-  /** Số cái lẻ của `max` không đủ một thùng: cổng không nhận, khách chat với Sale (chốt 2026-12-05). */
+  /** Số cái lẻ của `max` không đủ một thùng: cổng không nhận, khách nhắn cho chúng tôi (chốt 2026-12-05). */
   leftover: number;
   /**
    * Dòng đang có yêu cầu trả hàng khác chưa xong (BE `RETURN_LINE_ALREADY_OPEN`) — của cùng lần giao
@@ -57,6 +67,29 @@ export function piecesPerChoice(line: Pick<ReturnableLine, "unitsPerCarton">): n
 export function choiceUnit(line: Pick<ReturnableLine, "unitsPerCarton">): "thùng" | "cái" {
   return (line.unitsPerCarton ?? 0) > 0 ? "thùng" : "cái";
 }
+
+/** "3 thùng" for goods ordered in cartons, as long as the cartons are whole; else "2.400 cái". */
+export function amountOf(line: Pick<ReturnableLine, "unitsPerCarton">, pieces: number): string {
+  const per = piecesPerChoice(line);
+  return choiceUnit(line) === "thùng" && pieces % per === 0
+    ? `${formatNumber(pieces / per)} thùng`
+    : `${formatNumber(pieces)} cái`;
+}
+
+/** What the customer calls the line: their design, else the product with its variant, else the SKU code. */
+export const lineName = (line: ReturnableLine): string => orderLineName(line) ?? line.sku;
+
+/** Everything that tells what kind of goods it is: its picture stands on the ground of that kind (`GoodsPicture`). */
+export const lineSaid = (line: ReturnableLine) => [
+  line.designName,
+  line.productName,
+  line.variantName,
+  line.sku,
+];
+
+/** What a delivery brought, in one line: "Ly trà trái cây 10 thùng, Ly kraft cà phê nóng 8 thùng". */
+export const deliveredText = (lines: readonly ReturnableLine[]): string =>
+  lines.map((line) => `${lineName(line)} ${amountOf(line, line.delivered)}`).join(", ");
 
 /** `max` (cái) đổi ra số chọn được và phần lẻ còn lại. */
 function choiceOf(unitsPerCarton: number | null, max: number) {
@@ -93,6 +126,8 @@ export function returnableLines(
     const base = {
       lineId: line.lineId,
       sku: line.sku,
+      designName: line.designName ?? null,
+      previewUrl: line.previewUrl ?? null,
       productName: onShipment?.productName ?? line.productName ?? null,
       variantName: onShipment?.variantName ?? line.variantName ?? null,
       printed: !!line.designSnapshotId,
@@ -159,7 +194,7 @@ export function returnClaims(
 }
 
 /** Có dòng in theo thiết kế của khách đang được chọn trả (số lượng > 0). */
-export function printedChosen(
+function printedChosen(
   lines: readonly ReturnableLine[],
   quantities: Readonly<Record<string, number | undefined>> | undefined,
 ): boolean {
@@ -180,6 +215,77 @@ export function allowedReturnReasons(
 }
 
 /**
+ * What was delivered and until when each delivery could be claimed, for the page that says the time is over: the reason
+ * alone would leave the customer looking for the day.
+ */
+export function pastDeliveries(
+  { shipments }: Pick<Order, "shipments">,
+  windowDays: number,
+): ReturnableShipment[] {
+  return (shipments ?? []).flatMap(({ status, shipmentId, shipmentCode, outcomeAt, lines }) =>
+    status === "DELIVERED" && outcomeAt
+      ? {
+          shipmentId: shipmentId ?? null,
+          shipmentCode: shipmentCode ?? null,
+          deliveredAt: outcomeAt,
+          windowEnd: returnWindowEnd(outcomeAt, windowDays),
+          windowOpen: false,
+          returnable: false,
+          lines: lines ?? null,
+        }
+      : [],
+  );
+}
+
+export interface NumberedDelivery {
+  shipment: ReturnableShipment;
+  number: number;
+}
+
+/**
+ * Deliveries under the numbers the order's page gives them, where one that failed is counted too, and like there the newest
+ * first: it is the one whose goods can most likely still go back.
+ */
+export function numberedDeliveries(
+  order: Parameters<typeof deliveriesOf>[0],
+  shipments: readonly ReturnableShipment[],
+): NumberedDelivery[] {
+  const numbers = new Map(deliveriesOf(order).map(({ code, index }) => [code, index]));
+  return shipments
+    .map((shipment, at) => ({
+      shipment,
+      number: (shipment.shipmentCode && numbers.get(shipment.shipmentCode)) || at + 1,
+    }))
+    .sort((a, b) => b.number - a.number);
+}
+
+/**
+ * The last day the goods can still be claimed (ISO), for the cover only: our own count (SF-05). Before a delivery is
+ * chosen, only a day all of them share. None past that count, where the BE takes the goods back all the same (a contract
+ * with more days): a day gone by would only turn the customer away.
+ */
+export function lastDayOf(
+  {
+    shipments,
+    deliveredAt,
+  }: Pick<Extract<ReturnEligibility, { kind: "open" }>, "shipments" | "deliveredAt">,
+  shipmentId: string | undefined,
+  windowDays: number,
+): string | null {
+  if (shipments.length === 0) {
+    return deliveredAt ? lastReturnDay(deliveredAt, windowDays).toISOString() : null;
+  }
+  const meant = shipments.filter((shipment) =>
+    shipmentId ? shipment.shipmentId === shipmentId : shipment.returnable,
+  );
+  const ends = new Set(
+    meant.map(({ windowOpen, windowEnd }) => windowOpen && windowEnd?.getTime()),
+  );
+  const [end] = ends;
+  return ends.size === 1 && end ? new Date(end - 1).toISOString() : null;
+}
+
+/**
  * Form trả hàng (BE `ReturnRequest.open` + `ReturnPolicy`): ít nhất một dòng có số lượng, lý do,
  * mô tả khi "Khác", và ít nhất một ảnh — Sales chỉ duyệt khi có ảnh của vấn đề (BE
  * `RETURN_EVIDENCE_REQUIRED`, `ReturnPolicy.evidenceRequired`).
@@ -197,68 +303,76 @@ export function returnFormSchema(
       /** Lần giao có hàng muốn trả — bắt buộc khi đơn đã giao nhiều lần (WF-05 TH-1). */
       shipmentId: z.string().optional(),
       quantities: z.record(z.string(), z.number().int().min(0)),
-      reasonCode: z.enum(CUSTOMER_RETURN_REASONS, { message: "Chọn lý do trả hàng." }),
+      reasonCode: z.enum(CUSTOMER_RETURN_REASONS, { message: "Quý khách chọn lỗi của hàng." }),
       description: z
         .string()
         .trim()
-        .max(RETURN_DESCRIPTION_MAX, `Mô tả tối đa ${RETURN_DESCRIPTION_MAX} ký tự.`),
+        .max(
+          RETURN_DESCRIPTION_MAX,
+          `Mô tả dài tối đa ${formatNumber(RETURN_DESCRIPTION_MAX)} ký tự.`,
+        ),
       photos: z
         .array(z.instanceof(File))
-        .min(1, "Thêm ít nhất 1 ảnh cho thấy vấn đề.")
+        .min(1, "Quý khách thêm ít nhất 1 ảnh chụp lỗi.")
         .max(RETURN_PHOTO_MAX_COUNT, `Tối đa ${RETURN_PHOTO_MAX_COUNT} ảnh.`),
     })
-    .superRefine((values, ctx) => {
-      if (delivery.needsChoice) {
-        const shipment = delivery.shipments.find((s) => s.shipmentId === values.shipmentId);
-        // The BE's returnableQuantity decides (SF-05); the FE's window only words why not.
-        if (!shipment || !shipment.returnable) {
+    .superRefine(
+      (values, ctx) => {
+        if (delivery.needsChoice) {
+          const shipment = delivery.shipments.find((s) => s.shipmentId === values.shipmentId);
+          // The BE's returnableQuantity decides (SF-05); the FE's window only words why not.
+          if (!shipment || !shipment.returnable) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["shipmentId"],
+              message: !shipment
+                ? "Quý khách chọn lần giao có hàng muốn trả."
+                : shipment.windowOpen
+                  ? "Đợt giao này không còn mặt hàng nào trả được."
+                  : "Đợt giao này đã quá hạn trả hàng.",
+            });
+          }
+        }
+        const chosen = Object.entries(values.quantities).filter(([, qty]) => qty > 0);
+        if (chosen.length === 0) {
           ctx.addIssue({
             code: "custom",
-            path: ["shipmentId"],
-            message: !shipment
-              ? "Chọn lần giao có hàng muốn trả."
-              : shipment.windowOpen
-                ? "Lần giao này không còn sản phẩm nào trả được."
-                : "Lần giao này đã quá hạn đổi / trả.",
+            path: ["quantities"],
+            message: "Quý khách chọn ít nhất một mặt hàng và số lượng muốn trả.",
           });
         }
-      }
-      const chosen = Object.entries(values.quantities).filter(([, qty]) => qty > 0);
-      if (chosen.length === 0) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["quantities"],
-          message: "Chọn ít nhất một sản phẩm và số lượng muốn trả.",
-        });
-      }
-      for (const [lineId, qty] of chosen) {
-        const line = byId.get(lineId);
-        if (!line || line.open || qty > line.choosable) {
+        for (const [lineId, qty] of chosen) {
+          const line = byId.get(lineId);
+          if (!line || line.open || qty > line.choosable) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["quantities", lineId],
+              message: line?.open
+                ? "Mặt hàng này đang có yêu cầu trả hàng khác."
+                : `Tối đa ${line?.choosable ?? 0} ${line ? choiceUnit(line) : "cái"}.`,
+            });
+          }
+          // BR-RMA-002 (17 BR-08): hàng in theo thiết kế chỉ trả vì lỗi được gọi tên.
+          const { reasonCode } = values;
+          if (line?.printed && reasonCode && !NAMED_FAULT_REASONS.includes(reasonCode)) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["reasonCode"],
+              message: "Hàng in theo thiết kế riêng chỉ trả được khi có lỗi cụ thể.",
+            });
+          }
+        }
+        if (values.reasonCode === "OTHER" && !values.description) {
           ctx.addIssue({
             code: "custom",
-            path: ["quantities", lineId],
-            message: line?.open
-              ? "Sản phẩm này đang có yêu cầu trả hàng khác."
-              : `Tối đa ${line?.choosable ?? 0} ${line ? choiceUnit(line) : "cái"}.`,
+            path: ["description"],
+            message: "Quý khách mô tả lỗi khi chọn Khác.",
           });
         }
-        // BR-RMA-002 (17 BR-08): hàng in theo thiết kế chỉ trả vì lỗi được gọi tên.
-        if (line?.printed && !NAMED_FAULT_REASONS.includes(values.reasonCode)) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["reasonCode"],
-            message: "Hàng in theo thiết kế của bạn chỉ trả được khi có lỗi — hãy chọn lỗi cụ thể.",
-          });
-        }
-      }
-      if (values.reasonCode === "OTHER" && !values.description) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["description"],
-          message: "Hãy mô tả vấn đề khi chọn lý do Khác.",
-        });
-      }
-    });
+      },
+      // All that is missing is said at once: a reason not given yet must not keep back what is wrong with the goods.
+      { when: () => true },
+    );
 }
 
 export type ReturnFormInput = z.input<ReturnType<typeof returnFormSchema>>;

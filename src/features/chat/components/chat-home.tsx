@@ -1,69 +1,82 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQueryState } from "nuqs";
+import { useEffect } from "react";
 
 import { STORE_ROUTES } from "@/constants";
 
-import { CHAT_PROJECT_LABELS as P } from "@/constants/chat-project";
-import { CHAT_PROJECT_ENTRY_TEXT as E } from "@/constants/chat-thread-panel-text";
-
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
 
-import { Button } from "@/components/ui/button";
-
+import { newestTalkOf } from "../list-rows";
 import { conversationForProject } from "../project-conversations";
-import { useMyConversations } from "../queries";
+import { CHAT_PAGE_SIZE, useMyConversations } from "../queries";
 
-import { LoadError, ThreadSkeleton } from "./chat-states";
+import { ChatNewScreen } from "./chat-new-screen";
+import { ThreadSkeleton } from "./chat-skeletons";
 import { ChatThreadScreen } from "./chat-thread-screen";
+import { TalkError } from "./load-error";
 
-import type { ReactNode } from "react";
+import type { ChatThreadProps } from "../thread-types";
+import type { ChatProjectEntry } from "./project-entry-row";
 
-export function ChatHome({
-  renderProjectActions,
-}: {
-  renderProjectActions?: ((projectId: string, conversationId: string) => ReactNode) | undefined;
-}) {
-  const [projectId] = useQueryState("projectId");
-  const canRead = useHasPermission(PERM.chatRead);
-  const list = useMyConversations(
-    { page: 1, size: 20, projectId: projectId ?? undefined },
-    canRead && !!projectId,
-  );
-  if (!projectId || !canRead)
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-        <h1 className="font-display text-lg font-semibold">{P.choose}</h1>
-      </div>
-    );
+interface ChatHomeProps extends Omit<ChatThreadProps, "conversationId"> {
+  projects?: readonly ChatProjectEntry[];
+}
+
+/** From here up the list and a conversation lie side by side (ChatShell). */
+const SIDE_BY_SIDE = "(min-width: 64rem)";
+
+/** `/chat?projectId=`: the project's current conversation, or its first message while nobody wrote about it. */
+function ProjectTalk({ projectId, projects, ...render }: ChatHomeProps & { projectId: string }) {
+  const list = useMyConversations({ page: 1, size: 20, projectId }, true);
   if (list.isPending || list.isPlaceholderData) return <ThreadSkeleton />;
-  if (list.error)
+  if (list.error) {
     return (
-      <LoadError
-        title={P.error}
+      <TalkError
+        title="Chưa mở được cuộc trò chuyện của dự án"
         error={list.error}
         onRetry={() => void list.refetch()}
-        backToList
       />
     );
-  const conversation = conversationForProject(list.data?.items ?? [], projectId);
-  // A project nobody wrote in yet: its first message opens the conversation (BE C1 about the project).
-  if (!conversation)
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-        <h1 className="font-display text-lg font-semibold">{P.empty}</h1>
-        <Button asChild className="min-h-11 rounded-[var(--r-md)] px-4">
-          <Link href={STORE_ROUTES.chat.about("DESIGN_PROJECT", projectId)}>{E.start}</Link>
-        </Button>
-      </div>
-    );
-  return (
-    <ChatThreadScreen
-      key={conversation.id}
-      conversationId={conversation.id}
-      renderProjectActions={renderProjectActions}
-    />
+  }
+  const conversation = conversationForProject(list.data.items, projectId);
+  return conversation ? (
+    <ChatThreadScreen key={conversation.id} conversationId={conversation.id} {...render} />
+  ) : (
+    <ChatNewScreen kind="DESIGN_PROJECT" id={projectId} projects={projects ?? []} />
+  );
+}
+
+/**
+ * `/chat` itself: beside the list the conversation spoken in last is opened at once, its address taking this one's place
+ * so that Back leads out of the chat. Nobody wrote yet: the opening screen. On a phone the list alone is shown.
+ */
+function LatestTalk({ projects = [] }: Pick<ChatHomeProps, "projects">) {
+  const router = useRouter();
+  const wide = useMediaQuery(SIDE_BY_SIDE);
+  const [page] = useQueryState("page");
+  const list = useMyConversations({ page: 1, size: CHAT_PAGE_SIZE }, true);
+  const newest = list.data ? newestTalkOf(list.data.items) : undefined;
+  const address = newest
+    ? `${STORE_ROUTES.chat.detail(newest.id)}${page ? `?page=${encodeURIComponent(page)}` : ""}`
+    : null;
+  useEffect(() => {
+    if (wide && address) router.replace(address);
+  }, [wide, address, router]);
+  if (list.isPending || newest) return <ThreadSkeleton />;
+  return <ChatNewScreen projects={projects} alone={!list.error} />;
+}
+
+export function ChatHome({ projects = [], ...render }: ChatHomeProps) {
+  const [projectId] = useQueryState("projectId");
+  const canRead = useHasPermission(PERM.chatRead);
+  if (!canRead) return <ChatNewScreen projects={projects} />;
+  return projectId ? (
+    <ProjectTalk key={projectId} projectId={projectId} projects={projects} {...render} />
+  ) : (
+    <LatestTalk projects={projects} />
   );
 }

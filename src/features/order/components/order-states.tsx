@@ -1,45 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
 
-import { STORE_ROUTES } from "@/constants";
-import { Alert, EmptyState, Skeleton } from "@/components/shared";
-import { Button } from "@/components/ui/button";
+import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { cta } from "@/components/storefront/cta";
+import { DealSkeleton } from "@/components/storefront/desk/deal-skeleton";
+import { DocketAhead } from "@/components/storefront/desk/docket";
+import { FirstOne } from "@/components/storefront/desk/first-one";
+import { NoPaperPage } from "@/components/storefront/desk/no-paper-page";
+import { Notice } from "@/components/storefront/desk/notice";
+import { PageNotice } from "@/components/storefront/page-notice";
+import { cn } from "@/lib/cn";
 
 import { describeError, isApiError } from "../errors";
 
-export function OrderListSkeleton() {
-  return (
-    <div role="status" aria-label="Đang tải danh sách đơn hàng" className="space-y-3">
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-40 w-full rounded-[var(--r-lg)]" />
-      ))}
-    </div>
-  );
-}
-
-export function OrderDetailSkeleton() {
-  return (
-    <div role="status" aria-label="Đang tải đơn hàng" className="space-y-5">
-      <div className="space-y-2">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-8 w-full max-w-72" />
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-        <div className="min-w-0 space-y-5">
-          <Skeleton className="h-40 w-full rounded-[var(--r-lg)]" />
-          <Skeleton className="h-64 w-full rounded-[var(--r-lg)]" />
-        </div>
-        <div className="space-y-5">
-          <Skeleton className="h-24 w-full rounded-[var(--r-lg)]" />
-          <Skeleton className="h-36 w-full rounded-[var(--r-lg)]" />
-          <Skeleton className="h-40 w-full rounded-[var(--r-lg)]" />
-        </div>
-      </div>
-    </div>
-  );
-}
+/** Where an order will stand, while it is read. */
+export const OrderDetailSkeleton = () => <DealSkeleton label="Đang tải đơn hàng" />;
 
 /**
  * React Query pauses a fetch or its retries while the device is offline or the tab is hidden.
@@ -47,24 +23,9 @@ export function OrderDetailSkeleton() {
  */
 export function OrderWaitingNotice() {
   return (
-    <Alert tone="info" title="Đang chờ kết nối">
-      Đơn hàng sẽ tự tải lại khi có mạng hoặc khi bạn quay lại trang này.
-    </Alert>
-  );
-}
-
-function RetryButton({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className="min-h-11 rounded-[var(--r-md)] px-4"
-      onClick={onRetry}
-      disabled={retrying}
-    >
-      <RefreshCw aria-hidden className="mr-2 size-4" />
-      {retrying ? "Đang thử lại..." : "Thử lại"}
-    </Button>
+    <Notice title="Đang chờ kết nối">
+      Đơn hàng sẽ tự tải lại khi có mạng hoặc khi Quý khách quay lại trang này.
+    </Notice>
   );
 }
 
@@ -82,18 +43,15 @@ export function OrderLoadError({
 }) {
   if (isApiError(error) && error.code === "CUSTOMER_NOT_FOUND") {
     return (
-      <Alert tone="warning" title="Chưa có hồ sơ khách hàng">
-        Tài khoản đăng nhập chưa được liên kết với hồ sơ khách hàng nên chưa thể xem đơn hàng.
-      </Alert>
+      <PageNotice alert title="Chưa có hồ sơ khách hàng">
+        Tài khoản này chưa gắn với hồ sơ khách hàng nên chưa xem được đơn hàng.
+      </PageNotice>
     );
   }
   return (
-    <div className="space-y-3">
-      <Alert tone="danger" title={title}>
-        {describeError(error)}
-      </Alert>
-      <RetryButton onRetry={onRetry} retrying={retrying} />
-    </div>
+    <PageNotice title={title} onRetry={onRetry} retrying={retrying}>
+      {describeError(error)}
+    </PageNotice>
   );
 }
 
@@ -107,50 +65,107 @@ export function OrderStaleNotice({
   onRetry: () => void;
   retrying: boolean;
 }) {
-  // role="status": it appears after the page has rendered, so screen readers need it announced.
   return (
-    <div role="status" className="space-y-3">
-      <Alert tone="warning" title="Chưa cập nhật được dữ liệu mới nhất">
-        Đang hiển thị dữ liệu đã tải trước đó. {describeError(error)}
-      </Alert>
-      <RetryButton onRetry={onRetry} retrying={retrying} />
-    </div>
+    <Notice title="Chưa cập nhật được dữ liệu mới nhất" onRetry={onRetry} retrying={retrying}>
+      Trang đang hiện dữ liệu đã tải trước đó. {describeError(error)}
+    </Notice>
+  );
+}
+
+const orderPage = { href: STORE_ROUTES.account.orders.list, label: "Đơn hàng" };
+
+/** One order that could not be read: the way back to the list stays. */
+export function OrderDetailError(props: {
+  error: unknown;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <NoPaperPage back={orderPage} title="Đơn hàng">
+      <OrderLoadError {...props} title="Chưa mở được đơn hàng này" />
+    </NoPaperPage>
   );
 }
 
 /**
- * No order yet (SF-UX-28). There is no cart or checkout: an order is made when the customer accepts
- * a quote, so the way forward is the quotes, not the catalog.
+ * The BE answers 404 both for a wrong or foreign id and for an order back in DRAFT while its contract is redrawn (WF-02
+ * FE-3, Q-12: a DRAFT order is not the customer's to see). The page cannot tell them apart, so it words both.
  */
-export function NoOrdersYet() {
+export function OrderNotFound() {
   return (
-    <EmptyState
-      title="Bạn chưa có đơn hàng nào"
-      description="Đơn hàng được tạo khi bạn chấp nhận báo giá của Sale. Hợp đồng và lịch thanh toán của đơn sẽ hiện tại đây."
-      action={
-        <Button asChild className="min-h-11 rounded-[var(--r-md)] px-5">
-          <Link href={STORE_ROUTES.account.quotes.list}>Xem báo giá</Link>
-        </Button>
-      }
-    />
+    <NoPaperPage back={orderPage} title="Chưa xem được đơn hàng này">
+      <PageNotice
+        title="Có ba lý do thường gặp"
+        action={
+          <>
+            <Link href={STORE_ROUTES.chat.new} className={cta()}>
+              {CHAT_WITH_SALES}
+            </Link>
+            <Link href={orderPage.href} className={cta({ look: "outline" })}>
+              Xem các đơn hàng
+            </Link>
+          </>
+        }
+      >
+        Đường dẫn không đúng, đơn không thuộc tài khoản của Quý khách, hoặc chúng tôi đang lập lại
+        hợp đồng cho đơn này.
+      </PageNotice>
+    </NoPaperPage>
   );
 }
 
-/** The "Cần xử lý" view is empty: nothing to sign or pay, as distinct from no orders at all. */
-export function NoOrdersNeedYou({ onShowAll }: { onShowAll: () => void }) {
+const PAPERS_AHEAD = {
+  quote: "Giá theo số thùng, gửi tới đây để Quý khách trả lời.",
+  contract: "Ký ngay trên trang bằng mã xác thực.",
+  payments: "Chuyển khoản theo từng đợt của hợp đồng.",
+  production: "Duyệt mẫu in, rồi chúng tôi in hàng loạt.",
+  shipping: "Theo các đợt giao đã hẹn trong hợp đồng.",
+  invoices: "Hóa đơn điện tử sau mỗi đợt giao.",
+} as const;
+
+/**
+ * No order yet (SF-UX-28). There is no cart or checkout: an order is made when the customer accepts a quote, and a quote
+ * is asked for a design, so the way forward is the goods one designs on. The page also shows what an order will hold,
+ * for it is the first one a new customer sees.
+ */
+export function NoOrdersYet() {
   return (
-    <EmptyState
-      title="Không có đơn nào cần bạn xử lý"
-      description="Không có hợp đồng chờ ký hay đơn chờ thanh toán."
+    <div className="space-y-10 pt-3">
+      <FirstOne
+        title="Quý khách chưa có đơn hàng nào"
+        goods={["Ly giấy trắng", "Ly nhựa trong", "Túi kraft nâu"]}
+        action={
+          <>
+            <Link href={STORE_ROUTES.catalog.list} className={cta()}>
+              Chọn mặt hàng
+            </Link>
+            <Link href={STORE_ROUTES.account.quotes.list} className={cta({ look: "outline" })}>
+              Xem báo giá
+            </Link>
+          </>
+        }
+      >
+        Quý khách chọn mặt hàng, thiết kế rồi yêu cầu báo giá. Đơn được lập khi Quý khách chấp nhận
+        báo giá, và từ đó mọi giấy tờ của đơn nằm chung một chỗ.
+      </FirstOne>
+      <DocketAhead says={PAPERS_AHEAD} />
+    </div>
+  );
+}
+
+/** A view with nothing in it, as distinct from no orders at all. */
+export function NoOrdersInView({ onShowAll }: { onShowAll: () => void }) {
+  return (
+    <PageNotice
+      title="Không có đơn nào ở mục này"
       action={
-        <Button
+        <button
           type="button"
-          variant="outline"
-          className="min-h-11 rounded-[var(--r-md)] px-5"
+          className={cn(cta({ look: "outline" }), "cursor-pointer")}
           onClick={onShowAll}
         >
           Xem tất cả đơn
-        </Button>
+        </button>
       }
     />
   );

@@ -43,6 +43,7 @@ export function seedMockCustomerNotifications(now: Date = new Date()): MockNotif
       category: "PAYMENT_REMINDER",
       severity: "WARN",
       title: "Đến hạn thanh toán",
+      body: "Hợp đồng HD-20261007-000431-1, đợt 1: còn 14.904.000 ₫.",
       link: "/account/payments?installment=" + mockInstallmentId(MOCK_REVIEW_ORDER_ID, 1),
       sourceType: "INSTALLMENT",
       sourceId: mockInstallmentId(MOCK_REVIEW_ORDER_ID, 1),
@@ -53,8 +54,8 @@ export function seedMockCustomerNotifications(now: Date = new Date()): MockNotif
       id: id(1),
       category: "PRINT_SAMPLE",
       severity: "WARN",
-      title: "Mẫu in lần 2 đang chờ bạn duyệt",
-      body: "Xem ảnh mẫu Ly giấy 12oz logo xanh và Nắp ly 90mm in logo, rồi duyệt hoặc yêu cầu in lại.",
+      title: "Mẫu in lần 2 đang chờ Quý khách duyệt",
+      body: "Xem ảnh mẫu Ly kraft cà phê nóng và Ly trà trái cây, rồi duyệt hoặc yêu cầu in lại.",
       // BE SampleRoundNotificationListener / SampleRoundEmailComposer.link: the print-sample page of the round.
       link: `/my-designs/print-samples?round=${MOCK_SAMPLE_ROUND_IDS.waiting}`,
       sourceType: "PRINT_SAMPLE_ROUND",

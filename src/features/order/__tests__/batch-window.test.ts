@@ -10,9 +10,13 @@ describe("batchWindow", () => {
       "Giao chậm nhất 15/12/2026",
     );
   });
-  it("keeps a real range as a range", () => {
+  it("keeps a real range as a range, its year said once", () => {
     expect(batchWindow({ windowStart: "2026-12-15", windowEnd: "2026-12-20" })).toBe(
-      "15/12/2026 – 20/12/2026",
+      "15/12 – 20/12/2026",
+    );
+    // Over a new year each day needs its own.
+    expect(batchWindow({ windowStart: "2026-12-28", windowEnd: "2027-01-03" })).toBe(
+      "28/12/2026 – 03/01/2027",
     );
   });
   it("says nothing is set without a window", () => {

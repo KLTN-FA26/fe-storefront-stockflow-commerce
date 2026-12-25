@@ -26,7 +26,6 @@ import {
   usePrintConfigs,
   useProject,
   useProjectDesigns,
-  useProjectPreviews,
 } from "../queries";
 import {
   approvedDraftDto,
@@ -194,17 +193,6 @@ describe("a project polls only while a round is open", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("useProjectPreviews reads the project's detail for a card's strip, and is empty until it is read", async () => {
-    const get = vi.spyOn(api, "get").mockResolvedValue({
-      data: projectDto({ designs: [designDraftDto({ previewUrl: "/logo.png" })] }),
-    });
-    const { wrapper } = setup();
-    const { result } = renderHook(() => useProjectPreviews(ids.project), { wrapper });
-    expect(result.current).toEqual([]);
-    await vi.waitFor(() => expect(result.current).toEqual(["/logo.png"]));
-    expect(get).toHaveBeenCalledTimes(1);
   });
 });
 

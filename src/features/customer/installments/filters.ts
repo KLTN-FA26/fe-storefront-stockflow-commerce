@@ -1,125 +1,117 @@
-import { parseAsInteger, parseAsStringLiteral } from "nuqs";
+import { parseAsStringLiteral } from "nuqs";
 
-import { INSTALLMENT_OVERDUE } from "@/lib/domain/status-map";
-import {
-  INSTALLMENT_STATUS_LABEL,
-  isDueNow,
-  isPayable,
-  type Installment,
-  type InstallmentStatus,
-} from "@/lib/installments";
-
-export const MY_INSTALLMENTS_PAGE_SIZE = 10;
+import { isDueNow, isPayable, type Installment } from "@/lib/installments";
 
 /**
- * The status filter of the customer's installments (kltn-docs 15 §5.1). "ALL" sends no status; the
- * BE takes a single status, so "to pay" offers the two that still owe money as separate choices.
+ * Where the "Thanh toán" page opens (`loc` in the URL, SF-UX-39). The BE takes one status and no "overdue", so the page
+ * reads the customer's installments once and sorts them here, all of them on one page: an address with `loc` goes to the
+ * part it names, and `da-tra` and `tat-ca` open what is folded.
  */
-export const INSTALLMENT_FILTERS = ["ALL", "DUE", "PARTIALLY_PAID", "NOT_DUE", "PAID"] as const;
-export type InstallmentFilter = (typeof INSTALLMENT_FILTERS)[number];
-
-/** A status filter reads as the status itself (the shared status map), so a chip and a badge agree. */
-export const INSTALLMENT_FILTER_LABEL: Record<InstallmentFilter, string> = {
-  ALL: "Tất cả",
-  DUE: INSTALLMENT_STATUS_LABEL.DUE,
-  PARTIALLY_PAID: INSTALLMENT_STATUS_LABEL.PARTIALLY_PAID,
-  NOT_DUE: INSTALLMENT_STATUS_LABEL.NOT_DUE,
-  PAID: INSTALLMENT_STATUS_LABEL.PAID,
-};
-
-export const filterToStatus = (filter: InstallmentFilter): InstallmentStatus | undefined =>
-  filter === "ALL" ? undefined : filter;
-
-/** URL state (nuqs): `dotTT` is the filter, `dotTrang` the 1-based page. */
-export const installmentFilterParser = parseAsStringLiteral(INSTALLMENT_FILTERS)
-  .withDefault("ALL")
-  .withOptions({ history: "push", scroll: false });
-export const installmentPageParser = parseAsInteger
-  .withDefault(1)
-  .withOptions({ history: "push", scroll: false });
-
-// ── The "Thanh toán" page (SF-UX-39): every installment, what is overdue and due first. ──
-
-/**
- * Its filter (`loc` in the URL). The BE takes one status and no "overdue", so the page reads the
- * customer's installments once and filters them here: "Quá hạn" is the most urgent and has its own.
- */
-export const PAYMENT_FILTERS = ["can-tra", "qua-han", "chua-den-han", "da-tra", "tat-ca"] as const;
+const PAYMENT_FILTERS = ["can-tra", "qua-han", "chua-den-han", "da-tra", "tat-ca"] as const;
 export type PaymentFilter = (typeof PAYMENT_FILTERS)[number];
-
-export const PAYMENT_FILTER_LABEL: Record<PaymentFilter, string> = {
-  "can-tra": "Chờ thanh toán",
-  "qua-han": INSTALLMENT_OVERDUE.label,
-  "chua-den-han": INSTALLMENT_STATUS_LABEL.NOT_DUE,
-  "da-tra": INSTALLMENT_STATUS_LABEL.PAID,
-  "tat-ca": "Tất cả",
-};
 
 export const paymentFilterParser = parseAsStringLiteral(PAYMENT_FILTERS)
   .withDefault("can-tra")
   .withOptions({ history: "push", scroll: false });
 
+/** The parts of the page, by the id of what an address leads to. */
+export const PAYMENT_PARTS = {
+  due: "payments-due",
+  later: "payments-later",
+  paid: "payments-paid",
+} as const;
+
+/** Where on the page an address leads; null for the page's own beginning. */
+export const partOf = (filter: PaymentFilter): string | null =>
+  ({
+    "qua-han": PAYMENT_PARTS.due,
+    "chua-den-han": PAYMENT_PARTS.later,
+    "da-tra": PAYMENT_PARTS.paid,
+    "can-tra": null,
+    "tat-ca": null,
+  })[filter];
+export const opensPaid = (filter: PaymentFilter) => filter === "da-tra" || filter === "tat-ca";
+
 type Row = Pick<
   Installment,
-  "status" | "overdue" | "outstanding" | "dueDate" | "seq" | "reachedAt"
+  "status" | "overdue" | "outstanding" | "dueDate" | "seq" | "reachedAt" | "milestone"
 >;
 
-/** Owing now: the shared rule (`isDueNow`), so this page and the account to-do strip count alike. */
-const dueNow = (row: Row) => isDueNow(row);
-
-const MATCHES: Record<PaymentFilter, (row: Row) => boolean> = {
-  "can-tra": dueNow,
-  "qua-han": (row) => row.overdue && isPayable(row),
-  "chua-den-han": (row) => row.status === "NOT_DUE" && !row.overdue,
-  "da-tra": (row) => row.status === "PAID",
-  "tat-ca": () => true,
-};
-
-/** Overdue first, then due now, then not due, then paid, then cancelled. */
-function urgency(row: Row): number {
-  if (row.overdue && isPayable(row)) return 0;
-  if (dueNow(row)) return 1;
-  if (row.status === "NOT_DUE") return 2;
-  if (row.status === "PAID") return 3;
-  return 4;
-}
-
-/** The rows a filter shows, most urgent first, then by due day (none last) and number. */
-export function paymentRows<T extends Row>(rows: readonly T[], filter: PaymentFilter): T[] {
-  return rows
-    .filter(MATCHES[filter])
-    .sort(
-      (a, b) =>
-        urgency(a) - urgency(b) ||
-        (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31") ||
-        a.seq - b.seq,
-    );
-}
-
-/** What the customer owes now and how much of it is overdue, summed over their installments. */
-export interface PaymentsTotals {
-  dueNow: { amount: number; count: number };
-  overdue: { amount: number; count: number };
-}
+const isLate = (row: Row) => row.overdue && isPayable(row);
+/** Due, and goods wait for it: paid before they may leave (15 BR-07, BR-08). */
+const holdsGoods = (row: Row) =>
+  isDueNow(row) && !row.overdue && row.milestone === "BEFORE_DELIVERY";
+const isLater = (row: Row) => isPayable(row) && !isDueNow(row);
+const urgency = (row: Row) => (isLate(row) ? 0 : holdsGoods(row) ? 1 : 2);
 
 /**
- * The top of the "Thanh toán" page: what is due now (on-signing installments included — the same
- * rule as the "Chờ thanh toán" filter) and, of it, what is past its due date. Outstanding amounts.
+ * What is still to pay in the two parts of the page: due now, the late ones first and then what goods wait for, and what
+ * is not due yet; within each by due day (none last) and number.
  */
+export function owingRows<T extends Row>(rows: readonly T[]): { due: T[]; later: T[] } {
+  const sorted = [...rows].sort(
+    (a, b) =>
+      urgency(a) - urgency(b) ||
+      (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31") ||
+      a.seq - b.seq,
+  );
+  return { due: sorted.filter(isDueNow), later: sorted.filter(isLater) };
+}
+
+/** The installments of one state that closes them, the latest first. */
+export const closedRows = <T extends Pick<Installment, "status" | "paidAt" | "cancelledAt">>(
+  rows: readonly T[],
+  status: "PAID" | "CANCELLED",
+): T[] =>
+  rows
+    .filter((row) => row.status === status)
+    .sort((a, b) =>
+      (b.paidAt ?? b.cancelledAt ?? "").localeCompare(a.paidAt ?? a.cancelledAt ?? ""),
+    );
+
+interface Sum {
+  amount: number;
+  count: number;
+}
+
+/** What the customer owes, summed over their installments (outstanding amounts). */
+export interface PaymentsTotals {
+  /** Due now, on-signing installments included. */
+  dueNow: Sum;
+  /** Of it, past its day. */
+  overdue: Sum;
+  /** Of that, what is owed on credit, paid after delivery: the only part that holds a new contract back (15 §4.3). */
+  overdueCredit: Sum;
+  /** Of it, what goods wait for: paid before they may leave (15 BR-07, BR-08). */
+  holding: Sum;
+  /** Still to come. */
+  later: Sum;
+  /** The nearest day that has not passed, of what is due now. */
+  nextDay: string | null;
+}
+
 export function paymentsTotals(rows: readonly Row[]): PaymentsTotals {
-  const totals: PaymentsTotals = {
-    dueNow: { amount: 0, count: 0 },
-    overdue: { amount: 0, count: 0 },
+  const sum = (of: (row: Row) => boolean): Sum =>
+    rows
+      .filter(of)
+      .reduce(
+        (total, row) => ({ amount: total.amount + row.outstanding, count: total.count + 1 }),
+        {
+          amount: 0,
+          count: 0,
+        },
+      );
+  const open = (row: Row) => isDueNow(row) && !row.overdue;
+  const [nextDay = null] = rows
+    .filter(open)
+    .flatMap(({ dueDate }) => dueDate ?? [])
+    .sort();
+  return {
+    dueNow: sum(isDueNow),
+    overdue: sum(isLate),
+    overdueCredit: sum((row) => isLate(row) && row.milestone === "AFTER_DELIVERY"),
+    holding: sum(holdsGoods),
+    later: sum(isLater),
+    nextDay,
   };
-  for (const row of rows) {
-    if (dueNow(row)) {
-      totals.dueNow.amount += row.outstanding;
-      totals.dueNow.count += 1;
-    }
-    if (MATCHES["qua-han"](row)) {
-      totals.overdue.amount += row.outstanding;
-      totals.overdue.count += 1;
-    }
-  }
-  return totals;
 }

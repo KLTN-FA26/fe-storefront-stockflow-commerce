@@ -1,6 +1,6 @@
 # Nguồn của nội dung trên trang
 
-Mỗi câu nêu quy tắc, con số, thời hạn hay ai chịu phí trên các trang công khai đều có một dòng ở đây. Câu được rút gọn.
+Mỗi câu nêu quy tắc, con số, thời hạn hay ai chịu phí trên các trang công khai và các trang của khách hàng đều có một dòng ở đây. Câu được rút gọn.
 
 **Ký hiệu nguồn**
 
@@ -312,6 +312,74 @@ Chat với Sale: `yml chat.*`. Điện thoại, email, hotline, Zalo và pháp n
 | Mã số thuế: 10 chữ số, đơn vị phụ thuộc 13 chữ số                        | SF `features/lead/schemas.ts` (Thông tư 86/2024/TT-BTC, điều 5)                                                                                                                             |
 | Tài khoản bị khóa: liên hệ nhân viên kinh doanh phụ trách                | `J/identity/internal/domain/AccountNotActiveException.java` (`ACCOUNT_NOT_ACTIVE`); SF `features/auth/errors.ts`. Đổi người dùng cũng do nhân viên làm, phần mềm chưa có nút cho khách hàng |
 | Tên công ty, mã số thuế, điện thoại, trụ sở, người đại diện ở chân trang | `GET /public/seller` (`yml seller.*`)                                                                                                                                                       |
+
+## Các trang của khách hàng sau khi đăng nhập
+
+Đơn hàng, báo giá, hợp đồng, thanh toán, trả hàng, chat, dự án thiết kế. Câu nào đã có ở trên thì chỉ ghi nơi xem. Đọc trên `origin/develop` ngày 25/12/2026 (`1cf37601b`).
+
+### Đơn hàng, giao hàng
+
+| Câu                                                                                                                                      | Nguồn                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hợp đồng chờ ký có ngày ký chậm nhất; quá ngày thì chỉ nhân viên kinh doanh gia hạn được                                                 | `SalesContract.java:86,333` (`signBy`); SF `features/order/contract-signing-rules.ts`                                                                                                                       |
+| Báo giá bổ sung chưa trả lời thì chưa ký được hợp đồng                                                                                   | `SalesContractService.java:887`; SF `constants/quote-supplement.ts`                                                                                                                                         |
+| Khách hàng gửi yêu cầu hủy, chúng tôi xem xét theo hợp đồng; đơn đã đóng gói hoặc giao đi thì không hủy                                  | `OrderStatus.java:217-224` (`customerMayCancelDirectly`), `canTransitionTo`; xem /huy-don                                                                                                                   |
+| Đơn bị hủy: các đợt chưa trả không còn phải thanh toán                                                                                   | xem /huy-don; SF `features/order/components/order-payment-card.tsx`                                                                                                                                         |
+| Giao thiếu trên mức hợp đồng cho phép: giao bù cùng lần giao lại, giao bù riêng hoặc bớt khỏi đơn; trả lời trong 7 ngày, quá hạn thì bớt | `vi delivery.shortfall`; `vi inbox.sales.follow-up.shortfall-overdue`; `yml order.contract.quantity-tolerance-percent` (5%); SF `lib/domain/shortfall-card.ts`. Hợp đồng ký trước quy định này không tự bớt |
+| Giao chưa được: giao lại, giao kèm đợt sau, giao tới địa chỉ mới, giữ hàng hoặc dừng phần chưa giao; có ngày trả lời                     | `DeliveryFailureController.java:68-70`; `DeliveryFailureCase.java`; SF `features/order/delivery-failure-labels.ts`                                                                                          |
+| Báo hàng lỗi trong 7 ngày kể từ ngày giao, tính riêng cho từng lần giao                                                                  | `ReturnPolicy.java:69-72` (`windowClosesAt`), số ngày lấy từ hợp đồng, mặc định 7; SF `lib/domain/return-window.ts`                                                                                         |
+| Đơn hoàn tất khi hết hạn trả hàng và đã thanh toán đủ                                                                                    | `Order.java:2924` (`complete`)                                                                                                                                                                              |
+| Đặt lại tạo yêu cầu báo giá mới; chấp nhận báo giá thì có đơn và hợp đồng mới; đơn được xác nhận khi đã trả đủ khoản khi ký (nếu có)     | SF `features/order/components/reorder-screen.tsx` (HOP-DONG-API-B §B6); xem /quy-trinh-dat-hang                                                                                                             |
+
+### Báo giá, mẫu in
+
+| Câu                                                                              | Nguồn                                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Chấp nhận đúng số thùng trên báo giá; muốn đổi thì gửi yêu cầu sửa               | `QuoteController.java:292` (`QUOTE_ACCEPTANCE_CARTONS_FIXED`)                  |
+| Giá đã gồm giao tới địa chỉ trên báo giá; chấp nhận báo giá là đồng ý địa chỉ đó | `Quote.java:68`, `QuoteController.java:292` (VC-7, VC-8); chủ dự án chốt 18/12 |
+| Hai lần in mẫu miễn phí cho mỗi mặt hàng                                         | xem /mau-in-thu và mục cuối, ý 3                                               |
+| Chỉ in hàng loạt khi mọi mặt hàng đã được duyệt; duyệt rồi không đổi được        | `ProductionSampleService.java:73-74`; SF `constants/print-samples.ts` (D137)   |
+| Ngày lưu khuôn                                                                   | BE `CustomerPlateKeep` (chỉ trả về ngày); SF `constants/plate-keep-text.ts`    |
+
+### Trả hàng
+
+| Câu                                                                                                          | Nguồn                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Mỗi yêu cầu cho một lần giao, trả theo thùng nguyên                                                          | `ErrorCode.java:851` (`RETURN_QUANTITY_NOT_WHOLE_CARTONS`); `ReturnRequest.java`                                                       |
+| Hàng in riêng chỉ nhận trả khi có lỗi cụ thể                                                                 | kd 17 BR-08; `ReturnPolicy.java` (`changeOfMindForStockItems`)                                                                         |
+| Cần ít nhất 1 ảnh; JPEG, PNG, WebP, mỗi ảnh tối đa 15 MB; chưa nhận video                                    | `ErrorCode.java:873`; `FileCategory.java:103`                                                                                          |
+| Hàng được duyệt phải về kho chậm nhất ngày thứ 14; quá hạn thì yêu cầu hết hiệu lực                          | `ReturnPolicy.java:74-77`, `ReturnRequest.expire`. Back end gửi mốc 0 giờ ngày hôm sau, trang ghi ngày cuối cùng (`lastDayToSendBack`) |
+| Rút được yêu cầu khi hàng chưa về đến kho                                                                    | `ErrorCode.java:870` (`RETURN_GOODS_PARTLY_RECEIVED`); `ReturnRequestController.java:354-359`                                          |
+| Giá trị hàng nhận lại trừ vào các đợt còn nợ, phần đã trả thì chuyển khoản lại; không đổi hàng, không in lại | xem /tra-hang-khieu-nai và mục cuối, ý 2                                                                                               |
+
+### Thanh toán, hóa đơn, công nợ
+
+| Câu                                                                                                               | Nguồn                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Giữ nguyên nội dung chuyển khoản; tiền về vài giây là trang tự ghi nhận                                           | `Installment.transferReference()`; `BankTransactionWebhookController.java:22-38`                  |
+| Nhận lại tiền bằng chuyển khoản hoặc giữ làm khoản trừ cho đơn khác; không chọn thì hoàn; khoản trừ không hết hạn | `CustomerPayable.java:14-32`; `CustomerCredit.java:16`                                            |
+| Còn khoản quá hạn thì hợp đồng mới được gửi sau khi trả                                                           | `SalesContractController.java:151-155` (chờ kế toán khi `OVERDUE` hoặc `OVER_LIMIT`); kd 15 BR-11 |
+| Công nợ gồm các đợt trả sau giao hàng và phí hủy đơn chưa trả, không gồm đợt trả khi ký                           | kd 15 §4.3, BR-10; `J/payment/api/Receivables.java`; `J/customer/api/CustomerCredits.java`        |
+| Mỗi lần giao thành công có một hóa đơn; bản XML có giá trị pháp lý, bản PDF để xem và in                          | `EInvoiceDrafts.java:975`; kd 21 §4.3; xem /thanh-toan                                            |
+| Biên bản đối chiếu công nợ theo kỳ khách hàng chọn                                                                | `PaymentPaperController.java:104` (`/installments/me/debt-reconciliation`)                        |
+
+### Hợp đồng điện tử, tài khoản
+
+| Câu                                                                                                              | Nguồn                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Trang xác minh hợp đồng chỉ nêu hai công ty và lúc ký; tệp gửi lên chỉ để so mã, không lưu; PDF tối đa 20 MB     | `ContractVerificationController.java:30-64`; `SignedPdfInspector.MAX_BYTES`             |
+| Chữ ký số của bên bán dùng chứng thư thử nghiệm của hệ thống                                                     | `TestCertificateSigner`, `CertificatePage.java:41`; câu này tự ẩn khi có chứng thư thật |
+| Địa chỉ mặc định được chọn sẵn khi yêu cầu báo giá; sửa, xóa địa chỉ không đổi các đơn đã đặt                    | `CustomerAddressSummary.java:20`; `Quote.java:68` (báo giá và đơn giữ bản chụp địa chỉ) |
+| Mật khẩu 10 đến 72 ký tự, có chữ hoa, chữ thường, chữ số; đăng xuất các thiết bị khác vẫn giữ thiết bị đang dùng | `PasswordPolicy.java:14-20`; `IdentityService.java:243-254`                             |
+
+### Thiết kế, danh mục, chat
+
+| Câu                                                       | Nguồn                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Mỗi dự án tối đa 20 bản thiết kế                          | `DesignProjectRules.java:17`                                                         |
+| Màu trên màn hình có thể lệch so với bản in               | SF `features/product-design/components/color-disclaimer.ts`; xem /huong-dan-thiet-ke |
+| Số lượng nên đặt, số màu, thời gian in của từng công nghệ | `GET /public/print-facts`; xem /phuong-phap-in                                       |
+| Giờ chat, thời gian trả lời                               | `yml chat.*`; `ChatViews.java:344, 364-374`                                          |
 
 ## Chỗ code và tài liệu khác nhau (theo code)
 

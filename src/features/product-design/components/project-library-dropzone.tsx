@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 
-import { Alert } from "@/components/shared";
-
 import { MAX_IMAGE_PIXELS, readImageDimensions } from "../engine";
 import { describeLibraryUploadError, TOO_MANY_PIXELS_MESSAGE } from "../errors";
 import { useUploadLibraryImage } from "../library-mutations";
@@ -55,20 +53,10 @@ async function sendable(file: File): Promise<File> {
 }
 
 /**
- * The upload box of the library's Ảnh tab: pick or drop a PNG, JPG, WebP or SVG (an SVG is sent as the
- * PNG it is drawn to). `gate` locks it, with its reason written under it, when the library is full
- * or the project is closed.
+ * The upload box of the library's images: pick or drop a PNG, JPG, WebP or SVG (an SVG is sent as the PNG it is drawn
+ * to). `gate` locks it, with its reason written under it, when the library is full or the project is closed.
  */
-export function LibraryDropzone({
-  projectId,
-  gate,
-  empty,
-}: {
-  projectId: string;
-  gate: Gate;
-  /** The library has no image yet: one roomy box says so, instead of a box and an empty state. */
-  empty: boolean;
-}) {
+export function LibraryDropzone({ projectId, gate }: { projectId: string; gate: Gate }) {
   const upload = useUploadLibraryImage(projectId);
   const [refused, setRefused] = useState<string | null>(null);
   const off = !gate.allowed || upload.isPending;
@@ -97,26 +85,24 @@ export function LibraryDropzone({
     refused ?? (upload.isError ? describeLibraryUploadError(upload.error, MAX_MB) : null);
 
   return (
-    <div className="flex h-full flex-col gap-2">
+    <div className="space-y-2">
       <ImageDropzone
         accept={[...ACCEPTED_TYPES, SVG_TYPE].join(",")}
-        hint={`PNG, JPG, WebP hoặc SVG, tối đa ${MAX_MB} MB.`}
+        hint={`PNG, JPG, WebP hoặc SVG, tối đa ${MAX_MB} MB`}
         disabled={off}
         onFile={(file) => void send(file)}
-        large={empty}
-        note={empty ? "Chưa có ảnh. Ảnh ở đây dùng chung cho mọi bản trong dự án." : undefined}
-        className={empty ? "bg-bg-surface min-h-64 p-8" : "h-full min-h-40"}
+        className="[&_:is(label,p)]:text-note [&_p]:text-ink-secondary aspect-square rounded-[var(--r-sm)] border"
       />
-      {gate.allowed ? null : <p className="text-ink-secondary text-sm">{gate.reason}</p>}
+      {gate.allowed ? null : <p className="text-note text-ink-secondary">{gate.reason}</p>}
       {upload.isPending ? (
-        <p role="status" className="text-ink-secondary text-sm">
+        <p role="status" className="text-note text-ink-secondary">
           Đang tải ảnh lên…
         </p>
       ) : null}
       {message ? (
-        <div role="alert">
-          <Alert tone="danger">{message}</Alert>
-        </div>
+        <p role="alert" className="text-note text-danger-ink text-pretty">
+          {message}
+        </p>
       ) : null}
     </div>
   );

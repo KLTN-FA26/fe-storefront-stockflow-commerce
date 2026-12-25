@@ -30,14 +30,26 @@ export function stageDetail(stage: OrderProgressStage): string | null {
   return stage.expectedAt ? T.expected(formatDate(stage.expectedAt)) : null;
 }
 
+/** The printing is the first part of making the goods ready: the cover says "Đang sản xuất" while this stage runs. */
+const STAGE_LABEL: Record<OrderProgressStage["key"], string> = {
+  ...T.stages,
+  PREPARING: "Sản xuất, chuẩn bị hàng",
+};
+
+/** The contract and the payment have sheets of their own: here they are told only while they hold the goods up. */
+const holdsNothingUp = ({ key, state }: OrderProgressStage) =>
+  (key === "CONTRACT" || key === "PAYMENT") && (state === "DONE" || state === "SKIPPED");
+
 export function stageItems(batch: OrderProgressBatch): ProgressStepsItem[] {
-  return batch.stages.map((stage, index) => ({
-    key: `${stage.key}-${index}`,
-    label: T.stages[stage.key],
-    state: STATE[stage.state],
-    detail: stageDetail(stage),
-    emphasis: stage.yourTurn,
-  }));
+  return batch.stages
+    .filter((stage) => !holdsNothingUp(stage))
+    .map((stage, index) => ({
+      key: `${stage.key}-${index}`,
+      label: STAGE_LABEL[stage.key],
+      state: STATE[stage.state],
+      detail: stageDetail(stage),
+      emphasis: stage.yourTurn,
+    }));
 }
 
 /** "Đợt 2"; the whole order (seq 0, no delivery batches) has no title of its own. */

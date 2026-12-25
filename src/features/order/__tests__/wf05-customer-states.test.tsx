@@ -7,15 +7,19 @@ import { ApiError } from "@/lib/api/error";
 import { beInvoice } from "@/lib/einvoices/__tests__/fixtures";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
-import { OrderDeliveryCard } from "../components/order-detail-sections";
+import { OrderCover } from "../components/order-cover";
+import { OrderDeliveryCard } from "../components/order-delivery-card";
 import { OrderInvoicesCard } from "../components/order-invoices-card";
 import { OrderReturnsCard } from "../components/order-returns-card";
-import { OrderStatusHero } from "../components/order-status-hero";
+import { OrderRow } from "../components/order-row";
 import { CONTRACT_STATUS_META } from "../contract-labels";
 import { contractDtoSchema } from "../contract-schemas";
-import { displayGroup, orderProgress } from "../lifecycle";
+import { orderStanding } from "../order-standing";
+import { orderSheets } from "../order-steps";
 import { orderCardDtoSchema, orderDtoSchema } from "../schemas";
 import { beCard, beOrder } from "./fixtures";
+
+import type { Order } from "../types";
 
 /**
  * What a customer reads once WF-05's decisions are in (2026-11-23): an order closed after completion,
@@ -50,14 +54,15 @@ afterEach(() => {
   signOut();
 });
 
+const standingOf = (of: Order) => orderStanding(of, { contract: null, step: null, delivery: null });
+
 describe("an order closed after completion (SF-02)", () => {
   it("reads 'Đã đóng', never 'hoàn tất khi hết hạn trả hàng' again", () => {
     const closed = order({ status: "CLOSED", statusGroup: "DELIVERED" });
-    const group = displayGroup(closed);
     renderWithProviders(
-      <OrderStatusHero group={group} progress={orderProgress(group, true)} action={null} />,
+      <OrderCover order={closed} standing={standingOf(closed)} returnHref={null} next={null} />,
     );
-    expect(screen.getByText("Đã đóng")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Đã đóng" })).toBeInTheDocument();
     expect(screen.queryByText(/hoàn tất khi hết hạn trả hàng/)).toBeNull();
   });
 
@@ -67,7 +72,9 @@ describe("an order closed after completion (SF-02)", () => {
       status: "CLOSED",
       statusGroup: "DELIVERED",
     });
-    expect(displayGroup(card)).toBe("CLOSED");
+    renderWithProviders(<OrderRow order={card} />);
+    expect(screen.getByText("Đã đóng")).toBeInTheDocument();
+    expect(screen.queryByText("Đã giao hàng")).toBeNull();
   });
 });
 
@@ -84,14 +91,15 @@ describe("an order partly brought back by the carrier (WF-05 F-2, BE-35)", () =>
     const current = partly();
     renderWithProviders(
       <>
-        <OrderStatusHero group={displayGroup(current)} progress={null} action={null} />
-        <OrderDeliveryCard order={current} />
+        <OrderCover order={current} standing={standingOf(current)} returnHref={null} next={null} />
+        <OrderDeliveryCard order={current} tracked={false} />
       </>,
     );
-    expect(screen.getByText("Giữ một phần hàng")).toBeInTheDocument();
     expect(
-      screen.getByText("Bạn giữ một phần hàng; phần còn lại đã trả về hoặc thất lạc"),
+      screen.getByRole("heading", { level: 2, name: "Giữ một phần hàng" }),
     ).toBeInTheDocument();
+    const shipping = orderSheets(current, {}).find(({ id }) => id === "shipping");
+    expect(shipping?.fact).toBe("Quý khách giữ một phần");
     expect(screen.queryByText("Đã trả hàng")).toBeNull();
     expect(screen.queryByText("Đã trả lại")).toBeNull();
   });

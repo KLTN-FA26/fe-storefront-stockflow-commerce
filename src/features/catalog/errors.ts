@@ -1,8 +1,8 @@
-import { describeApiError, hasErrorCode, isForbiddenError } from "@/lib/api/describe-error";
+import { describeApiError, hasErrorCode } from "@/lib/api/describe-error";
 
 const MESSAGE_BY_CODE: Record<string, string> = {
-  UNAUTHORIZED: "Vui lòng đăng nhập để xem sản phẩm, giá và tồn kho.",
-  FORBIDDEN: "Chỉ tài khoản khách hàng đã kích hoạt mới xem được tình trạng còn hàng.",
+  UNAUTHORIZED: "Vui lòng đăng nhập để xem sản phẩm.",
+  FORBIDDEN: "Chỉ tài khoản khách hàng đã kích hoạt mới xem được danh mục.",
   NOT_FOUND: "Sản phẩm không còn khả dụng.",
   PRICE_NOT_AVAILABLE: "Sản phẩm tạm thời chưa có giá.",
 };
@@ -12,6 +12,3 @@ export const describeCatalogError = (error: unknown) => describeApiError(error, 
 
 /** Product missing, unpublished, or unknown slug (BE answers 404 NOT_FOUND for all three). */
 export const isProductNotFound = (error: unknown) => hasErrorCode(error, "NOT_FOUND");
-
-/** Not a signed-in customer: availability and prices are CUSTOMER-only, so staff get 403 there. */
-export const isForbidden = isForbiddenError;

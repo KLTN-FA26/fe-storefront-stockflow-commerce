@@ -97,7 +97,7 @@ export function AddressLine1Field({ form }: { form: AddressForm }) {
         onPick={(suggestion) => void pick(suggestion)}
       />
       {withMap && (
-        <div className="space-y-1">
+        <div className="space-y-2">
           <LocationMap
             point={
               latitude !== undefined && longitude !== undefined ? { latitude, longitude } : null
@@ -105,7 +105,7 @@ export function AddressLine1Field({ form }: { form: AddressForm }) {
             draggable
             onPinMove={movePin}
           />
-          <p className="text-ink-tertiary text-xs">{ADDRESS_GEO_LABELS.mapHint}</p>
+          <p className="text-note text-ink-secondary">{ADDRESS_GEO_LABELS.mapHint}</p>
         </div>
       )}
     </div>

@@ -1,6 +1,5 @@
 "use client";
 
-import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,8 +19,10 @@ import {
 import { isReturned } from "../lifecycle";
 import { useDeleteDesign } from "../mutations";
 import { openQuoteRequest, useProjectQuoteRequests } from "../quote-request-queries";
+import { FIELD_ERROR } from "./quote-request-status";
+import { useDialogFocus } from "./use-dialog-focus";
+
 import type { Design } from "../types";
-import { DIALOG_FIXED_FOOTER } from "./quote-request-parts";
 
 /**
  * The design the dialog holds is out of date: it moved on (409 DESIGN_NOT_DRAFT), changed or
@@ -44,6 +45,7 @@ export function DeleteDesignDialog({
   onClose: () => void;
 }) {
   const remove = useDeleteDesign();
+  const focus = useDialogFocus();
   // A returned draft may be a line of its project's open quote request (BE B40); deleting it leaves
   // the request, which closes when no line is left. A plain draft was never asked, so it reads none.
   const requests = useProjectQuoteRequests(design && isReturned(design) ? design.projectId : null);
@@ -56,36 +58,33 @@ export function DeleteDesignDialog({
   };
   return (
     <Dialog open={design !== null} onOpenChange={(open) => (open ? undefined : close())}>
-      <DialogContent className="bg-bg-surface border-border-default rounded-[var(--r-xl)] border p-[var(--card-pad)] shadow-[var(--sh-lg)] ring-0">
+      <DialogContent className="sm:max-w-lg" {...focus}>
         <DialogHeader>
-          <DialogTitle className="text-ink-primary text-lg font-semibold">
-            Xóa bản nháp này?
-          </DialogTitle>
-          <DialogDescription className="text-ink-secondary text-sm">
+          <DialogTitle>Xóa bản nháp này?</DialogTitle>
+          <DialogDescription className="text-pretty">
             {design ? `“${design.name}” sẽ bị xóa và không khôi phục được.` : null}
           </DialogDescription>
         </DialogHeader>
         {asked ? (
-          <Alert tone="warning">
+          <p role="status" className="text-support text-pretty">
             {openRequest?.lineCount === 1
-              ? "Xóa nháp sẽ bỏ bản này khỏi yêu cầu báo giá của dự án. Yêu cầu chỉ có bản này nên sẽ đóng."
-              : "Xóa nháp sẽ bỏ bản này khỏi yêu cầu báo giá đang mở của dự án."}
-          </Alert>
+              ? "Yêu cầu báo giá của dự án chỉ có bản này nên cũng sẽ đóng."
+              : "Bản này cũng sẽ ra khỏi yêu cầu báo giá đang mở của dự án."}
+          </p>
         ) : null}
-        {remove.error ? <Alert tone="danger">{describeDesignError(remove.error)}</Alert> : null}
-        <DialogFooter className={DIALOG_FIXED_FOOTER}>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 rounded-[var(--r-md)] px-4"
-            onClick={close}
-          >
+        {remove.error ? (
+          <p role="alert" className={FIELD_ERROR}>
+            {describeDesignError(remove.error)}
+          </p>
+        ) : null}
+        <DialogFooter className="gap-3">
+          <Button type="button" variant="outline" onClick={close}>
             {stale ? "Đóng" : "Giữ lại"}
           </Button>
           <Button
             type="button"
             variant="destructive"
-            className="min-h-11 rounded-[var(--r-md)] px-4"
+            className="text-danger-ink"
             disabled={remove.isPending || !design || stale}
             onClick={() => {
               if (!design) return;

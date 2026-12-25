@@ -112,7 +112,11 @@ describe("C4 messages (BR-07, seq paging)", () => {
     const contracts = cards(MOCK_CHAT_IDS.quoteThread).filter((c) => c.kind === "CONTRACT");
     expect(contracts).toHaveLength(1);
     const payment = cards(MOCK_CHAT_IDS.paymentThread);
-    expect(payment.map((c) => c.kind)).toEqual(["PAYMENT_INFO"]);
+    // The transfer card of the part, and the reminder that took its place when it fell due.
+    expect(payment.map((c) => [c.kind, c.state])).toEqual([
+      ["PAYMENT_REMINDER", "OPEN"],
+      ["PAYMENT_INFO", "SUPERSEDED"],
+    ]);
     expect(payment[0]?.payload.contractNumber).not.toBe(contracts[0]?.payload.number);
     const row = data<Row>(chat.get(MOCK_CHAT_IDS.paymentThread));
     expect(row.contexts.map((c) => c.refId)).toContain(payment[0]?.payload.orderId);
@@ -251,12 +255,12 @@ describe("document events (B.6 routing)", () => {
 
   it("posts a project quote request card once, then refreshes the same card", () => {
     const { chat } = store();
-    const line = { designId: "d-1", designName: "Hộp giấy logo đỏ", cartons: 30 };
+    const line = { designId: "d-1", designName: "Túi giấy logo đỏ", cartons: 30 };
     const payload = {
       scope: "PROJECT",
       requestId: "r-1",
       projectId: "p-1",
-      projectName: "Bộ hộp tiệm bánh",
+      projectName: "Bộ túi tiệm bánh",
       status: "OPEN",
       lines: [{ ...line, designStatus: "PENDING_REVIEW" }],
     };
@@ -266,13 +270,13 @@ describe("document events (B.6 routing)", () => {
       created: false,
       payload: {
         ...payload,
-        lines: [{ ...line, designStatus: "APPROVED", customerSku: "HOP-DO" }],
+        lines: [{ ...line, designStatus: "APPROVED", customerSku: "TUI-DO" }],
       },
     });
     const cards = cardsOf(chat, "r-1");
     expect(cards).toHaveLength(1);
     expect(cards[0]?.card?.payload).toMatchObject({
-      lines: [{ designStatus: "APPROVED", customerSku: "HOP-DO" }],
+      lines: [{ designStatus: "APPROVED", customerSku: "TUI-DO" }],
     });
     // Quotable now: Sales get CREATE_QUOTE; the customer still has nothing.
     expect(cards[0]?.card?.staffActions).toEqual(["CREATE_QUOTE"]);

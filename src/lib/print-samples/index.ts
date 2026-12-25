@@ -23,7 +23,6 @@ export {
   hasPhotos,
   isRoundApproved,
   isSkuWaiting,
-  listedRounds,
   roundOf,
   sampleOrderNumber,
   sampleRoundStatusMeta,

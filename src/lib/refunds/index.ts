@@ -6,7 +6,6 @@ export {
   creditableAmount,
   knownPayableSourceText,
   payableChoiceInputSchema,
-  payableChoiceOption,
   payableErrorText,
   payableSourceText,
   payableStandingText,

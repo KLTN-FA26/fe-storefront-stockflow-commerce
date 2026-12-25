@@ -8,7 +8,7 @@ import { renderWithProviders } from "@/test/render";
 import { createMockOrderBook, seedMockOrders } from "@/lib/api/mock-fixtures/orders";
 import { MOCK_PENDING_CONTRACT_ORDER_ID } from "@/lib/api/mock-fixtures/orders";
 
-import { OrderLinesCard } from "../components/order-detail-sections";
+import { OrderLinesCard } from "../components/order-lines-card";
 import { orderDtoSchema } from "../schemas";
 import { beOrder } from "./fixtures";
 

@@ -128,7 +128,6 @@ export const STORE_ROUTES = {
     },
     /** The customer's installments to pay, overdue and due first (SF-UX-39). */
     payments: "/account/payments",
-    contracts: "/account/contracts",
     invoices: "/account/invoices",
     /**
      * The customer's credit requests (BE PR #490). The detail is `/credit-requests/{id}` — the link the "đề nghị đã có

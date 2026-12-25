@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { MarketReferencePrice } from "../components/market-reference-price";
@@ -53,24 +53,29 @@ describe("marketArticleOf (constants/market-reference-prices.ts)", () => {
 });
 
 describe("MarketReferencePrice", () => {
-  it("says the prices are other printers', not this company's, and who prices the order", () => {
-    render(<MarketReferencePrice variant={variant("Ly giấy 12oz logo xanh")} />);
-    expect(screen.getByRole("heading", { name: "Giá tham khảo thị trường" })).toBeInTheDocument();
-    expect(screen.getByText(/Giá các nhà in khác công bố/)).toHaveTextContent(
-      "Không phải giá của chúng tôi: giá của đơn do Sale báo theo thiết kế và số lượng.",
+  const show = (title: string) =>
+    render(<MarketReferencePrice row={marketPriceOf(variant(title))!} />);
+
+  it("gives the range for each quantity and says the prices are other printers', not this company's", () => {
+    show("Ly giấy 12oz logo xanh");
+    const region = screen.getByRole("region", { name: "Giá tham khảo thị trường" });
+    expect(
+      within(region)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["1.000 cái", "5.000 cái", "10.000 cái"]);
+    expect(within(region).getAllByRole("definition")[0]).toHaveTextContent(
+      "730 đến 1.400 đ mỗi cái",
     );
-    expect(screen.getByRole("cell", { name: "730–1.400 đ" })).toBeInTheDocument();
+    expect(region).toHaveTextContent(
+      "Giá các nhà in khác công bố cho ly giấy 12oz đã in logo, đọc ngày 22/12/2026. Đây không phải giá của chúng tôi.",
+    );
   });
 
   it("keeps PET and PP in capitals inside the sentence", () => {
-    render(<MarketReferencePrice variant={variant("Ly nhựa PET 500ml")} />);
+    show("Ly nhựa PET 500ml");
     expect(screen.getByText(/Giá các nhà in khác công bố/)).toHaveTextContent(
       "cho ly nhựa PET 500ml (16oz) đã in logo",
     );
-  });
-
-  it("draws nothing for a product without a market range", () => {
-    const { container } = render(<MarketReferencePrice variant={variant("Ly giấy kraft 16oz")} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });

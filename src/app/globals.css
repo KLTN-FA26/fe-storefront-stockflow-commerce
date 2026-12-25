@@ -64,9 +64,6 @@
   --card-shadow: var(--sh-sm);
   --card-border: 1px solid var(--border-default);
   /* Whole pixels: the windows of a page are what it leaves, and a light line would show between two fractions. */
-  --account-rail-width: 15rem;
-  --account-rail-padding: 1.5rem;
-  --account-page-padding: 2.5rem;
   --header-h: round(4rem, 1px);
   --sticky-top: calc(var(--header-h) + 16px);
   /*

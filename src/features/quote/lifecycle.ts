@@ -3,6 +3,9 @@ import { QUOTE_SUPPLEMENT_LABELS } from "@/constants/quote-supplement";
 import { hasUnsellableLine } from "@/lib/domain/quote-purchasability";
 import { ORDER_STATUS, QUOTE_STATUS, type OrderDisplayGroupKey } from "@/lib/domain/status-map";
 import type { SemanticTone } from "@/lib/domain/types";
+import { daysLeftText, formatDate, formatDateTime } from "@/lib/format/date";
+
+import { isSupplement } from "./supplement";
 
 import type { Quote, QuoteLine, QuoteRow, QuoteStatus, QuoteStatusFilter } from "./types";
 
@@ -54,14 +57,14 @@ export function allowedQuoteActions(
 
 /** What happens next for each status, under its badge. */
 const QUOTE_STATUS_HINT: Record<QuoteStatus, string> = {
-  DRAFT: "Sale đang soạn báo giá.",
-  SENT: "Báo giá đang chờ bạn chấp nhận hoặc yêu cầu sửa trước khi hết hiệu lực.",
-  CHANGES_REQUESTED: "Bạn đã yêu cầu sửa. Sale sẽ gửi bản sửa mới.",
-  ACCEPTED: "Bạn đã chấp nhận báo giá. Sale sẽ lập đơn và gửi hợp đồng để ký.",
-  EXPIRED: "Báo giá đã hết hiệu lực. Hãy chat với Sale để nhận báo giá mới.",
-  CANCELLED: "Sale đã hủy báo giá này.",
+  DRAFT: "Chúng tôi đang soạn báo giá.",
+  SENT: "Báo giá đang chờ Quý khách chấp nhận hoặc yêu cầu sửa trước khi hết hiệu lực.",
+  CHANGES_REQUESTED: "Quý khách đã yêu cầu sửa. Chúng tôi sẽ gửi bản mới.",
+  ACCEPTED: "Quý khách đã chấp nhận báo giá. Chúng tôi sẽ lập đơn và gửi hợp đồng để ký.",
+  EXPIRED: "Báo giá đã hết hiệu lực. Quý khách nhắn cho chúng tôi để nhận báo giá mới.",
+  CANCELLED: "Báo giá này đã bị hủy.",
   CONVERTED: "Đơn hàng đã được tạo từ báo giá này.",
-  UNKNOWN: "Hãy chat với Sale nếu bạn cần biết tình trạng báo giá này.",
+  UNKNOWN: "Cần biết tình trạng báo giá này, Quý khách nhắn cho chúng tôi.",
 };
 
 /**
@@ -123,9 +126,16 @@ const ORDER_GROUP_OF_STATUS: Readonly<Record<string, OrderDisplayGroupKey>> = {
 export const convertedOrderStatusLabel = (status: string): string =>
   ORDER_STATUS[ORDER_GROUP_OF_STATUS[status] ?? "UNKNOWN"].label;
 
+/** "Chờ ký hợp đồng" → "Đơn chờ ký hợp đồng": where the order made from a quote stands. */
+function orderStands(status: string): string {
+  // The BE leaves an order SHIPPED when its goods were brought back too: it may be at the door, or waiting for an answer.
+  if (status === "SHIPPED") return "Đơn đang ở bước giao hàng";
+  const label = convertedOrderStatusLabel(status);
+  return `Đơn ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+}
+
 /** No order shown yet: the BE hides a DRAFT order, whose contract Sales are still drawing up. */
-const CONTRACT_BEING_DRAWN =
-  "Sale đang lập hợp đồng; bạn sẽ nhận hợp đồng để ký trong mục Chat và trang đơn hàng.";
+const CONTRACT_BEING_DRAWN = "Chúng tôi đang lập hợp đồng";
 
 /**
  * The hint under a quote's status on its page. A CONVERTED quote's order only reaches the customer
@@ -141,32 +151,29 @@ export function quoteStatusHint(
   if (status === "CONVERTED") {
     const order = quote?.convertedOrder;
     return order
-      ? `Đơn ${order.orderNumber} đang ở trạng thái “${convertedOrderStatusLabel(order.status)}”. Xem hợp đồng, thanh toán và giao hàng ở trang đơn.`
-      : CONTRACT_BEING_DRAWN;
+      ? `${orderStands(order.status)}.`
+      : `${CONTRACT_BEING_DRAWN}. Quý khách sẽ nhận hợp đồng để ký ở trang đơn hàng và trong chat.`;
   }
   return QUOTE_STATUS_META[status].hint;
 }
 
 /**
- * The hint on a list row. The row names the order only once its contract was sent
- * (`convertedOrderNumber`, BE QuoteRowResponse). With the order's status (`convertedOrderStatus`,
- * BE PR #497) it says where the order stands, as the quote page does; without it, where to follow
- * the order instead of promising a contract that may long be signed (UI/UX 27/11, sf-04).
+ * The hint on a list row, in a few words. The row names the order only once its contract was sent
+ * (`convertedOrderNumber`, BE QuoteRowResponse); its status comes with BE PR #497.
  */
 export function quoteListHint(
   status: QuoteStatus,
-  row?: Pick<QuoteRow, "convertedOrderNumber" | "convertedOrderStatus" | "kind">,
+  row?: Pick<QuoteRow, "convertedOrderNumber" | "convertedOrderStatus" | "kind" | "validUntil">,
 ): string {
+  if (status === "EXPIRED" && row) return `Hết hạn ngày ${formatDate(row.validUntil)}`;
   // QuoteRowResponse has no revising/revisionCause; do not attribute a Sales withdrawal to the customer.
-  if (status === "CHANGES_REQUESTED") return QUOTE_REQUEST_LABELS.revisingListHint;
+  if (status === "CHANGES_REQUESTED") return "Chúng tôi gửi lại bản mới khi sửa xong";
   if (status !== "CONVERTED") return QUOTE_STATUS_META[status].hint;
-  // A supplementary quote amended an order that already existed; it made none.
-  if (row?.kind === "SUPPLEMENT")
-    return QUOTE_SUPPLEMENT_LABELS.appliedHint(row.convertedOrderNumber);
+  // A supplementary quote amended an order that already existed: its state says so, the row's link names the order.
+  if (row?.kind === "SUPPLEMENT") return "";
   if (!row?.convertedOrderNumber) return CONTRACT_BEING_DRAWN;
-  return row.convertedOrderStatus
-    ? `Đơn ${row.convertedOrderNumber} đang ở trạng thái “${convertedOrderStatusLabel(row.convertedOrderStatus)}”.`
-    : `Đã tạo đơn ${row.convertedOrderNumber}; theo dõi hợp đồng, thanh toán và giao hàng ở trang đơn.`;
+  // The row's own link names the order (UI/UX 27/11, sf-04): here only where it stands, once the BE says so.
+  return row.convertedOrderStatus ? orderStands(row.convertedOrderStatus) : "Theo dõi ở trang đơn";
 }
 
 /**
@@ -178,4 +185,18 @@ export function supplementStatusHint(status: QuoteStatus, orderNumber: string | 
   if (status === "ACCEPTED") return QUOTE_SUPPLEMENT_LABELS.acceptedHint;
   if (status === "CONVERTED") return QUOTE_SUPPLEMENT_LABELS.appliedHint(orderNumber);
   return QUOTE_STATUS_META[status].hint;
+}
+
+/** What the cover of a quote says under its state: how long the price holds while it waits, else what happens next. */
+export function quoteSays(status: QuoteStatus, quote: Quote, now: Date = new Date()): string {
+  if (status === "SENT" && !quote.revising) {
+    const left = daysLeftText(quote.validUntil, now);
+    return `Hiệu lực đến ${formatDateTime(quote.validUntil)}${left ? ` (${left})` : ""}.`;
+  }
+  if (status === "EXPIRED") {
+    return `Báo giá hết hạn ngày ${formatDate(quote.validUntil)}. Quý khách nhắn cho chúng tôi để nhận báo giá mới.`;
+  }
+  return isSupplement(quote)
+    ? supplementStatusHint(status, quote.supplement?.amendsOrderNumber ?? null)
+    : quoteStatusHint(status, quote);
 }

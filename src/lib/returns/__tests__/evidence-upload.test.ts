@@ -48,9 +48,9 @@ describe("evidence files (BE FileCategory.RETURN_EVIDENCE)", () => {
   });
 
   it("says plainly that a video is not taken yet", () => {
-    expect(describeEvidenceRefusal(new File(["x"], "clip.mov", { type: "video/quicktime" }))).toMatch(
-      /chưa nhận video/,
-    );
+    expect(
+      describeEvidenceRefusal(new File(["x"], "clip.mov", { type: "video/quicktime" })),
+    ).toMatch(/chưa nhận video/);
   });
 
   it("hashes the bytes as the BE checks them (lower-case hex SHA-256)", async () => {
@@ -66,9 +66,11 @@ describe("evidence files (BE FileCategory.RETURN_EVIDENCE)", () => {
 
 describe("uploadEvidencePhoto (slot → signed PUT → attach)", () => {
   it("declares the file, PUTs it without the app's token, then attaches the uploadId", async () => {
-    const post = vi.spyOn(api, "post").mockImplementation(async (url: string) =>
-      url.endsWith("/evidence/uploads") ? { data: slot() } : { data: beReturn() },
-    );
+    const post = vi
+      .spyOn(api, "post")
+      .mockImplementation(async (url: string) =>
+        url.endsWith("/evidence/uploads") ? { data: slot() } : { data: beReturn() },
+      );
     const put = vi.spyOn(storageClient, "request").mockResolvedValue(stored);
 
     const kept = await uploadEvidencePhoto(RETURN_ID, photo());
@@ -124,11 +126,13 @@ describe("uploadEvidencePhoto (slot → signed PUT → attach)", () => {
   });
 
   it("sends the photo through the BE's multipart endpoint when the store cannot be reached", async () => {
-    const post = vi.spyOn(api, "post").mockImplementation(async (url: string, body: unknown) =>
-      url.endsWith("/evidence/uploads")
-        ? { data: slot() }
-        : { data: beReturn(), sentForm: body instanceof FormData },
-    );
+    const post = vi
+      .spyOn(api, "post")
+      .mockImplementation(async (url: string, body: unknown) =>
+        url.endsWith("/evidence/uploads")
+          ? { data: slot() }
+          : { data: beReturn(), sentForm: body instanceof FormData },
+      );
     vi.spyOn(storageClient, "request").mockRejectedValue(
       new AxiosError("Network Error", "ERR_NETWORK"),
     );
@@ -148,7 +152,7 @@ describe("uploadEvidencePhoto (slot → signed PUT → attach)", () => {
     );
     const failure = await uploadEvidencePhoto(RETURN_ID, photo()).catch((error: unknown) => error);
     expect(failure).toMatchObject({ stage: "uploading", uploadId: null });
-    expect(describeEvidenceError(failure)).toMatch(/Tải ảnh lên kho lưu trữ không thành công/);
+    expect(describeEvidenceError(failure)).toMatch(/Chưa tải được ảnh lên/);
   });
 
   it("explains a BE refusal of the slot by its code", async () => {

@@ -1,14 +1,51 @@
 "use client";
 
-import { PayableChoice } from "@/components/storefront/payable-choice";
+import Link from "next/link";
+
+import { STORE_ROUTES } from "@/constants";
+import { useMyLegalProfile } from "@/features/customer/legal-profile/queries";
 import { creditableAmount, type CustomerPayable, type OrderRefund } from "@/lib/refunds";
+import { canChoosePayable } from "@/lib/refunds/payables";
 
 import { describePayableError } from "../errors";
 import { useChooseMyPayable } from "../payable-queries";
 
+import { PayableChoice } from "./payable-choice";
+
+export const payableAnchor = (payableId: string) => `payable-${payableId}`;
+
+/** Where a refund goes: the account of the company's own papers, else how to tell us one. */
+function RefundAccount({ orderId, asked }: { orderId: string; asked: boolean }) {
+  const { data, isSuccess } = useMyLegalProfile(asked);
+  if (data?.bankName && data.bankAccountNumber) {
+    return (
+      <span className="tabular-nums">
+        Chúng tôi chuyển khoản về {data.bankName} {data.bankAccountNumber}.
+      </span>
+    );
+  }
+  return (
+    <>
+      Chúng tôi chuyển khoản về tài khoản của Quý khách.
+      {isSuccess ? (
+        <>
+          {" "}
+          {/* Above the label that covers the field, so that it can be pressed. */}
+          <Link
+            href={STORE_ROUTES.chat.about("ORDER", orderId)}
+            className="relative z-10 underline underline-offset-4"
+          >
+            Nhắn số tài khoản
+          </Link>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 /**
- * Các số tiền bên bán phải trả khách của đơn, mỗi số kèm lựa chọn hoàn / giữ làm khoản trừ (15 §4.5, TT-11). Một
- * mutation cho cả danh sách: lỗi hiện dưới đúng số vừa chọn.
+ * What we owe the customer on this order, each amount with the choice of having it back or keeping it as a credit (15
+ * §4.5, TT-11). One mutation for the whole list: a refusal stands under the amount it was chosen for.
  */
 export function OrderPayables({
   orderId,
@@ -23,13 +60,20 @@ export function OrderPayables({
   if (payables.length === 0) return null;
   const failed = choose.isError ? choose.variables?.payableId : undefined;
   return (
-    <ul className="space-y-2" aria-label="Số tiền bên bán phải trả bạn">
+    <ul aria-label="Số tiền chúng tôi phải trả Quý khách">
       {payables.map((payable) => (
-        <li key={payable.payableId}>
+        <li
+          key={payable.payableId}
+          id={payableAnchor(payable.payableId)}
+          tabIndex={-1}
+          className="scroll-mt-[var(--sticky-top)] focus-visible:outline-none"
+        >
           <PayableChoice
             payable={payable}
             currency={refund.currency}
             creditable={creditableAmount(payable, refund)}
+            alone={payables.length === 1 && payable.amount === refund.remaining}
+            account={<RefundAccount orderId={orderId} asked={canChoosePayable(payable)} />}
             pending={choose.isPending && choose.variables?.payableId === payable.payableId}
             error={failed === payable.payableId ? describePayableError(choose.error) : null}
             onChoose={(choice) =>

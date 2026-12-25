@@ -2,13 +2,13 @@
 
 import { CatalogRouteError } from "@/features/catalog/components/route-error";
 
-export default function CatalogError({ error, reset }: { error: Error; reset: () => void }) {
+export default function CatalogError({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <CatalogRouteError
       title="Danh mục đặt in"
-      heading="Không hiển thị được sản phẩm"
+      heading="Chưa mở được sản phẩm"
       error={error}
-      reset={reset}
+      retry={retry}
     />
   );
 }

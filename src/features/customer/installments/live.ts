@@ -30,7 +30,12 @@ export function useLivePayments(installments: readonly Installment[] | undefined
     if (!watching) return;
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
-      void queryClient.invalidateQueries({ queryKey: installmentKeys.all });
+      void queryClient.invalidateQueries({
+        queryKey: installmentKeys.all,
+        // What failed before it was ever read says so, with a button to ask again: asked every few seconds by itself,
+        // it would go back to a blank sheet and to the failure in turn.
+        predicate: ({ state }) => state.data !== undefined || state.status !== "error",
+      });
     };
     const timer = window.setInterval(refresh, PAYMENTS_POLL_MS);
     document.addEventListener("visibilitychange", refresh);
@@ -51,7 +56,7 @@ export function useLivePayments(installments: readonly Installment[] | undefined
       if (installment.status === "PAID" && before !== undefined && before !== "PAID") {
         toast.success(
           `Đã nhận thanh toán ${installmentShortName(installment)}`,
-          `${formatMoney(installment.paidAmount, installment.currency)} của đơn ${installment.orderNumber} đã được ghi nhận. Cảm ơn quý khách!`,
+          `${formatMoney(installment.paidAmount, installment.currency)} của đơn ${installment.orderNumber} đã được ghi nhận. Cảm ơn Quý khách!`,
         );
       }
     }

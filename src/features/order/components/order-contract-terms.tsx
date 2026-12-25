@@ -1,77 +1,52 @@
-"use client";
-
-import { FLOW_TEXT } from "@/constants/order-order-contract-terms-text";
-
 import { RETURN_WINDOW_DAYS } from "@/lib/domain/return-window";
-import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 
+import { Facts } from "@/components/storefront/desk/paper";
 import { ToneBadge } from "@/components/storefront/tone-badge";
 
 import type { Contract } from "../contract-schemas";
 
-export const CARD =
-  "rounded-[var(--r-lg)] border border-border-default bg-bg-surface p-[var(--card-pad)] shadow-[var(--card-shadow)]";
-
-export function Term({ label, children }: { label: string; children: React.ReactNode }) {
+/** The terms one asks about most, in figures; what was agreed apart from the standard contract in its own words. */
+export function ContractTerms({ contract }: { contract: Contract }) {
+  const standard = contract.standardTerms;
+  const drafted = contract.status === "CHANGES_REQUESTED";
+  const penalty = drafted ? null : (contract.penaltyPercent ?? standard?.penaltyPercent);
+  const tolerance = drafted
+    ? null
+    : (contract.quantityTolerancePercent ?? standard?.quantityTolerancePercent);
+  const warranty = drafted ? null : (contract.warrantyMonths ?? standard?.warrantyMonths);
   return (
-    <div className="flex justify-between gap-4">
-      <dt className="text-ink-secondary">{label}</dt>
-      <dd className="text-ink-primary text-right font-medium tabular-nums">{children}</dd>
-    </div>
-  );
-}
-
-export function Terms({ contract }: { contract: Contract }) {
-  const penalty = contract.penaltyPercent ?? contract.standardTerms?.penaltyPercent;
-  const tolerance =
-    contract.quantityTolerancePercent ?? contract.standardTerms?.quantityTolerancePercent;
-  const warranty = contract.warrantyMonths ?? contract.standardTerms?.warrantyMonths;
-  return (
-    <dl className="border-border-default space-y-1.5 border-t pt-3 text-sm">
-      {contract.freeSampleRounds != null ? (
-        <Term label={FLOW_TEXT.orderContractTermsText1}>
-          {formatNumber(contract.freeSampleRounds)}
-          {FLOW_TEXT.orderContractTermsText2}
-        </Term>
+    <section>
+      <h3 className="text-support flex flex-wrap items-center gap-x-3 font-semibold">
+        Điều khoản chính
+        {contract.nonStandardTerms === true && !drafted ? (
+          <ToneBadge size="sm" tone="warning" label="Khác chuẩn" />
+        ) : null}
+      </h3>
+      <Facts
+        size="md"
+        className="mt-3"
+        facts={[
+          contract.freeSampleRounds != null
+            ? { name: "In mẫu miễn phí", value: `${formatNumber(contract.freeSampleRounds)} lần` }
+            : null,
+          {
+            name: "Thời hạn khiếu nại",
+            value: `${formatNumber(contract.returnWindowDays ?? RETURN_WINDOW_DAYS)} ngày sau mỗi đợt giao`,
+          },
+          tolerance != null
+            ? { name: "Dung sai số lượng", value: `${formatNumber(tolerance)}%` }
+            : null,
+          penalty != null ? { name: "Phạt vi phạm", value: `${formatNumber(penalty)}%` } : null,
+          warranty != null ? { name: "Bảo hành", value: `${formatNumber(warranty)} tháng` } : null,
+        ]}
+      />
+      {contract.specialTerms && !drafted ? (
+        <div className="text-note mt-5 max-w-[60em]">
+          <p className="text-ink-secondary">Điều khoản riêng</p>
+          <p className="text-support break-words whitespace-pre-wrap">{contract.specialTerms}</p>
+        </div>
       ) : null}
-      <Term label={FLOW_TEXT.orderContractTermsText3}>
-        {formatNumber(contract.returnWindowDays ?? RETURN_WINDOW_DAYS)}
-        {FLOW_TEXT.orderContractTermsText4}
-      </Term>
-      {contract.status !== "CHANGES_REQUESTED" && (
-        <>
-          {contract.nonStandardTerms === true && (
-            <div>
-              <ToneBadge tone="warning" label={FLOW_TEXT.orderContractTermsText5} />
-            </div>
-          )}
-          {penalty != null && (
-            <Term label={FLOW_TEXT.orderContractTermsText6}>{formatNumber(penalty)}%</Term>
-          )}
-          {tolerance != null && (
-            <Term label={FLOW_TEXT.orderContractTermsText7}>{formatNumber(tolerance)}%</Term>
-          )}
-          {warranty != null && (
-            <Term label={FLOW_TEXT.orderContractTermsText8}>
-              {formatNumber(warranty)}
-              {FLOW_TEXT.orderContractTermsText9}
-            </Term>
-          )}
-          {contract.specialTerms && (
-            <div className="space-y-1">
-              <dt className="text-ink-secondary">{FLOW_TEXT.orderContractTermsText10}</dt>
-              <dd className="break-words whitespace-pre-wrap">{contract.specialTerms}</dd>
-            </div>
-          )}
-        </>
-      )}
-      <div className="flex justify-between gap-4">
-        <dt className="text-ink-primary font-semibold">{FLOW_TEXT.orderContractTermsText11}</dt>
-        <dd className="text-ink-primary font-bold tabular-nums">
-          {formatMoney(contract.totals.totalAmount)}
-        </dd>
-      </div>
-    </dl>
+    </section>
   );
 }

@@ -15,7 +15,7 @@ export function FilterPill({
     <button
       type="button"
       className={cn(
-        "focus-visible:ring-accent min-h-11 rounded-full border px-4 text-sm font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "focus-visible:ring-accent text-note min-h-11 rounded-full border px-4 font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none",
         active
           ? "border-ink-primary bg-ink-primary text-ink-inverse"
           : "border-border-default bg-bg-surface text-ink-secondary hover:text-ink-primary",

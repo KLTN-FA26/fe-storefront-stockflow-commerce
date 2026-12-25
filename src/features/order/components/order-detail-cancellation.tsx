@@ -1,3 +1,5 @@
+import { formatMoney } from "@/lib/format/money";
+
 import { describeCancelError } from "../errors";
 
 import { CancellationDialog } from "./cancellation-dialog";
@@ -13,11 +15,17 @@ export function OrderDetailCancellation({
   order: Order;
 }) {
   const { dialog, setDialog, cancel } = state;
+  const plan = state.installments.data;
+  // What came in and is still being checked is with us as well.
+  const received = (plan?.installments ?? []).reduce(
+    (sum, { receivedUnderReview }) => sum + (receivedUnderReview ?? 0),
+    plan?.paid ?? 0,
+  );
   return (
     <CancellationDialog
       mode={dialog}
-      orderStatus={order.status}
-      holdReason={order.holdReasonPublic}
+      order={order}
+      received={received > 0 ? formatMoney(received, order.currency) : null}
       onOpenChange={(open) => !open && setDialog(null)}
       pending={cancel.isPending}
       error={cancel.error ? describeCancelError(cancel.error) : undefined}

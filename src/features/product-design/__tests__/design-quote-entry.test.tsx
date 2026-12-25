@@ -8,7 +8,8 @@ import { MOCK_DESIGN_IDS, MOCK_PROJECT_IDS } from "@/lib/api/mock-fixtures/desig
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { getDesign, getProject } from "../api";
-import { DesignCard } from "../components/design-card";
+import { DesignQuoteEntryButton } from "../components/design-quote-entry-button";
+import { StatusBanner } from "../components/studio/status-banner";
 import { designBackend, type DesignBackend } from "./design-backend";
 
 // "Xin báo giá" on an approved design in no project (UX round 3, K3): only a project asks a quote,
@@ -48,9 +49,8 @@ afterEach(() => {
 
 async function openEntry(user: ReturnType<typeof userEvent.setup>) {
   const design = await getDesign(approved);
-  renderWithProviders(<DesignCard design={design} />);
+  renderWithProviders(<DesignQuoteEntryButton design={design} />);
   const button = await screen.findByRole("button", { name: `Xin báo giá: ${design.name}` }, READ);
-  // The approved card's primary step; "Xem" moves to its menu.
   expect(button).toHaveAttribute("data-variant", "default");
   await user.click(button);
   return { design, dialog: await screen.findByRole("dialog") };
@@ -95,21 +95,27 @@ describe("Xin báo giá", () => {
     expect(project.designs.map((d) => d.id)).toEqual([approved]);
   });
 
-  it("is the approved card's primary step, with \"Xem\" moved to the card's menu", async () => {
-    const user = userEvent.setup();
+  it("is offered where such a design is opened, in place of joining a request it has none of", async () => {
     const design = await getDesign(approved);
-    renderWithProviders(<DesignCard design={design} />);
+    renderWithProviders(<StatusBanner design={design} />);
     await screen.findByRole("button", { name: `Xin báo giá: ${design.name}` }, READ);
-    expect(screen.queryByRole("link", { name: /^Xem/ })).toBeNull();
-    await user.click(screen.getByRole("button", { name: /Thao tác khác/ }));
-    const menu = within(await screen.findByRole("menu"));
-    expect(menu.getByRole("menuitem", { name: /^Xem/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /yêu cầu báo giá của dự án/ })).toBeNull();
   });
 
   it("is not offered on a draft, nor on a design already in a project", async () => {
     const loose = await getDesign(draft);
-    renderWithProviders(<DesignCard design={loose} />);
-    await screen.findByRole("link", { name: loose.name }, READ);
-    expect(screen.queryByRole("button", { name: /Xin báo giá/ })).toBeNull();
+    const own = await getProject(MOCK_PROJECT_IDS.cups);
+    const inProject = own.designs.find((design) => design.status === "APPROVED")!;
+    expect(inProject.project).not.toBeNull();
+    const { container } = renderWithProviders(
+      <>
+        <DesignQuoteEntryButton design={loose} />
+        <DesignQuoteEntryButton design={inProject} />
+      </>,
+    );
+    await vi.waitFor(() =>
+      expect(backend.get).toHaveBeenCalledWith("/identity/me/permissions", expect.anything()),
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

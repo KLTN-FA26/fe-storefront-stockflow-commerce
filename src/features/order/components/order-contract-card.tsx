@@ -1,36 +1,64 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
-
-import { FLOW_TEXT } from "@/constants/order-order-contract-card-text";
 import { QUOTE_SUPPLEMENT_LABELS as S } from "@/constants/quote-supplement";
 
-import { cn } from "@/lib/utils";
 import { describeApiError } from "@/lib/api/describe-error";
 import { formatDate } from "@/lib/format/date";
+import { formatMoney } from "@/lib/format/money";
+import { formatNumber } from "@/lib/format/number";
 import { useMyOrderInstallments } from "@/lib/installments";
 
-import { Alert, Skeleton } from "@/components/shared";
+import { Skeleton } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
+import { Facts, PaperHead } from "@/components/storefront/desk/paper";
 import { ToneBadge } from "@/components/storefront/tone-badge";
-import { Button } from "@/components/ui/button";
 
-import { CONTRACT_SECTION_ID, CONTRACT_STATUS_META } from "../contract-labels";
+import { CONTRACT_SECTION_ID, contractStateMeta } from "../contract-labels";
 import { useMyDeliverySchedule, useMyOrderContract } from "../contract-queries";
+import { contractSigningActions } from "../contract-signing-rules";
 
 import { ContractEvidence, ContractRevisions } from "./contract-evidence";
 import { ContractSigningActions } from "./contract-signing-actions";
-import { Files } from "./order-contract-files";
+import { ContractFiles } from "./order-contract-files";
 import { ContractDeliverySchedule, ContractPaymentPlan } from "./order-contract-schedule";
-import { CARD, Terms } from "./order-contract-terms";
+import { ContractTerms } from "./order-contract-terms";
 
+import type { Contract } from "../contract-schemas";
 import type { OrderStatus } from "../types";
 import type { OpenSupplement } from "./contract-signing-actions";
 
+/** What one looks for first on a contract: by when to sign it or since when it stands, between whom, over how much. */
+function ContractFigures({ contract }: { contract: Contract }) {
+  const { overdue } = contractSigningActions(contract, false);
+  const batches = contract.deliverySchedule.length;
+  return (
+    <Facts
+      label="Hợp đồng"
+      facts={[
+        contract.signedOn ? { name: "Ngày ký", value: formatDate(contract.signedOn) } : null,
+        contract.status === "SENT" && contract.signBy
+          ? {
+              name: "Hạn ký",
+              value: formatDate(contract.signBy),
+              alert: overdue,
+              note: overdue ? "Đã quá hạn ký" : undefined,
+            }
+          : null,
+        { name: "Giá trị hợp đồng", value: formatMoney(contract.totals.totalAmount) },
+        batches > 0 ? { name: "Giao hàng", value: `${formatNumber(batches)} đợt` } : null,
+        contract.paymentPlan.length > 0
+          ? { name: "Thanh toán", value: `${formatNumber(contract.paymentPlan.length)} đợt` }
+          : null,
+      ]}
+    />
+  );
+}
+
 /**
- * The order's sales contract once Sales sent it (WF-02 D3, kltn-docs 14 §4.3 step 13, 17 §5.2):
- * number, status, the three signing steps while it waits on the customer (SF-UX-24), delivery
- * schedule, payment plan, terms and total, signing date, its files and a conversation with Sales
- * about it. No contract yet: no card. Its id, `hop-dong`, is where chat cards link to.
+ * The order's sales contract once it was sent (WF-02 D3, kltn-docs 14 §4.3 step 13, 17 §5.2): its number and state, what
+ * it comes to, signing it while it waits for the customer (SF-UX-24), what is delivered and paid when, its terms, the
+ * signatures and its files. No contract yet: when there will be one. Its id, `hop-dong`, is an address of its own that
+ * older links use.
  */
 export function OrderContractCard({
   orderId,
@@ -51,88 +79,73 @@ export function OrderContractCard({
   // Each batch shows its own installments (E-SF1). Shared with the payment card (same query key), so
   // no second request; none before a contract (404 INSTALLMENT_NOT_FOUND), which shows nothing here.
   const installments = useMyOrderInstallments(orderId, Boolean(query.data));
-  if (query.data === null) return null;
   const contract = query.data;
 
   return (
     <section
       id={CONTRACT_SECTION_ID}
-      className={cn(CARD, "scroll-mt-[var(--sticky-top)] space-y-4")}
+      className="@container scroll-mt-[var(--sticky-top)] space-y-8"
       aria-labelledby="order-contract-heading"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2
-            id="order-contract-heading"
-            className="font-display text-ink-primary text-base font-semibold"
-          >
-            {FLOW_TEXT.orderContractCardText1}
-          </h2>
-          {contract ? (
-            <p className="text-ink-secondary font-mono text-sm tabular-nums">
-              {contract.contractNumber}
-            </p>
-          ) : null}
-        </div>
-        {contract ? <ToneBadge size="sm" {...CONTRACT_STATUS_META[contract.status]} /> : null}
-      </div>
-      {query.isPending ? (
+      <PaperHead
+        id="order-contract-heading"
+        title="Hợp đồng mua bán"
+        number={contract?.contractNumber}
+        state={contract ? <ToneBadge {...contractStateMeta(contract)} /> : null}
+      />
+      {contract === null ? (
+        <p className="text-support max-w-[44em] text-pretty">
+          {orderStatus === "CANCELLED"
+            ? "Đơn đã hủy trước khi có hợp đồng."
+            : "Chưa có hợp đồng. Khi chúng tôi gửi, Quý khách xem và ký tại đây."}
+        </p>
+      ) : query.isPending ? (
         <Skeleton
           role="status"
-          aria-label={FLOW_TEXT.orderContractCardText2}
-          className="h-32 w-full rounded-[var(--r-md)]"
+          aria-label="Đang tải"
+          className="h-64 w-full rounded-[var(--r-sm)]"
         />
       ) : !contract ? (
-        <div className="space-y-2" role="alert">
-          <Alert tone="warning" title={FLOW_TEXT.orderContractCardText3}>
-            {describeApiError(query.error)}
-          </Alert>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 rounded-[var(--r-md)] px-4"
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw aria-hidden className="mr-2 size-4" />
-            {FLOW_TEXT.orderContractCardText4}
-          </Button>
-        </div>
+        <Notice
+          urgent
+          title="Chưa tải được hợp đồng"
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        >
+          {describeApiError(query.error)}
+        </Notice>
       ) : (
         <>
-          {contract.status === "CHANGES_REQUESTED" && (
-            <p role="status" className="text-ink-secondary text-sm">
+          <ContractFigures contract={contract} />
+          {contract.status === "CHANGES_REQUESTED" ? (
+            <p role="status" className="text-support max-w-[44em] text-pretty">
               {contract.revisingFor
-                ? S.revisingFor(contract.revisingFor.supplementNumber)
-                : FLOW_TEXT.orderContractCardText5}
+                ? `${S.revisingFor(contract.revisingFor.supplementNumber)}.`
+                : "Đã gửi yêu cầu sửa."}
             </p>
-          )}
+          ) : null}
           <ContractSigningActions
             quoteNumber={quoteNumber}
             contract={contract}
             openSupplement={openSupplement}
           />
-          <ContractEvidence contract={contract} />
-          <ContractRevisions contract={contract} />
-          {contract.signedOn ? (
-            <p className="text-ink-secondary text-sm">
-              {FLOW_TEXT.orderContractCardText6}{" "}
-              <span className="text-ink-primary font-medium tabular-nums">
-                {formatDate(contract.signedOn)}
-              </span>
-            </p>
-          ) : null}
-          {contract.status !== "CHANGES_REQUESTED" && (
-            <>
+          {contract.status !== "CHANGES_REQUESTED" ? (
+            <div className="grid gap-x-14 gap-y-8 @4xl:grid-cols-2">
               <ContractDeliverySchedule
                 batches={contract.deliverySchedule}
                 effective={schedule.data}
                 installments={installments.data?.installments}
               />
-              <ContractPaymentPlan plan={contract.paymentPlan} />
-            </>
-          )}
-          <Terms contract={contract} />
-          <Files orderId={orderId} contract={contract} orderStatus={orderStatus} />
+              <ContractPaymentPlan
+                plan={contract.paymentPlan}
+                installments={installments.data?.installments}
+              />
+            </div>
+          ) : null}
+          <ContractTerms contract={contract} />
+          <ContractEvidence contract={contract} />
+          <ContractFiles orderId={orderId} contract={contract} orderStatus={orderStatus} />
+          <ContractRevisions contract={contract} />
         </>
       )}
     </section>

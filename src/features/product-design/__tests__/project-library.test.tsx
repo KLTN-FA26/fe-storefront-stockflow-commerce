@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
@@ -13,7 +14,7 @@ import {
   saveTextStyle,
   uploadLibraryImage,
 } from "../api";
-import { ProjectLibrary } from "../components/project-library";
+import { ProjectLibrary, ProjectLibraryBlock } from "../components/project-library";
 import { pngBytes, webpBytes } from "../engine/__tests__/fixtures";
 import { textStyleSchema } from "../library-schemas";
 import { designBackend } from "./design-backend";
@@ -51,6 +52,9 @@ async function withLibrary() {
   return { ...backend, project: await getProject(project.id) };
 }
 
+/** The images' part of the library, once it holds `count` of its 30. */
+const images = (count: number) => screen.findByRole("region", { name: `Ảnh ${count}/30` }, LISTED);
+
 const show = (project: Awaited<ReturnType<typeof withLibrary>>["project"]) =>
   renderWithProviders(<ProjectLibrary project={project} />);
 
@@ -59,21 +63,19 @@ describe("the library of the project page: images", () => {
     const { project } = await withLibrary();
     show(project);
 
-    expect(await screen.findByText("1/30", undefined, LISTED)).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Ảnh" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("list", { name: "Ảnh của dự án" })).toBeInTheDocument();
-    expect(screen.getByText("logo.png")).toBeInTheDocument();
+    const list = within(await images(1)).getByRole("list", { name: "Ảnh của dự án" });
+    expect(within(list).getByText("logo.png")).toBeInTheDocument();
   });
 
   it("uploads an image and counts it", async () => {
     const user = userEvent.setup();
     const { project } = await withLibrary();
     show(project);
-    await screen.findByText("1/30", undefined, LISTED);
+    await images(1);
 
     await user.upload(screen.getByLabelText("Kéo thả hoặc chọn ảnh"), png("menu.png"));
 
-    expect(await screen.findByText("2/30", undefined, LISTED)).toBeInTheDocument();
+    expect(await images(2)).toBeInTheDocument();
     expect(screen.getByText("menu.png")).toBeInTheDocument();
     expect((await listProjectLibrary(project.id)).filter((i) => i.kind === "IMAGE")).toHaveLength(
       2,
@@ -84,7 +86,7 @@ describe("the library of the project page: images", () => {
     const user = userEvent.setup({ applyAccept: false });
     const { project, post } = await withLibrary();
     show(project);
-    await screen.findByText("1/30", undefined, LISTED);
+    await images(1);
     post.mockClear();
 
     await user.upload(
@@ -96,21 +98,21 @@ describe("the library of the project page: images", () => {
       "Định dạng không được hỗ trợ. Hỗ trợ: PNG, JPG, WebP, SVG.",
     );
     expect(post.mock.calls.some(([url]) => String(url).endsWith("/assets"))).toBe(false);
-    expect(screen.getByText("1/30")).toBeInTheDocument();
+    expect(await images(1)).toBeInTheDocument();
   });
 
   it("takes a WebP, as the BE does (Q2 / SD-9)", async () => {
     const user = userEvent.setup();
     const { project } = await withLibrary();
     show(project);
-    await screen.findByText("1/30", undefined, LISTED);
+    await images(1);
 
     await user.upload(
       screen.getByLabelText("Kéo thả hoặc chọn ảnh"),
       new File([webpBytes("VP8L", 400, 300)], "anh.webp", { type: "image/webp" }),
     );
 
-    expect(await screen.findByText("2/30", undefined, LISTED)).toBeInTheDocument();
+    expect(await images(2)).toBeInTheDocument();
     expect(screen.getByText("anh.webp")).toBeInTheDocument();
   });
 
@@ -118,7 +120,7 @@ describe("the library of the project page: images", () => {
     const user = userEvent.setup();
     const { project, post } = await withLibrary();
     show(project);
-    await screen.findByText("1/30", undefined, LISTED);
+    await images(1);
     post.mockClear();
 
     await user.upload(
@@ -134,7 +136,7 @@ describe("the library of the project page: images", () => {
     const user = userEvent.setup({ applyAccept: false });
     const { project, post } = await withLibrary();
     show(project);
-    await screen.findByText("1/30", undefined, LISTED);
+    await images(1);
     post.mockClear();
 
     await user.upload(
@@ -144,7 +146,7 @@ describe("the library of the project page: images", () => {
       }),
     );
 
-    expect(await screen.findByText("2/30", undefined, LISTED)).toBeInTheDocument();
+    expect(await images(2)).toBeInTheDocument();
     expect(screen.getByText("mark.png")).toBeInTheDocument();
     expect(post.mock.calls.filter(([url]) => String(url).endsWith("/assets"))).toHaveLength(1);
   });
@@ -166,7 +168,7 @@ describe("the library of the project page: images", () => {
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa" }),
     );
 
-    expect(await screen.findByText("0/30", undefined, LISTED)).toBeInTheDocument();
+    expect(await images(0)).toBeInTheDocument();
     expect(screen.queryByText("logo.png")).not.toBeInTheDocument();
   });
 
@@ -185,7 +187,7 @@ describe("the library of the project page: images", () => {
     );
     show(project);
 
-    expect(await screen.findByText("30/30", undefined, LISTED)).toBeInTheDocument();
+    expect(await images(30)).toBeInTheDocument();
     expect(screen.getByLabelText("Kéo thả hoặc chọn ảnh")).toBeDisabled();
     expect(screen.getByText("Thư viện đã đủ 30 ảnh")).toBeInTheDocument();
   });
@@ -207,13 +209,12 @@ describe("the library of the project page: text styles", () => {
     const user = userEvent.setup();
     const { project } = await withLibrary();
     show(project);
-    await user.click(screen.getByRole("tab", { name: "Chữ" }));
 
     const list = await screen.findByRole("list", { name: "Mẫu chữ của dự án" }, LISTED);
     expect(within(list).getByText("Cà phê Sữa")).toBeInTheDocument();
     expect(within(list).getByText(/Be Vietnam Pro · 20 pt/)).toBeInTheDocument();
     expect(within(list).getByLabelText("Màu #112233")).toBeInTheDocument();
-    expect(screen.getByText("1/30")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Mẫu chữ 1/30" })).toBeInTheDocument();
 
     await user.click(within(list).getByRole("button", { name: "Xóa mẫu chữ Cà phê Sữa" }));
     await user.click(
@@ -221,5 +222,35 @@ describe("the library of the project page: text styles", () => {
     );
 
     expect(await screen.findByText(/Chưa có mẫu chữ nào/, undefined, LISTED)).toBeInTheDocument();
+  });
+});
+
+describe("the library's place on the project page", () => {
+  it("stays closed until asked for, and its address opens it", async () => {
+    const user = userEvent.setup();
+    const { project } = await withLibrary();
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+    renderWithProviders(<ProjectLibraryBlock project={project} settled />, { onUrlUpdate });
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Mở thư viện" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+    expect(await images(1)).toBeInTheDocument();
+    expect(onUrlUpdate.mock.calls.at(-1)![0].searchParams.get("view")).toBe("library");
+    expect(screen.getByRole("button", { name: "Thu gọn" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("is brought into the window when the page was opened for it", async () => {
+    const { project } = await withLibrary();
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    renderWithProviders(<ProjectLibraryBlock project={project} settled />, {
+      searchParams: "?view=library",
+    });
+    expect(await images(1)).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledTimes(1);
   });
 });

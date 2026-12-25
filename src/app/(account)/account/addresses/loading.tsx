@@ -1,21 +1,10 @@
-import { Skeleton } from "@/components/shared";
+import { CompanyFrame } from "@/components/storefront/desk/company-frame";
+import { AddressListSkeleton } from "@/features/customer/address/components/address-book-states";
 
 export default function AddressesLoading() {
   return (
-    <div>
-      <div role="status" aria-label="Đang tải sổ địa chỉ" className="space-y-6">
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-        </div>
-        <div className="space-y-3">
-          <Skeleton className="h-5 w-40" />
-          <div className="grid gap-4 md:grid-cols-2">
-            <Skeleton className="h-44 w-full rounded-[var(--r-lg)]" />
-            <Skeleton className="h-44 w-full rounded-[var(--r-lg)]" />
-          </div>
-        </div>
-      </div>
-    </div>
+    <CompanyFrame title="Sổ địa chỉ">
+      <AddressListSkeleton />
+    </CompanyFrame>
   );
 }

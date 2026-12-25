@@ -7,10 +7,8 @@ import { toast } from "@/components/shared/Toast";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { addDesignToProject, addProjectQuoteLines, archiveProject, createProject } from "../api";
-import { OpenRoundBanner } from "../components/open-round-banner";
 import { ProjectScreen } from "../components/project-screen";
 import type { DesignableCatalogue } from "../components/new-design-dialog";
-import type { Design } from "../types";
 import { designBackend, draftIn, STUDIO_PRODUCTS, type DesignBackend } from "./design-backend";
 
 const env = vi.hoisted(() => ({
@@ -97,11 +95,16 @@ describe("ProjectScreen", () => {
       await screen.findByRole("heading", { name: "Bộ ly quán Hoa", level: 1 }, WAIT),
     ).toBeInTheDocument();
     expect(screen.getByText("Ba cỡ ly")).toBeInTheDocument();
-    expect(screen.getByText("2/20 bản")).toBeInTheDocument();
     const list = await screen.findByRole("list", { name: "Các bản trong dự án" }, WAIT);
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      within(list)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent)
+        .toSorted(),
+    ).toEqual([n.draft, n.pending].toSorted());
     expect(within(await cardOf(n.draft)).getByText("Bản nháp")).toBeInTheDocument();
-    expect(within(await cardOf(n.pending)).getByText("Chờ duyệt kỹ thuật")).toBeInTheDocument();
+    expect(within(await cardOf(n.pending)).getByText("Đang duyệt kỹ thuật")).toBeInTheDocument();
+    expect(screen.getByText("Dự án đang có 2/20 bản.")).toBeInTheDocument();
   });
 
   it("locks 'Chuyển dự án' for a design under review, with the reason, and moves a draft to another project", async () => {
@@ -110,13 +113,12 @@ describe("ProjectScreen", () => {
     const n = await names();
     show(project.id);
 
-    // "Chuyển dự án" is in each card's "more" menu (the corner button).
+    // Moving is in each design's "more" menu, and says there why it is not to be had.
     const pendingCard = within(await cardOf(n.pending));
     await userEvent.click(pendingCard.getByRole("button", { name: /Thao tác khác/ }));
-    expect(
-      await screen.findByRole("menuitem", { name: /Chuyển .* sang dự án khác/ }),
-    ).toHaveAttribute("aria-disabled", "true");
-    expect(pendingCard.getByText("Bản đang chờ duyệt, chưa thể chuyển dự án")).toBeInTheDocument();
+    const locked = await screen.findByRole("menuitem", { name: /Chuyển .* sang dự án khác/ });
+    expect(locked).toHaveAttribute("aria-disabled", "true");
+    expect(locked).toHaveAccessibleDescription("Bản đang chờ duyệt, chưa thể chuyển dự án");
     await userEvent.keyboard("{Escape}");
     // The old way out is gone: a design always belongs to a project (BR-23.4).
     expect(screen.queryByRole("button", { name: /khỏi dự án/ })).toBeNull();
@@ -127,12 +129,11 @@ describe("ProjectScreen", () => {
       await screen.findByRole("menuitem", { name: /Chuyển .* sang dự án khác/ }),
     );
     const dialog = within(await screen.findByRole("dialog", undefined, WAIT));
-    // The projects on the left: never the one the design is in.
-    const targets = within(await dialog.findByRole("list", { name: "Dự án" }, WAIT));
-    expect(targets.queryByRole("button", { name: /Bộ ly quán Hoa/ })).toBeNull();
+    // The other projects, by the goods they hold: never the one the design is in.
+    const target = await dialog.findByRole("radio", { name: "Chọn dự án Bộ ly quán Lan" }, WAIT);
+    expect(dialog.getAllByRole("radio")).toHaveLength(1);
     expect(dialog.getByRole("button", { name: "Chuyển" })).toBeDisabled(); // none chosen yet
-    await userEvent.click(targets.getByRole("button", { name: /Bộ ly quán Lan/ }));
-    expect(await dialog.findByText(/Các bản đang có trong/, undefined, WAIT)).toBeInTheDocument();
+    await userEvent.click(target);
     const success = vi.spyOn(toast, "success");
     await userEvent.click(dialog.getByRole("button", { name: "Chuyển sang Bộ ly quán Lan" }));
     await waitFor(() =>
@@ -140,7 +141,7 @@ describe("ProjectScreen", () => {
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), WAIT);
     await waitFor(() => expect(screen.queryByRole("heading", { name: n.draft })).toBeNull(), WAIT);
-    expect(await screen.findByText("1/20 bản", undefined, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("Dự án đang có 1/20 bản.", undefined, WAIT)).toBeInTheDocument();
   });
 
   it("moves designs of another project into this one; one under review is not listed (BR-23.4)", async () => {
@@ -152,7 +153,7 @@ describe("ProjectScreen", () => {
     show(project.id);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Chuyển thiết kế vào dự án" }, WAIT),
+      await screen.findByRole("button", { name: "Chuyển bản có sẵn vào đây" }, WAIT),
     );
     const dialog = within(await screen.findByRole("dialog", undefined, WAIT));
     const projects = within(await dialog.findByRole("list", { name: "Dự án" }, WAIT));
@@ -173,27 +174,39 @@ describe("ProjectScreen", () => {
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), WAIT);
     expect(await cardOf(n.draft)).toBeInTheDocument();
-    expect(await screen.findByText("1/20 bản", undefined, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("Dự án đang có 1/20 bản.", undefined, WAIT)).toBeInTheDocument();
   });
 
   it("leaves 'Đóng dự án' out while a design is under review, at the Duyệt step (sf-12)", async () => {
     const project = await projectWith(draft, pending);
     show(project.id);
-    const steps = await screen.findByRole("region", { name: "Các bước của dự án" }, WAIT);
+    const steps = await screen.findByRole("list", { name: "Các bước của dự án" }, WAIT);
     expect(within(steps).getByRole("listitem", { current: "step" })).toHaveTextContent("Duyệt");
     expect(screen.queryByRole("button", { name: MORE })).toBeNull();
-    // Creating is still offered, no longer the page's primary action.
-    expect(screen.getByRole("button", { name: "Tạo bản mới trong dự án" })).toBeInTheDocument();
+    // Creating is still offered, after the designs.
+    expect(screen.getByRole("button", { name: "Tạo bản mới" })).toBeInTheDocument();
   });
 
-  it("reaches Báo giá with an approved design: one ask, from the steps, opening its dialog", async () => {
+  it("says how many designs are with us, and since which day", async () => {
+    const project = await projectWith(pending);
+    show(project.id);
+    expect(
+      await screen.findByText(
+        /^Chúng tôi đang kiểm tra 1 bản gửi ngày \d{2}\/\d{2}\/\d{4}\./,
+        undefined,
+        WAIT,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("reaches Báo giá with an approved design: one ask, on the cover, opening its dialog", async () => {
     const project = await projectWith(draft, approved);
     show(project.id);
-    const steps = await screen.findByRole("region", { name: "Các bước của dự án" }, WAIT);
+    const steps = await screen.findByRole("list", { name: "Các bước của dự án" }, WAIT);
     expect(await within(steps).findByRole("listitem", { current: "step" }, WAIT)).toHaveTextContent(
       "Báo giá",
     );
-    const ask = await within(steps).findByRole("button", { name: "Yêu cầu báo giá" }, WAIT);
+    const ask = await screen.findByRole("button", { name: "Yêu cầu báo giá" }, WAIT);
     expect(screen.getAllByRole("button", { name: "Yêu cầu báo giá" })).toHaveLength(1);
     // Enabled once the project's requests are read: until then an ask cannot tell a new request
     // from the open one.
@@ -208,15 +221,30 @@ describe("ProjectScreen", () => {
     const n = await names();
     show(project.id);
     const card = within(await cardOf(n.approved));
-    await screen.findByRole("region", { name: "Các bước của dự án" }, WAIT);
-    expect(card.queryByRole("button", { name: /Thêm vào yêu cầu báo giá của dự án/ })).toBeNull();
+    await screen.findByRole("region", { name: "Yêu cầu báo giá" }, WAIT);
+    expect(card.queryByRole("button", { name: /yêu cầu báo giá/i })).toBeNull();
   });
 
   it("opens the project's quote request at once when reached by 'Xin báo giá' (?ask=quote, K3)", async () => {
     const project = await projectWith(approved);
-    renderWithProviders(<ProjectScreen projectId={project.id} catalogue={catalogue} askQuote />);
+    renderWithProviders(<ProjectScreen projectId={project.id} catalogue={catalogue} ask="quote" />);
     const dialog = await screen.findByRole("dialog", undefined, WAIT);
     expect(within(dialog).getByRole("heading", { name: "Yêu cầu báo giá" })).toBeInTheDocument();
+  });
+
+  it("opens the choice of a product at once when reached from an empty project's shelf (?ask=design)", async () => {
+    const project = await projectWith();
+    renderWithProviders(
+      <ProjectScreen projectId={project.id} catalogue={catalogue} ask="design" />,
+    );
+    const dialog = await screen.findByRole("dialog", undefined, WAIT);
+    expect(
+      await within(dialog).findByRole(
+        "radio",
+        { name: "Ly giấy 2 lớp 12oz (CUP-PAPER-12OZ-WHT)" },
+        WAIT,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("offers 'Đóng dự án' when no design is under review", async () => {
@@ -233,9 +261,7 @@ describe("ProjectScreen", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Đóng dự án" }));
     const dialog = await screen.findByRole("dialog", { name: "Đóng dự án này?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Đóng dự án" }));
-    expect(
-      await screen.findByText("Dự án đã đóng, chỉ để xem", undefined, WAIT),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Đã đóng" }, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: MORE })).toBeNull();
   });
 
@@ -243,7 +269,7 @@ describe("ProjectScreen", () => {
     const project = await projectWith();
     show(project.id);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Tạo bản mới trong dự án" }, WAIT),
+      await screen.findByRole("button", { name: "Chọn sản phẩm để bắt đầu" }, WAIT),
     );
     // The only printable variant is chosen for the customer (R6).
     const sku = await screen.findByRole(
@@ -271,8 +297,8 @@ describe("ProjectScreen", () => {
     show(project.id);
     // Left out with the reason said once, not two locked buttons (sf-12).
     expect(await screen.findByText("Dự án đã đủ 20 bản.", undefined, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Tạo bản mới trong dự án" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Thêm bản sẵn có" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tạo bản mới" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chuyển bản có sẵn vào" })).toBeNull();
   }, 60000);
 
   it("hides every add, create and submit control in a closed project", async () => {
@@ -281,14 +307,13 @@ describe("ProjectScreen", () => {
     const n = await names();
     show(project.id);
 
-    expect(
-      await screen.findByText("Dự án đã đóng, chỉ để xem", undefined, WAIT),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Đã đóng" }, WAIT)).toBeInTheDocument();
     expect(await cardOf(n.draft)).toBeInTheDocument();
-    for (const name of ["Tạo bản mới trong dự án", "Thêm bản sẵn có", MORE, "Gửi duyệt"]) {
+    for (const name of ["Tạo bản mới", "Chuyển bản có sẵn vào", MORE, "Gửi duyệt"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
       expect(screen.queryByRole("link", { name })).toBeNull();
     }
+    expect(screen.queryByText("Thêm bản thiết kế")).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByText(/Đã chọn/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Gỡ .* khỏi dự án/ })).toBeNull();
@@ -300,9 +325,11 @@ describe("ProjectScreen", () => {
     const project = await projectWith(draft, returned);
     const n = await names();
     show(project.id);
-    expect(
-      await screen.findByText(/Mở một bản nháp rồi bấm “Gửi duyệt”/, undefined, WAIT),
-    ).toBeInTheDocument();
+    // One of the two was sent back: it goes first, by its own page, where it is sent again.
+    expect(await screen.findByRole("link", { name: "Sửa bản thiết kế" }, WAIT)).toHaveAttribute(
+      "href",
+      `/design/${returned}`,
+    );
     expect(within(await cardOf(n.draft)).queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("link", { name: "Gửi duyệt" })).toBeNull();
     expect(screen.queryByText(/Đã chọn \d+ bản nháp/)).toBeNull();
@@ -343,14 +370,14 @@ describe("ProjectScreen", () => {
     const project = await projectWith();
     show(project.id);
     await user.click(await screen.findByRole("button", { name: "Sửa tên và mô tả dự án" }, WAIT));
-    const box = screen.getByRole("textbox", { name: "Mô tả dự án" });
+    const box = screen.getByRole("textbox", { name: "Mô tả (không bắt buộc)" });
     await user.clear(box);
     await user.type(box, "Mô tả đã sửa");
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     expect(await screen.findByText("Mô tả đã sửa", undefined, WAIT)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Sửa tên và mô tả dự án" }));
-    await user.clear(screen.getByRole("textbox", { name: "Mô tả dự án" }));
+    await user.clear(screen.getByRole("textbox", { name: "Mô tả (không bắt buộc)" }));
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     await waitFor(() => expect(screen.queryByText("Mô tả đã sửa")).not.toBeInTheDocument(), WAIT);
   });
@@ -376,19 +403,25 @@ describe("ProjectScreen", () => {
     expect(card.queryByRole("button", { name: /Xem 3D/ })).not.toBeInTheDocument();
   });
 
-  it("shows an empty state for a project with no design", async () => {
+  it("shows the goods a project with no design can start on, each one step from the design tool", async () => {
     const project = await projectWith();
     show(project.id);
     expect(
-      await screen.findByText("Dự án chưa có bản thiết kế nào", undefined, WAIT),
+      await screen.findByRole("heading", { name: "Chưa có bản thiết kế" }, WAIT),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Đã chọn/)).toBeNull();
+    const goods = within(await screen.findByRole("list", { name: "Sản phẩm in được" }, WAIT));
+    expect(goods.getByRole("link", { name: /^Ly giấy 2 lớp 12oz/ })).toHaveAttribute(
+      "href",
+      `/design/new?variant=cup-paper-12oz-wht&project=${project.id}`,
+    );
+    // Nothing to ask a quote for yet: no empty slip beside them.
+    expect(screen.queryByRole("region", { name: "Yêu cầu báo giá" })).toBeNull();
   });
 
   it("says 'Không tìm thấy dự án' for a project that does not exist", async () => {
     show("7d51f000-0000-4000-8000-00000000ffff");
     expect(await screen.findByText("Không tìm thấy dự án", undefined, WAIT)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Về danh sách dự án" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Xem các dự án" })).toHaveAttribute(
       "href",
       "/design/projects",
     );
@@ -403,47 +436,6 @@ describe("ProjectScreen", () => {
   it("shows a skeleton before the first read", () => {
     show("7d51f000-0000-4000-8000-00000000ffff");
     expect(screen.getByRole("status", { name: "Đang tải dự án" })).toBeInTheDocument();
-  });
-});
-
-describe("OpenRoundBanner", () => {
-  const round = {
-    id: "7d51f000-0000-4000-8000-0000000000a1",
-    designIds: [draft, returned, pending],
-    openedAt: "2026-11-11T08:30:00Z",
-  };
-  const designsWith = (...statuses: Design["status"][]) =>
-    [draft, returned, pending].map((id, i) => ({ id, status: statuses[i]! }) as Design);
-
-  it("says how many designs still wait, and since when, while the designs are not read", () => {
-    renderWithProviders(<OpenRoundBanner round={round} designs={undefined} />);
-    expect(screen.getByText(/^Lượt duyệt gửi lúc .+: còn 3 bản đang chờ\.$/)).toBeInTheDocument();
-  });
-
-  it("counts only the round's designs that are still PENDING_REVIEW", () => {
-    renderWithProviders(
-      <OpenRoundBanner
-        round={round}
-        designs={designsWith("APPROVED", "PENDING_REVIEW", "DRAFT")}
-      />,
-    );
-    expect(screen.getByText(/: còn 1 bản đang chờ\.$/)).toBeInTheDocument();
-  });
-
-  it("does not count a design of the project outside the round", () => {
-    const extra = { id: "other", status: "PENDING_REVIEW" } as Design;
-    renderWithProviders(
-      <OpenRoundBanner
-        round={round}
-        designs={[...designsWith("APPROVED", "APPROVED", "PENDING_REVIEW"), extra]}
-      />,
-    );
-    expect(screen.getByText(/: còn 1 bản đang chờ\.$/)).toBeInTheDocument();
-  });
-
-  it("renders nothing without an open round", () => {
-    const { container } = renderWithProviders(<OpenRoundBanner round={null} designs={undefined} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });
 

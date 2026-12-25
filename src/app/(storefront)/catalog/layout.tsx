@@ -1,8 +1,13 @@
-import { CardDesignAction } from "../card-design-action";
+import { DeskFrame } from "@/components/storefront/desk/desk-frame";
+
+import { CatalogActions } from "./catalog-actions";
 
 import type { ReactNode } from "react";
 
-/** The cards' design button belongs to the lists of products only: the home page does not carry the design feature. */
 export default function CatalogLayout({ children }: { children: ReactNode }) {
-  return <CardDesignAction>{children}</CardDesignAction>;
+  return (
+    <DeskFrame>
+      <CatalogActions>{children}</CatalogActions>
+    </DeskFrame>
+  );
 }

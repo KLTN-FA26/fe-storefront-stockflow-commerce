@@ -4,14 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { STORE_ROUTES } from "@/constants";
-import { FLOW_TEXT } from "@/constants/order-contract-signing-actions-text";
 import { QUOTE_SUPPLEMENT_LABELS as S } from "@/constants/quote-supplement";
 
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
-import { formatDate } from "@/lib/format/date";
 
-import { Alert } from "@/components/shared";
+import { Notice } from "@/components/storefront/desk/notice";
 import { Button } from "@/components/ui/button";
 
 import { contractSigningActions } from "../contract-signing-rules";
@@ -45,71 +43,58 @@ export function ContractSigningActions({
     if (dialog) setUnavailable((previous) => [...previous, dialog]);
     setDialog(null);
   };
+  const late = actions.overdue ? "sign-deadline-help" : undefined;
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <ContractWaitingNotice contract={contract} quoteNumber={quoteNumber} />
+      {contract.status === "SENT" && blocked && openSupplement ? (
+        <Notice title={S.openTitle}>{S.openHint(openSupplement.quoteNumber)}</Notice>
+      ) : null}
       {contract.status === "SENT" && (
-        <>
+        <div className="flex flex-wrap items-start gap-3">
+          {blocked && openSupplement ? (
+            <Button asChild>
+              <Link href={STORE_ROUTES.account.quotes.detail(openSupplement.quoteId)}>
+                {S.viewSupplement}
+              </Link>
+            </Button>
+          ) : null}
+          {actions.sign && !blocked && !unavailable.includes("sign") && (
+            <Button
+              disabled={actions.overdue}
+              aria-describedby={late}
+              onClick={() => setDialog("sign")}
+            >
+              Ký hợp đồng
+            </Button>
+          )}
           <ContractDownloadButton
             orderId={contract.orderId}
             contractNumber={contract.contractNumber}
-            label={FLOW_TEXT.contractSigningActionsText1}
+            label="Tải hợp đồng"
           />
-          {contract.signBy && (
-            <p className="text-ink-secondary text-sm">
-              {FLOW_TEXT.contractSigningActionsText2}
-              <span className="tabular-nums">{formatDate(contract.signBy)}</span>
-            </p>
-          )}
-          {actions.overdue && (
-            <p id="sign-deadline-help" role="status" className="text-danger-ink text-sm">
-              {FLOW_TEXT.contractSigningActionsText3}
-            </p>
-          )}
-          {blocked && openSupplement && (
-            <div role="status" className="space-y-2">
-              <Alert tone="warning" title={S.openTitle}>
-                {S.openHint(openSupplement.quoteNumber)}
-              </Alert>
-              <Button asChild variant="outline" className="min-h-11 w-full">
-                <Link href={STORE_ROUTES.account.quotes.detail(openSupplement.quoteId)}>
-                  {S.viewSupplement}
-                </Link>
-              </Button>
-            </div>
-          )}
-          {actions.sign && !blocked && !unavailable.includes("sign") && (
-            <Button
-              className="min-h-11 w-full"
-              disabled={actions.overdue}
-              aria-describedby={actions.overdue ? "sign-deadline-help" : undefined}
-              onClick={() => setDialog("sign")}
-            >
-              {FLOW_TEXT.contractSigningActionsText4}
-            </Button>
-          )}
           {actions.change && !unavailable.includes("change") && (
-            <Button
-              variant="outline"
-              className="min-h-11 w-full"
-              onClick={() => setDialog("change")}
-            >
-              {FLOW_TEXT.contractSigningActionsText5}
+            <Button variant="outline" onClick={() => setDialog("change")}>
+              Yêu cầu sửa
             </Button>
           )}
           {actions.sign && !blocked && !unavailable.includes("upload") && (
             <Button
               variant="link"
-              className="min-h-11 w-full"
               disabled={actions.overdue}
-              aria-describedby={actions.overdue ? "sign-deadline-help" : undefined}
+              aria-describedby={late}
               onClick={() => setDialog("upload")}
             >
-              {FLOW_TEXT.contractSigningActionsText6}
+              Tải lên bản đã ký
             </Button>
           )}
-        </>
+        </div>
       )}
+      {contract.status === "SENT" && actions.overdue ? (
+        <p id="sign-deadline-help" role="status" className="text-danger-ink text-note">
+          Đã quá hạn ký. Quý khách nhắn cho chúng tôi để gia hạn.
+        </p>
+      ) : null}
       {dialog === "sign" && (
         <ContractSigningDialog
           contract={contract}

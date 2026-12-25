@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -107,20 +107,22 @@ describe("quote request progress: labels", () => {
 
   it("says a design is back with the customer when they hold the Sales step", () => {
     const back = { ...steps[0]!, state: "CURRENT" as const, holder: { role: "CUSTOMER" as const } };
-    expect(stepLabel(back)).toBe("Chờ bạn sửa");
-    expect(stepLabel({ ...back, holder: { role: "SALES" as const } })).toBe("Sale đang xem");
+    expect(stepLabel(back)).toBe("Chờ Quý khách sửa bản thiết kế");
+    expect(stepLabel({ ...back, holder: { role: "SALES" as const } })).toBe("Đang xem yêu cầu");
   });
 
   it("reads the customer's answer and the quote waiting for them", () => {
-    expect(stepLabel({ ...steps[3]!, state: "CURRENT" })).toBe("Chờ bạn phản hồi");
-    expect(stepLabel({ ...steps[4]!, state: "CURRENT", outcome: "ACCEPTED" })).toBe("Đã chấp nhận");
+    expect(stepLabel({ ...steps[3]!, state: "CURRENT" })).toBe("Chờ Quý khách trả lời");
+    expect(stepLabel({ ...steps[4]!, state: "CURRENT", outcome: "ACCEPTED" })).toBe(
+      "Quý khách đã chấp nhận",
+    );
     expect(stepLabel({ ...steps[4]!, state: "CURRENT", outcome: "CHANGES_REQUESTED" })).toBe(
-      "Đã yêu cầu sửa",
+      "Quý khách đã yêu cầu sửa",
     );
   });
 
   it("puts the count and the time under the current step only", () => {
-    expect(stepDetail(steps[2]!)).toBe("2/3 · từ 15/12/2026 10:00");
+    expect(stepDetail(steps[2]!)).toBe("2/3 bản, từ 15/12/2026 10:00");
     expect(stepDetail(steps[0]!)).toBeNull();
   });
 
@@ -128,7 +130,16 @@ describe("quote request progress: labels", () => {
     const drafting = { ...steps[2]!, phase: "DRAFTING" as const, done: 3, total: 3 };
     expect(stepDetail(drafting)).toBe("từ 15/12/2026 10:00");
     const review = { ...steps[1]!, state: "CURRENT" as const, done: 1, total: 3 };
-    expect(stepDetail(review)).toBe("1/3");
+    expect(stepDetail(review)).toBe("1/3 bản");
+    // Of a design to mend, the count would be read the wrong way round.
+    const back = { ...steps[0]!, state: "CURRENT" as const, holder: { role: "CUSTOMER" as const } };
+    expect(stepDetail({ ...back, done: 1, total: 3, since: null })).toBeNull();
+  });
+
+  it("never says a step the request did not need was done", () => {
+    const skipped = { ...steps[1]!, state: "SKIPPED" as const };
+    expect(stepLabel(skipped)).toBe("Duyệt kỹ thuật");
+    expect(stepDetail(skipped)).toBe("Không cần bước này");
   });
 
   it("flags an overdue step and the customer's turn", () => {
@@ -142,7 +153,11 @@ describe("quote request progress: labels", () => {
       }),
     );
     expect(items[0]).toMatchObject({ alert: true, emphasis: false, state: "current" });
-    expect(items[1]).toMatchObject({ label: "Chờ bạn phản hồi", alert: false, emphasis: true });
+    expect(items[1]).toMatchObject({
+      label: "Chờ Quý khách trả lời",
+      alert: false,
+      emphasis: true,
+    });
   });
 
   it("says an expired quote has expired: no 'waiting for you', no emphasis, no overdue dot", () => {
@@ -178,9 +193,33 @@ describe("quote request progress: component", () => {
     answer(() => pricing);
     renderWithProviders(<QuoteRequestProgress requestId={requestId} />);
     const list = await screen.findByRole("list", { name: "Tiến độ yêu cầu báo giá" });
-    expect(list.querySelectorAll("li")).toHaveLength(5);
-    expect(screen.getByText("Đang tính giá").closest("li")).toHaveAttribute("aria-current", "step");
-    expect(screen.getByText("2/3 · từ 15/12/2026 10:00")).toBeInTheDocument();
+    const steps = within(list).getAllByRole("listitem");
+    // What is behind it, where it stands and what is still to come are told apart by their words.
+    expect(steps.map((step) => step.textContent)).toEqual([
+      "Đã xem yêu cầu",
+      "Đã duyệt kỹ thuật",
+      "Đang tính giá2/3 bản, từ 15/12/2026 10:00",
+      "Gửi báo giá",
+      "Chốt báo giá",
+    ]);
+    expect(steps.map((step) => step.getAttribute("aria-current"))).toEqual([
+      null,
+      null,
+      "step",
+      null,
+      null,
+    ]);
+  });
+
+  it("says that a step is overdue in words", async () => {
+    answer(() => ({
+      ...pricing,
+      steps: pricing.steps.map((step) =>
+        step.key === "PREPARING_QUOTE" ? { ...step, overdue: true } : step,
+      ),
+    }));
+    renderWithProviders(<QuoteRequestProgress requestId={requestId} />);
+    expect(await screen.findByText(/^Đang tính giá/)).toHaveTextContent("Đang tính giá, Quá hạn");
   });
 
   it("gives the progress an anchor of its own request and scrolls to it once it has loaded", async () => {
@@ -225,8 +264,9 @@ describe("quote request progress: component", () => {
       return pricing;
     });
     renderWithProviders(<QuoteRequestProgress requestId={requestId} />);
+    expect(await screen.findByText("Chưa tải được tiến độ báo giá")).toBeInTheDocument();
     expect(
-      await screen.findByText("Tài khoản này không có quyền thực hiện thao tác này."),
+      screen.getByText("Tài khoản này không có quyền thực hiện thao tác này."),
     ).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
     expect(await screen.findByText("Đang tính giá")).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,11 +47,10 @@ describe("the quote request's cartons in pieces (SF-UX-9)", () => {
     const user = userEvent.setup();
     renderDialog(1000);
     const cartons = await screen.findByLabelText("Số thùng mong muốn");
-    expect(screen.getByText("1 thùng = 1.000 cái")).toBeInTheDocument();
-    expect(cartons).toHaveAccessibleDescription(/1 thùng = 1\.000 cái/);
+    expect(cartons).toHaveAccessibleDescription(/^Mỗi thùng 1\.000 cái /);
 
     await user.type(cartons, "50");
-    expect(screen.getByText("1 thùng = 1.000 cái · 50 thùng = 50.000 cái")).toBeInTheDocument();
+    expect(cartons).toHaveAccessibleDescription(/^50\.000 cái /);
   });
 
   it("marks the cartons as required with a red asterisk and the date as optional in words (S01-14)", async () => {
@@ -62,13 +61,17 @@ describe("the quote request's cartons in pieces (SF-UX-9)", () => {
       "after:content-['*']",
       "after:text-danger",
     );
-    expect(screen.getByText("Ngày giao mong muốn (không bắt buộc)")).toBeInTheDocument();
+    // Said once, over the date and the number of deliveries together.
+    const delivery = screen.getByRole("group", { name: "Thời gian giao (không bắt buộc)" });
+    expect(within(delivery).getByLabelText("Ngày giao mong muốn")).not.toBeRequired();
+    expect(within(delivery).getByLabelText("Số đợt giao")).not.toBeRequired();
   });
 
   it("says nothing of pieces without the carton spec", async () => {
     renderDialog();
-    await screen.findByLabelText("Số thùng mong muốn");
-    expect(screen.queryByText(/1 thùng =/)).not.toBeInTheDocument();
+    const cartons = await screen.findByLabelText("Số thùng mong muốn");
+    expect(cartons).toHaveAccessibleDescription("Số chính thức nằm trong báo giá.");
+    expect(screen.queryByText(/ cái$/)).not.toBeInTheDocument();
   });
 });
 
