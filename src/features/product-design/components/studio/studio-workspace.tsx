@@ -59,7 +59,7 @@ function useFocusRescue(readOnly: boolean, stageRef: RefObject<HTMLElement | nul
  * panel, the stage and the 3D view stay mounted when the status changes.
  */
 export function StudioWorkspace(props: StudioWorkspaceProps) {
-  const { design, productPhoto } = props;
+  const { design, productPhoto, InHand } = props;
   const { services, autosave, announcement, textEditing, fontsReady } = useStudioServices(props);
   const { readOnly } = services;
   const noteFocus = useFocusRescue(readOnly, services.stageRef);
@@ -102,7 +102,11 @@ export function StudioWorkspace(props: StudioWorkspaceProps) {
                                 <StudioPanel
                                   {...(readOnly ? {} : { onEditText: textEditing.start })}
                                 />
-                                <StageArea productPhoto={productPhoto} readOnly={readOnly} />
+                                <StageArea
+                                  productPhoto={productPhoto}
+                                  InHand={InHand}
+                                  readOnly={readOnly}
+                                />
                               </div>
                             </main>
                           </ProductCover>

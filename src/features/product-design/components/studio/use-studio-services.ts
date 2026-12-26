@@ -19,6 +19,7 @@ import { useAutosave } from "./use-autosave";
 import { useArtworkForm } from "./use-artwork-form";
 import { useEditor } from "./use-editor";
 import { useImageInks, withWhiteGrounds } from "./use-image-inks";
+import type { InHand } from "./use-live-product";
 import { useOneInkDesign } from "./use-one-ink-design";
 import { useOneInkFiles } from "./use-one-ink-files";
 import { useStatusFollow } from "./use-status-follow";
@@ -34,6 +35,7 @@ export type StudioWorkspaceProps = {
   assets: readonly DesignAsset[];
   fonts: FontRegistry;
   productPhoto?: ReactNode;
+  InHand?: InHand | undefined;
   onServices?: ((services: StudioServices) => void) | undefined;
   exportRenderer?: ExportRenderer | undefined;
 };

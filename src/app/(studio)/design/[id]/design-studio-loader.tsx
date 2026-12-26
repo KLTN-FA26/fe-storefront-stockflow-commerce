@@ -6,6 +6,7 @@ import { StudioSkeleton } from "@/features/product-design/components/studio/stud
 import type { FontRegistry } from "@/features/product-design/engine";
 import type { Design } from "@/features/product-design/types";
 
+import { ProductInHand } from "./product-in-hand";
 import { ProductPhoto } from "./product-photo";
 
 // The studio draws on canvases and runs three.js: browser only, and loaded by this route alone.
@@ -23,5 +24,12 @@ const productPhoto = (design: Design) =>
 
 /** `ssr: false` is only allowed in a client component, so the page renders the studio through this. */
 export function DesignStudioLoader({ designId, fonts }: { designId: string; fonts: FontRegistry }) {
-  return <DesignStudio designId={designId} fonts={fonts} renderProductPhoto={productPhoto} />;
+  return (
+    <DesignStudio
+      designId={designId}
+      fonts={fonts}
+      renderProductPhoto={productPhoto}
+      InHand={ProductInHand}
+    />
+  );
 }

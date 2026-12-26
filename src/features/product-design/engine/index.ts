@@ -18,6 +18,7 @@ export {
   takesPng,
   type CustomizationTemplate,
   type MaterialKind,
+  type MeasuredModel,
   type Stock,
   type PrintArea,
   type PrintAreaCode,
@@ -349,5 +350,6 @@ export {
   type ViewerOptions,
   type ZoomRoom,
 } from "./viewer3d/product-viewer";
+export { buildProductCopy, type ProductCopy } from "./viewer3d/product-copy";
 export { isSeeThrough, stockColour } from "./viewer3d/materials";
 export { isWebGLAvailable } from "./viewer3d/webgl";

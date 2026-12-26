@@ -13,6 +13,7 @@ import { StageDivider } from "./stage-divider";
 import { StockNote } from "./stock-note";
 import { SurfaceSwitcher } from "./surface-switcher";
 import { UnprintedFaceNote } from "./unprinted-face-note";
+import type { InHand } from "./use-live-product";
 import { PREVIEW_HIDE_SELECTOR, PREVIEW_SHOW_SELECTOR, PreviewPill } from "./viewer-bar";
 import { ViewerHost } from "./viewer-host";
 
@@ -39,9 +40,11 @@ function leaveFullscreen() {
  */
 export function StageArea({
   productPhoto,
+  InHand,
   readOnly,
 }: {
   productPhoto?: ReactNode;
+  InHand?: InHand | undefined;
   readOnly: boolean;
 }) {
   const [moved, setMoved] = useState<number | null>(null);
@@ -96,6 +99,7 @@ export function StageArea({
         )}
         <ViewerHost
           productPhoto={productPhoto}
+          InHand={InHand}
           onHide={readOnly ? undefined : hide}
           className={alone ? "hidden" : cn(VIEW, "flex-1")}
         />

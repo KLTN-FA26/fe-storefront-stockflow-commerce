@@ -128,6 +128,12 @@ export class CameraRig {
     return { azimuth: this.homeAzimuth, elevation: this.elevationOf(this.framing) };
   }
 
+  /** How far round the product is seen from its home view, radians; while a move is under way, where that one goes. */
+  get turned(): number {
+    const by = (this.move?.to ?? this.view()).azimuth - this.homeAzimuth;
+    return Math.atan2(Math.sin(by), Math.cos(by));
+  }
+
   /** The home view: the whole product, from the front. */
   goHome(): void {
     this.go(this.homeView());

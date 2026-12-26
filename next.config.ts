@@ -23,12 +23,18 @@ const nextConfig: NextConfig = {
     return STOREFRONT_REDIRECTS;
   },
   async headers() {
-    // The pictures' names carry no hash and any of them may be replaced: kept for a day, then shown while a new one is
+    // These files' names carry no hash and any of them may be replaced: kept for a day, then shown while a new one is
     // fetched. Without this Next has the browser ask for every one of them again at each visit.
     const kept = [
       { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
     ];
-    return ["/landing/:path*", "/print/:path*", "/logo.webp", "/logo-192.png"].map((source) => ({
+    return [
+      "/landing/:path*",
+      "/print/:path*",
+      "/hand-preview/:path*",
+      "/logo.webp",
+      "/logo-192.png",
+    ].map((source) => ({
       source,
       headers: kept,
     }));

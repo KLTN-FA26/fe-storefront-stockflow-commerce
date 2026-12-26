@@ -10,6 +10,7 @@ import { COLOR_DISCLAIMER } from "../color-disclaimer";
 import { FlatPreview } from "./flat-preview";
 import { NetView } from "./net-view";
 import { useStudio } from "./studio-context";
+import type { InHand } from "./use-live-product";
 import { Viewer3D } from "./viewer-3d";
 import { FOLD_ATTRIBUTE, FOLD_SELECTOR, ViewerStrip, WordedControl } from "./viewer-bar";
 
@@ -23,10 +24,12 @@ import { FOLD_ATTRIBUTE, FOLD_SELECTOR, ViewerStrip, WordedControl } from "./vie
  */
 export function ViewerHost({
   productPhoto,
+  InHand,
   className,
   onHide,
 }: {
   productPhoto?: ReactNode;
+  InHand?: InHand | undefined;
   className?: string;
   /** Present while the customer may hide the preview. */
   onHide?: (() => void) | undefined;
@@ -57,6 +60,7 @@ export function ViewerHost({
               fullscreenTarget={panelRef}
               onUnfold={onUnfold}
               onHide={onHide}
+              InHand={InHand}
             />
           ) : (
             <>
