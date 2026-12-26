@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import type { ImageElement, TextElement } from "../../engine";
+import { originalAssetId, type ImageElement, type TextElement } from "../../engine";
 import { describeDesignError } from "../../errors";
 import { libraryActions } from "../../library-rules";
 import { useSaveImageToLibrary, useSaveTextStyle } from "../../library-mutations";
@@ -144,12 +144,14 @@ function SaveImage({ project, element }: { project: Project; element: ImageEleme
   const { gate, retry, items } = useSaveGate(project, "addImage");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ key: string; itemId: string } | null>(null);
-  const key = `${element.id}|${element.assetId}`;
+  // An image in one ink is stored as the customer placed it.
+  const assetId = originalAssetId(element);
+  const key = `${element.id}|${assetId}`;
 
   const onSave = async () => {
     setError(null);
     try {
-      const item = await save.mutateAsync({ designId: design.id, assetId: element.assetId });
+      const item = await save.mutateAsync({ designId: design.id, assetId });
       setSaved({ key, itemId: item.id });
       announce("Đã lưu ảnh vào thư viện dự án");
     } catch (failure) {

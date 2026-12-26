@@ -5,11 +5,14 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 
 import {
+  imagesOf,
   inkTonesOf,
-  printAreaCodeSchema,
+  isMade,
+  originalAssetId,
   type DesignDocument,
   type EditorController,
   type ImageCache,
+  type ImageElement,
   type IsPinned,
   type PreflightAsset,
 } from "../../engine";
@@ -27,39 +30,29 @@ type Options = {
   repaint: RepaintChannel;
 };
 
-/** The ids of the images the document places. */
-export function documentAssetIds(document: DesignDocument): Set<string> {
-  const ids = new Set<string>();
-  for (const code of printAreaCodeSchema.options) {
-    for (const el of document.surfaces[code]?.elements ?? []) {
-      if (el.type === "image") ids.add(el.assetId);
-    }
-  }
-  return ids;
-}
+/** The ids of the files the document's images print from. */
+export const documentAssetIds = (document: DesignDocument): Set<string> =>
+  new Set(imagesOf(document).map(({ element }) => element.assetId));
 
-/** The same ids sorted and space-joined: one string per set, for a selector. */
-const assetIdsKey = (document: DesignDocument) => [...documentAssetIds(document)].sort().join(" ");
+/** The files the studio needs of an image: what it prints from, and what its picture in one ink is made from. */
+const filesOf = (el: ImageElement) => [...new Set([el.assetId, originalAssetId(el)])];
 
-/** The image elements of the document that place `assetId`. */
-function placementsOf(document: DesignDocument, assetId: string): Set<string> {
-  const ids = new Set<string>();
-  for (const code of printAreaCodeSchema.options) {
-    for (const el of document.surfaces[code]?.elements ?? []) {
-      if (el.type === "image" && el.assetId === assetId) ids.add(el.id);
-    }
-  }
-  return ids;
-}
+/** Every file the studio needs, sorted and space-joined: one string per set, for a selector. */
+const assetIdsKey = (document: DesignDocument) =>
+  [...new Set(imagesOf(document).flatMap(({ element }) => filesOf(element)))].sort().join(" ");
 
-/** Every image element as `elementId=assetId`, sorted and space-joined, for a selector. */
+/** The image elements of the document that need `assetId`. */
+const placementsOf = (document: DesignDocument, assetId: string): Set<string> =>
+  new Set(
+    imagesOf(document).flatMap(({ element }) =>
+      filesOf(element).includes(assetId) ? [element.id] : [],
+    ),
+  );
+
+/** Every image element with each file it needs, `elementId=assetId`, sorted and space-joined, for a selector. */
 const placementsKey = (document: DesignDocument) =>
-  printAreaCodeSchema.options
-    .flatMap((code) =>
-      (document.surfaces[code]?.elements ?? []).flatMap((el) =>
-        el.type === "image" ? [`${el.id}=${el.assetId}`] : [],
-      ),
-    )
+  imagesOf(document)
+    .flatMap(({ element }) => filesOf(element).map((assetId) => `${element.id}=${assetId}`))
     .sort()
     .join(" ");
 
@@ -94,12 +87,19 @@ function stillFailed(failures: Failures, placements: string): Set<string> {
 export const pinDocumentImages =
   (editor: EditorController): IsPinned =>
   (assetId, variant) =>
-    variant === "proxy" && documentAssetIds(editor.store.getState().document).has(assetId);
+    variant === "proxy" &&
+    imagesOf(editor.store.getState().document).some(({ element }) =>
+      filesOf(element).includes(assetId),
+    );
 
-const surfacesShowing = (document: DesignDocument, assetId: string) =>
-  printAreaCodeSchema.options.filter((code) =>
-    document.surfaces[code]?.elements.some((el) => el.type === "image" && el.assetId === assetId),
-  );
+/** The surfaces that change when `assetId` arrives: those it is drawn on, itself or as the picture made from it. */
+const surfacesShowing = (document: DesignDocument, assetId: string) => [
+  ...new Set(
+    imagesOf(document).flatMap(({ code, element }) =>
+      (isMade(element) ? element.assetId : originalAssetId(element)) === assetId ? [code] : [],
+    ),
+  ),
+];
 
 async function download(url: string, signal?: AbortSignal): Promise<Blob> {
   const response = await (signal ? fetch(url, { signal }) : fetch(url));
@@ -128,6 +128,20 @@ export async function downloadAsset(
     if (signal?.aborted) throw error;
     return download((await link(true)).url, signal);
   }
+}
+
+/**
+ * Puts the screen copy of a stored image into the cache, unless it is there already. Never fails: the studio fetches it
+ * again when it draws it, and says when it cannot.
+ */
+export async function haveProxy(
+  { client, designId, images }: { client: QueryClient; designId: string; images: ImageCache },
+  assetId: string,
+): Promise<void> {
+  if (images.get(assetId, "proxy")) return;
+  await downloadAsset(client, designId, assetId)
+    .then((file) => images.load(assetId, file, "proxy"))
+    .catch(() => undefined);
 }
 
 /**

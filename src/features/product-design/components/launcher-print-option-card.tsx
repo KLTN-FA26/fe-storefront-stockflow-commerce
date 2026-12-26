@@ -4,8 +4,10 @@ import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
+import { printLayoutName } from "@/lib/domain/print-layout";
 
-import { coverageText, layoutLabel, optionKey, PRINT_CHOICE_LABELS as L } from "../print-labels";
+import type { ProductKind } from "../engine/template/schema";
+import { coverageText, optionKey, PRINT_CHOICE_LABELS as L } from "../print-labels";
 import type { PrintOption } from "../print-option-schema";
 import { RadioCard } from "./studio/radio-card";
 
@@ -26,17 +28,17 @@ function Fact({ term, value }: { term: string; value: string }) {
 export function LauncherPrintOptionCard({
   option,
   figure,
-  cup,
+  kind,
   chosen,
 }: {
   option: PrintOption;
   /** Where it prints, drawn (`CupCoverageFigure` / `PrintCoverageFigure`), given the label below. */
   figure: (label: string) => ReactNode;
-  cup: boolean;
+  kind: ProductKind;
   chosen: boolean;
 }) {
-  const where = coverageText(option, cup);
-  const layout = layoutLabel(option.printLayout);
+  const where = coverageText(option, kind);
+  const layout = printLayoutName(option.printLayout, kind);
   return (
     <RadioCard
       value={optionKey(option)}

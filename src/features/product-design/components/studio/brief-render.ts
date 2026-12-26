@@ -8,7 +8,6 @@ import {
   mmToPt,
   mmToPx,
   type BriefCtx,
-  type BriefFonts,
   type BriefImages,
   type BriefStyle,
   type DesignBrief,
@@ -18,6 +17,7 @@ import { canvasOf, EXPORT_MESSAGES, ExportError, pngOf } from "./export-canvas";
 import type { PreviewDeps } from "./preview-export";
 import { pngOfSource } from "./print-vector";
 import { paintSurface, readChromeColors } from "./studio-paint";
+import { loadTextFonts } from "./text-fonts";
 
 /** The brief's raster: sharp enough to read and print, small enough to send. */
 const BRIEF_DPI = 150;
@@ -43,22 +43,6 @@ async function decode(png: Uint8Array, sidePx?: number): Promise<ImageBitmap | u
   } catch {
     // The brief is still complete without the picture: its overview leaves the frame empty.
     return undefined;
-  }
-}
-
-/** The brief's text faces (`public/print/fonts`, see its README); none when they cannot be read. */
-async function loadFonts(): Promise<BriefFonts | null> {
-  try {
-    const [regular, bold] = await Promise.all(
-      ["/print/fonts/NotoSans-Regular.ttf", "/print/fonts/NotoSans-Bold.ttf"].map(async (url) => {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`${url}: ${response.status}`);
-        return new Uint8Array(await response.arrayBuffer());
-      }),
-    );
-    return regular && bold ? { regular, bold } : null;
-  } catch {
-    return null;
   }
 }
 
@@ -158,7 +142,7 @@ export async function renderDesignBrief(
     art: (code) => arts.get(code),
   };
   try {
-    const fonts = await loadFonts();
+    const fonts = await loadTextFonts();
     const { width, height } = BRIEF_PAGE_MM;
     const asText = fonts
       ? await buildBriefPdf(fonts, srgb, width, height, (text) =>

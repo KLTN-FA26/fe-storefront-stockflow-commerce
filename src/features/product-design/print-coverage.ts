@@ -1,7 +1,8 @@
 import type { PathCmd, RectMm } from "./engine/geometry/types";
+import { netOf } from "./engine/surfaces/net";
 import { printFrames, windowPath } from "./engine/surfaces/print-frames";
 import { createSurfaces } from "./engine/surfaces";
-import type { CustomizationTemplate } from "./engine/template/schema";
+import type { CustomizationTemplate, ProductKind } from "./engine/template/schema";
 import type { PrintOption } from "./print-option-schema";
 
 // Where a print choice prints on the product, as SVG paths in flat mm (the launcher's coverage figure, SF-2): each
@@ -10,7 +11,7 @@ import type { PrintOption } from "./print-option-schema";
 export type CoverageFace = {
   code: string;
   bounds: RectMm;
-  /** The whole wall (a cup) or side (a bag). */
+  /** The whole wall (a cup), side (a bag) or face (a box). */
   product: string;
   /** The print area. */
   area: string;
@@ -59,11 +60,10 @@ export function printCoverage(
   option: PrintOption,
 ): CoverageFace[] {
   const set = createSurfaces(template);
-  const cup = template.model.kind === "parametric-cup";
   return set.order.flatMap((code) => {
     const surface = set.byCode[code];
     if (!surface) return [];
-    const frames = printFrames(option, surface, cup);
+    const frames = printFrames(option, surface, template.model.kind);
     const printed = !frames.printed
       ? []
       : frames.framed
@@ -90,31 +90,31 @@ export function printCoverage(
   });
 }
 
+/** Air between the faces, as a share of the tallest one: which one prints is told apart at the size of a card. */
 const GAP_RATIO = 0.08;
 
-/**
- * The faces side by side for one figure, each moved to its slot and centred on the tallest; `width` and `tallest` size
- * the figure's view box.
- */
-export function layoutFaces(faces: readonly CoverageFace[]): {
+/** The faces of a product laid out for one figure, each moved to its place; `width` and `height` size its view box. */
+export function layoutFaces(
+  faces: readonly CoverageFace[],
+  kind: ProductKind,
+): {
   placed: { face: CoverageFace; transform: string }[];
   width: number;
-  tallest: number;
+  height: number;
 } {
-  const tallest = Math.max(0, ...faces.map((f) => f.bounds.height));
-  const gap = tallest * GAP_RATIO;
-  const starts = faces.reduce<number[]>(
-    (acc, face, i) => [
-      ...acc,
-      i === 0 ? 0 : (acc[i - 1] ?? 0) + (faces[i - 1]?.bounds.width ?? 0) + gap,
-    ],
-    [],
+  const gap = Math.max(0, ...faces.map(({ bounds }) => bounds.height)) * GAP_RATIO;
+  const net = netOf(
+    kind,
+    faces.map(({ code, bounds: { width, height } }) => ({ code, width, height })),
+    gap,
   );
-  const placed = faces.map((face, i) => ({
-    face,
-    transform: `translate(${round((starts[i] ?? 0) - face.bounds.x)} ${round(-face.bounds.y + (tallest - face.bounds.height) / 2)})`,
-  }));
-  const last = faces.length - 1;
-  const width = last < 0 ? 0 : (starts[last] ?? 0) + (faces[last]?.bounds.width ?? 0);
-  return { placed, width, tallest };
+  const placed = net.places.flatMap(({ code, x, y, quarters }) => {
+    const face = faces.find((each) => each.code === code);
+    if (!face) return [];
+    const { bounds } = face;
+    const middle = at(-bounds.x - bounds.width / 2, -bounds.y - bounds.height / 2);
+    const turn = quarters ? ` rotate(${quarters * 90})` : "";
+    return [{ face, transform: `translate(${at(x, y)})${turn} translate(${middle})` }];
+  });
+  return { placed, width: net.width, height: net.height };
 }

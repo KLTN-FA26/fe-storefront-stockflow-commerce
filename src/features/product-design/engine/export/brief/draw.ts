@@ -373,7 +373,10 @@ function notesPage(pen: Pen, brief: DesignBrief) {
       "File mô tả thiết kế PDF/X-4: mỗi vùng in một trang đúng kích thước thật, hình đặt đúng chỗ khách chọn; mỗi phần tử một lớp, đánh số như tài liệu này. Lề tràn, đường bế, mép dán, lót trắng do đơn vị sản xuất dựng",
     ],
     ["Tài liệu này", "Ý đồ thiết kế: vị trí, kích thước, màu từng phần tử"],
-    ["Tệp gốc", "Ảnh và logo khách tải lên, độ phân giải gốc"],
+    [
+      "Tệp ảnh",
+      "Ảnh và logo khách tải lên, độ phân giải gốc; ảnh in 1 màu là tệp đã chuyển sang 1 màu",
+    ],
     [
       "Phông chữ",
       fonts.length > 0

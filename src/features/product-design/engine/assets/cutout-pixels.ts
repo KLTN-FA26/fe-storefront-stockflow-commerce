@@ -3,6 +3,11 @@ export type PixelImage = { data: Uint8ClampedArray<ArrayBuffer>; width: number; 
 
 export type Rgb = readonly [number, number, number];
 
+const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+
+/** `#RRGGBB` as its three channels. */
+export const rgbOf = (hex: string): Rgb => [channel(hex, 1), channel(hex, 3), channel(hex, 5)];
+
 export type RemovalOptions = {
   colour: Rgb;
   /** How far (largest channel difference) from the ground's colour still counts as ground. */

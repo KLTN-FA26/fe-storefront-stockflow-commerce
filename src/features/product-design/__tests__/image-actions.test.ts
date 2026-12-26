@@ -9,6 +9,7 @@ import {
   createSurfaces,
   elementOutline,
   emptyDocument,
+  placedDpi,
   type CustomizationTemplate,
   type ImageElement,
   type PrintSurface,
@@ -176,9 +177,9 @@ describe("placeImage", () => {
     const { width, height } = safeBox(cupBody);
     // 3:2 and wider reach 60 % of the width before the band's height.
     for (const [widthPx, heightPx] of [
-      [1000, 1000],
-      [1200, 900],
-      [500, 1000],
+      [4000, 4000],
+      [4800, 3600],
+      [2000, 4000],
     ] as const) {
       // Bent along the body, the frame follows the sector, so it may reach the full safe height...
       const { element, outline } = placed(cup12oz, asset(widthPx, heightPx));
@@ -186,7 +187,7 @@ describe("placeImage", () => {
       expect(outline(1.02).some((point) => !cupBody.contains(point))).toBe(true); // ...and no further
     }
     for (const [widthPx, heightPx] of [
-      [1500, 1000],
+      [6000, 4000],
       [3000, 1000],
     ] as const) {
       const wide = placed(cup12oz, asset(widthPx, heightPx)).element; // fits as it is: the 60 % rule
@@ -195,11 +196,28 @@ describe("placeImage", () => {
   });
 
   it("keeps the 60 % / safe-height rule on a flat face, where the safe area is a rectangle", () => {
-    const tall = placed(bagM, asset(500, 1000)).element;
+    const tall = placed(bagM, asset(2000, 4000)).element;
     expect(tall.heightMm).toBeCloseTo(280, 6); // the area's height
     expect(tall.widthMm).toBeCloseTo(140, 6);
     const wide = placed(bagM, asset(3000, 1000)).element;
     expect(wide.widthMm).toBeCloseTo(156, 6); // 60 % of the 260 mm area width
+  });
+
+  it.each([
+    ["the cup", cup12oz],
+    ["a bag", bagM],
+  ])("lays a picture of few pixels on %s only as large as it prints sharp", (_name, template) => {
+    const { element, surface } = placed(template, asset(800, 600));
+    const dpi = placedDpi(element, surface);
+    expect(dpi).toBeGreaterThan(template.minDpi);
+    expect(dpi).toBeLessThan(1.15 * template.minDpi); // bent less than the size it was measured at
+    expect(element.widthMm / element.heightMm).toBeCloseTo(4 / 3, 9);
+  });
+
+  it("does not shrink one that is too coarse for any size out of sight: the check says so", () => {
+    const { element, surface } = placed(bagM, asset(90, 90));
+    expect(element.widthMm).toBeCloseTo(156 / 4, 6);
+    expect(placedDpi(element, surface)).toBeLessThan(bagM.minDpi);
   });
 
   it("bends a new image along the cup body and keeps it rigid on a flat face", () => {

@@ -72,7 +72,7 @@ export function documentFrames(scope: SurfaceScope): PrintFrames | null {
   const print = input.document.print;
   const option = print ? optionOf(input.variant.printOptions, print) : undefined;
   if (!option) return null;
-  return printFrames(option, surface, input.template.model.kind === "parametric-cup");
+  return printFrames(option, surface, input.template.model.kind);
 }
 
 /** The cup layouts printed in frames, which take no background (BE `LayoutPreflight.FRAMED_LAYOUTS`). */

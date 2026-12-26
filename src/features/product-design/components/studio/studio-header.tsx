@@ -3,6 +3,8 @@
 import { Redo2, Undo2 } from "lucide-react";
 import { useEffect, useEffectEvent, type ReactNode } from "react";
 
+import { cn } from "@/lib/cn";
+
 import { allowedActions, isReturned } from "../../lifecycle";
 import { DesignStatusBadge } from "../design-status-badge";
 import { CheckChip } from "./check-chip";
@@ -13,6 +15,7 @@ import { StudioProjectCrumb } from "./studio-project-crumb";
 import { useEditorState, useStudio } from "./studio-context";
 import { StudioIconButton } from "./studio-icon-button";
 import { isUnsaved, type AutosaveStatus } from "./use-autosave";
+import { useHistoryShortcuts } from "./use-studio-shortcuts";
 import { InkCountChip } from "./ink-count-chip";
 import { PrintChoiceControl } from "./print-choice-control";
 
@@ -56,6 +59,7 @@ export function StudioHeader({
   const canSave = actions.includes("save");
   const save = () => void autosave.flush();
   useSaveShortcut(save, canSave);
+  useHistoryShortcuts();
 
   return (
     <header className="bg-bg-surface border-border-default flex h-14 shrink-0 items-center gap-1 border-b px-2 sm:gap-2 sm:px-3">
@@ -92,10 +96,14 @@ export function StudioHeader({
         </StudioIconButton>
         <PrintChoiceControl />
         <InkCountChip />
+        {/* A draft being worked on is one without saying so: on a narrow window its badge makes room. */}
         <DesignStatusBadge
           status={status}
           returned={isReturned(design)}
-          className="ml-1 hidden sm:inline-flex"
+          className={cn(
+            "ml-1 hidden",
+            canSave && !isReturned(design) ? "xl:inline-flex" : "sm:inline-flex",
+          )}
         />
         <CheckChip />
         {action}

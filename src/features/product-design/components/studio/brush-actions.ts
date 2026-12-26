@@ -1,6 +1,9 @@
 import {
   addElement,
   appendStroke,
+  BARE,
+  colourAt,
+  colourBehind,
   elementMatrix,
   invert,
   MAX_ELEMENTS_PER_SURFACE,
@@ -113,6 +116,9 @@ export function withStroke(
   return appendStroke(isNew ? addElement(doc, code, drawing) : doc, code, drawing.id, stroke);
 }
 
+/** The one ink a design is printed in, and whether the stock under it is white. */
+type OneInkOnStock = { color: Hex; whiteStock: boolean };
+
 /** A stroke under way: the pointer that draws it, and its points so far in the drawing's local mm. */
 export type Inking = {
   pointerId: number;
@@ -135,6 +141,23 @@ export function strokeOf({ mode, color, sizeMm, points, target }: Inking): Strok
 }
 
 /**
+ * What the brush draws in: in a design in one ink the bare paper where the ink itself would not show, on a ground or a
+ * shape printed in it.
+ */
+function brushColour(
+  { document, brush }: EditorState,
+  code: PrintAreaCode,
+  { drawing, isNew }: StrokeTarget,
+  oneInk: OneInkOnStock | null,
+): Hex {
+  if (!oneInk?.whiteStock || brush.color !== oneInk.color) return brush.color;
+  const behind = isNew
+    ? colourAt(document, code, drawing.placement)
+    : colourBehind(document, code, drawing.id);
+  return behind === oneInk.color ? BARE : brush.color;
+}
+
+/**
  * The stroke a press at `at` (flat mm) starts with the brush or the eraser, whichever `state.tool`
  * is, with no points yet; `null` when it draws nothing: the press is off the printable area, the
  * eraser has no drawing to cut, or a new drawing has no room on the surface. The brush goes into
@@ -148,12 +171,15 @@ export function beginInking({
   at,
   pointerId,
   newId,
+  oneInk = null,
 }: {
   state: EditorState;
   surface: PrintSurface;
   at: PointMm;
   pointerId: number;
   newId: () => string;
+  /** The ink of a design in one (`useDesignOneInk`). */
+  oneInk?: OneInkOnStock | null;
 }): Inking | null {
   const code = surface.code;
   if (!surface.contains(at)) return null;
@@ -182,7 +208,7 @@ export function beginInking({
     target,
     toLocal,
     mode,
-    color: mode === "erase" ? ERASE_COLOR : state.brush.color,
+    color: mode === "erase" ? ERASE_COLOR : brushColour(state, code, target, oneInk),
     sizeMm: sizeOnSurface / target.drawing.placement.scale,
     points: [],
   };

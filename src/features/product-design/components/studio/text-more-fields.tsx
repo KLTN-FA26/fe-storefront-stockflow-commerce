@@ -6,11 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
 import { type Hex, type TextElement } from "../../engine";
+import { ONE_INK_LABELS } from "../../ink-labels";
 import { ColorField } from "./color-field";
 import { patchText } from "./element-actions";
 import { NumberField } from "./number-field";
 import type { Selection } from "./selection";
-import { useStudio } from "./studio-context";
+import { useDesignOneInk, useStudio } from "./studio-context";
 import { DEFAULT_OUTLINE, TEXT_LIMITS } from "./text-actions";
 
 /**
@@ -26,6 +27,10 @@ export function TextMoreFields({
 }) {
   const services = useStudio();
   const outlineId = useId();
+  const reasonId = useId();
+  const ink = useDesignOneInk();
+  // An outline parts the letters from what is behind them: in the only ink there is, it would just make them fat.
+  const noOutline = ink !== null && !ink.whiteStock;
   const { element } = target;
   const { outline } = element;
   const patch = (changes: Partial<TextElement>, session?: string) =>
@@ -42,6 +47,8 @@ export function TextMoreFields({
         <Switch
           id={outlineId}
           checked={outline !== undefined}
+          disabled={noOutline}
+          aria-describedby={noOutline ? reasonId : undefined}
           onCheckedChange={(on) =>
             patch({
               outline: on ? DEFAULT_OUTLINE : undefined,
@@ -49,6 +56,11 @@ export function TextMoreFields({
           }
         />
       </div>
+      {noOutline ? (
+        <p id={reasonId} className="text-ink-secondary text-xs">
+          {ONE_INK_LABELS.noOutline}
+        </p>
+      ) : null}
       {outline ? (
         <>
           <ColorField

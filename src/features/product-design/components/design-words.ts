@@ -1,8 +1,8 @@
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { variantLabel } from "@/lib/catalog/variant-label";
+import { printLayoutName } from "@/lib/domain/print-layout";
 
 import { isReturned } from "../lifecycle";
-import { layoutLabel } from "../print-labels";
 
 import type { Design, DesignStatus } from "../types";
 
@@ -40,7 +40,7 @@ export function printLine({ print }: Pick<Design, "print">): string | null {
   if (!print) return null;
   const { methodName, layout } = print.confirmed ?? print;
   const colours = print.confirmed?.colourCount ?? print.countedColours;
-  const how = `${methodName} ${layoutLabel(layout).toLowerCase()}`;
+  const how = `${methodName} ${printLayoutName(layout, print.modelKind).toLowerCase()}`;
   return colours ? `${how}, ${formatNumber(colours)} màu` : how;
 }
 

@@ -339,12 +339,12 @@ describe("uploading an image", () => {
   });
 
   // The print configuration's minDpi is 300 (docs B34): under it is blurry, from there fine (no
-  // middle band). 3:1 pictures are placed at 60 % of the band's width (141 mm), so the DPI follows
-  // from the picture's width: 1500 px is about 270 DPI there, 2000 px about 360 (before the bend's
-  // stretch, which takes about 8 % off: 2000 px still reads over 330).
+  // middle band). 3:1 pictures are placed at 60 % of the band's width (141 mm) or, of fewer pixels, as large as they
+  // print sharp, but no smaller than a quarter of that (35 mm): 300 px is about 200 DPI there.
   it.each([
-    [600, "danger"],
-    [1500, "danger"],
+    [300, "danger"],
+    [600, "positive"],
+    [1500, "positive"],
     [2000, "positive"],
     [3000, "positive"],
   ] as const)("reads a %i px wide picture as %s", async (width, tone) => {

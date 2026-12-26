@@ -16,8 +16,10 @@ import {
   createSurfaces,
   emptyDocument,
   MAX_ELEMENTS_PER_SURFACE,
+  type Background,
   type DesignDocument,
   type DesignElement,
+  type Hex,
   type Stroke,
   type ToolId,
 } from "../engine";
@@ -139,17 +141,30 @@ describe("beginInking", () => {
   function press(
     tool: ToolId,
     elements: DesignElement[] = [],
-    { selected = null, pointer = at }: { selected?: string | null; pointer?: typeof at } = {},
+    {
+      selected = null,
+      pointer = at,
+      ground,
+      brush = "#DC2626",
+      oneInk = null,
+    }: {
+      selected?: string | null;
+      pointer?: typeof at;
+      ground?: Hex | undefined;
+      brush?: Hex;
+      oneInk?: Parameters<typeof beginInking>[0]["oneInk"];
+    } = {},
   ) {
     const empty = emptyDocument(bagM);
+    const background: Background = ground ? { kind: "color", color: ground } : { kind: "none" };
     const document: DesignDocument = {
       ...empty,
-      surfaces: { ...empty.surfaces, FRONT: { background: { kind: "none" }, elements } },
+      surfaces: { ...empty.surfaces, FRONT: { background, elements } },
     };
     let n = 0;
     const editor = createEditor({ template: bagM, document, newId: () => `id-${++n}` });
     editor.setTool(tool);
-    editor.setBrush({ sizeMm: 6, color: "#DC2626", opacity: 0.4 });
+    editor.setBrush({ sizeMm: 6, color: brush, opacity: 0.4 });
     editor.setEraser({ sizeMm: 9 });
     editor.select(selected);
     return beginInking({
@@ -158,6 +173,7 @@ describe("beginInking", () => {
       at: pointer,
       pointerId: 3,
       newId: editor.newId,
+      oneInk,
     });
   }
 
@@ -198,6 +214,19 @@ describe("beginInking", () => {
     const inking = press("eraser", [drawing])!;
     expect(inking).toMatchObject({ mode: "erase", color: "#000000", sizeMm: 9 });
     expect(inking.target).toEqual({ drawing, isNew: false });
+  });
+
+  it("shows where the one ink of the design would not: on a ground in that ink", () => {
+    const black = { color: "#000000", whiteStock: true } as const;
+    const onGround = { ground: "#000000", brush: "#000000", oneInk: black } as const;
+    expect(press("brush", [], onGround)!.color).toBe("#FFFFFF");
+    expect(press("brush", [drawingEl("d")], { ...onGround, selected: "d" })!.color).toBe("#FFFFFF");
+    expect(press("brush", [], { ...onGround, ground: undefined })!.color).toBe("#000000");
+    // Left bare on purpose, over strokes in the ink.
+    expect(press("brush", [], { brush: "#FFFFFF", oneInk: black })!.color).toBe("#FFFFFF");
+    // A brown bag has no white to leave bare.
+    const kraft = { ...black, whiteStock: false };
+    expect(press("brush", [], { ...onGround, oneInk: kraft })!.color).toBe("#000000");
   });
 
   it("starts nothing for the eraser without a drawing, off the face, or on a full surface", () => {

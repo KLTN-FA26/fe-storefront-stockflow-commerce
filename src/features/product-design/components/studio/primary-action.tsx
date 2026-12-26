@@ -96,7 +96,7 @@ const NO_PROJECT = "Bản thiết kế chưa thuộc dự án nào nên chưa g�
  * (`SubmitSetDialogRun`, the run of `submit-set-*`).
  */
 function SubmitThroughProject() {
-  const { design, autosave, fonts } = useStudio();
+  const { design, autosave, fonts, oneInkFiles } = useStudio();
   const [opening, setOpening] = useState(false);
   const [picking, setPicking] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -105,6 +105,8 @@ function SubmitThroughProject() {
   /** What is pending is saved before the run reads the design; refused (and said) when it cannot be. */
   async function save(): Promise<boolean> {
     setOpening(true);
+    // An image whose file cannot be made now is refused by the run's own checks, which name it.
+    await oneInkFiles.settle();
     await autosave.flush();
     setOpening(false);
     if (isStored(autosave.latestState())) return true;

@@ -8,7 +8,7 @@ import { editableText } from "./text-actions";
 /** Which text of the active surface is being edited inline, and how to start and end that. */
 export type TextEditing = {
   editingId: string | null;
-  /** Selects the text and opens the inline editor on it; `false` when it may not be edited. */
+  /** Selects the text and opens the inline editor on it; `false` when it may not be edited, or not be seen. */
   start(id: string): boolean;
   stop(): void;
 };
@@ -18,7 +18,8 @@ export function useTextEditingState(editor: EditorController): TextEditing {
   const [editingId, setEditingId] = useState<string | null>(null);
   const start = useCallback(
     (id: string) => {
-      if (!editableText(editor, id)) return false;
+      // The field lies on the drawing: behind a view in full screen it would take what is typed unseen.
+      if (document.fullscreenElement || !editableText(editor, id)) return false;
       editor.select(id);
       setEditingId(id);
       return true;

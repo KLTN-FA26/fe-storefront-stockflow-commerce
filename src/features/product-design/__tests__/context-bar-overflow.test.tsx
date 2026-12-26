@@ -4,15 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signIn, signOut } from "@/test/render";
 
+import { SurfaceSwitcher } from "../components/studio/surface-switcher";
 import { bagM, imageEl, textEl } from "../engine/__tests__/fixtures";
 import { renderBar } from "./context-bar-harness";
 
 vi.setConfig({ testTimeout: 15_000 });
 
 // jsdom lays nothing out: widths come from these stubs, in px. A row is its fixed part plus each
-// inline group and one 8 px gap per group (the bar's own gap); the end slot is `layout.end` wide.
+// inline group and one 8 px gap per group (the bar's own gap); the end slot is `layout.end` wide,
+// and `FACES` while the faces of the product stand in it as a row.
 const FIXED = 500;
 const GROUP = 100;
+const FACES = 560;
 const layout = { available: 2000, end: 0 };
 const observers: ResizeObserverCallback[] = [];
 
@@ -41,7 +44,9 @@ beforeEach(() => {
     this: HTMLElement,
   ) {
     if ("barGroup" in this.dataset) return GROUP;
-    if ("barEnd" in this.dataset) return layout.end;
+    if ("barEnd" in this.dataset) {
+      return this.querySelector('[role="radiogroup"]') ? FACES : layout.end;
+    }
     if ("barRow" in this.dataset) {
       return FIXED + this.querySelectorAll("[data-bar-group]").length * (GROUP + 8);
     }
@@ -179,6 +184,72 @@ describe("a bar too narrow for its groups", () => {
     layout.end = 0; // the same bar with nothing at its end has the room
     resize(1208);
     expect(inline("button", "Sao chép sang mặt khác")).toBeInTheDocument();
+  });
+
+  describe("with the faces of a bag at its end", () => {
+    // 500 + 6 groups x 108 = 1148 for a text; 1716 with the row of faces and its gap.
+    const row = () => screen.queryByRole("radiogroup", { name: "Mặt in" });
+    const text = (available: number) => {
+      layout.available = available;
+      layout.end = 120;
+      return renderBar([textEl("t")], { template: bagM, end: <SurfaceSwitcher /> });
+    };
+
+    it("keeps them in a row while everything fits", () => {
+      text(1716);
+      expect(row()).toBeInTheDocument();
+      expect(inline("button", "Sao chép sang mặt khác")).toBeInTheDocument();
+    });
+
+    it("turns them into a list before any control has to go", () => {
+      text(1715);
+      expect(row()).not.toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Mặt in" })).toHaveTextContent("Mặt trước");
+      expect(inline("button", "Sao chép sang mặt khác")).toBeInTheDocument();
+      resize(1275); // the list and its gap leave 1147: one short of what the row of controls takes
+      expect(inline("button", "Sao chép sang mặt khác")).not.toBeInTheDocument();
+      expect(inline("button", "Lên lớp")).toBeInTheDocument();
+    });
+
+    it("gives the row back when there is room again, or nothing is selected", () => {
+      const h = text(1400);
+      expect(row()).not.toBeInTheDocument();
+      act(() => h.editor.select(null));
+      expect(row()).toBeInTheDocument();
+      act(() => h.editor.select("t"));
+      expect(row()).not.toBeInTheDocument();
+      resize(1720); // it fits, but only just: a rounded width must not make it come and go
+      expect(row()).not.toBeInTheDocument();
+      resize(1740);
+      expect(row()).toBeInTheDocument();
+    });
+  });
+
+  it("gives the room of a group that does not fit to a smaller one behind it", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const widthOf = (group: HTMLElement) => (group.dataset.barGroup === "wrap" ? 400 : GROUP);
+      if ("barGroup" in this.dataset) return widthOf(this);
+      if (!("barRow" in this.dataset)) return 0;
+      const inside = [...this.querySelectorAll<HTMLElement>("[data-bar-group]")];
+      return FIXED + inside.reduce((sum, group) => sum + widthOf(group) + 8, 0);
+    });
+    layout.available = 860; // 360 beside the fixed part: bold/italic and two more, but not the wrap switch
+    renderBar([textEl("t")]);
+    expect(inline("switch", "Uốn theo thân ly")).not.toBeInTheDocument();
+    expect(inline("button", "In đậm")).toBeInTheDocument();
+    expect(inline("button", "Độ mờ")).toBeInTheDocument();
+    expect(inline("button", "Lên lớp")).not.toBeInTheDocument();
+  });
+
+  it("keeps the switch of a picture in one ink the longest, and the rules only between groups", () => {
+    layout.available = 620; // the fixed part and one group
+    renderBar([imageEl("i")], { template: bagM });
+    expect(inline("switch", "1 màu")).toBeInTheDocument();
+    expect(inline("button", "Lật ngang")).not.toBeInTheDocument();
+    const group = inline("switch", "1 màu")!.closest("[data-bar-group]")!;
+    expect(group.nextElementSibling?.matches("span[aria-hidden]")).toBe(false);
   });
 
   it("shows the end slot at any width", () => {

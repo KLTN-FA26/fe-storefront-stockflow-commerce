@@ -42,8 +42,7 @@ export function useChangePrintChoice() {
       autosave.resume(record.version, record.checksum);
       editor.replaceDocument(normalizeInks(record.document));
       // A layout that leaves the open face out (a bag's back on one side) opens the first face it prints.
-      const cup = template.model.kind === "parametric-cup";
-      const prints = (code: string) => facePrinted(choice.layout, code, cup);
+      const prints = (code: string) => facePrinted(choice.layout, code, template.model.kind);
       const first = surfaces.order.find(prints);
       if (!prints(editor.store.getState().activeSurface) && first) editor.setActiveSurface(first);
       void invalidateDesign(client, design.id);

@@ -28,13 +28,17 @@ const PANEL_ITEMS: readonly {
   { id: "history", label: "Lịch sử", icon: History },
 ];
 
-/** One rail item: the icon over a short label, 72 px wide, `label` (with the shortcut) its name. */
+/**
+ * One rail item: the icon over a short label, 72 px wide, `label` (with the shortcut) its name. `open` marks the tool
+ * whose options are on show while another one is in hand.
+ */
 function RailItem({
   id,
   label,
   text,
   icon: Icon,
   pressed,
+  open = false,
   onClick,
 }: {
   id: string;
@@ -42,6 +46,7 @@ function RailItem({
   text: string;
   icon: LucideIcon;
   pressed: boolean;
+  open?: boolean;
   onClick: ComponentProps<typeof Button>["onClick"];
 }) {
   // A native `title`, not a Radix tooltip: a tooltip that opens on focus takes the first Esc.
@@ -55,7 +60,9 @@ function RailItem({
       title={label}
       onClick={onClick}
       className={cn(
-        "text-ink-secondary h-14 min-h-11 w-full shrink-0 flex-col gap-0.5 rounded-[var(--r-md)] px-1 text-xs font-medium",
+        // In a low window the items draw together before the rail has to scroll.
+        "text-ink-secondary h-14 min-h-11 w-full shrink flex-col gap-0.5 rounded-[var(--r-md)] px-1 text-xs font-medium",
+        open && "bg-bg-muted text-ink-primary",
         "aria-pressed:bg-bg-muted aria-pressed:text-accent",
       )}
     >
@@ -66,17 +73,17 @@ function RailItem({
 }
 
 /**
- * The labelled rail, left of the panel: the six tools, then Lớp, Kiểm tra and, when the design has
+ * The labelled rail, left of the panel: the tools, then Lớp, Kiểm tra and, when the design has
  * a review history, Lịch sử. A tool item sets the tool and opens its options (the active tool
  * again, with its options open, closes them); Chọn closes the tool options only. The other three
- * open their panel and leave the tool alone, and again close it. A tool key never opens or closes
- * the panel (`useStudioShortcuts`); an open "tool" panel follows the tool. Read-only, there are
- * only the three lists, which show their content view-only.
+ * open their panel and leave the tool alone, and again close it. A tool key leaves the panel as it
+ * is, but for the tools that are nothing but their options (`useStudioShortcuts`); an open "tool"
+ * panel follows the tool. Read-only, there are only the three lists, which show their content view-only.
  */
 export function ToolRail() {
   const { editor, design, readOnly } = useStudio();
   const tool = useEditorState((s) => s.tool);
-  const { active, open, toggle, close } = useStudioPanel();
+  const { active, tool: shown, open, toggle, close } = useStudioPanel();
   const railRef = useRailRef();
   const hasHistory = useHasReviewHistory(design.id);
   const escape = useEscapeClose();
@@ -108,6 +115,7 @@ export function ToolRail() {
               text={short}
               icon={icon}
               pressed={tool === id}
+              open={active === "tool" && id === shown}
               onClick={() => pickTool(id)}
             />
           ))}

@@ -18,6 +18,9 @@ async function bytesOf(url: string): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
+/** The profile of the studio's own colours alone, for a file that is not printed from. */
+export const loadRgbProfile = () => bytesOf(RGB_PROFILE_URL);
+
 /** Loads both profiles once per page; a failed load is tried again on the next call. */
 export function loadPrintProfiles(): Promise<PrintProfiles> {
   loading ??= Promise.all([bytesOf(OUTPUT_PROFILE_URL), bytesOf(RGB_PROFILE_URL)]).then(

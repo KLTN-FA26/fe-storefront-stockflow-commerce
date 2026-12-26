@@ -21,10 +21,11 @@ export type PrintObject = {
   problem: "empty" | "multi" | "parent" | null;
 };
 
-const EXACT = /^print:(BODY|FRONT|BACK|LEFT|RIGHT)$/;
-const LOOSE = /^print[_]?(BODY|FRONT|BACK|LEFT|RIGHT)$/;
+const EXACT = /^print:(BODY|FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM)$/;
+const LOOSE = /^print[_]?(BODY|FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM)$/;
 
-function authorName(object: Object3D): string {
+/** The name the author gave the object in the file, which the loader keeps beside the one it made of it. */
+export function authorName(object: Object3D): string {
   const stored: unknown = object.userData?.name;
   return typeof stored === "string" ? stored : object.name;
 }

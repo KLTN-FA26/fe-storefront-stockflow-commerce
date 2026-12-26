@@ -45,6 +45,8 @@ export function paintImage(ctx: Ctx2D, op: ImageOp, env: RenderEnv): void {
     ctx.fillRect(x, y, width, height);
     return;
   }
+  // A logo's thin line would break up into dots: its file is many times larger than it shows on the screen.
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(image, x, y, width, height);
 }
 

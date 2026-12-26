@@ -6,53 +6,36 @@ import { cn } from "@/lib/cn";
 
 import { COLOR_DISCLAIMER } from "../color-disclaimer";
 import { CanvasStage } from "./canvas-stage";
-import { CARD_BOX } from "./card-box";
+import { DRAWING_SHARE, drawingBasis } from "./drawing-share";
 import { ImagePaste } from "./image-paste";
 import { RectSizeNote } from "./rect-size-note";
-import {
-  CARD_MINIMISE_SELECTOR,
-  CARD_PILL_SELECTOR,
-  CARD_SWAP_SELECTOR,
-  PreviewCardHeader,
-  PreviewPill,
-} from "./preview-card";
+import { StageDivider } from "./stage-divider";
 import { StockNote } from "./stock-note";
 import { SurfaceSwitcher } from "./surface-switcher";
 import { UnprintedFaceNote } from "./unprinted-face-note";
+import { PREVIEW_HIDE_SELECTOR, PREVIEW_SHOW_SELECTOR, PreviewPill } from "./viewer-bar";
 import { ViewerHost } from "./viewer-host";
 
-const STAGE_CARD =
-  "bg-bg-surface border-border-default flex min-h-0 flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--sh-sm)]";
-const FILL = "absolute inset-0";
-/**
- * The stage as the small card is a glance view (zoom belongs to the full stage). CanvasStage is
- * not edited for this, so the section reaches in through descendant selectors, coupled to what
- * CanvasStage renders: its viewport is the `role="group"` box (which has `lg:min-h-80`, taller
- * than the card), and its zoom bar is the box holding the "Mức phóng" readout.
- */
-const STAGE_AS_CARD = "lg:[&_[role=group]]:min-h-0 [&_div:has(>[aria-label='Mức_phóng'])]:hidden";
-const CORNER = `${CARD_BOX} flex-none shadow-[var(--sh-md)]`;
-/** Read-only: the stage (under its face strip) and the preview share the width. */
-const SPLIT = "grid grid-cols-[minmax(17rem,1fr)_minmax(22rem,1.35fr)] gap-3";
+const VIEW =
+  "bg-bg-surface border-border-default flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[var(--r-lg)] border shadow-[var(--sh-sm)]";
 
 /**
- * The 3D view's full screen ends before the card changes: hidden or moved, the full-screen element
- * would leave a blank screen, and the button that takes focus would sit behind it.
+ * The 3D view's full screen ends before it is hidden: the full-screen element would leave a blank
+ * screen, and the button that takes focus would sit behind it.
  */
 function leaveFullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
 }
 
 /**
- * The stage and the 3D preview, siblings in one area, in both of the design's states, so that a
- * design changing status keeps them mounted (the WebGL canvas and the stage's canvases stay the
- * same nodes, and so does the focus in them). A draft: one of them fills the area and the other is
- * the corner card; Đổi chỗ changes which, by class alone, so neither is moved or re-keyed (the
- * stage keeps its zoom and selection). Thu nhỏ folds the card into a pill and keeps it mounted,
- * hidden by class. Both flags are local UI state, not persisted. Read-only: no card; the stage,
- * with the print-area switcher above it (a bag has four faces), and the preview side by side; the
- * flags go back to "not swapped, folded", so a design returned as a draft starts there. A
- * draft also hears an image pasted on the stage while the image options are closed (`ImagePaste`).
+ * The drawing and the 3D product side by side, so the customer sees each change on the product while
+ * making it. The line between them moves; a draft's 3D view can be hidden for more room to draw.
+ * Both stay mounted in every state, so that hiding one or the design changing status keeps them as
+ * they are (the WebGL canvas, the drawing's zoom and selection, the focus in them): only classes
+ * and widths change. Read-only: the product takes the larger part, and the print-area switcher
+ * stands above the drawing (the editing bar that carries it otherwise is gone). A draft also hears
+ * an image pasted on the stage while the image options are closed (`ImagePaste`). The line about
+ * screen colours belongs to both views, so it stands once under the two.
  */
 export function StageArea({
   productPhoto,
@@ -61,69 +44,67 @@ export function StageArea({
   productPhoto?: ReactNode;
   readOnly: boolean;
 }) {
-  const [swapped, setSwapped] = useState(false);
-  // The 3D card starts folded into its "3D" pill: it covered a corner of the drawing area on every visit (it is one
-  // click away, and a design returned as a draft starts folded too).
-  const [minimised, setMinimised] = useState(true);
-  if (readOnly && (swapped || !minimised)) {
-    setSwapped(false);
-    setMinimised(true);
-  }
+  const [moved, setMoved] = useState<number | null>(null);
+  const [folded, setFolded] = useState(false);
+  const alone = folded && !readOnly;
+  const share = moved ?? (readOnly ? DRAWING_SHARE.view : DRAWING_SHARE.edit);
   const areaRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
 
-  // Focus follows the button that was pressed, once the new card is on screen.
+  // Focus follows the button that was pressed to the one that undoes it, once that is on screen: the last one, as the
+  // unfolded product lies over the 3D view and brings its own.
   useEffect(() => {
     const selector = focusNext.current;
     focusNext.current = null;
-    if (selector) areaRef.current?.querySelector<HTMLElement>(selector)?.focus();
-  }, [swapped, minimised]);
+    if (!selector) return;
+    [...(areaRef.current?.querySelectorAll<HTMLElement>(selector) ?? [])].at(-1)?.focus();
+  }, [folded]);
 
-  const swap = () => {
+  const hide = () => {
     leaveFullscreen();
-    focusNext.current = CARD_SWAP_SELECTOR;
-    setSwapped((value) => !value);
+    focusNext.current = PREVIEW_SHOW_SELECTOR;
+    setFolded(true);
   };
-  const minimise = () => {
-    leaveFullscreen();
-    focusNext.current = CARD_PILL_SELECTOR;
-    setMinimised(true);
+  const show = () => {
+    focusNext.current = PREVIEW_HIDE_SELECTOR;
+    setFolded(false);
   };
-  const restore = () => {
-    focusNext.current = CARD_MINIMISE_SELECTOR;
-    setMinimised(false);
-  };
-  const controls = { onSwap: swap, onMinimise: minimise };
-  const cardClass = minimised ? "hidden" : CORNER;
 
   return (
-    <div ref={areaRef} className={cn("min-h-0 min-w-0 flex-1", readOnly ? SPLIT : "relative")}>
-      <section
-        aria-label="Khung thiết kế"
-        data-card={swapped ? "" : undefined}
-        className={cn(STAGE_CARD, !readOnly && (swapped ? [cardClass, STAGE_AS_CARD] : FILL))}
-      >
-        {readOnly ? (
-          <div className="border-border-default flex h-11 shrink-0 items-center border-b px-2">
-            <SurfaceSwitcher />
-          </div>
-        ) : swapped ? (
-          <PreviewCardHeader kind="2D" {...controls} />
-        ) : null}
-        <UnprintedFaceNote />
-        <CanvasStage />
-        <RectSizeNote />
-        <p className="text-ink-tertiary border-border-default shrink-0 border-t px-3 py-1.5 text-xs">
-          {COLOR_DISCLAIMER}
-          <StockNote className="text-ink-secondary block" />
-        </p>
-      </section>
-      <ViewerHost
-        productPhoto={productPhoto}
-        card={readOnly || swapped ? null : controls}
-        className={readOnly ? "min-h-[18rem]" : swapped ? FILL : cardClass}
-      />
-      {minimised && !readOnly && <PreviewPill kind={swapped ? "2D" : "3D"} onRestore={restore} />}
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+      <div ref={areaRef} className="relative flex min-h-0 flex-1">
+        <section
+          aria-label="Khung thiết kế"
+          className={cn(VIEW, alone ? "flex-1" : "shrink-0")}
+          style={alone ? undefined : drawingBasis(share)}
+        >
+          {readOnly ? (
+            <div className="border-border-default flex h-11 shrink-0 items-center border-b px-2">
+              <SurfaceSwitcher />
+            </div>
+          ) : null}
+          <UnprintedFaceNote />
+          <CanvasStage note={<RectSizeNote />} />
+        </section>
+        {alone ? null : (
+          <StageDivider
+            areaRef={areaRef}
+            share={share}
+            onShare={setMoved}
+            onReset={() => setMoved(null)}
+          />
+        )}
+        <ViewerHost
+          productPhoto={productPhoto}
+          onHide={readOnly ? undefined : hide}
+          className={alone ? "hidden" : cn(VIEW, "flex-1")}
+        />
+        {alone ? <PreviewPill onShow={show} /> : null}
+      </div>
+      <p className="text-ink-tertiary flex shrink-0 flex-wrap justify-center gap-x-4 text-xs">
+        {COLOR_DISCLAIMER}
+        <StockNote className="text-ink-secondary" />
+      </p>
       {readOnly ? null : <ImagePaste />}
     </div>
   );

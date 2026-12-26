@@ -248,10 +248,13 @@ describe("buildGlbScene (cup)", () => {
     expect(bottom.geometry.boundingBox!.max.x).toBeCloseTo(30, 2);
   });
 
-  it("gives the same shape as the parametric scene (group, meshes, materials, printMeshes)", async () => {
+  it("gives the same shape as the parametric scene (group, lid, meshes, materials, printMeshes)", async () => {
     const root = await loadGlb(sampleBytes());
     const scene = buildGlbScene(root, bodyRef, cupModel, cupSurfaces);
-    expect(Object.keys(scene).sort()).toEqual(["group", "materials", "meshes", "printMeshes"]);
+    expect(Object.keys(scene).sort()).toEqual(
+      Object.keys(buildModelScene(cupModel, cupSurfaces)).sort(),
+    );
+    expect(scene.lid).toBeNull();
     expect(typeof scene.materials.print).toBe("function");
     expect(typeof scene.materials.onlySide).toBe("function");
     expect(scene.group).toBeInstanceOf(Group);
@@ -892,7 +895,18 @@ describe("loadGlb byte cache", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the last 4 URLs: the fifth evicts the first", async () => {
+  it("knows a file by whichever signed link it came, and a refused link does not hold up the next", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 403 });
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await rejection(loadGlb("/c7.glb?sig=1"))).reason).toBe("http");
+
+    fetchMock.mockResolvedValue(okResponse(sampleBytes()));
+    expect((await loadGlb("/c7.glb?sig=2")).getObjectByName("rim")).toBeInstanceOf(Mesh);
+    expect((await loadGlb("/c7.glb?sig=3")).getObjectByName("rim")).toBeInstanceOf(Mesh);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/c7.glb?sig=1", "/c7.glb?sig=2"]);
+  });
+
+  it("keeps the last 4 files: the fifth evicts the first", async () => {
     const bytes = sampleBytes();
     const fetchMock = vi.fn().mockResolvedValue(okResponse(bytes));
     vi.stubGlobal("fetch", fetchMock);

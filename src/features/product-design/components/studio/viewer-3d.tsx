@@ -1,61 +1,67 @@
 "use client";
 
-import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type MouseEvent,
-  type PointerEvent,
-  type RefObject,
-} from "react";
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 
-import { hitTest, ProductViewer } from "../../engine";
+import { ProductViewer, type LidState, type ZoomRoom } from "../../engine";
 import { homeAround } from "./home-around";
 import { Model3dStatusLine, useModel3dStatus } from "./model3d-status";
-import { PreviewCardHeader, type PreviewCardControls } from "./preview-card";
-import { useStudio } from "./studio-context";
+import { useEditorState, useStudio } from "./studio-context";
+import { useFullscreen } from "./use-fullscreen";
 import { useSurfaceRenderer } from "./use-surface-renderer";
-import { ViewerTitle, ViewerToolbar } from "./viewer-toolbar";
+import { ViewerControls, ViewerHint } from "./viewer-bar";
+import { ViewerCanvas } from "./viewer-canvas";
 
-/** A pointer that moved further than this between press and release was orbiting, not clicking. */
-const CLICK_SLOP_PX = 5;
+const motionWelcome = () => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** What the strip says of a view that has only just been built. */
+const ALL_ROOM: ZoomRoom = { in: true, out: true };
+const NO_LID: LidState = { present: false, open: false };
 
 /**
- * Hosts the three.js `ProductViewer`: textures from `useSurfaceRenderer`, the camera turned to the
- * active surface, a click on the model selects the element under it, and the title bar with the
- * view toolbar (the corner card's own bar when it is the card: nothing lies over the model).
- * `onUnavailable` hands over to the flat preview (the model cannot be built, the context is lost,
- * a render fails).
- * "Toàn màn hình" shows `fullscreenTarget`, the whole preview panel, so the colour disclaimer
- * (source: `.claude/rules/mode-b-storefront.md`, Module 12) stays on screen with the model.
+ * Hosts the three.js `ProductViewer`: textures from `useSurfaceRenderer`, the camera turned to the active surface,
+ * the model as something to work on (`ViewerCanvas`), and under it the strip with the view's controls (nothing lies
+ * over the product). `onUnavailable` hands over to the flat preview (the model cannot be built, the context is
+ * lost, a render fails). "Toàn màn hình" shows `fullscreenTarget`, the whole preview panel, so the colour
+ * disclaimer (source: `.claude/rules/mode-b-storefront.md`, Module 12) stays on screen with the model.
  */
 export function Viewer3D({
   onUnavailable,
   fullscreenTarget,
-  card,
+  onUnfold,
+  onHide,
 }: {
   onUnavailable: () => void;
   fullscreenTarget: RefObject<HTMLElement | null>;
-  /** Present while the view is the corner card. */
-  card?: PreviewCardControls | null | undefined;
+  /** Present for a product of several faces: lays them flat. */
+  onUnfold?: (() => void) | undefined;
+  /** Present while the customer may hide the view. */
+  onHide?: (() => void) | undefined;
 }) {
-  const {
-    editor,
-    surfaces,
-    template,
-    sizer,
-    printConfig,
-    viewerRef: studioViewerRef,
-  } = useStudio();
-  const model3d = printConfig.model3d;
+  const { editor, surfaces, template, printConfig, viewerRef: studioViewerRef } = useStudio();
+  const readOnly = useEditorState((s) => s.readOnly);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewerRef = useRef<ProductViewer | null>(null);
-  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  const [viewer, setViewer] = useState<ProductViewer | null>(null);
   const [autoRotate, setAutoRotate] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
-  const { message: modelMessage, report: reportModel3d } = useModel3dStatus(editor, model3d);
+  const [fullscreen, toggleFullscreen] = useFullscreen(fullscreenTarget);
+  const [room, setRoom] = useState(ALL_ROOM);
+  const [lid, setLid] = useState(NO_LID);
+  const { model3d, ...modelStatus } = useModel3dStatus(editor, printConfig.model3d);
+  const { report: reportModel3d } = modelStatus;
   const giveUp = useEffectEvent(onUnavailable);
+  /** The viewer the pointer and the marks work with: another one, or none once this one is gone. */
+  const present = useEffectEvent((next: ProductViewer | null) => {
+    viewerRef.current = next;
+    setViewer(next);
+    if (!next) return;
+    setRoom(ALL_ROOM);
+    setLid(NO_LID);
+    next.setAutoRotate(autoRotate);
+  });
+  /** The home view looks at the first print frame: another print choice (one side ↔ two sides) moves it. */
+  const faceHome = useEffectEvent((next: ProductViewer) =>
+    next.setHomeAround(homeAround({ editor, printConfig, template, surfaces })),
+  );
 
   const textures = useSurfaceRenderer({
     surfaces,
@@ -66,108 +72,72 @@ export function Viewer3D({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    let viewer: ProductViewer | undefined;
+    let made: ProductViewer | undefined;
     let offModel3d: (() => void) | undefined;
     try {
-      viewer = new ProductViewer(canvas);
+      made = new ProductViewer(canvas, { animate: motionWelcome() });
       // Before `setModel`: it says "loading" at once, inside the call.
-      offModel3d = viewer.on("model3d", ({ status }) => reportModel3d(status));
-      viewer.setModel(template, surfaces, model3d);
+      offModel3d = made.on("model3d", ({ status }) => reportModel3d(status));
+      made.setModel(template, surfaces, model3d);
     } catch {
       offModel3d?.();
-      viewer?.dispose();
+      made?.dispose();
       giveUp();
       return;
     }
+    const viewer = made;
     const offLost = viewer.on("contextlost", () => giveUp());
     // A render that throws (out of GPU memory, a driver fault) would leave a blank model: give up too.
     const offError = viewer.on("error", () => giveUp());
+    const offZoom = viewer.on("zoom", setRoom);
+    // The lid comes with the `.glb`, which is never in before this.
+    const offLid = viewer.on("lid", setLid);
     // Textures painted before this viewer existed (a remount) are handed over now.
     for (const [code, texture] of textures) viewer.setSurfaceTexture(code, texture);
-    viewerRef.current = viewer;
+    present(viewer);
     studioViewerRef.current = viewer; // the preview export screenshots it, the preflight panel turns it
-    const services = { editor, printConfig, template, surfaces };
-    viewer.setHomeAround(homeAround(services));
+    faceHome(viewer);
     const offSurface = editor.store.subscribe((state, prev) => {
       if (state.activeSurface !== prev.activeSurface) viewer.focusSurface(state.activeSurface);
-      // Another print choice (one side ↔ two sides) moves the frames: the home view follows them.
-      if (state.document.print !== prev.document.print) viewer.setHomeAround(homeAround(services));
+      if (state.document.print !== prev.document.print) faceHome(viewer);
     });
     return () => {
       offSurface();
       offModel3d?.();
       offLost();
       offError();
-      viewerRef.current = null;
+      offZoom();
+      offLid();
+      present(null);
       if (studioViewerRef.current === viewer) studioViewerRef.current = null;
       viewer.dispose();
     };
-  }, [editor, template, model3d, reportModel3d, surfaces, textures, studioViewerRef, printConfig]);
-
-  useEffect(() => {
-    const onChange = () => setFullscreen(document.fullscreenElement === fullscreenTarget.current);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, [fullscreenTarget]);
-
-  const toggleFullscreen = () => {
-    // A refused request (no permission, an iframe) leaves the view as it is: nothing to report.
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-    else void fullscreenTarget.current?.requestFullscreen().catch(() => undefined);
-  };
-
-  const onPointerDown = (event: PointerEvent) => {
-    pressedAt.current = { x: event.clientX, y: event.clientY };
-  };
-  const onClick = (event: MouseEvent) => {
-    const start = pressedAt.current;
-    pressedAt.current = null;
-    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP_PX) {
-      return;
-    }
-    const hit = viewerRef.current?.pick(event.clientX, event.clientY);
-    const surface = hit ? surfaces.byCode[hit.surfaceCode] : undefined;
-    if (!hit || !surface) return;
-    const content = editor.store.getState().document.surfaces[hit.surfaceCode];
-    const point = surface.toFlat(hit.u, hit.v);
-    editor.setActiveSurface(hit.surfaceCode);
-    editor.select(content ? hitTest(content, surface, sizer, point) : null);
-  };
-
-  const toolbar = (
-    <ViewerToolbar
-      autoRotate={autoRotate}
-      onAutoRotate={(on) => {
-        setAutoRotate(on);
-        viewerRef.current?.setAutoRotate(on);
-      }}
-      onResetView={() => viewerRef.current?.resetView()}
-      fullscreen={fullscreen}
-      onFullscreen={toggleFullscreen}
-      compact={!!card}
-    />
-  );
+  }, [editor, template, model3d, reportModel3d, surfaces, textures, studioViewerRef]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {card ? (
-        <PreviewCardHeader kind="3D" {...card}>
-          {toolbar}
-        </PreviewCardHeader>
-      ) : (
-        <ViewerTitle>{toolbar}</ViewerTitle>
-      )}
-      <div className="relative min-h-0 flex-1">
-        <canvas
-          ref={canvasRef}
-          role="img"
-          aria-label="Mô hình 3D của sản phẩm: kéo để xoay, bấm vào hình để chọn"
-          className="absolute inset-0 block size-full touch-none"
-          onPointerDown={onPointerDown}
-          onClick={onClick}
-        />
-        <Model3dStatusLine message={modelMessage} />
-      </div>
+      <ViewerCanvas canvasRef={canvasRef} viewer={viewer} placing={!fullscreen}>
+        <Model3dStatusLine message={modelStatus.message} />
+      </ViewerCanvas>
+      <ViewerHint>
+        {readOnly || fullscreen ? "Kéo để xoay" : "Kéo để xoay, bấm để thêm chữ, ảnh"}
+      </ViewerHint>
+      <ViewerControls
+        room={room}
+        onZoom={(factor) => viewerRef.current?.zoomBy(factor)}
+        onHome={() => viewerRef.current?.resetView()}
+        lid={lid}
+        onLid={(open) => viewerRef.current?.setLid(open)}
+        onUnfold={onUnfold}
+        autoRotate={autoRotate}
+        onAutoRotate={(on) => {
+          setAutoRotate(on);
+          viewerRef.current?.setAutoRotate(on);
+        }}
+        fullscreen={fullscreen}
+        onFullscreen={toggleFullscreen}
+        onHide={onHide}
+      />
     </div>
   );
 }

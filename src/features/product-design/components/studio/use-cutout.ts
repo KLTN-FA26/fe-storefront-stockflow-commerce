@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  asPlaced,
   placedDpi,
   readGround,
   removeGround,
@@ -32,8 +33,9 @@ const nextPaint = () => new Promise<void>((resolve) => setTimeout(resolve, PAINT
 /**
  * The cut of a placed image: its stored file (not the smaller copy the stage shows, which has less noise and fewer
  * pixels), the ground read on it, a preview at the settings chosen, and `apply` - cut, stored as a new PNG, put in the
- * image's place. Only this placement changes; the name and the size on the product stay. `apply` answers whether it
- * was done; a result that comes after the dialog closed is dropped.
+ * image's place. Only this placement changes; the name and the size on the product stay, and one printed in one ink is
+ * cut as the customer placed it and stays in that ink. `apply` answers whether it was done; a result that comes after
+ * the dialog closed is dropped.
  */
 export function useCutout(code: PrintAreaCode, element: ImageElement) {
   const { design, editor, surfaces, template, announce } = useStudio();
@@ -50,11 +52,12 @@ export function useCutout(code: PrintAreaCode, element: ImageElement) {
     return () => void (open.current = false);
   }, []);
 
+  const placed = asPlaced(element);
   const source = useQuery({
-    queryKey: ["design-cutout", design.id, element.assetId],
+    queryKey: ["design-cutout", design.id, placed.assetId],
     queryFn: async ({ signal }) => {
-      const file = await downloadAsset(client, design.id, element.assetId, signal);
-      const dpi = placedDpi(element, surfaces.byCode[code]);
+      const file = await downloadAsset(client, design.id, placed.assetId, signal);
+      const dpi = placedDpi(placed, surfaces.byCode[code]);
       const image = await readCutoutImage(file, (KEPT_DPI * template.minDpi) / dpi);
       return { ...image, ground: readGround(image.full) };
     },

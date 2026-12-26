@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 
 import { hitTest, type PointMm } from "../../engine";
 import { canTransform, patchElement } from "./element-actions";
 import { selectionAt } from "./selection";
-import { showsHandles } from "./selection-frame";
+import { picksElements, showsHandles } from "./selection-frame";
 import {
   dragEdit,
   NO_GUIDES,
@@ -79,7 +79,7 @@ export function useStagePointer({
 
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
     const state = editor.store.getState();
-    if (event.button !== 0 || state.tool !== "select" || gestureRef.current) return;
+    if (event.button !== 0 || !picksElements(state.tool) || gestureRef.current) return;
     if (!surfaces.byCode[state.activeSurface]) return;
     event.preventDefault();
     onActivate();
@@ -155,7 +155,7 @@ export function useStagePointer({
     const state = editor.store.getState();
     const surface = surfaces.byCode[state.activeSurface];
     const content = state.document.surfaces[state.activeSurface];
-    if (state.tool !== "select" || !surface || !content) return;
+    if (!picksElements(state.tool) || !surface || !content) return;
     const id = hitTest(content, surface, sizer, toFlat(event.clientX, event.clientY));
     const hit = content.elements.find((element) => element.id === id);
     if (hit?.type === "text") onEditText(hit.id);

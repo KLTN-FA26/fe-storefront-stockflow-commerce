@@ -1,16 +1,27 @@
 "use client";
 
-import { FlipHorizontal2, FlipVertical2, Fullscreen, ImageMinus, ImageUp } from "lucide-react";
+import {
+  FlipHorizontal2,
+  FlipVertical2,
+  Fullscreen,
+  ImageMinus,
+  ImageUp,
+  Wallpaper,
+} from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import type { ImageElement } from "../../engine";
+import { takesPng, type ImageElement } from "../../engine";
 import { REMOVE_BACKGROUND_LABELS } from "../../remove-background-labels";
 import { BarDivider, BarIconButton, WrapSwitch } from "./bar-controls";
 import { BarGroup, BarMore } from "./bar-overflow";
+import { coverPlacement } from "./cover-face";
 import { DpiBadge } from "./dpi-badge";
 import { ImageColours } from "./image-colours";
 import { patchElement } from "./element-actions";
+import { FILL_FACE_LABEL } from "./fit-labels";
 import { replaceImage } from "./image-actions";
+import { inkOfNewPicture } from "./one-ink-actions";
+import { OneInkControls } from "./one-ink-controls";
 import { SaveImageToProject } from "./project-save-items";
 import type { PropertySectionProps } from "./property-sections";
 import { useRemoveBackground } from "./remove-background";
@@ -20,14 +31,13 @@ import { acceptedFormats, firstFile, UPLOAD_MESSAGES, useAssetPicker } from "./u
 import { useInkList } from "./use-ink-list";
 
 /**
- * The image's controls in the context bar: the resolution it reaches where it sits (DPI badge), the
- * colours the system read in it,
- * flipping, fitting the print area, replacing the file ("Thay ảnh": the new image keeps the place and
- * fills as much of the old frame as its ratio lets it), taking its plain ground out ("Xóa nền ảnh") and bending around the cup ("Uốn theo thân
- * ly", a cup body's sector only). When the bar is narrow, the upload's progress or error moves into
- * "Thêm" first, then the flips and the wrap switch; the error is also said in the studio's live
- * region (assertively), so it is heard wherever it is drawn. A locked image keeps all of it as
- * it is.
+ * The image's controls in the context bar: the resolution it reaches where it sits (DPI badge), printing it in one
+ * ink (`OneInkControls`), the colours the system read in it while it keeps them, flipping, fitting the print area
+ * or covering all of it, replacing the file ("Thay ảnh": the new image keeps the place and fills as much of the old
+ * frame as its ratio lets it), taking its plain ground out ("Xóa nền ảnh") and bending around the cup ("Uốn theo
+ * thân ly", a cup body's sector only). When the bar is narrow, the upload's progress or error moves into "Thêm"
+ * first, then the flips and the wrap switch; the error is also said in the studio's live region (assertively), so
+ * it is heard wherever it is drawn. A locked image keeps all of it as it is.
  */
 export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) {
   const services = useStudio();
@@ -43,26 +53,21 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
   if (!surface) return null;
 
   const target = { code, surface, element };
+  const cover = coverPlacement(services, element, surface);
   const { locked } = element;
   const patch = (changes: Partial<ImageElement>) => patchElement(editor, target, changes);
   const replace = async (file: File) => {
     const asset = await pick(file);
-    if (asset) replaceImage(editor, code, element, asset);
+    if (asset) replaceImage(editor, code, element, asset, inkOfNewPicture(services, asset));
   };
 
   return (
     <>
       <DpiBadge compact element={element} surface={surface} minDpi={template.minDpi} />
       <BarDivider />
-      {inkList.print ? (
-        <>
-          <ImageColours
-            designId={design.id}
-            element={element}
-            toneMode={inkList.option?.toneMode}
-          />
-          <BarDivider />
-        </>
+      {takesPng(template) ? <OneInkControls target={target} /> : null}
+      {inkList.print && !element.oneInk ? (
+        <ImageColours designId={design.id} element={element} toneMode={inkList.option?.toneMode} />
       ) : null}
       <BarGroup id="image-flips" rank={4} disabled={locked}>
         <BarIconButton
@@ -89,6 +94,11 @@ export function ImageBar({ element, code }: PropertySectionProps<ImageElement>) 
       >
         <Fullscreen aria-hidden />
       </BarIconButton>
+      {cover ? (
+        <BarIconButton label={FILL_FACE_LABEL} disabled={locked} onClick={() => patch(cover)}>
+          <Wallpaper aria-hidden />
+        </BarIconButton>
+      ) : null}
       <BarIconButton
         label="Thay ảnh"
         disabled={locked || busy}

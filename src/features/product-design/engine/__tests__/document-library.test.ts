@@ -52,6 +52,10 @@ describe("a shape in the design document", () => {
     ["too few colours", docWith([shapeEl("s", { colors: ["#1F4D3A"] })])],
     ["too many colours", docWith([shapeEl("s", { colors: ["#1F4D3A", "#000000", "#FFFFFF"] })])],
     [
+      "a drawing longer than the server keeps",
+      docWith([shapeEl("s")], { library: { [LEAF_KEY]: { ...LEAF, height: 1001 } } }),
+    ],
+    [
       "a path that is not one",
       docWith([shapeEl("s")], {
         library: {

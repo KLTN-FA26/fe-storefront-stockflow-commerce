@@ -10,6 +10,7 @@ import type {
   Stroke,
   SurfaceContent,
 } from "../document/schema";
+import { oneInkKey, oneInkPatch } from "../document/one-ink";
 import { elementOutline } from "../geometry/element";
 import { polarWarp, warpStretch } from "../geometry/polar-warp";
 import { dpiTier, placedDpi, printDpi } from "../preflight/rules/resolution";
@@ -491,6 +492,27 @@ describe("ASSET_INVALID (BR-06)", () => {
     ]);
   });
 
+  it("lets a picture in one ink wait for its file while it is edited, not once it is sent", () => {
+    const image = imageEl("img", { name: "logo.png" });
+    const oneInk = { amount: 6, inverse: false, photo: false, color: "#000000" as const };
+    const waiting = { ...image, ...oneInkPatch(image, oneInk) };
+    const issues = (el: ImageElement, asStored: boolean) =>
+      only(
+        runPreflight({ ...input(onFront(el), {}, { assets: ASSETS }), asStored }).issues,
+        "ASSET_INVALID",
+      );
+    expect(issues(waiting, false)).toEqual([]);
+    expect(issues(waiting, true)).toEqual([
+      {
+        ...invalid("FRONT", "img"),
+        message:
+          "Ảnh “logo.png” chưa chuyển xong sang 1 màu. Hãy mở bản thiết kế này, chờ vài giây rồi gửi lại.",
+      },
+    ]);
+    const made = { ...waiting, oneInk: { ...waiting.oneInk!, made: oneInkKey(waiting.oneInk!) } };
+    expect(issues(made, true)).toEqual([]);
+  });
+
   it("fails a type outside the template's allowed formats, ignoring case", () => {
     const gif = { "asset-1": { contentType: "image/gif", sizeBytes: 1, status: "ready" } } as const;
     expect(only(run(gif).issues, "ASSET_INVALID")).toEqual([invalid("FRONT", "img")]);
@@ -591,6 +613,48 @@ describe("EMPTY_DESIGN", () => {
       placement: { u: 130, v: 140, rotationDeg: 0, scale: 1 },
     });
     expect(ruleIds(runPreflight(input(onFront(pen))).issues)).not.toContain("EMPTY_DESIGN");
+  });
+});
+
+describe("PLACEHOLDER_TEXT", () => {
+  const waiting = (...elements: DesignElement[]) =>
+    runPreflight(
+      input(
+        docOf({
+          FRONT: content(elements),
+          BACK: content([textEl("back", { content: "Tên quán" })]),
+        }),
+      ),
+    );
+
+  it("notes the words the studio put there, once a wording, where they are met first", () => {
+    const report = waiting(
+      textEl("own", { content: "Phin & Mây" }),
+      textEl("name", { content: "TÊN\nQUÁN" }),
+      textEl("again", { content: "Tên quán" }),
+      textEl("new", { content: "Nhập chữ" }),
+    );
+    expect(only(report.issues, "PLACEHOLDER_TEXT")).toEqual([
+      {
+        ruleId: "PLACEHOLDER_TEXT",
+        level: "note",
+        message: "Vẫn còn chữ mẫu “Tên quán”. Hãy thay bằng chữ của bạn.",
+        surfaceCode: "FRONT",
+        elementId: "name",
+      },
+      expect.objectContaining({ elementId: "new", surfaceCode: "FRONT" }),
+    ]);
+    expect(report.result).toBe("Pass");
+  });
+
+  it("says nothing of a hidden text, nor of a name that only begins like it", () => {
+    const report = waiting(
+      textEl("hidden", { content: "Nhập chữ", hidden: true }),
+      textEl("theirs", { content: "Tên quán là Phin" }),
+    );
+    expect(only(report.issues, "PLACEHOLDER_TEXT").map(({ elementId }) => elementId)).toEqual([
+      "back",
+    ]);
   });
 });
 

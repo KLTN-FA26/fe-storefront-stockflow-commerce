@@ -321,7 +321,7 @@ describe("selection, layers and properties", () => {
     expect(image).toMatchObject({ type: "image" });
     expect(text!.id).not.toBe("el-bag-1");
     expect(image!.id).not.toBe("front-logo");
-    // The front is 260 mm wide, the gusset 120 mm: `u` is scaled across, `v` is kept (R55).
+    // The front is 260 mm wide, the gusset 120 mm, both as high: only `u` is scaled (R55).
     expect(text!.placement).toMatchObject({ u: 60, v: 140 });
     expect(image!.placement.u).toBeCloseTo((20 * 120) / 260, 6);
     expect(screen.getByText("Đã sao chép sang Hông trái")).toBeInTheDocument();

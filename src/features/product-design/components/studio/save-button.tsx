@@ -83,7 +83,8 @@ export function SaveButton({
       className={cn("min-h-11 rounded-[var(--r-md)] px-3", tone)}
     >
       <Icon aria-hidden className={cn("size-4", spin && "animate-spin")} />
-      <span className="ml-1.5">{label}</span>
+      {/* A trouble is always in words; the rest is, on a narrow window, the mark and the tooltip. */}
+      <span className={cn(tone ? "ml-1.5" : "sr-only xl:not-sr-only xl:ml-1.5")}>{label}</span>
     </Button>
   );
 }

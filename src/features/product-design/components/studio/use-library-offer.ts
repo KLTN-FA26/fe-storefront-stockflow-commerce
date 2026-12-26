@@ -2,13 +2,22 @@
 
 import { useMemo } from "react";
 
-import { assignColours, fitsLimit, type ColourContext, type Hex } from "../../engine";
+import {
+  assignColours,
+  designInColour,
+  fitsLimit,
+  type ColourContext,
+  type Hex,
+} from "../../engine";
 import { optionOf, type PrintOption } from "../../print-option-schema";
 import type { ArtworkGroup } from "../../schemas-artwork";
 import { colourContext } from "./background-actions";
 import { useEditorState, useStudio } from "./studio-context";
 
-/** An item of the design library the design can take, in the colours it would get. */
+/**
+ * An item of the design library the design can take, in the colours it would get; in a design in one ink, those it gets
+ * when the design has its many colours again.
+ */
 export type LibraryChoice<T> = { item: T; colors: Hex[] };
 
 /** What of the library a design can take, and why the rest is left out. */
@@ -52,8 +61,8 @@ function hiddenReason(count: number, option: PrintOption, ctx: ColourContext): s
 
 /**
  * The items of `data` the open design can take, each in the colours a click gives it (`assignColours`), so what the
- * customer sees is what they get. With no print method chosen nothing is left out. `replacing`: a new background takes
- * over from the old one, whose colours are then free.
+ * customer sees is what they get. With no print method chosen, or in one ink, nothing is left out. `replacing`: a new
+ * background takes over from the old one, whose colours are then free.
  */
 export function useLibraryOffer<T extends { groupId: string; colours: Hex[] }>(
   data: { groups: ArtworkGroup[]; items: T[] } | undefined,
@@ -63,18 +72,24 @@ export function useLibraryOffer<T extends { groupId: string; colours: Hex[] }>(
   const document = useEditorState((s) => s.document);
   const activeSurface = useEditorState((s) => s.activeSurface);
   return useMemo(() => {
+    const inOneInk = document.oneInk !== undefined;
     const ctx = colourContext({ editor, template, printConfig }, replacing, {
-      document,
+      document: designInColour(document),
       activeSurface,
     });
     const choices = new Map<string, LibraryChoice<T>[]>();
     let hidden = 0;
     for (const item of data?.items ?? []) {
       const colors = fitsLimit(item.colours, ctx) ? assignColours(item.colours, ctx) : null;
-      if (!colors) hidden++;
-      else choices.set(item.groupId, [...(choices.get(item.groupId) ?? []), { item, colors }]);
+      if (!colors && !inOneInk) hidden++;
+      else
+        choices.set(item.groupId, [
+          ...(choices.get(item.groupId) ?? []),
+          { item, colors: colors ?? item.colours },
+        ]);
     }
     const { print } = ctx;
+    const background = document.surfaces[activeSurface]?.background;
     const option = optionOf(
       printConfig.printOptions,
       print ? { methodCode: print.methodCode, layout: print.layout } : null,
@@ -86,7 +101,7 @@ export function useLibraryOffer<T extends { groupId: string; colours: Hex[] }>(
       }),
       hidden,
       reason: hidden > 0 && option ? hiddenReason(hidden, option, ctx) : null,
-      ground: ctx.ground[0],
+      ground: replacing === "none" && background?.kind === "color" ? background.color : undefined,
     };
   }, [editor, template, printConfig, document, activeSurface, replacing, data]);
 }

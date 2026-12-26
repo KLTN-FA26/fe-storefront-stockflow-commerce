@@ -27,7 +27,8 @@ import { useChangePrintChoice } from "./use-change-print-choice";
  * picked one, loads the answer (its ink list filled in, `normalizeInks`) and says the files must be drawn again.
  */
 export function PrintChoiceControl() {
-  const { design, printConfig } = useStudio();
+  const { design, printConfig, template } = useStudio();
+  const { kind } = template.model;
   const print = useEditorState((s) => s.document.print);
   const options = printConfig.printOptions;
   const current = optionOf(
@@ -43,7 +44,7 @@ export function PrintChoiceControl() {
   const name = current?.methodName ?? design.print?.methodName ?? print?.methodCode;
   const label =
     print && name
-      ? printChoiceText(name, print.layout)
+      ? printChoiceText(name, print.layout, kind)
       : options.length === 0
         ? L.noneTitle
         : L.notChosen;
@@ -79,6 +80,7 @@ export function PrintChoiceControl() {
           {print && !current ? <Alert tone="warning">{L.noLongerOffered}</Alert> : null}
           <PrintOptionCards
             options={options}
+            kind={kind}
             value={picked ? optionKey(picked) : null}
             onChange={setPicked}
             label={L.change}

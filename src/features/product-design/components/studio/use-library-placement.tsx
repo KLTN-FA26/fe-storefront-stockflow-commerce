@@ -5,9 +5,10 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 
 import { describeDesignError, describeFileRefusal } from "../../errors";
 import { usePlaceFromLibrary } from "../../library-mutations";
+import type { DesignAsset } from "../../types";
 import { placeImage } from "./image-actions";
 import { useStudio } from "./studio-context";
-import { downloadAsset } from "./use-asset-images";
+import { haveProxy } from "./use-asset-images";
 import { UPLOAD_MESSAGES } from "./use-asset-upload";
 
 const READ_ONLY = "Bản này chỉ để xem, không thêm được ảnh.";
@@ -24,6 +25,11 @@ export type LibraryPlacement = {
    * where the click or drop was, and the view follows it.
    */
   place(itemId: string, at?: { u: number; v: number }): Promise<string | null>;
+  /**
+   * Copies an image into the design as `place` does and hands it to `put` instead of placing it: `put` answers what was
+   * wrong with it, or nothing.
+   */
+  take(itemId: string, put: (asset: DesignAsset) => string | null): Promise<string | null>;
   /** True from the click or drop to the answer: the tiles wait and the stage takes no drop. */
   pending: boolean;
   /**
@@ -50,31 +56,31 @@ export function LibraryPlacementProvider({ children }: { children: ReactNode }) 
   const running = useRef(false);
   const clearRefusal = useCallback(() => setRefusal(null), []);
 
-  const place: LibraryPlacement["place"] = async (itemId, at) => {
+  const place: LibraryPlacement["place"] = (itemId, at) => {
+    const { editor } = services;
+    const code = editor.store.getState().activeSurface; // where the click or drop was
+    return take(itemId, (asset) => {
+      if (editor.store.getState().activeSurface !== code) editor.setActiveSurface(code);
+      return placeImage(services, asset, at) ? null : UPLOAD_MESSAGES.noRoom;
+    });
+  };
+  const take: LibraryPlacement["take"] = async (itemId, put) => {
     if (running.current) return null;
     setRefusal(null);
-    const problem = await run(itemId, at);
+    const problem = await run(itemId, put);
     setRefusal(problem);
     return problem;
   };
-  const run: LibraryPlacement["place"] = async (itemId, at) => {
-    const { editor } = services;
-    if (running.current) return null;
-    if (editor.store.getState().readOnly) return READ_ONLY;
+  const run: LibraryPlacement["take"] = async (itemId, put) => {
+    if (services.editor.store.getState().readOnly) return READ_ONLY;
     running.current = true;
     setPending(true);
     services.announce(COPYING);
-    const code = editor.store.getState().activeSurface; // where the click or drop was
     try {
       const asset = await copy.mutateAsync(itemId);
-      try {
-        const file = await downloadAsset(client, services.design.id, asset.assetId);
-        await services.images.load(asset.assetId, file, "proxy");
-      } catch {
-        // Not an error of the placement: the studio downloads the stored file when it draws.
-      }
-      if (editor.store.getState().activeSurface !== code) editor.setActiveSurface(code);
-      return placeImage(services, asset, at) ? null : UPLOAD_MESSAGES.noRoom;
+      const { design, images } = services;
+      await haveProxy({ client, designId: design.id, images }, asset.assetId);
+      return put(asset);
     } catch (error) {
       return describeFileRefusal(error, services.template) ?? describeDesignError(error);
     } finally {
@@ -83,7 +89,7 @@ export function LibraryPlacementProvider({ children }: { children: ReactNode }) 
     }
   };
   return (
-    <LibraryPlacementContext.Provider value={{ place, pending, refusal, clearRefusal }}>
+    <LibraryPlacementContext.Provider value={{ place, take, pending, refusal, clearRefusal }}>
       {children}
     </LibraryPlacementContext.Provider>
   );

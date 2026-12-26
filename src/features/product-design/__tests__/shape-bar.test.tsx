@@ -91,6 +91,18 @@ describe("the bar of a library shape", () => {
     expect(tick()).toHaveAccessibleDescription("Hết chỗ cho một màu nữa: in lụa tối đa 2 màu.");
   });
 
+  it("is the ink of a design in one ink, or bare paper in it", async () => {
+    const bar = openBar({ colors: [GREEN, GREEN] }, { template: cup12oz, oneInk: "#000000" });
+    await userEvent.click(tick());
+    expect(bar.shape().base).toEqual({ shape: "circle", color: "#000000" });
+  });
+
+  it("is not there on kraft in one ink, where no white would part it from the drawing", () => {
+    openBar({}, { oneInk: "#000000" });
+    expect(tick()).toBeDisabled();
+    expect(tick()).toHaveAccessibleDescription("Không có miếng lót khi in 1 màu trên giấy này.");
+  });
+
   it("flips it, and bends it only on a cup's curved wall", async () => {
     const bar = openBar();
     await userEvent.click(button("Lật ngang"));

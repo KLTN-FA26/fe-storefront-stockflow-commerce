@@ -10,12 +10,14 @@ import { cn } from "@/lib/cn";
 import { TOO_MANY_DRAWINGS } from "./add-drawing";
 import { ProjectTextStyles } from "./project-text-styles";
 import { useEditorState, useStudio } from "./studio-context";
+import { TargetNote } from "./target-note";
 import {
   allowedFonts,
   DEFAULT_PRESET,
   placeText,
   placeTextStyle,
   TEXT_PRESETS,
+  whyNoText,
   type TextPreset,
 } from "./text-actions";
 import { useTextEditing } from "./text-editing";
@@ -24,12 +26,6 @@ import { placeTextTemplate } from "./text-template-actions";
 import { TextTemplateGallery } from "./text-template-gallery";
 import type { LibraryChoice } from "./use-library-offer";
 import type { LibraryText } from "../../types";
-
-const MESSAGES = {
-  full: "Mặt này đã đủ số phần tử tối đa, hãy xóa bớt để thêm chữ.",
-  "too-large": TOO_MANY_DRAWINGS,
-  noFont: "Mẫu này chưa có phông chữ nào để dùng.",
-} as const;
 
 /** How a preset is drawn on its button, so the three read as a title, a subtitle and a note. */
 const lookOf = ({ sizePt, bold }: TextPreset) =>
@@ -50,22 +46,24 @@ export function TextToolPanel() {
 
   const add = (preset: TextPreset) => {
     const id = placeText(services, preset);
-    setMessage(id === null ? (hasFont ? MESSAGES.full : MESSAGES.noFont) : null);
+    setMessage(id === null ? whyNoText(services) : null);
     if (id !== null) start(id);
   };
 
   const addStyle = (item: LibraryText) => {
     const id = placeTextStyle(services, item);
-    setMessage(id === null ? (hasFont ? MESSAGES.full : MESSAGES.noFont) : null);
+    setMessage(id === null ? whyNoText(services) : null);
   };
 
   const addTemplate = (choice: LibraryChoice<TextTemplate>) => {
     const result = placeTextTemplate(services, choice);
-    setMessage(result === "ok" ? null : MESSAGES[result]);
+    const why = { ok: null, full: whyNoText(services), "too-large": TOO_MANY_DRAWINGS };
+    setMessage(why[result]);
   };
 
   return (
     <div className="flex flex-col gap-4">
+      <TargetNote what="Chữ" />
       <Button
         type="button"
         className="min-h-11 rounded-[var(--r-md)]"

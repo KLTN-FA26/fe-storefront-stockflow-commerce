@@ -24,6 +24,30 @@ export const MOCK_PRINT_OPTIONS: readonly PrintOption[] = [
   },
 ];
 
+/**
+ * The box's two ways to print, as the BE offers them for a six-face box: its lid alone, screen printed, or all six
+ * faces in offset - so the launcher's choice can be shown on the mock too.
+ */
+export const MOCK_BOX_PRINT_OPTIONS: readonly PrintOption[] = [
+  { ...MOCK_PRINT_OPTIONS[0]!, maxColours: 3 },
+  {
+    methodCode: "OFFSET",
+    methodName: "In offset",
+    customerNote: null,
+    printLayout: "FULL_WRAP",
+    inkMode: "PROCESS_SPOT",
+    maxColours: 6,
+    whiteInk: false,
+    whiteCounts: false,
+    whiteUnderbase: false,
+    toneMode: "PHOTO",
+    specialInks: true,
+    overLimitPolicy: "BLOCK",
+    minOrderQuantity: 2000,
+    leadTimeDays: 7,
+  },
+];
+
 /** The template's options: its own when the fixture names them, else `MOCK_PRINT_OPTIONS`. */
 export const printOptionsOf = (config: { printOptions?: readonly PrintOption[] }) =>
   config.printOptions ?? MOCK_PRINT_OPTIONS;

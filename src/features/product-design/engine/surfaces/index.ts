@@ -5,6 +5,7 @@ import type {
   ProductModel,
 } from "../template/schema";
 import { createBagSurface } from "./bag";
+import { createBoxSurface } from "./box";
 import { createCupSurface } from "./cup";
 import type { ArtworkForm, PrintSurface, SurfaceSet } from "./types";
 
@@ -32,6 +33,8 @@ function createSurface(model: ProductModel, area: PrintArea, form: ArtworkForm):
       return createCupSurface(model, area, form);
     case "parametric-bag":
       return createBagSurface(model, area);
+    case "parametric-box":
+      return createBoxSurface(area);
     case "gltf":
       throw new Error(`glTF templates are not enabled yet (print area ${area.code})`);
   }
