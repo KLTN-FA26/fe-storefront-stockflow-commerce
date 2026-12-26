@@ -52,30 +52,33 @@ describe("a thumb while hand and cup turn", () => {
       tip: pictures.map((bone) => before(bone.to)),
     };
   }
-  /** In which picture it has come to where it stays. */
-  const arrives = (places: readonly number[]) =>
-    places.findIndex((place) => Math.abs(place - places.at(-1)!) < 1.5);
-
-  it("goes round behind the cup from its tip on, and shows nowhere in between", () => {
-    const { joint, tip } = thumb(126, 150);
+  it.each([
+    ["goes round behind the cup", 118, 150],
+    ["comes round to the front", 150, 118],
+  ])("%s as a whole, little by little", (_, from, to) => {
+    const { joint, tip } = thumb(from, to);
     for (const places of [joint, tip]) {
-      expect(places[0]).toBeGreaterThan(35);
-      expect(places.at(-1)).toBeLessThan(-35);
-      // it sinks into the paper for some pictures, and what is behind the cup does not come back
-      expect(places.filter((place) => place > 0 && place < 38).length).toBeGreaterThan(1);
-      places.slice(1).forEach((place, i) => expect(place).toBeLessThan(places[i]! + 1));
+      const away = to > from ? places : [...places].reverse();
+      expect(away[0]).toBeGreaterThan(35);
+      expect(away.at(-1)).toBeLessThan(-35);
+      // the paper hides more and more of it for some pictures, and what it hides does not show again
+      expect(away.filter((place) => place > 0 && place < 38).length).toBeGreaterThan(1);
+      away.slice(1).forEach((place, i) => expect(place).toBeLessThan(away[i]! + 1));
     }
-    expect(tip.findIndex((place) => place < 0)).toBeLessThan(joint.findIndex((p) => p < 0));
+    // with only its tip before the cup a piece of it would lie on the paper all by itself
+    joint.forEach((place, i) => expect(Math.abs(place - tip[i]!)).toBeLessThan(10));
   });
+});
 
-  it("comes round to the front from its root on", () => {
-    const { joint, tip } = thumb(150, 118);
-    for (const places of [joint, tip]) {
-      expect(places[0]).toBeLessThan(-35);
-      expect(places.at(-1)).toBeGreaterThan(35);
-      places.slice(1).forEach((place, i) => expect(place).toBeGreaterThan(places[i]! - 1));
-    }
-    expect(arrives(joint)).toBeLessThan(arrives(tip));
+describe("a joint put behind the cup", () => {
+  it("is looked for as thick as it is seen, not as thick as it would be so far away", () => {
+    const { pose, at } = held(150);
+    // the camera takes it to be nearer than it can be with the cup there
+    const seen = pose.points[4]!.multiplyScalar(0.9);
+    const { to, further } = new Cover().limbs(pose, CUP, at, true, PICTURE)[TIP]!;
+    expect(to.length()).toBeGreaterThan(seen.length() + 20);
+    expect(to.angleTo(seen)).toBeCloseTo(0, 6);
+    expect(further![1]).toBeCloseTo(to.length() / seen.length(), 6);
   });
 });
 

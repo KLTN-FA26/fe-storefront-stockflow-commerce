@@ -5,6 +5,8 @@ import { COMMON, LARGER } from "./passes";
 const FAR = 20;
 /** Stretches of a side that do not agree are no reason for a soft edge: what is left of it is made this much surer. */
 const SURER = "2.0";
+/** A place that is so much nearer to the bones than it ought to be, in radii, is on the next finger already. */
+const NEXT = "0.2";
 
 /**
  * A finger's side runs on as its bones do. Where skin and room are about as dark as each other the pixels of one short stretch
@@ -32,8 +34,11 @@ void main() {
     float off = (far - farOf(bonesAt(uBones, at))) / steep;
     // where the bones bend away the side is another one
     if (i == 0 || abs(off) > ${FAR.toFixed(1)}) continue;
+    at += way * off / uSize;
+    // nor has the finger a side that far out where the next one touches it
+    if (abs(farOf(bonesAt(uBones, at)) - far) > ${NEXT}) continue;
     float w = exp(-0.07 * float(i * i));
-    sum += w * foundAt(uCut, at + way * off / uSize, vec4(-${SURE})).rg;
+    sum += w * foundAt(uCut, at, vec4(-${SURE})).rg;
     all += w;
   }
   fragColor.rg = clamp(${SURER} * sum / all, -${SURE}, ${SURE});

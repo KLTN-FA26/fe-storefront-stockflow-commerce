@@ -128,6 +128,9 @@ Taken takenBy(int i, vec3 at, vec3 n) {
   float h = clamp(paab / abab, 0.0, 1.0);
   float r = mix(uLimbFrom[i].w, uLimbTo[i].w, h);
   vec3 d = h * ab - pa;
+  // skin lies on the paper where the straight line of the bones would have it in the paper
+  float over = dot(d, n);
+  d += n * max(r - over, 0.0) * smoothstep(-r, 0.0, over);
   float l = max(length(d), r * 0.98);
   float s = r / l;
   // a long round limb hides (r / l) cos of a half sky, less where it dips below the horizon, and less the shorter it is
@@ -161,6 +164,11 @@ vec3 roomAt(vec3 way) {
 float beside(vec4 a, float aWide, vec4 b, float bWide) {
   return min(acos(clamp(dot(a.xyz, b.xyz), -1.0, 1.0)) / (2.0 * (aWide + bWide) + 1e-3), 1.0);
 }
+/** Paper that is seen at all lies beside the finger and not under it, where half the sky is still free. */
+float besideIt(float sky) {
+  float more = clamp((sky - 0.3) / 0.7, 0.0, 1.0);
+  return min(sky, 0.3) + 0.27 * more * (2.0 - more);
+}
 /** What the hand leaves of the light: x from all round, y from the lamp. The limbs of a finger lie one beside the other. */
 vec2 leftByHand(vec3 at, vec3 n) {
   vec2 left = vec2(1.0);
@@ -177,7 +185,7 @@ vec2 leftByHand(vec3 at, vec3 n) {
     dark = max(dark, one.lamp);
     // a finger has three limbs, the thumb four, the web beside it two; the palm's bones and the forearm are one each
     if (i < 12 ? i % 3 < 2 : i < 15 || i == 23) continue;
-    part = vec4(normalize(part.xyz), min(part.w, 0.97));
+    part = vec4(normalize(part.xyz), besideIt(part.w));
     // what lies behind a stronger one hides only what is not hidden already
     if (part.w <= most.w) {
       float free = beside(part, wide.x, most, wide.z);

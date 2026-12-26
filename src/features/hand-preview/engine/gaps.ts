@@ -1,4 +1,4 @@
-import { COMMON, SKIN } from "./passes";
+import { COMMON, LARGER, SKIN } from "./passes";
 
 /** Over the whole picture, and once for all of it: whether some of the room beside the hand is brighter than the hand. */
 export const GAPS_QUAD = /* glsl */ `
@@ -29,6 +29,9 @@ void main() {
 }
 `;
 
+/** A crease between two fingers has so much of the light that the skin beside it has. */
+const CREASE = "0.4";
+
 /**
  * Between two fingers that nearly touch, a bright wall behind them shines through a slit too narrow to find its edges. With a
  * thing in the hand nothing shines there: it is a shade of skin, and darker than the fingers. Such a slit is as grey as the
@@ -42,6 +45,7 @@ ${SKIN}
 uniform sampler2D uBones;
 uniform sampler2D uSides;
 uniform sampler2D uCut;
+uniform sampler2D uWall;
 uniform float uClose; // so many pixels are a centimetre of the hand
 flat in float vWhite;
 out vec4 fragColor;
@@ -56,16 +60,52 @@ vec3 alongAt(vec2 uv, vec2 along) {
 vec2 besideAt(vec2 way, vec2 along) {
   vec2 sum = vec2(0.0);
   for (int i = 0; i < 8; i++) {
-    vec3 there = seenAt(vUv + way * (3.6 + 2.2 * float(i / 2)) + along * (i % 2 == 0 ? 2.5 : -2.5));
+    vec3 there = seenAt(vUv + way * (3.6 + 2.2 * ${LARGER} * float(i / 2)) + along * (i % 2 == 0 ? 2.5 : -2.5));
     float w = 1.0 - smoothstep(0.25, 0.5, greyness(there));
     sum += w * vec2(lumaOf(toLinear(there)), 1.0);
   }
   return vec2(sum.x / max(sum.y, 1e-3), smoothstep(0.5, 2.5, sum.y));
 }
+/** Across the fingers round here: beside a joint the bones at one place alone may point anywhere. */
+vec2 acrossAt() {
+  vec2 twice = pick(uSides, vUv).xy;
+  for (int i = 0; i < 8; i++)
+    twice += pick(uSides, vUv + 9.0 * ${LARGER} * vec2(cos(0.7854 * float(i)), sin(0.7854 * float(i))) / uSize).xy;
+  float angle = 0.5 * atan(twice.y, twice.x + 1e-9);
+  return vec2(cos(angle), sin(angle));
+}
+/** Whether a slit is the narrow end of a notch: that goes on along it, on one side, and gets wider there than any slit is. */
+float opens(vec2 across, vec2 along) {
+  vec2 wide = 3.5 * ${LARGER} * across;
+  float most = 0.0;
+  for (int side = -1; side <= 1; side += 2) {
+    float sum = 0.0;
+    for (int i = 0; i < 12; i++) {
+      vec2 way = float(side) * along + 0.35 * float(i % 3 - 1) * across;
+      vec2 at = vUv + 0.15 * float(1 + i / 3) * uClose * way;
+      float hand = foundAt(uCut, at, vec4(1.0)).r;
+      hand = max(hand, max(foundAt(uCut, at + wide, vec4(1.0)).r, foundAt(uCut, at - wide, vec4(1.0)).r));
+      sum += step(hand, 0.0);
+    }
+    most = max(most, sum);
+  }
+  return smoothstep(0.5, 2.5, most);
+}
+/** How bright a place is but for the light that shines through a slit: on ways across it, all wider than one, the least is not. */
+float darkAt(vec2 across, vec2 along) {
+  float line[13], dark = 0.0;
+  for (int i = 0; i < 13; i++) line[i] = lumaOf(alongAt(vUv + 1.5 * ${LARGER} * float(i - 6) * across, along));
+  for (int i = 0; i < 7; i++) {
+    float least = line[i];
+    for (int j = 1; j < 7; j++) least = min(least, line[i + j]);
+    dark = max(dark, least);
+  }
+  return dark;
+}
 void main() {
   fragColor = vec4(0.0);
   if (vWhite <= 0.0) return;
-  vec2 across = outOf(uBones, uSides, vUv) / uSize;
+  vec2 across = acrossAt() / uSize;
   float here = farOf(pick(uBones, vUv)), between = 0.0;
   for (int i = 1; i <= 3; i++) {
     vec2 off = across * 7.0 * float(i);
@@ -84,16 +124,14 @@ void main() {
     vec3 there = alongAt(vUv + across * 1.7 * float(i % 5 - 2) + along * 6.0 * float(i / 5 - 1), along);
     wall = max(wall, smoothstep(0.48, 0.64, greyness(toScreen(there))) * smoothstep(0.7, 0.95, lumaOf(there) / skin));
   }
+  // where the room can be seen right beside it, that is what would shine through: a dark shirt does not
+  vec4 room = pick(uWall, vUv);
+  if (room.a > 0.01) wall *= smoothstep(-0.05, 0.05, room.r / room.a - toScreen(vec3(skin)).x);
   float bright = max(lumaOf(mean), 1e-3);
   float slit = vWhite * wall * a.y * b.y * smoothstep(0.02, 0.1, between);
   slit *= smoothstep(0.25, 0.5, grey) * smoothstep(0.6, 0.8, bright / skin);
-  float open = 0.0;
-  for (int i = 0; i < 16; i++) {
-    float turn = 0.7854 * float(i) + (i < 8 ? 0.0 : 0.3927);
-    vec2 at = vUv + (i < 8 ? 0.2 : 0.4) * uClose * vec2(cos(turn), sin(turn)) / uSize;
-    open += 1.0 - step(0.0, foundAt(uCut, at, vec4(1.0)).r);
-  }
-  open = smoothstep(1.0, 4.0, open);
-  fragColor = vec4(slit * (1.0 - open), 0.8 * skin / bright, slit * open, 0.0);
+  if (slit <= 0.0) return;
+  float open = opens(across, along);
+  fragColor = vec4(slit * (1.0 - open), ${CREASE} * darkAt(across, along) / bright, slit * open, 0.0);
 }
 `;
