@@ -52,30 +52,21 @@ describe("a thumb while hand and cup turn", () => {
       tip: pictures.map((bone) => before(bone.to)),
     };
   }
-  /** In which picture it has come to where it stays. */
-  const arrives = (places: readonly number[]) =>
-    places.findIndex((place) => Math.abs(place - places.at(-1)!) < 1.5);
-
-  it("goes round behind the cup from its tip on, and shows nowhere in between", () => {
-    const { joint, tip } = thumb(126, 150);
+  it.each([
+    ["goes round behind the cup", 118, 150],
+    ["comes round to the front", 150, 118],
+  ])("%s as a whole, little by little", (_, from, to) => {
+    const { joint, tip } = thumb(from, to);
     for (const places of [joint, tip]) {
-      expect(places[0]).toBeGreaterThan(35);
-      expect(places.at(-1)).toBeLessThan(-35);
-      // it sinks into the paper for some pictures, and what is behind the cup does not come back
-      expect(places.filter((place) => place > 0 && place < 38).length).toBeGreaterThan(1);
-      places.slice(1).forEach((place, i) => expect(place).toBeLessThan(places[i]! + 1));
+      const away = to > from ? places : [...places].reverse();
+      expect(away[0]).toBeGreaterThan(35);
+      expect(away.at(-1)).toBeLessThan(-35);
+      // the paper hides more and more of it for some pictures, and what it hides does not show again
+      expect(away.filter((place) => place > 0 && place < 38).length).toBeGreaterThan(1);
+      away.slice(1).forEach((place, i) => expect(place).toBeLessThan(away[i]! + 1));
     }
-    expect(tip.findIndex((place) => place < 0)).toBeLessThan(joint.findIndex((p) => p < 0));
-  });
-
-  it("comes round to the front from its root on", () => {
-    const { joint, tip } = thumb(150, 118);
-    for (const places of [joint, tip]) {
-      expect(places[0]).toBeLessThan(-35);
-      expect(places.at(-1)).toBeGreaterThan(35);
-      places.slice(1).forEach((place, i) => expect(place).toBeGreaterThan(places[i]! - 1));
-    }
-    expect(arrives(joint)).toBeLessThan(arrives(tip));
+    // with only its tip before the cup a piece of it would lie on the paper all by itself
+    joint.forEach((place, i) => expect(Math.abs(place - tip[i]!)).toBeLessThan(10));
   });
 });
 
