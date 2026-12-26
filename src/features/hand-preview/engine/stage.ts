@@ -32,7 +32,7 @@ import { softRoom } from "./soft-room";
 import { Soften } from "./soften";
 
 import type { Body } from "./grip";
-import type { Grain } from "./watch";
+import type { Grain } from "./grain";
 
 const NEAR = 60;
 const FAR = 4000;

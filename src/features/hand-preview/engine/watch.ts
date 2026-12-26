@@ -1,3 +1,5 @@
+import { grainOn, USUAL, type Grain } from "./grain";
+
 import type { SmallPicture } from "./room";
 
 /**
@@ -13,18 +15,17 @@ const LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
   const c = i / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 });
-/** Every how many pixels of the small picture one is looked at. */
+/** Every how many pixels of the small picture one is looked at, and how far beside it, to see whether it is flat there. */
 const STEP = 5;
+const BESIDE = 2;
 /** A change smaller than this is not followed at once. */
 const NOTICED = 0.012;
 /** After this long, seconds, even a small change is taken over. */
 const OFTEN = 3;
-/** A camera's grain against the usual one: the sand of single pixels, the soft patches, and these in colour. */
-export type Grain = { sand: number; soft: number; colour: number };
-/** What the usual grain (see `grainOn` in `join.ts`) leaves in a small picture, in brightness and in red; and its sand, see `sandOf`. Of 255. */
-const USUAL: Grain = { soft: 1.85, colour: 1.8, sand: 0.55 };
-/** Only on something this bright is the grain the same everywhere; of 255. */
+/** Only something this bright tells of the grain: the dark is blackened, the light burnt out; of 255. */
 const GREY = { from: 50, to: 185 } as const;
+/** So large a share of the places is told by, the flattest: what has a pattern of its own changes more, most of all if it moves. */
+const FLATTEST = 0.25;
 /** The weakest and the strongest that is believed, against the usual one. */
 const BELIEVED = { least: 0.3, most: 4 } as const;
 const believed = (value: number) => Math.min(Math.max(value, BELIEVED.least), BELIEVED.most);
@@ -80,21 +81,28 @@ export class CameraWatch {
   }
 
   private listen(last: SmallPicture, small: SmallPicture, places: Uint32Array, dt: number) {
-    const [bright, red]: [number[], number[]] = [[], []];
+    const found: { rough: number; bright: number; red: number }[] = [];
     for (const o of places) {
       const [y, was] = [lumaAt(small, o), lumaAt(last, o)];
       if (y < GREY.from || y > GREY.to) continue;
-      bright.push(Math.abs(y - was));
-      red.push(Math.abs(small.data[o]! - y - last.data[o]! + was));
+      const usual = grainOn(y / 255);
+      found.push({
+        rough: roughAt(small, o, y),
+        bright: Math.abs(y - was) / usual,
+        red: Math.abs(small.data[o]! - y - last.data[o]! + was) / usual,
+      });
     }
-    if (bright.length < 150) return;
-    // the calmest third stands still even while the person moves
-    const spread = (off: number[]) =>
-      off.sort((a, b) => a - b)[Math.floor(off.length * 0.3)]! / 0.545;
+    if (found.length < 150) return;
+    const flat = found
+      .sort((a, b) => a.rough - b.rough)
+      .slice(0, Math.ceil(found.length * FLATTEST));
+    // of the steps from one picture to the next half are smaller than this many times the grain
+    const strong = (of: "bright" | "red") =>
+      middleOf(flat.map((place) => place[of]))! / (0.6745 * Math.SQRT2);
     const share = 1 - Math.exp(-dt / 2);
     const { grain } = this;
-    grain.soft += (believed(spread(bright) / USUAL.soft) - grain.soft) * share;
-    grain.colour += (believed(spread(red) / USUAL.colour) - grain.colour) * share;
+    grain.soft += (believed(strong("bright") / USUAL.soft) - grain.soft) * share;
+    grain.colour += (believed(strong("red") / USUAL.colour) - grain.colour) * share;
   }
 
   forget() {
@@ -106,11 +114,19 @@ export class CameraWatch {
 const lumaAt = ({ data }: SmallPicture, o: number) =>
   0.299 * data[o]! + 0.587 * data[o + 1]! + 0.114 * data[o + 2]!;
 
+/** How far something this bright is from being flat: how much brighter or darker it is `BESIDE` pixels off. */
+function roughAt(small: SmallPicture, o: number, bright: number): number {
+  const [across, down] = [4 * BESIDE, 4 * BESIDE * small.width];
+  const off = (by: number) => Math.abs(lumaAt(small, o + by) - bright);
+  return Math.max(off(-across), off(across), off(-down), off(down));
+}
+
+/** Places all over the picture but for the hand, each with `BESIDE` pixels to every side. */
 function placesOf({ width, height }: SmallPicture, { x, y, z, w }: Rect): Uint32Array {
   const places = new Uint32Array(Math.ceil(width / STEP) * Math.ceil(height / STEP));
   let count = 0;
-  for (let row = STEP >> 1; row < height; row += STEP)
-    for (let col = STEP >> 1; col < width; col += STEP) {
+  for (let row = BESIDE; row < height - BESIDE; row += STEP)
+    for (let col = BESIDE; col < width - BESIDE; col += STEP) {
       // the small copy is not mirrored, and its first row is on top
       const [across, up] = [1 - (col + 0.5) / width, 1 - (row + 0.5) / height];
       if (across > x && across < z && up > y && up < w) continue;

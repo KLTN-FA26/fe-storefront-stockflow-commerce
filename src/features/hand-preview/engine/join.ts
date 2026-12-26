@@ -1,4 +1,5 @@
 import { RIM } from "./edge";
+import { GRAIN } from "./grain";
 import { COMMON, SKIN } from "./passes";
 
 /** How much darker skin is right where the thing lies on it. */
@@ -10,6 +11,7 @@ const REDDER = "vec3(1.0, 0.72, 0.85)";
 export const JOIN_PASS = /* glsl */ `
 ${COMMON}
 ${SKIN}
+${GRAIN}
 uniform sampler2D uBones;
 uniform sampler2D uSides;
 uniform sampler2D uEdge;
@@ -23,21 +25,9 @@ uniform vec2 uMove;       // how far the thing goes while the shutter is open, p
 uniform vec4 uMoveBy;     // and how that changes to the right and upwards
 uniform vec2 uMiddle;
 uniform vec4 uThingRect;  // the part of the picture with the thing in it
-uniform vec3 uGrain;      // the camera's grain against the usual one: its sand, its soft patches, and these in colour
-uniform float uBeat;
 uniform float uClose;     // so many pixels are a centimetre of the hand
 out vec4 fragColor;
 
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-float grainAt(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y) - 0.5;
-}
 float lumaOf(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 /** Beside this part of the picture there is nothing of the thing, but what was left there by an earlier picture. */
 bool nearThing(vec2 uv) { return all(greaterThan(uv, uThingRect.xy)) && all(lessThan(uv, uThingRect.zw)); }
@@ -60,25 +50,14 @@ vec4 thingAt(vec2 uv, vec2 move) {
   }
   return vec4(max(wide.rgb * lumaOf(near.rgb) / max(lumaOf(wide.rgb), 1e-4), 0.0), near.a);
 }
-/** The pattern of the camera's grain here, as measured on rooms: a little sand, more of soft patches, and these in colour too. */
-vec3 grainHere() {
-  vec2 at = vUv * uSize + uBeat * vec2(37.0, 17.0);
-  float bright = 3.6 * uGrain.x * grainAt(at / 1.15) + 9.9 * uGrain.y * grainAt(at / 4.3 + 91.0);
-  vec2 colour = 7.0 * uGrain.z * vec2(grainAt(at / 4.6 + 211.0), grainAt(at / 4.9 + 331.0));
-  return vec3(bright + 1.4 * colour.x, bright - 0.71 * colour.x - 0.34 * colour.y, bright + 1.77 * colour.y) / 255.0;
-}
-/** How much of it something this bright has. */
-float grainOn(float y) { return mix(0.45, 1.0, smoothstep(0.0, 0.28, y)) * (1.0 - 0.9 * smoothstep(0.7, 0.96, y)); }
 /** A camera's film: straight up to the lights, then rounding off. */
 vec3 film(vec3 c) { return mix(c, 1.0 - exp(-(c - 0.6) / 0.4) * 0.4, step(0.6, c)); }
 
 /** Skin that the thing keeps the light from. Where the lamp had burnt it out to white, its colour and its grain come back as the light goes. */
-vec3 shaded(vec3 skin, float left, vec3 grain) {
+vec3 shaded(vec3 skin, float left) {
   float burnt = smoothstep(0.5, 0.9, skin.b) * min(2.0 * (1.0 - left), 1.0);
   vec3 own = mix(skin, uTint * 1.1 * max(skin.r, skin.g), burnt) * left;
-  if (burnt < 0.02) return own;
-  vec3 seen = toScreen(own);
-  return toLinear(clamp(seen + burnt * grain * grainOn(dot(seen, vec3(0.299, 0.587, 0.114))), 0.0, 1.0));
+  return burnt < 0.02 ? own : toLinear(grainy(toScreen(own), burnt));
 }
 vec4 edgeAt(vec2 uv) { return foundAt(uEdge, uv, vec4(0.0, 0.0, 1.0, 1.0)); }
 /** How close by the thing's outline runs: a half right at it, nothing some four pixels off. */
@@ -218,21 +197,20 @@ void main() {
     vec2 gap = pick(uGaps, vUv).rg;
     finger = mix(finger, crease * gap.g * lumaOf(finger), gap.r);
   }
-  vec3 grain = grainHere();
-  finger = shaded(finger, left, grain);
+  finger = shaded(finger, left);
   if (left < 0.97 && thing.a < 1.0) {
     float skin = min(edge.g + rimAt(seen, edge), 1.0);
     if (skin < 0.99 && within(vUv)) skin = max(skin, goesOn());
     // hardly any light finds its way in between where they touch
     float crease = 1.0 - ${CREASE.toFixed(2)} * 2.0 * meets(vUv) * smoothstep(0.95, 0.75, left);
-    seen = mix(seen, shaded(seen, left, grain) * crease, skin);
+    seen = mix(seen, shaded(seen, left) * crease, skin);
   }
 
-  vec3 paper = film(thing.rgb / max(thing.a, 1e-3)) * mix(vec3(1.0), 0.35 * crease, slit);
-  paper = toScreen(paper);
-  paper = toLinear(clamp(paper + grain * grainOn(dot(paper, vec3(0.299, 0.587, 0.114))), 0.0, 1.0));
-  vec3 under = mix(seen, paper, thing.a);
-  fragColor = vec4(toScreen(mix(under, finger, cover * step(0.001, thing.a))), 1.0);
+  if (thing.a > 0.0) {
+    vec3 paper = film(thing.rgb / max(thing.a, 1e-3)) * mix(vec3(1.0), 0.35 * crease, slit);
+    seen = mix(seen, toLinear(grainy(toScreen(paper), 1.0)), thing.a);
+  }
+  fragColor = vec4(toScreen(mix(seen, finger, cover * step(0.001, thing.a))), 1.0);
 }
 `;
 
