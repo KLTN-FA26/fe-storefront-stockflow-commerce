@@ -61,10 +61,17 @@ export function stepLabel(step: QuoteRequestProgressStep, quoteStatus?: string |
 }
 
 /**
+ * Since when a step is held for this request: never before it was sent. The BE dates the one that confirms it by the
+ * designs' approval, and only an approved design may be asked for, at times weeks later.
+ */
+const heldSince = (since: string, sentAt: string | undefined): string =>
+  sentAt && Date.parse(sentAt) > Date.parse(since) ? sentAt : since;
+
+/**
  * Under a current step: "2/3 bản" past it when the BE counts them (the design steps, the pricing
  * of the quote), then since when it is held. Under any other nothing, but that it was not needed.
  */
-export function stepDetail(step: QuoteRequestProgressStep): string | null {
+export function stepDetail(step: QuoteRequestProgressStep, sentAt?: string): string | null {
   if (step.state === "SKIPPED") return T.skipped;
   if (step.state !== "CURRENT") return null;
   const parts: string[] = [];
@@ -75,12 +82,18 @@ export function stepDetail(step: QuoteRequestProgressStep): string | null {
   if (counted && step.done != null && step.total != null && step.total > 1) {
     parts.push(T.counted(formatNumber(step.done), formatNumber(step.total)));
   }
-  if (step.since) parts.push(T.since(formatDateTime(step.since)));
+  if (step.since) parts.push(T.since(formatDateTime(heldSince(step.since, sentAt))));
   return parts.length ? parts.join(", ") : null;
 }
 
-/** The BE's steps as the shared stepper draws them; the customer's turn is the quote sent to them. */
-export function progressItems(progress: QuoteRequestProgress): ProgressStepsItem[] {
+/**
+ * The BE's steps as the shared stepper draws them; the customer's turn is the quote sent to them. `sentAt`: when the
+ * request was sent, which the progress itself does not say.
+ */
+export function progressItems(
+  progress: QuoteRequestProgress,
+  sentAt?: string,
+): ProgressStepsItem[] {
   return progress.steps.map((step, index) => {
     // An expired quote says so in its label; no "your turn" and no overdue dot on top of it.
     const expired = expiredQuote(step, progress.quoteStatus);
@@ -88,7 +101,7 @@ export function progressItems(progress: QuoteRequestProgress): ProgressStepsItem
       key: `${step.key}-${index}`,
       label: stepLabel(step, progress.quoteStatus),
       state: STATE[step.state],
-      detail: stepDetail(step),
+      detail: stepDetail(step, sentAt),
       alert: step.overdue && !expired,
       emphasis:
         !expired &&

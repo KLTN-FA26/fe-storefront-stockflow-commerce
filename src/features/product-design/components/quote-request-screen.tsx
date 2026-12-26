@@ -90,7 +90,7 @@ export function QuoteRequestScreen({
   projectId: string;
   requestId: string;
   /** How far the request is, drawn by the page (the feature that reads it is another one). */
-  renderProgress: (requestId: string) => ReactNode;
+  renderProgress: (request: Pick<ProjectQuoteRequest, "id" | "requestedAt">) => ReactNode;
 }) {
   const router = useRouter();
   const projectId = rawProjectId.toLowerCase();
@@ -116,7 +116,7 @@ export function QuoteRequestScreen({
     <RequestBody
       request={request}
       project={project.data}
-      progress={isPastRequest(request) ? null : renderProgress(request.id)}
+      progress={isPastRequest(request) ? null : renderProgress(request)}
       onProject={{ onRetry: () => void project.refetch(), retrying: project.isFetching }}
       stale={
         requests.isError ? (
