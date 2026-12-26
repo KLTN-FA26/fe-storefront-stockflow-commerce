@@ -19,12 +19,15 @@ import { STUDIO_LOAD_MESSAGES } from "./studio-kit";
 import { StudioSkeleton } from "./studio-skeleton";
 import { StudioLoadError, StudioNotFound } from "./studio-states";
 import { StudioWorkspace } from "./studio-workspace";
+import type { InHand } from "./use-live-product";
 
 export type DesignStudioProps = {
   designId: string;
   fonts: FontRegistry;
   /** The product's photo for the flat preview; the app composes it from the catalogue. */
   renderProductPhoto?: (design: Design) => ReactNode;
+  /** The product in the customer's hand; the app composes it with the hand preview. */
+  InHand?: InHand;
   /** Test seam: receives the studio's services each time they change. */
   onServices?: (services: StudioServices) => void;
   /** Test seam: draws the review files in place of the canvases (jsdom has none). */
@@ -71,6 +74,7 @@ function LoadedDesignStudio({
   designId,
   fonts,
   renderProductPhoto,
+  InHand,
   onServices,
   exportRenderer,
 }: DesignStudioProps) {
@@ -114,6 +118,7 @@ function LoadedDesignStudio({
         assets={assets.data}
         fonts={fonts}
         productPhoto={renderProductPhoto?.(design.data)}
+        InHand={InHand}
         onServices={onServices}
         exportRenderer={exportRenderer}
       />

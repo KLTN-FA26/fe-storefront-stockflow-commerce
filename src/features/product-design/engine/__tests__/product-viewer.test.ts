@@ -631,6 +631,18 @@ describe("ProductViewer", () => {
     expect(Math.abs(position.x - target.x)).toBeLessThan(1e-6);
   });
 
+  it("tells how far round from its home view the product is seen", () => {
+    const { viewer } = setup();
+    viewer.setModel(bagM, createSurfaces(bagM));
+    expect(viewer.turned).toBeCloseTo(0, 6);
+    viewer.focusSurface("RIGHT");
+    expect(viewer.turned).toBeCloseTo(Math.PI / 2, 6);
+
+    viewer.setModel(cup12oz, createSurfaces(cup12oz));
+    viewer.setHomeAround(0.25);
+    expect(viewer.turned).toBeCloseTo(0, 6);
+  });
+
   it("does not turn to a face while the customer has it in hand", () => {
     const { viewer } = setup();
     viewer.setModel(bagM, createSurfaces(bagM));

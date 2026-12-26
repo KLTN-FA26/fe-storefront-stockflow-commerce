@@ -10,6 +10,7 @@ import { useEditorState, useStudio } from "./studio-context";
 import { useFullscreen } from "./use-fullscreen";
 import { useSurfaceRenderer } from "./use-surface-renderer";
 import { ViewerControls, ViewerHint } from "./viewer-bar";
+import { useLiveProduct, type InHand, type LiveProduct } from "./use-live-product";
 import { ViewerCanvas } from "./viewer-canvas";
 
 const motionWelcome = () => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -24,12 +25,14 @@ const NO_LID: LidState = { present: false, open: false };
  * over the product). `onUnavailable` hands over to the flat preview (the model cannot be built, the context is
  * lost, a render fails). "Toàn màn hình" shows `fullscreenTarget`, the whole preview panel, so the colour
  * disclaimer (source: `.claude/rules/mode-b-storefront.md`, Module 12) stays on screen with the model.
+ * "Cầm thử trên tay" shows the product with its artwork in the customer's hand (`InHand`), over the page.
  */
 export function Viewer3D({
   onUnavailable,
   fullscreenTarget,
   onUnfold,
   onHide,
+  InHand,
 }: {
   onUnavailable: () => void;
   fullscreenTarget: RefObject<HTMLElement | null>;
@@ -37,6 +40,7 @@ export function Viewer3D({
   onUnfold?: (() => void) | undefined;
   /** Present while the customer may hide the view. */
   onHide?: (() => void) | undefined;
+  InHand?: InHand | undefined;
 }) {
   const { editor, surfaces, template, printConfig, viewerRef: studioViewerRef } = useStudio();
   const readOnly = useEditorState((s) => s.readOnly);
@@ -71,11 +75,22 @@ export function Viewer3D({
     next.setHomeAround(homeAround({ editor, printConfig, template, surfaces })),
   );
 
+  const { painted, lend } = useLiveProduct();
   const textures = useSurfaceRenderer({
     surfaces,
     editor,
-    onTexture: (code, canvas) => viewerRef.current?.setSurfaceTexture(code, canvas),
+    onTexture: (code, canvas) => {
+      viewerRef.current?.setSurfaceTexture(code, canvas);
+      painted(canvas);
+    },
   });
+  const [inHand, setInHand] = useState<LiveProduct | null>(null);
+  /** The hand covers the page: a full-screen view would lie over it, and this one need not turn behind it. */
+  const hold = (product: LiveProduct | null) => {
+    if (product && fullscreen) toggleFullscreen();
+    viewerRef.current?.setAutoRotate(autoRotate && !product);
+    setInHand(product);
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -143,6 +158,7 @@ export function Viewer3D({
         lid={lid}
         onLid={(open) => viewerRef.current?.setLid(open)}
         onUnfold={onUnfold}
+        onHold={InHand && (() => hold(lend(textures, viewerRef.current?.turned ?? 0)))}
         autoRotate={autoRotate}
         onAutoRotate={(on) => {
           setAutoRotate(on);
@@ -152,6 +168,7 @@ export function Viewer3D({
         onFullscreen={toggleFullscreen}
         onHide={onHide}
       />
+      {InHand && inHand ? <InHand product={inHand} onClose={() => hold(null)} /> : null}
     </div>
   );
 }

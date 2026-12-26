@@ -301,6 +301,11 @@ export class ProductViewer {
     this.turnTo(azimuth, this.rig.view().elevation);
   }
 
+  /** How far round from its home view the customer sees the product, radians, going to its right. */
+  get turned(): number {
+    return this.rig.turned;
+  }
+
   private turnTo(azimuth: number, elevation: number): void {
     if (!this.model) return;
     this.rig.turnTo(azimuth, elevation);

@@ -10,7 +10,9 @@ import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { DesignStudio } from "../components/studio/design-studio";
 import type { StudioServices } from "../components/studio/studio-context";
+import type { LiveProduct } from "../components/studio/use-live-product";
 import { COLOR_DISCLAIMER } from "../components/color-disclaimer";
+import { setBackground } from "../engine";
 import { designKeys, printConfigKeys } from "../queries";
 import { cupWithText, designBackend, submitElsewhere } from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
@@ -28,6 +30,7 @@ const built = vi.hoisted(
       setModel: ReturnType<typeof vi.fn>;
       whenModelReady: ReturnType<typeof vi.fn>;
       screenshot: ReturnType<typeof vi.fn>;
+      turned: number;
       lose(): void;
       fail(): void;
       /** Says what the real viewer's `model3d` event says. */
@@ -71,6 +74,7 @@ vi.mock("../engine", async (importOriginal) => {
     readonly setMarks = vi.fn();
     readonly hold = vi.fn();
     readonly scale = 3;
+    turned = 0;
     constructor() {
       built.push(this);
     }
@@ -117,6 +121,8 @@ const requestFullscreen = vi.fn(async () => undefined);
 
 beforeEach(() => {
   built.length = 0;
+  // What one test has drawn would be offered to the next as an unsent draft.
+  window.localStorage.clear();
   signIn();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   // jsdom has no Fullscreen API.
@@ -555,5 +561,103 @@ describe("the studio's export renderer and the .glb", () => {
 
     expect(viewer.whenModelReady).not.toHaveBeenCalled();
     expect(viewer.screenshot).toHaveBeenCalled();
+  });
+});
+
+describe("the product in the customer's hand", () => {
+  const holdIt = () => screen.getByRole("button", { name: "Cầm thử trên tay" });
+  const giveBack = () => screen.getByRole("button", { name: /^Thả/ });
+  async function openWithHand(id: string = MOCK_DESIGN_IDS.draft) {
+    await designBackend();
+    const studio: { services?: StudioServices } = {};
+    const InHand = vi.fn(({ product, onClose }: { product: LiveProduct; onClose: () => void }) => (
+      <button onClick={onClose}>Thả {product.title}</button>
+    ));
+    renderWithProviders(
+      <DesignStudio
+        designId={id}
+        fonts={TEST_FONTS}
+        onServices={(services) => {
+          studio.services = services;
+        }}
+        InHand={InHand}
+      />,
+    );
+    await screen.findByRole("img", { name: /Mô hình 3D của sản phẩm/ }, OPENED);
+    return { studio, held: () => InHand.mock.lastCall![0].product };
+  }
+
+  it("is offered only where the app can show it", async () => {
+    await openBag();
+
+    expect(screen.queryByRole("button", { name: "Cầm thử trên tay" })).not.toBeInTheDocument();
+  });
+
+  it("is the one being drawn, from the side being looked at; the view turns no more until it is given back", async () => {
+    const user = userEvent.setup();
+    const { held } = await openWithHand();
+    const viewer = built.at(-1)!;
+    await user.click(screen.getByRole("button", { name: "Tự xoay" }));
+    viewer.turned = 1.2;
+
+    await user.click(holdIt());
+
+    expect(held()).toMatchObject({ model: { kind: "parametric-bag" }, turned: 1.2 });
+    expect(viewer.setAutoRotate).toHaveBeenLastCalledWith(false);
+
+    await user.click(giveBack());
+
+    expect(screen.queryByRole("button", { name: /^Thả/ })).not.toBeInTheDocument();
+    expect(viewer.setAutoRotate).toHaveBeenLastCalledWith(true);
+  });
+
+  it("tells of what is painted anew for as long as somebody listens", async () => {
+    const { studio, held } = await openWithHand();
+    await userEvent.click(holdIt());
+    const painted = vi.fn();
+    const hush = held().onPaint(painted);
+    const paint = (color: "#112233" | "#445566") =>
+      act(() =>
+        studio.services!.editor.apply((doc) =>
+          setBackground(doc, "FRONT", { kind: "color", color }),
+        ),
+      );
+
+    paint("#112233");
+    await waitFor(() => expect(painted).toHaveBeenCalledWith(expect.any(HTMLCanvasElement)));
+    hush();
+    painted.mockClear();
+    paint("#445566");
+    await new Promise((done) => setTimeout(done, 100));
+    expect(painted).not.toHaveBeenCalled();
+  });
+
+  it("leaves the full screen, which would lie over it", async () => {
+    const user = userEvent.setup();
+    const exitFullscreen = vi.fn(async () => undefined);
+    await openWithHand();
+    await user.click(screen.getByRole("button", { name: "Toàn màn hình" }));
+    const panel = requestFullscreen.mock.contexts[0] as HTMLElement;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: panel });
+    Object.defineProperty(document, "exitFullscreen", {
+      configurable: true,
+      value: exitFullscreen,
+    });
+    act(() => void document.dispatchEvent(new Event("fullscreenchange")));
+
+    await user.click(holdIt());
+
+    expect(exitFullscreen).toHaveBeenCalledOnce();
+    expect(giveBack()).toBeInTheDocument();
+    delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+    delete (document as { exitFullscreen?: unknown }).exitFullscreen;
+  });
+
+  it("can be held too when the design may only be looked at", async () => {
+    const { held } = await openWithHand(MOCK_DESIGN_IDS.pending);
+
+    await userEvent.click(holdIt());
+
+    expect(held().model.kind).toBe("parametric-cup");
   });
 });

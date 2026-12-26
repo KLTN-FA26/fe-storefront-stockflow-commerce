@@ -3,6 +3,7 @@
 import {
   Expand,
   Focus,
+  Hand,
   Package,
   PackageOpen,
   PanelRightClose,
@@ -69,9 +70,27 @@ export function ViewerStrip({
 const WORDS = {
   sm: { icon: "@sm:mr-1.5", text: "@sm:inline" },
   md: { icon: "@md:mr-1.5", text: "@md:inline" },
+  "30rem": { icon: "@min-[30rem]:mr-1.5", text: "@min-[30rem]:inline" },
   lg: { icon: "@lg:mr-1.5", text: "@lg:inline" },
   xl: { icon: "@xl:mr-1.5", text: "@xl:inline" },
+  "2xl": { icon: "@2xl:mr-1.5", text: "@2xl:inline" },
+  "3xl": { icon: "@3xl:mr-1.5", text: "@3xl:inline" },
 } as const;
+type Width = keyof typeof WORDS;
+
+/**
+ * From what width on each control has its words, with what stands beside it: holding the product first, then the rarer
+ * ones (the lid, the faces laid flat), and "Nhìn thẳng", whose icon says enough, last.
+ */
+function wordsOf(is: { held: boolean; lid: boolean; faces: boolean }): {
+  hold: Width;
+  rare: Width;
+  home: Width;
+} {
+  if (is.lid) return { hold: "xl", rare: is.held ? "2xl" : "lg", home: is.held ? "3xl" : "xl" };
+  if (is.faces) return { hold: "30rem", rare: is.held ? "xl" : "md", home: is.held ? "2xl" : "lg" };
+  return { hold: "md", rare: "md", home: is.held ? "lg" : "sm" };
+}
 
 /** A control with its words where the strip is as wide as `wordsFrom`; else its icon, the words in a tooltip. */
 export function WordedControl({
@@ -84,7 +103,7 @@ export function WordedControl({
   label: string;
   icon: LucideIcon;
   onClick: () => void;
-  wordsFrom?: keyof typeof WORDS;
+  wordsFrom?: Width;
 }) {
   const words = useRef<HTMLSpanElement>(null);
   const [isTipOpen, setTipOpen] = useState(false);
@@ -116,7 +135,7 @@ export function WordedControl({
 
 /**
  * The 3D view's strip: smaller, larger, the whole product from the front, the lid of a box that has one, the faces of
- * a product with several laid flat, turning by itself, full screen.
+ * a product with several laid flat, the product in the customer's hand, turning by itself, full screen.
  */
 export function ViewerControls({
   room,
@@ -125,6 +144,7 @@ export function ViewerControls({
   lid,
   onLid,
   onUnfold,
+  onHold,
   autoRotate,
   onAutoRotate,
   fullscreen,
@@ -138,12 +158,15 @@ export function ViewerControls({
   onLid: (open: boolean) => void;
   /** Lays the product flat; absent for one of a single face, which the drawing shows flat already. */
   onUnfold?: (() => void) | undefined;
+  /** Shows the product in the customer's hand; absent where nothing can. */
+  onHold?: (() => void) | undefined;
   autoRotate: boolean;
   onAutoRotate: (on: boolean) => void;
   fullscreen: boolean;
   onFullscreen: () => void;
   onHide?: (() => void) | undefined;
 }) {
+  const words = wordsOf({ held: !!onHold, lid: lid.present, faces: !!onUnfold });
   const end = (
     <>
       <Tooltip>
@@ -180,16 +203,10 @@ export function ViewerControls({
       >
         <ZoomIn aria-hidden />
       </StudioIconButton>
-      {/* The rarer controls have their words first: this one's icon says enough. */}
-      <WordedControl
-        label="Nhìn thẳng"
-        icon={Focus}
-        onClick={onHome}
-        wordsFrom={lid.present ? "xl" : onUnfold ? "lg" : "sm"}
-      />
+      <WordedControl label="Nhìn thẳng" icon={Focus} onClick={onHome} wordsFrom={words.home} />
       {lid.present ? (
         <WordedControl
-          wordsFrom="lg"
+          wordsFrom={words.rare}
           label={lid.open ? "Đóng nắp" : "Mở nắp"}
           icon={lid.open ? Package : PackageOpen}
           onClick={() => onLid(!lid.open)}
@@ -200,8 +217,16 @@ export function ViewerControls({
           label="Trải phẳng"
           icon={UnfoldHorizontal}
           onClick={onUnfold}
-          wordsFrom={lid.present ? "lg" : "md"}
+          wordsFrom={words.rare}
           {...FOLD_ATTRIBUTE}
+        />
+      ) : null}
+      {onHold ? (
+        <WordedControl
+          label="Cầm thử trên tay"
+          icon={Hand}
+          onClick={onHold}
+          wordsFrom={words.hold}
         />
       ) : null}
     </ViewerStrip>
