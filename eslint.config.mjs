@@ -17,7 +17,24 @@ const eslintConfig = defineConfig([
           ignoreRestSiblings: true,
         },
       ],
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "next/navigation",
+              importNames: ["usePathname"],
+              message:
+                "Use usePagePath (@/hooks/use-page-path): on Vercel the home page is drawn again at /index.",
+            },
+          ],
+        },
+      ],
     },
+  },
+  {
+    files: ["src/hooks/use-page-path.ts"],
+    rules: { "no-restricted-imports": "off" },
   },
 ]);
 

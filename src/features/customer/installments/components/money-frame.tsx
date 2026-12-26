@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import { DeskCover, DeskTitle, deskColumn, deskTab } from "@/components/storefront/desk/desk-page";
 import { STORE_ROUTES } from "@/constants";
+import { usePagePath } from "@/hooks/use-page-path";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format/money";
 
@@ -78,7 +78,7 @@ function DueNow() {
  * window while the list goes by; on a narrow window it stands between the two.
  */
 export function MoneyFrame({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   return (
     <div data-full="" className="grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr]">
       <div className="col-start-1 row-start-1">

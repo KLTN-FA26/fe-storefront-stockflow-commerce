@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import { COMPANY_PLACES, deskPlaceAt } from "@/constants/desk-pages";
+import { usePagePath } from "@/hooks/use-page-path";
 
 import { DeskCover, DeskTitle, deskColumn, deskTab } from "./desk-page";
 
@@ -19,7 +19,7 @@ export function CompanyFrame({
   head?: ReactNode;
   children: ReactNode;
 }) {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const place = deskPlaceAt(pathname);
   return (
     <div data-full="">

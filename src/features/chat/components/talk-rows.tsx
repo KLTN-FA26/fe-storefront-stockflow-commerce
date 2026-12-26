@@ -1,6 +1,5 @@
-import { usePathname } from "next/navigation";
-
 import { STORE_ROUTES } from "@/constants";
+import { usePagePath } from "@/hooks/use-page-path";
 
 import { ListPagination } from "@/components/storefront/list-pagination";
 
@@ -19,7 +18,7 @@ export function TalkRows({
   talks: TalkList;
   projectOnScreen: string | null;
 }) {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const { open, ended, starts, searching, retryProjects } = talks;
   const page = talks.list.data;
   // `/chat?projectId=` shows the project's current conversation without naming it.

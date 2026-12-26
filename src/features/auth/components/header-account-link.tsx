@@ -1,9 +1,8 @@
 "use client";
 
 import { IntentLink as Link } from "@/components/storefront/intent-link";
-import { usePathname } from "next/navigation";
-
 import { APP_ROUTES, OPEN_ACCOUNT_LABEL } from "@/constants";
+import { usePagePath } from "@/hooks/use-page-path";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { cn } from "@/lib/cn";
 
@@ -35,7 +34,7 @@ export function HeaderAccountLink({ className }: { className: string }) {
 /** The request for a business account, next to the sign-in link: only a visitor has a use for it. */
 export function HeaderOpenAccountLink({ className }: { className: string }) {
   const signedIn = useSignedIn();
-  const here = usePathname() === APP_ROUTES.openAccount;
+  const here = usePagePath() === APP_ROUTES.openAccount;
   if (signedIn === undefined) return <Unknown className={className}>{OPEN_ACCOUNT_LABEL}</Unknown>;
   if (signedIn) return null;
   return (

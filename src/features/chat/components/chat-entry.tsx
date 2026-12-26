@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { usePagePath } from "@/hooks/use-page-path";
 import { PERM } from "@/lib/auth/permission-codes";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
@@ -31,7 +31,7 @@ export function useUnreadChatMessages(): number {
 /** The header's chat entry with its unread badge. */
 export function ChatHeaderLink({ className }: { className: string }) {
   const count = useUnreadChatMessages();
-  const here = isCurrentPath(usePathname(), STORE_ROUTES.chat.list);
+  const here = isCurrentPath(usePagePath(), STORE_ROUTES.chat.list);
   return (
     <Link
       href={STORE_ROUTES.chat.list}

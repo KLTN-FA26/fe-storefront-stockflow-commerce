@@ -1,9 +1,9 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 import { deskToneAt } from "@/constants/desk-pages";
+import { usePagePath } from "@/hooks/use-page-path";
 import { cn } from "@/lib/cn";
 
 import "./desk.css";
@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
  * everywhere on the site. Cards here have no shade: what stands in a section needs no box around it.
  */
 export function DeskFrame({ children }: { children: ReactNode }) {
-  const tone = deskToneAt(usePathname()) ?? "moss";
+  const tone = deskToneAt(usePagePath()) ?? "moss";
   // Dialogs and lists open outside the page, on `body`: they get its paper and its inks from there.
   useEffect(() => {
     const { dataset } = document.body;

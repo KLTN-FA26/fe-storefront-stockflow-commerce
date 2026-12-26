@@ -1,9 +1,9 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { usePagePath } from "@/hooks/use-page-path";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { cn } from "@/lib/cn";
 
@@ -51,7 +51,7 @@ export function hidesChatFab(pathname: string | null | undefined): boolean {
  * goes with the button, so the chat pages keep their full height.
  */
 export function ChatFab({ spaceClassName }: ChatFabProps) {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const signedIn = useSignedIn();
   // The chat needs a session: a visitor on a public page would be sent to the login page.
   if (signedIn !== true || hidesChatFab(pathname)) return null;
