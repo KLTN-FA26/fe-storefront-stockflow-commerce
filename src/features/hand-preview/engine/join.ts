@@ -202,7 +202,7 @@ void main() {
     float skin = min(edge.g + rimAt(seen, edge), 1.0);
     if (skin < 0.99 && within(vUv)) skin = max(skin, goesOn());
     // hardly any light finds its way in between where they touch
-    float crease = 1.0 - ${CREASE.toFixed(2)} * 2.0 * meets(vUv) * smoothstep(0.95, 0.75, left);
+    float crease = 1.0 - ${CREASE.toFixed(2)} * 2.0 * meets(vUv) * (1.0 - smoothstep(0.75, 0.95, left));
     seen = mix(seen, shaded(seen, left) * crease, skin);
   }
 

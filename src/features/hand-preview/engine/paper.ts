@@ -150,7 +150,7 @@ Taken takenBy(int i, vec3 at, vec3 n) {
   t = max(dot(a + k * ab - at, uToward), 0.0);
   float off = length(a + k * ab - at - t * uToward) - mix(uLimbFrom[i].w, uLimbTo[i].w, k);
   float wide = 1.5 + 0.42 * t;
-  float lamp = smoothstep(wide, -wide, off) * smoothstep(0.0, r, t);
+  float lamp = (1.0 - smoothstep(-wide, wide, off)) * smoothstep(0.0, r, t);
   return Taken(d / l, s * max(high, 0.0) * (ends.x + ends.y) / 3.1416 * bright, asin(min(s, 1.0)), lamp);
 }
 
@@ -225,7 +225,7 @@ const IN_ROOM = /* glsl */ `
   reflectedLight.directDiffuse = vec3(0.0);
   reflectedLight.directSpecular *= left.y * shine;
   reflectedLight.indirectDiffuse = lit * diffuseColor.rgb;
-  vec3 mirrored = left.x * mix(shine, roomAt(glance) / ${ROOM_BEHIND.toFixed(1)}, smoothstep(0.3, -0.6, glance.z));
+  vec3 mirrored = left.x * mix(shine, roomAt(glance) / ${ROOM_BEHIND.toFixed(1)}, 1.0 - smoothstep(-0.6, 0.3, glance.z));
   reflectedLight.indirectSpecular *= mirrored;
 #ifdef USE_CLEARCOAT
   clearcoatSpecularDirect *= left.y * shine;
