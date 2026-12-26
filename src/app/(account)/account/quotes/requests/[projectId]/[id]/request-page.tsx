@@ -8,7 +8,9 @@ export function RequestPage(request: { projectId: string; requestId: string }) {
   return (
     <QuoteRequestScreen
       {...request}
-      renderProgress={(requestId) => <QuoteRequestProgress requestId={requestId} />}
+      renderProgress={({ id, requestedAt }) => (
+        <QuoteRequestProgress requestId={id} sentAt={requestedAt} />
+      )}
     />
   );
 }

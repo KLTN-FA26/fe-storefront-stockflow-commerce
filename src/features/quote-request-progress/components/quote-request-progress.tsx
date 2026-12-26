@@ -19,7 +19,14 @@ import { ProgressList } from "./progress-list";
  * review, the quote priced and written, sent, answered. Loads on its own so a failure never hides
  * the request; a request the BE does not answer for (404) shows nothing.
  */
-export function QuoteRequestProgress({ requestId }: { requestId: string }) {
+export function QuoteRequestProgress({
+  requestId,
+  sentAt,
+}: {
+  requestId: string;
+  /** When the request was sent: no step of it is told to be held since before. */
+  sentAt?: string;
+}) {
   // sales-quotes:READ, which the CUSTOMER role holds; an account without it is not asked.
   const allowed = useHasPermission(PERM.quotesRead);
   const { data, isPending, error, refetch, isFetching } = useQuoteRequestProgress(
@@ -56,7 +63,11 @@ export function QuoteRequestProgress({ requestId }: { requestId: string }) {
 
   return (
     <div aria-live="polite">
-      <ProgressList steps={progressItems(data)} label={T.ariaLabel} alertLabel={T.overdue} />
+      <ProgressList
+        steps={progressItems(data, sentAt)}
+        label={T.ariaLabel}
+        alertLabel={T.overdue}
+      />
       {quote ? (
         <p className="text-note mt-2">
           <Link

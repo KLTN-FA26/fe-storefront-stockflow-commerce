@@ -32,9 +32,10 @@ const step = (
  * fields.
  */
 function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
-  const statuses = row.lines
-    .map((line) => ctx.state().designs.find((d) => d.id === line.designId)?.status ?? "ARCHIVED")
-    .filter((status) => status !== "ARCHIVED");
+  const designs = row.lines
+    .flatMap(({ designId }) => ctx.state().designs.find(({ id }) => id === designId) ?? [])
+    .filter(({ status }) => status !== "ARCHIVED");
+  const statuses = designs.map(({ status }) => status);
   const total = statuses.length;
   const passedSales = statuses.filter((s) => s === "PENDING_REVIEW" || s === "APPROVED").length;
   const approved = statuses.filter((s) => s === "APPROVED").length;
@@ -80,9 +81,15 @@ function stepsOf(ctx: StoreContext, row: ProjectQuoteRequestRow): Step[] {
       }),
     );
   } else if (technicalDone && row.status === "OPEN") {
-    // HOP-DONG-API 18/12 §7: every design approved, the request still open - Sales confirm it next.
+    // HOP-DONG-API 18/12 §7: every design approved, the request still open - Sales confirm it next. The BE dates that by
+    // the last approval, which mostly lies before the request.
+    const approvals = designs.flatMap(({ approvedAt }) => approvedAt ?? []).sort();
     steps.push(
-      step("PREPARING_QUOTE", "CURRENT", "SALES", { phase: "CONFIRMING", since, ...counts }),
+      step("PREPARING_QUOTE", "CURRENT", "SALES", {
+        phase: "CONFIRMING",
+        since: approvals.at(-1) ?? since,
+        ...counts,
+      }),
     );
   } else {
     steps.push(step("PREPARING_QUOTE", "TODO", "SALES", counts));

@@ -91,7 +91,7 @@ const show = ({ id, projectId }: Pick<Asked, "id" | "projectId">, client?: Query
     <QuoteRequestScreen
       projectId={projectId}
       requestId={id}
-      renderProgress={(requestId) => <p>Tiến độ {requestId}</p>}
+      renderProgress={({ id: requestId }) => <p>Tiến độ {requestId}</p>}
     />,
     client ? { client } : {},
   );

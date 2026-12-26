@@ -126,6 +126,13 @@ describe("quote request progress: labels", () => {
     expect(stepDetail(steps[0]!)).toBeNull();
   });
 
+  it("dates no step before the request was sent, though its designs were approved long before", () => {
+    // BE QuoteRequestProgress.of: SALES_CONFIRM is held since the last design was approved.
+    const confirming = { ...steps[2]!, phase: "CONFIRMING" as const };
+    expect(stepDetail(confirming, "2026-12-25T09:06:00Z")).toBe("từ 25/12/2026 16:06");
+    expect(stepDetail(confirming, "2026-12-14T03:00:00Z")).toBe("từ 15/12/2026 10:00");
+  });
+
   it("counts the priced designs while pricing only, not while the quote is written", () => {
     const drafting = { ...steps[2]!, phase: "DRAFTING" as const, done: 3, total: 3 };
     expect(stepDetail(drafting)).toBe("từ 15/12/2026 10:00");
@@ -209,6 +216,14 @@ describe("quote request progress: component", () => {
       null,
       null,
     ]);
+  });
+
+  it("tells the step it stands at since the request was sent, when its designs were approved before", async () => {
+    answer(() => pricing);
+    renderWithProviders(
+      <QuoteRequestProgress requestId={requestId} sentAt="2026-12-25T09:06:00Z" />,
+    );
+    expect(await screen.findByText("2/3 bản, từ 25/12/2026 16:06")).toBeInTheDocument();
   });
 
   it("says that a step is overdue in words", async () => {
