@@ -89,6 +89,34 @@ describe("compose", () => {
     expect(base("print").some((o) => o.op === "guides")).toBe(false);
   });
 
+  it("over the cup's picture stops the background at the frame, fades what is past it and drops the outline", () => {
+    const printed = cupBody.outline();
+    const ops = compose({ ...input, target: "editor", behind: { printed, areaLine: false } });
+    expect(ops.map((o) => o.op)).toEqual([
+      "save",
+      "clip",
+      "save",
+      "clip",
+      "fill",
+      "restore",
+      "image",
+      "text",
+      "restore",
+      "guides",
+    ]);
+    expect(ops[3]).toEqual({ op: "clip", path: printed });
+    expect(ops.at(-1)).toEqual({ op: "guides", guides: [], shadeOutside: printed, fade: true });
+
+    const lined = compose({ ...input, target: "editor", behind: { printed, areaLine: true } });
+    expect(opOf(lined, "guides")?.guides.map((g) => g.kind)).toEqual(["area"]);
+  });
+
+  it("ignores the cup's picture everywhere but in the editor: the print file is the same", () => {
+    const behind = { printed: cupBody.outline(), areaLine: true };
+    for (const target of ["print", "texture", "preview"] as const)
+      expect(compose({ ...input, target, behind })).toEqual(base(target));
+  });
+
   it("shades outside the trim and carries the surface guides after restore", () => {
     const ops = base("editor");
     expect(ops.at(-2)!.op).toBe("restore");

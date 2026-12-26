@@ -214,6 +214,7 @@ export { MAX_STRENGTH, MIN_STRENGTH, removeGround } from "./assets/remove-backgr
 // Preflight
 export { runPreflight } from "./preflight/run";
 export { facePrinted } from "./surfaces/print-frames";
+export { cupBehind, unionRect, type PictureExtent } from "./surfaces/cup-behind";
 export { FRAME_VIEW_MARGIN_MM, frameSides, frameView } from "./surfaces/frame-view";
 export {
   BACKGROUND_IN_FRAMES_MESSAGE,
@@ -295,6 +296,7 @@ export {
   buildGlbScene,
   disposeGlbScene,
   disposeGlbTree,
+  forgetGlbFailure,
   loadGlb,
   Model3dError,
   paperColours,

@@ -34,6 +34,8 @@ export type StudioWorkspaceProps = {
   productPhoto?: ReactNode;
   onServices?: ((services: StudioServices) => void) | undefined;
   exportRenderer?: ExportRenderer | undefined;
+  /** The product's 3D file failed or took too long: a draft is not opened (`ProductPictureProvider`). */
+  onModelFailed?: (() => void) | undefined;
 };
 
 /**

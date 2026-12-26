@@ -12,6 +12,14 @@ import { pinDocumentImages } from "./use-asset-images";
 // What the studio (`useStudioServices`) and a design loaded without it (`loadDesignSession`) both
 // build to draw a design: the same kit, and the same words for a design that cannot be opened.
 
+/** What the customer calls the product being designed. */
+export const modelNoun = ({ model }: Pick<CustomizationTemplate, "model">) =>
+  model.kind === "parametric-bag" ? "túi" : "ly";
+
+/** The product's 3D file did not come: the studio is not opened (owner decision 2026-12-26). */
+export const modelFailedMessage = (template: Pick<CustomizationTemplate, "model">) =>
+  `Không tải được mẫu ${modelNoun(template)}. Vui lòng kiểm tra kết nối mạng rồi thử lại; nếu vẫn vậy, hãy liên hệ cửa hàng.`;
+
 /** Decoded proxy images kept at most, beyond those the document places (a 2048 px proxy is 16 MB). */
 const IMAGE_CACHE_BYTES = 256 * 1024 * 1024;
 

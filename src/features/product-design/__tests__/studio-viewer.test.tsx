@@ -48,6 +48,10 @@ vi.mock("../engine", async (importOriginal) => {
     });
     readonly whenModelReady = vi.fn(async () => undefined);
     readonly screenshot = vi.fn(async () => new Blob([new Uint8Array([5])]));
+    readonly productPicture = vi.fn(async () => ({
+      blob: new Blob([new Uint8Array([6])]),
+      extent: { halfWidthMm: 46, topMm: 115, bottomMm: -4 },
+    }));
     readonly setSurfaceTexture = vi.fn();
     readonly setAutoRotate = vi.fn();
     readonly resetView = vi.fn();
@@ -288,7 +292,7 @@ describe("the status line of a .glb model", () => {
     await openCupWithModel();
     const viewer = built.at(-1)!;
     const count = built.length;
-    act(() => viewer.emit({ status: "failed" }));
+    act(() => viewer.emit({ status: "ready" }));
 
     // The card starts folded: open it, then fold it again.
     await userEvent.click(screen.getByRole("button", { name: "Mở lại bản xem trước" }));

@@ -14,6 +14,7 @@ import {
   MeshStandardMaterial,
   NeutralToneMapping,
   type Object3D,
+  OrthographicCamera,
   PlaneGeometry,
   PMREMGenerator,
   SRGBColorSpace,
@@ -808,6 +809,63 @@ describe("ProductViewer", () => {
     canvas.toBlob = (callback) => callback(null);
     viewer.setModel(cup12oz, createSurfaces(cup12oz));
     await expect(viewer.screenshot({ width: 10, height: 10 })).rejects.toThrow();
+  });
+
+  it("photographs the bare product from the front, then puts the view back", async () => {
+    stubFrames();
+    getContext.mockImplementation(((id: string) =>
+      id === "2d" ? fakeContext2d() : null) as typeof HTMLCanvasElement.prototype.getContext);
+    const { viewer, renderer, canvas } = setup();
+    canvas.toBlob = (callback) => callback(new Blob(["png"], { type: "image/png" }));
+    setLayout(canvas, 400, 300);
+    viewer["resize"]();
+    viewer.setModel(cup12oz, createSurfaces(cup12oz));
+    viewer.setSurfaceTexture("BODY", document.createElement("canvas"));
+    const { model } = viewer as unknown as { model: Group };
+    const visible = () => {
+      const names: string[] = [];
+      model.traverse((o) => void (o instanceof Mesh && o.visible && names.push(o.name)));
+      return names;
+    };
+    const before = visible();
+    expect(before).toContain("body-print");
+    expect(before).toContain(""); // the ground shadow
+    const shot: { names: string[]; camera: unknown }[] = [];
+    renderer.render.mockImplementation((_scene: unknown, camera: unknown) => {
+      shot.push({ names: visible(), camera });
+    });
+    renderer.setSize.mockClear();
+
+    const { blob, extent } = await viewer.productPicture(1000);
+
+    expect(blob.type).toBe("image/png");
+    expect(shot[0]!.names).toEqual(["body", "wall", "rim", "bottom", "inner"]);
+    expect(shot[0]!.camera).toBeInstanceOf(OrthographicCamera);
+    // The cup's own 90 mm mouth and 112 mm height, with a little room.
+    expect(2 * extent.halfWidthMm).toBeGreaterThan(90);
+    expect(2 * extent.halfWidthMm).toBeLessThan(96);
+    expect(extent.topMm).toBeGreaterThan(112);
+    const [width, height] = renderer.setSize.mock.calls[0]!;
+    expect(height).toBe(1000);
+    expect(width / height).toBeCloseTo(
+      (2 * extent.halfWidthMm) / (extent.topMm - extent.bottomMm),
+      2,
+    );
+    expect(renderer.setSize.mock.calls.at(-1)).toEqual([400, 300, false]);
+    expect(shot.at(-1)!.camera).toBe(viewer["camera"]);
+    expect(visible()).toEqual(before);
+  });
+
+  it("photographs the product while the canvas is hidden, and says so when it cannot", async () => {
+    const { viewer, renderer, canvas } = setup();
+    await expect(viewer.productPicture(100)).rejects.toThrow(); // no product yet
+    viewer.setModel(cup12oz, createSurfaces(cup12oz));
+    canvas.toBlob = (callback) => callback(new Blob(["png"]));
+    renderer.setSize.mockClear();
+    await viewer.productPicture(100);
+    expect(renderer.setSize).toHaveBeenCalledTimes(1); // no laid-out size to go back to
+    canvas.toBlob = (callback) => callback(null);
+    await expect(viewer.productPicture(100)).rejects.toThrow();
   });
 
   it("stops rendering after dispose and ignores later calls", () => {

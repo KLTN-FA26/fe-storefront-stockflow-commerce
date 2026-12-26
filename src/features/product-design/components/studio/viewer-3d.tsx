@@ -14,6 +14,7 @@ import { hitTest, ProductViewer } from "../../engine";
 import { homeAround } from "./home-around";
 import { Model3dStatusLine, useModel3dStatus } from "./model3d-status";
 import { PreviewCardHeader, type PreviewCardControls } from "./preview-card";
+import { useProductPicture } from "./product-picture";
 import { useStudio } from "./studio-context";
 import { useSurfaceRenderer } from "./use-surface-renderer";
 import { ViewerTitle, ViewerToolbar } from "./viewer-toolbar";
@@ -55,7 +56,14 @@ export function Viewer3D({
   const [autoRotate, setAutoRotate] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const { message: modelMessage, report: reportModel3d } = useModel3dStatus(editor, model3d);
-  const giveUp = useEffectEvent(onUnavailable);
+  const picture = useProductPicture();
+  const giveUp = useEffectEvent(() => {
+    picture.onNoViewer();
+    onUnavailable();
+  });
+  const onModel = useEffectEvent((viewer: ProductViewer, failed: boolean) =>
+    failed ? picture.onModelFailed(viewer) : picture.onModel(viewer),
+  );
 
   const textures = useSurfaceRenderer({
     surfaces,
@@ -71,8 +79,13 @@ export function Viewer3D({
     try {
       viewer = new ProductViewer(canvas);
       // Before `setModel`: it says "loading" at once, inside the call.
-      offModel3d = viewer.on("model3d", ({ status }) => reportModel3d(status));
+      const shown = viewer;
+      offModel3d = viewer.on("model3d", ({ status }) => {
+        reportModel3d(status);
+        if (status !== "loading") onModel(shown, status === "failed");
+      });
       viewer.setModel(template, surfaces, model3d);
+      if (!model3d) onModel(viewer, false);
     } catch {
       offModel3d?.();
       viewer?.dispose();

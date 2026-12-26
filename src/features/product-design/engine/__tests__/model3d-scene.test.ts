@@ -18,7 +18,13 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bakeMillimetres, loadGlb, Model3dError, resetGlbCacheForTests } from "../model3d/load";
+import {
+  forgetGlbFailure,
+  bakeMillimetres,
+  loadGlb,
+  Model3dError,
+  resetGlbCacheForTests,
+} from "../model3d/load";
 import { printGeometry } from "../model3d/print-uv";
 import { buildGlbScene, disposeGlbScene } from "../model3d/scene";
 import type { Model3dRef } from "../model3d/schema";
@@ -877,6 +883,16 @@ describe("loadGlb byte cache", () => {
     fetchMock.mockResolvedValue(okResponse(sampleBytes()));
     const root = await loadGlb("/c5.glb");
     expect(root.getObjectByName("rim")).toBeInstanceOf(Mesh);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again at once for a failed file that was forgotten", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+    vi.stubGlobal("fetch", fetchMock);
+    await rejection(loadGlb("/c5b.glb"));
+    forgetGlbFailure("/c5b.glb");
+    fetchMock.mockResolvedValue(okResponse(sampleBytes()));
+    expect((await loadGlb("/c5b.glb")).getObjectByName("rim")).toBeInstanceOf(Mesh);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

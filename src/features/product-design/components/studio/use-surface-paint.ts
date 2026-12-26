@@ -10,7 +10,7 @@ import {
   type PaintSchedule,
 } from "./paint-schedule";
 import { subscribeSurfaceChanges, useStudio } from "./studio-context";
-import { paintSurface } from "./studio-paint";
+import { paintSurface, type PaintOptions } from "./studio-paint";
 
 /**
  * Keeps `canvasRef` painted with surface `code` for `target` at `pxPerMm`, at most once per
@@ -29,6 +29,8 @@ export function useSurfacePaint(
   paper: Hex | null = null,
   /** The part of the surface shown (`frameView`); null: all of it. */
   view: RectMm | null = null,
+  /** What changes with the cup's picture under the canvas (`PaintOptions.behind`). */
+  behind: PaintOptions["behind"] = null,
 ) {
   const services = useStudio();
   const { editor, repaint } = services;
@@ -43,6 +45,7 @@ export function useSurfacePaint(
       keepLayers: mode !== "zoom",
       paper,
       view,
+      behind,
     });
   });
 
@@ -64,7 +67,7 @@ export function useSurfacePaint(
   const viewKey = view ? `${view.x},${view.y},${view.width},${view.height}` : "";
   useEffect(() => {
     schedule.current?.request([code]);
-  }, [code, paper, viewKey]);
+  }, [code, paper, viewKey, behind]);
 
   useEffect(() => {
     const last = shown.current;

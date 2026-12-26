@@ -92,6 +92,11 @@ export function resetGlbCacheForTests() {
   failures.clear();
 }
 
+/** Forgets that a file failed, so the next `loadGlb` of it asks again at once ("Thử lại"). */
+export function forgetGlbFailure(url: string) {
+  failures.delete(url);
+}
+
 function startDownload(url: string): Download {
   const mine = generation;
   const control = new AbortController();

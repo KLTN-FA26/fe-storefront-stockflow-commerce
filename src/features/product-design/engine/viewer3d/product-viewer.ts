@@ -22,6 +22,7 @@ import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
 import type { ProductMaterials } from "./materials";
 import { Model3dSwap, type LoadModel3d, type Model3dState } from "./model3d-swap";
 import { uvToSurfacePoint } from "./pick";
+import { pictureCamera, type ProductPicture } from "./product-picture";
 import { buildModelScene, type ModelScene, type PrintMesh } from "./scene-parts";
 import {
   ContactShadow,
@@ -352,6 +353,53 @@ export class ProductViewer {
         this.renderer.setPixelRatio(this.pixelRatio);
         this.resize(true);
         this.renderNow();
+      }
+    });
+  }
+
+  /**
+   * A picture of the bare product from the front (`pictureCamera`), `heightPx` tall on a transparent ground: no
+   * artwork, no ground shadow. Works while the canvas is hidden; the view on screen and its size are left as they were.
+   */
+  productPicture(heightPx: number): Promise<ProductPicture> {
+    return new Promise((resolve, reject) => {
+      const { model, modelBounds, scene, renderer } = this;
+      if (!model || !modelBounds) {
+        reject(new Error("There is no product to take a picture of"));
+        return;
+      }
+      const { camera, extent } = pictureCamera(modelBounds);
+      const aspect = (2 * extent.halfWidthMm) / (extent.topMm - extent.bottomMm);
+      // Everything of the group but the model's own meshes (the ground shadow), and the artwork's layers.
+      const bare = new Set<Mesh>(this.modelMeshes);
+      for (const { mesh } of this.printMeshes) bare.delete(mesh);
+      const hidden: Mesh[] = [];
+      model.traverse((object) => {
+        if (object instanceof Mesh && object.visible && !bare.has(object)) hidden.push(object);
+      });
+      try {
+        for (const mesh of hidden) mesh.visible = false;
+        scene.environmentRotation.y = 0;
+        renderer.setPixelRatio(1);
+        renderer.setSize(Math.round(heightPx * aspect), heightPx, false);
+        renderer.render(scene, camera);
+        this.canvas.toBlob(
+          (blob) =>
+            blob
+              ? resolve({ blob, extent })
+              : reject(new Error("The picture of the product could not be encoded")),
+          "image/png",
+        );
+      } catch (error) {
+        reject(error);
+      } finally {
+        for (const mesh of hidden) mesh.visible = true;
+        this.syncEnvironment();
+        renderer.setPixelRatio(this.pixelRatio);
+        if (this.width > 0) {
+          renderer.setSize(this.width, this.height, false);
+          this.renderNow();
+        }
       }
     });
   }

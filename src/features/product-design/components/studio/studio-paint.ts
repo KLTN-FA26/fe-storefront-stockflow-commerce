@@ -17,6 +17,7 @@ import {
   type PrintFrames,
 } from "../../engine/surfaces/print-frames";
 import type { PrintSurface } from "../../engine/surfaces/types";
+import type { ComposeInput } from "../../engine/render/compose";
 import { optionOf } from "../../print-option-schema";
 
 type PaintServices = Pick<
@@ -161,6 +162,8 @@ export type PaintOptions = {
   paper?: Hex | null;
   /** The part of the surface painted (the editor's view of one frame, `frameView`); absent: the whole surface. */
   view?: RectMm | null;
+  /** The cup's picture lies under the editor's canvas (`ComposeInput.behind`). */
+  behind?: ComposeInput["behind"];
 };
 
 /**
@@ -199,6 +202,7 @@ export function paintSurface(
     keepLayers = true,
     paper = null,
     view = null,
+    behind = null,
   }: PaintOptions = {},
 ): void {
   const surface = services.surfaces.byCode[code];
@@ -209,6 +213,7 @@ export function paintSurface(
     frames: target === "editor" && frames ? frameGuides(surface, frames) : null,
     printed: target !== "editor" && frames ? printedClip(surface, frames) : null,
     paper,
+    behind,
     surface,
     content: shown.surfaces[code] ?? NO_CONTENT,
     library: shown.library ?? {},

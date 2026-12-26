@@ -137,6 +137,16 @@ describe("execute: base transform, structure and paths", () => {
     expect(names.at(-2)).toBe("restore");
   });
 
+  it("fades the artwork outside the frame instead of veiling it over a picture", () => {
+    const rec = recordingCtx();
+    execute(
+      [{ op: "guides", guides: [], shadeOutside: sq(2, 2, 6), fade: true }],
+      rec.ctx,
+      makeEnv().env,
+    );
+    expect(rec.sets.globalCompositeOperation).toEqual(["destination-out", "source-over"]);
+  });
+
   it("draws guides over the shaded outside of the print area without throwing", () => {
     const rec = recordingCtx();
     const guides = [

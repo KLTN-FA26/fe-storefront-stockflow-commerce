@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ZodError } from "zod";
 
 import { STORE_ROUTES } from "@/constants";
@@ -8,14 +8,14 @@ import { ApiError } from "@/lib/api/error";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { beId } from "@/lib/validation/primitives";
 
-import type { FontRegistry } from "../../engine";
+import { forgetGlbFailure, type FontRegistry } from "../../engine";
 import { describeDesignError } from "../../errors";
 import { useDesign, useDesignAssets, useDesignDocument, useDesignPrintConfig } from "../../queries";
 import type { Design } from "../../types";
 import { LauncherFrame, LauncherSignIn } from "../launcher-states";
 import type { ExportRenderer } from "./export-renderer";
 import type { StudioServices } from "./studio-context";
-import { STUDIO_LOAD_MESSAGES } from "./studio-kit";
+import { modelFailedMessage, STUDIO_LOAD_MESSAGES } from "./studio-kit";
 import { StudioSkeleton } from "./studio-skeleton";
 import { StudioLoadError, StudioNotFound } from "./studio-states";
 import { StudioWorkspace } from "./studio-workspace";
@@ -66,6 +66,8 @@ export function DesignStudio(props: DesignStudioProps) {
  * be opened, and says so rather than "not found". A design deleted while it is
  * open (another tab) answers its next read with a 404: that wins over the design still cached, so
  * the studio closes on "Không tìm thấy thiết kế" (its unsaved edit stays in this browser).
+ * A draft whose product's 3D file does not come is not opened either (owner decision 2026-12-26): "Thử lại" reads the
+ * print configuration again (the file's link may have expired) and starts over.
  */
 function LoadedDesignStudio({
   designId,
@@ -79,6 +81,9 @@ function LoadedDesignStudio({
   const assets = useDesignAssets(designId, true);
   const printConfig = useDesignPrintConfig(design.data);
   const config = printConfig.data;
+  // Of this design only: the route may move to another one under this component.
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const onModelFailed = useCallback(() => setFailedId(designId), [designId]);
 
   // A document 404 means "no layout" only if the design was read after it: a 404 from a later read
   // (the conflict dialog's own fetch, after another tab deleted the design) may mean the design is
@@ -98,6 +103,20 @@ function LoadedDesignStudio({
     return <StudioLoadError message={STUDIO_LOAD_MESSAGES.noLayout} />;
   }
   if (layoutMissing) return <StudioSkeleton />;
+  if (failedId === designId && config) {
+    const retry = async () => {
+      if (config.model3d) forgetGlbFailure(config.model3d.url);
+      await printConfig.refetch();
+      setFailedId(null);
+    };
+    return (
+      <StudioLoadError
+        message={modelFailedMessage(config.template)}
+        onRetry={() => void retry()}
+        retrying={printConfig.isFetching}
+      />
+    );
+  }
   if (
     design.data &&
     document.data &&
@@ -116,6 +135,7 @@ function LoadedDesignStudio({
         productPhoto={renderProductPhoto?.(design.data)}
         onServices={onServices}
         exportRenderer={exportRenderer}
+        onModelFailed={onModelFailed}
       />
     );
   }
