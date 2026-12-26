@@ -194,8 +194,8 @@ void main() {
   vec3 crease = uTint * ${REDDER};
   crease /= lumaOf(crease);
   if (cover * thing.a > 0.0 && within(vUv)) {
-    vec2 gap = pick(uGaps, vUv).rg;
-    finger = mix(finger, crease * gap.g * lumaOf(finger), gap.r);
+    vec4 gap = pick(uGaps, vUv);
+    finger = mix(finger, mix(uTint / lumaOf(uTint), crease, gap.a) * gap.g * lumaOf(finger), gap.r);
   }
   finger = shaded(finger, left);
   if (left < 0.97 && thing.a < 1.0) {
