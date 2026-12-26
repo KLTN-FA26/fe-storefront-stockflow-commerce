@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { USUAL } from "../engine/grain";
 import { CameraWatch } from "../engine/watch";
 
 import type { SmallPicture } from "../engine/room";
@@ -22,6 +23,20 @@ function room(light: number, { shift = 0, grain = 0, seed = 1 } = {}): SmallPict
       data[o] = value + off;
       data[o + 1] = value * 0.9 + off;
       data[o + 2] = value * 0.8 + off;
+    }
+  return { data, width: W, height: H };
+}
+
+/** A bare grey wall under this much grain, with a striped curtain before the left three fifths of it that sways. */
+function curtain({ grain = 0, seed = 1, shift = 0 }): SmallPicture {
+  const data = new Uint8ClampedArray(4 * W * H);
+  let state = seed;
+  const next = () => (state = (state * 16807) % 2147483647) / 2147483647 - 0.5;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const value = x < 0.6 * W ? 110 + 45 * Math.sin((x + shift) / 3) : 120;
+      const o = 4 * (y * W + x);
+      data.fill(value + grain * 3.46 * next(), o, o + 3);
     }
   return { data, width: W, height: H };
 }
@@ -49,20 +64,28 @@ describe("what the camera does by itself", () => {
         watch.see(room(1, { grain, seed: 7 * i, shift: i }), NOWHERE, 0.6);
       return watch.grain.soft;
     };
-    const [calm, usual, rough] = [grainOf(0.4), grainOf(1.85), grainOf(4.5)];
+    const [calm, usual, rough] = [0.25, 1, 2.5].map((times) => grainOf(times * USUAL.soft));
     expect(usual).toBeGreaterThan(0.75);
     expect(usual).toBeLessThan(1.3);
-    expect(rough).toBeGreaterThan(1.8 * usual);
-    expect(calm).toBeLessThan(0.6 * usual);
+    expect(rough).toBeGreaterThan(1.8 * usual!);
+    expect(calm).toBeLessThan(0.6 * usual!);
+  });
+
+  it("does not take a pattern that moves for grain", () => {
+    const watch = new CameraWatch();
+    for (let i = 1; i < 14; i++)
+      watch.see(curtain({ grain: USUAL.soft, seed: 7 * i, shift: 2 * i }), NOWHERE, 0.6);
+    expect(watch.grain.soft).toBeGreaterThan(0.75);
+    expect(watch.grain.soft).toBeLessThan(1.3);
   });
 
   it("has sand where it was seen, and does not lose it to a place that is not flat", () => {
     const watch = new CameraWatch();
-    for (let i = 0; i < 10; i++) watch.focus({ sand: 1.1 }, 0.1);
+    for (let i = 0; i < 10; i++) watch.focus({ sand: 2 * USUAL.sand }, 0.1);
     expect(watch.grain.sand).toBeCloseTo(2, 1);
-    for (let i = 0; i < 5; i++) watch.focus({ sand: 2.2 }, 0.1);
+    for (let i = 0; i < 5; i++) watch.focus({ sand: 4 * USUAL.sand }, 0.1);
     expect(watch.grain.sand).toBeLessThan(2.3);
-    for (let i = 0; i < 30; i++) watch.focus({ sand: 0.55 }, 0.1);
+    for (let i = 0; i < 30; i++) watch.focus({ sand: USUAL.sand }, 0.1);
     expect(watch.grain.sand).toBeLessThan(1.25);
   });
 

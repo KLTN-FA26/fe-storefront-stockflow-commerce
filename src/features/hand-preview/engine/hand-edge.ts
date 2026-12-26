@@ -174,6 +174,7 @@ export class HandEdge {
         uClose: this.close,
         uHand: empty(),
         uWall: empty(),
+        uDepth: empty(),
       },
       GAPS_QUAD,
     );
@@ -243,6 +244,7 @@ export class HandEdge {
     const [a, b, c, d] = t.spread.textures;
     set(this.limbs, { uDepth: depth });
     set(this.front, { uDepth: depth });
+    set(this.gaps, { uDepth: depth });
     set(this.gather, { uBones: bones, uSides: sides });
     set(this.score, { uBones: bones, uSides: sides, uA: a, uB: b, uC: c, uD: d });
     set(this.even, { uBones: bones, uSides: sides, uScore: t.score.texture });
