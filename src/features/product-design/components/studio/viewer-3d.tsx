@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "rea
 import { ProductViewer, type LidState, type ZoomRoom } from "../../engine";
 import { homeAround } from "./home-around";
 import { Model3dStatusLine, useModel3dStatus } from "./model3d-status";
+import { useProductPicture } from "./product-picture";
 import { useEditorState, useStudio } from "./studio-context";
 import { useFullscreen } from "./use-fullscreen";
 import { useSurfaceRenderer } from "./use-surface-renderer";
@@ -48,7 +49,14 @@ export function Viewer3D({
   const [lid, setLid] = useState(NO_LID);
   const { model3d, ...modelStatus } = useModel3dStatus(editor, printConfig.model3d);
   const { report: reportModel3d } = modelStatus;
-  const giveUp = useEffectEvent(onUnavailable);
+  const picture = useProductPicture();
+  const giveUp = useEffectEvent(() => {
+    picture.onNoViewer();
+    onUnavailable();
+  });
+  const onModel = useEffectEvent((next: ProductViewer, failed: boolean) =>
+    failed ? picture.onModelFailed(next) : picture.onModel(next),
+  );
   /** The viewer the pointer and the marks work with: another one, or none once this one is gone. */
   const present = useEffectEvent((next: ProductViewer | null) => {
     viewerRef.current = next;
@@ -77,7 +85,11 @@ export function Viewer3D({
     try {
       made = new ProductViewer(canvas, { animate: motionWelcome() });
       // Before `setModel`: it says "loading" at once, inside the call.
-      offModel3d = made.on("model3d", ({ status }) => reportModel3d(status));
+      const shown = made;
+      offModel3d = made.on("model3d", ({ status }) => {
+        reportModel3d(status);
+        if (status !== "loading") onModel(shown, status === "failed");
+      });
       made.setModel(template, surfaces, model3d);
     } catch {
       offModel3d?.();
@@ -97,6 +109,8 @@ export function Viewer3D({
     present(viewer);
     studioViewerRef.current = viewer; // the preview export screenshots it, the preflight panel turns it
     faceHome(viewer);
+    // Once the view stands where it opens: the picture draws a frame, and a move after that would be seen.
+    if (!model3d) onModel(viewer, false);
     const offSurface = editor.store.subscribe((state, prev) => {
       if (state.activeSurface !== prev.activeSurface) viewer.focusSurface(state.activeSurface);
       if (state.document.print !== prev.document.print) faceHome(viewer);

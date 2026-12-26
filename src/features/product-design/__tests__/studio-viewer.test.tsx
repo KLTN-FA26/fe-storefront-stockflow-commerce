@@ -58,6 +58,10 @@ vi.mock("../engine", async (importOriginal) => {
     });
     readonly whenModelReady = vi.fn(async () => undefined);
     readonly screenshot = vi.fn(async () => new Blob([new Uint8Array([5])]));
+    readonly productPicture = vi.fn(async () => ({
+      blob: new Blob([new Uint8Array([6])]),
+      extent: { halfWidthMm: 46, topMm: 115, bottomMm: -4 },
+    }));
     readonly setSurfaceTexture = vi.fn();
     readonly setAutoRotate = vi.fn();
     readonly resetView = vi.fn();
@@ -382,9 +386,11 @@ describe("the .glb behind a signed link", () => {
     const user = userEvent.setup();
     const { readAgain } = await openWithSignedLinks();
     const first = built.at(-1)!;
+    // The studio opens without the file (owner decision 2026-12-26): the customer works on the model built in its place.
+    act(() => first.emit({ status: "failed", code: "LOAD_FAILED" }));
+    await waitFor(() => expect(screen.queryByText(/^Đang chuẩn bị/)).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Tự xoay" }));
     act(() => first.room({ in: true, out: false }));
-    act(() => first.emit({ status: "failed", code: "LOAD_FAILED" }));
 
     await readAgain();
 

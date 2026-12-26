@@ -1,4 +1,5 @@
-import { isDarkStock, type ProductModel } from "../engine/template/schema";
+import { isDarkStock } from "../engine/template/schema";
+import { familyOf, type ProductFamily } from "../product-family";
 import type { SampleProduct } from "./cells";
 import { fits } from "./layout";
 import { sampleOf, type Sample, type SampleId } from "./samples";
@@ -81,24 +82,7 @@ const FOR = {
     "ring-new-year",
     "plain",
   ],
-} as const satisfies Record<string, readonly SampleId[]>;
-
-/** A bowl is a cup much wider than it is high. */
-const BOWL_SHAPE = 0.75;
-
-function familyOf(model: ProductModel): keyof typeof FOR | null {
-  switch (model.kind) {
-    case "parametric-cup":
-      return model.heightMm < BOWL_SHAPE * model.topDiameterMm ? "bowl" : "cup";
-    case "parametric-box":
-      return "box";
-    case "parametric-bag":
-      // The boxes from before a box had a lid to print on were laid out as low, wide bags.
-      return model.heightMm < model.widthMm / 2 ? "box" : "bag";
-    case "gltf":
-      return null;
-  }
-}
+} as const satisfies Record<ProductFamily, readonly SampleId[]>;
 
 /** The samples that can be printed on the product the way it is to be printed. */
 export function samplesThatFit(product: SampleProduct): Sample[] {

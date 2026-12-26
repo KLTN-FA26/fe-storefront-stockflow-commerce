@@ -3,6 +3,7 @@
 import { useCallback, useId, useRef, type MouseEvent, type ReactNode } from "react";
 
 import type { RectMm } from "../../engine";
+import { CupBackdrop } from "./cup-backdrop";
 import { InteractionOverlay, type OverlayHandle } from "./interaction-overlay";
 import { hasCoarsePointer, stagePxPerMm } from "./stage-resolution";
 import { useEditorState, useStudio } from "./studio-context";
@@ -15,7 +16,8 @@ import { useStageView } from "./use-stage-view";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
 import { elementAt, flatPointAt } from "./stage-point";
 import { useImageDrop } from "./use-image-drop";
-import { usePaperColours } from "./use-paper-colours";
+import { useCupBehind } from "./use-cup-behind";
+import { backdropOf, usePaperColours } from "./use-paper-colours";
 import { useTextEditing } from "./text-editing";
 import { addsOver, isAddKind, usePlaceHere } from "./use-place-here";
 import { useElementSize, useSurfacePaint } from "./use-surface-paint";
@@ -33,7 +35,8 @@ function fitScale(box: { width: number; height: number }, bounds: RectMm) {
 /**
  * The 2D editor view of the active print area: its dieline at `fitScale × zoom` (the canvas bitmap at device
  * resolution, within the edge and area caps of `stagePxPerMm`), with the product and print-area guides, the
- * selection overlay and the zoom controls. The stage takes the studio's keyboard shortcuts while focus is inside
+ * selection overlay and the zoom controls; the cup itself lies behind a print laid out as a rectangle
+ * (`useCupBehind`). The stage takes the studio's keyboard shortcuts while focus is inside
  * it; its view is focusable for that. On a touch screen one finger is the tool's and two fingers pinch to zoom and
  * pan (`useStagePinch`), so the view takes no touch scrolling of its own. `note` is a line about the sizes, over
  * the zoom controls: those stay in line with the 3D view's.
@@ -60,20 +63,25 @@ export function CanvasStage({ note }: { note?: ReactNode }) {
 
   // A cup on one side shows its frame only; "Xem cả vòng ly" the whole surface (owner decision 2026-12-21).
   const stage = useStageView();
-  const { bounds } = stage;
+  const behind = useCupBehind(stage);
+  const bounds = behind?.bounds ?? stage.bounds;
   const cssPxPerMm = bounds ? fitScale(viewport, bounds) * zoom : 0;
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   const pxPerMm = bounds
     ? stagePxPerMm({ cssPxPerMm, dpr, bounds, coarsePointer: hasCoarsePointer() })
     : 0;
   const paper = usePaperColours();
+  // A cup one sees through stands against the 3D view's ground, all of it: under the frame alone it would look printed.
+  const ground = behind ? backdropOf(template) : null;
   useSurfacePaint(
     canvasRef,
     active,
     "editor",
     pxPerMm,
-    paper[active] ?? null,
-    stage.framed && !stage.whole ? (bounds ?? null) : null,
+    // Under the cup's picture the stock's colour is the backdrop's: on the canvas it would cover the cup.
+    behind ? null : (paper[active] ?? null),
+    behind || (stage.framed && !stage.whole) ? (bounds ?? null) : null,
+    behind?.paint ?? null,
   );
 
   /** The active face's point under a place on the page. */
@@ -118,16 +126,27 @@ export function CanvasStage({ note }: { note?: ReactNode }) {
           aria-label={`Khung vẽ ${name}`}
           aria-describedby={hintId}
           className="bg-bg-subtle focus-visible:ring-accent relative min-h-0 flex-1 touch-none overflow-auto outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-inset"
+          style={{ backgroundColor: ground ?? undefined }}
           onClick={onClick}
           {...pinch}
         >
           <div className="flex min-h-full w-max min-w-full p-6">
             <div className="relative m-auto shrink-0">
+              {behind && bounds ? (
+                <CupBackdrop
+                  url={behind.url}
+                  cup={behind.cup}
+                  sheets={behind.sheets}
+                  paper={ground ? null : (paper[active] ?? null)}
+                  bounds={bounds}
+                  cssPxPerMm={cssPxPerMm}
+                />
+              ) : null}
               <canvas
                 ref={canvasRef}
                 role="img"
                 aria-label={`Bản thiết kế ${name}, ${count} phần tử`}
-                className="block"
+                className="relative block"
                 style={
                   bounds
                     ? { width: bounds.width * cssPxPerMm, height: bounds.height * cssPxPerMm }

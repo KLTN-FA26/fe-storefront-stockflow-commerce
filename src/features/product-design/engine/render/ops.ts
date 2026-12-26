@@ -88,6 +88,7 @@ export type DrawOp =
       sheetRadiiMm: [inner: number, outer: number];
     }
   | { op: "multiply"; path: PathCmd[]; color: Hex }
-  | { op: "guides"; guides: Guide[]; shadeOutside: PathCmd[] }
+  /** `fade`: what was drawn outside fades out instead of being veiled, so a picture under the canvas stays as it is. */
+  | { op: "guides"; guides: Guide[]; shadeOutside: PathCmd[]; fade?: true }
   /** SF-7: the print option's frames, safe lines, bleed and seam on the editor (`frameGuides`). */
   | { op: "frames"; frames: FrameGuides; outline: PathCmd[] };

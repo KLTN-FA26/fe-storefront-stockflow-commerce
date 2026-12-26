@@ -20,6 +20,7 @@ import {
   type FontRegistry,
   type Hex,
   type ImageCache,
+  type Model3dRef,
   type PrintAreaCode,
   type SurfaceContent,
 } from "../engine";
@@ -56,6 +57,7 @@ export function renderArtworkPanel(
     oneInk,
     fonts = FONTS,
     servedFontCodes = null,
+    model3d = null,
   }: {
     template?: CustomizationTemplate;
     /** The chosen print option; none: a design with no print method yet. */
@@ -67,6 +69,8 @@ export function renderArtworkPanel(
     oneInk?: Hex;
     fonts?: FontRegistry;
     servedFontCodes?: string[] | null;
+    /** The product's `.glb`. */
+    model3d?: Model3dRef | null;
   } = {},
 ) {
   const code: PrintAreaCode = template.printAreas[0]!.code;
@@ -104,7 +108,7 @@ export function renderArtworkPanel(
     images,
     oneInkFiles: new OneInkFiles(editor),
     announce,
-    printConfig: { printOptions: option ? [option] : [] },
+    printConfig: { printOptions: option ? [option] : [], model3d },
   } as unknown as StudioServices;
   renderWithProviders(
     <StudioProvider value={services}>

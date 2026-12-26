@@ -250,6 +250,7 @@ export type { OneInk, OneInkSetting } from "./document/schema";
 // Preflight
 export { runPreflight } from "./preflight/run";
 export { facePrinted } from "./surfaces/print-frames";
+export { cupBehind, unionRect, type PictureExtent } from "./surfaces/cup-behind";
 export { FRAME_VIEW_MARGIN_MM, frameSides, frameView } from "./surfaces/frame-view";
 export {
   BACKGROUND_IN_FRAMES_MESSAGE,
@@ -348,5 +349,5 @@ export {
   type ViewerOptions,
   type ZoomRoom,
 } from "./viewer3d/product-viewer";
-export { isSeeThrough } from "./viewer3d/materials";
+export { isSeeThrough, stockColour } from "./viewer3d/materials";
 export { isWebGLAvailable } from "./viewer3d/webgl";

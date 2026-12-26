@@ -7,6 +7,9 @@ import { tracePath } from "./paint";
 /** Reach of the outside-the-area shade: far beyond any surface, the canvas clips the rest. */
 const SHADE_EXTENT_MM = 10_000;
 
+/** How much of the artwork outside the frame goes where the product's picture lies under it: only the opacity counts. */
+const FADE = "rgba(0, 0, 0, 0.75)";
+
 const guideColor = (chrome: ChromeColors, kind: Guide["kind"]): string => chrome[kind];
 
 const tracePaths = (ctx: Ctx2D, paths: readonly PathCmd[][]) => {
@@ -50,7 +53,7 @@ export function drawFrames(
 
 /**
  * The editor's overlay: the veil outside the print area, then the two lines one output px wide —
- * the product's outline (gray) and the print area's (red).
+ * the product's outline (gray) and the print area's (red). With `fade` the artwork out there fades instead.
  */
 export function drawGuides(
   ctx: Ctx2D,
@@ -67,9 +70,11 @@ export function drawGuides(
       { c: "L", x: -e, y: e },
       { c: "Z" },
     ];
-    ctx.fillStyle = env.chrome.shade;
+    ctx.fillStyle = op.fade ? FADE : env.chrome.shade;
+    if (op.fade) ctx.globalCompositeOperation = "destination-out";
     tracePath(ctx, [...everything, ...op.shadeOutside]);
     ctx.fill("evenodd");
+    if (op.fade) ctx.globalCompositeOperation = "source-over";
   }
   ctx.lineWidth = 1 / env.pxPerMm;
   for (const guide of op.guides) {

@@ -40,6 +40,12 @@ export type ComposeInput = {
    * artwork on kraft is seen); the print file, the 3D texture and the previews never take it.
    */
   paper?: Hex | null;
+  /**
+   * The product's picture lies under the editor's canvas (`cupBehind`): `printed` is what the print choice prints
+   * (the frames, or the whole print area), the background stops there and what reaches past it fades. The picture
+   * shows the product's outline, so that line goes, and `areaLine` says whether the print area's stays.
+   */
+  behind?: { printed: PathCmd[]; areaLine: boolean } | null;
 };
 
 function imageOp(el: ImageElement, { surface, sizer }: ComposeInput): ImageOp {
@@ -124,6 +130,7 @@ export function compose(input: ComposeInput): DrawOp[] {
   // No stock tint (product owner, 2026-12-20): like the large print shops, the studio does not simulate how ink reads
   // on a stock; the material's note says it in words beside the colour disclaimer.
   const { surface, content, target } = input;
+  const behind = target === "editor" ? (input.behind ?? null) : null;
   const clip = target === "editor" ? surface.productOutline() : surface.outline();
 
   const ops: DrawOp[] = [
@@ -135,12 +142,28 @@ export function compose(input: ComposeInput): DrawOp[] {
     ...(input.paper && target === "editor"
       ? [{ op: "fill" as const, path: surface.productOutline(), color: input.paper }]
       : []),
-    ...backgroundOps(input),
+    ...(behind
+      ? [
+          { op: "save" as const },
+          { op: "clip" as const, path: behind.printed },
+          ...backgroundOps(input),
+          { op: "restore" as const },
+        ]
+      : backgroundOps(input)),
     ...content.elements.filter((el) => !el.hidden).map((el) => drawElement(el, input)),
   ];
   ops.push({ op: "restore" });
   if (target === "editor") {
-    ops.push({ op: "guides", guides: surface.guides(), shadeOutside: surface.outline() });
+    ops.push(
+      behind
+        ? {
+            op: "guides",
+            guides: behind.areaLine ? surface.guides().filter((g) => g.kind === "area") : [],
+            shadeOutside: behind.printed,
+            fade: true,
+          }
+        : { op: "guides", guides: surface.guides(), shadeOutside: surface.outline() },
+    );
     if (input.frames) ops.push({ op: "frames", frames: input.frames, outline: surface.outline() });
   }
   return ops;
