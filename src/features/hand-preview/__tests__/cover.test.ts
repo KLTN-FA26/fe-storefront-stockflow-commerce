@@ -70,6 +70,18 @@ describe("a thumb while hand and cup turn", () => {
   });
 });
 
+describe("a joint put behind the cup", () => {
+  it("is looked for as thick as it is seen, not as thick as it would be so far away", () => {
+    const { pose, at } = held(150);
+    // the camera takes it to be nearer than it can be with the cup there
+    const seen = pose.points[4]!.multiplyScalar(0.9);
+    const { to, further } = new Cover().limbs(pose, CUP, at, true, PICTURE)[TIP]!;
+    expect(to.length()).toBeGreaterThan(seen.length() + 20);
+    expect(to.angleTo(seen)).toBeCloseTo(0, 6);
+    expect(further![1]).toBeCloseTo(to.length() / seen.length(), 6);
+  });
+});
+
 describe("the heel of the hand that holds a cup", () => {
   /** How much nearer the wrist is taken to be than it is. */
   const swells = (cover: Cover, { pose, at }: ReturnType<typeof held>) =>

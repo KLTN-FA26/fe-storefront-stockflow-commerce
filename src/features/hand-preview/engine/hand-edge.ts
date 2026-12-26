@@ -15,6 +15,7 @@ import {
 } from "three";
 
 import { CUT_PASS, EDGE_PASS, EVEN_PASS, ROOM_PASS, SCORE_PASS } from "./edge";
+import { fingertips, FINGERTIPS_QUAD, pointAt } from "./fingertips";
 import { FRONT_PASS } from "./front";
 import { GAPS_PASS, GAPS_QUAD } from "./gaps";
 import { LIMB_COUNT, toPicture, type Lens, type Limb } from "./hand";
@@ -137,7 +138,11 @@ export class HandEdge {
       uSides: empty(),
       uCut: empty(),
     });
-    this.front = pass(FRONT_PASS, { ...every, uBones: empty(), uCut: empty() });
+    this.front = pass(
+      FRONT_PASS,
+      { ...every, uBones: empty(), uCut: empty(), uDepth: empty(), ...fingertips() },
+      FINGERTIPS_QUAD,
+    );
     this.edge = pass(EDGE_PASS, {
       ...every,
       uClose: this.close,
@@ -228,6 +233,7 @@ export class HandEdge {
     const [bones, sides] = t.bones.textures;
     const [a, b, c, d] = t.spread.textures;
     set(this.limbs, { uDepth: depth });
+    set(this.front, { uDepth: depth });
     set(this.gather, { uBones: bones, uSides: sides });
     set(this.score, { uBones: bones, uSides: sides, uA: a, uB: b, uC: c, uD: d });
     set(this.even, { uBones: bones, uSides: sides, uScore: t.score.texture });
@@ -338,9 +344,10 @@ export class HandEdge {
     uFocal!.value = focal;
     if (limbs[0]) this.close.value = (10 * focal) / -limbs[0].from.z;
     const [low, high] = [new Vector2(width, height), new Vector2(0, 0)];
-    const put = (into: Vector4, point: Vector3, radius: number) => {
+    const put = (into: Vector4, point: Vector3, radius: number, further = 1) => {
       const [x, y] = toPicture(point, this.lens!);
-      const r = (radius * focal) / -point.z;
+      // as thick as it is seen, wherever it was put: that is what is looked for in the picture
+      const r = (further * radius * focal) / -point.z;
       into.set(x, y, -point.z, r);
       const reach = 1.9 * r + MARGIN;
       low.min(new Vector2(x - reach, height - y - reach));
@@ -349,9 +356,10 @@ export class HandEdge {
     const [from, to] = [uFrom!.value as Vector4[], uTo!.value as Vector4[]];
     uCount!.value = Math.min(limbs.length, from.length);
     limbs.slice(0, from.length).forEach((limb, i) => {
-      put(from[i]!, limb.from, limb.fromRadius);
-      put(to[i]!, limb.to, limb.toRadius);
+      put(from[i]!, limb.from, limb.fromRadius, limb.further?.[0]);
+      put(to[i]!, limb.to, limb.toRadius, limb.further?.[1]);
     });
+    pointAt(this.front.uniforms as ReturnType<typeof fingertips>, limbs, this.lens!);
     // whole texels of the half-size targets
     const share = (v: number, all: number, way: (n: number) => number) =>
       Math.min(Math.max((way(v / 4) * 4) / all, 0), 1);

@@ -230,7 +230,8 @@ export class Cover {
         if (goes !== own[i]) moved[i] = goes.clone().applyQuaternion(at.turn).add(at.position);
       });
     }
-    return limbsOf(moved, pose.scale);
+    const further = moved.map((p, i) => Math.max(p.length() / pose.points[i]!.length(), 1));
+    return limbsOf(moved, pose.scale, further);
   }
 
   /** Lets the joints of a finger that belong before the thing come round it, and those that belong behind it go back. */

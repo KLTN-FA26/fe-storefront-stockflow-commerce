@@ -91,7 +91,14 @@ export function lengthOf(points: readonly Vector3[]): number {
 }
 
 /** A tapered limb between two points of the hand. */
-export type Limb = { from: Vector3; to: Vector3; fromRadius: number; toRadius: number };
+export type Limb = {
+  from: Vector3;
+  to: Vector3;
+  fromRadius: number;
+  toRadius: number;
+  /** How many times as far away as they are seen its two ends were put, if they were moved. */
+  further?: readonly [number, number];
+};
 
 /** The limbs a hand is made of: pairs of points, and by how much each end is thicker than `THICKNESS`. */
 const LIMBS: readonly (readonly [number, number, number, number])[] = [
@@ -124,13 +131,22 @@ export const LIMB_COUNT = LIMBS.length + 1;
 /** The limbs that make up the flat of the hand: the palm's bones and the line of its knuckles. */
 export const FLAT_LIMBS = { from: 16, to: 23 } as const;
 
-/** The hand as solid limbs, `scale` being its size against an adult's. */
-export function limbsOf(points: readonly Vector3[], scale: number): Limb[] {
-  const limbs = LIMBS.map(([a, b, thickerA, thickerB]) => ({
+/**
+ * The hand as solid limbs.
+ * @param scale Its size against an adult's.
+ * @param further How many times as far away as it is seen each point was put.
+ */
+export function limbsOf(
+  points: readonly Vector3[],
+  scale: number,
+  further: readonly number[] = [],
+): Limb[] {
+  const limbs: Limb[] = LIMBS.map(([a, b, thickerA, thickerB]) => ({
     from: points[a]!,
     to: points[b]!,
     fromRadius: THICKNESS[a]! * thickerA * scale,
     toRadius: THICKNESS[b]! * thickerB * scale,
+    further: [further[a] ?? 1, further[b] ?? 1],
   }));
   const wrist = points[WRIST]!;
   const back = wrist
