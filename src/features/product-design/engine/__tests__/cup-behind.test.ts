@@ -54,7 +54,7 @@ describe("the picture of the cup behind the frame", () => {
       }
   });
 
-  it("puts the middle of the cup's band on the middle of the frame, at the frame's width", () => {
+  it("puts the cup's print band exactly as high as the frame, its middle on the frame's", () => {
     const placed = cupBehind({ model, surface: rect, frames: oneSide, side: 0, extent })!;
     const window = oneSide.windows[0]!;
     const centre = rect.toFlat((window.u0 + window.u1) / 2, middle);
@@ -62,11 +62,9 @@ describe("the picture of the cup behind the frame", () => {
     expect(front.x).toBeCloseTo(centre.x, 3);
     expect(front.y).toBeCloseTo(centre.y, 3);
 
-    // The frame's edge at mid wall, 30 mm round the cup, is seen where the flat frame has its edge.
-    const radius = (model.topDiameterMm + model.bottomDiameterMm) / 4;
-    const slant = Math.hypot(model.heightMm, (model.topDiameterMm - model.bottomDiameterMm) / 2);
-    const edge = onSheet(placed, onWall(slant / 2, 30 / radius));
-    expect(edge.x).toBeCloseTo(rect.toFlat(window.u1, middle).x, 3);
+    for (const v of rect.vRange) {
+      expect(onSheet(placed, onWall(v, 0)).y).toBeCloseTo(rect.toFlat(0, v).y, 3);
+    }
   });
 
   it("follows the side shown of a two-sided print", () => {
@@ -92,14 +90,22 @@ describe("the picture of the cup behind the frame", () => {
     }
   });
 
-  it("never grows the cup out of proportion for a very wide frame", () => {
+  it("draws the cup at one size, its own but for the slant of the wall, whatever the frame", () => {
     const wide = printFrames(
       { printLayout: "ONE_SIDE", frameWidthMm: 200 },
       rect,
       "parametric-cup",
     );
-    const placed = cupBehind({ model, surface: rect, frames: wide, side: 0, extent })!;
-    expect(placed.width / (2 * extent.halfWidthMm)).toBeLessThan(1.2);
+    for (const frames of [oneSide, wide, wrap]) {
+      const placed = cupBehind({ model, surface: rect, frames, side: 0, extent })!;
+      const scale = placed.width / (2 * extent.halfWidthMm);
+      expect(scale).toBeGreaterThan(1);
+      expect(scale).toBeLessThan(1.05);
+      expect(placed.height / placed.width).toBeCloseTo(
+        (extent.topMm - extent.bottomMm) / (2 * extent.halfWidthMm),
+        6,
+      );
+    }
   });
 
   it("is not shown behind a fan", () => {

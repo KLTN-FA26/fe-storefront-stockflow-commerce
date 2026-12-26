@@ -16,11 +16,6 @@ export const PICTURE_TILT_RAD = (4 * Math.PI) / 180;
  */
 export type PictureExtent = { halfWidthMm: number; topMm: number; bottomMm: number };
 
-/** Half the arc, in radians, that a flat frame is matched to at most: past it the wall turns away from the viewer. */
-const MAX_HALF_ARC_RAD = 1;
-/** The arc an all-round print is matched to: that of a common one-side frame, so the cup keeps its size beside it. */
-const WRAP_HALF_ARC_RAD = 0.8;
-
 /** The frame shown (`side`), or null when the whole way round is: an all-round print, or the whole band on show. */
 function shownFrame(surface: PrintSurface, frames: PrintFrames | null, side: number | null) {
   const frame = side === null || !frames?.framed ? undefined : frames.windows[side];
@@ -29,22 +24,10 @@ function shownFrame(surface: PrintSurface, frames: PrintFrames | null, side: num
 }
 
 /**
- * How much larger than life the cup is drawn: a frame laid flat is wider than the same arc seen from the front, so the
- * cup grows until the two match (a 60 mm frame on a 12oz cup: 1.12).
- */
-function pictureScale(model: CupModel, frameWidthMm: number | null): number {
-  const radius = (model.topDiameterMm + model.bottomDiameterMm) / 4;
-  const half =
-    frameWidthMm === null
-      ? WRAP_HALF_ARC_RAD
-      : Math.min(frameWidthMm / 2 / radius, MAX_HALF_ARC_RAD);
-  return half > 0 ? half / Math.sin(half) : 1;
-}
-
-/**
  * Where the picture of the cup goes on `surface`, in flat mm: its axis on the middle of the frame shown (`side`; null:
- * the whole band, the cup's front in its middle), the middle of its print band on the middle of the flat one. Null on a
- * surface drawn as a fan, whose shape is not the cup's outline.
+ * the whole band, the cup's front in its middle), its print band exactly as high as the flat one (owner decision
+ * 2026-12-26: the frame may then reach a little past the cup's sides, as an all-round print does). Null on a surface
+ * drawn as a fan, whose shape is not the cup's outline.
  */
 export function cupBehind({
   model,
@@ -71,9 +54,11 @@ export function cupBehind({
   const slant = Math.hypot(model.heightMm, taper);
   const height = model.heightMm - (v * model.heightMm) / slant;
   const radius = model.topDiameterMm / 2 - (v * taper) / slant;
-  const y = height * Math.cos(PICTURE_TILT_RAD) - radius * Math.sin(PICTURE_TILT_RAD);
+  const [cos, sin] = [Math.cos(PICTURE_TILT_RAD), Math.sin(PICTURE_TILT_RAD)];
+  const y = height * cos - radius * sin;
 
-  const scale = pictureScale(model, frame ? frame.u1 - frame.u0 : null);
+  // A mm down the slanting wall is seen a little shorter (2–3 %); the flat sheet has it whole.
+  const scale = slant / (model.heightMm * cos - taper * sin);
   return {
     x: at.x - extent.halfWidthMm * scale,
     y: at.y - (extent.topMm - y) * scale,
