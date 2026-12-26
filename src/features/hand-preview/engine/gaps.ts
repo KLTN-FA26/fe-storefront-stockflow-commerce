@@ -1,0 +1,89 @@
+import { COMMON, SKIN } from "./passes";
+
+/** Over the whole picture, and once for all of it: whether some of the room beside the hand is brighter than the hand. */
+export const GAPS_QUAD = /* glsl */ `
+precision highp float;
+precision highp sampler2D;
+in vec3 position;
+in vec2 uv;
+uniform sampler2D uHand; // the hand's colours and the room's, as the spreading pass left them
+uniform sampler2D uWall;
+uniform vec4 uRect;
+out vec2 vUv;
+flat out float vWhite;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+  vec2 hand = vec2(1e-3), bright = vec2(1e-3);
+  for (int step = 0; step < 2; step++)
+    for (int i = 0; i < 100; i++) {
+      vec2 at = mix(uRect.xy, uRect.zw, (vec2(i % 10, i / 10) + 0.5) / 10.0);
+      if (step == 0) {
+        hand += textureLod(uHand, at, 0.0).ra;
+        continue;
+      }
+      vec4 wall = textureLod(uWall, at, 0.0);
+      if (wall.a > 0.01) bright += vec2(smoothstep(0.03, 0.12, wall.r / wall.a - hand.x / hand.y), 1.0);
+    }
+  vWhite = smoothstep(0.05, 0.25, bright.x / bright.y);
+}
+`;
+
+/**
+ * Between two fingers that nearly touch, a bright wall behind them shines through a slit too narrow to find its edges. With a
+ * thing in the hand nothing shines there: it is a shade of skin, and darker than the fingers. Such a slit is as grey as the
+ * wall and no darker than the skin on either hand, and it lies about where the bones say that two fingers meet.
+ * Answers how surely there is one, and by how much its own brightness is to be taken down.
+ */
+export const GAPS_PASS = /* glsl */ `
+${COMMON}
+${SKIN}
+uniform sampler2D uBones;
+uniform sampler2D uSides;
+flat in float vWhite;
+out vec4 fragColor;
+float lumaOf(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+/** The picture's light here, averaged along a slit: what the grain does to one pixel says nothing about it. */
+vec3 alongAt(vec2 uv, vec2 along) {
+  vec3 sum = toLinear(seenAt(uv));
+  for (int i = 1; i <= 3; i++) sum += toLinear(seenAt(uv + along * 2.2 * float(i))) + toLinear(seenAt(uv - along * 2.2 * float(i)));
+  return sum / 7.0;
+}
+/** The skin on one side of a place, up to some ten pixels off: how bright it is, and whether there is any. */
+vec2 besideAt(vec2 way, vec2 along) {
+  vec2 sum = vec2(0.0);
+  for (int i = 0; i < 8; i++) {
+    vec3 there = seenAt(vUv + way * (3.6 + 2.2 * float(i / 2)) + along * (i % 2 == 0 ? 2.5 : -2.5));
+    float w = 1.0 - smoothstep(0.25, 0.5, greyness(there));
+    sum += w * vec2(lumaOf(toLinear(there)), 1.0);
+  }
+  return vec2(sum.x / max(sum.y, 1e-3), smoothstep(0.5, 2.5, sum.y));
+}
+void main() {
+  fragColor = vec4(0.0);
+  if (vWhite <= 0.0) return;
+  vec2 across = outOf(uBones, uSides, vUv) / uSize;
+  float here = farOf(pick(uBones, vUv)), between = 0.0;
+  for (int i = 1; i <= 3; i++) {
+    vec2 off = across * 7.0 * float(i);
+    between = max(between, here - max(farOf(bonesAt(uBones, vUv + off)), farOf(bonesAt(uBones, vUv - off))));
+  }
+  if (between <= 0.02) return;
+  vec2 along = vec2(-across.y * uSize.y, across.x * uSize.x) / uSize;
+  vec3 mean = alongAt(vUv, along);
+  float grey = greyness(toScreen(mean));
+  if (grey <= 0.25) return;
+  vec2 a = besideAt(across, along), b = besideAt(-across, along);
+  float skin = max(min(a.x, b.x), 1e-3);
+  // the camera mixes the wall into the pixels beside the slit as well, but a pale rim of a finger has no wall beside it
+  float wall = 0.0;
+  for (int i = 0; i < 15; i++) {
+    vec3 there = alongAt(vUv + across * 1.7 * float(i % 5 - 2) + along * 6.0 * float(i / 5 - 1), along);
+    wall = max(wall, smoothstep(0.48, 0.64, greyness(toScreen(there))) * smoothstep(0.7, 0.95, lumaOf(there) / skin));
+  }
+  float bright = max(lumaOf(mean), 1e-3);
+  float slit = vWhite * wall * a.y * b.y * smoothstep(0.02, 0.1, between);
+  slit *= smoothstep(0.25, 0.5, grey) * smoothstep(0.6, 0.8, bright / skin);
+  fragColor = vec4(slit, 0.6 * skin / bright, 0.0, 0.0);
+}
+`;
