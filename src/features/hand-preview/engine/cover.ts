@@ -28,10 +28,8 @@ const OFF = 0.35;
 const STRETCHED = 9;
 const GRAZED = 8;
 const DEG = Math.PI / 180;
-/** A joint that comes round to the front rises out of the paper in this long, seconds, or sinks back: in one picture it would pop. */
-const RISES = 0.1;
-/** The next one sets out once so much of that is done: a finger comes from its root on, and goes from its tip on. */
-const FOLLOWS = 0.5;
+/** A finger takes so long to come round the outline of the thing, seconds, or to go back: in one picture it would pop. */
+const COMES = 0.12;
 /** So far under the paper nothing of a finger shows, millimetres. */
 const COVERED = 2;
 /** The knuckle of the little finger: from there to the wrist runs the heel of the hand, along the foot of what it holds. */
@@ -59,6 +57,12 @@ function wallAt(body: Body, y: number): { round: number } | { x: number; z: numb
   if (body.kind === "square") return { x: body.width / 2, z: body.depth / 2 };
   const h = Math.min(Math.max(y, 0), body.height);
   return { round: body.bottom + ((body.top - body.bottom) / body.height) * h };
+}
+
+/** Half the width of a thing at a height; of a box, on its narrow side. */
+function wideAt(body: Body, y: number): number {
+  const wall = wallAt(body, y);
+  return "round" in wall ? wall.round : Math.min(wall.x, wall.z);
 }
 
 /**
@@ -127,14 +131,14 @@ type Place = { at: Vector3; side: -1 | 0 | 1; cost: number; under?: number };
 export class Cover {
   /** The wall each point was last put on: -1 in front, 1 behind, 0 not known. */
   private readonly side = new Int8Array(JOINTS);
-  /** How far out of the paper each point is: 1 for one in front, 0 for one behind; not known of one beside the thing. */
-  private readonly risen = new Array<number | undefined>(JOINTS).fill(undefined);
+  /** How far round the thing each point has come: 1 for one in front, 0 for one behind; not known of one beside the thing. */
+  private readonly come = new Array<number | undefined>(JOINTS).fill(undefined);
   /** How far the heel of the hand has come over the thing's lower corner. */
   private heel: number | undefined;
 
   forget() {
     this.side.fill(0);
-    this.risen.fill(undefined);
+    this.come.fill(undefined);
     this.heel = undefined;
   }
 
@@ -196,45 +200,55 @@ export class Cover {
         choices,
         chain.slice(1).map((i, k) => own[i]!.distanceTo(own[chain[k]!]!)),
       );
-      this.rise(chain, best, dt);
+      // a thumb comes round as a whole: with its tip before the thing and the joint next to it behind, a piece of it would
+      // lie on the paper all by itself
+      const [last, tip] = [best.length - 2, best.length - 1];
+      if (wraps && chain === THUMB && best[last]!.side > 0)
+        best[tip] = choices[tip]!.find(({ side }) => side > 0) ?? best[tip]!;
+      this.turn(chain, best, dt);
+      // so far in from the outline of the thing the finger reaches, millimetres
+      const reaches = Math.max(
+        ...chain.map((i) => (this.come[i] ? inFrom(eye, own[i]!, body) + thickOf(i) : 0)),
+      );
       best.forEach((place, k) => {
         const i = chain[k]!;
         this.side[i] = place.side;
-        // a finger goes on in front as far as the thing's outline: a joint beside it is not further away than the thing there,
-        // and comes round it before the next one shows, or that would lie on the thing all by itself
-        const joins = [k - 1, k + 1].map((next) => this.risen[chain[next] ?? i] ?? 0);
-        const bulges = i === WRIST ? this.heel! : Math.min(Math.max(...joins) / FOLLOWS, 1);
+        const come = this.come[i] ?? this.nextTo(chain, k) ?? 0;
         let goes = place.at;
+        // a finger goes on in front as far as the thing's outline: a joint beside it is not further away than the thing there
+        const bulges = i === WRIST ? this.heel! : Math.min(4 * come, 1);
         if (wraps && !place.side && bulges)
           goes = own[i]!.clone().lerp(beside(eye, own[i]!, body, thickOf(i)), bulges);
-        const risen = this.risen[i] ?? 1;
-        const front = choices[k]!.find(({ side }) => side < 0);
-        // one that belongs behind stays before the thing until it is its turn to sink
-        if (front && place.side && (risen > 0 || place.side < 0))
-          goes = sunk(eye, front, 1 - risen);
+        // one that belongs behind stays before the thing until it has gone back
+        const front = come && place.side ? choices[k]!.find(({ side }) => side < 0) : undefined;
+        if (front) goes = front.at;
+        // round a cup it comes from the outline on, out of what lies on the hand it rises
+        if (come && come < 1 && wraps)
+          goes = coming(eye, goes, wideAt(body, goes.y), come * reaches, thickOf(i));
+        else if (front)
+          goes = eye.clone().lerp(goes, 1 + ((1 - come) * front.under!) / goes.distanceTo(eye));
         if (goes !== own[i]) moved[i] = goes.clone().applyQuaternion(at.turn).add(at.position);
       });
     }
-    return limbsOf(moved, pose.scale);
+    const further = moved.map((p, i) => Math.max(p.length() / pose.points[i]!.length(), 1));
+    return limbsOf(moved, pose.scale, further);
   }
 
-  /** Lets the joints of a finger rise out of the paper that belong before it, and sink into it those that belong behind. */
-  private rise(chain: readonly number[], best: readonly Place[], dt: number) {
-    const { risen } = this;
-    const go = (k: number, side: number, next: number) => {
-      const i = chain[k]!;
-      const to = side < 0 ? 1 : 0;
-      const was = risen[i];
-      const other = best[next]?.side === side ? risen[chain[next]!] : undefined;
-      if (was === undefined) risen[i] = to;
-      else if (other === undefined || Math.abs(other - to) <= 1 - FOLLOWS)
-        risen[i] = Math.min(Math.max(was + ((to ? 1 : -1) * dt) / RISES, 0), 1);
-    };
-    best.forEach(({ side }, k) => {
-      if (side < 0) go(k, side, k - 1);
-      else if (!side) risen[chain[k]!] = undefined;
+  /** Lets the joints of a finger that belong before the thing come round it, and those that belong behind it go back. */
+  private turn(chain: readonly number[], best: readonly Place[], dt: number) {
+    const to = best.map(({ side }) => (side < 0 ? 1 : 0));
+    // one that was beside the thing had come as far as those next to it
+    const was = chain.map((i, k) => this.come[i] ?? this.nextTo(chain, k) ?? to[k]!);
+    chain.forEach((i, k) => {
+      const now = was[k]! + ((to[k] ? 1 : -1) * dt) / COMES;
+      this.come[i] = best[k]!.side ? Math.min(Math.max(now, 0), 1) : undefined;
     });
-    for (let k = best.length - 1; k >= 0; k--) if (best[k]!.side > 0) go(k, 1, k + 1);
+  }
+
+  /** How far the joints next to one of the finger have come. */
+  private nextTo(chain: readonly number[], k: number): number | undefined {
+    const known = [chain[k - 1], chain[k + 1]].flatMap((i) => this.come[i ?? -1] ?? []);
+    return known.length ? Math.max(...known) : undefined;
   }
 
   /** The angle round the thing's axis, from the palm on towards the fingers, and where on it each point would usually lie. */
@@ -296,9 +310,24 @@ function swelling(own: readonly Vector3[], eye: Vector3, body: Body, scale: numb
   return smooth(hides - leaves, HEEL.from, HEEL.to);
 }
 
-/** A joint in front of the thing, on its way in under the paper by this share. */
-const sunk = (eye: Vector3, { at, under = 0 }: Place, share: number) =>
-  eye.clone().lerp(at, 1 + (share * under) / at.distanceTo(eye));
+/** How far in from the outline of the thing the viewer sees a point, millimetres. */
+function inFrom(eye: Vector3, point: Vector3, body: Body): number {
+  const sight = point.clone().sub(eye);
+  const beside = Math.abs(eye.x * sight.z - eye.z * sight.x) / Math.hypot(sight.x, sight.z);
+  return Math.max(wideAt(body, point.y) - beside, 0);
+}
+
+/**
+ * A joint of a finger that comes round a cup and shows so far in from its outline, millimetres: it is no nearer to the viewer
+ * than the paper there, and that hides the rest of it.
+ */
+function coming(eye: Vector3, at: Vector3, wide: number, shows: number, thick: number): Vector3 {
+  const out = Math.sqrt(wide ** 2 - Math.max(wide - shows, 0) ** 2) - thick;
+  const near = eye.clone().setY(0).normalize();
+  const sight = at.clone().sub(eye);
+  const share = (out - eye.dot(near)) / sight.dot(near);
+  return share > 1 ? eye.clone().addScaledVector(sight, share) : at;
+}
 
 /** The row of places, one for each point, that costs least with the bones between them stretched least. */
 function cheapest(choices: readonly Place[][], bones: readonly number[]): Place[] {
