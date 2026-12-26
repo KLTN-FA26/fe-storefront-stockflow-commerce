@@ -1,7 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-
+import { usePagePath } from "@/hooks/use-page-path";
 import { cn } from "@/lib/cn";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { quoteTarget } from "@/components/storefront/home/stage/quote-target";
@@ -14,7 +13,7 @@ import { QuoteLink } from "@/components/storefront/quote-link";
  */
 export function VisitorQuote({ className }: { className: string }) {
   const signedIn = useSignedIn();
-  const here = usePathname() === quoteTarget(signedIn);
+  const here = usePagePath() === quoteTarget(signedIn);
   if (signedIn || here) return null;
   return <QuoteLink className={cn("[[data-session=customer]_&]:hidden", className)} />;
 }

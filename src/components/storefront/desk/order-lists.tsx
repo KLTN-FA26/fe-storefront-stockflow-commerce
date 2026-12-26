@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { ORDER_LISTS } from "@/constants/desk-pages";
 import { STORE_ROUTES } from "@/constants/routes";
+import { usePagePath } from "@/hooks/use-page-path";
 import { useWaitingCounts } from "@/lib/orders/waiting-lists";
 
 import { CountMark } from "../count-mark";
@@ -25,7 +25,7 @@ function Waits({ href }: { href: string }) {
 
 /** The orders and the three lists beside them, on the foot of each one's cover. */
 export function OrderLists() {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const strip = useRef<HTMLElement>(null);
   // On a phone the strip is wider than the page: the list one is on is brought into sight.
   useEffect(() => {

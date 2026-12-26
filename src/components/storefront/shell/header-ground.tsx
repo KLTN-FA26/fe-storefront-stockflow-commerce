@@ -1,11 +1,11 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { deskToneAt } from "@/constants/desk-pages";
 import { sitePageAt, TURNED_PAGES } from "@/constants/site-pages";
 import { isTone, onTone, type Tone } from "@/constants/tones";
+import { usePagePath } from "@/hooks/use-page-path";
 
 import css from "./first-paint.module.css";
 
@@ -35,7 +35,7 @@ export function HeaderGround({
   opening?: Tone | undefined;
   children: ReactNode;
 }) {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const opening = given ?? toneAt(pathname);
   const header = useRef<HTMLElement>(null);
   const [under, setUnder] = useState<{

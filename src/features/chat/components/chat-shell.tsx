@@ -1,11 +1,11 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useQueryState } from "nuqs";
 import { useEffect } from "react";
 
 import { STORE_ROUTES } from "@/constants";
 import { onTone } from "@/constants/tones";
+import { usePagePath } from "@/hooks/use-page-path";
 import { cn } from "@/lib/cn";
 
 import "@/components/storefront/desk/desk.css";
@@ -36,7 +36,7 @@ function useGroundOnBody() {
  */
 export function ChatShell({ inbox, children }: { inbox: ReactNode; children: ReactNode }) {
   const [projectId] = useQueryState("projectId");
-  const onList = usePathname() === STORE_ROUTES.chat.list && !projectId;
+  const onList = usePagePath() === STORE_ROUTES.chat.list && !projectId;
   useGroundOnBody();
   return (
     <div

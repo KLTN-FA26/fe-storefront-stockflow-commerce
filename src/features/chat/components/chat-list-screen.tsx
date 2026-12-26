@@ -1,9 +1,9 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { parseAsString, useQueryStates } from "nuqs";
 
 import { CHAT_WITH_SALES, STORE_ROUTES } from "@/constants";
+import { usePagePath } from "@/hooks/use-page-path";
 
 import { cn } from "@/lib/cn";
 
@@ -23,7 +23,7 @@ const about = { projectId: parseAsString, kind: parseAsString, id: parseAsString
 
 /** The design project whose conversation, or whose first message, the address shows beside the list. */
 function useProjectOnScreen() {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const [{ projectId, kind, id }] = useQueryStates(about);
   if (pathname === STORE_ROUTES.chat.list) return projectId;
   return pathname === STORE_ROUTES.chat.new && kind === "DESIGN_PROJECT" ? id : null;
@@ -34,7 +34,7 @@ function useProjectOnScreen() {
  * wrote about yet (passed in by the page: they are the design feature's) folded at the end.
  */
 export function ChatListScreen(props: TalkListInput) {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const project = useProjectOnScreen();
   const talks = useTalkList(props);
   const sheet = useSlidingSheet();

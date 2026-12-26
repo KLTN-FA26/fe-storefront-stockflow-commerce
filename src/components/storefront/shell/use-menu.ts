@@ -1,14 +1,15 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { type FocusEvent, useEffect, useId, useRef, useState } from "react";
+
+import { usePagePath } from "@/hooks/use-page-path";
 
 /**
  * What every header entry that opens something has in common: a plain disclosure, a button, then what it opens in reading
  * order. Escape, a press or the focus elsewhere, and a new page close it.
  */
 export function useMenu() {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   // Kept with the page it was opened on, so a new page finds it closed.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn !== null && openOn === pathname;

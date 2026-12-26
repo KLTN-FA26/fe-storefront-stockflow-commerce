@@ -1,9 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-
 import { roomUnderHeader, ScreenStops } from "@/components/storefront/screen-stops";
 import { TURNED_PAGES } from "@/constants/site-pages";
+import { usePagePath } from "@/hooks/use-page-path";
 
 import type { Glide, Stop } from "@/components/storefront/scroll-stops";
 
@@ -20,7 +19,7 @@ const reading: Glide = {
 const none = (): Stop[] => [];
 
 export function PageStops() {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   if (TURNED_PAGES.includes(pathname)) return <ScreenStops key={pathname} />;
   return <ScreenStops key={pathname} screens={none} glide={reading} />;
 }

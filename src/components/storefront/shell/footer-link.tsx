@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePagePath } from "@/hooks/use-page-path";
 
 import { IntentLink } from "../intent-link";
 
@@ -11,7 +11,7 @@ export function FooterLink({ href, label }: NavLink) {
   return (
     <IntentLink
       href={href}
-      aria-current={usePathname() === href ? "page" : undefined}
+      aria-current={usePagePath() === href ? "page" : undefined}
       className="text-ink-secondary hover:text-ink-primary aria-[current=page]:text-ink-primary inline-flex min-h-8 items-center rounded-[var(--r-sm)] transition-colors"
     >
       <span className="m-underline">{label}</span>

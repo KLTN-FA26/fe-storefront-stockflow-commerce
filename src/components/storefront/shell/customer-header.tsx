@@ -1,9 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-
 import { deskPlaceAt } from "@/constants/desk-pages";
 import { STORE_ROUTES } from "@/constants/routes";
+import { usePagePath } from "@/hooks/use-page-path";
 import { cn } from "@/lib/cn";
 
 import { ChatHeaderLink } from "@/features/chat/components/chat-entry";
@@ -35,7 +34,7 @@ export function CustomerActions() {
  * one above the other would each be taken for the other.
  */
 export function CustomerRow() {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const place = deskPlaceAt(pathname);
   const inChat = isCurrentPath(pathname, STORE_ROUTES.chat.list);
   return (

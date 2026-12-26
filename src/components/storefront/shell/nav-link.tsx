@@ -1,8 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import type { ComponentProps } from "react";
 
+import { usePagePath } from "@/hooks/use-page-path";
 import { cn } from "@/lib/cn";
 
 import { IntentLink } from "../intent-link";
@@ -46,7 +46,7 @@ export function NavLink({
   idleClassName,
   ...rest
 }: NavLinkProps) {
-  const own = currentHref(usePathname(), siblings);
+  const own = currentHref(usePagePath(), siblings);
   const current = own === href ? "page" : own === null && place === href ? "true" : undefined;
   return (
     <IntentLink

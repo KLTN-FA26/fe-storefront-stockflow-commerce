@@ -1,7 +1,9 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
+
+import { usePagePath } from "@/hooks/use-page-path";
 
 const CLEAR = "rgba(0, 0, 0, 0)";
 const GROW = { duration: 400, easing: "cubic-bezier(0.6, 0, 0.2, 1)", fill: "both" } as const;
@@ -23,7 +25,7 @@ let left: string | null = null;
  * new page stands there at once and its ground comes over from the colour of the page just left, instead of being cut to.
  */
 export function Passage() {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const router = useRouter();
   const field = useRef<HTMLDivElement>(null);
   const lift = useRef<(() => void) | null>(null);

@@ -2,10 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { UserCheck } from "lucide-react";
-import { useParams, usePathname } from "next/navigation";
+import { useParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { usePagePath } from "@/hooks/use-page-path";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { cn } from "@/lib/cn";
 // Read from the providers: the full-mock switch lives there, and this is its only use in the feature.
@@ -43,7 +44,7 @@ export function MockReviewPanel({
 }) {
   const designMocked = useIsDesignMock();
   const signedIn = useSignedIn();
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const params = useParams<{ id?: string }>();
   const shown = designMocked && signedIn === true;
   const storage = useQuery({

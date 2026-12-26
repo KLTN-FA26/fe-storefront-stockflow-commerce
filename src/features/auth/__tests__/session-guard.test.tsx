@@ -21,6 +21,8 @@ afterEach(() => {
 describe("SessionGuard", () => {
   it.each([
     "/",
+    // The home page again, by the name of its file (use-page-path.ts).
+    "/index",
     "/mo-tai-khoan",
     "/xac-minh-hop-dong/public-code",
     ...SITE_PAGE_LIST.map((page) => page.href),

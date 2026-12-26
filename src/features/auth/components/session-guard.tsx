@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import { deskToneAt } from "@/constants/desk-pages";
 import { isPublicPath } from "@/constants/site-pages";
+import { usePagePath } from "@/hooks/use-page-path";
 import { loginUrl } from "@/lib/auth/safe-next";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 
@@ -18,7 +19,7 @@ import type { ReactNode } from "react";
  * the footer jumps when the page arrives. Mock mode answers every call, so it counts as signed in.
  */
 export function SessionGuard({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const router = useRouter();
   const signedIn = useSignedIn();
   // The home page, the account request, the content pages and the contract check (`isPublicPath`, one list); the
