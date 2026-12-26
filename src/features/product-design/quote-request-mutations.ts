@@ -61,7 +61,7 @@ function refused(client: QueryClient, projectId: string, error: unknown) {
 }
 
 /**
- * "Thêm vào yêu cầu báo giá của dự án" on a design, and "Yêu cầu báo giá cả dự án" / "Thêm bản vào
+ * "Xin báo giá" on a design, and "Yêu cầu báo giá cả dự án" / "Thêm bản vào
  * yêu cầu" on the project page: `quote-request-lines` adds to the open request or opens one.
  */
 export function useAddProjectQuoteLines(projectId: string) {

@@ -22,27 +22,43 @@ function card(fields: Record<string, unknown>) {
   renderWithProviders(<ProjectQuoteRequestCard payload={payload} />);
 }
 
-const progressHref = `/design/projects/${projectId}#quote-progress-${requestId}`;
+/** The request's own page, among the customer's orders. */
+const requestHref = `/account/quotes/requests/${projectId}/${requestId}`;
+const wayOn = (name: string) => screen.getByRole("link", { name });
 
-describe("project quote request card: link to the request's own progress", () => {
-  it("links an open request to its own anchor on the project page", () => {
+describe("the card of a quote request leads to where it is followed: among the orders, never the design project", () => {
+  it("follows an open request on its own page", () => {
     card({});
-    expect(screen.getByRole("link", { name: "Xem tiến độ" })).toHaveAttribute("href", progressHref);
+    expect(wayOn("Xem tiến độ")).toHaveAttribute("href", requestHref);
   });
 
-  it("still tracks a request closed while its quote is drafted (CLOSED)", () => {
-    // BE: drawing the quote up closes the request; the card names the quote only once it is sent.
-    card({ status: "CLOSED", outcome: "CLOSED" });
-    expect(screen.getByRole("link", { name: "Xem tiến độ" })).toHaveAttribute("href", progressHref);
+  it("still follows one closed by our beginning its quote, and does not call it closed", () => {
+    // BE: confirming the request closes it; the card names no quote until one is drawn up.
+    card({ status: "CLOSED", outcome: "QUOTED" });
+    expect(wayOn("Xem tiến độ")).toHaveAttribute("href", requestHref);
+    expect(screen.getByText("Đang soạn báo giá")).toBeInTheDocument();
+    expect(screen.queryByText("Đã đóng")).toBeNull();
+  });
+
+  it("never goes straight to the quote the card names: it does so before the customer may open it", () => {
+    // BE `QuoteDrawnFromRequest`: the draft's id. The request's page goes on to the quote once it was sent.
+    const quoteId = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a9f";
+    card({ status: "CLOSED", outcome: "QUOTED", quoteId, quoteNumber: "QT-1" });
+    expect(wayOn("Xem tiến độ")).toHaveAttribute("href", requestHref);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
   it("follows a merged request to the progress of the quote it joined", () => {
     card({ status: "CLOSED", outcome: "MERGED" });
-    expect(screen.getByRole("link", { name: "Xem tiến độ" })).toBeInTheDocument();
+    expect(wayOn("Xem tiến độ")).toHaveAttribute("href", requestHref);
   });
 
-  it("does not offer progress for a request a salesperson closed without a quote", () => {
-    card({ status: "CLOSED", outcome: "CLOSED_BY_STAFF" });
+  it.each([
+    ["a salesperson closed without a quote", "CLOSED_BY_STAFF"],
+    ["the customer took back", "CLOSED"],
+  ])("has no progress to tell of one %s, only what was asked", (_, outcome) => {
+    card({ status: "CLOSED", outcome });
+    expect(wayOn("Xem yêu cầu")).toHaveAttribute("href", requestHref);
     expect(screen.queryByRole("link", { name: "Xem tiến độ" })).not.toBeInTheDocument();
   });
 });

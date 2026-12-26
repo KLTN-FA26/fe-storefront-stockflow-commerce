@@ -1,73 +1,33 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 
 import { STORE_ROUTES } from "@/constants";
 import { cta } from "@/components/storefront/cta";
-import { PERM } from "@/lib/auth/permission-codes";
-import { useHasPermission } from "@/lib/auth/my-permissions";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber } from "@/lib/format";
 
-import { CARD_QUOTE_REQUESTS, useProjectQuoteRequests } from "../quote-request-queries";
+import { designsByPlace } from "./designs-by-place";
 import { GoodsBand } from "./goods-band";
-import {
-  projectStanding,
-  standingName,
-  standingRest,
-  waitsOnCustomer,
-  type ProjectStanding,
-} from "./project-standing";
 import { useShownDesigns } from "./use-shown-designs";
 
-import type { ProjectSummary } from "../types";
+import type { Design, ProjectSummary } from "../types";
 
-/** The one next step a project offers from the list; none while it waits for us. */
-function nextStep(
-  project: ProjectSummary,
-  { kind, quote, resume, free }: ProjectStanding,
-  mayAsk: boolean,
-): { label: string; href: string } | null {
-  switch (kind) {
-    case "quoted":
-      return quote
-        ? { label: "Xem báo giá", href: STORE_ROUTES.account.quotes.detail(quote.id) }
-        : null;
-    case "ready":
-      return mayAsk && free > 0
-        ? { label: "Yêu cầu báo giá", href: STORE_ROUTES.design.projectQuote(project.id) }
-        : null;
-    case "returned":
-      return resume
-        ? { label: "Sửa bản thiết kế", href: STORE_ROUTES.design.detail(resume.id) }
-        : null;
-    case "drafts":
-      return resume
-        ? { label: "Thiết kế tiếp", href: STORE_ROUTES.design.detail(resume.id) }
-        : null;
-    case "empty":
-      return {
-        label: "Chọn sản phẩm để bắt đầu",
-        href: `${STORE_ROUTES.design.project(project.id)}?ask=design`,
-      };
-    default:
-      return null;
-  }
-}
-
-/** What is said after the state: when it was asked, the quote's number, or how many designs there are. */
-function aside(project: ProjectSummary, standing: ProjectStanding): string {
-  const { kind, quote, request } = standing;
-  if (kind === "closed" && project.archivedAt) return ` ngày ${formatDate(project.archivedAt)}`;
-  if (kind === "quoted" && quote?.number) return `, ${quote.number}`;
-  if (kind === "asked" && request) return `, gửi ngày ${formatDate(request.requestedAt)}`;
-  const rest = standingRest(standing);
-  return rest ? `, ${rest}` : "";
+/** How many of its designs stand where: each has its own state, and the project none. */
+function DesignCounts({ designs }: { designs: readonly Design[] }) {
+  return designsByPlace(designs).map(({ said, returned }, index) => (
+    <Fragment key={said}>
+      {index > 0 ? ", " : null}
+      <span className={cn(returned && "text-warning-ink font-semibold")}>{said}</span>
+    </Fragment>
+  ));
 }
 
 /**
- * One project of the list: its goods standing side by side, its name, where it stands and the one next step. The whole of
- * it opens the project; its designs and its request are asked for once it is near the window.
+ * One project of the list: its goods standing side by side, its name and how far its designs are. The whole of it opens
+ * the project, where each design has its own next step; only an empty one says here how it begins. Its designs are asked
+ * for once it is near the window.
  */
 export function ProjectShelf({
   project,
@@ -77,13 +37,9 @@ export function ProjectShelf({
   /** The first of an odd number: across both columns, its words beside its goods. */
   wide?: boolean;
 }) {
-  const { ref, seen, designs } = useShownDesigns<HTMLElement>(project);
-  const mayAsk = useHasPermission(PERM.designQuoteRequest);
-  // Of an empty one too: a design that was quoted may have been moved to another project since.
-  const requests = useProjectQuoteRequests(seen ? project.id : null, CARD_QUOTE_REQUESTS);
-  const told = (project.designCount === 0 || designs.isSuccess) && !requests.isPending;
-  const standing = told ? projectStanding(project, designs.data ?? [], requests.data) : null;
-  const next = standing ? nextStep(project, standing, mayAsk) : null;
+  const { ref, designs } = useShownDesigns<HTMLElement>(project);
+  const empty = project.designCount === 0;
+  const closed = project.status === "ARCHIVED";
   return (
     <article
       ref={ref}
@@ -124,28 +80,33 @@ export function ProjectShelf({
               {project.description}
             </p>
           ) : null}
-          <p className={cn("text-support mt-0.5 min-h-[1lh] tabular-nums", wide && "lg:mt-5")}>
-            {standing ? (
-              <>
-                <span className={cn("font-semibold", waitsOnCustomer(standing) && "text-accent")}>
-                  {standingName(standing)}
-                </span>
-                <span className="text-ink-secondary">{aside(project, standing)}</span>
-              </>
-            ) : designs.isError || requests.isError ? (
-              <span className="text-ink-secondary">
-                {formatNumber(project.designCount)} bản thiết kế
-              </span>
+          <p
+            className={cn(
+              "text-support text-ink-secondary mt-0.5 min-h-[1lh] tabular-nums",
+              wide && "lg:mt-5",
+            )}
+          >
+            {closed && project.archivedAt
+              ? `Đã đóng ngày ${formatDate(project.archivedAt)}${empty ? "" : ", "}`
+              : null}
+            {empty ? (
+              closed ? null : (
+                "Chưa có bản thiết kế"
+              )
+            ) : designs.data ? (
+              <DesignCounts designs={designs.data} />
+            ) : designs.isError ? (
+              `${formatNumber(project.designCount)} bản thiết kế`
             ) : null}
           </p>
         </div>
-        {next ? (
+        {empty && !closed ? (
           <Link
-            href={next.href}
-            aria-label={`${next.label}: ${project.name}`}
+            href={`${STORE_ROUTES.design.project(project.id)}?ask=design`}
+            aria-label={`Chọn sản phẩm để bắt đầu: ${project.name}`}
             className={cn(cta({ look: "outline" }), "relative z-10 shrink-0")}
           >
-            {next.label}
+            Chọn sản phẩm để bắt đầu
           </Link>
         ) : null}
       </div>

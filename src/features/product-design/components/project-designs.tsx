@@ -1,125 +1,120 @@
 "use client";
 
-import { DeskSection } from "@/components/storefront/desk/desk-page";
-import { Button } from "@/components/ui/button";
-
-import { PROJECT_DESIGN_LIMIT } from "../project-schemas";
+import { isReturned, isUnderReview } from "../lifecycle";
+import { reservedQuoteDesignIds } from "../quote-request-rules";
 import { COLOR_DISCLAIMER } from "./color-disclaimer";
+import { designQuoteOf, type QuoteStates } from "./design-quote";
 import { DesignTile } from "./design-tile";
 
-import type { Gate } from "../project-rules";
-import type { Design } from "../types";
-
-/** The way to one more design, on a line of its own under them. */
-function AddDesign({
-  count,
-  createGate,
-  addGate,
-  onCreate,
-  onMoveIn,
-}: {
-  count: number;
-  createGate: Gate;
-  addGate: Gate;
-  onCreate: () => void;
-  onMoveIn: () => void;
-}) {
-  const reason = createGate.allowed ? null : createGate.reason;
-  return (
-    <div className="bg-bg-subtle mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-[var(--r-md)] px-7 py-5">
-      <div>
-        <h3 className="text-sub font-semibold">Thêm bản thiết kế</h3>
-        <p className="text-support text-ink-secondary tabular-nums">
-          {reason ? `${reason}.` : `Dự án đang có ${count}/${PROJECT_DESIGN_LIMIT} bản.`}
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-3">
-        {createGate.allowed ? (
-          <Button type="button" variant="outline" onClick={onCreate}>
-            Tạo bản mới
-          </Button>
-        ) : null}
-        {addGate.allowed ? (
-          <Button type="button" variant="outline" onClick={onMoveIn}>
-            Chuyển bản có sẵn vào
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
+import type { Design, ProjectQuoteRequest } from "../types";
 
 const TITLE = "Các bản thiết kế";
 
-/**
- * How wide each design is, in sixths of its row: two in a row, and three in the first where two would leave the last one
- * beside a hole. One alone has the whole width.
- */
-const spanOf = (index: number, count: number) =>
-  count === 1
-    ? "md:col-span-2 xl:col-span-6"
-    : count % 2 === 1 && index < 3
-      ? "xl:col-span-2"
-      : "xl:col-span-3";
+/** The most that stand in one row, and so in the first window. */
+const FIRST_ROW = 3;
 
-/** The project's designs, large, and the way to one more. */
+/** What waits for the customer before what waits for us; within each, the one touched last first, as they come. */
+const rankOf = (design: Design) =>
+  isReturned(design) ? 0 : design.status === "DRAFT" ? 1 : isUnderReview(design.status) ? 3 : 2;
+
+/**
+ * How wide each design is, in sixths of its row: three in a row, and two, wider, in the last rows where three would end
+ * beside a hole.
+ */
+function spanOf(index: number, count: number): string {
+  const halves = count % 3 === 0 ? 0 : count % 3 === 2 ? 2 : 4;
+  const lastOfOdd = count % 2 === 1 && index === count - 1;
+  return `${lastOfOdd ? "md:max-xl:col-span-2 " : ""}${
+    index >= count - halves ? "xl:col-span-3" : "xl:col-span-2"
+  }`;
+}
+
+/** The project's designs, large, each with where it stands and what to do about it. */
 export function ProjectDesigns({
   designs,
   projectId,
   open,
+  requests,
+  quoteStates,
+  onAsk,
   onDelete,
-  ...add
 }: {
   designs: readonly Design[];
   projectId: string;
   open: boolean;
+  /** The project's quote requests, the newest first; undefined while they are read, null where they cannot be. */
+  requests: readonly ProjectQuoteRequest[] | null | undefined;
+  quoteStates: QuoteStates | "reading" | undefined;
+  /** Asks a quote for one design; null for an account that may not. */
+  onAsk: ((design: Design) => void) | null;
   onDelete: (design: Design) => void;
-  createGate: Gate;
-  addGate: Gate;
-  onCreate: () => void;
-  onMoveIn: () => void;
 }) {
+  const shown = designs.toSorted((a, b) => rankOf(a) - rankOf(b));
+  const alone = shown.length === 1;
+  const reserved = reservedQuoteDesignIds(requests ?? undefined);
   return (
-    <DeskSection id="project-designs" title={TITLE}>
-      {designs.length === 0 ? (
+    <section aria-labelledby="project-designs">
+      <h2 id="project-designs" className="sr-only">
+        {TITLE}
+      </h2>
+      {shown.length === 0 ? (
         <p className="text-read text-ink-secondary">Dự án đã đóng và không có bản thiết kế nào.</p>
       ) : (
         <>
           <ul
             aria-label="Các bản trong dự án"
-            className="grid gap-x-8 gap-y-10 md:grid-cols-2 xl:grid-cols-6"
+            className={
+              alone ? undefined : "grid gap-x-8 gap-y-11 md:grid-cols-2 xl:grid-cols-6 xl:gap-x-10"
+            }
           >
-            {designs.map((design, index) => (
-              <li key={design.id} className={spanOf(index, designs.length)}>
-                <DesignTile design={design} projectId={projectId} open={open} onDelete={onDelete} />
-              </li>
-            ))}
+            {shown.map((design, index) => {
+              const quote = requests ? designQuoteOf(design.id, requests) : requests;
+              return (
+                <li key={design.id} className={alone ? undefined : spanOf(index, shown.length)}>
+                  <DesignTile
+                    design={design}
+                    projectId={projectId}
+                    open={open}
+                    alone={alone}
+                    eager={index < FIRST_ROW}
+                    quote={quote}
+                    // The ask takes a design again while its price is worked out, or where we began its quote ourselves.
+                    asksMore={
+                      design.status === "APPROVED" &&
+                      !!quote &&
+                      quote.kind !== "free" &&
+                      !reserved.has(design.id)
+                    }
+                    states={quoteStates}
+                    onAsk={onAsk ? () => onAsk(design) : null}
+                    onDelete={onDelete}
+                  />
+                </li>
+              );
+            })}
           </ul>
-          {open ? <AddDesign count={designs.length} {...add} /> : null}
-          <p className="text-note text-ink-secondary mt-8">{COLOR_DISCLAIMER}.</p>
+          <p className="text-note text-ink-secondary mt-10">{COLOR_DISCLAIMER}.</p>
         </>
       )}
-    </DeskSection>
+    </section>
   );
 }
 
 /** Where the designs will stand, while they are read. */
 export function ProjectDesignsSkeleton() {
   return (
-    <DeskSection id="project-designs" title={TITLE}>
-      <div
-        role="status"
-        aria-label="Đang tải danh sách thiết kế"
-        className="grid animate-pulse gap-x-8 gap-y-10 motion-reduce:animate-none md:grid-cols-2"
-      >
-        {[0, 1].map((index) => (
-          <div key={index} aria-hidden="true">
-            <div className="bg-bg-muted h-72 rounded-[var(--r-md)] lg:h-80" />
-            <div className="bg-bg-muted mt-4 h-7 w-3/5 rounded-[var(--r-sm)]" />
-            <div className="bg-bg-muted mt-2 h-5 w-2/5 rounded-[var(--r-sm)]" />
-          </div>
-        ))}
-      </div>
-    </DeskSection>
+    <div
+      role="status"
+      aria-label="Đang tải danh sách thiết kế"
+      className="grid animate-pulse gap-x-8 gap-y-11 motion-reduce:animate-none md:grid-cols-2 xl:gap-x-10"
+    >
+      {[0, 1].map((index) => (
+        <div key={index} aria-hidden="true">
+          <div className="bg-bg-muted h-56 rounded-[var(--r-md)] lg:h-[clamp(11rem,calc(100svh-30rem),20rem)]" />
+          <div className="bg-bg-muted mt-4 h-7 w-3/5 rounded-[var(--r-sm)]" />
+          <div className="bg-bg-muted mt-3 h-5 w-2/5 rounded-[var(--r-sm)]" />
+        </div>
+      ))}
+    </div>
   );
 }

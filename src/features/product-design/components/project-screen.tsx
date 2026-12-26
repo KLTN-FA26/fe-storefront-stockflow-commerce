@@ -10,9 +10,7 @@ import { ProjectBody, type ProjectAsk } from "./project-body";
 import { ProjectsSignIn } from "./project-list-states";
 import { ProjectNotFound, ProjectReadError, ProjectSkeleton } from "./project-screen-states";
 
-import type { ReactNode } from "react";
-import type { QuoteStates } from "./earlier-quotes";
-import type { WithQuote } from "./project-cover-standing";
+import type { QuoteStates } from "./design-quote";
 
 type ProjectScreenProps = {
   projectId: string;
@@ -20,10 +18,6 @@ type ProjectScreenProps = {
   catalogue: DesignableCatalogue;
   /** What to open at once: `?ask=quote` ("Xin báo giá" on a design, K3), `?ask=design` (an empty project's shelf). */
   ask?: ProjectAsk | undefined;
-  /** How far a quote request is, drawn by the page. */
-  renderProgress?: ((requestId: string) => ReactNode) | undefined;
-  /** What the quote that answered says of itself, read by the page. */
-  withQuote?: WithQuote | undefined;
   /** Where the project's quotes stand, read by the page. */
   quoteStates?: QuoteStates | "reading" | undefined;
 };

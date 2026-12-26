@@ -40,7 +40,7 @@ function ApprovedLine({ design }: { design: Design }) {
 /**
  * Where the design stands, under the studio's header (spec §6.4): why a returned draft came back
  * and when; that a submitted design waits for the reviewer (Production Coordinator) since it was sent; when an
- * approved one was approved. An approved design offers "Thêm vào yêu cầu báo giá của dự án" too (only a project asks a quote, BE PR #560). Nothing
+ * approved one was approved. An approved design offers "Xin báo giá" too (only a project asks a quote, BE PR #560). Nothing
  * for a plain draft.
  */
 export function StatusBanner({ design }: { design: Design }) {

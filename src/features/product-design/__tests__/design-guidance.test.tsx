@@ -9,7 +9,7 @@ import { renderWithProviders, signIn, signOut } from "@/test/render";
 import { getDesign, listDesigns } from "../api";
 import { DeleteDesignDialog } from "../components/delete-design-dialog";
 import { DesignTile } from "../components/design-tile";
-import { AnsweringQuoteLink, statusMetaOf } from "../components/quote-request-status";
+import { answeringQuote, statusMetaOf } from "../components/quote-request-status";
 import { FailedIssues } from "../components/studio/preflight-panel";
 import { StatusBanner } from "../components/studio/status-banner";
 import { StudioProvider, type StudioServices } from "../components/studio/studio-context";
@@ -113,40 +113,27 @@ describe("an answered quote request (SF-UX-10, R5-5)", () => {
   const QUOTE_ID = "01a2043f-3d65-706a-9d7b-dcc7bff017d6";
   type Outcome = Pick<ProjectQuoteRequest, "status" | "closedOutcome" | "quoteId" | "quoteNumber">;
   const closed = (over: Partial<Outcome>): Outcome => ({ status: "CLOSED", ...over });
-  const renderOutcome = (request: Outcome) =>
-    renderWithProviders(
-      <>
-        <p>{statusMetaOf(request).label}</p>
-        <AnsweringQuoteLink request={request} />
-      </>,
-    );
 
-  it("says a quote answered it, names the quote and links to it", () => {
-    renderOutcome(
-      closed({ closedOutcome: "QUOTED", quoteId: QUOTE_ID, quoteNumber: "QT-20261123-0001" }),
-    );
-    expect(screen.getByText("Đã có báo giá")).toBeInTheDocument();
-    expect(screen.queryByText("Đã đóng")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Xem báo giá QT-20261123-0001" })).toHaveAttribute(
-      "href",
-      `/account/quotes/${QUOTE_ID}`,
-    );
+  it("says a quote answered it, and which one", () => {
+    const request = closed({
+      closedOutcome: "QUOTED",
+      quoteId: QUOTE_ID,
+      quoteNumber: "QT-20261123-0001",
+    });
+    expect(statusMetaOf(request).label).toBe("Đã có báo giá");
+    expect(answeringQuote(request)).toEqual({ id: QUOTE_ID, number: "QT-20261123-0001" });
   });
 
-  it("WF-02 FE-2: closed as QUOTED before the quote is sent reads 'Đang soạn báo giá', no link", () => {
-    renderOutcome(closed({ closedOutcome: "QUOTED" }));
-    expect(screen.getByText("Đang soạn báo giá")).toBeInTheDocument();
-    expect(statusMetaOf(closed({ closedOutcome: "QUOTED" })).tone).toBe("info");
-    expect(screen.queryByText("Đã đóng")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  it("WF-02 FE-2: closed as QUOTED before the quote is sent reads 'Đang soạn báo giá', leads to none", () => {
+    const request = closed({ closedOutcome: "QUOTED" });
+    expect(statusMetaOf(request)).toEqual({ label: "Đang soạn báo giá", tone: "info" });
+    expect(answeringQuote(request)).toBeNull();
   });
 
-  it("reads 'Đã đóng' with no link when closed without a quote", () => {
+  it("reads 'Đã đóng' and leads to no quote when closed without one", () => {
     for (const request of [closed({ closedOutcome: "CLOSED_BY_STAFF" }), closed({})]) {
-      const view = renderOutcome(request);
-      expect(screen.getByText("Đã đóng")).toBeInTheDocument();
-      expect(screen.queryByRole("link")).not.toBeInTheDocument();
-      view.unmount();
+      expect(statusMetaOf(request).label).toBe("Đã đóng");
+      expect(answeringQuote(request)).toBeNull();
     }
   });
 });
@@ -242,7 +229,16 @@ describe("the approved design's SKU (item 18, BE-2)", () => {
     renderWithProviders(
       <>
         {[approved, ...others].map((d) => (
-          <DesignTile key={d.id} design={d} projectId={ids.project} open onDelete={vi.fn()} />
+          <DesignTile
+            key={d.id}
+            design={d}
+            projectId={ids.project}
+            open
+            quote={{ kind: "free", before: false }}
+            states={undefined}
+            onAsk={null}
+            onDelete={vi.fn()}
+          />
         ))}
       </>,
     );

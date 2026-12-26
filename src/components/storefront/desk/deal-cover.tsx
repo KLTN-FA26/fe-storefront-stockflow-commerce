@@ -26,7 +26,7 @@ export function DealCover({
   children: ReactNode;
 }) {
   return (
-    <DeskCover tone="moss" aside={<CoverGoods goods={goods} />}>
+    <DeskCover tone="moss" aside={goods.length > 0 ? <CoverGoods goods={goods} /> : undefined}>
       <div className="flex min-h-[20rem] flex-col lg:min-h-[23rem] lg:w-[52%] lg:pr-8">
         <DeskBack href={back.href}>{back.label}</DeskBack>
         <DeskTitle className="mt-1 break-words">{title}</DeskTitle>

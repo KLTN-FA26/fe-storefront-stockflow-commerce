@@ -14,7 +14,7 @@ import { designBackend, type DesignBackend } from "./design-backend";
 
 // "Xin báo giá" on an approved design in no project (UX round 3, K3): only a project asks a quote,
 // so the customer picks an open project or names a new one, the design joins it, and the project's
-// page opens on its quote request (`?ask=quote`).
+// page opens on its quote request, with that design in it (`?ask=quote&design=…`).
 
 const env = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -66,7 +66,9 @@ describe("Xin báo giá", () => {
     );
 
     await vi.waitFor(() =>
-      expect(env.push).toHaveBeenCalledWith(`/design/projects/${MOCK_PROJECT_IDS.cups}?ask=quote`),
+      expect(env.push).toHaveBeenCalledWith(
+        `/design/projects/${MOCK_PROJECT_IDS.cups}?ask=quote&design=${approved}`,
+      ),
     );
     expect(backend.post).toHaveBeenCalledWith(`/design-projects/${MOCK_PROJECT_IDS.cups}/designs`, {
       designId: approved,
@@ -88,7 +90,7 @@ describe("Xin báo giá", () => {
 
     await vi.waitFor(() => expect(env.push).toHaveBeenCalledTimes(1));
     const target = String(env.push.mock.calls[0]?.[0]);
-    expect(target).toMatch(/^\/design\/projects\/[^/?]+\?ask=quote$/);
+    expect(target).toMatch(new RegExp(`^/design/projects/[^/?]+\\?ask=quote&design=${approved}$`));
     const projectId = target.split("/")[3]?.split("?")[0] ?? "";
     const project = await getProject(projectId);
     expect(project.name).toBe("Bộ ly Tết");

@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event";
 import type { OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { registerMockRoute } from "@/lib/api/mock-adapter";
+import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { ApiError } from "@/lib/api/error";
+import { addDesignToProject } from "../api";
 import { describeDesignError } from "../errors";
 import { ProjectListScreen } from "../components/project-list-screen";
 import { designBackend, type DesignBackend } from "./design-backend";
@@ -41,29 +42,6 @@ const render = (searchParams = "", onUrlUpdate?: OnUrlUpdateFunction) =>
 
 const idOf = (created: unknown) => (created as { data: { id: string } }).data.id;
 
-/** The project's one quote request, as the BE lists it. */
-const answerRequests = (projectId: string, request: Record<string, unknown>) =>
-  registerMockRoute("GET", "/design-projects/:id/quote-requests", () => ({
-    status: 200,
-    data: {
-      success: true,
-      data: [
-        {
-          id: "7d51f000-0000-4000-8000-0000000000a9",
-          projectId,
-          projectName: "Dự án 1",
-          version: 1,
-          approvedCount: 0,
-          lineCount: 0,
-          requestedAt: "2026-11-01T00:00:00Z",
-          lines: [],
-          ...request,
-        },
-      ],
-    },
-    headers: {},
-  }));
-
 const makeProjects = (count: number) =>
   Promise.all(
     Array.from({ length: count }, (_, i) =>
@@ -82,7 +60,7 @@ describe("ProjectListScreen", () => {
     );
   });
 
-  it("shows a project by its name and link, where it stands and its one next step", async () => {
+  it("shows a project by its name and link; an empty one says how it begins", async () => {
     const [created] = await makeProjects(1);
     render();
     const list = await screen.findByRole("list", { name: "Danh sách dự án" }, FIRST_READ);
@@ -102,7 +80,7 @@ describe("ProjectListScreen", () => {
     );
   });
 
-  it("reads a project's designs and requests only once it comes near the window", async () => {
+  it("reads a project's designs only once it comes near the window", async () => {
     vi.unstubAllGlobals();
     await makeProjects(1);
     render();
@@ -112,31 +90,32 @@ describe("ProjectListScreen", () => {
     expect(asked.filter((url) => /quote-requests|design-projects\/[^/]+$/.test(url))).toEqual([]);
   });
 
-  it("leads to the quote of a project that has one, and says its number", async () => {
+  it("tells how many designs stand where, and no state of the whole project", async () => {
     const [created] = await makeProjects(1);
-    answerRequests(idOf(created), {
-      status: "CLOSED",
-      closedOutcome: "QUOTED",
-      quoteId: "5a1e0000-0000-4000-8000-000000000001",
-      quoteNumber: "QT-20261126-0001",
-    });
-    render();
-    expect(
-      await screen.findByRole("link", { name: "Xem báo giá: Dự án 1" }, FIRST_READ),
-    ).toHaveAttribute("href", "/account/quotes/5a1e0000-0000-4000-8000-000000000001");
-    expect(screen.getByText("Đã có báo giá")).toBeInTheDocument();
-    expect(screen.getByText(", QT-20261126-0001")).toBeInTheDocument();
-  });
-
-  it("offers nothing to do on a project whose quote is awaited, and says since when", async () => {
-    const [created] = await makeProjects(1);
-    const projectId = idOf(created);
-    answerRequests(projectId, { status: "OPEN" });
+    const { draft, returned, approved, pending } = MOCK_DESIGN_IDS;
+    for (const id of [draft, returned, approved, pending])
+      await addDesignToProject(idOf(created), id);
+    // What was asked and quoted has its place among the orders: the list does not even read it.
+    backend.get.mockClear();
     render();
     const list = await screen.findByRole("list", { name: "Danh sách dự án" }, FIRST_READ);
     const item = within(within(list).getByRole("listitem"));
-    expect(await item.findByText("Đang chờ báo giá", undefined, FIRST_READ)).toBeInTheDocument();
-    expect(item.getByText(", gửi ngày 01/11/2026")).toBeInTheDocument();
+    expect(await item.findByText("1 bản cần sửa", undefined, FIRST_READ)).toBeInTheDocument();
+    for (const said of ["1 bản nháp", "1 bản đang duyệt", "1 bản đã duyệt"])
+      expect(item.getByText(said)).toBeInTheDocument();
+    expect(item.queryByText(/báo giá/i)).toBeNull();
+    expect(item.getAllByRole("link")).toHaveLength(1);
+    const asked = backend.get.mock.calls.map(([url]) => String(url));
+    expect(asked.filter((url) => url.endsWith("/quote-requests"))).toEqual([]);
+  });
+
+  it("says since when a project is closed, and offers no first product in an empty one", async () => {
+    const [created] = await makeProjects(1);
+    await backend.post(`/design-projects/${idOf(created)}/archive`, { version: 0 });
+    render("?tab=archived");
+    const list = await screen.findByRole("list", { name: "Danh sách dự án" }, FIRST_READ);
+    const item = within(within(list).getByRole("listitem"));
+    expect(item.getByText(/^Đã đóng ngày \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
     expect(item.getAllByRole("link")).toHaveLength(1);
   });
 

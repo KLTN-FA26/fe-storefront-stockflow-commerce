@@ -2,6 +2,7 @@ import { goodsSummary } from "@/lib/domain/goods-count";
 import { hasDeliveryAddress, type QuoteDeliveryAddress } from "@/lib/domain/quote-delivery-address";
 import { quoteBreakdownFees } from "@/lib/domain/quote-fees";
 import { quoteStatusMetaOf } from "@/lib/domain/status-map";
+import { formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
 import { formatPhone } from "@/lib/format/phone";
@@ -36,17 +37,22 @@ export const goodsOfQuote = ({ lines }: Pick<Quote, "lines">): string =>
 export const shownTotals = (quote: Pick<Quote, "accepted" | "proposed">) =>
   quote.accepted ?? quote.proposed ?? null;
 
-/** Where each quote stands, by its id: in words, and whether it waits for the customer's answer. */
+/** What a page of something else says of quotes, by their ids: where each stands, and until when it waits for an answer. */
 export const quoteStatesOf = (
   quotes: readonly Pick<QuoteRow, "id" | "status" | "validUntil" | "kind">[],
   now?: Date,
-): ReadonlyMap<string, { label: string; waits: boolean }> =>
+): ReadonlyMap<string, { label: string; waits: boolean; until: string | null }> =>
   new Map(
     quotes.map((quote) => {
       const status = effectiveStatus(quote, now);
+      const waits = status === "SENT";
       return [
         quote.id,
-        { label: quoteStatusMetaOf(status, quote.kind).label, waits: status === "SENT" },
+        {
+          label: quoteStatusMetaOf(status, quote.kind).label,
+          waits,
+          until: waits ? formatDate(quote.validUntil) : null,
+        },
       ];
     }),
   );

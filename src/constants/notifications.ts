@@ -14,10 +14,13 @@ export const NOTIFICATION_API = {
  *   contract to sign (SalesDocumentNotificationListener, flow audit 2026-12-03 round 3, G1). The BE
  *   links them straight to `/account/quotes/{id}` and `/account/orders/{id}`; a quote's `sourceId`
  *   is the quote, a contract's is the contract (not a page of its own).
+ * - `quoteMergeAsk`: Sales decided on adding designs to a quote (QuoteAmendmentNotificationListener). The BE links it to
+ *   the project, which `sourceId` names; its quotes are where the customer goes on.
  */
 export const NOTIFICATION_CATEGORIES = {
   printSample: "PRINT_SAMPLE",
   quote: "QUOTE",
+  quoteMergeAsk: "QUOTE_MERGE_ASK",
   salesContract: "SALES_CONTRACT",
   paymentReminder: "PAYMENT_REMINDER",
 } as const;

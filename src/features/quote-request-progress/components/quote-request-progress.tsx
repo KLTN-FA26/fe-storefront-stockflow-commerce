@@ -1,13 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
 
 import { STORE_ROUTES } from "@/constants";
-import {
-  QUOTE_REQUEST_PROGRESS_TEXT as T,
-  quoteProgressAnchor,
-} from "@/constants/quote-request-progress-text";
+import { QUOTE_REQUEST_PROGRESS_TEXT as T } from "@/constants/quote-request-progress-text";
 import { Notice } from "@/components/storefront/desk/notice";
 import { describeApiError } from "@/lib/api/describe-error";
 import { useHasPermission } from "@/lib/auth/my-permissions";
@@ -17,9 +13,6 @@ import { useQuoteRequestProgress } from "../queries";
 import { isValidQuoteRequestId } from "../schemas";
 import { openQuoteOf, progressItems } from "../selectors";
 import { ProgressList } from "./progress-list";
-
-/** Under a line of its own, on the paper of the request it belongs to. */
-const PART = "border-border-default mt-4 border-t pt-4";
 
 /**
  * Where the customer's quote request stands, in the BE's five steps: we look at it, the technical
@@ -33,19 +26,19 @@ export function QuoteRequestProgress({ requestId }: { requestId: string }) {
     requestId,
     allowed,
   );
-  const anchor = quoteProgressAnchor(requestId);
-  const shown = Boolean(data && data.steps.length > 0);
-  useScrollToAnchorOnce(anchor, shown);
 
   // A disabled query stays pending: no skeleton for a read that will never run.
   if (!allowed || !isValidQuoteRequestId(requestId)) return null;
 
   if (isPending && !error) {
     return (
-      <div role="status" aria-label={T.loading} className={PART}>
-        <div className="grid animate-pulse gap-3 motion-reduce:animate-none">
+      <div role="status" aria-label={T.loading}>
+        <div className="grid animate-pulse gap-3 motion-reduce:animate-none md:auto-cols-fr md:grid-flow-col md:gap-x-1.5">
           {[0, 1, 2, 3, 4].map((index) => (
-            <span key={index} className="bg-bg-muted h-5 w-3/5 rounded-[var(--r-sm)]" />
+            <span key={index} className="grid gap-3">
+              <span className="bg-bg-muted hidden h-1.5 rounded-full md:block" />
+              <span className="bg-bg-muted h-5.5 w-3/5 rounded-[var(--r-sm)]" />
+            </span>
           ))}
         </div>
       </div>
@@ -53,22 +46,16 @@ export function QuoteRequestProgress({ requestId }: { requestId: string }) {
   }
   if (error) {
     return (
-      <div className={PART}>
-        <Notice title={T.loadFailed} onRetry={() => void refetch()} retrying={isFetching}>
-          {describeApiError(error)}
-        </Notice>
-      </div>
+      <Notice title={T.loadFailed} onRetry={() => void refetch()} retrying={isFetching}>
+        {describeApiError(error)}
+      </Notice>
     );
   }
   if (!data || data.steps.length === 0) return null;
   const quote = openQuoteOf(data);
 
   return (
-    <div
-      id={anchor}
-      aria-live="polite"
-      className={`${PART} scroll-mt-[calc(var(--header-h)+1.5rem)]`}
-    >
+    <div aria-live="polite">
       <ProgressList steps={progressItems(data)} label={T.ariaLabel} alertLabel={T.overdue} />
       {quote ? (
         <p className="text-note mt-2">
@@ -83,19 +70,4 @@ export function QuoteRequestProgress({ requestId }: { requestId: string }) {
       ) : null}
     </div>
   );
-}
-
-/**
- * A link to `#anchor` (the chat card's "Xem tiến độ") lands before the progress has loaded, so the
- * browser finds no element and stays at the top. Once the progress is on screen, scroll to it -
- * once per mount, and only when the page was opened for this anchor.
- */
-function useScrollToAnchorOnce(anchor: string, ready: boolean) {
-  const done = useRef(false);
-  useEffect(() => {
-    if (!ready || done.current) return;
-    if (window.location.hash !== `#${anchor}`) return;
-    done.current = true;
-    document.getElementById(anchor)?.scrollIntoView({ block: "start" });
-  }, [anchor, ready]);
 }

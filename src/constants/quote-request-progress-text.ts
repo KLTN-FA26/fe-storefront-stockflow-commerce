@@ -1,8 +1,9 @@
-/**
- * The anchor of one request's progress on the project page, which the chat's quote-request card
- * links to. Per request: a page may show more than one request's section, and ids must be unique.
- */
-export const quoteProgressAnchor = (requestId: string) => `quote-progress-${requestId}`;
+/** How a link named one request on its project's page, before requests had a page of their own. */
+const ANCHOR = "quote-progress-";
+
+/** The request an address of that kind names (`#quote-progress-…`, without its sign); null for any other. */
+export const requestAtAnchor = (anchor: string): string | null =>
+  anchor.startsWith(ANCHOR) ? anchor.slice(ANCHOR.length) || null : null;
 
 /** The customer's five steps of a quote request (BE QuoteRequestProgress.forCustomer), by state. */
 export const QUOTE_REQUEST_PROGRESS_TEXT = {

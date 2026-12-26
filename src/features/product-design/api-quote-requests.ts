@@ -58,7 +58,7 @@ async function asked(
 
 /**
  * `POST /design-projects/{id}/quote-request-lines` `{lines: [{designId, cartons}], desiredDeliveryDate?}`
- * — "Thêm vào yêu cầu báo giá của dự án", on one design or several from the project page. It ADDS:
+ * — "Xin báo giá", on one design or several from the project page. It ADDS:
  * a design already on the open request takes the cartons sent now, every other line stays, and
  * dates left out keep the request's (a merge ask: the waiting ask's); one date replaces the whole
  * list (BE PR #622 `mergeLines` / `askMerge`). 201 opens a request, 200 adds to the open one (or it already

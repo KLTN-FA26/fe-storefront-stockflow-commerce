@@ -33,7 +33,7 @@ export function QuoteRowList({
   refusedRows: ReadonlyMap<string, string>;
   /** Rows that cannot be asked for are counted in one line instead of standing there locked. */
   folded?: boolean;
-  /** The one row there is to ask for (its index): the cursor starts in its cartons. */
+  /** The row the ask is about (its index): the cursor starts in its cartons. */
   only?: number;
   /** How many designs of the project are left out, being not approved yet. */
   unapproved: number;

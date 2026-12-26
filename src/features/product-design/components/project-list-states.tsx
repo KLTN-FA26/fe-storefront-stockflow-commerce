@@ -83,11 +83,11 @@ const WAY = [
   { title: "Gửi duyệt", text: "Chúng tôi kiểm tra bản in được hay không, và báo chỗ cần sửa." },
   {
     title: "Xin báo giá",
-    text: "Điền số thùng từng bản, ngày và nơi giao. Một báo giá cho cả dự án.",
+    text: "Chọn một hoặc nhiều bản đã duyệt, điền số thùng, ngày và nơi giao.",
   },
 ] as const;
 
-/** The customer has no project at all: the way to the first one, and from it to a quote. */
+/** The customer has no project at all: the way to the first one, and from its designs to a quote. */
 export function NoProjectsYet({ onCreate }: { onCreate: () => void }) {
   return (
     <div className="space-y-12 pt-3">

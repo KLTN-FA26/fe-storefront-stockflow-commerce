@@ -1,13 +1,11 @@
 "use client";
 
 import { STORE_ROUTES } from "@/constants";
-import { quoteProgressAnchor } from "@/constants/quote-request-progress-text";
 
 import { desiredDeliveryText } from "@/lib/domain/desired-delivery-dates";
 import { mergeAskSummary } from "@/lib/domain/quote-merge-ask";
 import { formatNumber } from "@/lib/format/number";
 
-import { goodsKind } from "@/components/storefront/desk/goods";
 import { Facts } from "@/components/storefront/desk/paper";
 
 import { goodsAmong } from "../../goods";
@@ -76,23 +74,29 @@ function outcomeOf(
   return payload.outcome === "CLOSED_BY_STAFF" ? { said: "Chúng tôi đã đóng yêu cầu." } : null;
 }
 
-/** The project's goods in the order of the lines beside them; those no line speaks of come after. */
-function inLineOrder(goods: readonly Good[], lines: ProjectQuoteRequestPayload["lines"]): Good[] {
-  const kinds = lines.map(({ designName }) => goodsKind(designName));
-  const placeOf = ({ said }: Good) => {
-    const place = kinds.indexOf(goodsKind(...said));
-    return place < 0 ? kinds.length : place;
-  };
-  return [...goods].sort((a, b) => placeOf(a) - placeOf(b));
-}
+/**
+ * The goods asked for, in the order of the lines beside them, as their project shows them: it holds other designs this
+ * request never asked. One no longer among them is told by its own words; goods still being read are waited for.
+ */
+const goodsAsked = (
+  goods: readonly Good[],
+  lines: ProjectQuoteRequestPayload["lines"],
+): readonly Good[] =>
+  goods.length === 0 || lines.length === 0
+    ? goods
+    : lines.map(
+        ({ designId, designName, customerSku }) =>
+          goods.find((good) => good.designId === designId) ?? {
+            src: null,
+            said: [designName, customerSku],
+          },
+      );
+
+/** It ended without a quote: closed by us, or taken back by the customer (CLOSED). There is no more to follow. */
+const ENDED = new Set(["CLOSED_BY_STAFF", "CLOSED"]);
 
 export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequestPayload }) {
-  const { lines, projectId, projectName } = payload;
-  // The project page shows where the request stands until a salesperson closes it without a quote.
-  // CLOSED is a quote being drafted (the request closes when Sales draw it up, the card names the
-  // quote only once it is sent: then QUOTED); MERGED follows the quote it was merged into.
-  const tracked = payload.outcome !== "CLOSED_BY_STAFF";
-  const project = STORE_ROUTES.design.project(projectId);
+  const { lines, projectId, projectName, requestId } = payload;
   const day = desiredDeliveryText(payload.desiredDeliveryDate, payload.desiredDeliveryDates, "");
   const outcome = outcomeOf(payload);
   return (
@@ -102,15 +106,15 @@ export function ProjectQuoteRequestCard({ payload }: { payload: ProjectQuoteRequ
           kind="Yêu cầu báo giá"
           state={
             mergeRequestStatusMeta(payload.merge?.state) ??
-            requestStatusMeta(payload.status, payload.quoteId)
+            requestStatusMeta(payload.status, payload.quoteId, payload.outcome)
           }
           title={projectName}
-          goods={goods ? inLineOrder(goods, lines) : undefined}
+          goods={goods ? goodsAsked(goods, lines) : undefined}
           actions={
-            <SlipLink
-              href={tracked ? `${project}#${quoteProgressAnchor(payload.requestId)}` : project}
-            >
-              {tracked ? "Xem tiến độ" : "Xem dự án"}
+            // Followed, and its quote answered, among the orders. Never straight to the quote: the card names it as soon
+            // as it is drafted, before the customer may open it. The request's page goes on to it once they may.
+            <SlipLink href={STORE_ROUTES.account.quotes.request(projectId, requestId)}>
+              {ENDED.has(payload.outcome ?? "") ? "Xem yêu cầu" : "Xem tiến độ"}
             </SlipLink>
           }
         >

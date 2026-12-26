@@ -18,7 +18,8 @@ export function ProjectsCover({
         <div>
           <DeskTitle>Dự án thiết kế</DeskTitle>
           <p className="text-read mt-1 max-w-[44em] text-pretty">
-            Gom các bản thiết kế của một đợt in vào một dự án, rồi xin một báo giá cho tất cả.
+            Gom các bản thiết kế của một đợt in vào một dự án, xin báo giá từng bản hoặc nhiều bản
+            cùng lúc.
           </p>
         </div>
         {action}

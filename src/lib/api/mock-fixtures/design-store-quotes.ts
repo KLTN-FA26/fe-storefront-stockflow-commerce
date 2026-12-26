@@ -573,15 +573,17 @@ export function createQuoteOps(ctx: StoreContext) {
         ) {
           return ok(projectView(ctx, open, project), 200);
         }
-        open.lines = read.lines;
-        open.desiredDeliveryDate = when.date;
-        open.desiredDeliveryDates = when.dates;
-        open.desiredBatchCount = when.batchCount;
         open.version += 1;
         if (read.lines.length === 0) {
+          // BE `emptied`: closed by nobody, and it keeps what it asked for.
           open.status = "CLOSED";
           open.closedAt = ctx.stamp();
           open.closedBy = null;
+        } else {
+          open.lines = read.lines;
+          open.desiredDeliveryDate = when.date;
+          open.desiredDeliveryDates = when.dates;
+          open.desiredBatchCount = when.batchCount;
         }
         return asked(project, open, checked.designs, read.lines, false);
       }

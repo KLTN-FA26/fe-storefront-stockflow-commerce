@@ -73,7 +73,7 @@ function ownWord(
       if (merge?.state === "PENDING" || merge?.state === "DECLINED") return null;
       if (!quoteId && status !== "CLOSED" && !outcome) return null;
       return word(
-        (mergeRequestStatusMeta(merge?.state) ?? requestStatusMeta(status, quoteId)).label,
+        (mergeRequestStatusMeta(merge?.state) ?? requestStatusMeta(status, quoteId, outcome)).label,
       );
     }
     case "CONTRACT": {

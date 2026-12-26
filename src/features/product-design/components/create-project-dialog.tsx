@@ -58,7 +58,7 @@ function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
       <DialogHeader>
         <DialogTitle>Tạo dự án</DialogTitle>
         <DialogDescription>
-          Các bản trong một dự án dùng chung ảnh và mẫu chữ, và xin chung một báo giá.
+          Các bản trong một dự án dùng chung ảnh và mẫu chữ, xin báo giá riêng hay chung đều được.
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-2">

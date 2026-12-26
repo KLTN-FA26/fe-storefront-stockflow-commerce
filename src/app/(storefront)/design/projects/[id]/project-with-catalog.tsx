@@ -1,64 +1,62 @@
 "use client";
 
-import { useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo } from "react";
 
+import { STORE_ROUTES } from "@/constants";
+import { requestAtAnchor } from "@/constants/quote-request-progress-text";
+import { anyQuoted } from "@/features/product-design/components/design-quote";
 import { ProjectScreen } from "@/features/product-design/components/project-screen";
 import { useProjectQuoteRequests } from "@/features/product-design/quote-request-queries";
-import { useMyQuotes, useQuote } from "@/features/quote/queries";
-import { quoteStatesOf, shownTotals } from "@/features/quote/selectors";
-import {
-  QuoteRequestProgress,
-  sentQuoteState,
-  useQuoteRequestProgress,
-} from "@/features/quote-request-progress";
+import { useMyQuotes } from "@/features/quote/queries";
+import { quoteStatesOf } from "@/features/quote/selectors";
+import { useAddressAnchor } from "@/hooks/use-address-anchor";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
-import { formatDate, formatMoney } from "@/lib/format";
 
 import { useDesignableCatalogue } from "../../designable-products";
 
 import type { ProjectAsk } from "@/features/product-design/components/project-body";
-import type { WithQuote } from "@/features/product-design/components/project-cover-standing";
-
-/** The state, the total and the last day of the one quote the cover speaks of; without them where they cannot be read. */
-function QuoteTold({
-  requestId,
-  quoteId,
-  draw,
-}: Parameters<WithQuote>[0] & { draw: Parameters<WithQuote>[1] }) {
-  const allowed = useHasPermission(PERM.quotesRead);
-  const progress = useQuoteRequestProgress(requestId, allowed);
-  // An empty id asks for nothing.
-  const quote = useQuote(allowed ? quoteId : "");
-  if (progress.isLoading || quote.isLoading) return draw(undefined);
-  const total = quote.data ? shownTotals(quote.data)?.total : null;
-  return draw({
-    state: progress.data ? sentQuoteState(progress.data) : null,
-    total: total == null ? null : formatMoney(total),
-    until: quote.data ? formatDate(quote.data.validUntil) : null,
-  });
-}
 
 /** As many of a project's quotes as are read at once; the ones past them are told without their state. */
 const QUOTES_READ = 100;
 
-/** Where the project's quotes stand; asked for only once there are several to tell apart. */
+/** Where the project's quotes stand; asked for only once a design of it is on one. */
 function useQuoteStates(projectId: string) {
   const signedIn = useSignedIn() === true;
   const allowed = useHasPermission(PERM.quotesRead);
   const requests = useProjectQuoteRequests(signedIn ? projectId : null);
-  const several = (requests.data ?? []).filter(({ quoteId }) => quoteId).length > 1;
+  const quoted = anyQuoted(requests.data ?? []);
   const { data, isLoading } = useMyQuotes(
     { page: 1, size: QUOTES_READ, projectId },
-    allowed && several,
+    allowed && quoted,
   );
   const states = useMemo(() => data && quoteStatesOf(data.items), [data]);
   return states ?? (isLoading ? "reading" : undefined);
 }
 
-/** The catalogue, the progress of a request and its quote are read here: the design feature knows none of them. */
-export function ProjectWithCatalog({ projectId, ask }: { projectId: string; ask?: ProjectAsk }) {
+/**
+ * The requests stood on this page before they had their own among the quotes: a link to one that is still about, in an
+ * open chat or a bookmark, goes on to where it is now.
+ */
+function useMovedRequest(projectId: string) {
+  const router = useRouter();
+  const requestId = requestAtAnchor(useAddressAnchor());
+  useEffect(() => {
+    if (requestId) router.replace(STORE_ROUTES.account.quotes.request(projectId, requestId));
+  }, [requestId, projectId, router]);
+}
+
+/** The catalogue and the state of its quotes are read here: the design feature knows neither. */
+export function ProjectWithCatalog({
+  projectId,
+  ask,
+}: {
+  projectId: string;
+  ask?: ProjectAsk | undefined;
+}) {
+  useMovedRequest(projectId);
   const catalogue = useDesignableCatalogue();
   const quoteStates = useQuoteStates(projectId);
   return (
@@ -66,8 +64,6 @@ export function ProjectWithCatalog({ projectId, ask }: { projectId: string; ask?
       projectId={projectId}
       catalogue={catalogue}
       ask={ask}
-      renderProgress={(requestId) => <QuoteRequestProgress requestId={requestId} />}
-      withQuote={(asked, draw) => <QuoteTold {...asked} draw={draw} />}
       quoteStates={quoteStates}
     />
   );

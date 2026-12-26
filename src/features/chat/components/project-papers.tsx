@@ -122,9 +122,7 @@ export function ProjectPapers({ projectId }: { projectId: string }) {
                     href={
                       request.outcome === "QUOTED" && request.quoteId
                         ? STORE_ROUTES.account.quotes.detail(request.quoteId)
-                        : request.card
-                          ? STORE_ROUTES.chat.detail(request.card.conversationId)
-                          : null
+                        : STORE_ROUTES.account.quotes.request(projectId, request.id)
                     }
                     name={`${request.lineCount} thiết kế`}
                     state={requestState(request)}

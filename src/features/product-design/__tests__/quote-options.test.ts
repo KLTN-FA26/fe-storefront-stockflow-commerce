@@ -15,7 +15,6 @@ import {
 } from "../quote-options-rules";
 import { quoteConflictsDetailsSchema } from "../quote-options-schemas";
 import { projectQuoteFieldErrorsOf, quoteFieldErrorsOf } from "../quote-request-errors";
-import { currentQuoteRequest, visibleQuoteRequests } from "../quote-request-queries";
 import { onLiveDeal, reservedQuoteDesignIds } from "../quote-request-rules";
 import {
   projectQuoteRequestInputSchema,
@@ -233,24 +232,8 @@ describe("BE quote-options and structured refusals", () => {
   });
 });
 
-it("shows active requests before their history", () => {
-  const open = request();
-  const closed = { ...request(), id: quoteId, status: "CLOSED" as const };
-  expect(visibleQuoteRequests([closed, open])).toEqual([open, closed]);
-  expect(visibleQuoteRequests([closed, { ...closed, id: ids.project }])).length(2);
-  expect(visibleQuoteRequests(undefined)).toEqual([]);
-});
-
-it("keeps a quote visible ahead of withdrawn history", () => {
-  const quoted = { ...request(), status: "CLOSED" as const, closedOutcome: "QUOTED", quoteId };
-  const withdrawn = {
-    ...request(),
-    id: ids.project,
-    status: "CLOSED" as const,
-    closedOutcome: "WITHDRAWN",
-  };
-  expect(visibleQuoteRequests([withdrawn, quoted])).toEqual([quoted, withdrawn]);
-  expect(currentQuoteRequest([withdrawn, quoted])).toEqual(quoted);
+it("holds the designs of an open request, not those of one that was withdrawn", () => {
+  const withdrawn = { ...request(), status: "CLOSED" as const, closedOutcome: "WITHDRAWN" };
   expect(reservedQuoteDesignIds([request()]).has(designId)).toBe(true);
   expect(reservedQuoteDesignIds([withdrawn]).has(designId)).toBe(false);
 });

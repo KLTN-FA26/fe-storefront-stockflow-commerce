@@ -1,6 +1,5 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
@@ -14,7 +13,7 @@ import {
   saveTextStyle,
   uploadLibraryImage,
 } from "../api";
-import { ProjectLibrary, ProjectLibraryBlock } from "../components/project-library";
+import { ProjectLibrary } from "../components/project-library";
 import { pngBytes, webpBytes } from "../engine/__tests__/fixtures";
 import { textStyleSchema } from "../library-schemas";
 import { designBackend } from "./design-backend";
@@ -222,35 +221,5 @@ describe("the library of the project page: text styles", () => {
     );
 
     expect(await screen.findByText(/Chưa có mẫu chữ nào/, undefined, LISTED)).toBeInTheDocument();
-  });
-});
-
-describe("the library's place on the project page", () => {
-  it("stays closed until asked for, and its address opens it", async () => {
-    const user = userEvent.setup();
-    const { project } = await withLibrary();
-    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
-    renderWithProviders(<ProjectLibraryBlock project={project} settled />, { onUrlUpdate });
-    expect(screen.queryByRole("list")).not.toBeInTheDocument();
-    const toggle = screen.getByRole("button", { name: "Mở thư viện" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-
-    await user.click(toggle);
-    expect(await images(1)).toBeInTheDocument();
-    expect(onUrlUpdate.mock.calls.at(-1)![0].searchParams.get("view")).toBe("library");
-    expect(screen.getByRole("button", { name: "Thu gọn" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-  });
-
-  it("is brought into the window when the page was opened for it", async () => {
-    const { project } = await withLibrary();
-    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    renderWithProviders(<ProjectLibraryBlock project={project} settled />, {
-      searchParams: "?view=library",
-    });
-    expect(await images(1)).toBeInTheDocument();
-    expect(scroll).toHaveBeenCalledTimes(1);
   });
 });

@@ -40,7 +40,7 @@ function CreateRevision() {
   const revision = useCreateRevision();
   return (
     <>
-      {/* Outline: on an approved design "Thêm vào yêu cầu báo giá của dự án" is the page's primary button. */}
+      {/* Outline: on an approved design "Xin báo giá" is the page's primary button. */}
       <Button
         type="button"
         variant="outline"

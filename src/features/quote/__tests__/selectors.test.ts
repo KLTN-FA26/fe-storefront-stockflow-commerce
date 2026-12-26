@@ -41,14 +41,19 @@ describe("quoteStatesOf", () => {
       [row("a", "SENT"), row("b", "CONVERTED"), row("c", "CONVERTED", "SUPPLEMENT")],
       new Date("2026-12-19T00:00:00Z"),
     );
-    expect(states.get("a")).toEqual({ label: "Chờ Quý khách trả lời", waits: true });
-    expect(states.get("b")).toEqual({ label: "Đã tạo đơn", waits: false });
+    // Its last day is said only while an answer is waited for.
+    expect(states.get("a")).toEqual({
+      label: "Chờ Quý khách trả lời",
+      waits: true,
+      until: "20/12/2026",
+    });
+    expect(states.get("b")).toEqual({ label: "Đã tạo đơn", waits: false, until: null });
     expect(states.get("c")?.label).not.toBe("Đã tạo đơn");
   });
 
   it("has nothing wait once its last day is over, whatever the list still says", () => {
     const states = quoteStatesOf([row("a", "SENT")], new Date("2026-12-21T00:00:00Z"));
-    expect(states.get("a")).toEqual({ label: "Hết hiệu lực", waits: false });
+    expect(states.get("a")).toEqual({ label: "Hết hiệu lực", waits: false, until: null });
   });
 });
 

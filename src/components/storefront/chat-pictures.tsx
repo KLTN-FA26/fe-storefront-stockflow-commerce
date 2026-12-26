@@ -20,7 +20,7 @@ function goodsOfProject({ name, designs }: DesignProject): Good[] {
     goodsKind(design.name, design.product.title) === kind;
   return [...shown.filter(named), ...shown.filter((design) => !named(design))].map((design) => {
     const { src = null, said = [] } = goodsOf(design);
-    return { src, said };
+    return { src, said, designId: design.id };
   });
 }
 

@@ -19,6 +19,7 @@ const PAGES = [
   [account.orders.reorder(ID), "moss", orders],
   [account.quotes.list, "moss", orders],
   [account.quotes.detail(ID), "moss", orders],
+  [account.quotes.request(ID, ID), "moss", orders],
   [printSamples.list, "moss", orders],
   [account.returns.list, "moss", orders],
   [account.returns.detail(ID), "moss", orders],
