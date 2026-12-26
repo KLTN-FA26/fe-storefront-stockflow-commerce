@@ -1,10 +1,15 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { goodsLook } from "@/components/storefront/desk/goods";
+import { renderWithProviders } from "@/test/render";
 
 import { GoodsBand } from "../components/goods-band";
 import { design } from "./fixtures";
+import { everythingSeen } from "./seen";
+
+beforeEach(everythingSeen);
+afterEach(() => vi.unstubAllGlobals());
 
 const sent = (n: number, over: Record<string, unknown> = {}) =>
   design({
@@ -16,14 +21,16 @@ const sent = (n: number, over: Record<string, unknown> = {}) =>
   });
 
 const band = (props: Partial<Parameters<typeof GoodsBand>[0]> = {}) =>
-  render(<GoodsBand designs={[]} count={0} sizes="10rem" className="h-56" {...props} />);
+  renderWithProviders(
+    <GoodsBand designs={[]} count={0} sizes="10rem" className="h-56" {...props} />,
+  );
 
 const names = () => screen.queryAllByRole("img").map((image) => image.getAttribute("alt"));
 const srcOf = (name: string) =>
   decodeURIComponent(screen.getByRole("img", { name }).getAttribute("src") ?? "");
 
 describe("GoodsBand: a project's goods side by side", () => {
-  it("shows a design by its preview, and one never drawn by the bare product it is on", () => {
+  it("shows a design by its preview, and one never drawn by the bare product it is on", async () => {
     const bare = sent(2, {
       status: "DRAFT",
       previewUrl: null,
@@ -31,6 +38,7 @@ describe("GoodsBand: a project's goods side by side", () => {
       variant: { sku: "CUP-PET-500ML", label: "Trong 500ml" },
     });
     band({ designs: [sent(1), bare], count: 2 });
+    await screen.findByRole("img", { name: "Bản 2" });
     expect(srcOf("Bản 1")).toContain("preview-1.png");
     expect(srcOf("Bản 2")).toContain(goodsLook("Ly nhựa PET trong").picture);
   });

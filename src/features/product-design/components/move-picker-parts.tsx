@@ -1,6 +1,5 @@
 "use client";
 
-import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
 import { Notice } from "@/components/storefront/desk/notice";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/cn";
@@ -8,8 +7,9 @@ import { cn } from "@/lib/cn";
 import { describeDesignError, describeProjectError } from "../errors";
 import { useProjectDesigns, useProjects } from "../queries";
 import { PROJECT_DESIGN_LIMIT } from "../project-schemas";
+import { DesignPicture } from "./design-picture";
 import { designStateName, productLine } from "./design-words";
-import { designPanes, goodsOf } from "./project-goods";
+import { designPanes } from "./project-goods";
 
 import type { Design } from "../types";
 
@@ -131,8 +131,8 @@ export function MovableDesigns({
           {items.map((design) => (
             <li key={design.id}>
               <label className="outline-ink-primary block cursor-pointer rounded-[var(--r-md)] outline-offset-4 has-[[data-state=checked]]:outline-2">
-                <GoodsPicture
-                  {...goodsOf(design)}
+                <DesignPicture
+                  design={design}
                   sizes="14rem"
                   className={cn("h-44 rounded-[var(--r-md)]", designPanes)}
                 />

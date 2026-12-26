@@ -5,7 +5,9 @@ import { api } from "@/lib/api/client";
 import { renderWithProviders } from "@/test/render";
 
 import { ChatPictures } from "@/components/storefront/chat-pictures";
+import { browserFiles } from "@/features/product-design/__tests__/browser-files";
 import { projectQuery } from "@/features/product-design/project-queries";
+import { SIGNED_IN_CACHE } from "@/lib/auth/signed-in-storage";
 
 import { ProjectGoods } from "../components/project-goods";
 
@@ -67,6 +69,15 @@ it("shows the goods its name speaks of, where it holds several kinds", async () 
     drawn("Túi đỏ", "Túi giấy kraft nâu", "DRAFT", "/bag.webp"),
   ]);
   await vi.waitFor(() => expect(shown()).toBe("/bag.webp Túi giấy kraft nâu"));
+});
+
+it("shows a draft by the picture this browser drew of it for the project's page", async () => {
+  const { caches, addresses } = browserFiles();
+  caches.set(SIGNED_IN_CACHE, new Map([["/draft-pictures/Ly", new Response("the drawing")]]));
+  const { shown } = pictureOf("Ly mới", [drawn("Ly", "Ly giấy trắng", "DRAFT", null)]);
+  await vi.waitFor(() => expect(shown()).toBe("blob:page/1 Ly giấy trắng"));
+  expect(addresses.size).toBe(1);
+  vi.unstubAllGlobals();
 });
 
 it("shows the bare product of a design not drawn yet, and says where nothing is designed", async () => {

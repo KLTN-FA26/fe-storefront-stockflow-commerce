@@ -7,9 +7,10 @@ import { isRemoteImage } from "@/lib/remote-image";
 import { goodsGround, goodsLook } from "./goods";
 import css from "./goods.module.css";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, Ref } from "react";
 
 interface GoodsPictureProps {
+  ref?: Ref<HTMLSpanElement>;
   /** What the goods are called: the design, the product, the variant, the SKU code; whatever is known. */
   said: readonly (string | null | undefined)[];
   /** The picture of the customer's own design (a transparent drawing of the product), when there is one. */
@@ -34,6 +35,7 @@ interface GoodsPictureProps {
  * page and in the chat. The customer's design when it has been drawn, else the bare product.
  */
 export function GoodsPicture({
+  ref,
   said,
   src,
   alt = "",
@@ -46,12 +48,15 @@ export function GoodsPicture({
   className,
 }: GoodsPictureProps) {
   if (pending && !said.some(Boolean))
-    return <span aria-hidden="true" className={cn("bg-bg-subtle", css.field, className)} />;
+    return (
+      <span ref={ref} aria-hidden="true" className={cn("bg-bg-subtle", css.field, className)} />
+    );
   const look = goodsLook(...said);
   // While it is asked for, the ground is that of a print: hardly any order is without one, and it does not change then.
   const { style, ...tone } = onTone(goodsGround(look, pending || Boolean(src)));
   return (
     <span
+      ref={ref}
       {...tone}
       style={
         {

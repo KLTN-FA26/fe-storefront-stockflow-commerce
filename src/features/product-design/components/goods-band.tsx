@@ -1,9 +1,9 @@
-import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
 import { ProductPane } from "@/components/storefront/product-card";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 
-import { BARE_GOODS, designPanes, goodsOf, inShowOrder } from "./project-goods";
+import { DesignPicture } from "./design-picture";
+import { BARE_GOODS, designPanes, inShowOrder } from "./project-goods";
 
 import type { Design } from "../types";
 
@@ -12,7 +12,10 @@ const SHOWN = 4;
 
 const band = "flex gap-1.5 overflow-hidden rounded-[var(--r-md)]";
 
-type Shown = Pick<Design, "id" | "name" | "status" | "previewUrl" | "product" | "variant">;
+type Shown = Pick<
+  Design,
+  "id" | "name" | "status" | "version" | "previewUrl" | "product" | "variant"
+>;
 
 /** A project's goods side by side, each on the ground of its kind; bare ones where nothing is designed yet. */
 export function GoodsBand({
@@ -57,8 +60,8 @@ export function GoodsBand({
             .slice(0, SHOWN)
             .map((design, index) => (
               <span key={design.id} className="@container relative min-w-0 flex-1">
-                <GoodsPicture
-                  {...goodsOf(design)}
+                <DesignPicture
+                  design={design}
                   alt={design.name}
                   sizes={sizes}
                   tall={0.84}
