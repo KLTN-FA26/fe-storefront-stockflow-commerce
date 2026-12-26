@@ -78,6 +78,32 @@ describe("orders list — what waits on the customer (SF-UX-28)", () => {
     expect(row.getByText(/^Đợt tới 21\.000\.000\s₫, hạn 15\/12\/2099$/)).toBeInTheDocument();
   });
 
+  /** Due without a day (15 BR-08): it is paid before delivery, and holds the goods in the warehouse until then. */
+  const beforeDelivery = {
+    ...beCard,
+    status: "READY_TO_FULFILL",
+    statusGroup: "PREPARING",
+    total: 20_000_000,
+    installmentsPaid: 1,
+    installmentsTotal: 2,
+    nextDueDate: null,
+    nextDueAmount: 14_000_000,
+  };
+
+  it.each([
+    ["what to pay for the goods to leave", {}, /^Cần trả 14\.000\.000\s₫ để giao hàng$/],
+    ["so without a sum that is all of the order", { total: 14_000_000 }, /^Cần trả để giao hàng$/],
+    [
+      "that it is due, where the goods left before it was paid",
+      { status: "SHIPPED", statusGroup: "SHIPPING" },
+      /^Đợt tới 14\.000\.000\s₫, đã đến hạn$/,
+    ],
+  ])("says of an installment before delivery %s", async (_, order, words) => {
+    backend([{ ...beforeDelivery, ...order }]);
+    renderWithProviders(<OrdersScreen />);
+    expect((await rowOf(beCard.orderNumber)).getByText(words)).toBeInTheDocument();
+  });
+
   it("says an order waits for the company once the customer has signed, which its state does not tell", async () => {
     const signed = { ...awaitingContract, contractStatus: "CUSTOMER_SIGNED" };
     const toSign = {

@@ -148,12 +148,18 @@ export function mockInstallmentsOf(order: MockOrder, today = new Date()) {
   });
 }
 
-/** Progress is derived from the same installment book as list and detail responses. */
+/** Sorts after every day there is. */
+const NO_DAY = "9";
+
+/**
+ * Progress is derived from the same installment book as list and detail responses. The next one is the first by its day
+ * among those that fell due; one before delivery has no day and comes last (BE InstallmentService#progress).
+ */
 export function mockPaymentProgress(order: MockOrder) {
   const rows = (mockInstallmentsOf(order) ?? []).filter((row) => row.status !== "CANCELLED");
   const next = rows
-    .filter((row) => row.outstanding > 0 && row.dueDate)
-    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0];
+    .filter((row) => row.outstanding > 0 && row.reachedAt)
+    .sort((a, b) => (a.dueDate ?? NO_DAY).localeCompare(b.dueDate ?? NO_DAY))[0];
   return {
     installmentsPaid: rows.filter((row) => row.status === "PAID").length,
     installmentsTotal: rows.length,
