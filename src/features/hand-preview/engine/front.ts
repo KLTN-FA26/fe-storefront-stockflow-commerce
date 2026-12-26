@@ -15,6 +15,13 @@ const TOUCH = 1.2;
 const BEYOND = 1.7;
 /** So much further on, in radii, the other finger's bone has come nearer by this much; at a finger's own bent joint it has not. */
 const NEXT = { on: 0.6, nearer: 0.3 } as const;
+/**
+ * In a picture that is spread further than this, in pixels, a finger's side is no step any more. But so much brighter than
+ * the side is only something else, which begins half way up to it. A sharp picture is not to be asked: there the lamp above
+ * makes a finger brighter towards its side as well.
+ */
+const BLURRED = { from: 1.55, to: 1.7 } as const;
+const RISES = { from: 0.18, to: 0.26 } as const;
 /** From one place to the next one gets so much further away from a limb at most, in its radii: more is a leap. */
 const GROWS = 0.07;
 const LEAPS = 0.3;
@@ -37,6 +44,7 @@ ${FINGERTIPS}
 uniform sampler2D uBones;
 uniform sampler2D uCut;
 uniform sampler2D uDepth;
+uniform float uSoft; // how far the camera spreads a point, pixels
 out vec4 fragColor;
 /** How far a place is from the limbs before the thing alone, in radii, and from those behind it. */
 vec2 nearAt(vec2 uv) { return REACH * (1.0 - bonesAt(uBones, uv).rg); }
@@ -45,6 +53,21 @@ float aheadAt(vec2 uv) { return nearAt(uv).x; }
 bool past(vec2 uv, float behind, float was) {
   if (behind < was + ${LEAPS.toFixed(1)}) return false;
   return pick(uDepth, uv).r >= 1.0;
+}
+/** Where on the way out something far brighter begins, in places, and how surely it does. */
+vec2 brightest(vec2 c[PLACES], int count) {
+  int darkest = 0, foot = 0, top = 0;
+  float rise = 0.0;
+  for (int k = 1; k < count; k++) {
+    if (c[k].x < c[darkest].x) darkest = k;
+    if (c[k].x - c[darkest].x <= rise) continue;
+    rise = c[k].x - c[darkest].x;
+    foot = darkest;
+    top = k;
+  }
+  float middle = float(top);
+  for (int k = top; k > foot; k--) if (c[k].x > c[foot].x + 0.5 * rise) middle = float(k) - 0.5;
+  return vec2(middle, smoothstep(${RISES.from.toFixed(2)}, ${RISES.to.toFixed(2)}, rise));
 }
 /** How fast that grows, where on one side it may leap: at the thing's outline all of the hand begins to be before it. */
 float growth(float before, float here, float after) {
@@ -146,6 +169,13 @@ void main() {
   }
   if (alone && told < 0.5) return;
   float side = sum + left * (at + ${STEP.toFixed(4)} + (there ? 0.15 : 0.0));
+  float blurred = (1.0 - told) * smoothstep(${BLURRED.from.toFixed(2)}, ${BLURRED.to.toFixed(2)}, uSoft);
+  if (blurred > 0.0) {
+    vec2 other = brightest(c, count);
+    blurred *= other.y;
+    side = mix(side, ${LOOKED.from.toFixed(2)} + ${STEP.toFixed(4)} * other.x, blurred);
+    told += blurred;
+  }
   float guessed = ${GUESSED.weighs.toFixed(2)} * exp(-${GUESSED.less.toFixed(1)} * max(side - ${GUESSED.from.toFixed(2)}, 0.0));
   fragColor = vec4(side, mix(guessed, 1.0, told), up);
 }

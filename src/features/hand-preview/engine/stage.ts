@@ -96,7 +96,7 @@ export class Stage {
     uSize: { value: new Vector2() },
     uTint: { value: null },
     uShow: { value: 0 },
-    uSoft: { value: USUAL_SPREAD },
+    uSoft: { value: null },
     uMove: { value: new Vector2() },
     uMoveBy: { value: new Vector4() },
     uMiddle: { value: new Vector2() },
@@ -135,6 +135,7 @@ export class Stage {
     this.joinPass.uniforms.uRect = this.edge.rect;
     this.joinPass.uniforms.uTint = this.edge.tint;
     this.joinPass.uniforms.uClose = this.edge.close;
+    this.joinPass.uniforms.uSoft = this.edge.soft;
     this.furnish = this.furnish.bind(this);
     if (onLost) canvas.addEventListener("webglcontextlost", onLost);
     // the renderer sends pictures and shapes again by itself, but not what was drawn there
@@ -386,7 +387,7 @@ export class Stage {
   /** How far the camera spreads a point where the hand is, pixels. */
   set spread(value: number) {
     this.soften.spread = value;
-    this.joinPass.uniforms.uSoft!.value = value;
+    this.edge.soft.value = value;
   }
 
   set grain({ sand, soft, colour }: Grain) {

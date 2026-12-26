@@ -64,6 +64,8 @@ export class HandEdge {
   readonly tint = { value: new Vector3(1, 0.64, 0.46) };
   /** So many pixels are a centimetre of the hand. */
   readonly close = { value: 25 };
+  /** How far the camera spreads a point where the hand is, pixels. */
+  readonly soft = { value: 1.3 };
   private readonly size = { value: new Vector2() };
   private lens: Lens | undefined;
   private targets: ReturnType<HandEdge["makeTargets"]> | undefined;
@@ -140,7 +142,14 @@ export class HandEdge {
     });
     this.front = pass(
       FRONT_PASS,
-      { ...every, uBones: empty(), uCut: empty(), uDepth: empty(), ...fingertips() },
+      {
+        ...every,
+        uSoft: this.soft,
+        uBones: empty(),
+        uCut: empty(),
+        uDepth: empty(),
+        ...fingertips(),
+      },
       FINGERTIPS_QUAD,
     );
     this.edge = pass(EDGE_PASS, {
