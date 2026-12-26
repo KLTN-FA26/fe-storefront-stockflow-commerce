@@ -356,7 +356,7 @@ describe("compose", () => {
 // print area's clip - the editor shows everything under its guides, the print file is checked instead.
 describe("compose: the printed part, for the views of the finished product", () => {
   const ONE_SIDE = { printLayout: "ONE_SIDE", frameWidthMm: 60, bleedMm: 0 };
-  const frameClip = printedClip(cupBody, printFrames(ONE_SIDE, cupBody, true));
+  const frameClip = printedClip(cupBody, printFrames(ONE_SIDE, cupBody, "parametric-cup"));
   const clips = (target: ComposeTarget) =>
     compose({ ...input, target, printed: frameClip }).filter((o) => o.op === "clip");
 
@@ -374,13 +374,15 @@ describe("compose: the printed part, for the views of the finished product", () 
 
   it("all round prints the whole area: no extra clip; a bag face left out prints nothing", () => {
     expect(
-      printedClip(cupBody, printFrames({ printLayout: "FULL_WRAP" }, cupBody, true)),
+      printedClip(cupBody, printFrames({ printLayout: "FULL_WRAP" }, cupBody, "parametric-cup")),
     ).toBeNull();
     expect(
-      printedClip(bagFront, printFrames({ printLayout: "ONE_SIDE" }, bagFront, false)),
+      printedClip(bagFront, printFrames({ printLayout: "ONE_SIDE" }, bagFront, "parametric-bag")),
     ).toBeNull();
     const back = { ...bagFront, code: "BACK" as const };
-    expect(printedClip(back, printFrames({ printLayout: "ONE_SIDE" }, back, false))).toEqual([]);
+    expect(
+      printedClip(back, printFrames({ printLayout: "ONE_SIDE" }, back, "parametric-bag")),
+    ).toEqual([]);
   });
 });
 

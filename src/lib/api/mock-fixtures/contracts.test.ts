@@ -16,7 +16,7 @@ const contracts = new Map(
     .list()
     .map((contract) => [contract.orderId, contract]),
 );
-const orders = seedMockOrders(MOCK_CUSTOMER_ID).filter(
+const orders = seedMockOrders(MOCK_CUSTOMER_ID, undefined, NOW).filter(
   (order) => order.customerId === MOCK_CUSTOMER_ID,
 );
 const named = (list: readonly MockOrder[]) =>

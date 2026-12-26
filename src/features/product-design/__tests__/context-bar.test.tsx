@@ -9,8 +9,8 @@ import { centredPlacement } from "../components/studio/element-actions";
 import { replacementPatch } from "../components/studio/image-actions";
 import { fitPlacement } from "../components/studio/safe-fit";
 import { SurfaceSwitcher } from "../components/studio/surface-switcher";
-import { createSurfaces } from "../engine";
-import { bagM, cup12oz, drawingEl, imageEl, textEl } from "../engine/__tests__/fixtures";
+import { createSurfaces, emptyDocument } from "../engine";
+import { bagM, boxM, cup12oz, drawingEl, imageEl, textEl } from "../engine/__tests__/fixtures";
 import { elementsOf, imageOf, renderBar, textOf } from "./context-bar-harness";
 
 vi.setConfig({ testTimeout: 15_000 });
@@ -68,6 +68,50 @@ describe("nothing selected", () => {
     expect(screen.getByRole("radio", { name: "Mặt sau" })).toBe(back);
     expect(back).toBeChecked();
     expect(back).toHaveFocus();
+  });
+});
+
+describe("the six faces of a box", () => {
+  const FACES = ["Mặt nắp", "Mặt trước", "Mặt sau", "Mặt trái", "Mặt phải", "Mặt đáy"];
+  const renderBox = (layout: string) => {
+    const document = emptyDocument(boxM);
+    return renderBar([], {
+      template: boxM,
+      selected: null,
+      end: <SurfaceSwitcher />,
+      document: {
+        ...document,
+        schemaVersion: 2,
+        print: { methodCode: "OFFSET", layout, underbase: false, inks: [] },
+      },
+    });
+  };
+
+  it("are buttons in a row where all of them print, and a list in a narrower window", async () => {
+    const user = userEvent.setup();
+    const h = renderBox("FULL_WRAP");
+    const row = screen.getByRole("radiogroup", { name: "Mặt in" });
+    const names = within(row)
+      .getAllByRole("radio")
+      .map((face) => face.textContent);
+    expect(names).toEqual(FACES);
+    expect(screen.getByRole("combobox", { name: "Mặt in" })).toHaveTextContent("Mặt nắp");
+    await user.click(within(row).getByRole("radio", { name: "Mặt đáy" }));
+    expect(h.editor.store.getState().activeSurface).toBe("BOTTOM");
+  });
+
+  it("are a list alone where only the lid prints: five names would say so and not fit", async () => {
+    // Radix Select captures the pointer; jsdom does not.
+    Element.prototype.hasPointerCapture = vi.fn(() => false);
+    Element.prototype.releasePointerCapture = vi.fn();
+    const user = userEvent.setup();
+    renderBox("ONE_SIDE");
+    expect(screen.queryByRole("radiogroup", { name: "Mặt in" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Mặt in" }));
+    expect(screen.getAllByRole("option").map((face) => face.textContent)).toEqual([
+      "Mặt nắp",
+      ...FACES.slice(1).map((name) => `${name} (không in)`),
+    ]);
   });
 });
 

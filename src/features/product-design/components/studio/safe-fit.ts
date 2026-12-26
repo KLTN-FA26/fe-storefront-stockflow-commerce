@@ -7,11 +7,13 @@ import {
   elementOutline,
   surfaceSnapTargets,
   type DesignElement,
+  type EditorController,
   type ImageElement,
   type Placement,
   type PrintSurface,
   type PointMm,
   type RectMm,
+  type SurfacePoint,
 } from "../../engine";
 import {
   inFrame,
@@ -47,10 +49,19 @@ export function safeBox(surface: PrintSurface): SafeBox {
 /** Where a new element goes: the centre and extent of a box, and whether a flat point is in it. */
 export type FitBox = SafeBox & { contains: (point: PointMm) => boolean };
 
-const wholeArea = (surface: PrintSurface): FitBox => ({
-  ...safeBox(surface),
-  contains: (point) => surface.contains(point),
-});
+/** The whole print area, up to the strips of the seam where the print goes all round and its ends meet. */
+function wholeArea(surface: PrintSurface, frames?: PrintFrames | null): FitBox {
+  const area = safeBox(surface);
+  if (!frames?.seam) return { ...area, contains: (point) => surface.contains(point) };
+  const { from, to } = frames.seam;
+  return {
+    ...area,
+    u: (from + to) / 2,
+    width: to - from,
+    contains: (point) =>
+      surface.contains(point) && !onSeam(frames, [surface.fromFlat(point.x, point.y)]),
+  };
+}
 
 /** A frame inside its safe lines; the frame itself where they leave nothing. */
 function insideLines(w: FrameWindow, { top, bottom, side }: PrintFrames["safe"]): FrameWindow {
@@ -60,7 +71,8 @@ function insideLines(w: FrameWindow, { top, bottom, side }: PrintFrames["safe"])
 
 /**
  * The print frame new content goes into: the one the stage shows (a cup printed on two sides: the open "Mặt trước" /
- * "Mặt sau"), or the one nearest `at` for a drop. A choice that prints the whole area, or none, is the whole print area.
+ * "Mặt sau"), or the one nearest `at` for a drop. A choice that prints the whole area, or none, is the whole print area
+ * (`wholeArea`).
  */
 export function openFrameBox(
   services: Pick<StudioServices, "editor" | "template"> &
@@ -81,12 +93,12 @@ export function openFrameBox(
         Math.abs(middle(b) - at.u) < Math.abs(middle(a) - at.u) ? b : a,
       )
     : frames?.windows[index];
-  if (!frames?.framed || !window) return wholeArea(surface);
+  if (!frames?.framed || !window) return wholeArea(surface, frames);
   const [u0, u1] = surface.uRange;
   const [v0, v1] = surface.vRange;
   const narrower = window.u1 - window.u0 < u1 - u0 - 1e-6;
   const shorter = window.v1 - window.v0 < v1 - v0 - 1e-6;
-  if (!narrower && !shorter) return wholeArea(surface);
+  if (!narrower && !shorter) return wholeArea(surface, frames);
 
   const box = insideLines(window, frames.safe);
   const only: PrintFrames = { ...frames, windows: [box], bleed: 0 };
@@ -100,6 +112,27 @@ export function openFrameBox(
       return surface.contains(point) && inFrame(only, uv) && !onSeam(frames, uv);
     },
   };
+}
+
+/**
+ * The point the next new element goes to: `at` (a drop), else where the customer pointed (`EditorState.target`), else
+ * none: the middle of the open frame.
+ */
+export const wantedPoint = (
+  editor: EditorController,
+  at?: SurfacePoint | undefined,
+): SurfacePoint | undefined => at ?? editor.store.getState().target ?? undefined;
+
+/** The point of the open print frame nearest to `point`: pressed beside a frame, the frame beside it is meant. */
+export function nearestOpenPoint(
+  services: Parameters<typeof openFrameBox>[0],
+  surface: PrintSurface,
+  point: SurfacePoint,
+): SurfacePoint {
+  const box = openFrameBox(services, surface, point);
+  const near = (value: number, middle: number, size: number) =>
+    Math.min(middle + size / 2, Math.max(middle - size / 2, value));
+  return { u: near(point.u, box.u, box.width), v: near(point.v, box.v, box.height) };
 }
 
 /** The local box of an image or a shape: its frame, centred on the origin. */
@@ -125,13 +158,14 @@ function insideSafe(
 
 /**
  * The centre nearest `target` (along the line from the centre of `safe`, the print area or a frame of it) at which the
- * image, upright at its own scale, lies wholly inside it: `target` itself when it does, else
- * found by halving. The safe centre, where the image was shrunk to fit, is the fallback.
+ * element, whose local `box` is given, upright at its own scale, lies wholly inside it: `target` itself when it does,
+ * else found by halving. The safe centre, where the element was shrunk to fit, is the fallback.
  */
 export function pullIntoSafe(
-  element: ImageElement,
+  element: DesignElement,
+  box: RectMm,
   surface: PrintSurface,
-  target: { u: number; v: number },
+  target: SurfacePoint,
   safe: FitBox = wholeArea(surface),
 ): Placement {
   const scale = element.placement.scale;
@@ -141,7 +175,6 @@ export function pullIntoSafe(
     rotationDeg: 0,
     scale,
   });
-  const box = frameOf(element);
   if (insideSafe(element, box, surface, at(1), safe)) return at(1);
   let [low, high] = [0, 1];
   for (let step = 0; step < FIT_STEPS; step++) {

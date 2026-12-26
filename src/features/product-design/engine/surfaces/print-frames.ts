@@ -1,4 +1,5 @@
 import type { PathCmd } from "../geometry/types";
+import type { ProductKind } from "../template/schema";
 import type { PrintSurface, SurfacePoint } from "./types";
 
 // Where a print layout lets a design print on one print area (FE-02 §A1, SF-7), as BE `PrintFrames` works it out, in
@@ -10,6 +11,7 @@ import type { PrintSurface, SurfacePoint } from "./types";
 //    end of the canvas.
 //  - A frame is `frameHeightMm` tall (the band when none), centred on the band; one wider or taller is cut to it.
 //  - A bag: each face is its own frame; one side prints FRONT, two sides FRONT and BACK, all round every face.
+//  - A box: as a bag, but it is the lid that is seen first: one side prints TOP, two sides TOP and FRONT.
 
 /** The rules of a print option the frames need (`PrintOption`). */
 export type FrameRules = {
@@ -28,7 +30,7 @@ export type FrameRules = {
 export type FrameWindow = { u0: number; u1: number; v0: number; v1: number };
 
 export type PrintFrames = {
-  /** The layout prints this area (a bag face it leaves out does not). */
+  /** The layout prints this area (a face of a bag or a box it leaves out does not). */
   printed: boolean;
   windows: FrameWindow[];
   /** The frames are narrower than the area: being on the area is not enough. */
@@ -39,24 +41,28 @@ export type PrintFrames = {
   bleed: number;
 };
 
-const BAG_FACES: Readonly<Record<string, readonly string[]>> = {
-  ONE_SIDE: ["FRONT"],
-  TWO_SIDES: ["FRONT", "BACK"],
+/** The faces a layout prints where it does not print them all (BE `PrintFrames.BAG_FACES`, `BOX_FACES`). */
+const SOME_FACES: Partial<Record<ProductKind, Readonly<Record<string, readonly string[]>>>> = {
+  "parametric-bag": { ONE_SIDE: ["FRONT"], TWO_SIDES: ["FRONT", "BACK"] },
+  "parametric-box": { ONE_SIDE: ["TOP"], TWO_SIDES: ["TOP", "FRONT"] },
 };
 
 /**
- * Whether a design printed in `layout` prints on the print area `code`: every area of a cup, and every face of a bag
- * but those its layout leaves out (one side prints FRONT, two sides FRONT and BACK; BE `PrintFrames.BAG_FACES`).
- * Without a print choice (`layout` undefined) every area prints.
+ * Whether a design printed in `layout` prints on the print area `code` of a product: every area of a cup, and every
+ * face of a bag or a box but those its layout leaves out. Without a print choice (`layout` undefined) every area
+ * prints.
  */
-export function facePrinted(layout: string | undefined, code: string, cup: boolean): boolean {
-  if (cup || layout === undefined) return true;
-  const faces = BAG_FACES[layout];
+export function facePrinted(layout: string | undefined, code: string, kind: ProductKind): boolean {
+  const faces = layout === undefined ? undefined : SOME_FACES[kind]?.[layout];
   return faces === undefined || faces.includes(code);
 }
 
-/** The frames of `rules` on `surface` (`cup`: a cup's band, else a bag face). */
-export function printFrames(rules: FrameRules, surface: PrintSurface, cup: boolean): PrintFrames {
+/** The frames of `rules` on `surface`, a cup's band or a face of a bag or a box. */
+export function printFrames(
+  rules: FrameRules,
+  surface: PrintSurface,
+  kind: ProductKind,
+): PrintFrames {
   const [u0, u1] = surface.uRange;
   const [v0, v1] = surface.vRange;
   const safe = {
@@ -66,8 +72,8 @@ export function printFrames(rules: FrameRules, surface: PrintSurface, cup: boole
   };
   const bleed = rules.bleedMm ?? 0;
   const whole: FrameWindow = { u0, u1, v0, v1 };
-  if (!cup) {
-    const printed = facePrinted(rules.printLayout, surface.code, false);
+  if (kind !== "parametric-cup") {
+    const printed = facePrinted(rules.printLayout, surface.code, kind);
     return { printed, windows: [whole], framed: false, seam: null, safe, bleed };
   }
   const around = u1 - u0;
@@ -153,7 +159,7 @@ export function windowPath(surface: PrintSurface, w: FrameWindow): PathCmd[] {
 /**
  * What the print choice prints on `surface`, as a clip for the views of the finished product (the 3D texture, the flat
  * and review previews): the frames grown by the bleed (what preflight lets an element reach), nothing on a face the
- * layout leaves out (`[]`), or null when the whole print area prints (all round, a bag face it prints) and the area's
+ * layout leaves out (`[]`), or null when the whole print area prints (all round, a face it prints) and the area's
  * own clip is enough. Like the large print shops' proofs, the preview shows only what is printed; the editor still
  * shows everything, under its guides.
  */

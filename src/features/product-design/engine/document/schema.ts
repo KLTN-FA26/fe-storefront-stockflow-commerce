@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { BASE_SHAPES } from "../artwork/base-shape";
+import { INK_AMOUNT } from "../assets/one-ink";
 import { isArtPath } from "../artwork/path";
 import { printAreaCodeSchema, type PrintAreaCode } from "../template/schema";
 import { normalizeGroups } from "./groups";
@@ -41,6 +42,58 @@ export const placementSchema = z.object({
   scale: positive,
 });
 
+/**
+ * Most colours a library drawing has, and the longest its paths may be together (docs 12 §4.13, BE
+ * `LibraryGeometry`).
+ */
+export const MAX_DRAWING_COLOURS = 4;
+const MAX_DRAWING_PATH_CHARS = 60_000;
+/** Units of a drawing's longer side at most: the server refuses to store a design that keeps a longer one. */
+const MAX_DRAWING_SIDE = 1000;
+
+const drawingColoursSchema = z.array(hexSchema).min(1).max(MAX_DRAWING_COLOURS);
+const outlineSchema = z.object({ color: hexSchema, widthMm: positive });
+const baseSchema = z.object({ shape: z.enum(BASE_SHAPES), color: hexSchema });
+
+/** How an image is turned into one ink (`one-ink.ts`). */
+const inkSettingShape = {
+  amount: z.number().int().min(INK_AMOUNT.min).max(INK_AMOUNT.max),
+  /** The light places take the ink instead of the dark ones. */
+  inverse: z.boolean(),
+  /** Read as a photograph, not as a drawing in flat colours. */
+  photo: z.boolean(),
+  color: hexSchema,
+};
+
+/**
+ * The colours an element of a design in one ink had before (`one-ink-design.ts`), which "Nhiều màu" gives back; only
+ * the fields of its own type are set. Kept on the element, so a copy of it has them too.
+ */
+export const colouredSchema = z.object({
+  color: hexSchema.optional(),
+  outline: hexSchema.optional(),
+  /** One a stroke, in order. */
+  strokes: z.array(hexSchema).optional(),
+  colors: drawingColoursSchema.optional(),
+  base: hexSchema.optional(),
+  /** How an image in its own colours printed (`ImageElement.tone`, `inks`). */
+  tone: z.enum(IMAGE_TONES).optional(),
+  inks: z.array(hexSchema).optional(),
+  /** An image that was in one ink by itself. */
+  oneInk: z.object(inkSettingShape).optional(),
+  /**
+   * Taken away, because one ink on a stock that is not white cannot show it; `shown`: the whole shape, which is hidden
+   * meanwhile.
+   */
+  gone: z
+    .object({
+      outline: outlineSchema.optional(),
+      base: baseSchema.optional(),
+      shown: z.literal(true).optional(),
+    })
+    .optional(),
+});
+
 const elementBaseShape = {
   id: z.string().min(1),
   name: z.string(),
@@ -50,7 +103,23 @@ const elementBaseShape = {
   placement: placementSchema,
   /** Cup only: follow the circumference instead of staying a flat quad. */
   wrap: z.boolean().optional(),
+  coloured: colouredSchema.optional(),
 };
+
+/**
+ * "1 màu": the image printed with one ink. `assetId` is then a picture made from `source`, the file the customer
+ * placed, which "Nhiều màu" brings back; the settings are kept so that the slider goes on from where it was left.
+ */
+export const oneInkSchema = z.object({
+  source: z.object({
+    assetId: z.string().min(1),
+    naturalWidthPx: z.number().int().positive(),
+    naturalHeightPx: z.number().int().positive(),
+  }),
+  ...inkSettingShape,
+  /** The settings `assetId` was made with (`oneInkKey`): any other, and the picture is still to be made. */
+  made: z.string().optional(),
+});
 
 export const imageElementSchema = z.object({
   ...elementBaseShape,
@@ -70,6 +139,7 @@ export const imageElementSchema = z.object({
    */
   tone: z.enum(IMAGE_TONES).optional(),
   inks: z.array(hexSchema).optional(),
+  oneInk: oneInkSchema.optional(),
 });
 
 export const textElementSchema = z.object({
@@ -86,7 +156,7 @@ export const textElementSchema = z.object({
   italic: z.boolean(),
   letterSpacingEm: z.number(),
   lineHeight: positive,
-  outline: z.object({ color: hexSchema, widthMm: positive }).optional(),
+  outline: outlineSchema.optional(),
 });
 
 /** Points are `[x, y, pressure]` in mm in the drawing's local frame. */
@@ -104,12 +174,8 @@ export const drawingElementSchema = z.object({
   strokes: z.array(strokeSchema),
 });
 
-/** Most colours a library drawing has, and the longest its paths may be together (docs 12 §4.13, BE `LibraryGeometry`). */
-export const MAX_DRAWING_COLOURS = 4;
-const MAX_DRAWING_PATH_CHARS = 60_000;
-
+const drawingSideSchema = positive.max(MAX_DRAWING_SIDE);
 const libraryKeySchema = z.string().regex(/^[0-9a-f]{64}$/, "Expected a library key");
-const drawingColoursSchema = z.array(hexSchema).min(1).max(MAX_DRAWING_COLOURS);
 
 /**
  * One drawing of the design library as the document keeps it (docs 12 §4.13): a copy of its outlines, so the design
@@ -118,8 +184,8 @@ const drawingColoursSchema = z.array(hexSchema).min(1).max(MAX_DRAWING_COLOURS);
  */
 export const libraryDrawingSchema = z.object({
   name: z.string(),
-  width: positive,
-  height: positive,
+  width: drawingSideSchema,
+  height: drawingSideSchema,
   shapes: z
     .array(
       z.object({
@@ -150,7 +216,7 @@ export const shapeElementSchema = z.object({
   heightMm: positive,
   flipX: z.boolean(),
   flipY: z.boolean(),
-  base: z.object({ shape: z.enum(BASE_SHAPES), color: hexSchema }).optional(),
+  base: baseSchema.optional(),
 });
 
 export const elementSchema = z.discriminatedUnion("type", [
@@ -176,6 +242,13 @@ export const backgroundSchema = z.discriminatedUnion("kind", [
 
 export const surfaceContentSchema = z.object({
   background: backgroundSchema,
+  /**
+   * The ground this face of a design in one ink had. The customer who changed the one made of it (`now`) keeps
+   * theirs.
+   */
+  colouredGround: z
+    .object({ was: backgroundSchema, now: z.enum(["none", "color", "pattern"]) })
+    .optional(),
   /** Array order is z-order: the last element is on top. */
   elements: z.array(elementSchema).max(MAX_ELEMENTS_PER_SURFACE),
 });
@@ -228,6 +301,14 @@ export const designDocumentSchema = z
     print: printBlockSchema.optional(),
     /** The library drawings the design uses, by their key (BE: SHA-256 of the outlines). */
     library: z.record(libraryKeySchema, libraryDrawingSchema).optional(),
+    /** The whole design is printed in this one ink: whatever it prints is in it, or bare. */
+    oneInk: z
+      .object({
+        color: hexSchema,
+        /** The ink list the design had, names and references with it. */
+        inks: z.array(inkSchema).max(MAX_INKS).optional(),
+      })
+      .optional(),
     surfaces: z.partialRecord(printAreaCodeSchema, storedSurfaceSchema),
   })
   .superRefine((doc, ctx) => {
@@ -268,6 +349,9 @@ export const designDocumentSchema = z
 
 export type Placement = z.infer<typeof placementSchema>;
 export type ImageElement = z.infer<typeof imageElementSchema>;
+export type OneInk = z.infer<typeof oneInkSchema>;
+/** `OneInk` without the files: what the customer chose. */
+export type OneInkSetting = Omit<OneInk, "source" | "made">;
 export type TextElement = z.infer<typeof textElementSchema>;
 export type Stroke = z.infer<typeof strokeSchema>;
 export type DrawingElement = z.infer<typeof drawingElementSchema>;
@@ -277,12 +361,14 @@ export type DesignLibrary = Record<string, LibraryDrawing>;
 export type DesignElement = z.infer<typeof elementSchema>;
 export type Background = z.infer<typeof backgroundSchema>;
 export type SurfaceContent = z.infer<typeof surfaceContentSchema>;
+export type Coloured = z.infer<typeof colouredSchema>;
 export type DesignDocument = {
   schemaVersion: 1 | 2;
   templateCode: string;
   sku: string;
   print?: PrintBlock | undefined;
   library?: DesignLibrary | undefined;
+  oneInk?: { color: Hex; inks?: Ink[] | undefined } | undefined;
   surfaces: Partial<Record<PrintAreaCode, SurfaceContent>>;
 };
 export type Ink = z.infer<typeof inkSchema>;

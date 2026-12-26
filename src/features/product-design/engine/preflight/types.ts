@@ -15,6 +15,7 @@ export type PreflightRuleId =
   | "CROSSES_SAFE_AREA"
   | "ON_SEAM"
   | "TOO_THIN"
+  | "PLACEHOLDER_TEXT"
   | "WHITE_ON_KRAFT"
   | "VARIANT_UNAVAILABLE"
   | "NO_CARTON_SPEC"
@@ -88,6 +89,8 @@ export type PreflightInput = {
    */
   servedFontCodes?: readonly string[] | null;
   variant: PreflightVariant;
+  /** The files are drawn from what is stored: a picture in one ink the studio has not made yet fails then. */
+  asStored?: boolean;
 };
 
 /** One print surface of the design as the per-surface rules see it. */

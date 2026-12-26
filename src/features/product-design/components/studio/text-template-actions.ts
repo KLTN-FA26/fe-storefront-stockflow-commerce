@@ -4,6 +4,7 @@ import {
   placeOffset,
   type PrintSurface,
   type RectMm,
+  type SurfacePoint,
   type TextElement,
 } from "../../engine";
 import { optionOf } from "../../print-option-schema";
@@ -11,7 +12,13 @@ import type { TextTemplate } from "../../schemas-text-template";
 import { isTooLarge } from "./add-drawing";
 import { SCALE_RANGE } from "./element-actions";
 import { bendOnSurface } from "./image-actions";
-import { largestScaleInSafe, openFrameBox, type FitBox } from "./safe-fit";
+import {
+  largestScaleInSafe,
+  openFrameBox,
+  pullIntoSafe,
+  wantedPoint,
+  type FitBox,
+} from "./safe-fit";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import type { StudioServices } from "./studio-context";
 import { layTemplate, type TemplateText } from "./template-texts";
@@ -59,10 +66,10 @@ function startFactor(
   );
 }
 
-/** The texts as elements of the surface, the middle of their box on the middle of `frame`. */
+/** The texts as elements of the surface, the middle of their box on `centre`. */
 function placedTexts(
   { texts, box }: { texts: readonly TemplateText[]; box: RectMm },
-  frame: FitBox,
+  centre: SurfacePoint,
   surface: PrintSurface,
   groupId: string,
 ): TextElement[] {
@@ -73,16 +80,17 @@ function placedTexts(
     ...(texts.length > 1 ? { groupId } : {}),
     placement: {
       ...text.placement,
-      ...placeOffset(surface, frame, { x: at.x - middle.x, y: at.y - middle.y }),
+      ...placeOffset(surface, centre, { x: at.x - middle.x, y: at.y - middle.y }),
     },
   }));
 }
 
 /**
  * Adds a text template to the open print frame (docs 12 §4.13): each of its parts a text of its own, in one group,
- * centred, about half the frame wide, larger where its smallest text needs it and smaller where the frame is narrower
- * than that; bent along a cup's body, selected as a group, as one undo step. From then on the design owns the texts.
- * `"full"`: the face has no room for every part (or cannot be edited); `"too-large"`: the design could not be stored.
+ * centred, or where the customer pointed (`wantedPoint`), about half the frame wide, larger where its smallest text
+ * needs it and smaller where the frame is narrower than that; bent along a cup's body, selected as a group, as one
+ * undo step. From then on the design owns the texts. `"full"`: the face has no room for every part (or cannot be
+ * edited); `"too-large"`: the design could not be stored.
  */
 export function placeTextTemplate(
   services: Services,
@@ -93,16 +101,21 @@ export function placeTextTemplate(
   const surface = surfaces.byCode[code];
   if (!surface || readOnly) return "full";
 
-  const frame = openFrameBox(services, surface);
+  const point = wantedPoint(editor);
+  const frame = openFrameBox(services, surface, point);
   const groupId = editor.newId();
-  const at = (factor: number) =>
-    placedTexts(layTemplate(item, colors, factor, sizer, editor.newId), frame, surface, groupId);
+  const at = (factor: number, centre: SurfacePoint = frame) =>
+    placedTexts(layTemplate(item, colors, factor, sizer, editor.newId), centre, surface, groupId);
   const own = layTemplate(item, colors, 1, sizer, () => "");
   if (own.texts.length === 0) return "full";
   const factor = startFactor(item, own.box, frame, printLimits(services));
   const box = groupElement(at(factor), surface, sizer);
   const shrink = largestScaleInSafe(box, sizer(box), surface, SCALE_RANGE.min, 1, frame);
-  const elements = at(factor * shrink);
+  const centred = at(factor * shrink);
+  const group = groupElement(centred, surface, sizer);
+  const elements = point
+    ? at(factor * shrink, pullIntoSafe(group, sizer(group), surface, point, frame))
+    : centred;
 
   const next = addElements(document, code, elements);
   if (next === document) return "full";

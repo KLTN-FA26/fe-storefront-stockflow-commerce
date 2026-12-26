@@ -61,12 +61,13 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     await openStudio(await draftIn(store, STUDIO_PRODUCTS.cup));
   }
 
-  it("has a labelled rail: the seven tools, then Lớp and Kiểm tra, no Lịch sử without history", async () => {
+  it("has a labelled rail: the tools, then Lớp and Kiểm tra, no Lịch sử without history", async () => {
     await openCup();
 
     const items = within(rail()).getAllByRole("button");
     expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
       "Chọn (V)",
+      "Mẫu (M)",
       "Ảnh/Logo (U)",
       "Chữ (T)",
       "Hình (H)",
@@ -78,6 +79,7 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     ]);
     expect(items.map((item) => item.textContent)).toEqual([
       "Chọn",
+      "Mẫu",
       "Ảnh",
       "Chữ",
       "Hình",
@@ -119,6 +121,25 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
 
     await user.click(railItem("Chữ (T)"));
     expect(toolOptions()).toBeInTheDocument();
+  });
+
+  it("stays on where something was added from, so that the customer can go on", async () => {
+    const user = userEvent.setup();
+    await openCup();
+    await user.click(railItem("Chữ (T)"));
+
+    // Adding hands the pointer back to Chọn, which moves what was added.
+    await user.click(within(toolOptions()!).getByRole("button", { name: "Thêm chữ" }));
+    expect(pressed("Chọn (V)")).toBe("true");
+    expect(within(toolOptions()!).getByRole("heading", { name: "Chữ" })).toBeInTheDocument();
+    await user.click(within(toolOptions()!).getByRole("button", { name: "Thêm chữ" }));
+
+    // Its rail item takes the tool in hand again, and only then closes the options.
+    await user.click(railItem("Chữ (T)"));
+    expect(pressed("Chữ (T)")).toBe("true");
+    expect(toolOptions()).toBeInTheDocument();
+    await user.click(railItem("Chữ (T)"));
+    expect(toolOptions()).not.toBeInTheDocument();
   });
 
   it("another tool changes the options in place; Chọn closes the panel", async () => {
@@ -207,6 +228,39 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     await user.click(closeButton()!);
     expect(toolOptions()).not.toBeInTheDocument();
     expect(railItem("Ảnh/Logo (U)")).toHaveFocus();
+  });
+
+  it("hands the pointer back to Chọn when the options of Mẫu or Nền are gone", async () => {
+    const user = userEvent.setup();
+    await openCup();
+
+    await user.click(railItem("Mẫu (M)"));
+    expect(pressed("Mẫu (M)")).toBe("true");
+    await user.click(closeButton()!);
+    expect(pressed("Mẫu (M)")).toBe("false");
+    expect(pressed("Chọn (V)")).toBe("true");
+
+    await user.click(railItem("Nền (G)"));
+    await user.click(railItem("Lớp"));
+    expect(pressed("Nền (G)")).toBe("false");
+    expect(pressed("Chọn (V)")).toBe("true");
+
+    // A brush draws without its options: it stays in hand.
+    await user.click(railItem("Vẽ (B)"));
+    await user.click(closeButton()!);
+    expect(pressed("Vẽ (B)")).toBe("true");
+  });
+
+  it("opens the options of Mẫu and Nền with their keys: there is nothing else to them", async () => {
+    const user = userEvent.setup();
+    await openCup();
+
+    act(() => stage().focus());
+    await user.keyboard("m");
+    expect(screen.getByRole("heading", { name: "Mẫu" })).toBeInTheDocument();
+    act(() => stage().focus());
+    await user.keyboard("g");
+    expect(screen.getByRole("heading", { name: "Nền" })).toBeInTheDocument();
   });
 
   it("Esc closes the panel from inside it and from the rail, returning focus to the rail item", async () => {
@@ -355,19 +409,14 @@ describe("studio shell: rail, panel, context bar and preview card", () => {
     expect(screen.queryByRole("region", { name: "Lịch sử" })).not.toBeInTheDocument();
   });
 
-  it("the preview starts folded into its 3D pill, and opens as a card at the stage's bottom right, a sibling of the stage", async () => {
+  it("opens with the product beside the drawing, the line between them last to be reached from it", async () => {
     await openCup();
 
-    expect(screen.getByRole("button", { name: "Mở lại bản xem trước" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Xem trước sản phẩm", hidden: true })).toHaveClass(
-      "hidden",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Mở lại bản xem trước" }));
-
-    const card = screen.getByRole("region", { name: "Xem trước sản phẩm" });
-    const sheet = screen.getByRole("region", { name: "Khung thiết kế" });
-    expect(card.parentElement).toBe(sheet.parentElement);
-    expect(card).toHaveClass("absolute", "right-3", "bottom-3", "w-75", "h-80");
+    const drawing = screen.getByRole("region", { name: "Khung thiết kế" });
+    const line = screen.getByRole("separator", { name: "Chia chỗ cho bản vẽ và sản phẩm 3D" });
+    const product = screen.getByRole("region", { name: "Xem trước sản phẩm" });
+    expect(drawing.nextElementSibling).toBe(line);
+    expect(line.nextElementSibling).toBe(product);
   });
 
   it("a panel body is a focusable scroll region with a visible focus ring", async () => {

@@ -92,6 +92,8 @@ export type StudioProduct = { productSlug: string; sku: string };
 export const STUDIO_PRODUCTS = {
   /** The 12oz paper cup: one print area, the body (`CUP12-BODY`). */
   cup: { productSlug: "ly-giay-2-lop-12oz", sku: "CUP-PAPER-12OZ-WHT" },
+  /** The clear 500 ml cup: white is an ink on it (`PET500-BODY`). */
+  clearCup: { productSlug: "ly-nhua-pet-500ml", sku: "CUP-PET-500ML" },
   /** The kraft bag M: four faces (`BAGM-4F`). */
   bag: { productSlug: "tui-giay-kraft", sku: "BAG-KRAFT-M" },
 } as const satisfies Record<string, StudioProduct>;

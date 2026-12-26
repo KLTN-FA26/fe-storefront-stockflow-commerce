@@ -1,8 +1,11 @@
 import {
   addElement,
+  BARE,
   BASE_SHAPES,
+  colourBehind,
   freeColour,
   inksOfElement,
+  isWhiteStock,
   MAX_ELEMENTS_PER_SURFACE,
   newShapeElement,
   paintedBox,
@@ -13,12 +16,13 @@ import {
   type Hex,
   type ShapeElement,
 } from "../../engine";
+import { ONE_INK_LABELS } from "../../ink-labels";
 import { optionOf } from "../../print-option-schema";
 import { isTooLarge, withDrawing } from "./add-drawing";
 import { colourContext } from "./background-actions";
 import { SCALE_RANGE } from "./element-actions";
 import { bendOnSurface } from "./image-actions";
-import { frameOf, largestScaleInSafe, openFrameBox } from "./safe-fit";
+import { frameOf, largestScaleInSafe, openFrameBox, pullIntoSafe, wantedPoint } from "./safe-fit";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import type { StudioServices } from "./studio-context";
 import type { ArtworkChoice } from "./use-artwork-library";
@@ -32,7 +36,8 @@ type Services = Pick<
 >;
 
 /**
- * Adds the picked library drawing to the open print frame: centred, a third of it wide and smaller where its height
+ * Adds the picked library drawing to the open print frame: centred, or where the customer pointed (`wantedPoint`), a
+ * third of it wide and smaller where its height
  * or a base under it needs it, bent along a cup's body, selected, as one undo step; the design keeps its own copy of the outlines.
  * `"full"`: the face holds the most it may (or cannot be edited); `"too-large"`: the design could not be stored with it.
  */
@@ -46,7 +51,8 @@ export function placeShape(
   if (!surface || readOnly) return "full";
   if ((document.surfaces[code]?.elements.length ?? 0) >= MAX_ELEMENTS_PER_SURFACE) return "full";
 
-  const frame = openFrameBox(services, surface);
+  const point = wantedPoint(editor);
+  const frame = openFrameBox(services, surface, point);
   const sized = newShapeElement({
     id: editor.newId(),
     drawingKey: item.key,
@@ -62,11 +68,14 @@ export function placeShape(
     const box = paintedBox(based, () => frameOf(sized));
     return largestScaleInSafe(based, box, surface, SCALE_RANGE.min, most, frame);
   }, 1);
-  const element: ShapeElement = {
+  const fitted: ShapeElement = {
     ...sized,
     widthMm: sized.widthMm * shrink,
     heightMm: sized.heightMm * shrink,
   };
+  const element: ShapeElement = point
+    ? { ...fitted, placement: pullIntoSafe(fitted, frameOf(fitted), surface, point, frame) }
+    : fitted;
   const next = addElement(withDrawing(document, item), code, element);
   if (isTooLarge(next)) return "too-large";
   editor.apply(() => next);
@@ -102,11 +111,20 @@ export const setShapeBase = (
   base: { shape: BaseShape; color: Hex } | undefined,
 ) => changeShape(editor, id, () => ({ base }));
 
-/** The colour a base would start with under `shape`, or why there can be none. */
+/**
+ * The colour a base would start with under `shape`, or why there can be none. In a design in one ink it is the ink, or
+ * bare on it; the drawing then shows the other way round (`shownInInk`).
+ */
 export function baseChoice(
   services: Pick<StudioServices, "editor" | "template" | "printConfig">,
-  shape: Pick<ShapeElement, "colors">,
+  shape: Pick<ShapeElement, "id" | "colors">,
 ): { color: Hex } | { reason: string } {
+  const { document, activeSurface } = services.editor.store.getState();
+  const ink = document.oneInk?.color;
+  if (ink) {
+    if (!isWhiteStock(services.template)) return { reason: ONE_INK_LABELS.noBase };
+    return { color: colourBehind(document, activeSurface, shape.id) === ink ? BARE : ink };
+  }
   const ctx = colourContext(services, "none");
   const color = freeColour(ctx, shape.colors);
   if (color) return { color };

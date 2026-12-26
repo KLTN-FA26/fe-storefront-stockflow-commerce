@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, type RefObject } from "react";
+import { useCallback, useEffect, useEffectEvent, type RefObject } from "react";
 
 import { groupIdOf, resolveShortcut, type ShortcutKeyEvent } from "../../engine";
 import {
@@ -10,6 +10,8 @@ import {
   restackSelection,
 } from "./element-actions";
 import { useStudio } from "./studio-context";
+import { useStudioPanel } from "./studio-panel-context";
+import { isOptionsOnly } from "./studio-tools";
 import { useTextEditing } from "./text-editing";
 
 export type StudioKeyEvent = ShortcutKeyEvent & { altKey: boolean };
@@ -38,6 +40,16 @@ const OWNS_KEYS = [
 const ownsKeys = (target: EventTarget | null) =>
   target instanceof Element && target.closest(OWNS_KEYS) !== null;
 
+/** Where Ctrl+Z is about something else than the design: what was typed there, or a dialog in front of it. */
+const OWNS_UNDO = [
+  "input:not([type='range'], [type='checkbox'], [type='radio'], [type='file'])",
+  "textarea",
+  "[contenteditable]:not([contenteditable='false'])",
+  "[role='textbox']",
+  "[role='dialog']",
+  "[role='alertdialog']",
+].join(", ");
+
 /** Buttons and links of the stage (zoom, …) are activated by Enter: it is theirs, not a shortcut. */
 const ACTIVATED_BY_ENTER = "button, a[href], [role='button']";
 
@@ -47,10 +59,12 @@ const isPlainEnter = (event: KeyboardEvent) =>
 /**
  * Runs the studio shortcut a key press stands for (undo/redo, delete, duplicate, raise/lower,
  * nudge, tool keys, Escape from a text to its group and then to nothing) and says whether it did, so the caller can
- * `preventDefault`. While read-only only the select tool and the selection respond.
+ * `preventDefault`. The key of a tool that is nothing but its options opens them. While read-only only the select tool
+ * and the selection respond.
  */
 export function useShortcutRunner(): (event: StudioKeyEvent) => boolean {
   const services = useStudio();
+  const { open } = useStudioPanel();
   return useCallback(
     (event) => {
       const { editor } = services;
@@ -87,13 +101,14 @@ export function useShortcutRunner(): (event: StudioKeyEvent) => boolean {
           const tool = shortcut.tool ?? "select";
           if (editor.store.getState().readOnly && tool !== "select") return false;
           editor.setTool(tool);
+          if (isOptionsOnly(tool)) open("tool");
           return true;
         }
         default:
           return false;
       }
     },
-    [services],
+    [services, open],
   );
 }
 
@@ -125,4 +140,24 @@ export function useStudioShortcuts(stageRef: RefObject<HTMLElement | null>) {
     stage.addEventListener("keydown", onKeyDown);
     return () => stage.removeEventListener("keydown", onKeyDown);
   }, [stageRef, run, editor, editText]);
+}
+
+/**
+ * Undo and redo from anywhere in the studio: the button just pressed, in the bar or in a panel, is what the customer
+ * wants to take back.
+ */
+export function useHistoryShortcuts() {
+  const { editor } = useStudio();
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.altKey) return;
+    const action = resolveShortcut(event)?.action;
+    if (action !== "undo" && action !== "redo") return;
+    if (event.target instanceof Element && event.target.closest(OWNS_UNDO)) return;
+    event.preventDefault();
+    editor[action]();
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 }

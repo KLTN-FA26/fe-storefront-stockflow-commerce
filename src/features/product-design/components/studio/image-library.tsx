@@ -9,6 +9,7 @@ import { isRemoteImage } from "@/lib/remote-image";
 import { useDesignAssets, useDownloadLink } from "../../queries";
 import type { DesignAsset } from "../../types";
 import { ASSET_DRAG_TYPE } from "./asset-drag";
+import { isMadeFile } from "./one-ink-maker";
 
 const TILE_GRID = "grid grid-cols-2 gap-2";
 
@@ -62,8 +63,8 @@ function AssetTile({
 }
 
 /**
- * "Ảnh của bạn": the images this design already holds as a grid of tiles. Clicking (or Enter on)
- * a tile calls `onPick`; dragging one onto the stage places it where it is dropped.
+ * "Ảnh của bạn": the images this design already holds as a grid of tiles, without those the studio made of them in one
+ * ink. Clicking (or Enter on) a tile calls `onPick`; dragging one onto the stage places it where it is dropped.
  */
 export function ImageLibrary({
   designId,
@@ -75,13 +76,14 @@ export function ImageLibrary({
   onPick: (asset: DesignAsset) => void;
 }) {
   const assets = useDesignAssets(designId, true);
+  const own = assets.data?.filter((asset) => !isMadeFile(asset));
   return (
     <section aria-label="Ảnh của bạn" className="flex flex-col gap-2">
       <h3 className="text-ink-primary text-sm font-semibold">Ảnh của bạn</h3>
-      {assets.data ? (
-        assets.data.length ? (
+      {own ? (
+        own.length ? (
           <div className={TILE_GRID}>
-            {assets.data.map((asset) => (
+            {own.map((asset) => (
               <AssetTile
                 key={asset.assetId}
                 asset={asset}

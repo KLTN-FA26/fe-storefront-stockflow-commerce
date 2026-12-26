@@ -2,7 +2,8 @@
 
 import { RadioGroup } from "@/components/ui/radio-group";
 
-import { layoutLabel, optionKey, orderTermsText } from "../print-labels";
+import type { ProductKind } from "../engine/template/schema";
+import { optionKey, orderTermsText, printChoiceText } from "../print-labels";
 import type { PrintOption } from "../print-option-schema";
 import { RadioCard } from "./studio/radio-card";
 
@@ -12,11 +13,14 @@ import { RadioCard } from "./studio/radio-card";
  */
 export function PrintOptionCards({
   options,
+  kind,
   value,
   onChange,
   label,
 }: {
   options: readonly PrintOption[];
+  /** What is printed on: a box's layouts are called by its faces. */
+  kind: ProductKind;
   value: string | null;
   onChange: (option: PrintOption) => void;
   label: string;
@@ -42,7 +46,7 @@ export function PrintOptionCards({
             className="flex flex-col gap-1 p-3"
           >
             <span className="text-ink-primary text-sm font-semibold">
-              {option.methodName} · {layoutLabel(option.printLayout)}
+              {printChoiceText(option.methodName, option.printLayout, kind)}
             </span>
             {option.customerNote ? (
               <span className="text-ink-secondary text-sm">{option.customerNote}</span>

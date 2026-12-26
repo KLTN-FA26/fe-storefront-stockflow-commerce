@@ -539,6 +539,15 @@ const SPECS: Spec[] = [
     variants: [{ sku: "CUP-KRAFT-16OZ", stock: 3000, noListPrice: true }],
   },
   {
+    slug: "hop-banh-giay-trang",
+    title: "Hộp bánh giấy trắng",
+    kind: "CUSTOMIZABLE",
+    description: "Hộp giấy nắp liền, in được cả nắp, đáy và bốn mặt quanh.",
+    variants: [
+      { sku: "BOX-WHITE-M", stock: 12000, price: 4200, bulk: 3900, moq: 500, source: "BASE" },
+    ],
+  },
+  {
     slug: "giay-in-a4",
     title: "Giấy in A4 định lượng 80",
     variants: [{ sku: "PAPER-A4-80", stock: 700, price: 78000, moq: 5, source: "BASE" }],

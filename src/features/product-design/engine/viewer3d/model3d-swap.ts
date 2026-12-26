@@ -10,7 +10,7 @@ import {
   type Model3dRef,
 } from "../model3d";
 import type { SurfaceSet } from "../surfaces";
-import type { BagModel, CupModel } from "../template/schema";
+import type { MeasuredModel } from "../template/schema";
 import type { ModelScene } from "./scene-parts";
 
 /** Where the `.glb` of the current model stands; `code` comes with `failed`. */
@@ -26,7 +26,7 @@ export type SwapJob = {
    * which print areas exist. The file is not measured or compared against it here (that is checked
    * at upload, in the back-office).
    */
-  model: CupModel | BagModel;
+  model: MeasuredModel;
   surfaces: SurfaceSet;
   /** Puts the built scene in place of the current one; it owns the scene from then on. */
   attach: (scene: ModelScene) => void;

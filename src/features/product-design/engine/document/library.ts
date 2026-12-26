@@ -19,7 +19,9 @@ export function addToLibrary(
 function usedDrawings(doc: DesignDocument): Set<string> {
   const used = new Set<string>();
   for (const surface of Object.values(doc.surfaces)) {
-    if (surface?.background.kind === "pattern") used.add(surface.background.drawing);
+    // The ground a design in one ink had comes back with "Nhiều màu".
+    for (const ground of [surface?.background, surface?.colouredGround?.was])
+      if (ground?.kind === "pattern") used.add(ground.drawing);
     for (const el of surface?.elements ?? []) if (el.type === "shape") used.add(el.drawing);
   }
   return used;

@@ -1,9 +1,11 @@
+import { isMade } from "../../document/one-ink";
+import { placeholderIn } from "../../document/placeholders";
 import type { DesignElement } from "../../document/schema";
 import type { PreflightInput, PreflightIssue, SurfaceScope } from "../types";
 
 // BR-DSG-001 (BE): fonts must be loadable. BR-06 (docs 12 §6): uploaded images pass a
 // basic format and size check. EMPTY_DESIGN: no background and no visible element (BE
-// LayoutPreflight, SD-8); TOO_THIN is a note (spec §7).
+// LayoutPreflight, SD-8); TOO_THIN is a note (spec §7), and so is PLACEHOLDER_TEXT.
 
 /** A thinner line fills in or breaks up when printed. */
 const MIN_LINE_MM = 0.25;
@@ -73,7 +75,17 @@ function fontIssues(scope: SurfaceScope, el: DesignElement): PreflightIssue[] {
 function assetIssues(scope: SurfaceScope, el: DesignElement): PreflightIssue[] {
   if (el.type !== "image") return [];
 
-  const { template, assets } = scope.input;
+  const { template, assets, asStored } = scope.input;
+  if (asStored && !isMade(el)) {
+    return [
+      {
+        ruleId: "ASSET_INVALID",
+        level: "fail",
+        message: `Ảnh “${el.name}” chưa chuyển xong sang 1 màu. Hãy mở bản thiết kế này, chờ vài giây rồi gửi lại.`,
+        ...at(scope, el),
+      },
+    ];
+  }
   const asset = assets[el.assetId];
   const usable =
     asset !== undefined &&
@@ -126,6 +138,27 @@ function thinIssues(scope: SurfaceScope, el: DesignElement): PreflightIssue[] {
 /** `FONT_NOT_ALLOWED`, `ASSET_INVALID` and `TOO_THIN` for one element. */
 export function elementContentIssues(scope: SurfaceScope, el: DesignElement): PreflightIssue[] {
   return [...fontIssues(scope, el), ...assetIssues(scope, el), ...thinIssues(scope, el)];
+}
+
+/**
+ * `PLACEHOLDER_TEXT`: words the studio put there still wait for the customer's own. Each wording once, where it is met
+ * first: a sample says the shop's name on several sides, and is given it on all of them together.
+ */
+export function placeholderIssues(input: PreflightInput): PreflightIssue[] {
+  const found = new Map<string, PreflightIssue>();
+  for (const code of input.surfaces.order)
+    for (const el of input.document.surfaces[code]?.elements ?? []) {
+      const words = el.type === "text" && !el.hidden ? placeholderIn(el.content) : null;
+      if (words === null || found.has(words)) continue;
+      found.set(words, {
+        ruleId: "PLACEHOLDER_TEXT",
+        level: "note",
+        message: `Vẫn còn chữ mẫu “${words}”. Hãy thay bằng chữ của bạn.`,
+        surfaceCode: code,
+        elementId: el.id,
+      });
+    }
+  return [...found.values()];
 }
 
 /**

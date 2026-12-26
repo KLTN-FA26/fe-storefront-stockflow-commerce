@@ -1,4 +1,5 @@
 export {
+  fileOfLink,
   forgetGlbFailure,
   loadGlb,
   Model3dError,

@@ -108,6 +108,8 @@ export const designSchema = z.object({
       countedColours: z.number().int().nullable(),
       maxColours: z.number().int().nullable(),
       overLimitPolicy: z.string().nullable(),
+      /** The kind of product printed on, where the BE says it: a box's layouts are called by its faces. */
+      modelKind: z.string().exactOptional(),
       confirmed: z
         .object({
           methodName: z.string().min(1),
@@ -255,6 +257,7 @@ const PREFLIGHT_RULE_IDS = {
   CROSSES_SAFE_AREA: "CROSSES_SAFE_AREA",
   ON_SEAM: "ON_SEAM",
   TOO_THIN: "TOO_THIN",
+  PLACEHOLDER_TEXT: "PLACEHOLDER_TEXT",
   WHITE_ON_KRAFT: "WHITE_ON_KRAFT",
   VARIANT_UNAVAILABLE: "VARIANT_UNAVAILABLE",
   NO_CARTON_SPEC: "NO_CARTON_SPEC",

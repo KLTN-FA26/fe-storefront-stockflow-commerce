@@ -14,6 +14,7 @@ export function toDesignPrint(dto: DesignDraftDto["print"]): Design["print"] {
     countedColours: dto.countedColours ?? null,
     maxColours: dto.maxColours ?? null,
     overLimitPolicy: dto.overLimitPolicy ?? null,
+    ...(dto.modelKind ? { modelKind: dto.modelKind } : {}),
     confirmed: confirmed
       ? {
           methodName: confirmed.methodName,

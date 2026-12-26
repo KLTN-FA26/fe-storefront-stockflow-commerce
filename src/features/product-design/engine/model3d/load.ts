@@ -6,13 +6,15 @@ import { disposeTree } from "./dispose";
  * Loading a `.glb` from a URL goes through a small cache of the BYTES (never of parsed trees: a
  * scene takes ownership of the tree it is given, so every `loadGlb` call parses its own copy).
  *
- * - One shared download per URL at a time. It is not tied to any caller's abort signal: a caller that
+ * - Every read of a product signs another link to its file (`fileOfLink`), good for some minutes: what is kept belongs
+ *   to the file, whichever link it came by.
+ * - One shared download per file at a time. It is not tied to any caller's abort signal: a caller that
  *   aborts stops waiting (`ABORTED`) while the download goes on for the others and for the cache.
  *   Its 15 s limit runs from when the download started; each call's parse has its own 15 s.
- * - The bytes of a successful download are kept for the last 4 URLs (least recently used dropped).
+ * - The bytes of a successful download are kept for the last 4 files (least recently used dropped).
  *   Parsing uses a copy of the kept buffer, so the cache entry is never touched by a parser.
  * - A failed download (HTTP error, network error, the 15 s timeout) is remembered for 60 s: a call of
- *   the same URL in that window fails at once with the same code and reason, without a request.
+ *   the same link in that window fails at once with the same code and reason, without a request.
  *   It is remembered only briefly so that a flaky connection recovers without a page reload, while
  *   a set submission of N designs does not make N slow requests (and N times 15 s of waiting) to a
  *   file that is down. An abort is never remembered. An `ArrayBuffer` source bypasses all of this.
@@ -41,8 +43,8 @@ export class Model3dError extends Error {
 export const MM_PER_METRE = 1000;
 /** How long a download, and separately a parse, may take before it fails (spec 2026-11-13 §8). */
 export const LOAD_TIMEOUT_MS = 15_000;
-/** Bytes of this many URLs are kept. */
-export const KEPT_URLS = 4;
+/** Bytes of this many files are kept. */
+export const KEPT_FILES = 4;
 /** A failed download is remembered this long. */
 export const FAILURE_MEMORY_MS = 60_000;
 
@@ -78,6 +80,9 @@ const timeoutError = (reason: string) =>
 type Download = { promise: Promise<ArrayBuffer>; cancel: () => void };
 type Failure = { code: "LOAD_FAILED"; message: string; reason?: Model3dLoadReason; until: number };
 
+/** The address of a file without what a signed link adds to it. */
+export const fileOfLink = (url: string): string => url.split("?", 1)[0] ?? url;
+
 const downloads = new Map<string, Download>();
 const kept = new Map<string, ArrayBuffer>();
 const failures = new Map<string, Failure>();
@@ -92,13 +97,18 @@ export function resetGlbCacheForTests() {
   failures.clear();
 }
 
-/** Forgets that a file failed, so the next `loadGlb` of it asks again at once ("Thử lại"). */
+/**
+ * Forgets that a file failed, or that it is still being waited for, so the next `loadGlb` of it asks again at once
+ * ("Thử lại"): a download given up on may hang a little longer, and the next call would join it.
+ */
 export function forgetGlbFailure(url: string) {
   failures.delete(url);
+  downloads.delete(fileOfLink(url));
 }
 
 function startDownload(url: string): Download {
   const mine = generation;
+  const file = fileOfLink(url);
   const control = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -108,6 +118,9 @@ function startDownload(url: string): Download {
     }, LOAD_TIMEOUT_MS);
   });
   timeout.catch(() => undefined);
+
+  /** Still the file's download: not one forgotten since (`forgetGlbFailure`). */
+  const isCurrent = () => mine === generation && downloads.get(file) === download;
 
   const run = async (): Promise<ArrayBuffer> => {
     try {
@@ -126,9 +139,9 @@ function startDownload(url: string): Download {
         timeout,
       ]);
       if (mine === generation) {
-        kept.delete(url);
-        kept.set(url, bytes);
-        while (kept.size > KEPT_URLS) kept.delete(kept.keys().next().value!);
+        kept.delete(file);
+        kept.set(file, bytes);
+        while (kept.size > KEPT_FILES) kept.delete(kept.keys().next().value!);
       }
       return bytes;
     } catch (error) {
@@ -140,7 +153,7 @@ function startDownload(url: string): Download {
               `Không tải được file .glb: ${messageOf(error)}`,
               "network",
             );
-      if (mine === generation) {
+      if (isCurrent()) {
         failures.set(url, {
           code: "LOAD_FAILED",
           message: failure.message,
@@ -151,20 +164,22 @@ function startDownload(url: string): Download {
       throw failure;
     } finally {
       clearTimeout(timer);
-      if (mine === generation) downloads.delete(url);
+      if (isCurrent()) downloads.delete(file);
     }
   };
   const promise = run();
   promise.catch(() => undefined);
-  return { promise, cancel: () => control.abort() };
+  const download = { promise, cancel: () => control.abort() };
+  return download;
 }
 
-/** The bytes of a URL: kept, remembered as failed, or one shared download. */
+/** The bytes behind a link: kept, remembered as failed, or one shared download. */
 function bytesOf(url: string): Promise<ArrayBuffer> {
-  const hit = kept.get(url);
+  const file = fileOfLink(url);
+  const hit = kept.get(file);
   if (hit) {
-    kept.delete(url);
-    kept.set(url, hit);
+    kept.delete(file);
+    kept.set(file, hit);
     return Promise.resolve(hit);
   }
   const failure = failures.get(url);
@@ -174,10 +189,10 @@ function bytesOf(url: string): Promise<ArrayBuffer> {
     }
     failures.delete(url);
   }
-  let download = downloads.get(url);
+  let download = downloads.get(file);
   if (!download) {
     download = startDownload(url);
-    downloads.set(url, download);
+    downloads.set(file, download);
   }
   return download.promise;
 }

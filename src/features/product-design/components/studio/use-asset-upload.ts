@@ -6,6 +6,7 @@ import {
   MAX_IMAGE_PIXELS,
   rasterizeSvg,
   readImageDimensions,
+  takesPng,
   type CustomizationTemplate,
 } from "../../engine";
 import { describeDesignError, describeFileRefusal } from "../../errors";
@@ -62,8 +63,7 @@ function declaredType(file: File): string {
  * Whether the template takes an SVG: it is drawn to a PNG before it is sent (the BE never stores SVG), so only a
  * template that takes PNG takes it (PO 2026-11-22, Q2 / SD-10: as the BE).
  */
-export const takesSvg = (template: Pick<CustomizationTemplate, "allowedFileFormats">) =>
-  template.allowedFileFormats.includes("image/png");
+export const takesSvg = takesPng;
 
 /** The `accept` of a file input: the template's formats, and SVG when it takes PNG (`takesSvg`). */
 export const acceptedFormats = (template: Pick<CustomizationTemplate, "allowedFileFormats">) =>

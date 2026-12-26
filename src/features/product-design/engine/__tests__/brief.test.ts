@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { emptyDocument } from "../document/factory";
+import { oneInkPatch } from "../document/one-ink";
 import type { DesignDocument } from "../document/schema";
 import { drawBriefPage } from "../export/brief/draw";
 import { briefPages, ROWS_PER_PAGE, ROWS_UNDER_DRAWING } from "../export/brief/layout";
@@ -129,6 +130,19 @@ describe("buildDesignBrief", () => {
     expect(colors).toEqual([]);
     expect(areas[0]?.elements[0]?.content).toBe(
       "Ảnh khách tải lên (tệp gốc trong gói) · ảnh chụp / chuyển màu",
+    );
+  });
+
+  it("says of an image in one ink that its file is the picture made of it", () => {
+    const doc = cupDocument();
+    const logo = imageEl("logo", { tone: "flat", inks: ["#000000"] });
+    const setting = { amount: 6, inverse: false, photo: false, color: "#000000" } as const;
+    doc.surfaces.BODY = {
+      background: { kind: "none" },
+      elements: [{ ...logo, ...oneInkPatch(logo, setting) }],
+    };
+    expect(brief(cup12oz, doc).areas[0]?.elements[0]?.content).toBe(
+      "Ảnh khách tải lên, đã chuyển sang 1 màu (tệp 1 màu trong gói) · màu đặc",
     );
   });
 

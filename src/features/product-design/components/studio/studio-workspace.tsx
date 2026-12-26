@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, type FocusEvent, type RefObject } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 
+import { refuseFile } from "./asset-drag";
 import { BAR_SECTIONS, ContextBar } from "./context-bar";
 import { ConflictDialog } from "./conflict-dialog";
 import { LegacyPatternNotice } from "./legacy-pattern-notice";
@@ -16,6 +17,7 @@ import { StageArea } from "./stage-area";
 import { RemoveBackgroundProvider } from "./remove-background";
 import { StatusBanner } from "./status-banner";
 import { StudioAnnouncer } from "./studio-announcer";
+import { SamplesProvider } from "./samples-context";
 import { StudioProvider } from "./studio-context";
 import { StudioHeader } from "./studio-header";
 import { StudioPanel, StudioPanelProvider } from "./studio-panel";
@@ -31,7 +33,7 @@ export type { StudioWorkspaceProps } from "./use-studio-services";
 
 /**
  * Focus on a control that goes when the design turns read-only (the bar, a tool item, the tool
- * options, the card's buttons) moves to the stage's view instead of falling to the page. Answers
+ * options, "Ẩn 3D") moves to the stage's view instead of falling to the page. Answers
  * the work area's `onFocus`, which notes where focus was.
  */
 function useFocusRescue(readOnly: boolean, stageRef: RefObject<HTMLElement | null>) {
@@ -70,41 +72,47 @@ export function StudioWorkspace(props: StudioWorkspaceProps) {
             <TooltipProvider>
               <RemoveBackgroundProvider>
                 <StudioPanelProvider>
-                  <div className="flex h-dvh flex-col">
-                    <StudioHeader autosave={autosave} action={<PrimaryAction />} />
-                    <StatusBanner design={design} />
-                    <LegacyPatternNotice record={props.record} />
-                    {!fontsReady ? (
-                      <StudioBodySkeleton />
-                    ) : (
-                      // Desktop only (≥ 1024 px, `DesktopOnlyGate`). Read-only: no bar; the rail keeps
-                      // Lớp, Kiểm tra and Lịch sử (view only), and the stage area splits its width.
-                      <ProductPictureProvider onFailed={props.onModelFailed}>
-                        <ProductCover>
-                          <main className="flex min-h-0 flex-1 flex-col" onFocus={noteFocus}>
-                            {readOnly ? null : (
-                              <ContextBar sections={BAR_SECTIONS} end={<SurfaceSwitcher />} />
-                            )}
-                            <div
-                              className={cn(
-                                "relative flex min-h-0 flex-1 gap-3 p-3",
-                                readOnly && "overflow-hidden",
+                  <SamplesProvider>
+                    <div
+                      className="flex h-dvh flex-col"
+                      onDragOver={refuseFile}
+                      onDrop={refuseFile}
+                    >
+                      <StudioHeader autosave={autosave} action={<PrimaryAction />} />
+                      <StatusBanner design={design} />
+                      <LegacyPatternNotice record={props.record} />
+                      {!fontsReady ? (
+                        <StudioBodySkeleton />
+                      ) : (
+                        // Desktop only (≥ 1024 px, `DesktopOnlyGate`). Read-only: no bar; the rail keeps
+                        // Lớp, Kiểm tra and Lịch sử (view only), and the stage area splits its width.
+                        <ProductPictureProvider onFailed={props.onModelFailed}>
+                          <ProductCover>
+                            <main className="flex min-h-0 flex-1 flex-col" onFocus={noteFocus}>
+                              {readOnly ? null : (
+                                <ContextBar sections={BAR_SECTIONS} end={<SurfaceSwitcher />} />
                               )}
-                            >
-                              <ToolRail />
-                              <StudioPanel
-                                {...(readOnly ? {} : { onEditText: textEditing.start })}
-                              />
-                              <StageArea productPhoto={productPhoto} readOnly={readOnly} />
-                            </div>
-                          </main>
-                        </ProductCover>
-                      </ProductPictureProvider>
-                    )}
-                    <StudioAnnouncer announcement={announcement} />
-                    <ConflictDialog open={autosave.state === "conflict"} />
-                    <UnsavedDraftDialog record={props.record} />
-                  </div>
+                              <div
+                                className={cn(
+                                  "relative flex min-h-0 flex-1 gap-3 p-3",
+                                  readOnly && "overflow-hidden",
+                                )}
+                              >
+                                <ToolRail />
+                                <StudioPanel
+                                  {...(readOnly ? {} : { onEditText: textEditing.start })}
+                                />
+                                <StageArea productPhoto={productPhoto} readOnly={readOnly} />
+                              </div>
+                            </main>
+                          </ProductCover>
+                        </ProductPictureProvider>
+                      )}
+                      <StudioAnnouncer announcement={announcement} />
+                      <ConflictDialog open={autosave.state === "conflict"} />
+                      <UnsavedDraftDialog record={props.record} />
+                    </div>
+                  </SamplesProvider>
                 </StudioPanelProvider>
               </RemoveBackgroundProvider>
             </TooltipProvider>

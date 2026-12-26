@@ -14,13 +14,16 @@ export function dimensionsOf(template: CustomizationTemplate): string {
   if (model.kind === "parametric-bag") {
     return `Rộng ${mm(model.widthMm)} · hông ${mm(model.gussetMm)} · cao ${mm(model.heightMm)} mm; gấp miệng ${mm(model.topFoldMm)} mm, cách đáy ${mm(model.bottomMarginMm)} mm`;
   }
+  if (model.kind === "parametric-box") {
+    return `Rộng ${mm(model.widthMm)} · sâu ${mm(model.depthMm)} · cao ${mm(model.heightMm)} mm`;
+  }
   return "Theo mô hình của mẫu";
 }
 
 /**
  * What the producer must know of a tapered cup's print file (BE `PrintArtwork`, owner decision N1): a rectangle along
  * the wall's median circumference that the shop bends to the cone in prepress (RECT_MEDIAN), or the unrolled wall's
- * sector printed flat and formed into the cup (FLAT_DEVELOPED). A straight cup or a bag has one form: null.
+ * sector printed flat and formed into the cup (FLAT_DEVELOPED). A straight cup, a bag or a box has one form: null.
  */
 export function artworkFormOf(
   template: CustomizationTemplate,

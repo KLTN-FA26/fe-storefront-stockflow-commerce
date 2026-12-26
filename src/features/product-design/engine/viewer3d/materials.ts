@@ -75,7 +75,6 @@ const FIBRE_SIZE = 256;
 const FIBRE_COUNT = 700;
 const FIBRE_REPEAT = 4;
 const FIBRE_SEED = 20240611;
-const SHADOW_SIZE = 128;
 
 type Stock =
   | { type: "paper"; color: ColorRepresentation }
@@ -98,8 +97,12 @@ const STOCKS: Readonly<Partial<Record<MaterialKind, Stock>>> = {
 
 const DEFAULT_STOCK: Stock = { type: "paper", color: STOCK_COLOR.paper };
 
+/** A clear or frosted plastic: the ink on it is seen against whatever is behind the product. */
+export const isSeeThrough = (material: MaterialKind | undefined): boolean =>
+  material !== undefined && STOCKS[material]?.type === "plastic";
+
 /** A 2D canvas, or null where there is no 2D context (no DOM, jsdom): textures are then skipped, never thrown. */
-function canvasContext(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
+export function canvasContext(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -142,21 +145,6 @@ function createFibreTexture(): CanvasTexture | null {
   texture.repeat.set(FIBRE_REPEAT, FIBRE_REPEAT);
   texture.colorSpace = SRGBColorSpace;
   return texture;
-}
-
-/** The soft dark blot under the product (black fading out radially), or null without a 2D context. */
-export function createContactShadowTexture(): CanvasTexture | null {
-  const surface = canvasContext(SHADOW_SIZE);
-  if (!surface) return null;
-  const [canvas, ctx] = surface;
-  const centre = SHADOW_SIZE / 2;
-  const gradient = ctx.createRadialGradient(centre, centre, 0, centre, centre, centre);
-  gradient.addColorStop(0, "rgba(0, 0, 0, 0.45)");
-  gradient.addColorStop(0.6, "rgba(0, 0, 0, 0.18)");
-  gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, SHADOW_SIZE, SHADOW_SIZE);
-  return new CanvasTexture(canvas);
 }
 
 function bundle(

@@ -27,6 +27,12 @@ export class DocumentHistory {
     this.push(this.undoStack, before);
   }
 
+  /** The document the step `gestureId` began with, while that is still the step being recorded. */
+  startOf(gestureId: string | undefined): DesignDocument | undefined {
+    const isGoingOn = gestureId !== undefined && gestureId === this.lastGestureId;
+    return isGoingOn ? this.undoStack.at(-1) : undefined;
+  }
+
   /** The document to restore, or `null` when there is nothing to undo; `current` becomes redoable. */
   undo(current: DesignDocument): DesignDocument | null {
     const previous = this.undoStack.pop();

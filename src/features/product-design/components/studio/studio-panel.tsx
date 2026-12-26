@@ -9,8 +9,14 @@ import { cn } from "@/lib/cn";
 import { DecisionHistory } from "./decision-history";
 import { LayersPanel } from "./layers-panel";
 import { PreflightPanel } from "./preflight-panel";
-import { useEditorState, useStudio } from "./studio-context";
-import { useEscapeClose, usePanelOpener, useRailRef, useStudioPanel } from "./studio-panel-context";
+import { useStudio } from "./studio-context";
+import {
+  PANEL_BODY,
+  useEscapeClose,
+  usePanelOpener,
+  useRailRef,
+  useStudioPanel,
+} from "./studio-panel-context";
 import { STUDIO_TOOLS } from "./studio-tools";
 import { ToolOptions } from "./tool-options";
 
@@ -31,10 +37,9 @@ const PANEL_TITLES = {
  */
 export function StudioPanel({ onEditText }: { onEditText?: (id: string) => void }) {
   const { design, readOnly } = useStudio();
-  const { active: open, close } = useStudioPanel();
+  const { active: open, tool, close } = useStudioPanel();
   const railRef = useRailRef();
   const openerRef = usePanelOpener();
-  const tool = useEditorState((s) => s.tool);
   const escape = useEscapeClose();
   const hidden = readOnly && open === "tool";
   const active = hidden ? null : open;
@@ -74,7 +79,7 @@ export function StudioPanel({ onEditText }: { onEditText?: (id: string) => void 
         // row's spacing: left-24 (96 px) = p-3 + the rail's w-18 + gap-3, the stage's left edge;
         // top-3 = the row's p-3, or top-15 (60 px) = p-3 + the 44 px face strip when read-only, so
         // the faces stay reachable; bottom-17 (68 px) = p-3 + the stage's 56 px zoom bar (a 44 px
-        // button, py-1 and its rule), so zooming stays reachable. z-20 is above the 3D card's z-10.
+        // button, py-1 and its rule), so zooming stays reachable. z-20 is above the "Hiện 3D" button's z-10.
         "max-xl:absolute max-xl:bottom-17 max-xl:left-24 max-xl:z-20 max-xl:shadow-[var(--sh-md)]",
         readOnly ? "max-xl:top-15" : "max-xl:top-3",
       )}
@@ -99,13 +104,13 @@ export function StudioPanel({ onEditText }: { onEditText?: (id: string) => void 
       {/* Focusable, so the keyboard can scroll it whatever it holds (a list of rows, text). */}
       <div
         tabIndex={0}
-        data-slot="panel-body"
+        data-slot={PANEL_BODY}
         className={cn(
           "focus-visible:ring-accent relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset",
           active === "layers" ? "p-2" : "p-[var(--card-pad)]",
         )}
       >
-        {active === "tool" ? <ToolOptions /> : null}
+        {active === "tool" ? <ToolOptions tool={tool} /> : null}
         {active === "layers" ? <LayersPanel {...(onEditText ? { onEditText } : {})} /> : null}
         {active === "check" ? <PreflightPanel heading={false} /> : null}
         {active === "history" ? <DecisionHistory designId={design.id} /> : null}

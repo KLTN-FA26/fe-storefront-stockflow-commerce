@@ -1,5 +1,7 @@
 import {
   compose,
+  madeHere,
+  relativeLuminance,
   renderSurface,
   type ChromeColors,
   type ComposeTarget,
@@ -9,6 +11,7 @@ import {
   type RenderEnv,
   type SurfaceContent,
 } from "../../engine";
+import { oneInkPictures } from "./one-ink-pictures";
 import type { StudioServices } from "./studio-context";
 import {
   frameGuides,
@@ -71,6 +74,19 @@ export function readChromeColors(): ChromeColors {
     shade: read(CHROME_TOKENS.shade),
     placeholder: read(CHROME_TOKENS.placeholder),
   };
+}
+
+/**
+ * Ink for a page of paper (the design brief, the blank template): the darker of the theme's primary and inverse ink
+ * tokens, as in the dark theme the primary ink is the light one. Empty where nothing is styled; a canvas then keeps
+ * black.
+ */
+export function paperInk(): string {
+  const style = getComputedStyle(document.documentElement);
+  const inks = ["--ink-primary", "--ink-inverse"]
+    .map((token) => style.getPropertyValue(token).trim())
+    .filter((value): value is Hex => /^#[0-9a-f]{6}$/i.test(value));
+  return inks.toSorted((a, b) => relativeLuminance(a) - relativeLuminance(b))[0] ?? "";
 }
 
 function newCanvas(widthPx: number, heightPx: number) {
@@ -181,8 +197,7 @@ export function choiceFrames(
     print ? { methodCode: print.methodCode, layout: print.layout } : null,
   );
   if (!option) return null;
-  const cup = services.template.model.kind === "parametric-cup";
-  return printFrames(option, surface, cup);
+  return printFrames(option, surface, services.template.model.kind);
 }
 
 /**
@@ -225,7 +240,8 @@ export function paintSurface(
   const env: RenderEnv = {
     pxPerMm,
     chrome: readChromeColors(),
-    image: (assetId) => services.images.get(assetId, "proxy"),
+    image: (id) =>
+      madeHere(id) ? oneInkPictures(services.images).get(id) : services.images.get(id, "proxy"),
     createLayer,
     scratchLayer,
     layerCache: services.layerCache,

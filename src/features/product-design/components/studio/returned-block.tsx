@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/format";
 
 import { printAreaCodeSchema } from "../../engine/template/schema";
 import { describePreflightRule } from "../../preflight-messages";
-import { layoutLabel, printChoiceText } from "../../print-labels";
+import { printChoiceText } from "../../print-labels";
 import type { Design } from "../../types";
 import { useLocateIssue } from "./preflight-panel";
 import { useEditorState, useStudio } from "./studio-context";
@@ -29,7 +29,8 @@ const timeOf = (iso: string) => (Number.isNaN(Date.parse(iso)) ? "—" : formatD
  * to do next - check again, draw the files again, send again.
  */
 export function ReturnedBlock({ lastReturn }: { lastReturn: LastReturn }) {
-  const { printConfig } = useStudio();
+  const { printConfig, template } = useStudio();
+  const { kind } = template.model;
   const locate = useLocateIssue();
   const print = useEditorState((s) => s.document.print);
   const changer = useChangePrintChoice();
@@ -89,8 +90,8 @@ export function ReturnedBlock({ lastReturn }: { lastReturn: LastReturn }) {
             {"Đề xuất: "}
             <span className="font-semibold">
               {suggested
-                ? printChoiceText(suggested.methodName, suggested.printLayout)
-                : `${suggestion.methodCode} · ${layoutLabel(suggestion.layout)}`}
+                ? printChoiceText(suggested.methodName, suggested.printLayout, kind)
+                : printChoiceText(suggestion.methodCode, suggestion.layout, kind)}
             </span>
           </span>
           {alreadyThere ? (

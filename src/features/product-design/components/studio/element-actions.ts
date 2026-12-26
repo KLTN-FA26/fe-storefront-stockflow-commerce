@@ -194,12 +194,20 @@ export function restackSelection(services: Services, step: 1 | -1): boolean {
   return true;
 }
 
+type Range = readonly [number, number];
+
+/** Takes a value from its place in the one range to the same place in the other. */
+const ontoRange =
+  ([s0, s1]: Range, [t0, t1]: Range) =>
+  (value: number) =>
+    s1 === s0 ? t0 : t0 + ((value - s0) * (t1 - t0)) / (s1 - s0);
+
 /**
  * Replaces face `to` with a copy of face `from` (background and elements). Each copied element
- * keeps its place relative to the face's width (R55): `u` is mapped proportionally from the
- * source's `u` range onto the target's, `v` is kept, then the placement is kept on `to`. A logo
- * centred on a bag's 260 mm front lands centred on its 120 mm gusset. A group goes over as one, so its parts keep
- * their distances.
+ * keeps its place relative to the face's width and height (R55): `u` and `v` are mapped
+ * proportionally from the source's ranges onto the target's, then the placement is kept on `to`. A
+ * logo centred on a bag's 260 mm front lands centred on its 120 mm gusset, one centred on a box's
+ * lid in the middle of its lower front. A group goes over as one, so its parts keep their distances.
  */
 export function copyFace(
   { editor, surfaces, sizer }: Pick<Services, "editor" | "surfaces" | "sizer">,
@@ -209,14 +217,13 @@ export function copyFace(
   const source = surfaces.byCode[from];
   const target = surfaces.byCode[to];
   if (!source || !target) return;
-  const [s0, s1] = source.uRange;
-  const [t0, t1] = target.uRange;
-  const mapU = (u: number) => (s1 === s0 ? t0 : t0 + ((u - s0) * (t1 - t0)) / (s1 - s0));
+  const mapU = ontoRange(source.uRange, target.uRange);
+  const mapV = ontoRange(source.vRange, target.vRange);
   editor.apply((doc): DesignDocument => {
     const copied = copySurface(doc, from, to, editor.newId);
     const content = copied.surfaces[to];
     if (copied === doc || !content) return copied;
-    const mapped = (p: Placement) => clampPlacement({ ...p, u: mapU(p.u) }, target);
+    const mapped = (p: Placement) => clampPlacement({ ...p, u: mapU(p.u), v: mapV(p.v) }, target);
     const elements = layerUnits(content.elements).flatMap((unit): DesignElement[] => {
       const groupId = groupIdOf(unit[0]);
       if (groupId === undefined)

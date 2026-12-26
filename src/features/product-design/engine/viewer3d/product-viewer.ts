@@ -6,10 +6,8 @@ import {
   PerspectiveCamera,
   Raycaster,
   Scene,
-  Spherical,
   SRGBColorSpace,
   Vector2,
-  Vector3,
   WebGLRenderer,
   type Group,
   type Material,
@@ -19,67 +17,55 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { loadGlb, type Model3dRef } from "../model3d";
 import type { SurfaceSet } from "../surfaces";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
+import { CameraRig, type ZoomRoom } from "./camera-rig";
+import { ContactShadow } from "./contact-shadow";
+import { FOV_DEG, framingOf, type Framing, type View } from "./framing";
+import { LID_MS, LidHinge } from "./lid-hinge";
+import { MarkLayers } from "./mark-layers";
 import type { ProductMaterials } from "./materials";
 import { Model3dSwap, type LoadModel3d, type Model3dState } from "./model3d-swap";
 import { uvToSurfacePoint } from "./pick";
 import { pictureCamera, type ProductPicture } from "./product-picture";
 import { buildModelScene, type ModelScene, type PrintMesh } from "./scene-parts";
-import {
-  ContactShadow,
-  environmentYaw,
-  FOV_DEG,
-  frameModel,
-  lightScene,
-  type Lighting,
-  MAX_POLAR_RAD,
-  MIN_POLAR_RAD,
-} from "./staging";
+import { FACE_VIEW, OPEN_BOX_VIEW, stanceOf, type Stance } from "./stance";
+import { environmentYaw, lightScene, type Lighting } from "./staging";
 
 export type ViewerOptions = {
   /** Test seam: builds the renderer for the canvas (default: antialiased, transparent `WebGLRenderer`). */
   createRenderer?: (canvas: HTMLCanvasElement) => WebGLRenderer;
   /** Light the scene with a `RoomEnvironment` (default true); false uses plain lights. */
   environment?: boolean;
+  /** Turn and zoom in a short move instead of a jump (default false; a customer may ask for less motion). */
+  animate?: boolean;
   /** Test seam: loads a model's `.glb` (default `loadGlb`). */
   loadModel3d?: LoadModel3d;
 };
 
-export type { Model3dState };
+/** The lid of the box on show: whether it has one that opens, and whether that is up. */
+export type LidState = { present: boolean; open: boolean };
+export type { Model3dState, ZoomRoom };
 
-type ViewerEvent = "contextlost" | "error" | "model3d";
+type ViewerEvent = "contextlost" | "error" | "model3d" | "zoom" | "scale" | "lid";
 type Listener = (event?: unknown) => void;
 type ModelListener = (state: Model3dState) => void;
+type ZoomListener = (room: ZoomRoom) => void;
+type ScaleListener = (pxPerMm: number) => void;
+type LidListener = (state: LidState) => void;
 
 /** How much farther than the first hit a print layer may be and still be picked (scene units, mm). */
 const PICK_LAYER_TOLERANCE = 0.5;
 
-/** Where the camera was when a `.glb` came in, so the swap can keep the user's view. */
-type ViewSnapshot = { position: Vector3; target: Vector3; homeDistance: number };
-
 /** A print area's texture and the size last uploaded for it (a resized canvas needs fresh GPU storage). */
 type AreaTexture = { texture: CanvasTexture; width: number; height: number };
 
+/** The size on screen counts as another one once it changed by this share. */
+const SCALE_STEP = 0.08;
 const MAX_PIXEL_RATIO = 2;
 const AUTO_ROTATE_SPEED = 2;
 /** Longest step fed to the controls, so a frame after idle time does not jump. */
 const MAX_FRAME_SECONDS = 1 / 30;
 /** The second lost context gives up on recovering and tells the caller to fall back. */
 const CONTEXT_LOSSES_BEFORE_EVENT = 2;
-
-/**
- * A real model whose box is within this share of the height of the parametric one (size and centre)
- * leaves the camera exactly where it is; a bigger difference re-frames distance and target.
- */
-const SWAP_REFRAME_SHARE = 0.02;
-
-/** Camera azimuth that faces each surface (0 = +Z, towards +X for positive angles). */
-const FACE_AZIMUTH: Record<PrintAreaCode, number> = {
-  BODY: 0,
-  FRONT: 0,
-  RIGHT: Math.PI / 2,
-  BACK: Math.PI,
-  LEFT: -Math.PI / 2,
-};
 
 /** Calls every listener; one that throws is logged and never stops the others or the viewer. */
 function notify<T>(listeners: Set<(payload: T) => void>, payload: T) {
@@ -98,26 +84,20 @@ type Detached = {
   materials: ProductMaterials | null;
   printMeshes: PrintMesh[];
   modelMeshes: Mesh[];
-  bounds: Box3 | null;
+  lid: ModelScene["lid"];
+  shapes: Shapes | null;
 };
-type Pose = {
-  position: Vector3;
-  target: Vector3;
-  position0: Vector3;
-  target0: Vector3;
-  minDistance: number;
-  maxDistance: number;
-  near: number;
-  far: number;
-};
+
+/** The product as the camera frames it: as it stands, and with its lid up. */
+type Shapes = { shut: Framing; open: Framing };
 
 const createDefaultRenderer = (canvas: HTMLCanvasElement) =>
   new WebGLRenderer({ canvas, antialias: true, alpha: true });
 
 /**
- * The live 3D preview: a plain three.js scene of the parametric cup or bag with the print areas'
- * canvases as textures. Frames are rendered on demand (texture, camera or size changes), never in
- * a free-running loop, and not at all while the page is hidden or the canvas is off screen.
+ * The live 3D preview: a plain three.js scene of the parametric cup, bag or box with the print
+ * areas' canvases as textures. Frames are rendered on demand (texture, camera or size changes), never
+ * in a free-running loop, and not at all while the page is hidden or the canvas is off screen.
  */
 export class ProductViewer {
   private readonly canvas: HTMLCanvasElement;
@@ -125,26 +105,41 @@ export class ProductViewer {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FOV_DEG, 1, 1, 10_000);
   private readonly controls: OrbitControls;
+  private readonly rig: CameraRig;
   private readonly raycaster = new Raycaster();
   private readonly listeners: Record<"contextlost" | "error", Set<Listener>> = {
     contextlost: new Set(),
     error: new Set(),
   };
   private readonly modelListeners = new Set<ModelListener>();
+  private readonly zoomListeners = new Set<ZoomListener>();
+  private readonly scaleListeners = new Set<ScaleListener>();
+  private readonly lidListeners = new Set<LidListener>();
+  /** What the zoom listeners were told last. */
+  private zoomRoom: ZoomRoom = { in: true, out: true };
+  /** The size on screen the listeners were told last. */
+  private toldPxPerMm = 0;
   private readonly swap: Model3dSwap;
-  /** The box of the model on show (without its contact shadow), to compare with the next one. */
-  private modelBounds: Box3 | null = null;
   private readonly textures = new Map<PrintAreaCode, AreaTexture>();
+  private readonly marks = new MarkLayers();
   private readonly printMaterials = new Map<PrintAreaCode, Material>();
   private readonly pixelRatio: number;
   private printMeshes: PrintMesh[] = [];
   /** Every mesh of the model, for picking: whatever is nearest under the cursor decides. */
   private modelMeshes: Mesh[] = [];
   private model: Group | null = null;
-  /** The home view's azimuth (0: +Z, the front); a cup printed in two frames faces the first. */
-  private homeAzimuth = 0;
+  private stance: Stance = stanceOf("parametric-cup");
+  private readonly hinge = new LidHinge();
+  private shapes: Shapes | null = null;
+  /** Whether a frame of the model on show was drawn: before that a move would start from nowhere. */
+  private drawn = false;
   private materials: ProductMaterials | null = null;
+  /** The customer asked the product to turn by itself, and holds a thing on it still (`hold`). */
+  private spinning = false;
+  private held = false;
   private readonly useEnvironment: boolean;
+  /** Whether a move is made step by step now, or at once. */
+  private readonly animated: () => boolean;
   private lighting: Lighting;
   private readonly contactShadow = new ContactShadow();
   private resizeObserver: ResizeObserver | undefined;
@@ -176,9 +171,9 @@ export class ProductViewer {
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;
-    this.controls.minPolarAngle = MIN_POLAR_RAD;
-    this.controls.maxPolarAngle = MAX_POLAR_RAD;
     this.controls.autoRotateSpeed = AUTO_ROTATE_SPEED;
+    this.animated = () => (opts.animate ?? false) && this.drawn && !this.paused;
+    this.rig = new CameraRig(this.camera, this.controls, this.animated);
     this.controls.addEventListener("change", this.onControlsChange);
     this.syncEnvironment();
 
@@ -219,6 +214,10 @@ export class ProductViewer {
     const scene = buildModelScene(model, surfaces);
 
     this.swap.cancel();
+    this.stance = stanceOf(model.kind);
+    this.controls.minPolarAngle = this.stance.polar.min;
+    this.controls.maxPolarAngle = this.stance.polar.max;
+    this.rig.setHomeElevation(this.stance.home);
     this.attachScene(scene, model.heightMm, false);
     if (model3d && !this.disposed) {
       this.swap.start({
@@ -258,46 +257,100 @@ export class ProductViewer {
     this.invalidate();
   }
 
-  /** Turns the camera (keeping its height and distance) to face the surface. */
+  /**
+   * Turns the camera to face the surface, as close as it is, and to a wall as high as it is, unless it looks from the
+   * top or below. The lid of a box is looked at shut: turned up, its print faces away. Nothing while the product is
+   * held: what is under the customer's pointer stays there.
+   */
   focusSurface(code: PrintAreaCode): void {
-    this.turnTo(code === "BODY" ? this.homeAzimuth : FACE_AZIMUTH[code]);
+    if (this.held) return;
+    const { home } = this.rig;
+    const { steep, wall } = this.stance;
+    const now = this.rig.view().elevation;
+    const level = Math.abs(now) > steep ? (wall ?? home.elevation) : now;
+    const { azimuth, elevation = level } = FACE_VIEW[code];
+    if (code === "TOP" && this.hinge.open) return this.turnLid(false, { azimuth, elevation });
+    this.turnTo(code === "BODY" ? home.azimuth : azimuth, elevation);
+  }
+
+  /** Opens the box, the camera going where the inside shows, or shuts it. Nothing for a product without a lid. */
+  setLid(open: boolean): void {
+    if (this.hinge.lid && open !== this.hinge.open) this.turnLid(open, open ? OPEN_BOX_VIEW : {});
+  }
+
+  private turnLid(open: boolean, view: Partial<View>): void {
+    if (!this.shapes) return;
+    const animated = this.animated();
+    this.hinge.turn(open, animated);
+    this.rig.reshape(open ? this.shapes.open : this.shapes.shut, view, LID_MS);
+    this.reportLid();
+    this.reportZoom();
+    this.invalidate();
   }
 
   /**
    * Makes the home view face `fraction` of the way round a cup's band from its seam (½: the front,
    * opposite the seam; SF-06: a two-sided print faces its first frame, at ¼). With a model on show
-   * the camera turns there and "Về góc nhìn ban đầu" comes back to it.
+   * the camera turns there and "Nhìn thẳng" comes back to it.
    */
   setHomeAround(fraction: number): void {
     // The band's axis angle α = 2π·fraction sits at (−sin α, ·, −cos α) (`cup-mesh.ts`): azimuth α + π.
     const azimuth = (2 * Math.PI * fraction + Math.PI) % (2 * Math.PI);
-    if (Math.abs(azimuth - this.homeAzimuth) < 1e-9) return;
-    this.homeAzimuth = azimuth;
-    if (!this.model) return;
-    this.turnTo(azimuth);
-    this.controls.saveState();
+    if (Math.abs(azimuth - this.rig.home.azimuth) < 1e-9) return;
+    this.rig.setHomeAzimuth(azimuth);
+    this.turnTo(azimuth, this.rig.view().elevation);
   }
 
-  /** Turns the camera round the target to `azimuth`, keeping its height and distance. */
-  private turnTo(azimuth: number): void {
+  private turnTo(azimuth: number, elevation: number): void {
     if (!this.model) return;
-    const { target } = this.controls;
-    const offset = this.camera.position.clone().sub(target);
-    const spherical = new Spherical().setFromVector3(offset);
-    spherical.theta = azimuth;
-    this.camera.position.copy(target).add(offset.setFromSpherical(spherical));
-    this.controls.update();
-  }
-
-  setAutoRotate(on: boolean): void {
-    this.controls.autoRotate = on;
+    this.rig.turnTo(azimuth, elevation);
     this.invalidate();
   }
 
-  /** Back to the home view: front of the model, about 5 degrees above its middle. */
+  /** Brings the product closer (above 1) or further away; from the smallest view to the largest there are limits. */
+  zoomBy(factor: number): void {
+    if (!this.model) return;
+    this.rig.zoomBy(factor);
+    this.reportZoom();
+    this.invalidate();
+  }
+
+  setAutoRotate(on: boolean): void {
+    this.spinning = on;
+    this.controls.autoRotate = on && !this.held;
+    this.invalidate();
+  }
+
+  /** While the customer has something on the product in hand the product itself keeps still. */
+  hold(on: boolean): void {
+    this.held = on;
+    this.controls.enabled = !on;
+    this.controls.autoRotate = this.spinning && !on;
+    this.invalidate();
+  }
+
+  /** CSS px one millimetre of the product takes on screen, measured at its middle: as the `scale` event last said. */
+  get scale(): number {
+    return this.toldPxPerMm;
+  }
+
+  /**
+   * Lines over one print area for the customer who works on it, painted like its texture (`setSurfaceTexture`); `null`
+   * takes them away. A picture of the design (`screenshot`) never shows them.
+   */
+  setMarks(code: PrintAreaCode, source: HTMLCanvasElement | null): void {
+    if (this.disposed) return;
+    this.marks.set(code, source);
+    this.invalidate();
+  }
+
+  /** Back to the home view: the whole product as it stands, a box shut, from the front. */
   resetView(): void {
     if (!this.model) return;
-    this.controls.reset();
+    this.setLid(false);
+    this.rig.goHome();
+    this.reportZoom();
+    this.invalidate();
   }
 
   /**
@@ -334,13 +387,18 @@ export class ProductViewer {
     return { surfaceCode: target.code, u, v };
   }
 
-  /** The current view as a PNG of the given pixel size; the on-screen size is restored afterwards. */
+  /**
+   * The current view as a PNG of the given pixel size, framed for that shape; the on-screen size is
+   * restored afterwards. A move under way is finished first: the picture is of where it was going.
+   */
   screenshot({ width, height }: { width: number; height: number }): Promise<Blob> {
     return new Promise((resolve, reject) => {
       try {
+        this.hinge.settle();
+        this.rig.settle();
         this.renderer.setPixelRatio(1);
         this.applySize(width, height);
-        this.renderer.render(this.scene, this.camera);
+        this.marks.without(() => this.renderer.render(this.scene, this.camera));
         // toBlob snapshots the canvas as it is now, so the size can be restored straight away.
         this.canvas.toBlob(
           (blob) =>
@@ -363,12 +421,12 @@ export class ProductViewer {
    */
   productPicture(heightPx: number): Promise<ProductPicture> {
     return new Promise((resolve, reject) => {
-      const { model, modelBounds, scene, renderer } = this;
-      if (!model || !modelBounds) {
+      const { model, scene, renderer } = this;
+      if (!model) {
         reject(new Error("There is no product to take a picture of"));
         return;
       }
-      const { camera, extent } = pictureCamera(modelBounds);
+      const { camera, extent } = pictureCamera(this.modelBox(model));
       const aspect = (2 * extent.halfWidthMm) / (extent.topMm - extent.bottomMm);
       // Everything of the group but the model's own meshes (the ground shadow), and the artwork's layers.
       const bare = new Set<Mesh>(this.modelMeshes);
@@ -404,16 +462,39 @@ export class ProductViewer {
     });
   }
 
+  /** The box round the product itself: its own meshes, without the ground shadow. */
+  private modelBox(model: Group): Box3 {
+    model.updateMatrixWorld(true);
+    const box = new Box3();
+    for (const mesh of this.modelMeshes) box.expandByObject(mesh);
+    return box;
+  }
+
   /**
-   * Subscribes to `contextlost` (the second lost WebGL context), `error` (a failed render) or
-   * `model3d` (the `.glb` is `loading`, `ready` or `failed` with a code); returns the unsubscribe.
+   * Subscribes to `contextlost` (the second lost WebGL context), `error` (a failed render),
+   * `model3d` (the `.glb` is `loading`, `ready` or `failed` with a code), `zoom` (whether there is
+   * room to come closer and to go further away, each time that changes), `scale` (once the product is
+   * plainly larger or smaller on screen) or `lid` (another model is on show, or its lid goes up or
+   * down); returns the unsubscribe.
    */
   on(event: "model3d", callback: ModelListener): () => void;
+  on(event: "zoom", callback: ZoomListener): () => void;
+  on(event: "scale", callback: ScaleListener): () => void;
+  on(event: "lid", callback: LidListener): () => void;
   on(event: "contextlost" | "error", callback: Listener): () => void;
-  on(event: ViewerEvent, callback: Listener | ModelListener): () => void {
-    const listeners = event === "model3d" ? this.modelListeners : this.listeners[event];
-    listeners.add(callback);
-    return () => void listeners.delete(callback);
+  on(
+    event: ViewerEvent,
+    callback: Listener | ModelListener | ZoomListener | ScaleListener | LidListener,
+  ): () => void {
+    const subscribe = <T>(listeners: Set<T>, listener: T) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    };
+    if (event === "model3d") return subscribe(this.modelListeners, callback as ModelListener);
+    if (event === "zoom") return subscribe(this.zoomListeners, callback as ZoomListener);
+    if (event === "scale") return subscribe(this.scaleListeners, callback as ScaleListener);
+    if (event === "lid") return subscribe(this.lidListeners, callback as LidListener);
+    return subscribe(this.listeners[event], callback as Listener);
   }
 
   dispose(): void {
@@ -427,14 +508,20 @@ export class ProductViewer {
     this.canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.controls.dispose();
+    // The controls leave a pointer of their own on a canvas that another viewer may take over.
+    this.canvas.style.cursor = "";
 
     this.clearModel();
     for (const { texture } of this.textures.values()) texture.dispose();
     this.textures.clear();
+    this.marks.dispose();
     this.contactShadow.dispose();
     this.lighting.dispose();
     for (const listeners of Object.values(this.listeners)) listeners.clear();
     this.modelListeners.clear();
+    this.zoomListeners.clear();
+    this.scaleListeners.clear();
+    this.lidListeners.clear();
     this.renderer.dispose();
   }
 
@@ -445,8 +532,26 @@ export class ProductViewer {
   /** The camera moved: the light turns with it, and a frame follows. */
   private onControlsChange = () => {
     this.syncEnvironment();
+    this.reportZoom();
     this.invalidate();
   };
+
+  private reportLid() {
+    notify(this.lidListeners, { present: this.hinge.lid !== null, open: this.hinge.open });
+  }
+
+  private reportZoom() {
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    const pxPerMm = this.height / (2 * Math.tan((FOV_DEG * Math.PI) / 360) * distance);
+    if (Math.abs(pxPerMm - this.toldPxPerMm) > SCALE_STEP * this.toldPxPerMm) {
+      this.toldPxPerMm = pxPerMm;
+      notify(this.scaleListeners, pxPerMm);
+    }
+    const room = this.rig.room;
+    if (room.in === this.zoomRoom.in && room.out === this.zoomRoom.out) return;
+    this.zoomRoom = room;
+    notify(this.zoomListeners, room);
+  }
 
   /** Turns the environment to the camera's azimuth, so the light keeps its side relative to the viewer. */
   private syncEnvironment() {
@@ -465,7 +570,9 @@ export class ProductViewer {
     if (this.disposed || this.paused) return;
     const seconds = Math.min(Math.max((time - this.lastFrameTime) / 1000, 0), MAX_FRAME_SECONDS);
     this.lastFrameTime = time;
-    this.controls.update(seconds);
+    if (this.hinge.step(time)) this.invalidate();
+    if (this.rig.step(time)) this.invalidate();
+    else this.controls.update(seconds);
     this.renderNow();
   };
 
@@ -473,6 +580,7 @@ export class ProductViewer {
     if (this.disposed) return;
     try {
       this.renderer.render(this.scene, this.camera);
+      this.drawn = this.model !== null;
     } catch (error) {
       this.emit("error", error);
     }
@@ -509,6 +617,7 @@ export class ProductViewer {
     if (width <= 0 || height <= 0) return;
     if (!force && width === this.width && height === this.height) return;
     this.applySize(width, height);
+    this.reportZoom();
     this.invalidate();
   }
 
@@ -516,8 +625,7 @@ export class ProductViewer {
     this.width = width;
     this.height = height;
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.rig.setAspect(width / height);
   }
 
   private applyTexture(code: PrintAreaCode) {
@@ -537,9 +645,8 @@ export class ProductViewer {
 
   /** Puts a built scene in place: textures, frame, shadow, light and a frame (`keepView`: a swap that keeps the user's angles). */
   private attachScene(scene: ModelScene, heightMm: number, keepView: boolean) {
-    const { group, meshes, materials, printMeshes } = scene;
-    const before = keepView ? this.snapshotView() : null;
-    const pose = this.snapshotPose();
+    const { group, meshes, materials, printMeshes, lid } = scene;
+    const putCameraBack = this.rig.checkpoint();
     // The old model is only set aside: it is freed once the new one is fully in place, and put
     // back if anything throws, so the viewer is never left without a model.
     const previous = this.detachModel();
@@ -548,97 +655,47 @@ export class ProductViewer {
       this.printMeshes = printMeshes;
       this.modelMeshes = meshes;
       this.model = group;
+      this.hinge.take(lid);
       this.scene.add(group);
       for (const code of this.textures.keys()) this.applyTexture(code);
+      this.marks.attach(printMeshes);
 
-      const size = frameModel(this.camera, this.controls, group, heightMm, this.homeAzimuth);
-      this.modelBounds = new Box3().setFromObject(group);
-      if (before && previous.bounds) this.restoreView(before, previous.bounds, heightMm);
+      const shut = framingOf(group);
+      const shapes = {
+        shut,
+        open: lid ? this.hinge.whileOpen(() => framingOf(group)) : shut,
+      };
+      this.shapes = shapes;
+      if (keepView && previous.model) this.rig.reframe(shapes.shut, heightMm);
+      else this.rig.frame(shapes.shut);
       // A camera already at the home pose fires no change event, so the yaw is set here as well.
       this.syncEnvironment();
-      const shadow = this.contactShadow.create(size);
+      this.reportZoom();
+      const shadow = this.contactShadow.under(group);
       if (shadow) group.add(shadow);
     } catch (error) {
       this.scene.remove(group);
       this.printMaterials.clear();
-      this.reinstate(previous, pose);
+      this.reinstate(previous);
+      putCameraBack();
+      this.syncEnvironment();
       throw error;
     }
     this.freeModel(previous);
+    this.reportLid();
     this.invalidate();
   }
 
-  private snapshotPose(): Pose {
-    const { camera, controls } = this;
-    return {
-      position: camera.position.clone(),
-      target: controls.target.clone(),
-      position0: controls.position0.clone(),
-      target0: controls.target0.clone(),
-      minDistance: controls.minDistance,
-      maxDistance: controls.maxDistance,
-      near: camera.near,
-      far: camera.far,
-    };
-  }
-
-  private reinstate(previous: Detached, pose: Pose) {
-    const { camera, controls } = this;
+  private reinstate(previous: Detached) {
     this.model = previous.model;
     this.materials = previous.materials;
     this.printMeshes = previous.printMeshes;
     this.modelMeshes = previous.modelMeshes;
-    this.modelBounds = previous.bounds;
+    this.hinge.take(previous.lid);
+    this.shapes = previous.shapes;
     if (previous.model) this.scene.add(previous.model);
     for (const code of this.textures.keys()) this.applyTexture(code);
-    camera.position.copy(pose.position);
-    controls.target.copy(pose.target);
-    controls.position0.copy(pose.position0);
-    controls.target0.copy(pose.target0);
-    controls.minDistance = pose.minDistance;
-    controls.maxDistance = pose.maxDistance;
-    camera.near = pose.near;
-    camera.far = pose.far;
-    camera.updateProjectionMatrix();
-    this.syncEnvironment();
-  }
-
-  private snapshotView(): ViewSnapshot {
-    return {
-      position: this.camera.position.clone(),
-      target: this.controls.target.clone(),
-      homeDistance: this.controls.position0.distanceTo(this.controls.target0),
-    };
-  }
-
-  /**
-   * `frameModel` has put the camera at the new home pose. The user's angles always stay. When the
-   * real model's box is within `SWAP_REFRAME_SHARE` of the height of the parametric one, position and
-   * distance stay too; otherwise the target follows the new box and the distance keeps its ratio to
-   * the home distance (a user who zoomed in stays zoomed in).
-   */
-  private restoreView(before: ViewSnapshot, previous: Box3, heightMm: number) {
-    const bounds = this.modelBounds;
-    if (!bounds) return;
-    const limit = heightMm * SWAP_REFRAME_SHARE;
-    const near = (a: Vector3, b: Vector3) => a.distanceTo(b) <= limit;
-    const sameBox =
-      near(previous.getSize(new Vector3()), bounds.getSize(new Vector3())) &&
-      near(previous.getCenter(new Vector3()), bounds.getCenter(new Vector3()));
-    const { controls, camera } = this;
-    if (sameBox) {
-      controls.target.copy(before.target);
-      camera.position.copy(before.position);
-    } else {
-      const offset = before.position.clone().sub(before.target);
-      const spherical = new Spherical().setFromVector3(offset);
-      const home = controls.position0.distanceTo(controls.target0);
-      const scaled =
-        before.homeDistance > 0 ? (spherical.radius * home) / before.homeDistance : home;
-      spherical.radius = Math.min(Math.max(scaled, controls.minDistance), controls.maxDistance);
-      camera.position.copy(controls.target).add(offset.setFromSpherical(spherical));
-    }
-    controls.update();
+    this.marks.attach(previous.printMeshes);
   }
 
   /** Takes the model out and frees it; aborts a `.glb` still loading (it would arrive at a model that is gone). */
@@ -658,15 +715,19 @@ export class ProductViewer {
       materials: this.materials,
       printMeshes: this.printMeshes,
       modelMeshes: this.modelMeshes,
-      bounds: this.modelBounds,
+      lid: this.hinge.lid,
+      shapes: this.shapes,
     };
     if (this.model) this.scene.remove(this.model);
     this.model = null;
-    this.modelBounds = null;
     this.materials = null;
     this.printMaterials.clear();
     this.printMeshes = [];
     this.modelMeshes = [];
+    // Shut as the file has it, should it be put back.
+    this.hinge.turn(false, false);
+    this.hinge.take(null);
+    this.shapes = null;
     return detached;
   }
 

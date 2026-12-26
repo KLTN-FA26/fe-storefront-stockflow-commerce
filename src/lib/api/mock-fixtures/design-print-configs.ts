@@ -1,7 +1,7 @@
 /**
  * The print configuration of each customizable variant the design mock knows (spec 2026-11-09
- * §4.1 `PrintConfigDto`, §5): today's parametric cup and bag templates, one per CUSTOMIZABLE SKU of
- * the mock catalogue — but `MOCK_SKU_WITHOUT_PRINT_CONFIG`, which answers 404 so the product page's
+ * §4.1 `PrintConfigDto`, §5): today's parametric cup, bag and box templates, one per CUSTOMIZABLE SKU
+ * of the mock catalogue — but `MOCK_SKU_WITHOUT_PRINT_CONFIG`, which answers 404 so the product page's
  * "no print configuration" path can be shown. One variant is BLOCKED and one has no carton spec, so
  * `VARIANT_UNAVAILABLE` and `NO_CARTON_SPEC` can be shown too.
  *
@@ -13,12 +13,14 @@
 import type { Model3dRef } from "@/features/product-design/engine/model3d/schema";
 import type {
   BagModel,
+  BoxModel,
   CupModel,
   CustomizationTemplate,
   PrintArea,
 } from "@/features/product-design/engine/template/schema";
 
 import { seedMockCatalog } from "./catalog";
+import { MOCK_BOX_PRINT_OPTIONS } from "./design-print-options";
 import type { PrintOption } from "@/features/product-design/print-option-schema";
 
 export type VariantStatus = "ACTIVE" | "BLOCKED" | "OBSOLETE";
@@ -157,19 +159,26 @@ interface BagSpec {
   material: BagModel["material"];
 }
 
+/** A flat print area as large as the face it covers. */
+const flatFace = (
+  code: PrintArea["code"],
+  name: string,
+  widthMm: number,
+  heightMm: number,
+): PrintArea => ({
+  code,
+  name,
+  xMm: 0,
+  yMm: 0,
+  widthMm,
+  heightMm,
+  shape: { type: "rect" },
+  uvMapping: { meshPart: code.toLowerCase() },
+});
+
 function bagTemplate(spec: BagSpec): CustomizationTemplate {
   const [widthMm, gussetMm, heightMm] = spec.size;
   const printableMm = heightMm - spec.topFoldMm - spec.bottomMarginMm;
-  const face = (code: PrintArea["code"], name: string, faceWidthMm: number): PrintArea => ({
-    code,
-    name,
-    xMm: 0,
-    yMm: 0,
-    widthMm: faceWidthMm,
-    heightMm: printableMm,
-    shape: { type: "rect" },
-    uvMapping: { meshPart: code.toLowerCase() },
-  });
   return {
     templateId: `tpl-${spec.code.toLowerCase()}`,
     code: spec.code,
@@ -188,10 +197,42 @@ function bagTemplate(spec: BagSpec): CustomizationTemplate {
     },
     ...stockOf(spec.material),
     printAreas: [
-      face("FRONT", "Mặt trước", widthMm),
-      face("BACK", "Mặt sau", widthMm),
-      face("LEFT", "Hông trái", gussetMm),
-      face("RIGHT", "Hông phải", gussetMm),
+      flatFace("FRONT", "Mặt trước", widthMm, printableMm),
+      flatFace("BACK", "Mặt sau", widthMm, printableMm),
+      flatFace("LEFT", "Hông trái", gussetMm, printableMm),
+      flatFace("RIGHT", "Hông phải", gussetMm, printableMm),
+    ],
+  };
+}
+
+interface BoxSpec {
+  code: string;
+  name: string;
+  sku: string;
+  /** Width along the front, depth and height of the closed box; it prints on all six faces, to the edge. */
+  size: [width: number, depth: number, height: number];
+  material: BoxModel["material"];
+}
+
+function boxTemplate(spec: BoxSpec): CustomizationTemplate {
+  const [widthMm, depthMm, heightMm] = spec.size;
+  return {
+    templateId: `tpl-${spec.code.toLowerCase()}`,
+    code: spec.code,
+    name: spec.name,
+    sku: spec.sku,
+    ...templateRules(),
+    allowedFontCodes: null,
+    model: { kind: "parametric-box", widthMm, depthMm, heightMm, material: spec.material },
+    // The same code as the white bag's paper, by another name: a box is folded from board.
+    stock: { code: spec.material, name: "Bìa kraft trắng", tone: "WHITE" },
+    printAreas: [
+      flatFace("TOP", "Mặt nắp", widthMm, depthMm),
+      flatFace("FRONT", "Mặt trước", widthMm, heightMm),
+      flatFace("BACK", "Mặt sau", widthMm, heightMm),
+      flatFace("LEFT", "Mặt trái", depthMm, heightMm),
+      flatFace("RIGHT", "Mặt phải", depthMm, heightMm),
+      flatFace("BOTTOM", "Mặt đáy", widthMm, depthMm),
     ],
   };
 }
@@ -319,6 +360,13 @@ const TEMPLATES: CustomizationTemplate[] = [
     bottomMarginMm: 0,
     material: "kraft-white",
   }),
+  boxTemplate({
+    code: "BOXM-6F",
+    name: "Hộp bánh giấy trắng cỡ M – in 6 mặt",
+    sku: "BOX-WHITE-M",
+    size: [200, 150, 80],
+    material: "kraft-white",
+  }),
 ];
 
 /**
@@ -353,6 +401,7 @@ export const MOCK_PRINT_CONFIGS: Readonly<Record<string, PrintConfigRow>> = Obje
       template,
       ...(template.sku === MOCK_SKU_WITH_MODEL3D ? { model3d: structuredClone(MOCK_MODEL3D) } : {}),
       fileRules: structuredClone(DEFAULT_FILE_RULES),
+      ...(template.model.kind === "parametric-box" ? { printOptions: MOCK_BOX_PRINT_OPTIONS } : {}),
     },
   ]),
 );

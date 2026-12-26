@@ -10,12 +10,20 @@ import {
   type FontRegistry,
   type Hex,
   type PrintAreaCode,
+  type PrintSurface,
   type TextElement,
 } from "../../engine";
+import { PLACEHOLDERS } from "../../engine/document/placeholders";
 import type { LibraryText } from "../../types";
 import { SCALE_RANGE } from "./element-actions";
 import { bendOnSurface } from "./image-actions";
-import { largestScaleInSafe, openFrameBox } from "./safe-fit";
+import {
+  largestScaleInSafe,
+  openFrameBox,
+  pullIntoSafe,
+  wantedPoint,
+  type FitBox,
+} from "./safe-fit";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import type { StudioServices } from "./studio-context";
 
@@ -42,7 +50,7 @@ export const clipTextContent = (content: string): string => {
 export const isTextFull = (content: string): boolean => [...content].length >= MAX_TEXT_CHARS;
 
 /** What a new text says until the customer types over it (selected on opening, so typing replaces it). */
-export const DEFAULT_TEXT = "Nhập chữ";
+export const DEFAULT_TEXT = PLACEHOLDERS.text;
 /** Print data: near-black ink, and a blue outline that shows on white and on kraft stock alike. */
 export const DEFAULT_TEXT_COLOR: Hex = "#111111";
 export const DEFAULT_OUTLINE = { color: "#2563EB", widthMm: 0.5 } as const satisfies {
@@ -95,9 +103,33 @@ type PlaceServices = Pick<
 > &
   Partial<Pick<StudioServices, "printConfig">>;
 
+/** `element`, sized on the middle of its frame, moved to where the customer pointed as far as its outline allows. */
+function atWanted(
+  element: TextElement,
+  { editor, sizer }: Pick<StudioServices, "editor" | "sizer">,
+  surface: PrintSurface,
+  safe: FitBox,
+): TextElement {
+  const point = wantedPoint(editor);
+  if (!point) return element;
+  const placement = pullIntoSafe(element, sizer(element), surface, point, safe);
+  return { ...element, placement };
+}
+
+/** Why no text could be added to the open face, in the customer's words. */
+export const whyNoText = ({
+  template,
+  fonts,
+  servedFontCodes,
+}: Pick<StudioServices, "template" | "fonts" | "servedFontCodes">): string =>
+  allowedFonts(template, fonts, servedFontCodes).length > 0
+    ? "Mặt này đã đủ số phần tử tối đa, hãy xóa bớt để thêm chữ."
+    : "Mẫu này chưa có phông chữ nào để dùng.";
+
 /**
  * Adds a text to the active surface: the defaults, in the template's first allowed font, centred
- * on the open print frame (`openFrameBox`) and selected, as one undo step. Its size is then shrunk (to 0.1 pt, at least
+ * on the open print frame (`openFrameBox`), or on where the customer pointed (`wantedPoint`), and selected, as one undo
+ * step. Its size is then shrunk (to 0.1 pt, at least
  * `MIN_TEXT_SIZE_PT`) until its whole outline is inside the safe area, and the pointer goes back
  * to the select tool (only it moves and resizes). Returns the new element's id, or `null` when
  * nothing was added: the design is read-only, the surface is full, or no font is allowed.
@@ -110,7 +142,7 @@ export function placeText(services: PlaceServices, preset: TextPreset): string |
   if (!surface || !font || readOnly) return null;
   if ((document.surfaces[code]?.elements.length ?? 0) >= MAX_ELEMENTS_PER_SURFACE) return null;
 
-  const safe = openFrameBox(services, surface);
+  const safe = openFrameBox(services, surface, wantedPoint(editor));
   const sized: TextElement = {
     id: editor.newId(),
     type: "text",
@@ -140,7 +172,12 @@ export function placeText(services: PlaceServices, preset: TextPreset): string |
     safe,
   );
   const fitted = Math.max(MIN_TEXT_SIZE_PT, Math.floor(sized.sizePt * shrink * 10) / 10);
-  const element: TextElement = shrink === 1 ? sized : { ...sized, sizePt: fitted };
+  const element = atWanted(
+    shrink === 1 ? sized : { ...sized, sizePt: fitted },
+    services,
+    surface,
+    safe,
+  );
 
   editor.apply((doc) => addElement(doc, code, element));
   editor.select(element.id);
@@ -170,7 +207,7 @@ export function placeTextStyle(
   if ((document.surfaces[code]?.elements.length ?? 0) >= MAX_ELEMENTS_PER_SURFACE) return null;
 
   const { style } = item;
-  const safe = openFrameBox(services, surface);
+  const safe = openFrameBox(services, surface, wantedPoint(editor));
   const sized: TextElement = {
     id: editor.newId(),
     type: "text",
@@ -192,8 +229,12 @@ export function placeTextStyle(
     ...bendOnSurface(surface),
   };
   const scale = largestScaleInSafe(sized, sizer(sized), surface, SCALE_RANGE.min, 1, safe);
-  const element: TextElement =
-    scale === 1 ? sized : { ...sized, placement: { ...sized.placement, scale } };
+  const element = atWanted(
+    scale === 1 ? sized : { ...sized, placement: { ...sized.placement, scale } },
+    services,
+    surface,
+    safe,
+  );
 
   editor.apply((doc) => addElement(doc, code, element));
   editor.select(element.id);

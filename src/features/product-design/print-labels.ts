@@ -1,5 +1,7 @@
+import { printLayoutName } from "@/lib/domain/print-layout";
 import { formatNumber } from "@/lib/format";
 
+import type { ProductKind } from "./engine/template/schema";
 import type { PrintOption } from "./print-option-schema";
 
 // Words of the print choice (FE-02 §A1, §2): what the customer reads of a print method and its layout.
@@ -11,26 +13,16 @@ import type { PrintOption } from "./print-option-schema";
 export const STUDIO_RECT_NOTE = (topPct: number, bottomPct: number) =>
   `Kích thước tính theo đường giữa thân ly. In lên ly, phần gần miệng to hơn khoảng ${topPct}%, gần đáy nhỏ hơn khoảng ${bottomPct}% — xem 3D để kiểm tra.`;
 
-export const PRINT_LAYOUT_LABELS: Readonly<Record<string, string>> = {
-  ONE_SIDE: "Một mặt",
-  TWO_SIDES: "Hai mặt",
-  FULL_WRAP: "Quấn quanh thân",
-};
-
-export const layoutLabel = (layout: string) => PRINT_LAYOUT_LABELS[layout] ?? layout;
-
-/** "In lụa · Một mặt". */
-export const printChoiceText = (methodName: string, layout: string) =>
-  `${methodName} · ${layoutLabel(layout)}`;
+/** "In lụa · Một mặt"; `kind`: what is printed on (`printLayoutName`). */
+export const printChoiceText = (methodName: string, layout: string, kind?: string | null) =>
+  `${methodName} · ${printLayoutName(layout, kind)}`;
 
 /** "In lụa · Một mặt · 2 màu (2 bản)": what the Production Coordinator confirmed at approval (FE-02 §A9). */
-export const confirmedPrintText = (confirmed: {
-  methodName: string;
-  layout: string;
-  colourCount: number;
-  plateCount: number;
-}) =>
-  `${printChoiceText(confirmed.methodName, confirmed.layout)} · ${confirmed.colourCount} màu (${confirmed.plateCount} bản)`;
+export const confirmedPrintText = (
+  confirmed: { methodName: string; layout: string; colourCount: number; plateCount: number },
+  kind?: string | null,
+) =>
+  `${printChoiceText(confirmed.methodName, confirmed.layout, kind)} · ${confirmed.colourCount} màu (${confirmed.plateCount} bản)`;
 
 /** "Từ 1.000 cái · khoảng 5 ngày" - a part not declared is left out; null when neither is. */
 export function orderTermsText(
@@ -43,34 +35,47 @@ export function orderTermsText(
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+const BAG_COVERAGE: Readonly<Record<string, string>> = {
+  ONE_SIDE: "Mặt trước",
+  TWO_SIDES: "Mặt trước và mặt sau",
+  FULL_WRAP: "Mọi mặt",
+};
+const BOX_COVERAGE: Readonly<Record<string, string>> = {
+  ONE_SIDE: "In ở nắp, các mặt khác để trống",
+  TWO_SIDES: "In ở nắp và mặt trước, các mặt khác để trống",
+  FULL_WRAP: "In nắp, đáy và bốn mặt quanh hộp",
+};
+
 /**
  * Where the choice prints, in words beside the coverage figure: "Một ô rộng 60 mm ở mặt trước", "Quanh thân, chừa
- * 13 mm ở mối dán". A bag prints whole faces. The gap round the cup is the glue seam of a sheet formed into the cup
- * (`seamMode` GLUE), or an unprinted gap where the art meets itself on a formed cup (GAP: a plastic cup has no glue).
+ * 13 mm ở mối dán". A bag and a box print whole faces. The gap round the cup is the glue seam of a sheet formed into
+ * the cup (`seamMode` GLUE), or an unprinted gap where the art meets itself on a formed cup (GAP: a plastic cup has no
+ * glue).
  */
 export function coverageText(
   option: Pick<PrintOption, "printLayout" | "frameWidthMm" | "seamGapMm" | "seamMode">,
-  cup: boolean,
+  kind: ProductKind,
 ): string {
+  if (kind !== "parametric-cup") {
+    const faces = kind === "parametric-box" ? BOX_COVERAGE : BAG_COVERAGE;
+    return faces[option.printLayout] ?? printLayoutName(option.printLayout, kind);
+  }
   const width = option.frameWidthMm != null ? formatNumber(option.frameWidthMm) : null;
   switch (option.printLayout) {
     case "ONE_SIDE":
-      if (!cup) return "Mặt trước";
       return width ? `Một ô rộng ${width} mm ở mặt trước` : "Mặt trước";
     case "TWO_SIDES":
-      if (!cup) return "Mặt trước và mặt sau";
       // The two frames sit at ¼ and ¾ round the body (`printFrames`): on the sides, facing each other, not front and
       // back (the back is the seam). Owner decision 2026-12-21.
       return width
         ? `Hai ô rộng ${width} mm, đối diện nhau trên thân ly`
         : "Hai ô đối diện nhau trên thân ly";
     case "FULL_WRAP":
-      if (!cup) return "Mọi mặt";
       return option.seamGapMm
         ? `Quanh thân, chừa ${formatNumber(option.seamGapMm)} mm ở ${option.seamMode === "GAP" ? "khe nối" : "mối dán"}`
         : "Quanh thân";
     default:
-      return layoutLabel(option.printLayout);
+      return printLayoutName(option.printLayout);
   }
 }
 

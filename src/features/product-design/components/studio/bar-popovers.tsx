@@ -79,12 +79,15 @@ export function ColorPopover({
   onChange,
   warnOnKraft,
   disabled,
+  forInk,
 }: {
   label: string;
   value: Hex;
   onChange: (value: Hex) => void;
   warnOnKraft: boolean;
   disabled?: boolean;
+  /** As `ColorField`'s. */
+  forInk?: { whiteStock: boolean };
 }) {
   return (
     <BarPopover
@@ -98,7 +101,13 @@ export function ColorPopover({
         />
       }
     >
-      <ColorField label={label} value={value} warnOnKraft={warnOnKraft} onChange={onChange} />
+      <ColorField
+        label={label}
+        value={value}
+        warnOnKraft={warnOnKraft}
+        onChange={onChange}
+        {...(forInk ? { forInk } : {})}
+      />
     </BarPopover>
   );
 }

@@ -10,7 +10,9 @@ import {
   type PointMm,
   type PrintSurface,
   type RectMm,
+  type ToolId,
 } from "../../engine";
+import { isOptionsOnly } from "./studio-tools";
 
 /** Points along a snap guide across the surface (`v` constant: an arc on the cup). */
 const GUIDE_SAMPLES = 48;
@@ -24,11 +26,14 @@ const ROTATE_OFFSET_PX = 28;
 /** Extra px around a drawn handle that still counts as on it. */
 const HANDLE_SLOP_PX = 1;
 
-/** Whether the selected element gets handles: the select tool on an editable, visible, unlocked one. */
+/** Under which tools a press takes hold of what is on the sheet: a sample is moved about with its panel open. */
+export const picksElements = (tool: ToolId) => tool === "select" || isOptionsOnly(tool);
+
+/** Whether the selected element gets handles: a tool that takes hold of it, on an editable, visible, unlocked one. */
 export const showsHandles = (
   el: DesignElement,
   { tool, readOnly }: Pick<EditorState, "tool" | "readOnly">,
-) => tool === "select" && !readOnly && !el.locked && !el.hidden;
+) => picksElements(tool) && !readOnly && !el.locked && !el.hidden;
 
 /** What the stage draws around a selected element, in flat mm. */
 export type SelectionFrame = {

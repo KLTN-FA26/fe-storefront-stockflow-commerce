@@ -27,6 +27,18 @@ export function resourceDict(pdf: PDFDocument, lib: PdfLib, page: PDFPage, key: 
   return created;
 }
 
+/** Lists the file's layers, all on, so that a design program shows them by name and can switch them off. */
+export function listLayers(pdf: PDFDocument, lib: PdfLib, layers: PDFRef[]): void {
+  if (layers.length === 0) return;
+  pdf.catalog.set(
+    lib.PDFName.of("OCProperties"),
+    pdf.context.obj({
+      OCGs: layers,
+      D: { Name: lib.PDFHexString.fromText("Mặc định"), Order: layers },
+    }),
+  );
+}
+
 /**
  * Puts `art` on `page` as a content stream of its own (so it comes before anything drawn after
  * it): its images (tagged sRGB), its forms, its alphas, the sRGB colour space and one optional-content group

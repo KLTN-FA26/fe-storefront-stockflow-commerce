@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import type { PreflightLevel, PreflightReport, PrintAreaCode } from "../../engine";
 import type { ReportedPreflightIssue } from "../../types";
 import { AskSales, needsSale } from "./ask-sales";
+import { OneInkFix } from "./one-ink-fix";
 import { usePreflightReport } from "./preflight-context";
 import { RemoveGroundButton } from "./remove-ground-button";
 import { useStudio } from "./studio-context";
@@ -128,6 +129,16 @@ function IssueGroup({
   );
 }
 
+/** What settles an issue at once, where something does. */
+const actionOf = (issue: ReportedPreflightIssue) => {
+  const { ruleId, surfaceCode, elementId } = issue;
+  if (ruleId === "TONE_NOT_ALLOWED" || ruleId === "COLOR_COUNT_EXCEEDED")
+    return <OneInkFix issue={issue} />;
+  return ruleId === "WHITE_BACKGROUND" && surfaceCode && elementId ? (
+    <RemoveGroundButton code={surfaceCode} elementId={elementId} />
+  ) : null;
+};
+
 /**
  * The failures of a preflight (the browser's, or the server's with any rule id): those of the whole
  * design first, then each print area's under its name; clicking one on a surface calls `onLocate`.
@@ -149,19 +160,22 @@ export function FailedIssues({
     .filter((group) => group.issues.length > 0);
   return (
     <>
-      {general.length > 0 ? <IssueGroup title="Toàn thiết kế" issues={general} /> : null}
+      {general.length > 0 ? (
+        <IssueGroup title="Toàn thiết kế" issues={general} actionOf={actionOf} />
+      ) : null}
       {groups.map(({ code, issues: own }) => (
-        <IssueGroup key={code} title={nameOf(code)} issues={own} onLocate={onLocate} />
+        <IssueGroup
+          key={code}
+          title={nameOf(code)}
+          issues={own}
+          onLocate={onLocate}
+          actionOf={actionOf}
+        />
       ))}
       {needsSale(fails) ? <AskSales issues={fails} /> : null}
     </>
   );
 }
-
-const noteAction = ({ ruleId, surfaceCode, elementId }: ReportedPreflightIssue) =>
-  ruleId === "WHITE_BACKGROUND" && surfaceCode && elementId ? (
-    <RemoveGroundButton code={surfaceCode} elementId={elementId} />
-  ) : null;
 
 /**
  * The "Kiểm tra" panel: the preflight summary (Pass/Fail, spec §7), the failures grouped by print
@@ -195,7 +209,7 @@ export function PreflightPanel({ heading = true }: { heading?: boolean } = {}) {
           title="Lưu ý khi in"
           issues={printNotes}
           onLocate={locate}
-          actionOf={noteAction}
+          actionOf={actionOf}
         />
       ) : null}
       {imageFailed ? (

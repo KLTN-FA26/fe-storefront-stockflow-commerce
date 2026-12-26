@@ -13,7 +13,7 @@ import {
   type PdfxInfo,
   type PrintProfiles,
 } from "./pdfx";
-import { addVectorArt, resourceDict, type VectorPage } from "./vector-page";
+import { addVectorArt, listLayers, resourceDict, type VectorPage } from "./vector-page";
 
 /** A horizontal slice of a page's raster, as a PNG of its own `heightPx` rows (`printBands`). */
 export type PrintBand = { png: Uint8Array; heightPx: number };
@@ -243,19 +243,7 @@ export async function buildPrintPdf(job: PrintJob): Promise<Uint8Array> {
       );
     }
   }
-  const layers = [...artLayers, ...(guidesLayer ? [guidesLayer] : [])];
-  if (layers.length > 0) {
-    pdf.catalog.set(
-      PDFName.of("OCProperties"),
-      context.obj({
-        OCGs: layers,
-        D: {
-          Name: PDFHexString.fromText("Mặc định"),
-          Order: layers,
-        },
-      }),
-    );
-  }
+  listLayers(pdf, lib, [...artLayers, ...(guidesLayer ? [guidesLayer] : [])]);
   return asPdf16(await pdf.save(SAVE_OPTIONS));
 }
 

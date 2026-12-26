@@ -10,7 +10,15 @@ import { cupSector, isCylindricalCup } from "../surfaces/cup";
 /** Black ink, the first swatch of the colour fields. */
 export const BLACK_INK = "#000000";
 
-export const printAreaCodeSchema = z.enum(["BODY", "FRONT", "BACK", "LEFT", "RIGHT"]);
+export const printAreaCodeSchema = z.enum([
+  "BODY",
+  "FRONT",
+  "BACK",
+  "LEFT",
+  "RIGHT",
+  "TOP",
+  "BOTTOM",
+]);
 
 const lengthMm = z.number().positive();
 const offsetMm = z.number().nonnegative();
@@ -41,6 +49,19 @@ export const bagModelSchema = z.object({
   material: z.string().min(1),
 });
 
+/**
+ * A box printed on all six faces (owner decision 2026-12-26): the outside of the closed box, width along the front,
+ * depth from front to back. No fold and no margin, every face prints to its edges. What shows inside once the lid is up
+ * is only in the `.glb`.
+ */
+export const boxModelSchema = z.object({
+  kind: z.literal("parametric-box"),
+  widthMm: lengthMm,
+  depthMm: lengthMm,
+  heightMm: lengthMm,
+  material: z.string().min(1),
+});
+
 /** glTF port: accepted by the contract but not enabled in v1. */
 export const gltfModelSchema = z.object({
   kind: z.literal("gltf"),
@@ -51,6 +72,7 @@ export const gltfModelSchema = z.object({
 export const productModelSchema = z.discriminatedUnion("kind", [
   cupModelSchema,
   bagModelSchema,
+  boxModelSchema,
   gltfModelSchema,
 ]);
 
@@ -126,7 +148,7 @@ export const customizationTemplateSchema = z
     /** Absent on a template frozen before print materials were data: no base, no note. */
     stock: stockSchema.optional(),
   })
-  // Spec §4.1: a cup's print shapes must agree with its parametric sector; bag faces are rects.
+  // Spec §4.1: a cup's print shapes must agree with its parametric sector; the faces of a bag and a box are rects.
   .superRefine((template, ctx) => {
     const { model } = template;
     template.printAreas.forEach((area, i) => {
@@ -138,7 +160,8 @@ export const customizationTemplateSchema = z
           message: `Print area ${area.code} does not match the cup geometry`,
         });
       }
-      if (model.kind === "parametric-bag" && area.shape.type !== "rect") {
+      const flat = model.kind === "parametric-bag" || model.kind === "parametric-box";
+      if (flat && area.shape.type !== "rect") {
         ctx.addIssue({ code: "custom", path, message: `Print area ${area.code} must be a rect` });
       }
     });
@@ -147,15 +170,24 @@ export const customizationTemplateSchema = z
 export type PrintAreaCode = z.infer<typeof printAreaCodeSchema>;
 export type CupModel = z.infer<typeof cupModelSchema>;
 export type BagModel = z.infer<typeof bagModelSchema>;
+export type BoxModel = z.infer<typeof boxModelSchema>;
 export type ProductModel = z.infer<typeof productModelSchema>;
+/** A product described by its figures: the 3D view can always draw one, with or without its `.glb`. */
+export type MeasuredModel = CupModel | BagModel | BoxModel;
+/** What is printed on. A print layout names other faces on each (`facePrinted`). */
+export type ProductKind = ProductModel["kind"];
 export type PrintArea = z.infer<typeof printAreaSchema>;
 export type CustomizationTemplate = z.infer<typeof customizationTemplateSchema>;
-export type MaterialKind = CupModel["material"] | BagModel["material"];
+export type MaterialKind = MeasuredModel["material"];
 export type Stock = z.infer<typeof stockSchema>;
 
 /** White is the stock: white artwork is no ink there (BE `PrintColours`). */
 export const isWhiteStock = (template: Pick<CustomizationTemplate, "stock">) =>
   template.stock?.tone === "WHITE";
+
+/** What the studio makes itself (a drawn SVG, a cut-out, a picture in one ink) is a PNG: only then can it be stored. */
+export const takesPng = (template: Pick<CustomizationTemplate, "allowedFileFormats">) =>
+  template.allowedFileFormats.includes("image/png");
 
 /** A light colour barely shows on the stock: the studio warns. */
 export const isDarkStock = (template: Pick<CustomizationTemplate, "stock">) =>

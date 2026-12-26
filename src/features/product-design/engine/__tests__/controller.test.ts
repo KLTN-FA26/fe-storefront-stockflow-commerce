@@ -165,6 +165,22 @@ describe("editor controller", () => {
       expect(ed.store.getState().canUndo).toBe(false);
     });
 
+    it("hands every command of a step the document it began with, when asked to", () => {
+      const ed = createEditor({ template: bagM, document: docWith("a") });
+      const larger = (by: number) => (d: DesignDocument) =>
+        updateElement(d, "FRONT", "a", { opacity: d.surfaces.FRONT!.elements[0]!.opacity * by });
+      const typing = { gestureId: "typing", fromStart: true };
+      ed.apply(larger(0.5), typing);
+      ed.apply(larger(0.4), typing);
+      expect(front(ed)[0]!.opacity).toBeCloseTo(0.4);
+      // Another edit in between: the next one goes on from what is there.
+      ed.apply(larger(0.5));
+      ed.apply(larger(0.5), typing);
+      expect(front(ed)[0]!.opacity).toBeCloseTo(0.1);
+      ed.undo();
+      expect(front(ed)[0]!.opacity).toBeCloseTo(0.2);
+    });
+
     it("steps separately without a gesture id", () => {
       const ed = createEditor({ template: bagM, document: emptyDocument(bagM) });
       ed.apply((d) => addElement(d, "FRONT", textEl("a")));
@@ -311,6 +327,39 @@ describe("editor controller", () => {
 
       ed.setEraser({ sizeMm: 9 });
       expect(ed.store.getState().eraser).toEqual({ sizeMm: 9 });
+    });
+
+    it("keeps where the next element goes until one is selected, another face opens or the tool adds nothing", () => {
+      const ed = createEditor({ template: bagM, document: docWith("a") });
+      const target = () => ed.store.getState().target;
+      expect(target()).toBeNull();
+
+      ed.setTarget({ u: 5, v: -20 });
+      expect(target()).toEqual({ u: 5, v: -20 });
+      ed.setTool("image");
+      ed.select(null);
+      expect(target()).toEqual({ u: 5, v: -20 });
+
+      ed.select("a");
+      expect(target()).toBeNull();
+
+      ed.setTarget({ u: 1, v: 1 });
+      ed.setTool("brush");
+      expect(target()).toBeNull();
+
+      ed.setTool("text");
+      ed.setTarget({ u: 1, v: 1 });
+      ed.setActiveSurface("BACK");
+      expect(target()).toBeNull();
+    });
+
+    it("points at nothing on a design that is only looked at", () => {
+      const ed = createEditor({ template: bagM, document: emptyDocument(bagM) });
+      ed.setTarget({ u: 1, v: 1 });
+      ed.setReadOnly(true);
+      expect(ed.store.getState().target).toBeNull();
+      ed.setTarget({ u: 1, v: 1 });
+      expect(ed.store.getState().target).toBeNull();
     });
 
     it("keeps the state object when nothing changes", () => {

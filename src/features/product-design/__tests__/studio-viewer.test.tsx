@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +11,7 @@ import { renderWithProviders, signIn, signOut } from "@/test/render";
 import { DesignStudio } from "../components/studio/design-studio";
 import type { StudioServices } from "../components/studio/studio-context";
 import { COLOR_DISCLAIMER } from "../components/color-disclaimer";
-import { designKeys } from "../queries";
+import { designKeys, printConfigKeys } from "../queries";
 import { cupWithText, designBackend, submitElsewhere } from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
 
@@ -20,6 +20,10 @@ const built = vi.hoisted(
   () =>
     [] as {
       focusSurface: ReturnType<typeof vi.fn>;
+      resetView: ReturnType<typeof vi.fn>;
+      zoomBy: ReturnType<typeof vi.fn>;
+      setAutoRotate: ReturnType<typeof vi.fn>;
+      setLid: ReturnType<typeof vi.fn>;
       dispose: ReturnType<typeof vi.fn>;
       setModel: ReturnType<typeof vi.fn>;
       whenModelReady: ReturnType<typeof vi.fn>;
@@ -28,6 +32,10 @@ const built = vi.hoisted(
       fail(): void;
       /** Says what the real viewer's `model3d` event says. */
       emit(state: { status: "loading" | "ready" | "failed"; code?: string }): void;
+      /** Says how much room there is to zoom, as the real viewer's `zoom` event does. */
+      room(room: { in: boolean; out: boolean }): void;
+      /** Says whether there is a lid and whether it is up, as the real viewer's `lid` event does. */
+      lid(lid: { present: boolean; open: boolean }): void;
       /** How many `model3d` listeners are registered right now. */
       listening(): number;
     }[],
@@ -38,6 +46,8 @@ vi.mock("../engine", async (importOriginal) => {
   class FakeViewer {
     private onLost: (() => void) | undefined;
     private onError: ((error?: unknown) => void) | undefined;
+    private onZoom: ((room: unknown) => void) | undefined;
+    private onLid: ((lid: unknown) => void) | undefined;
     private readonly onModel3d = new Set<(state?: unknown) => void>();
     readonly focusSurface = vi.fn();
     readonly setHomeAround = vi.fn();
@@ -55,13 +65,20 @@ vi.mock("../engine", async (importOriginal) => {
     readonly setSurfaceTexture = vi.fn();
     readonly setAutoRotate = vi.fn();
     readonly resetView = vi.fn();
+    readonly zoomBy = vi.fn();
+    readonly setLid = vi.fn();
     readonly pick = vi.fn(() => null);
+    readonly setMarks = vi.fn();
+    readonly hold = vi.fn();
+    readonly scale = 3;
     constructor() {
       built.push(this);
     }
     on(event: string, listener: (value?: unknown) => void) {
       if (event === "contextlost") this.onLost = listener;
       if (event === "error") this.onError = listener;
+      if (event === "zoom") this.onZoom = listener;
+      if (event === "lid") this.onLid = listener;
       if (event === "model3d") {
         this.onModel3d.add(listener);
         return () => void this.onModel3d.delete(listener);
@@ -70,6 +87,12 @@ vi.mock("../engine", async (importOriginal) => {
     }
     emit(state: { status: string; code?: string }) {
       for (const listener of [...this.onModel3d]) listener(state);
+    }
+    room(room: { in: boolean; out: boolean }) {
+      this.onZoom?.(room);
+    }
+    lid(lid: { present: boolean; open: boolean }) {
+      this.onLid?.(lid);
     }
     listening() {
       return this.onModel3d.size;
@@ -103,12 +126,30 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   requestFullscreen.mockClear();
   if (original) Object.defineProperty(HTMLElement.prototype, "requestFullscreen", original);
   else delete (HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen;
   signOut();
 });
+
+/** jsdom lays nothing out: every element is given a size, and the observer that reports it. */
+function layOut() {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe() {
+        this.callback([], this as unknown as ResizeObserver);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(600);
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(500);
+}
 
 async function openBag() {
   await designBackend();
@@ -134,6 +175,95 @@ describe("ViewerHost with WebGL", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Hông trái (không in)" }));
 
     expect(built.at(-1)?.focusSurface).toHaveBeenCalledWith("LEFT");
+  });
+
+  it("zooms the product by steps, back to the front, and stops where there is no more room", async () => {
+    const user = userEvent.setup();
+    await openBag();
+    const viewer = built.at(-1)!;
+    const smaller = screen.getByRole("button", { name: "Thu nhỏ sản phẩm" });
+    const larger = screen.getByRole("button", { name: "Phóng to sản phẩm" });
+
+    await user.click(larger);
+    expect(viewer.zoomBy).toHaveBeenLastCalledWith(1.25);
+    await user.click(smaller);
+    expect(viewer.zoomBy).toHaveBeenLastCalledWith(1 / 1.25);
+    await user.click(screen.getByRole("button", { name: "Nhìn thẳng" }));
+    expect(viewer.resetView).toHaveBeenCalledTimes(1);
+
+    act(() => viewer.room({ in: false, out: true }));
+    expect(larger).toBeDisabled();
+    expect(smaller).toBeEnabled();
+    act(() => viewer.room({ in: true, out: false }));
+    expect(larger).toBeEnabled();
+    expect(smaller).toBeDisabled();
+  });
+
+  it("opens and shuts the lid of a box, and offers neither for a product without one", async () => {
+    const user = userEvent.setup();
+    await openBag();
+    const viewer = built.at(-1)!;
+    const lidButton = () => screen.queryByRole("button", { name: /nắp/ });
+    act(() => viewer.lid({ present: false, open: false }));
+    expect(lidButton()).not.toBeInTheDocument();
+
+    act(() => viewer.lid({ present: true, open: false }));
+    await user.click(screen.getByRole("button", { name: "Mở nắp" }));
+    expect(viewer.setLid).toHaveBeenLastCalledWith(true);
+
+    act(() => viewer.lid({ present: true, open: true }));
+    const shut = screen.getByRole("button", { name: "Đóng nắp" });
+    // The same button with another word: the keyboard stays where it was.
+    expect(shut).toHaveFocus();
+    await user.click(shut);
+    expect(viewer.setLid).toHaveBeenLastCalledWith(false);
+  });
+
+  it("lays a bag flat with every face named, opens the one pressed, and folds back to the same model", async () => {
+    const user = userEvent.setup();
+    layOut();
+    await openBag();
+    const viewer = built.at(-1)!;
+
+    await user.click(screen.getByRole("button", { name: "Trải phẳng" }));
+    const net = within(screen.getByRole("group", { name: "Các mặt trải phẳng" }));
+    expect(net.getAllByRole("button").map((face) => face.textContent)).toEqual([
+      "Mặt trước",
+      "Hông phải (không in)",
+      "Mặt sau (không in)",
+      "Hông trái (không in)",
+    ]);
+    // The keyboard goes on from the button that takes it back.
+    expect(screen.getByRole("button", { name: "Xem 3D" })).toHaveFocus();
+
+    await user.click(net.getByRole("button", { name: "Mặt sau (không in)" }));
+    expect(net.getByRole("button", { name: "Mặt sau (không in)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("group", { name: "Khung vẽ Mặt sau" })).toBeInTheDocument();
+    expect(viewer.focusSurface).toHaveBeenLastCalledWith("BACK");
+
+    await user.click(screen.getByRole("button", { name: "Xem 3D" }));
+    expect(screen.queryByRole("group", { name: "Các mặt trải phẳng" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Trải phẳng" })).toHaveFocus();
+    expect(viewer.dispose).not.toHaveBeenCalled();
+    expect(built).toHaveLength(1);
+  });
+
+  it("gives the keyboard a button in sight when it is hidden and shown again while laid flat", async () => {
+    const user = userEvent.setup();
+    layOut();
+    await openBag();
+    await user.click(screen.getByRole("button", { name: "Trải phẳng" }));
+
+    await user.click(screen.getAllByRole("button", { name: "Ẩn 3D" }).at(-1)!);
+    await user.click(screen.getByRole("button", { name: "Hiện 3D" }));
+
+    // The model's own strip lies under the laid-out product, out of sight: the last of the two is the one shown.
+    const [under, shown] = screen.getAllByRole("button", { name: "Ẩn 3D" });
+    expect(under).not.toHaveFocus();
+    expect(shown).toHaveFocus();
   });
 
   it("keeps the viewer it built when the design turns read-only: no new WebGL context", async () => {
@@ -185,9 +315,9 @@ const LOADING = "Đang tải mô hình 3D…";
 const FAILED = "Không tải được mô hình 3D, đang dùng mẫu thay thế";
 const SAMPLE_MODEL = printConfigFor("ly-giay-2-lop-12oz", "CUP-PAPER-12OZ-WHT")!.model3d;
 
-/** The live region of the 3D card: always there, with the line's text in it only while there is one. */
+/** The model's own live region in the 3D card, the first: always there, with a text only while there is one. */
 const previewStatus = () =>
-  within(screen.getByRole("region", { name: "Xem trước sản phẩm" })).getByRole("status");
+  within(screen.getByRole("region", { name: "Xem trước sản phẩm" })).getAllByRole("status")[0]!;
 
 async function openCupWithModel() {
   const { store } = await designBackend();
@@ -205,6 +335,76 @@ const studioOf = (client: ReturnType<typeof renderWithProviders>["client"], id: 
     </NuqsTestingAdapter>
   </QueryClientProvider>
 );
+
+describe("the .glb behind a signed link", () => {
+  /** The design mock whose every answer signs another link to the product's file, as the server does. */
+  async function openWithSignedLinks() {
+    let signature = 0;
+    const { store } = await designBackend({
+      printConfigFor: (slug: string, sku: string) => {
+        const config = printConfigFor(slug, sku);
+        const url = `/models/sample-cup-12oz.glb?sig=${++signature}`;
+        return config && { ...config, model3d: { ...SAMPLE_MODEL!, url } };
+      },
+    });
+    const id = await cupWithText(store);
+    const studio: { services?: StudioServices } = {};
+    const { client } = renderWithProviders(
+      <DesignStudio
+        designId={id}
+        fonts={TEST_FONTS}
+        onServices={(services) => {
+          studio.services = services;
+        }}
+      />,
+    );
+    await screen.findByRole("img", { name: /Mô hình 3D của sản phẩm/ }, OPENED);
+    const link = () => studio.services!.printConfig.model3d!.url;
+    /** What coming back to the window does after a minute away: resolves once the studio has the new link. */
+    const readAgain = async () => {
+      const before = link();
+      await act(() => client.invalidateQueries({ queryKey: printConfigKeys.design(id) }));
+      await waitFor(() => expect(link()).not.toBe(before));
+    };
+    return { readAgain };
+  }
+
+  it("leaves the view as the customer turned it when the product is read again", async () => {
+    const { readAgain } = await openWithSignedLinks();
+    const count = built.length;
+    const viewer = built.at(-1)!;
+    act(() => viewer.emit({ status: "ready" }));
+
+    await readAgain();
+
+    expect(built).toHaveLength(count);
+    expect(viewer.setModel).toHaveBeenCalledTimes(1);
+    expect(viewer.dispose).not.toHaveBeenCalled();
+  });
+
+  it("tries the next link where the last one failed, on a view that goes on turning by itself", async () => {
+    const user = userEvent.setup();
+    const { readAgain } = await openWithSignedLinks();
+    const first = built.at(-1)!;
+    // A draft opens with its file only (owner decision 2026-12-26): the failure is of a later read of it.
+    act(() => first.emit({ status: "ready" }));
+    await waitFor(() => expect(screen.queryByText(/^Đang chuẩn bị/)).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Tự xoay" }));
+    act(() => first.room({ in: true, out: false }));
+    act(() => first.emit({ status: "failed", code: "LOAD_FAILED" }));
+
+    await readAgain();
+
+    const next = built.at(-1)!;
+    expect(next).not.toBe(first);
+    expect(first.dispose).toHaveBeenCalled();
+    const [link] = next.setModel.mock.calls[0]!.slice(2) as [{ url: string }];
+    expect(link.url).not.toBe((first.setModel.mock.calls[0]![2] as { url: string }).url);
+    expect(next.setAutoRotate).toHaveBeenLastCalledWith(true);
+    // The new view starts from its own size, not from what the last one said.
+    expect(screen.getByRole("button", { name: "Thu nhỏ sản phẩm" })).toBeEnabled();
+  });
+});
 
 describe("the status line of a .glb model", () => {
   it("hands the print configuration's file to the viewer, and shows the loading line", async () => {
@@ -288,21 +488,17 @@ describe("the status line of a .glb model", () => {
     expect(previewStatus()).toBeEmptyDOMElement();
   });
 
-  it("keeps the line through Đổi chỗ, Thu nhỏ and back, on the same viewer", async () => {
+  it("keeps the line while the view is hidden and shown again, on the same viewer", async () => {
     await openCupWithModel();
     const viewer = built.at(-1)!;
     const count = built.length;
     act(() => viewer.emit({ status: "ready" }));
 
-    // The card starts folded: open it, then fold it again.
-    await userEvent.click(screen.getByRole("button", { name: "Mở lại bản xem trước" }));
-    await userEvent.click(screen.getByRole("button", { name: "Thu nhỏ bản xem trước" }));
-    act(() => viewer.emit({ status: "loading" })); // changes while the card is folded
-    await userEvent.click(screen.getByRole("button", { name: "Mở lại bản xem trước" }));
-    expect(screen.getByText(LOADING)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ẩn 3D" }));
+    act(() => viewer.emit({ status: "loading" })); // changes while the view is hidden
+    await userEvent.click(screen.getByRole("button", { name: "Hiện 3D" }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Đổi chỗ 2D và 3D" }));
-    expect(screen.getByText(LOADING)).toBeInTheDocument();
+    expect(previewStatus()).toHaveTextContent(LOADING);
     expect(built).toHaveLength(count);
   });
 

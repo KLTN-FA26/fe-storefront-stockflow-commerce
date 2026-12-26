@@ -526,6 +526,41 @@ describe("on the stage", () => {
     expect(editor()).toHaveClass("text-transparent");
   });
 
+  it("adds a text where the sheet is clicked with the tool in hand, but opens the one that is there", async () => {
+    const { store: studio } = await designBackend();
+    const placement = { u: 140, v: 55, rotationDeg: 0, scale: 1 };
+    const services = await openStudio(
+      await cupDraft(studio, [textEl("name", { content: "Mộc Trà", placement })]),
+    );
+    const svg = document.querySelector<SVGSVGElement>("svg[data-stage-overlay]")!;
+    const surface = services.current!.surfaces.byCode.BODY!;
+    const k = Number(svg.getAttribute("viewBox")!.split(" ")[2]) / surface.flatBounds.width;
+    const on = (u: number, v: number) => {
+      const { x, y } = surface.toFlat(u, v);
+      return {
+        clientX: (x - surface.flatBounds.x) * k,
+        clientY: (y - surface.flatBounds.y) * k,
+      };
+    };
+    const state = () => services.current!.editor.store.getState();
+    const takeTool = () => act(() => services.current!.editor.setTool("text"));
+
+    takeTool();
+    fireEvent.click(svg, on(140, 55));
+    expect(editor()).toHaveValue("Mộc Trà");
+    expect(textsOf(services)).toHaveLength(1);
+    expect(state()).toMatchObject({ tool: "select", selectedId: "name" });
+
+    // A click in the field that lies on the sheet is the field's, whatever tool is in hand by then.
+    takeTool();
+    fireEvent.click(editor(), on(140, 55));
+    expect(textsOf(services)).toHaveLength(1);
+
+    fireEvent.click(svg, on(140, 90));
+    expect(textsOf(services)).toHaveLength(2);
+    expect(lastText(services).placement).toMatchObject({ v: 90 });
+  });
+
   it("ignores a double click that is not on a text", async () => {
     const { store: studio } = await designBackend();
     await openStudio(await cupDraft(studio, [textEl("hello", { content: "Chào" })]));

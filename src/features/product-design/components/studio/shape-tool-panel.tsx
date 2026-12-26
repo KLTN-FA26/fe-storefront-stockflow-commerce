@@ -8,6 +8,7 @@ import { TOO_MANY_DRAWINGS } from "./add-drawing";
 import { ArtworkGallery } from "./artwork-gallery";
 import { placeShape } from "./shape-actions";
 import { useEditorState, useStudio } from "./studio-context";
+import { TargetNote } from "./target-note";
 import type { ArtworkChoice } from "./use-artwork-library";
 
 const MESSAGES = {
@@ -26,6 +27,7 @@ export function ShapeToolPanel() {
   };
   return (
     <div className="flex flex-col gap-4">
+      <TargetNote what="Hình" />
       {message ? (
         <div role="alert">
           <Alert tone="warning">{message}</Alert>

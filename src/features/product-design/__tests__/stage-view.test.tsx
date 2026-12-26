@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,7 @@ import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
 import { DesignStudio } from "../components/studio/design-studio";
+import type { StudioServices } from "../components/studio/studio-context";
 import { emptyDocument } from "../engine";
 import { cup12oz, textEl } from "../engine/__tests__/fixtures";
 import { normalizeInks } from "../engine/document/inks";
@@ -50,9 +51,19 @@ afterEach(() => {
 
 const OPENED = { timeout: 4000 };
 
-async function openStudio(designId: string) {
-  renderWithProviders(<DesignStudio designId={designId} fonts={TEST_FONTS} />);
+async function openStudio(designId: string): Promise<StudioServices> {
+  let seen: StudioServices | undefined;
+  renderWithProviders(
+    <DesignStudio
+      designId={designId}
+      fonts={TEST_FONTS}
+      onServices={(services) => {
+        seen = services;
+      }}
+    />,
+  );
   await screen.findByRole("group", { name: /^(Công cụ|Bảng)$/ }, OPENED);
+  return seen!;
 }
 
 /** A cup draft on one side with a text at the band's far left, well outside the front frame. */
@@ -118,7 +129,8 @@ describe("the stage of a cup printed on two sides", () => {
     const [area] = cup12oz.printAreas;
     if (!area) throw new Error("the 12oz cup has a print area");
     const body = createCupSurface(cup12oz.model as CupModel, area);
-    const back = printFrames({ printLayout: "TWO_SIDES", frameWidthMm: 60 }, body, true).windows[1];
+    const back = printFrames({ printLayout: "TWO_SIDES", frameWidthMm: 60 }, body, "parametric-cup")
+      .windows[1];
     if (!back) throw new Error("two sides has two frames");
     const document: DesignDocument = {
       ...emptyDocument(cup12oz),
@@ -153,6 +165,18 @@ describe("the stage of a cup printed on two sides", () => {
     // A press on the pressed tab keeps the side.
     await user.click(back);
     expect(back).toBeChecked();
+  });
+
+  it("the side turned to takes what is added next, not the place pointed at on the other", async () => {
+    const user = userEvent.setup();
+    const { store } = await designBackend();
+    const { editor } = await openStudio(await draftIn(store, STUDIO_PRODUCTS.cup));
+    act(() => {
+      editor.setTool("text");
+      editor.setTarget({ u: 60, v: 40 });
+    });
+    await user.click(await screen.findByRole("radio", { name: "Mặt sau" }));
+    expect(editor.store.getState()).toMatchObject({ target: null, tool: "text", frameSide: 1 });
   });
 
   it("selecting what lies on the back turns to the back, and it is not counted as outside", async () => {

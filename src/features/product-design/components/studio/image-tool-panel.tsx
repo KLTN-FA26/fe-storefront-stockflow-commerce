@@ -1,23 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { Alert } from "@/components/shared";
 
-import { describeDesignError } from "../../errors";
-import { useSaveImageToLibrary } from "../../library-mutations";
 import { ImageDropzone } from "../image-dropzone";
-import type { DesignAsset } from "../../types";
-import { placeImage } from "./image-actions";
+import { BlankTemplateButton } from "./blank-template-button";
+import { FILL_FACE_LABEL } from "./fit-labels";
 import { ImageLibrary } from "./image-library";
 import { ProjectLibraryImages } from "./project-library-images";
 import { useEditorState, useStudio } from "./studio-context";
-import {
-  acceptedFormatNames,
-  acceptedFormats,
-  UPLOAD_MESSAGES,
-  useAssetPicker,
-} from "./use-asset-upload";
+import { TargetNote } from "./target-note";
+import { useAddImageFile } from "./use-add-image-file";
+import { acceptedFormatNames, acceptedFormats } from "./use-asset-upload";
 import { useLibraryPlacement } from "./use-library-placement";
 import { usePasteImage } from "./use-paste-image";
 import { SourceFilesSection } from "./source-files-section";
@@ -34,46 +29,28 @@ const formatList = (names: readonly string[]) =>
  * stored, placed on the active surface and copied into the project's library.
  */
 export function ImageToolPanel() {
-  const services = useStudio();
-  const { design, template, stageRef } = services;
+  const { design, template, stageRef } = useStudio();
   const readOnly = useEditorState((s) => s.readOnly);
   const surface = useEditorState((s) => s.activeSurface);
-  const { pick, busy, error, fail } = useAssetPicker();
+  const { add, place, busy, error, notInLibrary, forget } = useAddImageFile();
   const library = useLibraryPlacement();
   // A refusal belongs to the face it was made on.
   const { clearRefusal } = library;
   useEffect(() => clearRefusal(), [surface, clearRefusal]);
 
-  const project = design.project;
-  // shortcut: UI only (2026-12-04) - an upload is stored for the design, then copied into the project's library so every
-  // design of the project can use it; the BE could take it into the library at once.
-  const toLibrary = useSaveImageToLibrary(project?.id ?? "");
-  const [notInLibrary, setNotInLibrary] = useState<string | null>(null);
-
-  const place = (asset: DesignAsset) => {
-    if (!placeImage(services, asset)) fail(UPLOAD_MESSAGES.noRoom);
-  };
   const placeFromLibrary = async (itemId: string) => {
-    fail(null);
+    forget();
     await library.place(itemId); // a refusal is kept by the placement, drop or click alike
   };
   const addFile = async (file: File) => {
     library.clearRefusal();
-    setNotInLibrary(null);
-    const asset = await pick(file);
-    if (!asset) return;
-    place(asset);
-    if (!project) return;
-    // The image is on the design already: a full or closed library only says so, it undoes nothing.
-    toLibrary.mutate(
-      { designId: design.id, assetId: asset.assetId },
-      { onError: (failure) => setNotInLibrary(describeDesignError(failure)) },
-    );
+    await add(file);
   };
   usePasteImage(stageRef, readOnly ? null : (file) => void addFile(file));
 
   return (
     <div className="flex flex-col gap-4">
+      <TargetNote what="Ảnh" />
       <ImageDropzone
         accept={acceptedFormats(template)}
         hint={`${formatList(acceptedFormatNames(template))}, tối đa ${template.maxFileSizeMb} MB. Có thể dán ảnh (Ctrl+V) khi đang chọn khung vẽ.`}
@@ -91,11 +68,7 @@ export function ImageToolPanel() {
           <Alert tone="danger">{error ?? library.refusal}</Alert>
         </div>
       ) : null}
-      {notInLibrary ? (
-        <Alert tone="warning">
-          Ảnh đã đặt vào bản này nhưng chưa vào thư viện dự án: {notInLibrary}
-        </Alert>
-      ) : null}
+      {notInLibrary ? <Alert tone="warning">{notInLibrary}</Alert> : null}
       {design.project ? (
         <ProjectLibraryImages
           project={design.project}
@@ -104,9 +77,21 @@ export function ImageToolPanel() {
         />
       ) : null}
       {/* Every upload goes into the project's library: the design's own list would show the same images twice. */}
-      {project ? null : (
-        <ImageLibrary designId={design.id} disabled={readOnly || busy} onPick={place} />
+      {design.project ? null : (
+        <ImageLibrary
+          designId={design.id}
+          disabled={readOnly || busy}
+          onPick={(asset) => void place(asset)}
+        />
       )}
+      <section aria-label="Vẽ bằng phần mềm khác" className="flex flex-col gap-2">
+        <h3 className="text-ink-primary text-sm font-semibold">Vẽ bằng phần mềm khác</h3>
+        <p className="text-ink-secondary text-xs">
+          Tải khuôn đúng cỡ từng mặt, vẽ trên Canva, Illustrator hoặc Photoshop, rồi thêm ảnh vào
+          đây và bấm “{FILL_FACE_LABEL}”.
+        </p>
+        <BlankTemplateButton />
+      </section>
       <SourceFilesSection />
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
-import type { ImageElement, PrintAreaCode } from "../../engine";
+import { originalAssetId, takesPng, type ImageElement, type PrintAreaCode } from "../../engine";
 import { RemoveBackgroundDialog } from "./remove-background-dialog";
 import { useEditorState, useStudio } from "./studio-context";
 
@@ -34,17 +34,17 @@ export function RemoveBackgroundProvider({ children }: { children: ReactNode }) 
       : undefined,
   );
   const open = useCallback<RemoveBackground["open"]>(
-    (code, { id, assetId }) => setTarget({ code, id, assetId }),
+    (code, element) => setTarget({ code, id: element.id, assetId: originalAssetId(element) }),
     [],
   );
-  const available = !readOnly && template.allowedFileFormats.includes("image/png");
+  const available = !readOnly && takesPng(template);
   const value = useMemo(() => ({ available, open }), [available, open]);
   const shown =
     available &&
     target &&
     element?.type === "image" &&
     !element.locked &&
-    element.assetId === target.assetId;
+    originalAssetId(element) === target.assetId;
 
   return (
     <RemoveBackgroundContext.Provider value={value}>

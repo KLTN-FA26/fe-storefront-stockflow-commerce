@@ -102,6 +102,8 @@ export const linePrintDtoSchema = z.object({
   layout: z.string().min(1),
   colourCount: z.number().int(),
   plateCount: z.number().int(),
+  /** The kind of product the design is on; left out by a BE older than the box with six faces. */
+  modelKind: z.string().nullish(),
   minOrderQuantity: z.number().int().nullish(),
   belowMinimum: z.boolean().nullish(),
 });

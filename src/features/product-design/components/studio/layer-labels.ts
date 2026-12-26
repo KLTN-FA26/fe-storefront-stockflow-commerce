@@ -1,4 +1,5 @@
 import type { DesignElement, EditorState } from "../../engine";
+import { isLogo } from "../../samples/words-on-design";
 
 /** Characters of a text's content shown in its layer name before it is cut with "…". */
 const TEXT_LABEL_CHARS = 24;
@@ -23,15 +24,15 @@ function textLabel(content: string) {
 export const groupLabel = (name: string) => `Nhóm chữ: ${name}`;
 
 /**
- * The layer names of a surface's elements, index for index: "Ảnh", "Hình: {name}", "Chữ: {content}" (on one line,
- * cut when long) and "Nét vẽ {n}", drawings numbered from the bottom.
+ * The layer names of a surface's elements, index for index: "Ảnh" ("Logo" where a sample put it), "Hình: {name}",
+ * "Chữ: {content}" (on one line, cut when long) and "Nét vẽ {n}", drawings numbered from the bottom.
  */
 export function layerLabels(elements: readonly DesignElement[]): string[] {
   let drawings = 0;
   return elements.map((element) => {
     switch (element.type) {
       case "image":
-        return "Ảnh";
+        return isLogo(element) ? "Logo" : "Ảnh";
       case "shape":
         return `Hình: ${element.name}`;
       case "text":

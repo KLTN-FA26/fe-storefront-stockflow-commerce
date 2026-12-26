@@ -19,6 +19,8 @@ import { useAutosave } from "./use-autosave";
 import { useArtworkForm } from "./use-artwork-form";
 import { useEditor } from "./use-editor";
 import { useImageInks, withWhiteGrounds } from "./use-image-inks";
+import { useOneInkDesign } from "./use-one-ink-design";
+import { useOneInkFiles } from "./use-one-ink-files";
 import { useStatusFollow } from "./use-status-follow";
 import { useStudioFonts } from "./use-studio-fonts";
 import { normalizeInks } from "../../engine/document/inks";
@@ -45,8 +47,13 @@ export type StudioWorkspaceProps = {
  */
 export function useStudioServices(props: StudioWorkspaceProps) {
   const { design, printConfig, fonts } = props;
-  // The file rules decide the upload limits, the DPI floor and the formats (ruling R20).
-  const template = useMemo(() => templateOf(printConfig), [printConfig]);
+  // The file rules decide the upload limits, the DPI floor and the formats (ruling R20). It changes with what it is
+  // made of only: another read of the same product must not build the surfaces and the 3D view anew.
+  const { template: printed, fileRules } = printConfig;
+  const template = useMemo(
+    () => templateOf({ template: printed, fileRules }),
+    [printed, fileRules],
+  );
   const { status } = design;
   const readOnly = !DESIGN_STATUS_META[status].editable;
   // A v2 document upgraded by the BE (a print choice made on a v1) has an empty ink list: filled in here (FE-02 §A4).
@@ -103,6 +110,15 @@ export function useStudioServices(props: StudioWorkspaceProps) {
     announce,
   });
   const assetStatus = useMemo(() => withWhiteGrounds(loadStatus, readings), [loadStatus, readings]);
+  useOneInkDesign({ editor, template, images, readOnly });
+  const oneInkFiles = useOneInkFiles({
+    designId: design.id,
+    editor,
+    template,
+    surfaces,
+    images,
+    readOnly,
+  });
   // The review files are drawn on real canvases unless a test hands its own renderer in.
   const exportRenderer = useMemo(
     () =>
@@ -150,6 +166,7 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       announce,
       assetStatus,
       retryImages,
+      oneInkFiles,
       fontStatus: fontState.status,
       layerCache,
       repaint,
@@ -186,6 +203,7 @@ export function useStudioServices(props: StudioWorkspaceProps) {
       announce,
       assetStatus,
       retryImages,
+      oneInkFiles,
       fontState.status,
       layerCache,
       repaint,

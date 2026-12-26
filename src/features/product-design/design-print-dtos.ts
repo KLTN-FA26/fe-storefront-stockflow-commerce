@@ -39,6 +39,8 @@ export const designPrintDtoSchema = z.object({
   /** Of the current print option; left out once it is no longer offered. */
   maxColours: z.number().int().nullish(),
   overLimitPolicy: z.string().nullish(),
+  /** The kind of product printed on (`parametric-box`); left out by a BE older than the box with six faces. */
+  modelKind: z.string().nullish(),
   confirmed: confirmedPrintDtoSchema.nullish(),
 });
 export type DesignPrintDto = z.infer<typeof designPrintDtoSchema>;

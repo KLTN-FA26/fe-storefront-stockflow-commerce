@@ -141,6 +141,23 @@ describe("the wait for the product's 3D file", () => {
     expect(cup()).not.toBeNull();
   });
 
+  it("stands a cup one sees through against the 3D view's ground, not a strip of it under the frame", async () => {
+    const model = cupConfig?.template.model;
+    if (model?.kind !== "parametric-cup") throw new Error("not a cup");
+    const { material } = model;
+    model.material = "pet-clear";
+    try {
+      await openCup();
+      await screen.findByText(WAITING, undefined, OPENED);
+      act(() => viewer().emit("ready"));
+      await waitFor(() => expect(cup()).not.toBeNull());
+      expect((await stage()).style.backgroundColor).not.toBe("");
+      expect(document.querySelector("[data-cup-behind]")!.children).toHaveLength(1); // the cup only
+    } finally {
+      model.material = material;
+    }
+  });
+
   it("opens without the cup when no picture could be taken of it", async () => {
     await openCup();
     await screen.findByText(WAITING, undefined, OPENED);

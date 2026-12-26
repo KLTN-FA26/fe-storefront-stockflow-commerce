@@ -20,7 +20,7 @@ describe("frameView", () => {
     const frames = printFrames(
       { printLayout: "ONE_SIDE", frameWidthMm: 60, bleedMm: 2 },
       rect,
-      true,
+      "parametric-cup",
     );
     const view = frameView(rect, frames);
     const [u0, u1] = rect.uRange;
@@ -33,8 +33,12 @@ describe("frameView", () => {
   });
 
   it("all round, a frame as wide as the band: the whole surface (null)", () => {
-    expect(frameView(rect, printFrames({ printLayout: "FULL_WRAP" }, rect, true))).toBeNull();
-    expect(frameView(rect, printFrames({ printLayout: "ONE_SIDE" }, rect, true))).toBeNull();
+    expect(
+      frameView(rect, printFrames({ printLayout: "FULL_WRAP" }, rect, "parametric-cup")),
+    ).toBeNull();
+    expect(
+      frameView(rect, printFrames({ printLayout: "ONE_SIDE" }, rect, "parametric-cup")),
+    ).toBeNull();
   });
 });
 
@@ -56,7 +60,11 @@ describe("renderSurface from a view's corner", () => {
 });
 
 describe("frameView, two sides", () => {
-  const frames = printFrames({ printLayout: "TWO_SIDES", frameWidthMm: 60 }, rect, true);
+  const frames = printFrames(
+    { printLayout: "TWO_SIDES", frameWidthMm: 60 },
+    rect,
+    "parametric-cup",
+  );
   const middleOf = (i: number) => {
     const w = frames.windows[i];
     if (!w) throw new Error("two sides has two frames");
@@ -73,6 +81,8 @@ describe("frameView, two sides", () => {
 
   it("a side past the last is the last; all round has no sides", () => {
     expect(frameView(rect, frames, { side: 5 })).toEqual(frameView(rect, frames, { side: 1 }));
-    expect(frameSides(rect, printFrames({ printLayout: "FULL_WRAP" }, rect, true))).toBe(0);
+    expect(
+      frameSides(rect, printFrames({ printLayout: "FULL_WRAP" }, rect, "parametric-cup")),
+    ).toBe(0);
   });
 });

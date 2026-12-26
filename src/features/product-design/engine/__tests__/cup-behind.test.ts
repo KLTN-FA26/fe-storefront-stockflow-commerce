@@ -19,9 +19,13 @@ const box = new Box3(
 );
 const { camera, extent } = pictureCamera(box);
 
-const oneSide = printFrames({ printLayout: "ONE_SIDE", frameWidthMm: 60 }, rect, true);
-const twoSides = printFrames({ printLayout: "TWO_SIDES", frameWidthMm: 60 }, rect, true);
-const wrap = printFrames({ printLayout: "FULL_WRAP" }, rect, true);
+const oneSide = printFrames({ printLayout: "ONE_SIDE", frameWidthMm: 60 }, rect, "parametric-cup");
+const twoSides = printFrames(
+  { printLayout: "TWO_SIDES", frameWidthMm: 60 },
+  rect,
+  "parametric-cup",
+);
+const wrap = printFrames({ printLayout: "FULL_WRAP" }, rect, "parametric-cup");
 
 /** Where a point of the cup lands on the flat sheet, through the picture's own camera. */
 function onSheet(placed: { x: number; y: number; width: number; height: number }, p: Vector3) {
@@ -89,7 +93,11 @@ describe("the picture of the cup behind the frame", () => {
   });
 
   it("never grows the cup out of proportion for a very wide frame", () => {
-    const wide = printFrames({ printLayout: "ONE_SIDE", frameWidthMm: 200 }, rect, true);
+    const wide = printFrames(
+      { printLayout: "ONE_SIDE", frameWidthMm: 200 },
+      rect,
+      "parametric-cup",
+    );
     const placed = cupBehind({ model, surface: rect, frames: wide, side: 0, extent })!;
     expect(placed.width / (2 * extent.halfWidthMm)).toBeLessThan(1.2);
   });

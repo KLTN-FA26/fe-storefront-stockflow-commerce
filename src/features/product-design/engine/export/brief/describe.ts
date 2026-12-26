@@ -26,9 +26,13 @@ export function describe(el: DesignElement, fonts: FontRegistry) {
           : el.tone === "continuous"
             ? " · ảnh chụp / chuyển màu"
             : "";
+      // What the design prints from, and so the file in the package, is the picture made of it.
+      const file = el.oneInk
+        ? "Ảnh khách tải lên, đã chuyển sang 1 màu (tệp 1 màu trong gói)"
+        : "Ảnh khách tải lên (tệp gốc trong gói)";
       return {
         kind: "Ảnh / logo",
-        content: `Ảnh khách tải lên (tệp gốc trong gói)${tone}`,
+        content: `${file}${tone}`,
         colors: el.tone === "continuous" ? [] : [...(el.inks ?? [])],
       };
     }
@@ -59,6 +63,9 @@ export function describe(el: DesignElement, fonts: FontRegistry) {
   }
 }
 
+/** "A", "A và B", "A, B và C". */
+const listed = new Intl.ListFormat("vi");
+
 export function backgroundOf(
   content: SurfaceContent | undefined,
   library: DesignLibrary = {},
@@ -69,5 +76,5 @@ export function backgroundOf(
   const { drawing, colors, scale, rotationDeg } = background;
   const name = library[drawing]?.name;
   const turned = rotationDeg === 0 ? "" : `, xoay ${mm(rotationDeg)}°`;
-  return `Họa tiết${name ? ` “${name}”` : ""}, ô ${mm(scale)} mm${turned}, màu ${colors.join(" và ")}`;
+  return `Họa tiết${name ? ` “${name}”` : ""}, ô ${mm(scale)} mm${turned}, màu ${listed.format(colors)}`;
 }
