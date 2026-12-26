@@ -203,7 +203,7 @@ export class Holder {
     this.limbs =
       swing && !bears
         ? limbsWithBag(pose, this.at, thing.body, swing.high)
-        : this.cover.limbs(pose, thing.body, this.at, thing.hold === "wrap" && !bears);
+        : this.cover.limbs(pose, thing.body, this.at, thing.hold === "wrap" && !bears, dt);
   }
 
   /** The hand beside the one that holds the thing: it covers what it passes, and turns the thing where it strokes it. */

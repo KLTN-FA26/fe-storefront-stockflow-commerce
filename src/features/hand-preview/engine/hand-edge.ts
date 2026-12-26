@@ -107,6 +107,7 @@ export class HandEdge {
       uTint: this.tint,
       uBones: empty(),
       uSides: empty(),
+      uRoom: empty(),
     });
     this.spread = pass(SPREAD_PASS, { ...every, ...four(), uStep: { value: new Vector2() } });
     this.score = pass(SCORE_PASS, {
@@ -133,6 +134,7 @@ export class HandEdge {
       uSides: empty(),
       uCut: empty(),
       uFront: empty(),
+      uGaps: empty(),
       uB: empty(),
       uD: empty(),
     });
@@ -143,6 +145,8 @@ export class HandEdge {
         uTint: this.tint,
         uBones: empty(),
         uSides: empty(),
+        uCut: empty(),
+        uClose: this.close,
         uHand: empty(),
         uWall: empty(),
       },
@@ -221,10 +225,11 @@ export class HandEdge {
       uBones: bones,
       uSides: sides,
       uCut: t.cut.texture,
+      uGaps: t.gaps.texture,
       uB: b,
       uD: d,
     });
-    set(this.gaps, { uBones: bones, uSides: sides, uHand: a, uWall: c });
+    set(this.gaps, { uBones: bones, uSides: sides, uCut: t.cut.texture, uHand: a, uWall: c });
     set(this.room, { uBones: bones, uEdge: t.edge.texture });
     this.forget = true;
   }
@@ -268,6 +273,7 @@ export class HandEdge {
       t.gaps,
     );
     this.run(this.limbs, t.bones);
+    set(this.gather, { uRoom: t.rooms[this.now]!.texture });
     this.run(this.gather, t.gather);
     this.blur(t.gather, t.across, 2 / t.gather.width, 0);
     this.blur(t.across, t.spread, 0, 2 / t.gather.height);
@@ -275,10 +281,10 @@ export class HandEdge {
     this.run(this.score, t.score);
     this.run(this.even, t.even);
     this.run(this.cut, t.cut);
+    this.run(this.gaps, t.gaps);
     if (!hangs) this.run(this.front, t.front);
     set(this.edge, { uFront: hangs ? null : t.front.texture });
     this.run(this.edge, t.edge);
-    this.run(this.gaps, t.gaps);
   }
 
   /**

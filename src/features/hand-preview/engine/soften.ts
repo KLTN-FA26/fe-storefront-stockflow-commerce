@@ -20,7 +20,7 @@ uniform vec2 uPairs[${PAIRS + 1}]; // how far off, and how much it counts
 uniform float uFirst; // 1 while the edge comes as it was found, which it was only round the hand
 layout(location = 0) out vec4 thing;
 layout(location = 1) out vec4 edge;
-vec4 edgeAt(vec2 uv) { return uFirst < 0.5 || within(uv) ? pick(uEdge, uv) : vec4(0.0, 0.0, 1.0, 0.0); }
+vec4 edgeAt(vec2 uv) { return uFirst < 0.5 ? pick(uEdge, uv) : foundAt(uEdge, uv, vec4(0.0, 0.0, 1.0, 0.0)); }
 void main() {
   thing = uPairs[0].y * pick(uThing, vUv);
   edge = uPairs[0].y * edgeAt(vUv);

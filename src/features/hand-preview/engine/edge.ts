@@ -88,7 +88,7 @@ void main() {
   // white may be skin that the lamp has burnt out, where it has done so close by; rather too little of the hand than a halo
   float burnt = rest.z / max(more.z, 1e-4);
   if (c.x > 0.88 && more.z > 0.002 && burnt > 0.03)
-    like = min(like, unlike(c, vec3(1.0, 0.0, 0.0), ${BURNT}) - 2.0 * log(burnt) + 5.0);
+    like = min(like, unlike(c, vec3(1.0, 0.0, 0.0), ${BURNT}) - 2.0 * log(burnt) + 5.0 + 12.0 * (1.0 - warmAt(seen)));
 
   vec4 room = pick(uC, vUv);
   vec3 roomAt = room.rgb / max(room.a, 1e-4);
@@ -164,7 +164,7 @@ uniform sampler2D uEven;
 out vec4 fragColor;
 /** What an edge that can be seen adds for a cut at it. */
 float seenEdge(float a, float b) { return ${SEEN_EDGE} * smoothstep(0.05, 0.2, max(a, b)); }
-vec4 evenAt(vec2 uv) { return within(uv) ? pick(uEven, uv) : vec4(-9.0, 0.0, REACH, 1.0); }
+vec4 evenAt(vec2 uv) { return foundAt(uEven, uv, vec4(-9.0, 0.0, REACH, 1.0)); }
 void main() {
   fragColor = vec4(-${SURE}, -${SURE}, 0.0, 1.0);
   if (farOf(pick(uBones, vUv)) > REACH - 0.02) return;
@@ -219,11 +219,12 @@ uniform sampler2D uBones;
 uniform sampler2D uSides;
 uniform sampler2D uCut;
 uniform sampler2D uFront;
+uniform sampler2D uGaps;
 uniform sampler2D uB;
 uniform sampler2D uD;
 uniform float uClose; // so many pixels are a centimetre of the hand
 out vec4 fragColor;
-vec2 cutAt(vec2 uv) { return within(uv) ? pick(uCut, uv).rg : vec2(-${SURE}); }
+vec2 cutAt(vec2 uv) { return foundAt(uCut, uv, vec4(-${SURE})).rg; }
 /** A finger's side has no notch in it that is narrower than this, only a dimple or a crease as dark as the room. */
 vec2 bridged() {
   vec2 way = outOf(uBones, uSides, vUv);
@@ -258,26 +259,29 @@ void main() {
   }
   cut /= all;
   if (cut.r < 2.5) cut = max(cut, bridged());
-  vec2 sure = smoothstep(-1.0, 2.5, cut);
+  // nor is the end of the notch between two fingertips any of them, see gaps.ts
+  vec2 sure = smoothstep(-1.0, 2.5, cut) * (1.0 - pick(uGaps, vUv).b);
   // which part of the hand it is: a finger before the thing hides what lies behind it
   float ahead = REACH * (1.0 - bones.r), behind = REACH * (1.0 - bones.g);
   float covered = 1.0 - smoothstep(0.9, 1.1, behind);
   float front = max(1.0 - smoothstep(0.92, 1.06, ahead), (1.0 - covered) * smoothstep(-0.1, 0.1, behind - ahead));
-  // where more of the hand lies behind the thing the finger's own side was looked for: it runs straight on along the finger
+  // where more of the hand lies behind the thing the finger's own side was looked for: it runs straight on along the finger,
+  // also past a place where it could not be seen
   vec4 side = pick(uFront, vUv);
-  if (side.g > 0.5) {
+  if (side.g > 1e-3) {
     float steep = length(side.ba);
-    vec2 along = vec2(-side.a, side.b) / steep * 1.8 / uSize;
+    vec2 along = vec2(-side.a, side.b) / steep * 1.8 * ${LONGER} / uSize;
     vec2 mean = vec2(0.0);
-    float every = 0.0;
-    for (int i = -5; i <= 5; i++) {
-      vec2 at = vUv + along * float(i);
-      float w = exp(-0.07 * float(i * i));
-      vec2 there = within(at) ? pick(uFront, at).rg : vec2(0.0);
-      mean += w * vec2(there.r * there.g, there.g);
+    float close = 0.0, every = 0.0;
+    for (int i = -9; i <= 9; i++) {
+      float off = float(i) * (1.0 + 0.012 * float(i * i));
+      vec2 there = foundAt(uFront, vUv + along * off, vec4(0.0)).rg;
+      float w = exp(-0.07 * off * off);
+      mean += (w + 0.3 * (1.0 - min(side.g, 1.0)) * exp(-0.005 * off * off)) * there.g * vec2(there.r, 1.0);
+      close += w * step(1e-3, there.g);
       every += w;
     }
-    front = mix(front, smoothstep(-1.2, 1.2, (mean.r / mean.g - ahead) / steep), smoothstep(0.55, 0.9, mean.g / every));
+    front = mix(front, smoothstep(-1.2, 1.2, (mean.r / mean.g - ahead) / steep), smoothstep(0.55, 0.9, close / every));
   }
   fragColor = vec4(sure.x * front, sure.x, keeps, sure.y);
 }
