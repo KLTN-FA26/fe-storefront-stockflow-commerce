@@ -260,8 +260,9 @@ void main() {
   }
   cut /= all;
   if (cut.r < 2.5) cut = max(cut, bridged());
-  // nor is the end of the notch between two fingertips any of them, see gaps.ts
-  vec2 sure = smoothstep(-1.0, 2.5, cut) * (1.0 - pick(uGaps, vUv).b);
+  // nor has it a slit, but the end of the notch between two fingertips is none of it, see gaps.ts
+  vec4 gap = pick(uGaps, vUv);
+  vec2 sure = max(smoothstep(-1.0, 2.5, cut), gap.r) * (1.0 - gap.b);
   // which part of the hand it is: a finger before the thing hides what lies behind it
   float ahead = REACH * (1.0 - bones.r), behind = REACH * (1.0 - bones.g);
   float covered = 1.0 - smoothstep(0.9, 1.1, behind);
