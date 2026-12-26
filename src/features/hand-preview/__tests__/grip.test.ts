@@ -74,7 +74,7 @@ describe("a cup in the fingers", () => {
   });
 
   it("has the thumb and the fingers on their own sides", () => {
-    const limbs = new Cover().limbs(pose, CUP, at, true);
+    const limbs = new Cover().limbs(pose, CUP, at, true, 0);
     // every limb stays on its place in the picture and comes to lie outside of the cup, or just grazes it at its side
     const back = at.turn.clone().invert();
     for (const { from } of limbs.slice(0, 12)) {
@@ -160,7 +160,7 @@ describe("what lies on the upturned hand", () => {
       position: new Vector3(0, pose.points[11]!.y - 4, front - BOX.depth / 2),
       turn: new Quaternion(),
     };
-    const joint = new Cover().limbs(pose, BOX, at, false)[5]!.from;
+    const joint = new Cover().limbs(pose, BOX, at, false, 0)[5]!.from;
     expect(joint.length()).toBeGreaterThan(pose.points[11]!.length() + 6);
     const [there, here] = [toPicture(joint, LENS), toPicture(pose.points[11]!, LENS)];
     expect(there[0]).toBeCloseTo(here[0], 3);
