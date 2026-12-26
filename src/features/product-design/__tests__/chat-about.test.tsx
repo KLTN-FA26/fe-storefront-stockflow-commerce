@@ -11,7 +11,15 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const show = (over: Record<string, unknown>) =>
   renderWithProviders(
-    <DesignTile design={design(over)} projectId={ids.project} open onDelete={vi.fn()} />,
+    <DesignTile
+      design={design(over)}
+      projectId={ids.project}
+      open
+      quote={undefined}
+      states={undefined}
+      onAsk={null}
+      onDelete={vi.fn()}
+    />,
   );
 
 // WF-02 audit item 10: a customer opens a chat about one design (BE C1 with the DESIGN context).

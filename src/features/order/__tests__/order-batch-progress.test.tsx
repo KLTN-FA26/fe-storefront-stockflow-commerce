@@ -145,8 +145,28 @@ describe("order progress by batch: stages", () => {
     expect(stageItems(first!).map(({ label }) => label)).toEqual([
       "Sản xuất, chuẩn bị hàng",
       "Vận chuyển",
-      "Đã giao",
+      "Nhận hàng",
     ]);
+  });
+
+  it("does not say of goods on the road that they have come", () => {
+    // OrderProgressSteps: SHIPPING is over once the driver is on the way, and DELIVERED runs until the goods are taken in.
+    const at = "2026-12-20T03:00:00Z";
+    const said = (delivered: "CURRENT" | "DONE") =>
+      stageItems({
+        ...first!,
+        stages: [
+          { key: "PREPARING", state: "DONE", at, yourTurn: false },
+          { key: "SHIPPING", state: "DONE", at, yourTurn: false },
+          { key: "DELIVERED", state: delivered, at, yourTurn: false },
+        ],
+      }).map(({ label, state }) => `${label}: ${state}`);
+    expect(said("CURRENT")).toEqual([
+      "Sản xuất, chuẩn bị hàng: done",
+      "Đã rời kho: done",
+      "Nhận hàng: current",
+    ]);
+    expect(said("DONE").at(-1)).toBe("Đã giao: done");
   });
 
   it("shows no card for an answer without stages", () => {

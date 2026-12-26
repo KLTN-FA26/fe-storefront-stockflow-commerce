@@ -1,8 +1,3 @@
-"use client";
-
-import Link from "next/link";
-
-import { STORE_ROUTES } from "@/constants";
 import { QUOTE_MERGE_LABELS as M } from "@/constants/quote-merge";
 
 import { formatDate } from "@/lib/format";
@@ -65,25 +60,6 @@ export function statusMetaOf(request: ClosedOutcome): { label: string; tone: Sem
   if (answeringQuote(request)) return QUOTED_META;
   if (request.status === "CLOSED" && request.closedOutcome === "QUOTED") return DRAFTING_META;
   return STATUS_META[request.status];
-}
-
-/**
- * The way to the quote that answered a request (SF-UX-10): a closed request read alone looks refused. Nothing when the
- * BE does not name the quote.
- */
-export function AnsweringQuoteLink({ request }: { request: ClosedOutcome }) {
-  const quote = answeringQuote(request);
-  if (!quote) return null;
-  return (
-    <p className="text-note mt-3">
-      <Link
-        href={STORE_ROUTES.account.quotes.detail(quote.id)}
-        className="text-ink-primary inline-flex min-h-11 items-center rounded-[var(--r-sm)] font-semibold tabular-nums underline underline-offset-4"
-      >
-        Xem báo giá{quote.number ? ` ${quote.number}` : ""}
-      </Link>
-    </p>
-  );
 }
 
 /** The one date a request asks for, shared by every design in it. */

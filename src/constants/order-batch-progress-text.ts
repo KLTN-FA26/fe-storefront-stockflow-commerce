@@ -18,4 +18,8 @@ export const ORDER_BATCH_PROGRESS_TEXT = {
     DELIVERED: "Đã giao",
     UNKNOWN: "Đang cập nhật",
   },
+  /** SHIPPING once it is over: the goods are on the road. */
+  left: "Đã rời kho",
+  /** DELIVERED until it is over. */
+  toReceive: "Nhận hàng",
 } as const;

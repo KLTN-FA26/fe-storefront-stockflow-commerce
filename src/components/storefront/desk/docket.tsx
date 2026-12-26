@@ -115,12 +115,10 @@ export function DocketAhead({ says }: { says: Readonly<Record<DealStepId, string
       aria-label="Hồ sơ của một đơn"
       className="bg-stock-kraft grid items-end gap-1.5 rounded-[var(--r-md)] px-4 pt-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 xl:px-6 xl:pt-6"
     >
-      {DEAL_STEPS.map((id, index) => (
+      {DEAL_STEPS.map((id) => (
         <li key={id} data-step="next" className={cn(css.sheet, css.ahead)}>
           <span className="block px-4 pt-3.5 pb-5">
-            <span className="text-support block font-semibold">
-              {index + 1}. {DEAL_STEP_LABEL[id]}
-            </span>
+            <span className="text-support block font-semibold">{DEAL_STEP_LABEL[id]}</span>
             <span className="text-note text-ink-secondary mt-1 block text-pretty">{says[id]}</span>
           </span>
         </li>

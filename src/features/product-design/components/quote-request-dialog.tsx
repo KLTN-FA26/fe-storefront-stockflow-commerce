@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
+import { DESIGN_QUOTE_ENTRY_LABELS } from "@/constants/design-quote-entry";
 import { QUOTE_REQUEST_LABELS as L } from "@/constants/quote-request";
 import { Alert, Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -48,8 +49,11 @@ import {
   QuoteRequestSent,
 } from "./quote-request-parts";
 
-/** The one way a design asks a quote (owner decision 2026-12-01): through its project's request. */
-export const ADD_TO_PROJECT_QUOTE = "Thêm vào yêu cầu báo giá của dự án";
+/**
+ * The one way a design asks a quote (owner decision 2026-12-01): through its project's request. Called as on the
+ * project's page and on a design in no project: to the customer it is one and the same thing.
+ */
+export const ADD_TO_PROJECT_QUOTE = DESIGN_QUOTE_ENTRY_LABELS.cta;
 
 type Target = Pick<Design, "id" | "name" | "status"> &
   Partial<Pick<Design, "unitsPerCarton">> & { project: NonNullable<Design["project"]> };
@@ -163,11 +167,7 @@ function AddToProjectQuoteForm({ design, current, onClose, preparation }: FormPr
           {TITLE}
           <DialogDescription>{design.name}</DialogDescription>
         </DialogHeader>
-        <QuoteRequestSent
-          updated={!add.data.created}
-          projectId={design.project.id}
-          merge={add.data.request.merge}
-        />
+        <QuoteRequestSent updated={!add.data.created} request={add.data.request} />
         <DialogFooter className="gap-2">
           <Button type="button" className={ACTION_BUTTON} onClick={onClose}>
             Đóng
@@ -274,7 +274,7 @@ function AddToProjectQuoteBody({ design, onClose }: Pick<FormProps, "design" | "
 }
 
 /**
- * "Thêm vào yêu cầu báo giá của dự án" on one design (owner decision 2026-12-01, BE PR #560): the
+ * "Xin báo giá" on one design (owner decision 2026-12-01, BE PR #560): the
  * cartons wished for (a suggestion) and, if any, a delivery date, added to the project's open
  * request or opening one. Sent, it says so and offers "Chat tư vấn"; a refusal is worded by the
  * BE, under its field when it names one. Only approved designs may be sent.

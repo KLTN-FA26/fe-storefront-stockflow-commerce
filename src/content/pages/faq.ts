@@ -108,7 +108,7 @@ export const FAQ: Faq = {
         {
           id: "nhan-bao-gia",
           q: "Nhận báo giá bằng cách nào?",
-          point: "Mở dự án thiết kế trong tài khoản, chọn “Yêu cầu báo giá”.",
+          point: "Mở dự án thiết kế trong tài khoản, chọn “Xin báo giá” ở bản đã duyệt.",
           a: "Nhân viên kinh doanh gửi báo giá về tài khoản. Khách hàng chưa có tài khoản thì [mở tài khoản](/mo-tai-khoan) trước.",
           link: see("/quy-trinh-dat-hang#bao-gia", "Yêu cầu và nhận báo giá"),
         },

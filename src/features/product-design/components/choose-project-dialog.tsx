@@ -180,7 +180,7 @@ export function ChooseProjectDialog({
         <DialogHeader>
           <DialogTitle>Thiết kế trong dự án nào?</DialogTitle>
           <DialogDescription>
-            Các bản trong một dự án dùng chung ảnh và mẫu chữ, và xin chung một báo giá.
+            Các bản trong một dự án dùng chung ảnh và mẫu chữ, xin báo giá riêng hay chung đều được.
           </DialogDescription>
         </DialogHeader>
         {/* Unmounts with the dialog: it opens with nothing chosen and the projects read afresh. */}

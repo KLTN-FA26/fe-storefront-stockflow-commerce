@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stepReached } from "@/lib/domain/deal-steps";
-
-import { quoteSheets, stepsOfQuote } from "../quote-steps";
+import { quoteSheets } from "../quote-steps";
 import type { QuoteStatus } from "../types";
 
 const quote = {
@@ -16,11 +14,9 @@ const sheets = (status: QuoteStatus, of: Parameters<typeof quoteSheets>[0] = quo
     (quoteSheets(of, status) ?? []).map(({ id, state, fact }) => [id, { state, fact }]),
   );
 
-/** Which step a quote stands at; null when no way of a deal is shown for it. */
-const standsAt = (status: QuoteStatus) => {
-  const steps = stepsOfQuote(status);
-  return steps && stepReached(steps).id;
-};
+/** Which paper of the deal is being settled; null when none will come of the quote. */
+const standsAt = (status: QuoteStatus) =>
+  quoteSheets(quote, status)?.find(({ state }) => state === "now")?.id ?? null;
 
 describe("how far a quote has come", () => {
   it.each(["SENT", "CHANGES_REQUESTED"] as const)(
@@ -40,7 +36,6 @@ describe("how far a quote has come", () => {
   it.each(["EXPIRED", "CANCELLED"] as const)(
     "%s: goes no further, so no way ahead is shown",
     (status) => {
-      expect(stepsOfQuote(status)).toBeNull();
       expect(quoteSheets(quote, status)).toBeNull();
     },
   );

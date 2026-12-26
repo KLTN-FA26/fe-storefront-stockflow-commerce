@@ -42,8 +42,8 @@ const UUID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
  *   ORDER_AMENDED; the page is `/account/orders/{id}`.
  * - `/designs/{id}`: DesignDecisionNotificationListener before R5-1 (now `/design/{id}`); notices
  *   already stored keep the old link (SF-UX-13).
- * - `/design-projects/{id}`: QuoteAmendmentNotificationListener's merge question; the page is
- *   `/design/projects/{id}`.
+ * - `/design-projects/{id}`: a notice about the designs of a project; the page is `/design/projects/{id}`. (The answer to
+ *   a merge ask is linked so too, and opens the project's quotes: `notificationTarget`.)
  *
  * A quote or contract sent to the customer (categories QUOTE / SALES_CONTRACT) is already linked to
  * `/account/quotes/{id}` / `/account/orders/{id}` and passes unchanged.
@@ -70,8 +70,8 @@ const UUID_ONLY = new RegExp(`^${UUID}$`, "i");
 /**
  * Where a notice opens. A print-sample notice (category PRINT_SAMPLE, D137) always opens the samples page: at its round
  * when the BE names it (`sourceId`), so a notice stored without a link, or with an older one, still lands where the
- * customer answers. A quote notice without a link opens the quote its `sourceId` names. Every other notice opens its
- * own (already resolved) link.
+ * customer answers. A quote notice without a link opens the quote its `sourceId` names; the answer to a merge ask, the
+ * quotes of the project it names. Every other notice opens its own (already resolved) link.
  */
 export function notificationTarget(notice: {
   category: string;
@@ -81,6 +81,8 @@ export function notificationTarget(notice: {
   const sourceId = notice.sourceId?.trim() ?? "";
   if (notice.category === NOTIFICATION_CATEGORIES.quote && !notice.link)
     return UUID_ONLY.test(sourceId) ? STORE_ROUTES.account.quotes.detail(sourceId) : null;
+  if (notice.category === NOTIFICATION_CATEGORIES.quoteMergeAsk && UUID_ONLY.test(sourceId))
+    return STORE_ROUTES.account.quotes.ofProject(sourceId);
   if (notice.category !== NOTIFICATION_CATEGORIES.printSample) return notice.link;
   const list = STORE_ROUTES.printSamples.list;
   if (notice.link && (notice.link === list || notice.link.startsWith(`${list}?`)))

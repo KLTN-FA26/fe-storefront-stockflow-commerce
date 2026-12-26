@@ -25,7 +25,7 @@ type Props<Values extends object, Input> = {
   children: ReactNode;
 };
 
-/** A design's ask ("Thêm vào yêu cầu báo giá của dự án" on one design). */
+/** A design's ask ("Xin báo giá" on one design). */
 export function QuoteDesiredDates({
   control,
   errors,

@@ -1,6 +1,6 @@
 "use client";
 
-import { EllipsisVertical } from "lucide-react";
+import { EllipsisVertical, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -18,147 +18,157 @@ import {
 import { PERM } from "@/lib/auth/permission-codes";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/format";
 
 import { CloseProjectDialog } from "./close-project-dialog";
-import { CoverStanding, type WithQuote } from "./project-cover-standing";
 import { BARE_GOODS } from "./project-goods";
-import { ProjectPath, showsPath } from "./project-path";
 import { ProjectTitle } from "./project-title";
 
 import type { Gate } from "../project-rules";
-import type { ProjectStanding } from "./project-standing";
-import type { Design, DesignProject } from "../types";
+import type { DesignProject } from "../types";
 
-/**
- * The cover of a project: its name, and beside it where it stands in one sentence with the one next step as the only
- * solid button. Its designs stand right under it, so only a project without any shows goods here. What is done to the
- * project itself (its name, closing it) is beside its name.
- */
-export function ProjectCover({
+/** What is done now and then to the project itself, beside its name. Nothing where nothing of it may be done. */
+function ProjectMenu({
   project,
-  designs,
-  standing,
-  next,
+  moveGate,
   closeGate,
-  withQuote,
+  onMoveIn,
 }: {
   project: DesignProject;
-  /** Undefined while they are read. */
-  designs: readonly Design[] | undefined;
-  /** Null while its designs or its requests are read. */
-  standing: ProjectStanding | null;
-  next: ReactNode;
-  /** Whether the project may be closed now (not while a design is under review). */
+  moveGate: Gate;
   closeGate: Gate;
-  withQuote?: WithQuote | undefined;
+  onMoveIn: () => void;
 }) {
   const [closing, setClosing] = useState(false);
-  const mayChat = useHasPermission(PERM.chatCreate);
-  const bare = (designs ?? project.designs).length === 0;
-  const path =
-    standing && showsPath(standing) ? (
-      <div className="mt-5">
-        <ProjectPath kind={standing.kind} />
-      </div>
-    ) : null;
+  if (!moveGate.allowed && !closeGate.allowed) return null;
   return (
-    <DeskCover
-      tone="slate"
-      aside={bare ? <CoverGoods goods={BARE_GOODS.map((name) => ({ said: [name] }))} /> : null}
-    >
-      <div className={bare ? "flex min-h-[20rem] flex-col lg:w-[52%] lg:pr-8" : coverColumns}>
-        <div className="min-w-0">
-          <DeskBack href={STORE_ROUTES.design.projects}>Dự án thiết kế</DeskBack>
-          <ProjectTitle project={project}>
-            {closeGate.allowed ? (
-              <>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="hover:bg-ink-primary/10 aria-expanded:bg-ink-primary/10 size-11 shrink-0"
-                      aria-label="Thao tác khác với dự án"
-                    >
-                      <EllipsisVertical aria-hidden className="size-5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="min-w-52">
-                    <DropdownMenuItem onSelect={() => setClosing(true)}>
-                      Đóng dự án
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <CloseProjectDialog project={project} open={closing} onOpenChange={setClosing} />
-              </>
-            ) : null}
-          </ProjectTitle>
-          {project.description ? (
-            <p className="text-support text-ink-secondary mt-1 line-clamp-2 max-w-[36em] text-pretty break-words">
-              {project.description}
-            </p>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="hover:bg-ink-primary/10 aria-expanded:bg-ink-primary/10 size-11 shrink-0"
+            aria-label="Thao tác khác với dự án"
+          >
+            <EllipsisVertical aria-hidden className="size-5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-52">
+          {moveGate.allowed ? (
+            <DropdownMenuItem onSelect={onMoveIn}>Chuyển bản có sẵn vào</DropdownMenuItem>
           ) : null}
-          {path}
-        </div>
-        <div className={cn("min-w-0", bare ? "mt-auto pt-6" : "lg:self-end")}>
-          <div aria-live="polite">
-            {standing ? (
-              <CoverStanding standing={standing} designs={designs ?? []} withQuote={withQuote} />
-            ) : null}
-          </div>
-          <div className="mt-5 flex min-h-13 flex-wrap items-center gap-3">
-            {next}
-            {mayChat ? (
-              <Link
-                href={STORE_ROUTES.chat.about("DESIGN_PROJECT", project.id)}
-                aria-label={`Nhắn về dự án ${project.name}`}
-                className={cta({ size: "screen", look: "outline" })}
-              >
-                Nhắn về dự án này
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      </div>
-    </DeskCover>
+          {closeGate.allowed ? (
+            <DropdownMenuItem onSelect={() => setClosing(true)}>Đóng dự án</DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <CloseProjectDialog project={project} open={closing} onOpenChange={setClosing} />
+    </>
   );
 }
 
-/** The name on the left from the top, where it stands and what to do on the right down to the foot. */
-export const coverColumns =
-  "grid gap-x-12 gap-y-6 lg:min-h-[10rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]";
-
-/** The one solid button of the cover: a way to another page, or something done here. */
-export function CoverStep({
-  href,
-  onClick,
-  disabled,
-  look = "solid",
-  children,
+/**
+ * The cover of a project: its name, the way to one more design, and its parts on the foot. Where things stand is told of
+ * each design by itself, on its tile: those of one project are reviewed and quoted apart. Only a project without any
+ * shows goods here.
+ */
+export function ProjectCover({
+  project,
+  bare,
+  createGate,
+  moveGate,
+  closeGate,
+  onCreate,
+  onMoveIn,
+  tabs,
 }: {
-  href?: string;
-  onClick?: () => void;
-  disabled?: boolean;
-  look?: "solid" | "outline";
-  children: ReactNode;
+  project: DesignProject;
+  /** It holds no design. */
+  bare: boolean;
+  createGate: Gate;
+  /** Whether designs of other projects may be moved into this one. */
+  moveGate: Gate;
+  /** Whether the project may be closed now (not while a design is under review). */
+  closeGate: Gate;
+  onCreate: () => void;
+  onMoveIn: () => void;
+  tabs: ReactNode;
 }) {
-  const shape = cta({ size: "screen", look });
-  if (href) {
+  const mayChat = useHasPermission(PERM.chatCreate);
+  const closed = project.status !== "ACTIVE";
+  const head = (
+    <>
+      <DeskBack href={STORE_ROUTES.design.projects}>Dự án thiết kế</DeskBack>
+      <ProjectTitle project={project}>
+        <ProjectMenu {...{ project, moveGate, closeGate, onMoveIn }} />
+      </ProjectTitle>
+      {project.description ? (
+        <p className="text-support text-ink-secondary mt-1 line-clamp-2 max-w-[40em] text-pretty break-words">
+          {project.description}
+        </p>
+      ) : null}
+      {closed ? (
+        <p className="text-support mt-1 text-pretty">
+          <span className="font-semibold">
+            Đã đóng{project.archivedAt ? ` ngày ${formatDate(project.archivedAt)}` : ""}.
+          </span>{" "}
+          Bản đã duyệt vẫn xin báo giá được.
+        </p>
+      ) : null}
+    </>
+  );
+  const actions = (
+    <div className="flex min-h-13 flex-wrap items-center gap-3">
+      {createGate.allowed ? (
+        <button
+          type="button"
+          onClick={onCreate}
+          className={cn(cta({ size: "screen" }), "cursor-pointer")}
+        >
+          {bare ? null : <Plus aria-hidden className="size-5" />}
+          {bare ? "Chọn sản phẩm để bắt đầu" : "Thêm bản thiết kế"}
+        </button>
+      ) : createGate.reason && !closed ? (
+        <p className="text-support mr-3">{createGate.reason}.</p>
+      ) : null}
+      {mayChat ? (
+        <Link
+          href={STORE_ROUTES.chat.about("DESIGN_PROJECT", project.id)}
+          aria-label={`Nhắn về dự án ${project.name}`}
+          className={cta({ size: "screen", look: "outline" })}
+        >
+          Nhắn về dự án này
+        </Link>
+      ) : null}
+    </div>
+  );
+  if (!bare || closed)
     return (
-      <Link href={href} className={shape}>
-        {children}
-      </Link>
+      <DeskCover tone="slate" foot={tabs}>
+        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
+          <div className="min-w-0 flex-1 basis-[28rem]">{head}</div>
+          {actions}
+        </div>
+      </DeskCover>
     );
-  }
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(shape, "cursor-pointer disabled:cursor-default disabled:opacity-50")}
+    <DeskCover
+      tone="slate"
+      foot={tabs}
+      aside={<CoverGoods goods={BARE_GOODS.map((name) => ({ said: [name] }))} />}
     >
-      {children}
-    </button>
+      <div className="flex min-h-[17rem] flex-col lg:w-[52%] lg:pr-8">
+        <div className="min-w-0">{head}</div>
+        <div className="mt-auto pt-6">
+          <h2 className="text-section font-semibold text-balance">Chưa có bản thiết kế</h2>
+          <p className="text-read mt-1 mb-5 max-w-[40em] text-pretty">
+            Chọn một sản phẩm, đặt logo và chữ lên đó, rồi gửi duyệt.
+          </p>
+          {actions}
+        </div>
+      </div>
+    </DeskCover>
   );
 }

@@ -14,6 +14,8 @@ export const PERM = {
   ordersRead: "sales-orders:READ",
   /** Cancel an order or ask for its cancellation. */
   ordersUpdate: "sales-orders:UPDATE",
+  /** Own designs and projects, and what was asked for them: GET /designs, /design-projects. */
+  designsRead: "design-designs:READ",
   /** Edit a design and move it along: specification, confirmation request, confirmation, revision. */
   designsUpdate: "design-designs:UPDATE",
   /** Technical review of a design (staff). */

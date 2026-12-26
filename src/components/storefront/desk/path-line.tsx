@@ -1,28 +1,19 @@
-import { DEAL_STEPS, DEAL_STEP_LABEL, stepReached, type DealSteps } from "@/lib/domain/deal-steps";
+import { ORDER_WAY, placeSaid, type OrderPlace } from "@/lib/domain/order-way";
 import { cn } from "@/lib/cn";
 
 /**
- * How far a deal has come, in one line of a list: filled from the first step to the one it stands at, whose number is in
- * words beside it. What is left open on the way (an installment not yet due) is told beside the money.
+ * How far a deal has come, in one line of a list: filled from the first stage of its way to the one it stands at, whose
+ * number is in words beside it. What is left open on the way (an installment not yet due) is told beside the money.
  */
-export function PathLine({ steps, className }: { steps: DealSteps; className?: string }) {
-  const { number, id } = stepReached(steps);
+export function PathLine({ place, className }: { place: OrderPlace; className?: string }) {
   return (
-    <span
-      role="img"
-      aria-label={
-        id
-          ? `Bước ${number} trên ${DEAL_STEPS.length}: ${DEAL_STEP_LABEL[id]}`
-          : `Xong cả ${DEAL_STEPS.length} bước`
-      }
-      className={cn("flex w-full gap-1", className)}
-    >
-      {DEAL_STEPS.map((step, index) => (
+    <span role="img" aria-label={placeSaid(place)} className={cn("flex w-full gap-1", className)}>
+      {ORDER_WAY.map((stage, index) => (
         <span
-          key={step}
+          key={stage}
           className={cn(
             "h-1 flex-1 rounded-full",
-            index < number ? "bg-accent" : "bg-border-default",
+            index < place.reached ? "bg-accent" : "bg-border-default",
           )}
         />
       ))}

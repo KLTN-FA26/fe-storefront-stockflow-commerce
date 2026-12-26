@@ -112,7 +112,7 @@ describe("what each kind of work asks for, and where it is done", () => {
         // On the road in all: only what was read can say that it waits.
         totalElements: 30,
       },
-      (orderId) => (orderId === ORDER ? { failed: true, missing: 3, by: "2026-12-28" } : null),
+      (orderId) => (orderId === ORDER ? { by: "2026-12-28" } : null),
     );
     expect(total).toBe(1);
     expect(items).toEqual([

@@ -2,6 +2,8 @@ import { projectDtoSchema } from "../project-dtos";
 import { toProject } from "../project-mappers";
 import { ids } from "./fixtures";
 
+import type { Design, ProjectQuoteRequest } from "../types";
+
 /**
  * A project as the BE answers it (`DesignProjectResponse`): its designs aside, no `description`
  * (a null is left out), no previews or round (those are derived from `designs`).
@@ -30,6 +32,32 @@ export const projectSummaryDto = (overrides: Record<string, unknown> = {}) => ({
   designCount: 0,
   createdAt: "2026-11-10T08:00:00Z",
   ...overrides,
+});
+
+/** A design's line on a request: approved, ten cartons, on nothing else. */
+export const requestLine = (
+  { id, name }: Pick<Design, "id" | "name">,
+  over: Partial<ProjectQuoteRequest["lines"][number]> = {},
+): ProjectQuoteRequest["lines"][number] => ({
+  designId: id,
+  designName: name,
+  designStatus: "APPROVED",
+  cartons: 10,
+  ...over,
+});
+
+/** A quote request as the screens hold it: open, sent on 26/11/2026. Its counts follow its lines. */
+export const quoteRequest = (over: Partial<ProjectQuoteRequest> = {}): ProjectQuoteRequest => ({
+  id: "9a000000-0000-4000-8000-000000000001",
+  projectId: ids.project,
+  projectName: "Bộ ly quán Hoa",
+  status: "OPEN",
+  version: 0,
+  approvedCount: (over.lines ?? []).filter((line) => line.designStatus === "APPROVED").length,
+  lineCount: (over.lines ?? []).length,
+  requestedAt: "2026-11-26T08:00:00Z",
+  lines: [],
+  ...over,
 });
 
 /** A row of a project's history as the BE sends it (`DesignProjectEventResponse`), newest first in a page. */

@@ -80,7 +80,7 @@ export const dateText = z
   .pipe(desiredDeliveryDateSchema.optional());
 
 /**
- * "Thêm vào yêu cầu báo giá của dự án" on one design (its card, the studio). Every field is checked
+ * "Xin báo giá" on one design (its card, the studio). Every field is checked
  * in one pass, so a wrong date shows next to a wrong number of cartons.
  */
 export const quoteRequestFormSchema = z

@@ -68,6 +68,8 @@ export type ProjectQuoteFormProps = {
    * that address and that number of deliveries. Everything stays editable; a design that cannot join is left out.
    */
   prefill?: QuotePrefill | undefined;
+  /** An add asked from one design (its id): that one comes first and starts chosen. */
+  start?: string | undefined;
 };
 
 export type QuotePrefill = {
@@ -97,6 +99,7 @@ export function useProjectQuoteForm({
   onSent,
   conversationId,
   prefill,
+  start,
 }: ProjectQuoteFormProps) {
   const add = useAddProjectQuoteLines(project.id);
   const edit = useEditProjectQuoteRequest(project.id);
@@ -116,7 +119,11 @@ export function useProjectQuoteForm({
   const [refusedRows, setRefusedRows] = useState<ReadonlyMap<string, string>>(new Map());
   // An add's rows are fixed once open: a re-read of the page must not shift them under the form.
   const [addRows] = useState(() => {
-    const listed = addRowsOf(designs, current, project.status);
+    const listed = addRowsOf(
+      start ? designs.toSorted((a, b) => Number(b.id === start) - Number(a.id === start)) : designs,
+      current,
+      project.status,
+    );
     if (!prefill) return listed;
     return listed.map((row) => {
       const line = prefill.lines.find((candidate) => candidate.designId === row.designId);
@@ -180,10 +187,14 @@ export function useProjectQuoteForm({
           : null,
     ),
   });
-  // Which designs are free is known only once the requests and the address's quotes are read. One alone is the one meant:
-  // it starts chosen, and what is left to say is its cartons.
+  // Which designs are free is known only once the requests and the address's quotes are read. The one the ask was opened
+  // from, or the only one there is, is the one meant: it starts chosen, and what is left to say is its cartons.
   const free = rows.filter((row) => !row.disabled);
-  const only = mode === "add" && !prefill && free.length === 1 ? rows.indexOf(free[0]!) : -1;
+  const meant =
+    mode === "edit" || prefill
+      ? undefined
+      : (free.find((row) => row.designId === start) ?? (free.length === 1 ? free[0] : undefined));
+  const only = meant ? rows.indexOf(meant) : -1;
   const known = !requests.isPending && !preparation.options.isPending;
   const begun = useRef(false);
   useEffect(() => {
@@ -292,7 +303,7 @@ export function useProjectQuoteForm({
     movedOn: mode === "edit" && (isQuoteRequestConflict(error) || isQuoteRequestClosed(error)),
     /** The refusal is shown under its fields. */
     onFields: error !== null && projectQuoteFieldErrorsOf(error) !== null,
-    /** The row whose cartons are the one thing left to say; -1 when there is a choice. */
+    /** The row whose cartons are the first thing to say; -1 when there is a choice. */
     only,
     // Nothing chosen does not lock the button: a send says at the list what is missing.
     blocked:

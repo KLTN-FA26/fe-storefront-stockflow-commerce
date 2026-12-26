@@ -4,7 +4,7 @@ import { QUERY_TIMES } from "@/lib/api/query-client";
 import { retryTransient } from "@/lib/api/retry";
 
 import { getProject, getProjectHistory, listProjectLibrary, listProjects } from "./api";
-import type { DesignProject, ProjectListParams } from "./types";
+import type { DesignProject, ProjectListParams, ProjectSummary } from "./types";
 
 /** How often a design, or a project with a round open, is re-read while the review is awaited. */
 export const DESIGN_POLL_MS = 5_000;
@@ -17,6 +17,8 @@ export const projectKeys = {
   all: ["design-projects"] as const,
   lists: () => [...projectKeys.all, "list"] as const,
   list: (p: ProjectListParams) => [...projectKeys.lists(), p] as const,
+  /** All of them, open and closed. */
+  every: () => [...projectKeys.lists(), "every"] as const,
   details: () => [...projectKeys.all, "detail"] as const,
   detail: (id: string) => [...projectKeys.details(), id] as const,
   library: (id: string) => [...projectKeys.detail(id), "library"] as const,
@@ -39,6 +41,26 @@ export function useProjects(params: ProjectListParams) {
   });
 }
 
+const EVERY_PAGE = 100;
+
+/** Every project of the caller: for what is told across them all, such as the requests still without a quote. */
+export function useEveryProject(enabled: boolean) {
+  return useQuery({
+    queryKey: projectKeys.every(),
+    queryFn: async ({ signal }) => {
+      const found: ProjectSummary[] = [];
+      for (let page = 1; ; page += 1) {
+        const { items, hasNext } = await listProjects({ page, size: EVERY_PAGE }, signal);
+        found.push(...items);
+        if (!hasNext) return found;
+      }
+    },
+    enabled,
+    retry: retryTransient,
+    ...QUERY_TIMES.list,
+  });
+}
+
 /** The query of one project with its designs (the BE's detail): `useProject` and `useProjectDesigns` read it. */
 export function projectQuery(id: string) {
   return queryOptions({
@@ -53,9 +75,10 @@ export function projectQuery(id: string) {
 const roundOpen = (project: DesignProject | undefined) => Boolean(project?.openRound);
 
 /** One project (a closed one is readable); a 404 is an error the page words itself. */
-export function useProject(id: string) {
+export function useProject(id: string, enabled = true) {
   return useQuery({
     ...projectQuery(id),
+    enabled,
     refetchInterval: (query) => (roundOpen(query.state.data) ? DESIGN_POLL_MS : false),
     refetchOnWindowFocus: (query) => (roundOpen(query.state.data) ? "always" : true),
   });

@@ -47,7 +47,7 @@ function DesignQuoteEntryBody({ design, onClose }: { design: Target; onClose: ()
   const joinAndAsk = (projectId: string) =>
     join.mutate(
       { designId: design.id, projectId },
-      { onSuccess: () => router.push(STORE_ROUTES.design.projectQuote(projectId)) },
+      { onSuccess: () => router.push(STORE_ROUTES.design.projectQuote(projectId, design.id)) },
     );
   const submit = handleSubmit(({ name }) =>
     create.mutate({ name }, { onSuccess: (project) => joinAndAsk(project.id) }),

@@ -146,6 +146,11 @@ describe("ReorderScreen (HOP-DONG-API-B §B6)", () => {
     expect(done.getByText("Đã gửi")).toBeInTheDocument();
     // What was asked stays as it was asked, and its answer comes in the project's chat.
     expect(done.getByRole("button", { name: "Tăng số lượng" })).toBeDisabled();
+    // The request is followed among the quotes, never in the design project (owner, 27/12/2026).
+    expect(done.getByRole("link", { name: "Xem yêu cầu báo giá" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/account\/quotes\?projectId=/),
+    );
     expect(done.getByRole("link", { name: "Mở chat của dự án" })).toHaveAttribute(
       "href",
       "/chat/new?kind=DESIGN_PROJECT&id=p-1",

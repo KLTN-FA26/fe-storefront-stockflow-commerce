@@ -124,12 +124,21 @@ const REQUEST_STATUS: Record<string, StatusMeta> = {
   CLOSED: { label: "Đã đóng", tone: "muted" },
 };
 /**
- * Drawing a quote up closes the request on the BE, while the quote may still be Sales' draft: "Đã đóng" would read as
- * Sales having dropped it, so a request answered by a quote says so. Only a request closed without one is "Đã đóng".
+ * Working a price out closes the request on the BE, and drawing the quote up does, while it may still be Sales' draft:
+ * "Đã đóng" would read as Sales having dropped it, so a request that is answered (outcome QUOTED) says how far its quote
+ * is. Only a request closed without one is "Đã đóng".
  */
 const QUOTE_DRAWN_UP: StatusMeta = { label: "Đã lập báo giá", tone: "info" };
-export const requestStatusMeta = (status: string | null | undefined, quoteId?: string | null) =>
-  quoteId ? QUOTE_DRAWN_UP : meta(REQUEST_STATUS, status, "Đang chờ báo giá");
+const QUOTE_BEING_DRAWN: StatusMeta = { label: "Đang soạn báo giá", tone: "info" };
+export function requestStatusMeta(
+  status: string | null | undefined,
+  quoteId?: string | null,
+  outcome?: string | null,
+): StatusMeta {
+  if (quoteId) return QUOTE_DRAWN_UP;
+  if (outcome === "QUOTED") return QUOTE_BEING_DRAWN;
+  return meta(REQUEST_STATUS, status, "Đang chờ báo giá");
+}
 
 /** A request that is a merge ask (flow audit §4): waiting for Sales, or merged into the quote. */
 const MERGE_STATUS: Record<string, StatusMeta> = {

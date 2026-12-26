@@ -14,7 +14,7 @@ import { ACTION_BUTTON } from "./quote-request-parts";
 
 /**
  * "Xin báo giá" is offered on an APPROVED design in no project, to a customer who may ask quotes
- * (UX round 3, K3). A design in a project asks through "Thêm vào yêu cầu báo giá của dự án" instead.
+ * (UX round 3, K3). A design in a project asks through `AddToProjectQuoteButton` instead.
  */
 export function useMayEnterQuote(design: Pick<Design, "status" | "project">): boolean {
   const allowed = useHasPermission(PERM.designQuoteRequest);

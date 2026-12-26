@@ -6,6 +6,8 @@ export interface Good {
   src: string | null;
   /** The words it is told by: the design's name first, then the product, the variant, the code. */
   said: readonly (string | null | undefined)[];
+  /** Whose picture it is, where the goods are a project's: what a paper asked is found among them by it. */
+  designId?: string;
 }
 
 /** What the customer knows one of the goods by: the first of its words. */

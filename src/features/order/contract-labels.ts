@@ -99,7 +99,7 @@ export function effectiveWindowOf(view: DeliveryBatchView | undefined): Effectiv
 
 /**
  * Where a batch of the schedule in force stands (E-SF1). None while the BE sends no state (an older BE), nor for one that
- * is simply still to come: its days say so, and "being prepared" would be untrue of an order not paid for yet.
+ * is simply still to come: its days say so, and an order not paid for yet has no goods to wait for.
  */
 export function batchStateMeta(
   view: Pick<DeliveryBatchView, "state" | "late"> | undefined,

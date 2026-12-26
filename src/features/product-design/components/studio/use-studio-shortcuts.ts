@@ -40,8 +40,8 @@ const OWNS_KEYS = [
 const ownsKeys = (target: EventTarget | null) =>
   target instanceof Element && target.closest(OWNS_KEYS) !== null;
 
-/** Where Ctrl+Z is about something else than the design: what was typed there, or a dialog in front of it. */
-const OWNS_UNDO = [
+/** Where a key is about something else than the design: what is typed there, or a dialog in front of it. */
+const OWNS_TEXT = [
   "input:not([type='range'], [type='checkbox'], [type='radio'], [type='file'])",
   "textarea",
   "[contenteditable]:not([contenteditable='false'])",
@@ -49,6 +49,9 @@ const OWNS_UNDO = [
   "[role='dialog']",
   "[role='alertdialog']",
 ].join(", ");
+
+export const ownsText = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(OWNS_TEXT) !== null;
 
 /** Buttons and links of the stage (zoom, …) are activated by Enter: it is theirs, not a shortcut. */
 const ACTIVATED_BY_ENTER = "button, a[href], [role='button']";
@@ -152,7 +155,7 @@ export function useHistoryShortcuts() {
     if (event.defaultPrevented || event.altKey) return;
     const action = resolveShortcut(event)?.action;
     if (action !== "undo" && action !== "redo") return;
-    if (event.target instanceof Element && event.target.closest(OWNS_UNDO)) return;
+    if (ownsText(event.target)) return;
     event.preventDefault();
     editor[action]();
   });

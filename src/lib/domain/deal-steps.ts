@@ -1,8 +1,9 @@
 import type { OrderDisplayGroupKey } from "./status-map";
 
 /**
- * The way one deal goes, in the order the work is done; each step leaves its papers in the order. The print samples are
- * approved within the production: they are no step of their own.
+ * The papers a deal leaves behind it, in the order the work is done: the sheets of its docket. The print samples are
+ * approved within the production: they are no paper of their own. How far an order has come is told by its way
+ * (`order-way.ts`), which has a stage for each of its states.
  */
 export const DEAL_STEPS = [
   "quote",
@@ -53,12 +54,21 @@ export const DEAL_PLACE: Readonly<Record<OrderDisplayGroupKey, DealStepId | null
 
 export interface DealFacts {
   group: OrderDisplayGroupKey;
+  /** Some of its goods have left the warehouse. An order on hold does not say where it was; this does. */
+  wentOut?: boolean | undefined;
   /** Installments paid and in all, when they are known. */
   paid?: number | null | undefined;
   total?: number | null | undefined;
   /** An invoice has been issued; undefined while nobody has looked. */
   invoiced?: boolean | undefined;
 }
+
+/** The step an order stands at. One on hold since its goods went out is held at its delivery, not at its printing. */
+export const stepAt = ({
+  group,
+  wentOut,
+}: Pick<DealFacts, "group" | "wentOut">): DealStepId | null =>
+  wentOut && group === "UNDER_REVIEW" ? "shipping" : DEAL_PLACE[group];
 
 /** Paid just now: its state still says it waits for the money, and the work it waited for is what comes next. */
 const PAID_UP = "production";
@@ -67,10 +77,11 @@ const PAID_UP = "production";
  * The six steps of an order. A payment left open never reads as done, whatever has been delivered since, nor one nobody
  * knows of while the order is under way.
  */
-export function orderSteps({ group, paid, total, invoiced }: DealFacts): DealSteps {
+export function orderSteps({ group, wentOut, paid, total, invoiced }: DealFacts): DealSteps {
   const known = total != null && total > 0 && paid != null;
   const settled = known && paid >= total;
-  const place = settled && DEAL_PLACE[group] === "payments" ? PAID_UP : DEAL_PLACE[group];
+  const own = stepAt({ group, wentOut });
+  const place = settled && own === "payments" ? PAID_UP : own;
   const at = place === null ? DEAL_STEPS.length : DEAL_STEPS.indexOf(place);
   const steps = Object.fromEntries(
     DEAL_STEPS.map((id, index) => [id, index < at ? "done" : index === at ? "now" : "next"]),
@@ -94,23 +105,24 @@ export function orderSteps({ group, paid, total, invoiced }: DealFacts): DealSte
   };
 }
 
-/** The step a deal stands at, counted from one; with nothing left to do it has reached the last and stands at none. */
-export function stepReached(steps: DealSteps): { number: number; id: DealStepId | null } {
-  const at = DEAL_STEPS.findIndex((id) => steps[id] === "now");
-  return at < 0
-    ? { number: DEAL_STEPS.length, id: null }
-    : { number: at + 1, id: DEAL_STEPS[at] ?? null };
-}
+/** Accepted: its order and the contract are being drawn up, and the customer does not see them yet. */
+const TAKEN_QUOTES: ReadonlySet<string> = new Set(["ACCEPTED", "CONVERTED"]);
+const CLOSED_QUOTES: ReadonlySet<string> = new Set(["EXPIRED", "CANCELLED"]);
 
-/** A quote that no order has come of yet: the first paper, and all the rest to come. */
-export function quoteSteps(open: boolean): DealSteps {
+/**
+ * A quote that no order can be seen of yet: the first paper, and all the rest to come; none will follow one that is
+ * closed. A status newer than this FE is not taken for a closed one.
+ */
+export function quoteSteps(status: string | null | undefined): DealSteps {
+  if (status && TAKEN_QUOTES.has(status)) return orderSteps({ group: "CONTRACT_UPDATING" });
+  const rest = status && !CLOSED_QUOTES.has(status) ? "next" : "off";
   return {
-    quote: open ? "now" : "off",
-    contract: open ? "next" : "off",
-    payments: open ? "next" : "off",
-    production: open ? "next" : "off",
-    shipping: open ? "next" : "off",
-    invoices: open ? "next" : "off",
+    quote: rest === "next" ? "now" : "off",
+    contract: rest,
+    payments: rest,
+    production: rest,
+    shipping: rest,
+    invoices: rest,
   };
 }
 

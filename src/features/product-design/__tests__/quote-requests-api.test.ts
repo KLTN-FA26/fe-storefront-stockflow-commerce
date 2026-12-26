@@ -270,7 +270,8 @@ describe("quote-requests: the customer's edit", () => {
       requestId: asked.request.id,
       version: asked.request.version,
     });
-    expect(withdrawn.request).toMatchObject({ status: "CLOSED", lineCount: 0, version: 1 });
+    // Closed as the BE closes it: what was asked stays on it.
+    expect(withdrawn.request).toMatchObject({ status: "CLOSED", lineCount: 1, version: 1 });
     expect(withdrawn.request.closedOutcome ?? null).toBeNull();
     // A stale version withdraws nothing.
     const other = await addProjectQuoteLines(id, { lines: [{ designId: approved, cartons: 4 }] });
@@ -294,7 +295,7 @@ describe("quote-requests: the customer's edit", () => {
       requestId: asked.request.id,
       version: asked.request.version,
     });
-    expect(emptied.request).toMatchObject({ status: "CLOSED", version: 1, lineCount: 0 });
+    expect(emptied.request).toMatchObject({ status: "CLOSED", version: 1, lineCount: 1 });
     expect(
       await errorOf(
         editProjectQuoteRequest(id, {

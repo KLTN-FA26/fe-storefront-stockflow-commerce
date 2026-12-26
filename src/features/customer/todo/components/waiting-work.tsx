@@ -101,7 +101,7 @@ const OFFERS = [
   {
     href: STORE_ROUTES.design.projects,
     title: "Mở dự án thiết kế",
-    says: "Các mẫu đang vẽ, gom theo từng dự án để xin một báo giá.",
+    says: "Các mẫu đang vẽ và mẫu đã duyệt, gom theo từng dự án.",
   },
   {
     href: STORE_ROUTES.chat.list,

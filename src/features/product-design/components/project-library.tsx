@@ -1,10 +1,8 @@
 "use client";
 
-import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Notice } from "@/components/storefront/desk/notice";
-import { Button } from "@/components/ui/button";
 
 import { describeProjectError } from "../errors";
 import { useDeleteLibraryItem } from "../library-mutations";
@@ -14,59 +12,6 @@ import { AskFirstDialog } from "./ask-first-dialog";
 import { LibraryImages, LibrarySkeleton, LibraryTexts } from "./project-library-panels";
 
 import type { DesignProject, LibraryImage, LibraryItem, LibraryText } from "../types";
-
-/** Open or not is in the address (`?view=library`), so a reload or a shared link keeps it. */
-const viewParam = parseAsStringLiteral(["designs", "library"]).withDefault("designs");
-
-/** The project's own pictures and texts, under its designs: rarely needed here, so closed until asked for. */
-export function ProjectLibraryBlock({
-  project,
-  settled,
-}: {
-  project: DesignProject;
-  /** What stands above has its height: a link to the library can be brought to it. */
-  settled: boolean;
-}) {
-  const [view, setView] = useQueryState("view", viewParam);
-  const open = view === "library";
-  const [linked] = useState(open);
-  const block = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (linked && settled) block.current?.scrollIntoView({ block: "start" });
-  }, [linked, settled]);
-  return (
-    <section
-      ref={block}
-      aria-labelledby="project-library-title"
-      className="border-border-strong scroll-mt-[calc(var(--header-h)+1.5rem)] border-t pt-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-        <div>
-          <h2 id="project-library-title" className="text-sub font-semibold">
-            Thư viện dự án
-          </h2>
-          <p className="text-support text-ink-secondary">
-            Ảnh và mẫu chữ dùng chung cho mọi bản trong dự án.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          aria-expanded={open}
-          aria-controls="project-library"
-          onClick={() => void setView(open ? null : "library")}
-        >
-          {open ? "Thu gọn" : "Mở thư viện"}
-        </Button>
-      </div>
-      {open ? (
-        <div id="project-library" className="mt-8">
-          <ProjectLibrary project={project} />
-        </div>
-      ) : null}
-    </section>
-  );
-}
 
 /**
  * The project's library (spec 2026-11-12 §5): its images (upload, n/30, delete with a confirmation) and the saved text
@@ -98,7 +43,15 @@ export function ProjectLibrary({ project }: { project: DesignProject }) {
     setRemoving(item);
   };
   return (
-    <div className="space-y-12">
+    <section aria-labelledby="project-library-title" className="space-y-10">
+      <div>
+        <h2 id="project-library-title" className="sr-only">
+          Thư viện dự án
+        </h2>
+        <p className="text-support text-ink-secondary">
+          Ảnh và mẫu chữ dùng chung cho mọi bản trong dự án.
+        </p>
+      </div>
       <LibraryImages
         projectId={project.id}
         images={items.filter((item): item is LibraryImage => item.kind === "IMAGE")}
@@ -126,6 +79,6 @@ export function ProjectLibrary({ project }: { project: DesignProject }) {
       >
         {`“${removing?.name ?? ""}” sẽ bị xóa khỏi thư viện. Các bản đã dùng nó không bị ảnh hưởng, kể cả bản đã gửi duyệt.`}
       </AskFirstDialog>
-    </div>
+    </section>
   );
 }

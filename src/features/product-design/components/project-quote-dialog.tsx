@@ -98,11 +98,7 @@ function ProjectQuoteForm({ onClose, ...props }: Props) {
     return (
       <>
         {head}
-        <QuoteRequestSent
-          updated={!ask.data.created}
-          projectId={project.id}
-          merge={ask.data.request.merge}
-        />
+        <QuoteRequestSent updated={!ask.data.created} request={ask.data.request} />
         <DialogFooter className="gap-3">
           <Button type="button" className={ACTION_BUTTON} onClick={onClose}>
             Đóng

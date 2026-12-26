@@ -222,28 +222,6 @@ describe("quote request progress: component", () => {
     expect(await screen.findByText(/^Đang tính giá/)).toHaveTextContent("Đang tính giá, Quá hạn");
   });
 
-  it("gives the progress an anchor of its own request and scrolls to it once it has loaded", async () => {
-    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    window.history.replaceState(null, "", `#quote-progress-${requestId}`);
-    try {
-      answer(() => pricing);
-      renderWithProviders(<QuoteRequestProgress requestId={requestId} />);
-      const list = await screen.findByRole("list", { name: "Tiến độ yêu cầu báo giá" });
-      expect(list.closest(`#quote-progress-${requestId}`)).not.toBeNull();
-      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
-    } finally {
-      window.history.replaceState(null, "", "#");
-    }
-  });
-
-  it("does not scroll when the page was opened for another anchor", async () => {
-    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    answer(() => pricing);
-    renderWithProviders(<QuoteRequestProgress requestId={requestId} />);
-    await screen.findByRole("list", { name: "Tiến độ yêu cầu báo giá" });
-    expect(scroll).not.toHaveBeenCalled();
-  });
-
   it("shows nothing for a request the BE does not answer for (404)", async () => {
     const get = answer(() => {
       throw new ApiError(404, "NOT_FOUND", "Quote request not found");

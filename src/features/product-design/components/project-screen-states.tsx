@@ -10,58 +10,30 @@ import { PageNotice } from "@/components/storefront/page-notice";
 import { cn } from "@/lib/cn";
 
 import { describeProjectError } from "../errors";
-import { coverColumns } from "./project-cover";
 import { ProjectDesignsSkeleton } from "./project-designs";
 
 const projectPage = { href: STORE_ROUTES.design.projects, label: "Dự án thiết kế" };
 
-/** The slip's place, while what was asked is read. */
-export function RequestSkeleton() {
-  const block = "bg-bg-muted rounded-[var(--r-sm)]";
-  return (
-    <div
-      role="status"
-      aria-label="Đang tải yêu cầu báo giá"
-      data-sheet=""
-      className="bg-bg-surface px-6 pt-6 pb-6 shadow-[var(--sh-leaf)]"
-    >
-      <div className="animate-pulse motion-reduce:animate-none">
-        <div className={cn(block, "h-6 w-2/3")} />
-        <div className={cn(block, "mt-6 h-16")} />
-        <div className={cn(block, "mt-3 h-16")} />
-        <div className={cn(block, "mt-6 h-11 w-2/5")} />
-      </div>
-    </div>
-  );
-}
-
-/** The page as it will be, before its project is read: the cover, two designs, the slip. */
+/** The page as it will be, before its project is read: the cover, and the designs under it. */
 export function ProjectSkeleton() {
   const bar = "bg-ink-primary/15 animate-pulse rounded-[var(--r-sm)] motion-reduce:animate-none";
   return (
     <div data-full="">
-      <DeskCover tone="slate">
-        <div role="status" aria-label="Đang tải dự án" className={coverColumns}>
-          <div>
+      <DeskCover tone="slate" foot={<div aria-hidden="true" className="min-h-12" />}>
+        <div
+          role="status"
+          aria-label="Đang tải dự án"
+          className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5"
+        >
+          <div className="min-w-0 flex-1 basis-[28rem]">
             <DeskBack href={projectPage.href}>{projectPage.label}</DeskBack>
-            <div className={cn(bar, "mt-2 h-12 w-3/4")} />
-            <div className={cn(bar, "mt-3 h-6 w-3/5")} />
+            <div className={cn(bar, "mt-1 h-13 w-3/5")} />
           </div>
-          <div className="lg:self-end">
-            <div className={cn(bar, "h-8 w-2/5")} />
-            <div className={cn(bar, "mt-3 h-6 w-3/5")} />
-            <div className={cn(bar, "mt-5 h-13 w-48")} />
-          </div>
+          <div className={cn(bar, "h-13 w-52")} />
         </div>
       </DeskCover>
-      <div
-        className={cn(
-          deskColumn,
-          "grid gap-x-16 gap-y-12 pt-10 pb-20 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start",
-        )}
-      >
+      <div className={cn(deskColumn, "pt-8 pb-20")}>
         <ProjectDesignsSkeleton />
-        <RequestSkeleton />
       </div>
     </div>
   );

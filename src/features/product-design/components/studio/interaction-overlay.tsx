@@ -5,6 +5,7 @@ import { useImperativeHandle, useRef, type Ref } from "react";
 import { cn } from "@/lib/cn";
 
 import { groupIdOf, type PointMm, type RectMm } from "../../engine";
+import { both } from "./both";
 import { selectionAt, useSelection } from "./selection";
 import {
   HANDLE_HALF_PX,
@@ -20,6 +21,7 @@ import { hasCoarsePointer } from "./stage-resolution";
 import { useEditorState, useStudio } from "./studio-context";
 import { useTextEditing } from "./text-editing";
 import { useBrushGesture } from "./use-brush-gesture";
+import type { GrabView } from "./use-stage-pan";
 import { useStagePointer } from "./use-stage-pointer";
 import { TARGET_ARM_PX, TARGET_RADIUS_PX } from "./viewer-marks";
 
@@ -35,14 +37,6 @@ export type OverlayHandle = { cancelGesture(): void };
 
 const pointsAttr = (points: PointMm[]) => points.map((p) => `${p.x},${p.y}`).join(" ");
 
-/** One handler that runs `first`, then `second`: each decides from the tool whether the event is its own. */
-const both =
-  <E,>(first: (event: E) => void, second: (event: E) => void) =>
-  (event: E) => {
-    first(event);
-    second(event);
-  };
-
 /**
  * The SVG layer over the stage canvas, in the canvas's CSS px (`cssPxPerMm` from the flat mm of `bounds`): the
  * outline of the selected element (or group of texts), its four corner scale handles and its rotate handle (none
@@ -51,17 +45,20 @@ const both =
  * the pointer (`useStagePointer`, which decides from the geometry what a press is on; the transparent hit circles
  * only let a press outside the canvas reach the layer), and with the brush or the eraser it takes it for drawing
  * (`useBrushGesture`); with any other tool the pointer goes through to the stage. A double click on a text opens it
- * for editing. `ref` lets the stage end the gesture of the tool when a second finger turns it into a pinch.
+ * for editing. A press the select tool has nothing to move with is handed to `grabView`. `ref` lets the stage end the
+ * gesture of the tool when a second finger turns it into a pinch.
  */
 export function InteractionOverlay({
   cssPxPerMm: k,
   bounds,
   onActivate,
+  grabView,
   ref,
 }: {
   cssPxPerMm: number;
   bounds: RectMm;
   onActivate: () => void;
+  grabView: GrabView;
   ref?: Ref<OverlayHandle>;
 }) {
   const { surfaces, sizer } = useStudio();
@@ -87,6 +84,7 @@ export function InteractionOverlay({
     hitRadiusPx: r,
     onActivate,
     onEditText: editText,
+    grabView,
   });
   const brush = useBrushGesture({ toFlat, onActivate });
   useImperativeHandle(ref, () => ({

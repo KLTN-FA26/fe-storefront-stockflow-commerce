@@ -64,8 +64,12 @@ export const STORE_ROUTES = {
     detail: (id: string) => `/design/${id}`,
     projects: "/design/projects",
     project: (id: string) => `/design/projects/${id}`,
-    /** The project page with its quote request open at once ("Xin báo giá" on a design, UX round 3 K3). */
-    projectQuote: (id: string) => `/design/projects/${id}?ask=quote`,
+    /**
+     * The project page with the ask for a quote open at once ("Xin báo giá" on a design, UX round 3 K3), over that
+     * design when it is named. What was asked is followed among the quotes (`account.quotes`), not here.
+     */
+    projectQuote: (id: string, designId?: string) =>
+      `/design/projects/${id}?ask=quote${designId ? `&design=${encodeURIComponent(designId)}` : ""}`,
   },
   /**
    * The print samples to approve per SKU (D137). The BE's permission route, its bell notice and its e-mail link all name
@@ -123,10 +127,14 @@ export const STORE_ROUTES = {
       list: "/account/returns",
       detail: (id: string) => `/account/returns/${id}`,
     },
-    /** The quotes Sales sent the customer (kltn-docs 14, WF-02 D2). */
+    /** What the customer asked to be quoted, and the quotes Sales sent (kltn-docs 14, WF-02 D2). */
     quotes: {
       list: "/account/quotes",
+      ofProject: (projectId: string) =>
+        `/account/quotes?projectId=${encodeURIComponent(projectId)}`,
       detail: (id: string) => `/account/quotes/${id}`,
+      /** One request, until its quote is there. The BE gives a request only among those of its project. */
+      request: (projectId: string, id: string) => `/account/quotes/requests/${projectId}/${id}`,
     },
     /** The customer's installments to pay, overdue and due first (SF-UX-39). */
     payments: "/account/payments",

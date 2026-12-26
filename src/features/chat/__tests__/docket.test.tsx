@@ -177,6 +177,19 @@ describe("the docket beside the talk", () => {
     );
   });
 
+  it("shows how far the order has come, by the count its list has", async () => {
+    const docket = renderDocket();
+    await docket.findByRole("heading", { name: "Ly giấy 12oz logo xanh" });
+    expect(docket.getByRole("img", { name: "Bước 4 trên 9: Thanh toán" })).toBeInTheDocument();
+  });
+
+  it("draws no line for a deal that was called off: a full one would read as finished", async () => {
+    const contexts = [context("ORDER", ORDER_ID, "SO-1", "CANCELLED", "03")];
+    const docket = renderDocket({ conversation: talk({ contexts }) });
+    expect(await docket.findByText("Đã hủy")).toBeInTheDocument();
+    expect(docket.queryByRole("img", { name: /bước/i })).not.toBeInTheDocument();
+  });
+
   it("names the documents the deal does not hold, the newest first, never one of our own", async () => {
     const docket = renderDocket({ contractOrders: { "k-1": ORDER_ID } });
     await docket.findByRole("heading", { name: "Ly giấy 12oz logo xanh" });

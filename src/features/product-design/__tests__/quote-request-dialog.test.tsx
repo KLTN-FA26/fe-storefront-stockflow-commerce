@@ -23,16 +23,18 @@ import { StatusBanner } from "../components/studio/status-banner";
 import type { Design } from "../types";
 import { designBackend, type DesignBackend } from "./design-backend";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 /** A day the picker offers (its years reach five ahead) and the "not in the past" rule allows. */
 const FUTURE_DAY = `${new Date().getFullYear() + 1}-12-31`;
 
-// "Thêm vào yêu cầu báo giá của dự án" on one design (owner decision 2026-12-01, BE PR #560) over the
+// "Xin báo giá" on one design (owner decision 2026-12-01, BE PR #560) over the
 // design mock: offered on a design of a project that can join its request, the body sent to
 // `quote-request-lines`, the open request it starts from, approval gating, the BE's refusals,
 // and the permission that offers it.
 
 const { draft, returned, approved } = MOCK_DESIGN_IDS;
-const LABEL = "Thêm vào yêu cầu báo giá của dự án";
+const LABEL = "Xin báo giá";
 // Several mock round trips (~0.2 s each) per test: room for a loaded parallel run.
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -91,7 +93,7 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>, design: Desi
 const lineCalls = () =>
   backend.post.mock.calls.filter(([url]) => String(url).endsWith("/quote-request-lines"));
 
-describe("Thêm vào yêu cầu báo giá của dự án", () => {
+describe("Xin báo giá: a design of a project", () => {
   it("is an approved design's solid button and opens a request through quote-request-lines (201)", async () => {
     const user = userEvent.setup();
     const { id, designs } = await projectWith(approved);
@@ -234,11 +236,17 @@ describe("Thêm vào yêu cầu báo giá của dự án", () => {
     // The seeded approved design is in no project: there is no request for it to join.
     const loose = await getDesign(approved);
     expect(loose.project).toBeNull();
-    const view = renderWithProviders(<StatusBanner design={loose} />);
-    // Its way to a quote is "Xin báo giá", which picks or makes a project first (UX round 3, K3).
-    await screen.findByRole("button", { name: `Xin báo giá: ${loose.name}` }, FIRST_READ);
-    expect(screen.queryByRole("button", { name: new RegExp(LABEL) })).toBeNull();
-    view.unmount();
+    const alone = renderButton(loose);
+    await permissionsRead();
+    expect(screen.queryByRole("button")).toBeNull();
+    alone.unmount();
+    // Its way to a quote goes by the same name, and picks or makes a project first (UX round 3, K3).
+    const banner = renderWithProviders(<StatusBanner design={loose} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: `${LABEL}: ${loose.name}` }, FIRST_READ),
+    );
+    expect(await screen.findByLabelText("Tên dự án", undefined, FIRST_READ)).toBeInTheDocument();
+    banner.unmount();
 
     const { designs } = await projectWith(draft);
     backend.get.mockClear();

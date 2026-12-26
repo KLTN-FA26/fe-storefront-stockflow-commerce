@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 
-import { DEAL_STEPS, stepReached } from "@/lib/domain/deal-steps";
 import { cn } from "@/lib/cn";
+import { stepOf } from "@/lib/domain/order-way";
 
 import { PathLine } from "@/components/storefront/desk/path-line";
 
@@ -52,9 +52,9 @@ export function DocketDeal({
   onJump: JumpTo;
   children: ReactNode;
 }) {
-  const { goods, name, day } = useDealGoods(messageDealOf(deal));
-  const docket = docketOf(deal, timeline, own);
-  const place = stepReached(docket.steps);
+  const { goods, name, day, group } = useDealGoods(messageDealOf(deal));
+  const docket = docketOf(deal, timeline, own, group);
+  const step = docket.place && stepOf(docket.place);
   const request = deal.requests.find(({ messageId }) => messageId);
   const [ask] = own;
   const note = ask ? askNote(ask) : null;
@@ -81,14 +81,14 @@ export function DocketDeal({
         </h2>
         <p className="mt-0.5 flex items-baseline justify-between gap-4">
           <span className="text-sub leading-tight font-semibold text-pretty">{docket.state}</span>
-          {place.id ? (
+          {step ? (
             <span aria-hidden="true" className="text-note shrink-0 tabular-nums">
-              Bước {place.number}/{DEAL_STEPS.length}
+              {step}
             </span>
           ) : null}
         </p>
         {note ? <p className="text-note mt-1 tabular-nums">{capital(note)}</p> : null}
-        <PathLine steps={docket.steps} className="mt-3" />
+        {docket.place ? <PathLine place={docket.place} className="mt-3" /> : null}
       </div>
       {ask ? <NextStep ask={ask} onJump={onJump} /> : null}
       <OtherAsks asks={others} deals={deals} shown={deal} onJump={onJump} />

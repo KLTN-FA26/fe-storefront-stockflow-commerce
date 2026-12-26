@@ -1,7 +1,8 @@
 import { QUOTE_REQUEST_LABELS } from "@/constants/quote-request";
 import { QUOTE_SUPPLEMENT_LABELS } from "@/constants/quote-supplement";
+import { orderGroupOf } from "@/lib/domain/order-group";
 import { hasUnsellableLine } from "@/lib/domain/quote-purchasability";
-import { ORDER_STATUS, QUOTE_STATUS, type OrderDisplayGroupKey } from "@/lib/domain/status-map";
+import { ORDER_STATUS, QUOTE_STATUS } from "@/lib/domain/status-map";
 import type { SemanticTone } from "@/lib/domain/types";
 import { daysLeftText, formatDate, formatDateTime } from "@/lib/format/date";
 
@@ -95,42 +96,14 @@ export const isQuoteStatusFilter = (value: string | null | undefined): value is 
   value != null && (QUOTE_STATUS_FILTERS as readonly string[]).includes(value);
 
 /**
- * The order's own status (BE QuoteResponse.Order#status) as the customer reads it: the label of
- * its status group (lib/domain ORDER_STATUS), so the quote and the order page agree. A status this
- * FE does not know reads "Đang xử lý".
+ * "Chờ ký hợp đồng" → "Đơn chờ ký hợp đồng": where the order made from a quote stands, by its own status (BE
+ * QuoteResponse.Order#status) in the words of its page.
  */
-const ORDER_GROUP_OF_STATUS: Readonly<Record<string, OrderDisplayGroupKey>> = {
-  PENDING_CONTRACT: "AWAITING_CONTRACT",
-  PENDING_PAYMENT: "AWAITING_PAYMENT",
-  ON_HOLD: "UNDER_REVIEW",
-  CONFIRMED: "CONFIRMED",
-  AWAITING_STOCK: "AWAITING_STOCK",
-  IN_PRODUCTION: "IN_PRODUCTION",
-  READY_TO_FULFILL: "PREPARING",
-  PICKING: "PREPARING",
-  PACKED: "PREPARING",
-  PARTIALLY_FULFILLED: "PREPARING",
-  IN_FULFILMENT: "PREPARING",
-  SHIPPED: "SHIPPING",
-  DELIVERY_FAILED: "SHIPPING",
-  DELIVERED: "DELIVERED",
-  RETURN_REQUESTED: "RETURN_REQUESTED",
-  RETURNED: "RETURNED",
-  REFUNDED: "RETURNED",
-  PARTIALLY_REFUNDED: "PARTIALLY_RETURNED",
-  COMPLETED: "COMPLETED",
-  CANCELLED: "CANCELLED",
-  CLOSED: "CLOSED",
-};
-
-export const convertedOrderStatusLabel = (status: string): string =>
-  ORDER_STATUS[ORDER_GROUP_OF_STATUS[status] ?? "UNKNOWN"].label;
-
-/** "Chờ ký hợp đồng" → "Đơn chờ ký hợp đồng": where the order made from a quote stands. */
 function orderStands(status: string): string {
+  const group = orderGroupOf(status);
   // The BE leaves an order SHIPPED when its goods were brought back too: it may be at the door, or waiting for an answer.
-  if (status === "SHIPPED") return "Đơn đang ở bước giao hàng";
-  const label = convertedOrderStatusLabel(status);
+  if (group === "SHIPPING") return "Đơn đang ở bước giao hàng";
+  const { label } = ORDER_STATUS[group];
   return `Đơn ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 }
 

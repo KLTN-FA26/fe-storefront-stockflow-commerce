@@ -24,12 +24,12 @@ export function signOut() {
   useAuthStore.setState({ user: null, tokens: null, isAuthenticated: false });
 }
 
-/** App providers for a screen test: a fresh query cache that never retries, and nuqs URL state. */
+/** App providers for a screen test: a query cache that never retries, fresh unless given, and nuqs URL state. */
 export function renderWithProviders(
   ui: ReactNode,
-  opts: { searchParams?: string; onUrlUpdate?: OnUrlUpdateFunction } = {},
+  opts: { searchParams?: string; onUrlUpdate?: OnUrlUpdateFunction; client?: QueryClient } = {},
 ) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = opts.client ?? new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>
       <NuqsTestingAdapter

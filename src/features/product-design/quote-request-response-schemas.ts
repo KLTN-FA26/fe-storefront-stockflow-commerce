@@ -101,7 +101,7 @@ export const cartonsSchema = z
  */
 export const desiredDeliveryDateSchema = localDate.refine((date) => date >= vnToday(), DATE_PAST);
 
-/** One design's line, as "Thêm vào yêu cầu báo giá của dự án" on that design types it. */
+/** One design's line, as "Xin báo giá" on that design types it. */
 export const quoteRequestInputSchema = z.object({
   cartons: cartonsSchema,
   desiredDeliveryDate: desiredDeliveryDateSchema.optional(),

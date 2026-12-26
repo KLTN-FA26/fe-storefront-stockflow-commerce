@@ -1,5 +1,6 @@
 import { ORDER_INVOICES_LABELS } from "@/constants/order-invoices";
-import { DEAL_PLACE, orderSteps, type DealStepId, type DealSteps } from "@/lib/domain/deal-steps";
+import { orderSteps, stepAt, type DealStepId, type DealSteps } from "@/lib/domain/deal-steps";
+import { placeOfOrder, type OrderPlace } from "@/lib/domain/order-way";
 import { invoiceNumberText, type CustomerEInvoice } from "@/lib/einvoices";
 import { formatDate } from "@/lib/format/date";
 import { formatNumber } from "@/lib/format/number";
@@ -10,6 +11,7 @@ import { contractStateMeta } from "./contract-labels";
 import type { OpenDelivery } from "./delivery-words";
 import { DELIVERY_STATE_LABEL } from "./labels";
 import { displayGroup } from "./lifecycle";
+import { hasGoodsOnTheRoad } from "./order-tracking-rules";
 import { productionFact } from "./production-words";
 import { refundWords } from "./refund-words";
 import { hasBeenDelivered } from "./selectors";
@@ -17,13 +19,12 @@ import { hasBeenDelivered } from "./selectors";
 import type { Contract } from "./contract-schemas";
 import type { Order, OrderCard } from "./types";
 
-/** The steps of an order in a list: what its row says of the payments, and nothing asked of the invoices. */
-export const cardSteps = (order: OrderCard): DealSteps =>
-  orderSteps({
-    group: displayGroup(order),
-    paid: order.installmentsPaid,
-    total: order.installmentsTotal,
-  });
+/** How far an order of a list has come. `open`: its row speaks of a delivery that is not settled, not of its state. */
+export const cardPlace = (
+  order: Pick<OrderCard, "status" | "statusGroup" | "deliveryState">,
+  open: boolean,
+): OrderPlace | null =>
+  placeOfOrder(displayGroup(order), open ? "open" : hasGoodsOnTheRoad(order) ? "out" : null);
 
 /** What has been read of an order beside itself; undefined while it has not. */
 export interface OrderPapers {
@@ -85,6 +86,7 @@ export function orderSheets(
   const owed = refundWords(refund);
   const steps = orderSteps({
     group: displayGroup(order),
+    wentOut: hasGoodsOnTheRoad(order),
     paid,
     total,
     invoiced: invoices && invoices.length > 0,
@@ -123,9 +125,11 @@ export function orderSheets(
  * The paper to open an order on, told by the order alone so that it stays the one that lies open while the others are
  * read: where the work stands; once the goods came, how they came; of a cancelled order, what becomes of the money.
  */
-export function openingSheet(order: Pick<Order, "status" | "statusGroup">): DealStepId {
+export function openingSheet(
+  order: Pick<Order, "status" | "statusGroup" | "deliveryState">,
+): DealStepId {
   const group = displayGroup(order);
   if (group === "CANCELLED") return "payments";
-  const place = DEAL_PLACE[group];
-  return place === null || place === "invoices" ? "shipping" : place;
+  const step = stepAt({ group, wentOut: hasGoodsOnTheRoad(order) });
+  return step === null || step === "invoices" ? "shipping" : step;
 }

@@ -205,6 +205,30 @@ describe("project conversations and dossier", () => {
     );
   });
 
+  it.each([
+    ["we have not answered", { status: "OPEN", outcome: null }],
+    ["whose quote is being written", { status: "CLOSED", outcome: "QUOTED" }],
+    ["we closed", { status: "CLOSED", outcome: "CLOSED_BY_STAFF" }],
+  ])("opens a request %s on its own page, never the design project", async (_, over) => {
+    const requestId = "5a1e0000-0000-4000-8000-0000000000d1";
+    vi.spyOn(api, "get").mockImplementation(async (url) => ({
+      data:
+        url === "/identity/me/permissions"
+          ? { roles: ["CUSTOMER"], permissions: ["chat-conversations:READ"], dataScope: "OWN" }
+          : {
+              ...dossier,
+              quotes: [],
+              requests: [{ id: requestId, lineCount: 1, approvedCount: 1, card: null, ...over }],
+            },
+    }));
+    renderWithProviders(<ProjectPapers projectId={project.id} />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Hồ sơ cả dự án" }));
+    expect(await screen.findByRole("link", { name: /^1 thiết kế/ })).toHaveAttribute(
+      "href",
+      `/account/quotes/requests/${project.id}/${requestId}`,
+    );
+  });
+
   it("does not offer a dossier without read permission", async () => {
     vi.spyOn(api, "get").mockResolvedValue({
       data: { roles: ["CUSTOMER"], permissions: [], dataScope: "OWN" },

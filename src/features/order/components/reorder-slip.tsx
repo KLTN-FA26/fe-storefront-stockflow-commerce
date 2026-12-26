@@ -67,12 +67,20 @@ export function ReorderSlip({
           <p className="text-note text-ink-secondary mt-1 text-pretty">
             Nhân viên kinh doanh trả lời trong phần chat của dự án.
           </p>
-          <Link
-            href={STORE_ROUTES.chat.about("DESIGN_PROJECT", projectId)}
-            className={`${cta({ look: "outline" })} mt-4`}
-          >
-            Mở chat của dự án
-          </Link>
+          <div className="mt-4 grid gap-2">
+            <Link
+              href={STORE_ROUTES.account.quotes.ofProject(projectId)}
+              className={cta({ look: "outline" })}
+            >
+              Xem yêu cầu báo giá
+            </Link>
+            <Link
+              href={STORE_ROUTES.chat.about("DESIGN_PROJECT", projectId)}
+              className={cta({ look: "outline" })}
+            >
+              Mở chat của dự án
+            </Link>
+          </div>
         </div>
       ) : goods.length > 0 ? (
         <div className="mt-5 grid gap-2">{children}</div>

@@ -110,6 +110,23 @@ it("maps a quote merge decision's project link to the customer project", () => {
   expect(resolveNotificationLink("/design-projects/" + id)).toBe("/design/projects/" + id);
 });
 
+describe("notificationTarget — what became of a merge ask is among the quotes, not where designs are drawn", () => {
+  const project = "11111111-1111-4111-8111-111111111111";
+  const link = resolveNotificationLink(`/design-projects/${project}`);
+
+  it("opens the quotes of the project the ask was made for", () => {
+    expect(notificationTarget({ category: "QUOTE_MERGE_ASK", link, sourceId: project })).toBe(
+      `/account/quotes?projectId=${project}`,
+    );
+  });
+
+  it("still opens the project for a notice about its designs, and for one that names no project", () => {
+    const page = `/design/projects/${project}`;
+    expect(notificationTarget({ category: "DESIGN_REVIEW", link, sourceId: project })).toBe(page);
+    expect(notificationTarget({ category: "QUOTE_MERGE_ASK", link, sourceId: null })).toBe(page);
+  });
+});
+
 describe("notificationTarget — PRINT_SAMPLE opens the samples page (D137), QUOTE its quote", () => {
   const round = "5a3e0002-0000-4000-8000-000000000002";
   const page = `/my-designs/print-samples?round=${round}`;

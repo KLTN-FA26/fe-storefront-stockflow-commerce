@@ -1,25 +1,20 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, type PointerEvent, type RefObject } from "react";
+import { useRef, type PointerEvent } from "react";
 
 import { useStudio } from "./studio-context";
+import type { Grip, StageGrip } from "./use-stage-grip";
 
 /** Fingers closer than this when they land count as this far apart, so the zoom ratio stays sane. */
 const MIN_SPAN_PX = 24;
 
 type Touch = { x: number; y: number };
-/**
- * Two fingers down: `span` and `zoom` are what a spread is measured against; (`fx`, `fy`) is the
- * point of the canvas under the fingers' midpoint, as fractions of its box (they do not change with
- * the zoom); `mid` is where the midpoint is now.
- */
+/** Two fingers down: `span` and `zoom` are what a spread is measured against, `grip` is what is between them. */
 type Pinch = {
   ids: readonly [number, number];
   span: number;
   zoom: number;
-  fx: number;
-  fy: number;
-  mid: Touch;
+  grip: Grip;
 };
 
 const measure = (a: Touch, b: Touch) => ({
@@ -37,59 +32,30 @@ const measure = (a: Touch, b: Touch) => ({
  * sequence: fingers whose lift was never reported (the browser took them for scrolling, the page
  * lost focus) are forgotten then, so they cannot turn the next single finger into a pinch.
  *
- * The scroll catches up after the zoom has been laid out (`zoom` is the editor's, read by the
- * stage). Spread the fingers past the zoom limit and the spread is re-based there, so the zoom
- * answers as soon as they turn back. Returns the handlers for the stage viewport, which must take
- * no touch scrolling of its own (`touch-action: none`).
+ * Spread the fingers past the zoom limit and the spread is re-based there, so the zoom answers as
+ * soon as they turn back. Returns the handlers for the stage viewport, which must take no touch
+ * scrolling of its own (`touch-action: none`).
  */
 export function useStagePinch({
-  viewportRef,
-  canvasRef,
-  zoom,
+  grip: { take, zoomTo },
   onStart,
 }: {
-  viewportRef: RefObject<HTMLElement | null>;
-  canvasRef: RefObject<HTMLElement | null>;
-  zoom: number;
+  grip: StageGrip;
   onStart: () => void;
 }) {
   const { editor } = useStudio();
   const touches = useRef(new Map<number, Touch>());
   const pinch = useRef<Pinch | null>(null);
-  /** A zoom change is on its way to the DOM: the scroll is set once it has been laid out. */
-  const settling = useRef(false);
-
-  /** Scrolls the viewport so the pinched point of the canvas is under the fingers' midpoint. */
-  const hold = useCallback(() => {
-    const grip = pinch.current;
-    const scroller = viewportRef.current;
-    const canvas = canvasRef.current;
-    if (!grip || !scroller || !canvas) return;
-    const box = canvas.getBoundingClientRect();
-    if (!(box.width > 0) || !(box.height > 0)) return;
-    scroller.scrollLeft += box.left + grip.fx * box.width - grip.mid.x;
-    scroller.scrollTop += box.top + grip.fy * box.height - grip.mid.y;
-  }, [viewportRef, canvasRef]);
-
-  useLayoutEffect(() => {
-    if (!settling.current) return;
-    settling.current = false;
-    hold();
-  }, [zoom, hold]);
 
   const begin = () => {
     const [first, second] = [...touches.current.entries()];
     if (!first || !second) return;
     const { mid, span } = measure(first[1], second[1]);
-    const box = canvasRef.current?.getBoundingClientRect();
-    const laidOut = box !== undefined && box.width > 0 && box.height > 0;
     pinch.current = {
       ids: [first[0], second[0]],
       span: Math.max(span, MIN_SPAN_PX),
       zoom: editor.store.getState().zoom,
-      fx: laidOut ? (mid.x - box.left) / box.width : 0.5,
-      fy: laidOut ? (mid.y - box.top) / box.height : 0.5,
-      mid,
+      grip: take(mid.x, mid.y),
     };
     onStart();
   };
@@ -113,22 +79,19 @@ export function useStagePinch({
     touch.x = event.clientX;
     touch.y = event.clientY;
 
-    const grip = pinch.current;
-    const [a, b] = grip?.ids.map((id) => touches.current.get(id)) ?? [];
-    if (!grip || !a || !b || !grip.ids.includes(event.pointerId)) return;
+    const now = pinch.current;
+    const [a, b] = now?.ids.map((id) => touches.current.get(id)) ?? [];
+    if (!now || !a || !b || !now.ids.includes(event.pointerId)) return;
     const { mid, span } = measure(a, b);
-    grip.mid = mid;
+    now.grip.x = mid.x;
+    now.grip.y = mid.y;
 
-    const before = editor.store.getState().zoom;
-    const wanted = (grip.zoom * span) / grip.span;
-    editor.setZoom(wanted);
-    const applied = editor.store.getState().zoom;
+    const wanted = (now.zoom * span) / now.span;
+    const applied = zoomTo(wanted, now.grip);
     if (applied !== wanted) {
-      grip.zoom = applied;
-      grip.span = Math.max(span, MIN_SPAN_PX);
+      now.zoom = applied;
+      now.span = Math.max(span, MIN_SPAN_PX);
     }
-    if (applied !== before) settling.current = true;
-    if (!settling.current) hold();
   };
 
   const onPointerEnd = (event: PointerEvent<HTMLElement>) => {

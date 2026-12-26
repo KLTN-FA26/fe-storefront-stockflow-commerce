@@ -6,10 +6,11 @@ import { useSeen } from "@/hooks/use-seen";
 import { daysUntil, formatDate } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
 import { formatNumber } from "@/lib/format/number";
-import { deliveryAskState, useOrderFace, type DeliveryAsk } from "@/lib/orders/face";
+import { useOrderFace, type DeliveryAsk } from "@/lib/orders/face";
 
+import { DELIVERY_STATE_LABEL } from "../labels";
 import { ORDER_DISPLAY_META, displayGroup } from "../lifecycle";
-import { cardSteps } from "../order-steps";
+import { cardPlace } from "../order-steps";
 import { orderItemsSummary } from "../selectors";
 
 import type { OrderCard } from "../types";
@@ -42,19 +43,15 @@ function noteOf(order: OrderCard, ask: DeliveryAsk | null | undefined, now: Date
   return dueText(order, now) ?? (awaitsCompany(order) ? "Quý khách đã ký, chờ công ty ký" : null);
 }
 
-/** What the order says of itself. Goods brought back leave it "on its way" (BE: SHIPPED), so its delivery speaks first. */
-function stateOf(order: OrderCard, ask: DeliveryAsk | null | undefined): string {
-  if (ask) return deliveryAskState(ask);
-  return order.deliveryState === "DELIVERY_FAILED"
-    ? deliveryAskState({ failed: true, missing: 0 })
-    : ORDER_DISPLAY_META[displayGroup(order)].label;
-}
-
 /** One order of the list. Its picture comes from the order itself, once the row is near the window. */
 export function OrderRow({ order, now = new Date() }: { order: OrderCard; now?: Date }) {
   const [ref, seen] = useSeen<HTMLElement>();
   const face = useOrderFace(order.orderId, seen);
   const ask = face.data?.delivery;
+  // A delivery that is not settled speaks before the order, which goods brought back leave "on its way" (BE: SHIPPED).
+  const open =
+    face.data?.unsettled ??
+    (order.deliveryState === "DELIVERY_FAILED" ? DELIVERY_STATE_LABEL.DELIVERY_FAILED : null);
   const paid = order.installmentsPaid != null && (order.installmentsTotal ?? 0) > 0;
   return (
     <DealRow
@@ -72,8 +69,8 @@ export function OrderRow({ order, now = new Date() }: { order: OrderCard; now?: 
           {order.orderNumber} · {formatDate(order.placedAt)}
         </>
       }
-      steps={displayGroup(order) === "CANCELLED" ? undefined : cardSteps(order)}
-      state={stateOf(order, ask)}
+      place={cardPlace(order, Boolean(open))}
+      state={open ?? ORDER_DISPLAY_META[displayGroup(order)].label}
       waiting={Boolean(ask) || waitsOnCustomer(order)}
       note={noteOf(order, ask, now)}
       amount={formatMoney(order.total, order.currency)}

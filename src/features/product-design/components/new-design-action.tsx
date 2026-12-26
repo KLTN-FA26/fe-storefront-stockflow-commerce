@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button";
 
 import { CopyLinkButton, useDeviceFit } from "./desktop-only-gate";
 
-/** Said where a phone or tablet would otherwise find out only after choosing a product (SF-UX-8). */
-export const DESIGN_NEEDS_COMPUTER = "Thiết kế chỉ làm được trên máy tính (cửa sổ từ 1024 px).";
+/**
+ * Said where a phone or tablet would otherwise find out only after choosing a product (SF-UX-8). Without a full stop, as
+ * every reason of a gate: who says it ends the sentence.
+ */
+export const DESIGN_NEEDS_COMPUTER = "Thiết kế chỉ làm được trên máy tính (cửa sổ từ 1024 px)";
 
 const NOTE_ID = "new-design-needs-computer";
 
@@ -34,7 +37,7 @@ export function NewDesignAction({ onCreate }: { onCreate: () => void }) {
       {unsupported ? (
         <>
           <p id={NOTE_ID} className="text-ink-secondary max-w-xs text-sm sm:text-right">
-            {`${DESIGN_NEEDS_COMPUTER} Sao chép liên kết để mở trang này trên máy tính.`}
+            {`${DESIGN_NEEDS_COMPUTER}. Sao chép liên kết để mở trang này trên máy tính.`}
           </p>
           <CopyLinkButton />
         </>
