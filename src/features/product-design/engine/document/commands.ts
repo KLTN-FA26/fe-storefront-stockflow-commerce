@@ -213,10 +213,23 @@ export function setBackground(
   );
 }
 
-/** Apply one background to every surface the document has. */
+/**
+ * Apply one background to every surface the document has. In a design in one ink, the colours that background had on
+ * its own face go with it.
+ */
 export function setBackgroundAll(doc: DesignDocument, background: Background): DesignDocument {
+  const colouredGround = Object.values(doc.surfaces).find(
+    (surface) => surface?.background === background,
+  )?.colouredGround;
   return printAreaCodeSchema.options.reduce(
-    (acc, code) => (acc.surfaces[code] ? setBackground(acc, code, background) : acc),
+    (acc, code) =>
+      acc.surfaces[code]
+        ? updateSurface(acc, code, (surface) =>
+            surface.background === background
+              ? surface
+              : { ...surface, background, ...(colouredGround ? { colouredGround } : {}) },
+          )
+        : acc,
     doc,
   );
 }
@@ -231,7 +244,7 @@ export function copySurface(
   const source = doc.surfaces[from];
   if (!source || from === to) return doc;
   return updateSurface(doc, to, () => ({
-    background: source.background,
+    ...source,
     elements: copyElements(source.elements, newId),
   }));
 }

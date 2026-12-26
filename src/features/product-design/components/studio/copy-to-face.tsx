@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy } from "lucide-react";
+import { CopyPlus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ export function CopyToFace({ compact = false }: { compact?: boolean }) {
           aria-label={compact ? "Sao chép sang mặt khác" : undefined}
           disabled={readOnly || empty}
         >
-          <Copy aria-hidden className={compact ? "size-4" : "mr-1.5 size-4"} />
+          <CopyPlus aria-hidden className={compact ? "size-4" : "mr-1.5 size-4"} />
           {compact ? null : "Sao chép sang mặt khác"}
         </Button>
       </PopoverTrigger>

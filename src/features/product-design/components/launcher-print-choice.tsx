@@ -38,8 +38,8 @@ export function LauncherPrintChoice({
   onPick: (option: PrintOption) => void;
 }) {
   const [picked, setPicked] = useState<PrintOption | null>(null);
-  const cup = template.model.kind === "parametric-cup";
-  // What each choice prints, drawn once per option: a cup as the cup itself, a bag as its faces unrolled.
+  const { kind } = template.model;
+  // What each choice prints, drawn once per option: a cup as the cup itself, a bag or a box as its faces unrolled.
   const figures = useMemo(() => {
     const model = template.model;
     return new Map(
@@ -58,7 +58,7 @@ export function LauncherPrintChoice({
         return [
           key,
           (label: string, active: boolean) => (
-            <PrintCoverageFigure faces={faces} label={label} active={active} />
+            <PrintCoverageFigure faces={faces} kind={model.kind} label={label} active={active} />
           ),
         ];
       }),
@@ -105,7 +105,7 @@ export function LauncherPrintChoice({
             figure={(label) =>
               figures.get(optionKey(option))?.(label, pickedKey === optionKey(option))
             }
-            cup={cup}
+            kind={kind}
             chosen={pickedKey === optionKey(option)}
           />
         ))}
@@ -115,7 +115,7 @@ export function LauncherPrintChoice({
         <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-ink-secondary text-sm" aria-live="polite">
             {picked
-              ? L.picked(printChoiceText(picked.methodName, picked.printLayout))
+              ? L.picked(printChoiceText(picked.methodName, picked.printLayout, kind))
               : L.pickPrompt}
           </p>
           <Button

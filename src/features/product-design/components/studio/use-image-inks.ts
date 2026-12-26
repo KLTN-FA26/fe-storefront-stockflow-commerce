@@ -6,14 +6,15 @@ import { useStore } from "zustand";
 
 import {
   applyImageMeasurement,
+  imagesOf,
   isWhiteStock,
   type CustomizationTemplate,
   type DesignDocument,
   type EditorController,
+  type ImageElement,
   type PreflightAsset,
-  type PrintAreaCode,
 } from "../../engine";
-import type { WhiteRules } from "../../engine/document/image-inks";
+import type { MeasuredImage, WhiteRules } from "../../engine/document/image-inks";
 import { hexReadsWhite } from "../../engine/document/inks";
 import { optionOf, type PreflightPrintOption } from "../../engine/preflight/rules/print-option";
 import { imageAnalysisQuery } from "../../image-analysis-queries";
@@ -23,15 +24,27 @@ import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 /** The readings that came back, by asset id. */
 export type ImageReadings = Readonly<Record<string, ImageColourAnalysis>>;
 
-type Surfaces = [PrintAreaCode, DesignDocument["surfaces"][PrintAreaCode]][];
-
-/** The images a design under a print method places (hidden ones may be shown again), as one string for a selector. */
+/**
+ * The images a design under a print method places (hidden ones may be shown again), as one string for a selector. One
+ * in one ink is not read: its colour is the one it was made in.
+ */
 function placedAssets(document: DesignDocument): string {
   if (!document.print) return "";
-  const ids = new Set<string>();
-  for (const surface of Object.values(document.surfaces))
-    for (const el of surface?.elements ?? []) if (el.type === "image") ids.add(el.assetId);
+  const ids = new Set(
+    imagesOf(document).flatMap(({ element }) => (element.oneInk ? [] : [element.assetId])),
+  );
   return [...ids].sort().join(" ");
+}
+
+/** The colours of the image: its one ink, or the server's reading of its file. */
+function measured(el: ImageElement, readings: ImageReadings): MeasuredImage | null {
+  if (el.oneInk) {
+    const { color } = el.oneInk;
+    return { tone: "FLAT", colours: [color], nearWhite: hexReadsWhite(color) };
+  }
+  const reading = readings[el.assetId];
+  if (reading?.outcome !== "ANALYSED") return null;
+  return { tone: reading.tone, colours: reading.dominantColours, nearWhite: reading.nearWhite };
 }
 
 /** What decides whether an image's white is printed: the stock, and the white ink of the method chosen. */
@@ -57,13 +70,9 @@ export function withReadings(
 ): DesignDocument {
   const white = whiteRulesOf(doc, printed);
   let next = doc;
-  for (const [code, surface] of Object.entries(doc.surfaces) as Surfaces) {
-    for (const el of surface?.elements ?? []) {
-      const reading = el.type === "image" ? readings[el.assetId] : undefined;
-      if (reading?.outcome !== "ANALYSED") continue;
-      const { tone, dominantColours: colours, nearWhite } = reading;
-      next = applyImageMeasurement(next, code, el.id, { tone, colours, nearWhite }, white);
-    }
+  for (const { code, element } of imagesOf(doc)) {
+    const colours = measured(element, readings);
+    if (colours) next = applyImageMeasurement(next, code, element.id, colours, white);
   }
   return next;
 }

@@ -15,7 +15,7 @@ describe("printFrames", () => {
     const frames = printFrames(
       { printLayout: "ONE_SIDE", frameWidthMm: 60, frameHeightMm: 80 },
       band,
-      true,
+      "parametric-cup",
     );
     expect(frames.framed).toBe(true);
     expect(frames.windows).toEqual([{ u0: 120, u1: 180, v0: 10, v1: 90 }]);
@@ -32,7 +32,7 @@ describe("printFrames", () => {
     const frames = printFrames(
       { printLayout: "TWO_SIDES", frameWidthMm: 60, bleedMm: 3 },
       band,
-      true,
+      "parametric-cup",
     );
     expect(frames.windows.map((w) => (w.u0 + w.u1) / 2)).toEqual([75, 225]);
     expect(inFrame(frames, [{ u: 43, v: 0 }])).toBe(true);
@@ -43,7 +43,7 @@ describe("printFrames", () => {
     const frames = printFrames(
       { printLayout: "FULL_WRAP", seamMode: "GAP", seamGapMm: 10 },
       band,
-      true,
+      "parametric-cup",
     );
     expect(frames.framed).toBe(false);
     expect(frames.seam).toEqual({ from: 5, to: 295, mode: "GAP" });
@@ -52,9 +52,26 @@ describe("printFrames", () => {
   });
 
   it("a bag: one side prints FRONT only, two sides FRONT and BACK", () => {
-    expect(printFrames({ printLayout: "ONE_SIDE" }, face("BACK"), false).printed).toBe(false);
-    expect(printFrames({ printLayout: "TWO_SIDES" }, face("BACK"), false).printed).toBe(true);
-    expect(printFrames({ printLayout: "ONE_SIDE" }, face("LEFT"), false).printed).toBe(false);
-    expect(printFrames({ printLayout: "FULL_WRAP" }, face("LEFT"), false).printed).toBe(true);
+    expect(printFrames({ printLayout: "ONE_SIDE" }, face("BACK"), "parametric-bag").printed).toBe(
+      false,
+    );
+    expect(printFrames({ printLayout: "TWO_SIDES" }, face("BACK"), "parametric-bag").printed).toBe(
+      true,
+    );
+    expect(printFrames({ printLayout: "ONE_SIDE" }, face("LEFT"), "parametric-bag").printed).toBe(
+      false,
+    );
+    expect(printFrames({ printLayout: "FULL_WRAP" }, face("LEFT"), "parametric-bag").printed).toBe(
+      true,
+    );
+  });
+
+  it("a box: one side prints the lid only, two sides the lid and the front, all round all six", () => {
+    const codes = ["TOP", "FRONT", "BACK", "LEFT", "RIGHT", "BOTTOM"];
+    const printed = (printLayout: string) =>
+      codes.filter((code) => printFrames({ printLayout }, face(code), "parametric-box").printed);
+    expect(printed("ONE_SIDE")).toEqual(["TOP"]);
+    expect(printed("TWO_SIDES")).toEqual(["TOP", "FRONT"]);
+    expect(printed("FULL_WRAP")).toEqual(codes);
   });
 });

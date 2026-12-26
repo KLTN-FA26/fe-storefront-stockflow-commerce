@@ -1,9 +1,12 @@
-import type { PDFFont } from "pdf-lib";
+import type { PDFFont, PDFRef } from "pdf-lib";
 
 import { fontSizePx } from "../render/fonts";
 import type { TextSetter } from "./pdf-canvas";
 import { srgbColorSpace } from "./pdfx";
-import { addVectorArt, resourceDict, type VectorPage } from "./vector-page";
+import { addVectorArt, listLayers, resourceDict, type VectorPage } from "./vector-page";
+
+/** What a recorder wrote of a page, and the page's own size. */
+export type TextPage = VectorPage & { widthMm: number; heightMm: number };
 
 /** The brief's text faces: a sans with the Vietnamese letters, regular and bold (TrueType bytes). */
 export type BriefFonts = { regular: Uint8Array; bold: Uint8Array };
@@ -59,20 +62,20 @@ function pdfLibFontkit(fontkit: Fontkit) {
 const isBold = (font: string) => /(^|\s)(bold|[6-9]00)(\s|$)/.test(font);
 
 /**
- * The design brief as a PDF whose text is text: `draw` records each page through a recorder given the text setter
- * (`createPdfCanvas(…, setter)`), the fonts are embedded as subsets of the letters used, the colours are sRGB as on
- * the print file. Null when a page holds something the recorder cannot write (the caller then rasterises the brief).
+ * A PDF whose text is text, each page of its own size: `draw` records the pages through a recorder given the text
+ * setter (`createPdfCanvas(…, setter)`), the fonts are embedded as subsets of the letters used, the colours are sRGB as
+ * on the print file, the layers named in the file. Null when a page holds something the recorder cannot write.
  */
-export async function buildBriefPdf(
+export async function buildTextPdf(
   fonts: BriefFonts,
   srgbProfile: Uint8Array,
-  widthMm: number,
-  heightMm: number,
-  draw: (text: TextSetter) => Promise<VectorPage[] | null>,
+  draw: (text: TextSetter) => Promise<TextPage[] | null>,
+  title?: string,
 ): Promise<Uint8Array | null> {
   const lib = await import("pdf-lib");
   const fontkit = await import("fontkit");
   const pdf = await lib.PDFDocument.create();
+  if (title) pdf.setTitle(title);
   // pdf-lib types its own fontkit 1 interface; fontkit 2's fonts answer every call it makes (subsets through the shim).
   pdf.registerFontkit(
     pdfLibFontkit(fontkit) as unknown as Parameters<typeof pdf.registerFontkit>[0],
@@ -104,12 +107,30 @@ export async function buildBriefPdf(
   if (pages === null) return null;
   const srgb = srgbColorSpace(pdf, lib, srgbProfile);
   const mmToPt = 72 / 25.4;
+  const layers: PDFRef[] = [];
   for (const art of pages) {
-    const page = pdf.addPage([widthMm * mmToPt, heightMm * mmToPt]);
-    await addVectorArt(pdf, lib, page, srgb, art);
+    const page = pdf.addPage([art.widthMm * mmToPt, art.heightMm * mmToPt]);
+    layers.push(...(await addVectorArt(pdf, lib, page, srgb, art)));
     const fontsDict = resourceDict(pdf, lib, page, "Font");
     fontsDict.set(lib.PDFName.of(FONT_NAMES.regular), faces.regular.ref);
     fontsDict.set(lib.PDFName.of(FONT_NAMES.bold), faces.bold.ref);
   }
+  listLayers(pdf, lib, layers);
   return pdf.save(SAVE_OPTIONS);
 }
+
+/**
+ * The design brief as a PDF, every page `widthMm × heightMm`; null as `buildTextPdf` (the caller then rasterises
+ * it).
+ */
+export const buildBriefPdf = (
+  fonts: BriefFonts,
+  srgbProfile: Uint8Array,
+  widthMm: number,
+  heightMm: number,
+  draw: (text: TextSetter) => Promise<VectorPage[] | null>,
+): Promise<Uint8Array | null> =>
+  buildTextPdf(fonts, srgbProfile, async (text) => {
+    const pages = await draw(text);
+    return pages?.map((page) => ({ ...page, widthMm, heightMm })) ?? null;
+  });

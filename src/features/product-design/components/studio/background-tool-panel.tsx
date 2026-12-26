@@ -11,9 +11,11 @@ import {
   isDarkStock,
   takesBackground,
   type Background,
+  type DesignDocument,
   type EditorState,
   type PrintAreaCode,
 } from "../../engine";
+import { ONE_INK_LABELS } from "../../ink-labels";
 import { TOO_MANY_DRAWINGS } from "./add-drawing";
 import { ArtworkGallery } from "./artwork-gallery";
 import {
@@ -29,7 +31,7 @@ import { ColorField } from "./color-field";
 import { PatternControls } from "./pattern-controls";
 import { RadioCard } from "./radio-card";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
-import { useEditorState, useStudio } from "./studio-context";
+import { useDesignOneInk, useEditorState, useStudio } from "./studio-context";
 import type { ArtworkChoice } from "./use-artwork-library";
 
 const KINDS: readonly { kind: BackgroundKind; label: string }[] = [
@@ -44,6 +46,9 @@ const NO_BACKGROUND_HINT =
 /** The active surface's background (a stable reference for `useEditorState`). */
 const activeBackground = (s: EditorState): Background =>
   s.document.surfaces[s.activeSurface]?.background ?? NO_BACKGROUND;
+
+const showsAny = ({ surfaces }: DesignDocument, code: PrintAreaCode) =>
+  surfaces[code]?.elements.some(({ hidden }) => !hidden) ?? false;
 
 /**
  * The Nền tool's options for the active surface: none, one colour, or a pattern of the design library with its own
@@ -61,6 +66,16 @@ export function BackgroundToolPanel() {
   // Owner decision 2026-12-21: a cup printed in frames (one or two sides) takes no background - only "Không nền".
   const layout = useEditorState((s) => s.document.print?.layout);
   const allowed = takesBackground(template, layout);
+  // In one ink with no bare white, a plain ground would hide all that lies on it.
+  const ink = useDesignOneInk();
+  const hides = ink !== null && !ink.whiteStock;
+  const covers = useEditorState((s) => hides && showsAny(s.document, code));
+  const coversOther = useEditorState(
+    (s) =>
+      hides &&
+      activeBackground(s).kind === "color" &&
+      surfaces.order.some((other) => other !== code && showsAny(s.document, other)),
+  );
   const set = (next: Background, session?: string) => applyBackground(editor, code, next, session);
   // The face whose library is open with no pattern picked yet, and the one a pick was refused on.
   const [browsing, setBrowsing] = useState<PrintAreaCode | null>(null);
@@ -91,7 +106,7 @@ export function BackgroundToolPanel() {
             key={option}
             value={option}
             chosen={option === kind}
-            disabled={!allowed && option !== "none"}
+            disabled={(!allowed && option !== "none") || (covers && option === "color")}
             className="flex px-3"
           >
             <span className="text-ink-primary text-sm font-medium">{label}</span>
@@ -99,6 +114,9 @@ export function BackgroundToolPanel() {
         ))}
       </RadioGroup>
       {allowed ? null : <p className="text-ink-secondary text-sm">{NO_BACKGROUND_HINT}</p>}
+      {allowed && (covers || coversOther) ? (
+        <p className="text-ink-secondary text-sm">{ONE_INK_LABELS.coveredGround}</p>
+      ) : null}
       {kind === "color" && background.kind === "color" ? (
         <ColorField
           label="Màu nền"
@@ -135,7 +153,7 @@ export function BackgroundToolPanel() {
           type="button"
           variant="outline"
           className="min-h-11 justify-start rounded-[var(--r-md)] px-3"
-          disabled={readOnly}
+          disabled={readOnly || coversOther}
           onClick={() => {
             applyBackgroundToAll(editor, background);
             announce(STUDIO_ANNOUNCEMENTS.backgroundAppliedToAll);

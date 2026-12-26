@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { renderWithProviders } from "@/test/render";
 
 import { BAR_SECTIONS, ContextBar } from "../components/studio/context-bar";
+import { OneInkFiles } from "../components/studio/one-ink-files";
 import { RemoveBackgroundProvider } from "../components/studio/remove-background";
 import { StudioProvider, type StudioServices } from "../components/studio/studio-context";
 import {
@@ -13,6 +14,7 @@ import {
   createSurfaces,
   emptyDocument,
   type CustomizationTemplate,
+  type DesignDocument,
   type DesignElement,
   type EditorController,
   type ImageElement,
@@ -24,6 +26,7 @@ import { cup12oz, FONTS, sizer } from "../engine/__tests__/fixtures";
 export type Harness = {
   editor: EditorController;
   code: PrintAreaCode;
+  oneInkFiles: OneInkFiles;
   /** The studio's live region, as the bar's controls speak to it. */
   announce: ReturnType<typeof vi.fn>;
 };
@@ -39,20 +42,22 @@ export function renderBar(
     readOnly?: boolean;
     end?: ReactNode;
     selected?: string | null;
+    /** The design as it was stored, in place of one made of `elements`. */
+    document?: DesignDocument;
   } = {},
 ): Harness {
   const template = opts.template ?? cup12oz;
   const code = template.printAreas[0]!.code;
-  const document = elements.reduce(
-    (doc, element) => addElement(doc, code, element),
-    emptyDocument(template),
-  );
+  const document =
+    opts.document ??
+    elements.reduce((doc, element) => addElement(doc, code, element), emptyDocument(template));
   const editor = createEditor({ template, document, newId: () => "copy-1" });
   editor.setActiveSurface(code);
   if (opts.selected !== null) editor.select(opts.selected ?? elements[0]!.id);
   if (opts.readOnly) editor.setReadOnly(true);
   // Only what the bar and its fields read; the cast stands in for the rest of the studio.
   const announce = vi.fn();
+  const oneInkFiles = new OneInkFiles(editor);
   const services = {
     editor,
     template,
@@ -60,6 +65,9 @@ export function renderBar(
     fonts: FONTS,
     sizer,
     announce,
+    // No picture is decoded here: one in one ink starts from the plain setting.
+    images: { get: () => undefined },
+    oneInkFiles,
     design: { id: "design-1" },
     // A v1 document (no print method): the ink controls stay hidden; their own tests set one.
     printConfig: { printOptions: [] },
@@ -73,7 +81,7 @@ export function renderBar(
       </TooltipProvider>
     </StudioProvider>,
   );
-  return { editor, code, announce };
+  return { editor, code, announce, oneInkFiles };
 }
 
 export const elementsOf = ({ editor, code }: Harness) =>

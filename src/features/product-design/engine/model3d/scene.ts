@@ -1,22 +1,29 @@
-import { DoubleSide, FrontSide, Group, Mesh, type Material } from "three";
+import { DoubleSide, FrontSide, Group, Mesh, type Material, type Object3D } from "three";
 
 import type { SurfaceSet } from "../surfaces";
-import type { BagModel, CupModel, PrintAreaCode } from "../template/schema";
+import type { MeasuredModel, PrintAreaCode } from "../template/schema";
 import { createMaterials, type ProductMaterials } from "../viewer3d/materials";
 import {
+  lightBase,
   printLayer,
   type ModelScene,
   type PrintMesh,
   type PrintTarget,
 } from "../viewer3d/scene-parts";
 import { disposeMaterials, materialsOf } from "./dispose";
+import { findLid } from "./find-lid";
 import { findPrintObjects, type PrintObject } from "./find-print-meshes";
 import { Model3dError } from "./load";
 import { printGeometry } from "./print-uv";
 import type { Model3dRef } from "./schema";
 
-type Model = CupModel | BagModel;
 type Mapped = PrintTarget & { name: string; mesh: Mesh };
+
+/** Whether `object` hangs under `ancestor`, and so moves with it. */
+function isBelow(object: Object3D, ancestor: Object3D): boolean {
+  for (let at = object.parent; at; at = at.parent) if (at === ancestor) return true;
+  return false;
+}
 
 /**
  * The mesh of one print area: the object the ref names, with exactly one mesh below it. More than
@@ -95,15 +102,16 @@ function withFileMaterials(
  *
  * Result: `group` holds the loaded tree as it is - every mesh with the file's own material, print meshes included
  * (kltn-docs 01 §4.10, 2026-12-02: the stock is the file's) - plus one `-print` layer per mapped print mesh, which
- * carries the geometry of `printGeometry` (world space, so on an identity transform). A layer starts hidden; the viewer
- * gives it the print material, a transparent layer of ink over the file's mesh, when the artwork arrives. `meshes`
- * lists every mesh of the group; `printMeshes` only the layers; `materials` is `createMaterials` for the template's
- * stock (its `print`), whose `dispose()` also frees the file's own materials and textures.
+ * carries the geometry of `printGeometry` (world space, so on an identity transform). A layer starts hidden; the
+ * viewer gives it the print material, a transparent layer of ink over the file's mesh, when the artwork arrives.
+ * `meshes` lists every mesh of the group; `printMeshes` only the layers; `materials` is `createMaterials` for the
+ * template's stock (its `print`), whose `dispose()` also frees the file's own materials and textures. The layers of
+ * what moves with a box's `lid` hang under it, so its print turns with it.
  */
 export function buildGlbScene(
   root: Group,
   ref: Model3dRef,
-  model: Model,
+  model: MeasuredModel,
   surfaces: SurfaceSet,
 ): ModelScene {
   const mapped = resolveMapped(root, ref, surfaces);
@@ -127,8 +135,10 @@ export function buildGlbScene(
 
   const group = new Group();
   group.add(root);
+  lightBase(group, model);
+  const lid = model.kind === "parametric-box" ? findLid(root) : null;
   const printMeshes: PrintMesh[] = [];
-  mapped.forEach(({ code, surface, name }, i) => {
+  mapped.forEach(({ code, surface, name, mesh }, i) => {
     // A bag face's layer is front-side only, as its print: the inside never takes or picks the artwork.
     const layer = printLayer(
       new Mesh(
@@ -138,6 +148,8 @@ export function buildGlbScene(
     );
     layer.name = `${name}-print`;
     group.add(layer);
+    // `attach` leaves it where it is.
+    if (lid && isBelow(mesh, lid)) lid.attach(layer);
     printMeshes.push({ code, surface, mesh: layer });
   });
 
@@ -156,6 +168,7 @@ export function buildGlbScene(
     meshes,
     materials: withFileMaterials(productMaterials, fileMaterials),
     printMeshes,
+    lid,
   };
 }
 

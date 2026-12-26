@@ -38,7 +38,11 @@ vi.mock("../engine", async (importOriginal) => {
     readonly dispose = vi.fn();
     readonly setAutoRotate = vi.fn();
     readonly resetView = vi.fn();
+    readonly zoomBy = vi.fn();
     readonly pick = vi.fn(() => null);
+    readonly setMarks = vi.fn();
+    readonly hold = vi.fn();
+    readonly scale = 3;
     constructor() {
       built.push(this);
     }

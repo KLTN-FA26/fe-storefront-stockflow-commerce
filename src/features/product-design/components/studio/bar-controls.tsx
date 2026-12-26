@@ -23,18 +23,17 @@ export function BarDivider() {
   return <span aria-hidden className="bg-border-default mx-1 h-5 w-px shrink-0" />;
 }
 
-/**
- * "Uốn theo thân ly": the bar's switch for a text or an image on a cup body's sector. The whole
- * label is the 44 px target.
- */
-export function WrapSwitch({
+/** A switch of the bar with its words; the whole label is the 44 px target. */
+export function BarSwitch({
+  label,
   checked,
-  disabled,
+  disabled = false,
   onChange,
 }: {
+  label: string;
   checked: boolean;
-  disabled?: boolean;
-  onChange: (wrap: boolean) => void;
+  disabled?: boolean | undefined;
+  onChange: (on: boolean) => void;
 }) {
   const id = useId();
   return (
@@ -43,7 +42,12 @@ export function WrapSwitch({
       className="text-ink-primary flex h-11 shrink-0 cursor-pointer items-center gap-2 text-xs whitespace-nowrap"
     >
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
-      Uốn theo thân ly
+      {label}
     </Label>
   );
 }
+
+/** "Uốn theo thân ly", for a text or an image on a cup body's sector. */
+export const WrapSwitch = (props: Omit<ComponentProps<typeof BarSwitch>, "label">) => (
+  <BarSwitch label="Uốn theo thân ly" {...props} />
+);

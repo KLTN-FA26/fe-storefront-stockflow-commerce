@@ -55,18 +55,26 @@ export const cup12oz: CustomizationTemplate = {
   ],
 };
 
-function bagFace(code: PrintArea["code"], name: string, widthMm: number): PrintArea {
+function flatFace(
+  code: PrintArea["code"],
+  name: string,
+  widthMm: number,
+  heightMm: number,
+): PrintArea {
   return {
     code,
     name,
     xMm: 0,
     yMm: 0,
     widthMm,
-    heightMm: 280,
+    heightMm,
     shape: { type: "rect" },
     uvMapping: { meshPart: code.toLowerCase() },
   };
 }
+
+const bagFace = (code: PrintArea["code"], name: string, widthMm: number) =>
+  flatFace(code, name, widthMm, 280);
 
 /** Medium kraft bag printed on all four faces; printable height = 320 − 40 mm top fold. */
 export const bagM: CustomizationTemplate = {
@@ -93,6 +101,31 @@ export const bagM: CustomizationTemplate = {
     bagFace("BACK", "Mặt sau", 260),
     bagFace("LEFT", "Hông trái", 120),
     bagFace("RIGHT", "Hông phải", 120),
+  ],
+};
+
+/** Medium cake box printed on all six faces: 200 mm along the front, 150 mm deep, 80 mm high. */
+export const boxM: CustomizationTemplate = {
+  ...bagM,
+  templateId: "tpl-boxm-6f",
+  code: "BOXM-6F",
+  name: "Hộp giấy trắng cỡ M – in 6 mặt",
+  sku: "BOX-WHITE-M",
+  model: {
+    kind: "parametric-box",
+    widthMm: 200,
+    depthMm: 150,
+    heightMm: 80,
+    material: "kraft-white",
+  },
+  stock: { code: "kraft-white", name: "Bìa kraft trắng", tone: "WHITE" },
+  printAreas: [
+    flatFace("TOP", "Mặt nắp", 200, 150),
+    flatFace("FRONT", "Mặt trước", 200, 80),
+    flatFace("BACK", "Mặt sau", 200, 80),
+    flatFace("LEFT", "Mặt trái", 150, 80),
+    flatFace("RIGHT", "Mặt phải", 150, 80),
+    flatFace("BOTTOM", "Mặt đáy", 200, 150),
   ],
 };
 
@@ -254,6 +287,7 @@ const CTX_METHODS = new Set([
   "getImageData",
   "putImageData",
   "createImageData",
+  "setLineDash",
 ]);
 
 /** What a method answers besides being recorded; pixel reads answer a fresh canvas's pixels. */

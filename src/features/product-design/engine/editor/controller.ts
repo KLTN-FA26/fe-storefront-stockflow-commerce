@@ -4,9 +4,11 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { groupIdOf } from "../document/groups";
 import { DocumentHistory } from "../document/history";
 import type { DesignDocument, Hex } from "../document/schema";
+import type { SurfacePoint } from "../surfaces/types";
 import type { CustomizationTemplate, PrintAreaCode } from "../template/schema";
 
-export type ToolId = "select" | "image" | "text" | "shape" | "brush" | "eraser" | "background";
+export type ToolId =
+  "select" | "sample" | "image" | "text" | "shape" | "brush" | "eraser" | "background";
 
 export type EditorState = {
   document: DesignDocument;
@@ -22,6 +24,11 @@ export type EditorState = {
    * on two sides is a "Mặt trước" / "Mặt sau" tab each): its index in the frames, 0 the front.
    */
   frameSide: number;
+  /**
+   * Where on the active surface the customer pointed for the next new element, until one is there; `null`: new
+   * elements go to the middle of the open frame.
+   */
+  target: SurfacePoint | null;
   readOnly: boolean;
   brush: { sizeMm: number; color: Hex; opacity: number };
   eraser: { sizeMm: number };
@@ -35,12 +42,17 @@ export type EditorController = {
   store: StoreApi<EditorState>;
   /**
    * Run a document command. A command that returns the same document is not an edit: nothing is
-   * recorded and nobody is told. Commands sharing a `gestureId` (one drag, one stroke) are one undo step.
+   * recorded and nobody is told. Commands sharing a `gestureId` (one drag, one stroke) are one undo step; `fromStart`
+   * gives the command the document that step began with, so that what it makes does not add up from one to the next.
    */
-  apply(command: (doc: DesignDocument) => DesignDocument, opts?: { gestureId?: string }): void;
+  apply(
+    command: (doc: DesignDocument) => DesignDocument,
+    opts?: { gestureId?: string; fromStart?: boolean },
+  ): void;
   /**
-   * Rewrite what the document says of its images' colours: derived from the files, not an edit. No undo step, and what
-   * was undone can still be redone; the change is saved and told like any other. Nothing while read-only.
+   * Rewrite what follows from the document itself, which is no edit: the colours read in its images, the one ink it is
+   * printed in. No undo step, and what was undone can still be redone; the change is saved and told like any other.
+   * Nothing while read-only.
    */
   derive(command: (doc: DesignDocument) => DesignDocument): void;
   undo(): void;
@@ -53,6 +65,8 @@ export type EditorController = {
   setZoom(zoom: number): void;
   /** Ignored for a negative or fractional index; the selection stays (it may be what the stage turns to). */
   setFrameSide(index: number): void;
+  /** Ignored while read-only. Selecting an element, another surface and a tool that adds nothing drop it. */
+  setTarget(point: SurfacePoint | null): void;
   /** While read-only, commands, undo and redo do nothing; `replaceDocument` still loads. */
   setReadOnly(readOnly: boolean): void;
   setBrush(patch: Partial<EditorState["brush"]>): void;
@@ -69,6 +83,8 @@ export const MAX_ZOOM = 8;
 
 const DEFAULT_BRUSH: EditorState["brush"] = { sizeMm: 2, color: "#000000", opacity: 1 };
 const DEFAULT_ERASER: EditorState["eraser"] = { sizeMm: 5 };
+/** The tools that put new elements on a surface. */
+const ADDING_TOOLS: readonly ToolId[] = ["image", "text", "shape"];
 
 export function createEditor(opts: {
   template: CustomizationTemplate;
@@ -91,6 +107,7 @@ export function createEditor(opts: {
     tool: "select",
     zoom: 1,
     frameSide: 0,
+    target: null,
     readOnly: false,
     brush: DEFAULT_BRUSH,
     eraser: DEFAULT_ERASER,
@@ -147,7 +164,8 @@ export function createEditor(opts: {
     apply(command, applyOpts) {
       const { document: before, readOnly } = store.getState();
       if (readOnly) return;
-      const after = command(before);
+      const start = applyOpts?.fromStart ? history.startOf(applyOpts.gestureId) : undefined;
+      const after = command(start ?? before);
       if (after === before) return;
       history.record(before, applyOpts?.gestureId);
       commit(after, changedSurfaces(before, after));
@@ -173,15 +191,23 @@ export function createEditor(opts: {
       );
       if (state.selectedId !== id || state.groupSelected !== groupSelected)
         store.setState({ selectedId: id, groupSelected });
+      if (id !== null && state.target) store.setState({ target: null });
     },
 
     setTool(tool) {
-      if (store.getState().tool !== tool) store.setState({ tool });
+      const { tool: current, target } = store.getState();
+      if (current !== tool) store.setState({ tool });
+      if (target && !ADDING_TOOLS.includes(tool)) store.setState({ target: null });
     },
 
     setActiveSurface(code) {
       if (!codes.includes(code) || store.getState().activeSurface === code) return;
-      store.setState({ activeSurface: code, selectedId: null, groupSelected: false });
+      store.setState({
+        activeSurface: code,
+        selectedId: null,
+        groupSelected: false,
+        target: null,
+      });
     },
 
     setZoom(zoom) {
@@ -195,9 +221,15 @@ export function createEditor(opts: {
       store.setState({ frameSide: index });
     },
 
+    setTarget(point) {
+      const { target, readOnly } = store.getState();
+      if (readOnly || (target?.u === point?.u && target?.v === point?.v)) return;
+      store.setState({ target: point });
+    },
+
     setReadOnly(readOnly) {
       if (store.getState().readOnly === readOnly) return;
-      store.setState({ readOnly, ...historyFlags(readOnly) });
+      store.setState({ readOnly, target: null, ...historyFlags(readOnly) });
     },
 
     setBrush(patch) {

@@ -1,16 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import type { ToolId } from "../../engine";
 import { BackgroundToolPanel } from "./background-tool-panel";
 import { BrushToolPanel } from "./brush-tool-panel";
 import { ImageToolPanel } from "./image-tool-panel";
+import { SamplePanel } from "./sample-panel";
 import { ShapeToolPanel } from "./shape-tool-panel";
-import { useEditorState } from "./studio-context";
 import { TextToolPanel } from "./text-tool-panel";
 
-function options(tool: ToolId): ReactNode {
+/** The options of `tool`, the content of the panel's "tool" item. */
+export function ToolOptions({ tool }: { tool: ToolId }) {
   switch (tool) {
     case "select":
       return (
@@ -18,6 +17,8 @@ function options(tool: ToolId): ReactNode {
           Chọn một phần tử trên khung vẽ để di chuyển, xoay hoặc đổi kích thước.
         </p>
       );
+    case "sample":
+      return <SamplePanel />;
     case "image":
       return <ImageToolPanel />;
     case "text":
@@ -31,12 +32,4 @@ function options(tool: ToolId): ReactNode {
     case "background":
       return <BackgroundToolPanel />;
   }
-}
-
-/**
- * The options of the active tool, the content of the panel's "tool" item; they follow the tool
- * when a shortcut changes it while the panel is open.
- */
-export function ToolOptions() {
-  return options(useEditorState((s) => s.tool));
 }

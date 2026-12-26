@@ -29,7 +29,8 @@ export function StudioBackLink({ unsaved }: { unsaved: boolean }) {
       >
         <Link href={back} onClick={guard(back)}>
           <ArrowLeft aria-hidden className="size-4" />
-          <span className="sr-only sm:not-sr-only sm:ml-1.5">
+          {/* On a narrow window the header needs the room: the arrow alone still says "back". */}
+          <span className="sr-only xl:not-sr-only xl:ml-1.5">
             {project ? "Dự án" : "Dự án thiết kế"}
           </span>
         </Link>

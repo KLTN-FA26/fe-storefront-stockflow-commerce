@@ -34,7 +34,7 @@ const SAMPLE = path.resolve(process.cwd(), "public/models/sample-cup-12oz.glb");
 
 // ---- shared part: identical in both repositories ------------------------------------------
 
-type Code = "BODY" | "FRONT" | "BACK" | "LEFT" | "RIGHT";
+type Code = "BODY" | "FRONT" | "BACK" | "LEFT" | "RIGHT" | "TOP" | "BOTTOM";
 type Template = Parameters<typeof createSurfaces>[0];
 type PrintModel = Parameters<typeof printGeometry>[2];
 type Area = Template["printAreas"][number];
@@ -66,6 +66,14 @@ const bagModel: PrintModel = {
   material: "kraft-brown",
 };
 
+const boxModel: PrintModel = {
+  kind: "parametric-box",
+  widthMm: 200,
+  depthMm: 150,
+  heightMm: 80,
+  material: "kraft-white",
+};
+
 const cupBodyArea: Area = {
   code: "BODY",
   name: "Thân ly",
@@ -82,18 +90,20 @@ const cupBodyArea: Area = {
   uvMapping: { meshPart: "body" },
 };
 
-function bagFace(code: Code, name: string, widthMm: number): Area {
+function flatFace(code: Code, name: string, widthMm: number, heightMm: number): Area {
   return {
     code,
     name,
     xMm: 0,
     yMm: 0,
     widthMm,
-    heightMm: 280,
+    heightMm,
     shape: { type: "rect" },
     uvMapping: { meshPart: code.toLowerCase() },
   };
 }
+
+const bagFace = (code: Code, name: string, widthMm: number) => flatFace(code, name, widthMm, 280);
 
 function templateOf(model: PrintModel, printAreas: Area[]): Template {
   return {
@@ -117,6 +127,15 @@ const bagTemplate = templateOf(bagModel, [
   bagFace("BACK", "Mặt sau", 260),
   bagFace("LEFT", "Hông trái", 120),
   bagFace("RIGHT", "Hông phải", 120),
+]);
+
+const boxTemplate = templateOf(boxModel, [
+  flatFace("TOP", "Mặt nắp", 200, 150),
+  flatFace("FRONT", "Mặt trước", 200, 80),
+  flatFace("BACK", "Mặt sau", 200, 80),
+  flatFace("LEFT", "Mặt trái", 150, 80),
+  flatFace("RIGHT", "Mặt phải", 150, 80),
+  flatFace("BOTTOM", "Mặt đáy", 200, 150),
 ]);
 
 function surfaceOf(template: Template, code: Code) {
@@ -235,6 +254,26 @@ function bagFaces(flip: boolean): Record<string, Mesh> {
     BACK: [w / 2, h, -g / 2, w / 2, 0, -g / 2, -w / 2, 0, -g / 2, -w / 2, h, -g / 2],
     RIGHT: [w / 2, h, g / 2, w / 2, 0, g / 2, w / 2, 0, -g / 2, w / 2, h, -g / 2],
     LEFT: [-w / 2, h, -g / 2, -w / 2, 0, -g / 2, -w / 2, 0, g / 2, -w / 2, h, g / 2],
+  };
+  return Object.fromEntries(
+    Object.entries(faces).map(([code, corners]) => [code, quad(`print:${code}`, corners, flip)]),
+  );
+}
+
+/**
+ * The six faces of a closed 200 x 150 x 80 box, each from its top-left corner seen from outside, down, across and
+ * up again, so that each is wound outward (or all inward with `flip`). The lid reads from the front, its top edge
+ * along the hinge; the base reads as the box tipped back, its top edge along the front.
+ */
+function boxFaces(flip: boolean): Record<string, Mesh> {
+  const [x, y, z] = [100, 80, 75];
+  const faces: Record<string, number[]> = {
+    TOP: [-x, y, -z, -x, y, z, x, y, z, x, y, -z],
+    FRONT: [-x, y, z, -x, 0, z, x, 0, z, x, y, z],
+    BACK: [x, y, -z, x, 0, -z, -x, 0, -z, -x, y, -z],
+    RIGHT: [x, y, z, x, 0, z, x, 0, -z, x, y, -z],
+    LEFT: [-x, y, -z, -x, 0, -z, -x, 0, z, -x, y, z],
+    BOTTOM: [-x, 0, z, -x, 0, -z, x, 0, -z, x, 0, z],
   };
   return Object.fromEntries(
     Object.entries(faces).map(([code, corners]) => [code, quad(`print:${code}`, corners, flip)]),
@@ -435,6 +474,57 @@ describe("a four-face bag, 260 x 120 x 280", () => {
     ];
     for (const [code, normal] of outward) {
       const geometry = mapped(faces[code] as Mesh, bagTemplate, bagModel, code);
+      expectClose(windingOf(geometry, 0), normal);
+      const normals = geometry.getAttribute("normal");
+      expectClose([normals.getX(0), normals.getY(0), normals.getZ(0)], normal);
+    }
+  });
+});
+
+describe("a six-face box, 200 x 150 x 80, closed", () => {
+  it("maps each face from its own corner: the top-left and the bottom-right seen from outside", () => {
+    const faces = boxFaces(false);
+    // [x, y, z, u, v] of the two corners, per face: the print covers the whole face, so v runs from 1 down to 0
+    const corners: [Code, number[], number[]][] = [
+      ["TOP", [-100, 80, -75, 0, 1], [100, 80, 75, 1, 0]],
+      ["FRONT", [-100, 80, 75, 0, 1], [100, 0, 75, 1, 0]],
+      ["BACK", [100, 80, -75, 0, 1], [-100, 0, -75, 1, 0]],
+      ["LEFT", [-100, 80, -75, 0, 1], [-100, 0, 75, 1, 0]],
+      ["RIGHT", [100, 80, 75, 0, 1], [100, 0, -75, 1, 0]],
+      ["BOTTOM", [-100, 0, 75, 0, 1], [100, 0, -75, 1, 0]],
+    ];
+    for (const [code, ...both] of corners) {
+      const geometry = mapped(faces[code] as Mesh, boxTemplate, boxModel, code);
+      expect(triangles(geometry), code).toBe(2);
+      for (const expected of both) {
+        const [x = 0, y = 0, z = 0] = expected;
+        expectClose(pointNear(geometry, [x, y, z]), expected);
+      }
+    }
+  });
+
+  it("builds the rect surface of the lid: the face and nothing round it", () => {
+    const lid = surfaceOf(boxTemplate, "TOP");
+    expect(lid.kind).toBe("rect");
+    expectClose([lid.flatBounds.width, lid.flatBounds.height], [200, 150]);
+    expectClose([...lid.uRange, ...lid.vRange], [0, 200, 0, 150]);
+    expectClose(lid.uvOf(10, 30), [0.05, 0.8]);
+    const flat = lid.toFlat(100, 50);
+    expectClose([flat.x, flat.y, flat.uprightRad ?? 0], [100, 50, 0]);
+  });
+
+  it("turns faces wound inward outward: the lid faces up, the base down, the walls as a bag's", () => {
+    const faces = boxFaces(true);
+    const outward: [Code, number[]][] = [
+      ["TOP", [0, 1, 0]],
+      ["FRONT", [0, 0, 1]],
+      ["BACK", [0, 0, -1]],
+      ["LEFT", [-1, 0, 0]],
+      ["RIGHT", [1, 0, 0]],
+      ["BOTTOM", [0, -1, 0]],
+    ];
+    for (const [code, normal] of outward) {
+      const geometry = mapped(faces[code] as Mesh, boxTemplate, boxModel, code);
       expectClose(windingOf(geometry, 0), normal);
       const normals = geometry.getAttribute("normal");
       expectClose([normals.getX(0), normals.getY(0), normals.getZ(0)], normal);

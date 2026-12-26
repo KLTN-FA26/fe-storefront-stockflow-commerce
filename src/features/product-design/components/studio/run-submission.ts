@@ -58,6 +58,7 @@ export async function checkDocument(
     fontStatus: subject.fontStatus,
     servedFontCodes: subject.servedFontCodes ?? null,
     variant: preflightVariant(subject.printConfig),
+    asStored: true,
   });
   return { document, report, checksum: await documentChecksum(document) };
 }
@@ -78,7 +79,15 @@ export function drawBundle(
   );
   return buildSubmissionBundle({
     ...(option?.bleedMm ? { bleedMm: option.bleedMm } : {}),
-    ...(option ? { printChoice: printChoiceText(option.methodName, option.printLayout) } : {}),
+    ...(option
+      ? {
+          printChoice: printChoiceText(
+            option.methodName,
+            option.printLayout,
+            subject.template.model.kind,
+          ),
+        }
+      : {}),
     name: subject.design.name,
     version: subject.design.version,
     document: checked.document,

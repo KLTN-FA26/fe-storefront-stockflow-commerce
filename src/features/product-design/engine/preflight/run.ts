@@ -2,7 +2,7 @@ import type { SurfaceContent } from "../document/schema";
 import type { PrintAreaCode } from "../template/schema";
 import { areaIssues } from "./rules/area";
 import { elementColorIssues, surfaceColorIssues } from "./rules/color";
-import { elementContentIssues, emptyDesignIssues } from "./rules/content";
+import { elementContentIssues, emptyDesignIssues, placeholderIssues } from "./rules/content";
 import { resolutionIssues } from "./rules/resolution";
 import { imageIssues } from "./rules/image-colours";
 import { documentFrames, layoutIssues, printIssues } from "./rules/print";
@@ -60,6 +60,7 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     ...emptyDesignIssues(input),
     ...variantIssues(input.variant),
     ...printIssues(input),
+    ...placeholderIssues(input),
     ...input.surfaces.order.flatMap((code) => surfaceIssues(input, code)),
   ].toSorted((a, b) => SEVERITY[a.level] - SEVERITY[b.level]);
 

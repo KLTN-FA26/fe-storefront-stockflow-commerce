@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, screen } from "@testing-library/react";
+import { createEvent, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -112,6 +112,29 @@ describe("the image library", () => {
 
     expect(imagesOf(seen)).toHaveLength(before + 1);
     expect(imagesOf(seen).at(-1)!.assetId).toBe(MOCK_DESIGN_IDS.logoAsset);
+  });
+
+  it("waits for an image that goes on a design in one ink: how it starts is read from it", async () => {
+    const user = userEvent.setup();
+    const { id } = await draftWithLogo();
+    const seen = await openStudio(id);
+    await user.click(screen.getByRole("radio", { name: "1 màu" }));
+    await openImagePanel(user);
+    const image = await tile();
+    const before = imagesOf(seen).length;
+    let arrive = () => {};
+    const here = new Promise<void>((resolve) => (arrive = resolve));
+    vi.mocked(fetch).mockImplementation(async () => {
+      await here;
+      return new Response(pngBytes(400, 200));
+    });
+    const load = vi.spyOn(seen.current!.images, "load").mockRejectedValue(new Error("no decoder"));
+
+    await user.click(image);
+    expect(imagesOf(seen)).toHaveLength(before);
+    arrive();
+    await waitFor(() => expect(imagesOf(seen)).toHaveLength(before + 1));
+    expect(load).toHaveBeenCalledWith(MOCK_DESIGN_IDS.logoAsset, expect.anything(), "proxy");
   });
 
   it("places one with Enter from the keyboard", async () => {
@@ -316,28 +339,29 @@ describe("dropping an image tile on the stage", () => {
     expect(imagesOf(seen)).toHaveLength(before);
   });
   it("accepts the drag over the stage from its types alone, as a browser lets it", () => {
-    const dataTransfer = {
-      types: [ASSET_DRAG_TYPE],
+    const held = (type: string) => ({
+      types: [type],
       getData: () => {
         throw new Error("the drag data is protected during dragover");
       },
       dropEffect: "none",
-    };
+    });
     // jsdom has no drag events: the point is a plain event with the data on it.
     return (async () => {
       sizeTheStage();
       const { id } = await draftWithLogo();
       await openStudio(id);
-      const over = createEvent.dragOver(stage(), { dataTransfer });
-      fireEvent(stage(), over);
-      expect(over.defaultPrevented).toBe(true);
-      expect(dataTransfer.dropEffect).toBe("copy");
+      const dragOver = (type: string) => {
+        const dataTransfer = held(type);
+        const event = createEvent.dragOver(stage(), { dataTransfer });
+        fireEvent(stage(), event);
+        return { taken: event.defaultPrevented, effect: dataTransfer.dropEffect };
+      };
 
-      const files = createEvent.dragOver(stage(), {
-        dataTransfer: { types: ["Files"], getData: () => "", dropEffect: "none" },
-      });
-      fireEvent(stage(), files);
-      expect(files.defaultPrevented).toBe(false);
+      expect(dragOver(ASSET_DRAG_TYPE)).toEqual({ taken: true, effect: "copy" });
+      // A file straight from the computer's own folder window.
+      expect(dragOver("Files")).toEqual({ taken: true, effect: "copy" });
+      expect(dragOver("text/plain")).toEqual({ taken: false, effect: "none" });
     })();
   });
 

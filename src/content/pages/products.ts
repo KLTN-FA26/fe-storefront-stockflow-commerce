@@ -88,7 +88,7 @@ export const PRODUCTS = {
     {
       code: "BOX_WHITE",
       name: "Hộp bánh",
-      text: "Hình in nằm phẳng trên thành hộp. Nền giấy trắng, phần để trắng trong thiết kế không cần mực.",
+      text: "Hình in nằm phẳng trên từng mặt hộp. Nền giấy trắng, phần để trắng trong thiết kế không cần mực.",
     },
     {
       code: "BAG_KRAFT_BROWN",

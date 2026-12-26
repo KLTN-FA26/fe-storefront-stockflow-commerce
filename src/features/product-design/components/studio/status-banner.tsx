@@ -26,7 +26,7 @@ function ApprovedLine({ design }: { design: Design }) {
   return (
     <>
       {`Đã duyệt lúc ${timeOf(design.approvedAt)}`}
-      {confirmed ? ` · ${confirmedPrintText(confirmed)}` : null}
+      {confirmed ? ` · ${confirmedPrintText(confirmed, design.print?.modelKind)}` : null}
       {sku ? (
         <>
           {" · SKU riêng "}

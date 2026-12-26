@@ -7,9 +7,16 @@ import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { hexSchema, isNearWhite, PRINT_SWATCHES, type Hex } from "../../engine";
-import { INK_LABELS } from "../../ink-labels";
-import { useDesignInks } from "./studio-context";
+import {
+  BARE,
+  hexReadsWhite,
+  hexSchema,
+  isNearWhite,
+  PRINT_SWATCHES,
+  type Hex,
+} from "../../engine";
+import { INK_LABELS, ONE_INK_LABELS } from "../../ink-labels";
+import { useDesignInks, useDesignOneInk } from "./studio-context";
 
 const MAX_RECENT = 6;
 const KRAFT_WARNING = "Chất liệu này khó lên màu trắng hoặc rất nhạt.";
@@ -60,35 +67,95 @@ const swatchLabel = (hex: Hex) => {
   return name ? `${name} ${hex}` : hex;
 };
 
+const SWATCH_GRID = "grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2";
+const SWATCH =
+  "border-border-strong aria-pressed:ring-accent aria-pressed:ring-offset-bg-surface size-11 rounded-full aria-pressed:ring-2 aria-pressed:ring-offset-2";
+
+type ColorFieldProps = {
+  value: Hex;
+  onChange: (value: Hex) => void;
+  label: string;
+  warnOnKraft?: boolean;
+  /**
+   * The field that chooses the one ink of a design: every colour, but on a white stock no white, which prints
+   * nothing.
+   */
+  forInk?: { whiteStock: boolean };
+};
+
+/**
+ * The colour of one thing the design prints. In a design in one ink it is that ink, or on a white stock left bare;
+ * else any (`AnyColourField`).
+ */
+export function ColorField(props: ColorFieldProps) {
+  const ink = useDesignOneInk();
+  return ink && !props.forInk ? (
+    <InkOrBareField {...props} ink={ink} />
+  ) : (
+    <AnyColourField {...props} />
+  );
+}
+
+/** Ink, or none: what a part of a design in one ink may be. */
+function InkOrBareField({
+  value,
+  onChange,
+  label,
+  ink,
+}: Pick<ColorFieldProps, "value" | "onChange" | "label"> & {
+  ink: { color: Hex; whiteStock: boolean };
+}) {
+  const labelId = useId();
+  const choices = [
+    { hex: ink.color, name: `${ONE_INK_LABELS.ink} ${ink.color}` },
+    ...(ink.whiteStock ? [{ hex: BARE, name: ONE_INK_LABELS.bare }] : []),
+  ];
+  return (
+    <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
+      <span id={labelId} className="text-ink-secondary text-xs">
+        {label}
+      </span>
+      <div className={SWATCH_GRID}>
+        {choices.map(({ hex, name }) => (
+          <Button
+            key={hex}
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={name}
+            title={name}
+            aria-pressed={hex === value}
+            onClick={() => onChange(hex)}
+            style={{ backgroundColor: hex }}
+            className={SWATCH}
+          />
+        ))}
+      </div>
+      <p className="text-ink-tertiary text-xs">{ONE_INK_LABELS.onlyInk}</p>
+    </div>
+  );
+}
+
 /**
  * A colour picker for print inks: the `PRINT_SWATCHES`, the six most recent custom colours of
  * the session, and a `#RRGGBB` field (a valid code applies as soon as it is complete; an invalid
  * one is put back when the field is left). With `warnOnKraft` a near-white colour says that kraft
  * paper cannot print it (the preflight rule's threshold).
  */
-export function ColorField({
-  value,
-  onChange,
-  label,
-  warnOnKraft = false,
-}: {
-  value: Hex;
-  onChange: (value: Hex) => void;
-  label: string;
-  warnOnKraft?: boolean;
-}) {
+function AnyColourField({ value, onChange, label, warnOnKraft = false, forInk }: ColorFieldProps) {
   const labelId = useId();
   const hintId = useId();
   const recent = useRecentColors((state) => state.colors);
   const remember = useRecentColors((state) => state.remember);
   const [draft, setDraft] = useState<string | null>(null);
   const invalid = draft !== null && parseHex(draft) === null && !isIncomplete(draft);
-  const inks = useDesignInks();
+  const isOffered = (hex: Hex) => !(forInk?.whiteStock && hexReadsWhite(hex));
+  const inks = useDesignInks().filter((ink) => isOffered(ink.hex));
 
   const edit = (text: string) => {
     setDraft(text);
     const hex = parseHex(text);
-    if (hex) onChange(hex);
+    if (hex && isOffered(hex)) onChange(hex);
   };
   const settle = () => {
     const hex = draft === null ? null : parseHex(draft);
@@ -104,7 +171,7 @@ export function ColorField({
       {inks.length > 0 ? (
         <>
           <span className="text-ink-secondary text-xs">{INK_LABELS.inkSwatches}</span>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
+          <div className={SWATCH_GRID}>
             {inks.map((ink) => (
               <Button
                 key={ink.hex}
@@ -115,7 +182,7 @@ export function ColorField({
                 aria-pressed={ink.hex === value}
                 onClick={() => onChange(ink.hex)}
                 style={{ backgroundColor: ink.hex }}
-                className="border-border-strong aria-pressed:ring-accent aria-pressed:ring-offset-bg-surface size-11 rounded-full aria-pressed:ring-2 aria-pressed:ring-offset-2"
+                className={SWATCH}
               />
             ))}
           </div>
@@ -123,9 +190,9 @@ export function ColorField({
           <span className="text-ink-secondary text-xs">{INK_LABELS.addInk}</span>
         </>
       ) : null}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
+      <div className={SWATCH_GRID}>
         {[...PRINT_SWATCHES, ...recent]
-          .filter((swatch) => !inks.some((ink) => ink.hex === swatch))
+          .filter((swatch) => isOffered(swatch) && !inks.some((ink) => ink.hex === swatch))
           .map((swatch) => (
             <Button
               key={swatch}
@@ -136,7 +203,7 @@ export function ColorField({
               aria-pressed={swatch === value}
               onClick={() => onChange(swatch)}
               style={{ backgroundColor: swatch }}
-              className="border-border-strong aria-pressed:ring-accent aria-pressed:ring-offset-bg-surface size-11 rounded-full aria-pressed:ring-2 aria-pressed:ring-offset-2"
+              className={SWATCH}
             />
           ))}
       </div>

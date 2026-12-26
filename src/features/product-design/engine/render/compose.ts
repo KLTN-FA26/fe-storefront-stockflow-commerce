@@ -6,6 +6,7 @@ import type {
   SurfaceContent,
   TextElement,
 } from "../document/schema";
+import { drawnAssetId } from "../document/one-ink";
 import { elementMatrix, isWrapped, type ElementSizer } from "../geometry/element";
 import { outlineRadii, polarWarp } from "../geometry/polar-warp";
 import type { PathCmd } from "../geometry/types";
@@ -46,7 +47,7 @@ function imageOp(el: ImageElement, { surface, sizer }: ComposeInput): ImageOp {
     op: "image",
     matrix: elementMatrix(el, surface),
     box: sizer(el),
-    assetId: el.assetId,
+    assetId: drawnAssetId(el),
     opacity: el.opacity,
   };
 }

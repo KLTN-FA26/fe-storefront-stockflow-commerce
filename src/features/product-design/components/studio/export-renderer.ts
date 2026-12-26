@@ -5,11 +5,9 @@ import {
   compose,
   ImageCache,
   printBands,
-  relativeLuminance,
   renderSurface,
   surfacePx,
   type DesignDocument,
-  type Hex,
   type PrintAreaCode,
   type PrintBand,
   type DesignBrief,
@@ -25,7 +23,7 @@ import {
 import { renderDesignBrief } from "./brief-render";
 import { exportPreview, type PreviewDeps } from "./preview-export";
 import { printVectorArt } from "./print-vector";
-import { createLayer, readChromeColors } from "./studio-paint";
+import { createLayer, paperInk, readChromeColors } from "./studio-paint";
 import { downloadAsset } from "./use-asset-images";
 
 export { ExportError } from "./export-canvas";
@@ -84,18 +82,6 @@ const printedImages = (content: SurfaceContent) => [
     content.elements.flatMap((el) => (el.type === "image" && !el.hidden ? [el.assetId] : [])),
   ),
 ];
-
-/**
- * Ink for the sheet's paper: the darker of the theme's primary and inverse ink tokens (in the dark
- * theme the primary ink is the light one). Empty where nothing is styled; the canvas then keeps black.
- */
-function paperInk(): string {
-  const style = getComputedStyle(document.documentElement);
-  const inks = ["--ink-primary", "--ink-inverse"]
-    .map((token) => style.getPropertyValue(token).trim())
-    .filter((value): value is Hex => /^#[0-9a-f]{6}$/i.test(value));
-  return inks.toSorted((a, b) => relativeLuminance(a) - relativeLuminance(b))[0] ?? "";
-}
 
 /** The studio's export renderer over real canvases. */
 export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {

@@ -10,15 +10,18 @@ export {
   customizationTemplateSchema,
   printAreaCodeSchema,
   type BagModel,
+  type BoxModel,
   type CupModel,
   isDarkStock,
   isWhiteStock,
   stockSchema,
+  takesPng,
   type CustomizationTemplate,
   type MaterialKind,
   type Stock,
   type PrintArea,
   type PrintAreaCode,
+  type ProductKind,
   type ProductModel,
 } from "./template/schema";
 export { inkTonesOf, inkTonesOfPixels, type InkTones } from "./render/ink-tones";
@@ -102,6 +105,7 @@ export {
   isWhiteInk,
   MOST_COLOURS,
   inksOfElement,
+  hexReadsWhite,
   normalizeInks,
   releaseInks,
   usedColours,
@@ -211,6 +215,38 @@ export type { PixelImage, RemovalOptions } from "./assets/cutout-pixels";
 export { readGround, type Ground } from "./assets/ground";
 export { MAX_STRENGTH, MIN_STRENGTH, removeGround } from "./assets/remove-background";
 
+// "1 màu": an image, or the whole design, printed with one ink
+export { INK_AMOUNT, layInk, startSetting, type InkSetting } from "./assets/one-ink";
+export { readPicture, type PictureKind } from "./assets/picture-kind";
+export { finish, readTones, type ToneMap } from "./assets/tone-map";
+export { rgbOf } from "./assets/cutout-pixels";
+export { relativeLuminance } from "./document/luminance";
+export {
+  asPlaced,
+  drawnAssetId,
+  fullColourPatch,
+  imagesOf,
+  inkOf,
+  isMade,
+  madeHere,
+  oneInkKey,
+  oneInkPatch,
+  originalAssetId,
+  withFullColour,
+  withMadePicture,
+} from "./document/one-ink";
+export {
+  colourAt,
+  colourBehind,
+  designInAnotherInk,
+  designInColour,
+  designInOneInk,
+  firstInk,
+  keptInOneInk,
+} from "./document/one-ink-design";
+export { BARE, drawingInInk, isDarkInk, letteringInInk, type InkPlan } from "./document/in-ink";
+export type { OneInk, OneInkSetting } from "./document/schema";
+
 // Preflight
 export { runPreflight } from "./preflight/run";
 export { facePrinted } from "./surfaces/print-frames";
@@ -220,7 +256,7 @@ export {
   SURFACE_NOT_IN_LAYOUT_MESSAGE,
   takesBackground,
 } from "./preflight/rules/print";
-export { isNearWhite, relativeLuminance } from "./preflight/rules/color";
+export { isNearWhite } from "./preflight/rules/color";
 export { VARIANT_OK } from "./preflight/rules/variant";
 export { dpiTier, placedDpi, printDpi, PRINT_DPI_FLOOR } from "./preflight/rules/resolution";
 export type {
@@ -258,7 +294,9 @@ export {
   type TextSetter,
   type VectorArt,
 } from "./export/pdf-canvas";
-export { buildBriefPdf, type BriefFonts } from "./export/brief-pdf";
+export { buildBriefPdf, buildTextPdf, type BriefFonts, type TextPage } from "./export/brief-pdf";
+export { blankSheets, type BlankSheet } from "./export/blank/model";
+export { BLANK_MAP_MM, drawBlankMap, drawBlankSheet } from "./export/blank/draw";
 export type { VectorPage } from "./export/vector-page";
 export { elementLayerName, printLayerNames } from "./export/print-layers";
 export { MAX_BAND_PIXELS, printBands, type BandRows } from "./export/print-bands";
@@ -295,6 +333,7 @@ export {
   buildGlbScene,
   disposeGlbScene,
   disposeGlbTree,
+  fileOfLink,
   loadGlb,
   Model3dError,
   paperColours,
@@ -303,5 +342,11 @@ export {
 } from "./model3d";
 
 // Live 3D preview (the viewer's three.js; the .glb loader above is imported on demand)
-export { ProductViewer, type ViewerOptions } from "./viewer3d/product-viewer";
+export {
+  ProductViewer,
+  type LidState,
+  type ViewerOptions,
+  type ZoomRoom,
+} from "./viewer3d/product-viewer";
+export { isSeeThrough } from "./viewer3d/materials";
 export { isWebGLAvailable } from "./viewer3d/webgl";

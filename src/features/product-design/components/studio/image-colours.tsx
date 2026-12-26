@@ -68,8 +68,8 @@ export function ImageColours({
     </p>
   );
   return (
-    // The last to go into "Thêm": it is what the customer has instead of a choice.
-    <BarGroup id="image-colours" rank={1} more={line}>
+    // One of the last to go into "Thêm": it is what the customer has instead of a choice.
+    <BarGroup id="image-colours" rank={1} ruled more={line}>
       <div className="whitespace-nowrap">{line}</div>
     </BarGroup>
   );

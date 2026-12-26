@@ -19,6 +19,7 @@ import { normalizeInks } from "../../engine/document/inks";
 import type { DesignDocument, Ink } from "../../engine/document/schema";
 import { MAX_INK_NAME, MAX_INK_REF } from "../../engine/document/schema";
 import { INK_LABELS as L } from "../../ink-labels";
+import { InkMode } from "./ink-mode";
 import { StudioIconButton } from "./studio-icon-button";
 import { useStudio } from "./studio-context";
 import type { InkList } from "./use-ink-list";
@@ -67,6 +68,7 @@ export function InkListDialog({
           <DialogTitle>{L.title}</DialogTitle>
           <DialogDescription>{L.description}</DialogDescription>
         </DialogHeader>
+        <InkMode />
         {count ? (
           <p className="text-ink-primary text-sm font-semibold">
             {L.count(count.colours, count.limit)} · {L.plates(count.plates)}

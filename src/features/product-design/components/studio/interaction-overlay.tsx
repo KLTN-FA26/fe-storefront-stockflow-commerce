@@ -11,6 +11,7 @@ import {
   handleMarks,
   ROTATE_DOT_PX,
   selectionFrame,
+  picksElements,
   showsHandles,
   snapGuide,
 } from "./selection-frame";
@@ -20,6 +21,7 @@ import { useEditorState, useStudio } from "./studio-context";
 import { useTextEditing } from "./text-editing";
 import { useBrushGesture } from "./use-brush-gesture";
 import { useStagePointer } from "./use-stage-pointer";
+import { TARGET_ARM_PX, TARGET_RADIUS_PX } from "./viewer-marks";
 
 /**
  * Reach of a handle around its centre, in CSS px: 44 px across on touch screens, 24 px with a
@@ -42,15 +44,14 @@ const both =
   };
 
 /**
- * The SVG layer over the stage canvas, in the canvas's CSS px (`cssPxPerMm` from the flat mm of
- * `bounds`): the outline of the selected element (or group of texts), its four corner scale handles and its rotate handle
- * (none for a wrapped element, R15), and the snap guides while dragging. A locked or hidden
- * element, a read-only design and the other tools get the outline only. With the select tool the
- * layer takes the pointer (`useStagePointer`, which decides from the geometry what a press is on;
- * the transparent hit circles only let a press outside the canvas reach the layer), and with the
- * brush or the eraser it takes it for drawing (`useBrushGesture`); with any other tool the
- * pointer goes through to the stage. A double click on a text opens it for editing. `ref` lets the
- * stage end the gesture of the tool when a second finger turns it into a pinch.
+ * The SVG layer over the stage canvas, in the canvas's CSS px (`cssPxPerMm` from the flat mm of `bounds`): the
+ * outline of the selected element (or group of texts), its four corner scale handles and its rotate handle (none
+ * for a wrapped element, R15), the snap guides while dragging, and where the next new element goes. A locked or
+ * hidden element, a read-only design and the other tools get the outline only. With the select tool the layer takes
+ * the pointer (`useStagePointer`, which decides from the geometry what a press is on; the transparent hit circles
+ * only let a press outside the canvas reach the layer), and with the brush or the eraser it takes it for drawing
+ * (`useBrushGesture`); with any other tool the pointer goes through to the stage. A double click on a text opens it
+ * for editing. `ref` lets the stage end the gesture of the tool when a second finger turns it into a pinch.
  */
 export function InteractionOverlay({
   cssPxPerMm: k,
@@ -70,6 +71,7 @@ export function InteractionOverlay({
   const code = useEditorState((s) => s.activeSurface);
   const tool = useEditorState((s) => s.tool);
   const readOnly = useEditorState((s) => s.readOnly);
+  const target = useEditorState((s) => s.target);
   const svgRef = useRef<SVGSVGElement>(null);
   const { start: editText } = useTextEditing();
   const r = hitRadius();
@@ -112,6 +114,8 @@ export function InteractionOverlay({
     frame && element && showsHandles(element, { tool, readOnly }) ? handleMarks(frame, k) : null;
   const top = frame?.top ? toScreen(frame.top.at) : null;
   const rotateAt = marks?.rotate ? toScreen(marks.rotate) : null;
+  const aim = target ? surface.toFlat(target.u, target.v) : null;
+  const aimAt = aim && toScreen(aim);
 
   return (
     <svg
@@ -122,7 +126,7 @@ export function InteractionOverlay({
       preserveAspectRatio="none"
       className={cn(
         "absolute inset-0 size-full touch-none overflow-visible select-none",
-        tool !== "select" && !draws && "pointer-events-none",
+        !picksElements(tool) && !draws && "pointer-events-none",
         draws && "cursor-crosshair",
       )}
       onDoubleClick={select.onDoubleClick}
@@ -197,6 +201,15 @@ export function InteractionOverlay({
             </g>
           ))
         : null}
+      {aimAt ? (
+        <g data-target="" className="stroke-accent pointer-events-none" strokeWidth={1.5}>
+          <circle cx={aimAt.x} cy={aimAt.y} r={TARGET_RADIUS_PX} className="fill-bg-surface" />
+          <path
+            d={`M${aimAt.x - TARGET_ARM_PX} ${aimAt.y}h${2 * TARGET_ARM_PX}M${aimAt.x} ${aimAt.y - TARGET_ARM_PX}v${2 * TARGET_ARM_PX}`}
+            className="fill-none"
+          />
+        </g>
+      ) : null}
     </svg>
   );
 }

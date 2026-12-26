@@ -31,10 +31,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadGlb, Model3dError, type Model3dRef } from "../model3d";
 import { createSurfaces, cupSector } from "../surfaces";
-import type { CupModel, CustomizationTemplate } from "../template/schema";
-import { createMaterials } from "../viewer3d/materials";
+import type { BagModel, CupModel, CustomizationTemplate } from "../template/schema";
+import { CameraRig } from "../viewer3d/camera-rig";
+import { createMaterials, isSeeThrough } from "../viewer3d/materials";
 import type { LoadModel3d, Model3dState } from "../viewer3d/model3d-swap";
-import { ProductViewer, type ViewerOptions } from "../viewer3d/product-viewer";
+import { ProductViewer, type ViewerOptions, type ZoomRoom } from "../viewer3d/product-viewer";
 import { buildModelScene } from "../viewer3d/scene-parts";
 import { isWebGLAvailable } from "../viewer3d/webgl";
 import { bagM, cup12oz } from "./fixtures";
@@ -126,10 +127,12 @@ const flatRect = (width: number, height: number) =>
 
 /** A 2D context that accepts every drawing call, enough for the procedural textures. */
 function fakeContext2d() {
-  const gradient = { addColorStop: vi.fn() };
+  const createImageData = (width: number, height: number) => ({
+    data: new Uint8ClampedArray(width * height * 4),
+  });
   const context = new Proxy(
     {},
-    { get: (_target, name) => (name === "createRadialGradient" ? () => gradient : vi.fn()) },
+    { get: (_target, name) => (name === "createImageData" ? createImageData : vi.fn()) },
   );
   return context as unknown as RenderingContext;
 }
@@ -248,6 +251,13 @@ describe("createMaterials", () => {
     expect(pp.roughness).toBeGreaterThan(pet.roughness);
   });
 
+  it("knows the plastics one sees through from the papers that hide what is behind them", () => {
+    expect(["pet-clear", "pp"].every(isSeeThrough)).toBe(true);
+    expect(["paper-white", "kraft", "kraft-brown", "a-material-of-later"].some(isSeeThrough)).toBe(
+      false,
+    );
+  });
+
   it("disposes the base, every print material and the one-sided variants", () => {
     const materials = createMaterials("paper-white", { side: DoubleSide });
     const printed = materials.print(printTexture());
@@ -329,8 +339,8 @@ describe("ProductViewer", () => {
     expect(shadow?.position.y).toBeLessThan(0);
     expect(group?.children.filter((child) => child.renderOrder === -1)).toHaveLength(1);
 
-    const gradient = ((shadow as Mesh).material as MeshBasicMaterial).map as Texture;
-    const dispose = vi.spyOn(gradient, "dispose");
+    const picture = ((shadow as Mesh).material as MeshBasicMaterial).map as Texture;
+    const dispose = vi.spyOn(picture, "dispose");
     withShadow.viewer.dispose();
     expect(dispose).toHaveBeenCalled();
   });
@@ -620,6 +630,32 @@ describe("ProductViewer", () => {
     expect(Math.abs(position.x - target.x)).toBeLessThan(1e-6);
   });
 
+  it("does not turn to a face while the customer has it in hand", () => {
+    const { viewer } = setup();
+    viewer.setModel(bagM, createSurfaces(bagM));
+    const { position } = viewer["camera"];
+    const before = position.clone();
+    viewer.hold(true);
+    viewer.focusSurface("BACK");
+    expect(position.distanceTo(before)).toBeLessThan(1e-6);
+    viewer.hold(false);
+    viewer.focusSurface("BACK");
+    expect(position.distanceTo(before)).toBeGreaterThan(1);
+  });
+
+  it("goes exactly where it is told, whatever is left of the swing the customer gave it", () => {
+    const { viewer } = setup();
+    viewer.setModel(bagM, createSurfaces(bagM));
+    const azimuth = () => viewer["controls"].getAzimuthalAngle();
+    viewer["controls"].rotateLeft(0.6);
+    expect(Math.abs(azimuth())).toBeGreaterThan(0);
+
+    viewer.focusSurface("RIGHT");
+    expect(azimuth()).toBeCloseTo(Math.PI / 2, 6);
+    viewer["controls"].update();
+    expect(azimuth()).toBeCloseTo(Math.PI / 2, 6);
+  });
+
   it("opens a cup on the part of the band it is told to face, and resets to it (SF-06)", () => {
     const { viewer } = setup();
     viewer.setModel(cup12oz, createSurfaces(cup12oz));
@@ -694,16 +730,202 @@ describe("ProductViewer", () => {
     const { viewer } = setup();
     viewer.setModel(cup12oz, createSurfaces(cup12oz));
     const controls = viewer["controls"];
-    const height = (cup12oz.model as CupModel).heightMm;
     expect(controls.enablePan).toBe(false);
     expect(controls.enableDamping).toBe(true);
     expect(controls.minPolarAngle).toBeCloseTo(0.15 * Math.PI);
     expect(controls.maxPolarAngle).toBeCloseTo(0.85 * Math.PI);
-    expect(controls.minDistance).toBeCloseTo(1.2 * height);
-    expect(controls.maxDistance).toBeCloseTo(4 * height);
-    const distance = viewer["camera"].position.distanceTo(controls.target);
-    expect(distance).toBeGreaterThanOrEqual(controls.minDistance);
-    expect(distance).toBeLessThanOrEqual(controls.maxDistance);
+  });
+
+  describe("framing and zoom", () => {
+    /** The part of the frame's height or width the product takes, 1 when it touches the edge. */
+    function reach(viewer: ProductViewer): number {
+      const camera = viewer["camera"];
+      camera.updateMatrixWorld();
+      let most = 0;
+      for (const mesh of viewer["modelMeshes"]) {
+        mesh.updateWorldMatrix(true, false);
+        const position = mesh.geometry.getAttribute("position");
+        for (let i = 0; i < position.count; i++) {
+          const ndc = new Vector3()
+            .fromBufferAttribute(position, i)
+            .applyMatrix4(mesh.matrixWorld)
+            .project(camera);
+          most = Math.max(most, Math.abs(ndc.x), Math.abs(ndc.y));
+        }
+      }
+      return most;
+    }
+
+    /** A flat box as the templates of today describe it: a bag that is lower than it is wide. */
+    const flatBox: CustomizationTemplate = {
+      ...bagM,
+      model: { ...(bagM.model as BagModel), widthMm: 240, gussetMm: 160, heightMm: 75 },
+    };
+
+    it.each([
+      ["a cup", cup12oz],
+      ["a bag", bagM],
+      ["a flat box", flatBox],
+    ])(
+      "opens %s whole, and shows it from the front again after any turn or zoom",
+      (_name, product) => {
+        const { viewer } = setup();
+        viewer.setModel(product, createSurfaces(product));
+        expect(reach(viewer)).toBeLessThan(1);
+        expect(reach(viewer)).toBeGreaterThan(0.7);
+        const home = viewer["camera"].position.clone();
+
+        for (const code of ["RIGHT", "BACK", "LEFT"] as const) {
+          viewer.focusSurface(code);
+          expect(reach(viewer)).toBeLessThan(1);
+        }
+        viewer.zoomBy(3);
+        expect(reach(viewer)).toBeGreaterThan(1);
+        viewer.resetView();
+        expect(viewer["camera"].position.distanceTo(home)).toBeLessThan(1e-6);
+      },
+    );
+
+    it("zooms in steps up to a limit on either side, and says when there is no more room", () => {
+      const { viewer } = setup();
+      const rooms: ZoomRoom[] = [];
+      viewer.on("zoom", (room) => rooms.push(room));
+      viewer.setModel(flatBox, createSurfaces(flatBox));
+      const distance = () => viewer["camera"].position.distanceTo(viewer["controls"].target);
+      const fitting = distance();
+
+      viewer.zoomBy(1.25);
+      expect(distance()).toBeLessThan(fitting);
+      viewer.zoomBy(1 / 1.25);
+      expect(distance()).toBeCloseTo(fitting, 6);
+      expect(rooms).toEqual([]);
+
+      viewer.zoomBy(100);
+      expect(distance()).toBeCloseTo(viewer["controls"].minDistance, 6);
+      viewer.zoomBy(1 / 100 / 100);
+      expect(distance()).toBeCloseTo(viewer["controls"].maxDistance, 6);
+      viewer.resetView();
+      expect(rooms).toEqual([
+        { in: false, out: true },
+        { in: true, out: false },
+        { in: true, out: true },
+      ]);
+    });
+
+    it("keeps the product whole, and the zoom the customer chose, when the frame changes shape", () => {
+      let resize: (() => void) | undefined;
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            resize = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const { viewer, canvas } = setup();
+      viewer.setModel(flatBox, createSurfaces(flatBox));
+      // In a wide frame the height decides, and room is kept for the box's corners as it turns.
+      for (const [width, height, least] of [
+        [300, 600, 0.7],
+        [900, 300, 0.5],
+        [500, 500, 0.7],
+      ] as const) {
+        setLayout(canvas, width, height);
+        resize!();
+        expect(reach(viewer)).toBeLessThan(1);
+        expect(reach(viewer)).toBeGreaterThan(least);
+      }
+
+      viewer.zoomBy(1.25);
+      const { zoom } = viewer["rig"].view();
+      expect(zoom).toBeCloseTo(1.25);
+      setLayout(canvas, 300, 600);
+      resize!();
+      expect(viewer["rig"].view().zoom).toBeCloseTo(1.25);
+    });
+
+    it("frames a picture for its own shape, and puts the camera back after it", async () => {
+      const { viewer, renderer, canvas } = setup();
+      canvas.toBlob = (callback) => callback(new Blob(["png"], { type: "image/png" }));
+      setLayout(canvas, 300, 600);
+      viewer["resize"]();
+      viewer.setModel(flatBox, createSurfaces(flatBox));
+      const before = viewer["camera"].position.clone();
+
+      let taken = 0;
+      renderer.render.mockImplementationOnce(() => {
+        expect(viewer["camera"].aspect).toBe(1);
+        taken = reach(viewer);
+      });
+      await viewer.screenshot({ width: 64, height: 64 });
+      expect(taken).toBeLessThan(1);
+      expect(taken).toBeGreaterThan(0.8);
+      expect(viewer["camera"].aspect).toBe(0.5);
+      expect(viewer["camera"].position.distanceTo(before)).toBeLessThan(1e-6);
+    });
+
+    describe("moving there when motion is welcome", () => {
+      function setupMoving() {
+        const frames = stubFrames();
+        const harness = setup({ animate: true });
+        harness.viewer.setModel(bagM, createSurfaces(bagM));
+        const { camera, controls } = {
+          camera: harness.viewer["camera"],
+          controls: harness.viewer["controls"],
+        };
+        const azimuth = () => controls.getAzimuthalAngle();
+        const distance = () => camera.position.distanceTo(controls.target);
+        return { ...harness, frames, azimuth, distance };
+      }
+
+      it("opens facing the front at once, then turns over several frames", () => {
+        const { viewer, frames, azimuth } = setupMoving();
+        viewer.setHomeAround(0.5);
+        expect(azimuth()).toBeCloseTo(0);
+        frames.flush(1000);
+
+        viewer.focusSurface("RIGHT");
+        expect(azimuth()).toBeCloseTo(0);
+        frames.flush(1016);
+        frames.flush(1176);
+        expect(azimuth()).toBeCloseTo(Math.PI / 4, 1);
+        frames.flush(1400);
+        expect(azimuth()).toBeCloseTo(Math.PI / 2);
+        for (let i = 1; i <= 100 && frames.pending() > 0; i++) frames.flush(1400 + i * 16);
+        expect(azimuth()).toBeCloseTo(Math.PI / 2);
+        expect(frames.pending()).toBe(0);
+      });
+
+      it("adds up steps pressed faster than the move, and stops where the customer takes hold", () => {
+        const { viewer, frames, distance } = setupMoving();
+        frames.flush(1000);
+        viewer.zoomBy(1.25);
+        viewer.zoomBy(1.25);
+        frames.flush(1016);
+        frames.flush(1500);
+        expect(viewer["rig"].view().zoom).toBeCloseTo(1.25 ** 2);
+
+        viewer.resetView();
+        frames.flush(2000);
+        frames.flush(2100);
+        const held = distance();
+        viewer["controls"].dispatchEvent({ type: "start" });
+        frames.flush(2200);
+        frames.flush(2600);
+        expect(distance()).toBeCloseTo(held, 6);
+      });
+
+      it("takes a picture of where the camera was going", async () => {
+        const { viewer, frames, canvas, azimuth } = setupMoving();
+        canvas.toBlob = (callback) => callback(new Blob(["png"], { type: "image/png" }));
+        frames.flush(1000);
+        viewer.focusSurface("BACK");
+        await viewer.screenshot({ width: 64, height: 64 });
+        expect(Math.abs(azimuth())).toBeCloseTo(Math.PI);
+      });
+    });
   });
 
   it("picks the surface point under the cursor, and nothing off the product", () => {
@@ -808,6 +1030,12 @@ describe("ProductViewer", () => {
     canvas.toBlob = (callback) => callback(null);
     viewer.setModel(cup12oz, createSurfaces(cup12oz));
     await expect(viewer.screenshot({ width: 10, height: 10 })).rejects.toThrow();
+  });
+
+  it("leaves the canvas with the pointer it had, for the viewer that takes it over", () => {
+    const { viewer, canvas } = setup();
+    viewer.dispose();
+    expect(canvas.style.cursor).toBe("");
   });
 
   it("stops rendering after dispose and ignores later calls", () => {
@@ -1086,6 +1314,26 @@ describe("ProductViewer with a .glb model", () => {
     expect(after.radius).toBeCloseTo(before.radius, 1);
   });
 
+  it("goes on turning to the face that was asked for when the file comes in meanwhile", () => {
+    const frames = stubFrames();
+    const { viewer } = setup({ animate: true });
+    viewer.setModel(bagM, createSurfaces(bagM));
+    frames.flush(1000);
+    viewer.focusSurface("RIGHT");
+    frames.flush(1016);
+    frames.flush(1100);
+    const azimuth = () => viewer["controls"].getAzimuthalAngle();
+    const underway = azimuth();
+    expect(underway).toBeGreaterThan(0);
+    expect(underway).toBeLessThan(Math.PI / 2);
+
+    const model = bagM.model as BagModel;
+    viewer["attachScene"](buildModelScene(model, createSurfaces(bagM)), model.heightMm, true);
+    expect(azimuth()).toBeCloseTo(underway, 6);
+    frames.flush(1500);
+    expect(azimuth()).toBeCloseTo(Math.PI / 2, 6);
+  });
+
   it("re-frames target and distance, but keeps the angles, when the real box is much bigger", () => {
     const { viewer } = setup();
     viewer.setModel(cup12oz, surfaces);
@@ -1093,9 +1341,8 @@ describe("ProductViewer with a .glb model", () => {
     const { camera, controls } = { camera: viewer["camera"], controls: viewer["controls"] };
     const offset = () =>
       new Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-    const homeDistance = () => controls.position0.distanceTo(controls.target0);
     const before = offset();
-    const ratio = before.radius / homeDistance();
+    const { zoom } = viewer["rig"].view();
     const targetBefore = controls.target.clone();
 
     const model = cup12oz.model as CupModel;
@@ -1110,7 +1357,8 @@ describe("ProductViewer with a .glb model", () => {
     expect(after.theta).toBeCloseTo(before.theta, 4);
     expect(after.phi).toBeCloseTo(before.phi, 4);
     expect(controls.target.y).toBeGreaterThan(targetBefore.y + 1);
-    expect(after.radius / homeDistance()).toBeCloseTo(ratio, 3);
+    expect(after.radius).toBeGreaterThan(before.radius);
+    expect(viewer["rig"].view().zoom).toBeCloseTo(zoom, 6);
   });
 
   it("exports the swapped scene in a screenshot", async () => {
@@ -1251,8 +1499,10 @@ describe("ProductViewer with a .glb model", () => {
     const near = camera.near;
     const geometryDispose = vi.spyOn(BufferGeometry.prototype, "dispose");
     const parametricGeometries = meshes.map((mesh) => mesh.geometry);
-    vi.spyOn(OrbitControls.prototype, "update").mockImplementationOnce(() => {
-      throw new Error("update failed");
+    vi.spyOn(CameraRig.prototype, "reframe").mockImplementationOnce(() => {
+      camera.position.set(0, 0, 0);
+      camera.near = 7;
+      throw new Error("reframe failed");
     });
 
     gates[0]!.resolve(await loadSample());

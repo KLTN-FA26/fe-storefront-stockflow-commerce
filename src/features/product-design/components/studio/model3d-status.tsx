@@ -2,7 +2,8 @@
 
 import { useCallback, useState } from "react";
 
-import type { EditorController, Model3dRef } from "../../engine";
+import { fileOfLink, type EditorController, type Model3dRef } from "../../engine";
+import { ViewNote } from "./view-note";
 
 /**
  * What the quiet line says while a `.glb` loads. When it fails the viewer shows the code-built model, which is a
@@ -18,33 +19,36 @@ type Model3dStatus = "loading" | "ready" | "failed";
 /** One reported status, kept with the editor and file it was reported for. */
 type Report = { editor: EditorController; model3d: Model3dRef | null; status: Model3dStatus };
 
+/** Whether two links lead to one file, whose meshes carry the same print areas. */
+const isSameModel = (a: Model3dRef | null, b: Model3dRef | null) =>
+  a !== null &&
+  b !== null &&
+  fileOfLink(a.url) === fileOfLink(b.url) &&
+  JSON.stringify(a.surfaces) === JSON.stringify(b.surfaces);
+
 /**
- * The line's text for the viewer's `model3d` events: `report` is the listener's callback. A status
- * counts only for the editor and file it was reported for: when either changes under a mounted
- * viewer (and the new one has no file to load, so no new event), the old line is gone, not stale.
+ * The `.glb` the 3D view is built with, and the line's text for the viewer's `model3d` events (`report` is the
+ * listener's callback). Every read of the product (coming back to the window is one) signs another link to the same
+ * file: the view stays as the customer left it on the one it has, unless that failed. A status counts only for the
+ * editor and file it was reported for: when either changes under a mounted viewer (and the new one has no file to load,
+ * so no new event), the old line is gone, not stale.
  */
-export function useModel3dStatus(editor: EditorController, model3d: Model3dRef | null) {
+export function useModel3dStatus(editor: EditorController, latest: Model3dRef | null) {
+  const [model3d, setModel3d] = useState(latest);
   const [report, setReport] = useState<Report | null>(null);
   const reportStatus = useCallback(
     (status: Model3dStatus) => setReport({ editor, model3d, status }),
     [editor, model3d],
   );
   const status = report?.editor === editor && report.model3d === model3d ? report.status : "ready";
+  if (latest !== model3d && (status === "failed" || !isSameModel(latest, model3d))) {
+    setModel3d(latest);
+  }
   const message = status === "ready" ? null : MODEL3D_MESSAGES[status];
-  return { message, report: reportStatus };
+  return { model3d, message, report: reportStatus };
 }
 
-const LINE =
-  "bg-bg-surface text-ink-secondary border-border-default pointer-events-none absolute right-2 bottom-2 left-2 mx-auto w-fit max-w-full rounded-[var(--r-md)] border px-2 py-1 text-center text-xs";
-
-/**
- * A live region that is always in the card, so a screen reader hears the text put into it; the
- * visible line is drawn only while there is text, at the card's bottom edge, over no control.
- */
+/** Says in the 3D view that the real model is on its way (`ViewNote`). */
 export function Model3dStatusLine({ message }: { message: string | null }) {
-  return (
-    <p role="status" className={message ? LINE : "sr-only"}>
-      {message}
-    </p>
-  );
+  return <ViewNote text={message} />;
 }

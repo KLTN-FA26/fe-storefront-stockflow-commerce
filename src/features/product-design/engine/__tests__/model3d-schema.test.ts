@@ -42,7 +42,7 @@ describe("model3d reference (spec 2026-11-13 §3)", () => {
   });
 
   it("refuses an unknown print area code", () => {
-    refuses({ ...valid, surfaces: [{ printAreaCode: "TOP", meshName: "print:TOP" }] });
+    refuses({ ...valid, surfaces: [{ printAreaCode: "INSIDE", meshName: "print:INSIDE" }] });
   });
 
   it("refuses an empty mesh name", () => {

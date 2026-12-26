@@ -27,6 +27,27 @@ export const INK_LABELS = {
   addInk: "Thêm mực",
 } as const;
 
+/** Printing in one ink: the whole design, or one image of it. */
+export const ONE_INK_LABELS = {
+  colours: "Số màu in",
+  many: "Nhiều màu",
+  one: "1 màu",
+  oneHint: "In cả thiết kế bằng một màu mực. Màu cũ vẫn được giữ, chọn lại Nhiều màu là có ngay.",
+  manyHint: "Mỗi chi tiết giữ màu của nó.",
+  ink: "Màu mực",
+  bare: "Để trống, màu giấy",
+  onlyInk: "Thiết kế đang in 1 màu. Muốn đổi màu mực thì chỉnh ở Số màu in.",
+  coveredGround: "In 1 màu trên giấy này không có mực trắng: nền màu sẽ che hết chữ và hình.",
+  noBase: "Không có miếng lót khi in 1 màu trên giấy này.",
+  noOutline: "Không có viền chữ khi in 1 màu trên giấy này.",
+  amount: "Độ đậm",
+  inverse: "Đảo màu",
+  fixImage: "In ảnh này 1 màu",
+  fixDesign: "In cả thiết kế 1 màu",
+  failed: "Chưa lưu được ảnh 1 màu.",
+  retry: "Thử lại",
+} as const;
+
 /** What the system read in an image (docs 12 BR-05): shown, never asked. */
 export const IMAGE_COLOUR_LABELS = {
   reading: "Đang đọc màu ảnh…",

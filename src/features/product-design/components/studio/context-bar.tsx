@@ -47,9 +47,9 @@ const ROW = "m-0 flex w-max shrink-0 items-center gap-2 border-0 p-0";
  * The selected element's properties laid out across one row under the header: its name, its type's
  * own controls (`sections`), then the common ones: position (with centring), opacity, layer order,
  * duplicate, delete and "Sao chép sang mặt khác". `end` sits at the right end (the print-area
- * switcher). When the row is too narrow its groups move into "Thêm", lowest priority first
- * (a status note, copy to another face, layer order, alignment or flips, opacity, wrap,
- * bold/italic), and come back when there is room; nothing is clipped or wrapped. Nothing selected:
+ * switcher). When the row is too narrow the switcher becomes a list, then groups move into "Thêm",
+ * lowest priority first (a status note, copy to another face, layer order, alignment or flips,
+ * opacity, wrap, bold/italic), and come back when there is room; nothing is clipped or wrapped. Nothing selected:
  * a one-line hint (`BarHint`). The bar is one root either way, so the end slot keeps its nodes (and
  * the focus of a face just pressed, which drops the selection). Everything is disabled while the
  * design is read-only; a locked element keeps its place, size and angle, but can still be

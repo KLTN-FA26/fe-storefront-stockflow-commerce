@@ -1,3 +1,4 @@
+import { relativeLuminance } from "../../document/luminance";
 import type { Background, DesignElement, Hex } from "../../document/schema";
 import { isDarkStock, type CustomizationTemplate } from "../../template/schema";
 import type { PreflightIssue, SurfaceScope } from "../types";
@@ -15,18 +16,6 @@ const NEAR_WHITE_LUMINANCE = 0.92;
  */
 const whiteOnDark = (template: CustomizationTemplate) =>
   `${template.stock?.name ?? "Chất liệu này"} khó lên màu trắng hoặc rất nhạt.`;
-
-/** The sRGB channel of `#RRGGBB` at `from`, linearised (WCAG 2.x). */
-function linearChannel(hex: Hex, from: number): number {
-  const c = Number.parseInt(hex.slice(from, from + 2), 16) / 255;
-  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-
-export function relativeLuminance(hex: Hex): number {
-  return (
-    0.2126 * linearChannel(hex, 1) + 0.7152 * linearChannel(hex, 3) + 0.0722 * linearChannel(hex, 5)
-  );
-}
 
 export const isNearWhite = (hex: Hex) => relativeLuminance(hex) > NEAR_WHITE_LUMINANCE;
 

@@ -33,13 +33,13 @@ describe("printCoverage (SF-2 launcher figure)", () => {
     expect(faces.length).toBeGreaterThan(1);
   });
 
-  it("lays faces side by side, each centred on the tallest", () => {
+  it("lays a bag's faces side by side, in the order they come round it", () => {
     const faces = printCoverage(bagM, option({ printLayout: "FULL_WRAP", frameWidthMm: null }));
-    const { placed, width, tallest } = layoutFaces(faces);
+    const { placed, width, height } = layoutFaces(faces, bagM.model.kind);
     const sum = faces.reduce((acc, f) => acc + f.bounds.width, 0);
     expect(width).toBeGreaterThan(sum);
-    expect(tallest).toBe(Math.max(...faces.map((f) => f.bounds.height)));
-    expect(placed.map((p) => p.face.code)).toEqual(faces.map((f) => f.code));
+    expect(height).toBe(Math.max(...faces.map((f) => f.bounds.height)));
+    expect(placed.map((p) => p.face.code)).toEqual(["FRONT", "RIGHT", "BACK", "LEFT"]);
   });
 });
 
@@ -62,26 +62,31 @@ describe("svgPath", () => {
 });
 
 describe("coverageText", () => {
-  it("says where the choice prints, on a cup and on a bag", () => {
-    expect(coverageText(option({ printLayout: "ONE_SIDE", frameWidthMm: 60 }), true)).toBe(
+  const onCup = (patch: Partial<PrintOption>) => coverageText(option(patch), "parametric-cup");
+
+  it("says where the choice prints, on a cup, a bag and a box", () => {
+    expect(onCup({ printLayout: "ONE_SIDE", frameWidthMm: 60 })).toBe(
       "Một ô rộng 60 mm ở mặt trước",
     );
-    expect(
-      coverageText(option({ printLayout: "FULL_WRAP", seamGapMm: 13, seamMode: "GLUE" }), true),
-    ).toBe("Quanh thân, chừa 13 mm ở mối dán");
+    expect(onCup({ printLayout: "FULL_WRAP", seamGapMm: 13, seamMode: "GLUE" })).toBe(
+      "Quanh thân, chừa 13 mm ở mối dán",
+    );
     // Printed on the formed cup (dry offset on a plastic cup): no glue, a gap where the art meets itself.
-    expect(
-      coverageText(option({ printLayout: "FULL_WRAP", seamGapMm: 5, seamMode: "GAP" }), true),
-    ).toBe("Quanh thân, chừa 5 mm ở khe nối");
-    expect(coverageText(option({ printLayout: "TWO_SIDES" }), false)).toBe("Mặt trước và mặt sau");
+    expect(onCup({ printLayout: "FULL_WRAP", seamGapMm: 5, seamMode: "GAP" })).toBe(
+      "Quanh thân, chừa 5 mm ở khe nối",
+    );
+    expect(coverageText(option({ printLayout: "TWO_SIDES" }), "parametric-bag")).toBe(
+      "Mặt trước và mặt sau",
+    );
+    expect(coverageText(option({ printLayout: "FULL_WRAP" }), "parametric-box")).toBe(
+      "In nắp, đáy và bốn mặt quanh hộp",
+    );
   });
 
   it("a cup on two sides: two frames facing each other on the body, not front and back (owner decision 2026-12-21)", () => {
-    expect(coverageText(option({ printLayout: "TWO_SIDES", frameWidthMm: 60 }), true)).toBe(
+    expect(onCup({ printLayout: "TWO_SIDES", frameWidthMm: 60 })).toBe(
       "Hai ô rộng 60 mm, đối diện nhau trên thân ly",
     );
-    expect(coverageText(option({ printLayout: "TWO_SIDES" }), true)).toBe(
-      "Hai ô đối diện nhau trên thân ly",
-    );
+    expect(onCup({ printLayout: "TWO_SIDES" })).toBe("Hai ô đối diện nhau trên thân ly");
   });
 });

@@ -5,7 +5,7 @@ import { useEffect, useRef, type PointerEvent } from "react";
 import { applyToPoint, type PointMm } from "../../engine";
 import { beginInking, pressureOf, strokeOf, withStroke, type Inking } from "./brush-actions";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
-import { useStudio } from "./studio-context";
+import { useDesignOneInk, useStudio } from "./studio-context";
 
 type Sample = { clientX: number; clientY: number; pressure: number };
 
@@ -33,6 +33,7 @@ export function useBrushGesture({
   onActivate: () => void;
 }) {
   const { editor, surfaces, livePreview, announce } = useStudio();
+  const oneInk = useDesignOneInk();
   const inkingRef = useRef<Inking | null>(null);
   /** The kind of pointer drawing the stroke: only a finger's stroke gives way to a second finger. */
   const pointerTypeRef = useRef<string>("");
@@ -124,6 +125,7 @@ export function useBrushGesture({
         at: toFlat(event.clientX, event.clientY),
         pointerId: event.pointerId,
         newId: editor.newId,
+        oneInk,
       });
     if (!inking) return;
     addSample(inking, event.nativeEvent);

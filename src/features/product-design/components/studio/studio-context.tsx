@@ -19,6 +19,7 @@ import type {
   EditorState,
   ElementSizer,
   FontRegistry,
+  Hex,
   ImageCache,
   PreflightAsset,
   PrintAreaCode,
@@ -28,8 +29,10 @@ import type {
 } from "../../engine";
 import type { Design, DesignAsset, DesignStatus, PrintConfig } from "../../types";
 import type { ExportRenderer } from "./export-renderer";
+import type { OneInkFiles } from "./one-ink-files";
 import { normalizeInks } from "../../engine/document/inks";
 import type { Ink } from "../../engine/document/schema";
+import { isWhiteStock } from "../../engine/template/schema";
 
 export type FontLoadState = "loading" | "ready" | "error";
 
@@ -145,6 +148,8 @@ export type StudioServices = {
   assetStatus: Readonly<Record<string, PreflightAsset>>;
   /** Tries the images that failed to load once more ("Tải lại ảnh"). */
   retryImages(): void;
+  /** The files of the images in one ink: made while the studio is open; a submission waits for them. */
+  oneInkFiles: OneInkFiles;
   /** Load state of the document's fonts by font code: preflight's `fontStatus`. */
   fontStatus: Readonly<Record<string, FontLoadState>>;
   /** Rasterised wrapped elements over the proxy images (the print export keeps its own). */
@@ -193,6 +198,26 @@ export function useDesignInks(): readonly Ink[] {
     () => null,
   );
   return useMemo(() => (document ? (normalizeInks(document).print?.inks ?? []) : []), [document]);
+}
+
+/**
+ * The one ink the open design is printed in, if it is (`DesignDocument.oneInk`), and whether what it leaves bare is
+ * white; none outside a studio.
+ */
+export function useDesignOneInk(): { color: Hex; whiteStock: boolean } | null {
+  const services = useContext(StudioContext);
+  const store = services?.editor.store;
+  const subscribe = useCallback(
+    (listener: () => void) => (store ? store.subscribe(listener) : () => undefined),
+    [store],
+  );
+  const color = useSyncExternalStore(
+    subscribe,
+    () => store?.getState().document.oneInk?.color,
+    () => undefined,
+  );
+  const whiteStock = services ? isWhiteStock(services.template) : false;
+  return useMemo(() => (color ? { color, whiteStock } : null), [color, whiteStock]);
 }
 
 export function useStudio(): StudioServices {

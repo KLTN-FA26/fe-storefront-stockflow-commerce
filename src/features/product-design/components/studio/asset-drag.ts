@@ -1,3 +1,5 @@
+import type { DragEvent } from "react";
+
 import { designAssetDtoSchema } from "../../schemas";
 import type { DesignAsset } from "../../types";
 
@@ -22,6 +24,17 @@ export function readDraggedAsset(
   } catch {
     return null;
   }
+}
+
+/** Whether a drag carries files from the computer. */
+export const carriesFile = (data: Pick<DataTransfer, "types">): boolean =>
+  Array.from(data.types).includes("Files");
+
+/** Turns away a file that nothing under the pointer took: the browser would open it in the studio's place. */
+export function refuseFile(event: DragEvent) {
+  if (event.defaultPrevented || !carriesFile(event.dataTransfer)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "none";
 }
 
 /** The drag data type of a tile of the project library: the id of the library item, as text. */

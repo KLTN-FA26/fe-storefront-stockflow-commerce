@@ -7,14 +7,19 @@ import { artworkOf } from "@/lib/api/mock-fixtures/design-artwork";
 import { MOCK_PRINT_OPTIONS } from "@/lib/api/mock-fixtures/design-print-options";
 import { renderWithProviders } from "@/test/render";
 
+import { inkPlan } from "../components/studio/one-ink-design-actions";
+import { OneInkFiles } from "../components/studio/one-ink-files";
 import { StudioProvider, type StudioServices } from "../components/studio/studio-context";
 import {
   createEditor,
   createSurfaces,
+  designInOneInk,
   emptyDocument,
   type CustomizationTemplate,
   type DesignDocument,
   type FontRegistry,
+  type Hex,
+  type ImageCache,
   type PrintAreaCode,
   type SurfaceContent,
 } from "../engine";
@@ -48,6 +53,7 @@ export function renderArtworkPanel(
     underbase = false,
     content,
     readOnly = false,
+    oneInk,
     fonts = FONTS,
     servedFontCodes = null,
   }: {
@@ -57,13 +63,15 @@ export function renderArtworkPanel(
     underbase?: boolean;
     content?: Partial<SurfaceContent>;
     readOnly?: boolean;
+    /** The one ink the whole design is printed in. */
+    oneInk?: Hex;
     fonts?: FontRegistry;
     servedFontCodes?: string[] | null;
   } = {},
 ) {
   const code: PrintAreaCode = template.printAreas[0]!.code;
   const empty = emptyDocument(template);
-  const document: DesignDocument = {
+  const coloured: DesignDocument = {
     ...empty,
     ...(option
       ? {
@@ -76,6 +84,10 @@ export function renderArtworkPanel(
       [code]: { background: { kind: "none" }, elements: [], ...content },
     },
   };
+  const images = { get: () => undefined } as unknown as ImageCache;
+  const document = oneInk
+    ? designInOneInk(coloured, inkPlan({ template, images }, oneInk))
+    : coloured;
   const editor = createEditor({ template, document });
   editor.setActiveSurface(code);
   if (readOnly) editor.setReadOnly(true);
@@ -89,6 +101,8 @@ export function renderArtworkPanel(
     fonts,
     servedFontCodes,
     design: { id: "design-1" },
+    images,
+    oneInkFiles: new OneInkFiles(editor),
     announce,
     printConfig: { printOptions: option ? [option] : [] },
   } as unknown as StudioServices;

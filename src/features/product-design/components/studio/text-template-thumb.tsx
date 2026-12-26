@@ -2,10 +2,10 @@
 
 import { useMemo } from "react";
 
-import { layoutText, type Hex } from "../../engine";
+import { BARE, layoutText, letteringInInk, type Hex } from "../../engine";
 import type { TextTemplate } from "../../schemas-text-template";
 import { THUMB_PAPER } from "./artwork-thumb";
-import { useStudio } from "./studio-context";
+import { useDesignOneInk, useStudio } from "./studio-context";
 import { layTemplate } from "./template-texts";
 
 /** Room around the texts, as a share of their box: letters reach past it (a script's tails, an outline). */
@@ -27,6 +27,7 @@ export function TextTemplateThumb({
   ground?: Hex | undefined;
 }) {
   const { fonts, measure, sizer } = useStudio();
+  const ink = useDesignOneInk();
   const { lines, viewBox } = useMemo(() => {
     const { texts, box } = layTemplate(item, colors, 1, sizer, () => "");
     const [mx, my] = [box.width * MARGIN, box.height * MARGIN];
@@ -34,7 +35,8 @@ export function TextTemplateThumb({
       viewBox: [box.x - mx, box.y - my, box.width + 2 * mx, box.height + 2 * my]
         .map((mm) => mm * PER_MM)
         .join(" "),
-      lines: texts.flatMap(({ text, at }) => {
+      lines: texts.flatMap(({ text: own, at }) => {
+        const text = ink ? letteringInInk(own, ground, ink) : own;
         const layout = layoutText(text, fonts, measure);
         return layout.lines.map((line) => ({
           words: line.text,
@@ -52,14 +54,14 @@ export function TextTemplateThumb({
         }));
       }),
     };
-  }, [item, colors, fonts, measure, sizer]);
+  }, [item, colors, fonts, ground, ink, measure, sizer]);
   return (
     <svg
       aria-hidden
       focusable="false"
       viewBox={viewBox}
       preserveAspectRatio="xMidYMid meet"
-      style={{ backgroundColor: ground ?? THUMB_PAPER }}
+      style={{ backgroundColor: ground ?? (ink?.whiteStock ? BARE : THUMB_PAPER) }}
       className="size-full p-2 select-none"
     >
       {lines.map(({ words, x, y, color, outline, style }, i) => (

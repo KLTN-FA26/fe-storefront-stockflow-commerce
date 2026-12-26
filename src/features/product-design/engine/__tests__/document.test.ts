@@ -111,7 +111,7 @@ describe("design document schema", () => {
 
   it("rejects surfaces that are not print areas", () => {
     const doc = emptyDocument(bagM);
-    const surfaces = { ...doc.surfaces, TOP: { background: { kind: "none" }, elements: [] } };
+    const surfaces = { ...doc.surfaces, INSIDE: { background: { kind: "none" }, elements: [] } };
     expect(designDocumentSchema.safeParse({ ...doc, surfaces }).success).toBe(false);
   });
 });

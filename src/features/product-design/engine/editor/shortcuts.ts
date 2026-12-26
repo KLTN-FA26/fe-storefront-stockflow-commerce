@@ -19,6 +19,7 @@ const NUDGE_SHIFT_MM = 5;
 
 const TOOL_KEYS: ReadonlyMap<string, ToolId> = new Map([
   ["v", "select"],
+  ["m", "sample"],
   ["u", "image"],
   ["t", "text"],
   ["h", "shape"],
