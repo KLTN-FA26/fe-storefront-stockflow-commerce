@@ -86,7 +86,7 @@ export function StudioWorkspace(props: StudioWorkspaceProps) {
                       ) : (
                         // Desktop only (≥ 1024 px, `DesktopOnlyGate`). Read-only: no bar; the rail keeps
                         // Lớp, Kiểm tra and Lịch sử (view only), and the stage area splits its width.
-                        <ProductPictureProvider onFailed={props.onModelFailed}>
+                        <ProductPictureProvider>
                           <ProductCover>
                             <main className="flex min-h-0 flex-1 flex-col" onFocus={noteFocus}>
                               {readOnly ? null : (

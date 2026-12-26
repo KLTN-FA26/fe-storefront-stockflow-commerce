@@ -335,7 +335,6 @@ export {
   disposeGlbScene,
   disposeGlbTree,
   fileOfLink,
-  forgetGlbFailure,
   loadGlb,
   Model3dError,
   paperColours,
@@ -350,5 +349,5 @@ export {
   type ViewerOptions,
   type ZoomRoom,
 } from "./viewer3d/product-viewer";
-export { isSeeThrough } from "./viewer3d/materials";
+export { isSeeThrough, stockColour } from "./viewer3d/materials";
 export { isWebGLAvailable } from "./viewer3d/webgl";

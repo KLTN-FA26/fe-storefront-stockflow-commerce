@@ -18,13 +18,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  forgetGlbFailure,
-  bakeMillimetres,
-  loadGlb,
-  Model3dError,
-  resetGlbCacheForTests,
-} from "../model3d/load";
+import { bakeMillimetres, loadGlb, Model3dError, resetGlbCacheForTests } from "../model3d/load";
 import { printGeometry } from "../model3d/print-uv";
 import { buildGlbScene, disposeGlbScene } from "../model3d/scene";
 import type { Model3dRef } from "../model3d/schema";
@@ -886,39 +880,6 @@ describe("loadGlb byte cache", () => {
     fetchMock.mockResolvedValue(okResponse(sampleBytes()));
     const root = await loadGlb("/c5.glb");
     expect(root.getObjectByName("rim")).toBeInstanceOf(Mesh);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("asks again at once for a failed file that was forgotten", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
-    vi.stubGlobal("fetch", fetchMock);
-    await rejection(loadGlb("/c5b.glb"));
-    forgetGlbFailure("/c5b.glb");
-    fetchMock.mockResolvedValue(okResponse(sampleBytes()));
-    expect((await loadGlb("/c5b.glb")).getObjectByName("rim")).toBeInstanceOf(Mesh);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("asks again at once for a file given up on while its download still hung", async () => {
-    let refuse: (response: unknown) => void = () => undefined;
-    const fetchMock = vi.fn(() => new Promise((resolve) => (refuse = resolve)));
-    vi.stubGlobal("fetch", fetchMock);
-    const hung = rejection(loadGlb("/c5c.glb?sig=1"));
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    const refuseHung = refuse;
-
-    forgetGlbFailure("/c5c.glb?sig=1");
-    const again = loadGlb("/c5c.glb?sig=1");
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    // The first one ends only now: it says nothing about the second, which others still join.
-    refuseHung({ ok: false, status: 503 });
-    expect((await hung).reason).toBe("http");
-    const joined = loadGlb("/c5c.glb?sig=1");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    refuse(okResponse(sampleBytes()));
-
-    expect((await again).getObjectByName("rim")).toBeInstanceOf(Mesh);
-    expect((await joined).getObjectByName("rim")).toBeInstanceOf(Mesh);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

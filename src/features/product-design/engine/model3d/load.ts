@@ -97,15 +97,6 @@ export function resetGlbCacheForTests() {
   failures.clear();
 }
 
-/**
- * Forgets that a file failed, or that it is still being waited for, so the next `loadGlb` of it asks again at once
- * ("Thử lại"): a download given up on may hang a little longer, and the next call would join it.
- */
-export function forgetGlbFailure(url: string) {
-  failures.delete(url);
-  downloads.delete(fileOfLink(url));
-}
-
 function startDownload(url: string): Download {
   const mine = generation;
   const file = fileOfLink(url);
@@ -118,9 +109,6 @@ function startDownload(url: string): Download {
     }, LOAD_TIMEOUT_MS);
   });
   timeout.catch(() => undefined);
-
-  /** Still the file's download: not one forgotten since (`forgetGlbFailure`). */
-  const isCurrent = () => mine === generation && downloads.get(file) === download;
 
   const run = async (): Promise<ArrayBuffer> => {
     try {
@@ -153,7 +141,7 @@ function startDownload(url: string): Download {
               `Không tải được file .glb: ${messageOf(error)}`,
               "network",
             );
-      if (isCurrent()) {
+      if (mine === generation) {
         failures.set(url, {
           code: "LOAD_FAILED",
           message: failure.message,
@@ -164,13 +152,12 @@ function startDownload(url: string): Download {
       throw failure;
     } finally {
       clearTimeout(timer);
-      if (isCurrent()) downloads.delete(file);
+      if (mine === generation) downloads.delete(file);
     }
   };
   const promise = run();
   promise.catch(() => undefined);
-  const download = { promise, cancel: () => control.abort() };
-  return download;
+  return { promise, cancel: () => control.abort() };
 }
 
 /** The bytes behind a link: kept, remembered as failed, or one shared download. */

@@ -8,6 +8,7 @@ import {
   isSeeThrough,
   loadGlb,
   paperColours,
+  stockColour,
   type CustomizationTemplate,
   type Hex,
   type PrintAreaCode,
@@ -23,14 +24,19 @@ const BEHIND_GLASS: Hex = "#9CA3AE";
 export const backdropOf = ({ model }: Pick<CustomizationTemplate, "model">): Hex | null =>
   "material" in model && isSeeThrough(model.material) ? BEHIND_GLASS : null;
 
+/** The colour of the model built from the template's figures: what the 3D view shows until the file is in. */
+const standInColour = ({ model }: Pick<CustomizationTemplate, "model">): Hex | null =>
+  "material" in model ? stockColour(model.material) : null;
+
 /** The files read so far (`fileOfLink`): the sheet, the samples and the unfolded product all ask for the same one. */
 const known = new Map<string, Paper>();
 
 /**
  * SF-05: the stock's colour of each print area as the product's `.glb` gives it (`paperColours`),
  * for the 2D editor to lay under the content. Read once per file (its bytes are cached for the 3D
- * view); without a file, or when it cannot be read, nothing (the editor stays on white). A clear or frosted cup has no
- * colour of its own: its sheet lies on the ground its 3D view stands against (`backdropOf`).
+ * view); without a file, or when it cannot be read, the colour of the stand-in the 3D view then shows: dark words on the
+ * studio's own dark ground could not be read. A clear or frosted cup has no colour of its own: its sheet lies on the
+ * ground its 3D view stands against (`backdropOf`).
  */
 export function usePaperColours(): Paper {
   const { printConfig, template } = useStudio();
@@ -48,15 +54,15 @@ export function usePaperColours(): Paper {
         disposeGlbTree(root);
         if (!control.signal.aborted) setRead(`${file} read`);
       })
-      // The 3D view says when the file cannot be read; the editor just stays on white.
+      // The stand-in's colour stays, as its model does in the 3D view.
       .catch(() => undefined);
     return () => control.abort();
   }, [url, file]);
 
   const read = file === null ? undefined : known.get(file);
   return useMemo(() => {
-    const behind = backdropOf(template);
-    const ground = behind ? template.printAreas.map(({ code }) => [code, behind]) : [];
+    const under = backdropOf(template) ?? standInColour(template);
+    const ground = under ? template.printAreas.map(({ code }) => [code, under]) : [];
     return { ...Object.fromEntries(ground), ...read };
   }, [template, read]);
 }

@@ -3,9 +3,9 @@
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { productNoun } from "../../product-family";
 import { useProductPicture } from "./product-picture";
 import { useStudio } from "./studio-context";
-import { modelNoun } from "./studio-kit";
 import { StudioBodySkeleton } from "./studio-skeleton";
 
 /**
@@ -28,7 +28,7 @@ export function ProductCover({ children }: { children: ReactNode }) {
             className="bg-bg-surface text-ink-primary border-border-default absolute inset-0 m-auto flex h-fit w-fit items-center gap-2 rounded-[var(--r-lg)] border px-5 py-3 text-sm font-medium shadow-[var(--sh-md)]"
           >
             <Loader2 aria-hidden className="text-accent size-4 motion-safe:animate-spin" />
-            Đang chuẩn bị {modelNoun(template)} của bạn…
+            Đang chuẩn bị {productNoun(template.model)} của bạn…
           </p>
         </div>
       ) : null}

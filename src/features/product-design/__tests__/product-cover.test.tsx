@@ -20,14 +20,14 @@ import {
 import { TEST_FONTS } from "./fixtures";
 
 // Owner decision 2026-12-26: the studio of a product with a 3D file opens once the file is in, with the cup behind the
-// frame; a file that fails or takes over 15 s does not open it. A product without a file, a device without 3D and a
-// design only looked at are never held up.
+// frame; a file that fails or takes over 15 s opens it with the model built from the template's figures. A product
+// without a file, a device without 3D and a design only looked at are never held up.
 
 type Fake = {
   emit(status: "loading" | "ready" | "failed"): void;
   productPicture: ReturnType<typeof vi.fn>;
 };
-const env = vi.hoisted(() => ({ built: [] as unknown[], webgl: true, forgotten: [] as string[] }));
+const env = vi.hoisted(() => ({ built: [] as unknown[], webgl: true }));
 const viewer = () => env.built.at(-1) as Fake;
 
 vi.mock("../engine", async (importOriginal) => {
@@ -63,7 +63,6 @@ vi.mock("../engine", async (importOriginal) => {
     ...engine,
     isWebGLAvailable: () => env.webgl,
     ProductViewer: FakeViewer,
-    forgetGlbFailure: (url: string) => void env.forgotten.push(url),
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
@@ -76,7 +75,6 @@ const [screenOneSide] = MOCK_PRINT_OPTIONS;
 
 beforeEach(() => {
   env.built.length = 0;
-  env.forgotten.length = 0;
   env.webgl = true;
   signIn();
   if (cupConfig && screenOneSide)
@@ -85,7 +83,8 @@ beforeEach(() => {
     ];
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   // jsdom has no object URLs and decodes no image.
-  URL.createObjectURL = vi.fn(() => "blob:cup");
+  let pictures = 0;
+  URL.createObjectURL = vi.fn(() => `blob:cup-${(pictures += 1)}`);
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(() => {
@@ -167,30 +166,42 @@ describe("the wait for the product's 3D file", () => {
     expect(cup()).toBeNull();
   });
 
-  it("does not open when the file fails; Thử lại forgets the failure and starts over", async () => {
+  it("opens with the plain cup, the same in both views, when the file fails", async () => {
     await openCup();
     await screen.findByText(WAITING, undefined, OPENED);
     act(() => viewer().emit("failed"));
 
-    expect(await screen.findByText(/Không tải được mẫu ly/)).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: /^Khung vẽ/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Về dự án thiết kế" })).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByText(WAITING, undefined, OPENED)).toBeInTheDocument();
-    expect(env.forgotten).toEqual(["/models/sample-cup-12oz.glb"]);
-    act(() => viewer().emit("ready"));
     await waitFor(() => expect(screen.queryByText(WAITING)).not.toBeInTheDocument());
+    expect(covered(await stage())).toBe(false);
+    expect(cup()).toHaveAttribute("src", "blob:cup-1");
+    expect(viewer().productPicture).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Không mở được|Không tải được/)).not.toBeInTheDocument();
   });
 
-  it("gives up after 15 s", async () => {
+  it("opens with the plain cup after 15 s, and shows the file's own once it is in after all", async () => {
     const later = vi.spyOn(globalThis, "setTimeout");
     await openCup();
     await screen.findByText(WAITING, undefined, OPENED);
     expect(MODEL_WAIT_MS).toBe(15_000);
     const limit = later.mock.calls.find(([, ms]) => ms === MODEL_WAIT_MS)?.[0] as () => void;
     act(() => limit());
-    expect(await screen.findByText(/Không tải được mẫu ly/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(WAITING)).not.toBeInTheDocument());
+    expect(cup()).toHaveAttribute("src", "blob:cup-1");
+
+    act(() => viewer().emit("ready"));
+    await waitFor(() => expect(cup()).toHaveAttribute("src", "blob:cup-2"));
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:cup-1");
+    expect(screen.queryByText(WAITING)).not.toBeInTheDocument();
+  });
+
+  it("keeps the file's picture when a later read of the file fails", async () => {
+    await openCup();
+    await screen.findByText(WAITING, undefined, OPENED);
+    act(() => viewer().emit("ready"));
+    await waitFor(() => expect(cup()).toHaveAttribute("src", "blob:cup-1"));
+    act(() => viewer().emit("failed"));
+    expect(viewer().productPicture).toHaveBeenCalledTimes(1);
+    expect(cup()).toHaveAttribute("src", "blob:cup-1");
   });
 
   it("holds up no product without a file", async () => {

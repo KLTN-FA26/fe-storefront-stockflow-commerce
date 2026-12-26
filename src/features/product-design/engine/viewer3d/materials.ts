@@ -1,5 +1,6 @@
 import {
   CanvasTexture,
+  Color,
   FrontSide,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -11,6 +12,7 @@ import {
   type Texture,
 } from "three";
 
+import type { Hex } from "../document/schema";
 import type { MaterialKind } from "../template/schema";
 
 export type ProductMaterials = {
@@ -100,6 +102,12 @@ const DEFAULT_STOCK: Stock = { type: "paper", color: STOCK_COLOR.paper };
 /** A clear or frosted plastic: the ink on it is seen against whatever is behind the product. */
 export const isSeeThrough = (material: MaterialKind | undefined): boolean =>
   material !== undefined && STOCKS[material]?.type === "plastic";
+
+/** The colour the model built from the template's figures is drawn in; `null` for a stock one sees through. */
+export function stockColour(material: MaterialKind | undefined): Hex | null {
+  const stock = (material === undefined ? undefined : STOCKS[material]) ?? DEFAULT_STOCK;
+  return stock.type === "plastic" ? null : `#${new Color(stock.color).getHexString()}`;
+}
 
 /** A 2D canvas, or null where there is no 2D context (no DOM, jsdom): textures are then skipped, never thrown. */
 export function canvasContext(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {

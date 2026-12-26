@@ -386,12 +386,11 @@ describe("the .glb behind a signed link", () => {
     const user = userEvent.setup();
     const { readAgain } = await openWithSignedLinks();
     const first = built.at(-1)!;
-    // A draft opens with its file only (owner decision 2026-12-26): the failure is of a later read of it.
-    act(() => first.emit({ status: "ready" }));
+    // The studio opens without the file (owner decision 2026-12-26): the customer works on the model built in its place.
+    act(() => first.emit({ status: "failed", code: "LOAD_FAILED" }));
     await waitFor(() => expect(screen.queryByText(/^Đang chuẩn bị/)).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Tự xoay" }));
     act(() => first.room({ in: true, out: false }));
-    act(() => first.emit({ status: "failed", code: "LOAD_FAILED" }));
 
     await readAgain();
 
@@ -492,7 +491,7 @@ describe("the status line of a .glb model", () => {
     await openCupWithModel();
     const viewer = built.at(-1)!;
     const count = built.length;
-    act(() => viewer.emit({ status: "ready" }));
+    act(() => viewer.emit({ status: "failed" }));
 
     await userEvent.click(screen.getByRole("button", { name: "Ẩn 3D" }));
     act(() => viewer.emit({ status: "loading" })); // changes while the view is hidden
