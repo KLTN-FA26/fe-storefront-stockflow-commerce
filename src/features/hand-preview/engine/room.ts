@@ -2,6 +2,7 @@ import { MathUtils, Vector3, type Quaternion } from "three";
 
 import { createAround, readAround, type Around } from "./around";
 import { FLAT_LIMBS, toPicture, type Lens, type Limb } from "./hand";
+import { whitesOf } from "./whites";
 
 import type { RoomLight } from "./paper";
 
@@ -23,6 +24,14 @@ const PALM: Colour = [0.58, 0.4, 0.33];
 const USUAL_SKIN = new Vector3(1, BACK[1] / BACK[0], BACK[2] / BACK[0]);
 /** The share of the lamp's colour that is believed: the rest may as well be the skin's own. */
 const COLOUR_TRUST = 0.55;
+/** How far the room's own whites are followed instead, where there are enough of them. */
+const WHITES_TRUST = 0.85;
+/**
+ * Much of a hand lies in its own shade: between the fingers, under the thumb, inside the palm. A thing in it stands free, so
+ * the light is that of the skin that is lit: a place darker than the light would have it counts only this much, and what the
+ * light is follows from that after a few rounds.
+ */
+const IN_SHADE = { counts: 0.2, rounds: 5 } as const;
 /** Skin redder than this, linear, may have been cut off by the camera. */
 const BURNT = 0.75;
 /** So many places on the hand, of a few hundred, are needed to believe the colour they show. */
@@ -126,27 +135,38 @@ export function readLight(
   const kept = rows.filter((row) => row.y > middle * 0.2 && row.y < middle * 2.4);
 
   // brightness = a + b . n, with b held near a usual room's
-  const m = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
-  const v = [0, 0, 0, 0];
-  for (const { n, y } of kept) {
-    const row = [1, n.x, n.y, n.z];
-    for (let i = 0; i < 4; i++) {
-      v[i]! += row[i]! * y;
-      for (let j = 0; j < 4; j++) m[i]![j]! += row[i]! * row[j]!;
-    }
-  }
-  const hold = kept.length * 0.05;
-  USUAL_LEAN.toArray().forEach((usual, k) => {
-    m[k + 1]![k + 1]! += hold;
-    v[k + 1]! += hold * usual * middle;
-  });
-  const [a, bx, by, bz] = eliminate4(m, v);
-  if (!(a! > middle * 0.2)) return undefined;
+  const fit = (weights: readonly number[]) => {
+    const m = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    const v = [0, 0, 0, 0];
+    let all = 0;
+    kept.forEach(({ n, y }, at) => {
+      const row = [1, n.x, n.y, n.z];
+      const w = weights[at]!;
+      all += w;
+      for (let i = 0; i < 4; i++) {
+        v[i]! += w * row[i]! * y;
+        for (let j = 0; j < 4; j++) m[i]![j]! += w * row[i]! * row[j]!;
+      }
+    });
+    const hold = all * 0.05;
+    USUAL_LEAN.toArray().forEach((usual, k) => {
+      m[k + 1]![k + 1]! += hold;
+      v[k + 1]! += hold * usual * middle;
+    });
+    return eliminate4(m, v) as [number, number, number, number];
+  };
+  let [a, bx, by, bz] = fit(kept.map(() => 1));
+  for (let i = 0; i < IN_SHADE.rounds; i++)
+    [a, bx, by, bz] = fit(
+      kept.map(({ n, y }) => (y < a + bx * n.x + by * n.y + bz * n.z ? IN_SHADE.counts : 1)),
+    );
+  if (!(a > middle * 0.2)) return undefined;
   const b = new Vector3(bx, by, bz);
-  const lean = Math.min(b.length() / a!, 1.4);
-  const white = Math.min(a!, WHITEST / (1 + 0.5 * lean));
+  const lean = Math.min(b.length() / a, 1.4);
+  const white = Math.min(a, WHITEST / (1 + 0.5 * lean));
 
   // the lamp's colour against the skin's own; where it has burnt skin out to white there is none to read, only a false blue
+  const whites = whitesOf(small, LINEAR);
   const clear = kept.filter((row) => row.rgb[0] < BURNT);
   const cast = ([0, 1, 2] as const).map((k) => {
     const [seen, own] = clear.reduce(
@@ -156,6 +176,10 @@ export function readLight(
     // too few of them count for little against a white lamp
     return ((seen + FEW * middle * BACK[k]) / (own + FEW * BACK[k])) ** COLOUR_TRUST;
   }) as [number, number, number];
+  const paper = luma(cast);
+  cast.forEach((c, k) => {
+    cast[k] = c + (whites.colour[k]! * paper - c) * WHITES_TRUST * whites.sure;
+  });
   return {
     base: new Vector3(...cast).multiplyScalar(white / luma(cast)),
     lean,

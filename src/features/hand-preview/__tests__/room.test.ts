@@ -17,13 +17,14 @@ const pose = new HandPoser().pose(
 );
 const limbs = limbsOf(pose.points, 1);
 
-/** A small picture, not mirrored, of the hand in the light of one lamp. */
+/** A small picture, not mirrored, of the hand in the light of one lamp, before a wall that shows this grey. */
 function litBy(
   lamp: Vector3,
   level: number,
   colour: readonly [number, number, number],
+  wall = 20,
 ): SmallPicture {
-  const data = new Uint8ClampedArray(W * H * 4).fill(20);
+  const data = new Uint8ClampedArray(W * H * 4).fill(wall);
   const near = new Float32Array(W * H).fill(Infinity);
   const flat = limbs.map(({ from, to, fromRadius, toRadius }) => ({
     a: toPicture(from, LENS),
@@ -85,6 +86,33 @@ describe("the room's light, read off the hand", () => {
     )!;
     expect(base.x).toBeGreaterThan(base.y);
     expect(base.y).toBeGreaterThan(base.z);
+  });
+
+  it("has the colour of the room's own whites rather than the skin's", () => {
+    const yellow = [1.15, 1, 0.7] as const;
+    const [alone, walled] = [20, 200].map(
+      (wall) =>
+        readLight(litBy(new Vector3(0, 1, 0), 0.6, yellow, wall), limbs, LENS, pose.palm.turn)!
+          .base,
+    ) as [Vector3, Vector3];
+    expect(alone.x / alone.z).toBeGreaterThan(1.2);
+    expect(walled.x / walled.z).toBeLessThan(1.1);
+    // how bright paper is stays the skin's to tell
+    expect(walled.y / alone.y).toBeGreaterThan(0.9);
+    expect(walled.y / alone.y).toBeLessThan(1.1);
+  });
+
+  it("is not taken for dim because part of the hand lies in its own shade", () => {
+    const lit = litBy(new Vector3(0, 1, 0), 0.6, [1, 1, 1]);
+    const shaded = { ...lit, data: lit.data.slice() };
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++)
+        if (y % 12 < 4) for (let k = 0; k < 3; k++) shaded.data[4 * (y * W + x) + k]! *= 0.6;
+    const [free, own] = [lit, shaded].map(
+      (picture) => readLight(picture, limbs, LENS, pose.palm.turn)!.base.y,
+    ) as [number, number];
+    // a third of it at a third of the light
+    expect(own / free).toBeGreaterThan(0.84);
   });
 
   it("says nothing of a hand it cannot see", () => {
