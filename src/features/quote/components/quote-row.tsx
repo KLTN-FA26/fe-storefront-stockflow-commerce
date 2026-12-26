@@ -16,7 +16,6 @@ import { formatNumber } from "@/lib/format/number";
 import { useQuoteFace } from "@/lib/orders/face";
 
 import { effectiveStatus, quoteListHint } from "../lifecycle";
-import { stepsOfQuote } from "../quote-steps";
 
 import type { QuoteRow as Quote } from "../types";
 
@@ -55,17 +54,15 @@ function Belongs({ quote }: { quote: Quote }) {
 }
 
 /**
- * One quote of the list (BE QuoteRowResponse): the goods it prices, until when, what it comes to with tax, and where it
- * stands on the way to an order. Its picture comes from the quote itself, once the row is near the window.
+ * One quote of the list (BE QuoteRowResponse): the goods it prices, until when, and what it comes to with tax. Its state
+ * alone says where it stands: on the way to an order every quote is at the first stage. Its picture comes from the quote
+ * itself, once the row is near the window.
  */
 export function QuoteRow({ quote, now }: { quote: Quote; now?: Date }) {
   const [ref, seen] = useSeen<HTMLElement>();
   const face = useQuoteFace(quote.id, seen);
   const status = effectiveStatus(quote, now);
-  const supplement = quote.kind === "SUPPLEMENT";
   const chip = expiryChip(quote, now);
-  // An order that was made tells its own way in the list of orders.
-  const steps = supplement || quote.convertedOrderNumber ? null : stepsOfQuote(status);
   return (
     <DealRow
       ref={ref}
@@ -85,7 +82,6 @@ export function QuoteRow({ quote, now }: { quote: Quote; now?: Date }) {
         </>
       }
       extra={<Belongs quote={quote} />}
-      steps={steps ?? undefined}
       state={quoteStatusMetaOf(status, quote.kind).label}
       waiting={status === "SENT"}
       note={

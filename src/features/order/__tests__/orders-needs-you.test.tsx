@@ -1,9 +1,10 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
+import { RAW_SHORTFALL } from "@/test/shortfall-card-fixture";
 
 import { OrdersScreen } from "../components/orders-screen";
 import { beCard, bePage } from "./fixtures";
@@ -16,13 +17,18 @@ const awaitingContract = {
   statusGroup: "AWAITING_CONTRACT",
 };
 
-function backend(orders: unknown[]) {
+/** `whole`: what only the order itself tells, and its missing cartons. */
+function backend(orders: unknown[], whole: { order?: object; shortfalls?: unknown[] } = {}) {
   return vi.spyOn(api, "get").mockImplementation(async (url: string) => {
     if (url === "/identity/me/permissions") {
       return { data: { roles: ["CUSTOMER"], permissions: [], dataScope: "OWN" } };
     }
     if (url === "/orders/me")
       return { data: bePage({ items: orders, totalElements: orders.length }) };
+    if (whole.order && url === `/orders/me/${beCard.orderId}`)
+      return { data: { lines: [], ...whole.order } };
+    if (url === `/orders/me/${beCard.orderId}/shortfall-cards`)
+      return { data: whole.shortfalls ?? [] };
     throw new Error(`No fake route for ${url}`);
   });
 }
@@ -30,8 +36,24 @@ function backend(orders: unknown[]) {
 beforeEach(() => signIn());
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   signOut();
 });
+
+/** jsdom lays nothing out: a row reads the order itself only once it has come into the window. */
+function allInTheWindow() {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private readonly tell: (entries: object[]) => void) {}
+      observe(target: Element) {
+        this.tell([{ isIntersecting: true, target }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
 
 /** The row of one order, found by the way into it. */
 async function rowOf(orderNumber: string) {
@@ -126,5 +148,67 @@ describe("orders list — what waits on the customer (SF-UX-28)", () => {
     // The way on shows the other orders; only then is the customer told there are none.
     await userEvent.setup().click(screen.getByRole("button", { name: "Xem tất cả đơn" }));
     expect(await screen.findByText("Quý khách chưa có đơn hàng nào")).toBeInTheDocument();
+  });
+});
+
+describe("orders list — an order whose delivery is not settled", () => {
+  // The BE leaves it on its way (SHIPPED), whatever became of the goods.
+  const onItsWay = {
+    ...beCard,
+    status: "SHIPPED",
+    statusGroup: "SHIPPING",
+    deliveryState: "IN_TRANSIT",
+  };
+  const came = (...states: string[]) => ({
+    shipments: [{ status: "DELIVERY_FAILED" }],
+    deliveryFailures: states.map((state) => ({ state })),
+  });
+
+  it.each([
+    ["nobody took the goods", { order: came("AWAITING_DECISION") }, "Chưa giao được"],
+    ["they are kept at the warehouse", { order: came("AWAITING_CUSTOMER") }, "Hàng đang giữ ở kho"],
+    ["they are to come again", { order: came("REDELIVERY_SCHEDULED") }, "Chờ giao lại"],
+    [
+      "cartons are missing",
+      {
+        order: { shipments: [{ status: "DELIVERED_WITH_EXCEPTIONS" }] },
+        shortfalls: [RAW_SHORTFALL],
+      },
+      "Giao thiếu 3 thùng",
+    ],
+  ])("says so where %s, and gives no number of an order on its way", async (_, whole, words) => {
+    allInTheWindow();
+    backend([onItsWay], whole);
+    renderWithProviders(<OrdersScreen />);
+    const row = await rowOf(beCard.orderNumber);
+    expect(await row.findByText(words)).toBeInTheDocument();
+    expect(row.queryByText("Đang giao hàng")).not.toBeInTheDocument();
+    expect(row.getByRole("img", { name: "Đang ở bước giao hàng" })).toBeInTheDocument();
+    expect(row.queryByText(/^Bước/)).not.toBeInTheDocument();
+  });
+
+  it("is on its way, step and all, once the new trip has left: the case closes when that got there", async () => {
+    allInTheWindow();
+    const order = {
+      lines: [{ designName: "Ly giấy 12oz" }],
+      shipments: [{ status: "RETURNED" }, { status: "HANDED_OVER" }],
+      deliveryFailures: [{ state: "REDELIVERY_SCHEDULED" }],
+    };
+    backend([onItsWay], { order });
+    renderWithProviders(<OrdersScreen />);
+    const row = await rowOf(beCard.orderNumber);
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(`/orders/me/${beCard.orderId}`, expect.anything()),
+    );
+    expect(row.getByText("Đang giao hàng")).toBeInTheDocument();
+    expect(row.getByText("Bước 8/9")).toBeInTheDocument();
+  });
+
+  it("goes by the list's own word for a failed delivery until the order is read", async () => {
+    backend([{ ...onItsWay, deliveryState: "DELIVERY_FAILED" }]);
+    renderWithProviders(<OrdersScreen />);
+    const row = await rowOf(beCard.orderNumber);
+    expect(row.getByText("Chưa giao được")).toBeInTheDocument();
+    expect(row.getByRole("img", { name: "Đang ở bước giao hàng" })).toBeInTheDocument();
   });
 });

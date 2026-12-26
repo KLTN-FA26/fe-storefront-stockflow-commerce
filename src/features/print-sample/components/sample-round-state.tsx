@@ -21,7 +21,8 @@ function meaning(sample: PrintSample, round: SampleRound): string | null {
     case STATUS.REPRINT_REQUESTED:
       return "Chúng tôi đang in lại. Có ảnh mới, Quý khách duyệt tại trang này.";
     case STATUS.NEEDS_MEDIA:
-      return "Chúng tôi đang in mẫu. Có ảnh, Quý khách duyệt tại trang này.";
+      // Printed already: the state above says that its photos are being taken.
+      return "Có ảnh, Quý khách duyệt tại trang này.";
     default:
       return "Lần mẫu này không còn chờ trả lời.";
   }

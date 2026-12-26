@@ -128,6 +128,8 @@ describe("CONVERTED hint", () => {
       quoteStatusHint("CONVERTED", { convertedOrder: { ...convertedOrder, status } });
     expect(hintAt("COMPLETED")).toBe("Đơn hoàn tất.");
     expect(hintAt("SHIPPED")).toBe("Đơn đang ở bước giao hàng.");
+    // Not "đang giao hàng": the trip came back, and nothing is on the road.
+    expect(hintAt("DELIVERY_FAILED")).toBe("Đơn đang ở bước giao hàng.");
     // A status newer than this FE still reads as an order under way.
     expect(hintAt("NEW_ONE")).toBe("Đơn đang xử lý.");
   });

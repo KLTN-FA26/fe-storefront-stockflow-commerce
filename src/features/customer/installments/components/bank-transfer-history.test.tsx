@@ -97,6 +97,28 @@ describe("K10 bank transfer history", () => {
     expect(second!.getByText("Đợt 2 · Đặt cọc · Đơn SO-02")).toBeInTheDocument();
   });
 
+  it("calls a fee by its name alone: no contract lists an installment 21", async () => {
+    const fee = { ...recorded, installmentSeq: 21, installmentName: "Cancellation fee" };
+    const moved = { ...split.matchedInstallments[0]!, installmentSeq: 22 };
+    backend([
+      fee,
+      {
+        ...split,
+        matchedInstallments: [
+          { ...moved, installmentName: "Phụ phí đổi địa điểm giao" },
+          // The rest of an installment goes by the number of the one it was cut from.
+          { ...moved, installmentSeq: 41, installmentName: "Đặt cọc - phần còn lại" },
+        ],
+      },
+    ]);
+    renderWithProviders(<BankTransferHistory />);
+    await unfold("Lịch sử chuyển khoản (2)");
+    expect(screen.getByText("Phí hủy đơn · Đơn SO-01")).toBeInTheDocument();
+    expect(screen.getByText("Phụ phí đổi địa điểm giao · Đơn SO-01")).toBeInTheDocument();
+    expect(screen.getByText("Đợt 1 · Đặt cọc - phần còn lại · Đơn SO-01")).toBeInTheDocument();
+    expect(screen.queryByText(/Đợt 2/)).not.toBeInTheDocument();
+  });
+
   it("is not there while it holds nothing", async () => {
     const get = backend([]);
     const { container } = renderWithProviders(<BankTransferHistory />);

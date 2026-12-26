@@ -171,7 +171,7 @@ export type DeliveryBatchStateKey =
   "AWAITING_STOCK" | "READY" | "IN_DELIVERY" | "DELIVERED" | "CLOSED" | "UNKNOWN";
 
 export const DELIVERY_BATCH_STATE: Readonly<Record<DeliveryBatchStateKey, StatusMeta>> = {
-  AWAITING_STOCK: { label: "Đang chuẩn bị", tone: "neutral" },
+  AWAITING_STOCK: { label: "Chờ hàng", tone: "neutral" },
   READY: { label: "Sẵn sàng giao", tone: "info" },
   IN_DELIVERY: { label: "Đang giao", tone: "info" },
   DELIVERED: { label: "Đã giao", tone: "positive" },

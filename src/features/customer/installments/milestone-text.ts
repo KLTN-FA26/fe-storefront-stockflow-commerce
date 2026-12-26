@@ -24,12 +24,7 @@ function milestoneOf(row: Installment): string | null {
       return `Trước giao${batch}`;
     case "AFTER_DELIVERY":
       return `Sau giao${batch}${row.dueDays != null ? ` + ${row.dueDays} ngày` : ""}`;
-    case "CANCELLATION_FEE":
-      return installmentMilestoneNote(row) ?? "Phí hủy";
-    case "FAILED_TRIP_FEE":
-      return "Phí giao thất bại";
-    case "ADDRESS_CHANGE_FEE":
-      return "Phí đổi địa chỉ";
+    // A fee has one name, which is its title: another word for it under that would read as a second fee.
     default:
       return installmentMilestoneNote(row);
   }

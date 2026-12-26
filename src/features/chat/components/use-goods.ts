@@ -21,6 +21,8 @@ export interface Goods {
   name: string | null;
   /** The day they were ordered, or quoted. */
   day: string | null;
+  /** The state the order names itself (BE CustomerOrders.StatusGroup); null while it has not been read. */
+  group: string | null;
 }
 
 const NONE: readonly Good[] = [];
@@ -51,5 +53,10 @@ export function useGoods({ orderId, quoteId }: GoodsRef, own: readonly Good[] = 
   const read = order.data ?? quote.data;
   const unread = order.isLoading || quote.isLoading ? NONE : UNKNOWN;
   const goods = read?.goods.length ? read.goods : own.length > 0 ? own : unread;
-  return { goods, name: goodsNameOf(goods), day: read?.day ?? null };
+  return {
+    goods,
+    name: goodsNameOf(goods),
+    day: read?.day ?? null,
+    group: order.data?.group ?? null,
+  };
 }

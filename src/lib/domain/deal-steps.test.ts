@@ -6,8 +6,8 @@ import {
   DEAL_STEPS,
   orderSteps,
   quoteSteps,
-  stepReached,
   type DealFacts,
+  type DealSteps,
 } from "./deal-steps";
 
 /** The six states, in the order the work goes. */
@@ -15,7 +15,8 @@ const states = (facts: DealFacts) => {
   const steps = orderSteps(facts);
   return DEAL_STEPS.map((id) => steps[id]);
 };
-const standsAt = (facts: DealFacts) => stepReached(orderSteps(facts)).id;
+const openAt = (steps: DealSteps) => DEAL_STEPS.find((id) => steps[id] === "now") ?? null;
+const standsAt = (facts: DealFacts) => openAt(orderSteps(facts));
 
 /** Every state of an order whose work goes on, with the step it stands at. */
 const UNDER_WAY = [
@@ -30,8 +31,8 @@ const UNDER_WAY = [
   ["SHIPPING", "shipping"],
 ] as const;
 
-describe("the way of a deal", () => {
-  it("runs quote → contract → payment → production → delivery → invoice (SF-UX-30)", () => {
+describe("the papers of a deal", () => {
+  it("run quote → contract → payment → production → delivery → invoice (SF-UX-30)", () => {
     expect(DEAL_STEPS.map((id) => DEAL_STEP_LABEL[id])).toEqual([
       "Báo giá",
       "Hợp đồng",
@@ -77,6 +78,13 @@ describe("the way of a deal", () => {
       for (const paid of [0, 1, 2]) expect(standsAt({ group, paid, total: 2 })).not.toBeNull();
     },
   );
+
+  it("an order on hold since its goods went out is held at its delivery: they have been made", () => {
+    expect(standsAt({ group: "UNDER_REVIEW", wentOut: true })).toBe("shipping");
+    expect(orderSteps({ group: "UNDER_REVIEW", wentOut: true }).production).toBe("done");
+    // Part of it is on the road, the rest is still made: its own state says which.
+    expect(standsAt({ group: "IN_PRODUCTION", wentOut: true })).toBe("production");
+  });
 
   it("reads a status newer than this FE as work going on, neither finished nor called off", () => {
     expect(standsAt({ group: "UNKNOWN" })).toBe("production");
@@ -125,7 +133,7 @@ describe("the payment on the way", () => {
     // The money is in and the order's own state has not caught up: what it waited for comes next.
     const justPaid = orderSteps({ group: "AWAITING_PAYMENT", paid: 2, total: 2 });
     expect(justPaid.payments).toBe("done");
-    expect(stepReached(justPaid).id).toBe("production");
+    expect(openAt(justPaid)).toBe("production");
   });
 });
 
@@ -156,7 +164,7 @@ describe("the invoice on the way", () => {
 describe("an order at its end", () => {
   it.each(["COMPLETED", "CLOSED"] as const)("%s has every step behind it", (group) => {
     expect(states({ group })).toEqual(DEAL_STEPS.map(() => "done"));
-    expect(stepReached(orderSteps({ group }))).toEqual({ number: 6, id: null });
+    expect(standsAt({ group })).toBeNull();
   });
 
   it("called off: only the quote was carried out, and nothing more is asked for", () => {
@@ -179,9 +187,23 @@ describe("an order at its end", () => {
   });
 });
 
-describe("a quote no order has come of", () => {
-  it("is the first paper of six while it is open, and none will follow once it is closed", () => {
-    expect(stepReached(quoteSteps(true))).toEqual({ number: 1, id: "quote" });
-    expect(Object.values(quoteSteps(false))).toEqual(DEAL_STEPS.map(() => "off"));
+describe("a quote no order can be seen of yet", () => {
+  // A status newer than this FE is not taken for a closed quote.
+  it.each(["SENT", "CHANGES_REQUESTED", "NEW_ONE"])(
+    "%s: is the paper being settled, and all the rest is to come",
+    (status) => {
+      const { quote, ...rest } = quoteSteps(status);
+      expect(quote).toBe("now");
+      expect(new Set(Object.values(rest))).toEqual(new Set(["next"]));
+    },
+  );
+
+  it.each(["ACCEPTED", "CONVERTED"])("%s: its contract is being drawn up", (status) => {
+    expect(quoteSteps(status).quote).toBe("done");
+    expect(openAt(quoteSteps(status))).toBe("contract");
+  });
+
+  it.each(["EXPIRED", "CANCELLED", null, undefined])("%s: no paper will follow", (status) => {
+    expect(Object.values(quoteSteps(status))).toEqual(DEAL_STEPS.map(() => "off"));
   });
 });

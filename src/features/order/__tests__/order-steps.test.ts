@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { customerEInvoiceDtoSchema } from "@/lib/einvoices/schemas";
 import { beInvoice } from "@/lib/einvoices/__tests__/fixtures";
+import { placeSaid, stepOf } from "@/lib/domain/order-way";
 import { beInstallment, beOrderInstallments } from "@/lib/installments/__tests__/fixtures";
 import { orderInstallmentsDtoSchema } from "@/lib/installments/schemas";
 
 import { contractDtoSchema } from "../contract-schemas";
-import { cardSteps, openingSheet, orderSheets, type OrderPapers } from "../order-steps";
+import { cardPlace, openingSheet, orderSheets, type OrderPapers } from "../order-steps";
 import { orderCardDtoSchema, orderDtoSchema } from "../schemas";
 import { beCard, beOrder, orderId } from "./fixtures";
 
@@ -18,6 +19,11 @@ const STATES = {
   made: { status: "AWAITING_STOCK", statusGroup: "AWAITING_STOCK" },
   printing: { status: "IN_PRODUCTION", statusGroup: "IN_PRODUCTION" },
   held: { status: "ON_HOLD", statusGroup: "UNDER_REVIEW" },
+  heldOnTheRoad: {
+    status: "ON_HOLD",
+    statusGroup: "UNDER_REVIEW",
+    deliveryState: "DELIVERY_FAILED",
+  },
   packing: { status: "PACKED", statusGroup: "PREPARING" },
   shipped: { status: "SHIPPED", statusGroup: "SHIPPING", deliveryState: "IN_TRANSIT" },
   delivered: { status: "DELIVERED", statusGroup: "DELIVERED", deliveryState: "DELIVERED" },
@@ -122,6 +128,11 @@ describe("the one thing each sheet says", () => {
     expect(facts(order(STATES.printing)).production).toBe("Đang thực hiện");
     expect(facts(order(STATES.held)).production).toBe("Đơn đang được xem xét");
     expect(facts(order(STATES.shipped)).production).toBe("Đã xong 1.000 cái");
+    // Held because nobody took the goods: they were made all the same.
+    expect(facts(order(STATES.heldOnTheRoad))).toMatchObject({
+      production: "Đã xong 1.000 cái",
+      shipping: "Chưa giao được",
+    });
   });
 
   // The BE gives a line no design was made for the state NOT_REQUIRED, whatever becomes of the order.
@@ -214,6 +225,7 @@ describe("the sheet an order opens on", () => {
     ["made", "production"],
     ["printing", "production"],
     ["held", "production"],
+    ["heldOnTheRoad", "shipping"],
     ["packing", "shipping"],
     ["shipped", "shipping"],
     ["delivered", "shipping"],
@@ -224,17 +236,39 @@ describe("the sheet an order opens on", () => {
   });
 });
 
-describe("the steps of a row in the list", () => {
-  const card = (over: Record<string, unknown> = {}) =>
-    orderCardDtoSchema.parse({ ...beCard, ...STATES.shipped, ...over });
+describe("how far an order of the list has come", () => {
+  const placeOf = (over: Record<string, unknown>, open = false) =>
+    cardPlace(orderCardDtoSchema.parse({ ...beCard, ...over }), open);
+  const said = (...of: Parameters<typeof placeOf>) => {
+    const place = placeOf(...of);
+    return place && placeSaid(place);
+  };
 
-  it("leave the payment open by the counts the list carries", () => {
-    expect(cardSteps(card({ installmentsPaid: 1, installmentsTotal: 2 })).payments).toBe("part");
-    expect(cardSteps(card({ installmentsPaid: 2, installmentsTotal: 2 })).payments).toBe("done");
+  it("tells goods being packed from goods on the road", () => {
+    expect(said(STATES.packing)).toBe("Bước 7 trên 9: Chuẩn bị hàng");
+    expect(said(STATES.shipped)).toBe("Bước 8 trên 9: Giao hàng");
   });
 
-  it("tell a completed order from one just delivered, which the BE groups together", () => {
-    expect(cardSteps(card(STATES.delivered)).invoices).toBe("now");
-    expect(cardSteps(card(STATES.completed)).invoices).toBe("done");
+  // Its row still reads "Chờ thanh toán": a number of the production beside it would contradict it.
+  it("goes by the state the row reads, not by what was paid", () => {
+    expect(said({ ...STATES.toPay, installmentsPaid: 2, installmentsTotal: 2 })).toBe(
+      "Bước 4 trên 9: Thanh toán",
+    );
+  });
+
+  it("tells a completed order from one just delivered, which the BE groups together", () => {
+    expect(said(STATES.delivered)).toBe("Bước 9 trên 9: Nhận hàng");
+    expect(said(STATES.completed)).toBe("Xong cả 9 bước");
+  });
+
+  it("gives no number to an order whose delivery is not settled, and no way to one called off", () => {
+    expect(said(STATES.shipped, true)).toBe("Đang ở bước giao hàng");
+    expect(stepOf(placeOf(STATES.shipped, true)!)).toBeNull();
+    expect(placeOf(STATES.cancelled)).toBeNull();
+  });
+
+  it("does not guess how far one on hold had come, unless its goods had left", () => {
+    expect(placeOf(STATES.held)).toBeNull();
+    expect(said(STATES.heldOnTheRoad)).toBe("Đang ở bước giao hàng");
   });
 });

@@ -148,11 +148,25 @@ describe("OrdersScreen", () => {
     ).toBeInTheDocument();
     expect(row.getByText(new RegExp(`^${pending.orderNumber}`))).toBeInTheDocument();
     expect(row.getByText("Chờ thanh toán")).toBeInTheDocument();
-    expect(row.getByRole("img", { name: "Bước 3 trên 6: Thanh toán" })).toBeInTheDocument();
+    expect(row.getByRole("img", { name: "Bước 4 trên 9: Thanh toán" })).toBeInTheDocument();
     expect(row.getByRole("link", { name: new RegExp(pending.orderNumber) })).toHaveAttribute(
       "href",
       `/account/orders/${pending.orderId}`,
     );
+  });
+
+  // Both read "Bước 5/6" while the steps were the papers of the docket (the owner, 27/12/2026).
+  it("counts an order being packed and one on its way as two different steps", async () => {
+    const [packed, shipped] = [seeded("IN_FULFILMENT"), seeded("SHIPPED")];
+    book = createMockOrderBook(CUSTOMER, [packed, shipped]);
+    renderWithProviders(<OrdersScreen />);
+
+    const preparing = await rowOf(packed);
+    expect(preparing.getByText("Đang chuẩn bị hàng")).toBeInTheDocument();
+    expect(preparing.getByText("Bước 7/9")).toBeInTheDocument();
+    const onItsWay = await rowOf(shipped);
+    expect(onItsWay.getByText("Đang giao hàng")).toBeInTheDocument();
+    expect(onItsWay.getByText("Bước 8/9")).toBeInTheDocument();
   });
 
   it("moves to the next page through the URL and asks the BE for page 1 (0-based)", async () => {

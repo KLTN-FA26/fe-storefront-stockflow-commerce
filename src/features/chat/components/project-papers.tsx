@@ -9,6 +9,7 @@ import { STORE_ROUTES } from "@/constants";
 import { useHasPermission } from "@/lib/auth/my-permissions";
 import { PERM } from "@/lib/auth/permission-codes";
 import { cn } from "@/lib/cn";
+import { orderGroupOf } from "@/lib/domain/order-group";
 import { mergeAskSummary } from "@/lib/domain/quote-merge-ask";
 import {
   CONTRACT_STATUS,
@@ -17,7 +18,6 @@ import {
   statusMetaOf,
 } from "@/lib/domain/status-map";
 
-import { orderGroupOf } from "../context-status";
 import { useProjectDossier } from "../project-dossier-api";
 
 import { LoadError } from "./load-error";

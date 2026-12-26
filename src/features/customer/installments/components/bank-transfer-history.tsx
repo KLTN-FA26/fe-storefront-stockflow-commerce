@@ -10,12 +10,31 @@ import { useHasPermission, useMyPermissions } from "@/lib/auth/my-permissions";
 import { useSignedIn } from "@/lib/auth/use-signed-in";
 import { formatDateTime } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
-import { installmentNumber, useMyBankTransfers, type CustomerTransfer } from "@/lib/installments";
+import {
+  installmentName,
+  installmentNumber,
+  isFeeSeq,
+  useMyBankTransfers,
+  type CustomerTransfer,
+} from "@/lib/installments";
 
 import { INSTALLMENTS_PERMISSION } from "../permissions";
 import { Fold } from "./fold";
 
 const TITLE = "Lịch sử chuyển khoản";
+
+/**
+ * An installment as the list above names it: "Đợt 1 · Đặt cọc", and a fee by its name alone. The BE numbers fees from 21
+ * on, and no contract lists an "Đợt 21".
+ */
+function called({
+  installmentSeq: seq,
+  installmentName: name,
+}: Pick<CustomerTransfer, "installmentSeq" | "installmentName">): string {
+  const known = installmentName(name ?? "");
+  if (isFeeSeq(seq)) return known || "Khoản phí";
+  return [seq == null ? "" : `Đợt ${installmentNumber(seq)}`, known].filter(Boolean).join(" · ");
+}
 
 /** What one transfer paid: one receipt may settle several installments, of several orders (15 BR-05). */
 function Paid({ transfer }: { transfer: CustomerTransfer }) {
@@ -23,11 +42,9 @@ function Paid({ transfer }: { transfer: CustomerTransfer }) {
   return (
     <ul className="font-medium">
       {matches.map((match, index) => {
-        const words = [
-          match.installmentSeq != null ? `Đợt ${installmentNumber(match.installmentSeq)}` : null,
-          match.installmentName ?? null,
-          match.orderNumber ? `Đơn ${match.orderNumber}` : null,
-        ].filter(Boolean);
+        const words = [called(match), match.orderNumber ? `Đơn ${match.orderNumber}` : null].filter(
+          Boolean,
+        );
         return words.length > 0 ? <li key={index}>{words.join(" · ")}</li> : null;
       })}
     </ul>

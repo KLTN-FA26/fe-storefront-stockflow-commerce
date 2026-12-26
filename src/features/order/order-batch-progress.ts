@@ -36,6 +36,16 @@ const STAGE_LABEL: Record<OrderProgressStage["key"], string> = {
   PREPARING: "Sản xuất, chuẩn bị hàng",
 };
 
+/**
+ * A stage in the words of its state. The BE ends SHIPPING as soon as the goods are on the road, and from then on stands at
+ * DELIVERED until they are taken in: "Vận chuyển" ticked off and "Đã giao" as the present step would say they had come.
+ */
+function stageLabel({ key, state }: OrderProgressStage): string {
+  if (key === "SHIPPING" && state === "DONE") return T.left;
+  if (key === "DELIVERED" && state !== "DONE") return T.toReceive;
+  return STAGE_LABEL[key];
+}
+
 /** The contract and the payment have sheets of their own: here they are told only while they hold the goods up. */
 const holdsNothingUp = ({ key, state }: OrderProgressStage) =>
   (key === "CONTRACT" || key === "PAYMENT") && (state === "DONE" || state === "SKIPPED");
@@ -45,7 +55,7 @@ export function stageItems(batch: OrderProgressBatch): ProgressStepsItem[] {
     .filter((stage) => !holdsNothingUp(stage))
     .map((stage, index) => ({
       key: `${stage.key}-${index}`,
-      label: STAGE_LABEL[stage.key],
+      label: stageLabel(stage),
       state: STATE[stage.state],
       detail: stageDetail(stage),
       emphasis: stage.yourTurn,

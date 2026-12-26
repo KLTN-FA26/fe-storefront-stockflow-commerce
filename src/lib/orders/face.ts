@@ -6,6 +6,7 @@ import { QUERY_TIMES } from "@/lib/api/query-client";
 import { ORDERS_QUERY_ROOT, QUOTES_QUERY_ROOT } from "@/lib/api/query-keys";
 import { customerShortfallCardSchema } from "@/lib/domain/shortfall-card";
 import { vnDayOf } from "@/lib/format/date";
+import { formatNumber } from "@/lib/format/number";
 
 const text = z.string().nullish();
 const lineDto = z.object({
@@ -37,10 +38,8 @@ export interface FaceGoods {
   src: string | null;
 }
 
-/** What the deliveries of an order still ask of its customer: goods brought back, cartons missing; by when. */
+/** The deliveries of an order ask something of its customer: goods were brought back, or cartons are missing. */
 export interface DeliveryAsk {
-  failed: boolean;
-  missing: number;
   /** The first of the days to answer by (`2026-12-28`). */
   by: string | null;
 }
@@ -53,6 +52,11 @@ export interface OrderFace {
   /** An addition to its quote waits for an answer: its contract cannot be signed before that. */
   supplement: boolean;
   delivery: DeliveryAsk | null;
+  /**
+   * What the order says of itself while a delivery is not settled, asked about or not, where its own state would still
+   * say "on its way": the words of its page. Null once all are.
+   */
+  unsettled: string | null;
 }
 
 const goodsOf = (line: z.infer<typeof lineDto>): FaceGoods => ({
@@ -65,6 +69,9 @@ const goodsOf = (line: z.infer<typeof lineDto>): FaceGoods => ({
 const DAY_MS = 86_400_000;
 /** While one of these, a delivery that failed waits for the customer's word (BE CustomerOrderDeliveryFailure.State). */
 const ASKING = new Set(["OPEN", "AWAITING_DECISION", "AWAITING_CUSTOMER"]);
+/** The goods are to be taken to the customer again; so the case stays until the new trip has got there. */
+const COMES_AGAIN = new Set(["REDELIVERY", "REDELIVERY_SCHEDULED"]);
+const CAME_BACK = new Set(["DELIVERY_FAILED", "RETURNED"]);
 
 /** Answered by a day, or before an instant that is the start of the day after it. */
 function lastDay(day: string | null | undefined, before?: string | null): string | null {
@@ -86,24 +93,38 @@ async function missingCartons(path: string, signal: AbortSignal) {
   }
 }
 
-async function deliveryAsk(
+/** What waits for the customer before what waits for a trip, goods that never came before cartons that are missing. */
+function unsettledWords(asked: string | undefined, missing: number, again: boolean): string | null {
+  if (asked) return asked === "AWAITING_CUSTOMER" ? "Hàng đang giữ ở kho" : "Chưa giao được";
+  if (missing > 0) return `Giao thiếu ${formatNumber(missing)} thùng`;
+  return again ? "Chờ giao lại" : null;
+}
+
+async function deliveriesOf(
   { shipments, deliveryFailures }: z.infer<typeof faceDto>,
   path: string,
   signal: AbortSignal,
-): Promise<DeliveryAsk | null> {
-  const failures = (deliveryFailures ?? []).filter(({ state }) => ASKING.has(state));
-  const short = shipments?.some(({ status }) => status === "DELIVERED_WITH_EXCEPTIONS")
+): Promise<Pick<OrderFace, "delivery" | "unsettled">> {
+  // Both come the oldest first.
+  const [failures, trips] = [deliveryFailures ?? [], shipments ?? []];
+  const asking = failures.filter(({ state }) => ASKING.has(state));
+  const short = trips.some(({ status }) => status === "DELIVERED_WITH_EXCEPTIONS")
     ? await missingCartons(path, signal)
     : [];
-  if (failures.length === 0 && short.length === 0) return null;
+  const again =
+    COMES_AGAIN.has(failures.at(-1)?.state ?? "") &&
+    trips.slice(-1).every(({ status }) => CAME_BACK.has(status));
   const days = [
-    ...failures.map(({ replyDueOn, decisionDueAt }) => lastDay(replyDueOn, decisionDueAt)),
+    ...asking.map(({ replyDueOn, decisionDueAt }) => lastDay(replyDueOn, decisionDueAt)),
     ...short.map(({ chooseDueOn }) => lastDay(chooseDueOn)),
   ];
   return {
-    failed: failures.length > 0,
-    missing: short.reduce((sum, { missingCartons: cartons }) => sum + cartons, 0),
-    by: days.filter((day) => day !== null).sort()[0] ?? null,
+    delivery: days.length > 0 ? { by: days.filter((day) => day !== null).sort()[0] ?? null } : null,
+    unsettled: unsettledWords(
+      asking.at(-1)?.state,
+      short.reduce((sum, { missingCartons: cartons }) => sum + cartons, 0),
+      again,
+    ),
   };
 }
 
@@ -126,7 +147,7 @@ const faceOptions = (
         said: first?.said ?? [],
         goods,
         supplement: Boolean(deal.openSupplement),
-        delivery: await deliveryAsk(deal, path, signal),
+        ...(await deliveriesOf(deal, path, signal)),
       };
     },
     ...QUERY_TIMES.detail,
@@ -145,7 +166,3 @@ export const useQuoteFace = (quoteId: string | null | undefined, enabled = true)
     ...faceOptions(QUOTES_QUERY_ROOT, "/quotes", quoteId),
     enabled: Boolean(quoteId) && enabled,
   });
-
-/** "Chưa giao được", "Giao thiếu 3 thùng": what a list says of an order whose delivery waits for an answer. */
-export const deliveryAskState = ({ failed, missing }: Pick<DeliveryAsk, "failed" | "missing">) =>
-  failed ? "Chưa giao được" : `Giao thiếu ${missing} thùng`;

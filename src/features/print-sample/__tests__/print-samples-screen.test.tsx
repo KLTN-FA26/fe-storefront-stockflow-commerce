@@ -365,6 +365,9 @@ describe("PrintSamplesScreen: one round (?round=)", () => {
     );
     openRound();
     expect(await screen.findByText("Chúng tôi đang chụp ảnh mẫu")).toBeInTheDocument();
+    // Its photos are being taken: it is not said beside that to be still in print.
+    expect(screen.getByText("Có ảnh, Quý khách duyệt tại trang này.")).toBeInTheDocument();
+    expect(screen.queryByText(/đang in mẫu/)).not.toBeInTheDocument();
     // The design stands in for it, under its own name: nobody takes it for the sample.
     expect(await screen.findByText("Thiết kế đã duyệt")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Xem toàn màn hình" })).not.toBeInTheDocument();

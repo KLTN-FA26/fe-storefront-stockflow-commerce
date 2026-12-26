@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 
-import { orderSteps } from "@/lib/domain/deal-steps";
+import { placeOfOrder } from "@/lib/domain/order-way";
 
 import { DealRow, DealRowsSkeleton } from "../deal-row";
 
@@ -46,14 +46,20 @@ describe("DealRow", () => {
   });
 
   it("tells how far the deal has come, once to a screen reader", () => {
-    row({ steps: orderSteps({ group: "SHIPPING" }) });
-    expect(screen.getByRole("img", { name: "Bước 5 trên 6: Giao hàng" })).toBeInTheDocument();
+    row({ place: placeOfOrder("SHIPPING") });
+    expect(screen.getByRole("img", { name: "Bước 8 trên 9: Giao hàng" })).toBeInTheDocument();
     // The same in figures, for the eye.
-    expect(screen.getByText("Bước 5/6")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("Bước 8/9")).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("shows no way for a deal that goes none: cancelled, or a quote that is closed", () => {
-    row({ state: "Đã hủy" });
+  it("keeps the line and drops the number where the row speaks of something else than its stage", () => {
+    row({ state: "Chưa giao được", place: placeOfOrder("SHIPPING", "open") });
+    expect(screen.getByRole("img", { name: "Đang ở bước giao hàng" })).toBeInTheDocument();
+    expect(screen.queryByText(/^Bước/)).not.toBeInTheDocument();
+  });
+
+  it("shows no way for a deal that goes none: cancelled, or no order yet", () => {
+    row({ state: "Đã hủy", place: placeOfOrder("CANCELLED") });
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByText(/^Bước/)).not.toBeInTheDocument();
   });

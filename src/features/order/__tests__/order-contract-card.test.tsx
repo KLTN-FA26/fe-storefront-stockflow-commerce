@@ -658,7 +658,7 @@ describe("OrderContractCard — trạng thái đợt giao và thanh toán theo �
     expect(within(batchItem(1)).getByText("Đã giao")).toHaveAttribute("data-tone", "positive");
     expect(batchItem(1)).toHaveTextContent("Đã giao ngày 10/12/2026");
     // One simply still to come has its days and no word: it may not even be paid for yet.
-    expect(within(batchItem(2)).queryByText("Đang chuẩn bị")).toBeNull();
+    expect(within(batchItem(2)).queryByText("Chờ hàng")).toBeNull();
     expect(batchItem(2)).not.toHaveTextContent("Đã giao ngày");
   });
 
@@ -760,7 +760,7 @@ describe("OrderContractCard — trạng thái đợt giao và thanh toán theo �
     await screen.findByText("HD-20260910-900001-1");
     await waitFor(() => expect(batchItem(1)).toHaveTextContent("trả sau khi nhận"));
     expect(within(batchItem(1)).queryByText("Đã giao")).toBeNull();
-    expect(within(batchItem(1)).queryByText("Đang chuẩn bị")).toBeNull();
+    expect(within(batchItem(1)).queryByText("Chờ hàng")).toBeNull();
   });
 });
 

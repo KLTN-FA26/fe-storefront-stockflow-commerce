@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { DEAL_STEPS, stepReached, type DealSteps } from "@/lib/domain/deal-steps";
+import { stepOf, type OrderPlace } from "@/lib/domain/order-way";
 import { cn } from "@/lib/cn";
 
 import { GoodsPicture } from "./goods-picture";
@@ -21,7 +21,8 @@ interface DealRowProps {
   title: ReactNode;
   /** Its number, its day: what one looks an order up by. */
   meta: ReactNode;
-  steps?: DealSteps | undefined;
+  /** Where it stands on its way; none for a deal that goes no way, or that has only begun one. */
+  place?: OrderPlace | null | undefined;
   state: string;
   /** What the state asks for or leaves open: the next payment, the day a quote ends. */
   note?: ReactNode;
@@ -53,7 +54,7 @@ export function DealRow({
   picture,
   title,
   meta,
-  steps,
+  place,
   state,
   note,
   amount,
@@ -62,7 +63,7 @@ export function DealRow({
   waiting = false,
   ref,
 }: DealRowProps) {
-  const place = steps && stepReached(steps);
+  const step = place && stepOf(place);
   return (
     <article
       ref={ref}
@@ -97,13 +98,13 @@ export function DealRow({
           <span className={cn("text-support font-semibold", waiting && "text-warning-ink")}>
             {state}
           </span>
-          {place?.id ? (
+          {step ? (
             <span aria-hidden="true" className="text-note text-ink-secondary shrink-0 tabular-nums">
-              Bước {place.number}/{DEAL_STEPS.length}
+              {step}
             </span>
           ) : null}
         </p>
-        {steps ? <PathLine steps={steps} className="mt-2" /> : null}
+        {place ? <PathLine place={place} className="mt-2" /> : null}
         {note ? (
           <p className="text-note text-ink-secondary mt-1.5 text-pretty tabular-nums">{note}</p>
         ) : null}

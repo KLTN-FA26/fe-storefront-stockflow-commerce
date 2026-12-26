@@ -103,18 +103,19 @@ describe("an accepted supplementary quote (flow audit §6)", () => {
 });
 
 describe("trạng thái đợt giao và mốc phụ phí đổi địa điểm giao (E-SF1, E-SF3)", () => {
+  // "Đang chuẩn bị hàng" is an order whose goods are being packed: those of a batch that waits are not there yet.
   it("nhãn đợt giao đúng như hợp đồng E-SF1", () => {
     expect(
       (["AWAITING_STOCK", "READY", "IN_DELIVERY", "DELIVERED", "CLOSED"] as const).map(
         (state) => DELIVERY_BATCH_STATE[state].label,
       ),
-    ).toEqual(["Đang chuẩn bị", "Sẵn sàng giao", "Đang giao", "Đã giao", "Đã đóng"]);
+    ).toEqual(["Chờ hàng", "Sẵn sàng giao", "Đang giao", "Đã giao", "Đã đóng"]);
     expect(DELIVERY_BATCH_STATE.UNKNOWN.label).toBe("Đang cập nhật");
   });
 
   it("đợt trễ còn chờ giao chuyển tông cảnh báo; đợt đã giao hay đã đóng thì không", () => {
     expect(deliveryBatchStateOf("AWAITING_STOCK", true)).toEqual({
-      label: "Đang chuẩn bị",
+      label: "Chờ hàng",
       tone: "warning",
     });
     expect(deliveryBatchStateOf("DELIVERED", true)).toEqual(DELIVERY_BATCH_STATE.DELIVERED);

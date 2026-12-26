@@ -117,6 +117,15 @@ describe("QuotesScreen", () => {
     expect(within(card).getByText("Đơn đã hủy")).toBeInTheDocument();
   });
 
+  // On the way of an order every quote is at the first stage: a number would have them all look the same.
+  it("tells where a quote stands by its state alone, without a step", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: bePage([beQuoteRow]) });
+    renderWithProviders(<QuotesScreen />);
+    const card = within(await rowOf("QT-20261120-9001"));
+    expect(card.queryByText(/^Bước/)).not.toBeInTheDocument();
+    expect(card.queryByRole("img", { name: /bước/i })).not.toBeInTheDocument();
+  });
+
   it("leaves the expiry chip off a quote far from its deadline or not waiting on the customer", async () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: bePage([beQuoteRow]) });
     renderWithProviders(<QuotesScreen />);

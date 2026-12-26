@@ -2,7 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import { Tabs } from "radix-ui";
 import { describe, expect, it } from "vitest";
 
-import { DocketPapers, DocketTabs, type DocketSheet } from "../docket";
+import { DEAL_STEP_LABEL, DEAL_STEPS, type DealStepId } from "@/lib/domain/deal-steps";
+
+import { DocketAhead, DocketPapers, DocketTabs, type DocketSheet } from "../docket";
 
 /** One sheet in each of the five states a step can be in. */
 const SHEETS: readonly DocketSheet[] = [
@@ -70,6 +72,21 @@ describe("DocketPapers", () => {
   it("tells each paper's fact and state in its own words", () => {
     expect(papers().getByRole("link", { name: /^Sản xuất/ })).toHaveAccessibleName(
       /400\/1\.000 cái đạt.*đang ở bước này/,
+    );
+  });
+});
+
+describe("DocketAhead", () => {
+  // The stages of an order are counted in its list: papers numbered here would count its steps a second way.
+  it("names the papers in their order, and numbers none", () => {
+    const says = Object.fromEntries(DEAL_STEPS.map((id) => [id, "Có sau"])) as Record<
+      DealStepId,
+      string
+    >;
+    render(<DocketAhead says={says} />);
+    const papers = within(screen.getByRole("list", { name: "Hồ sơ của một đơn" }));
+    expect(papers.getAllByRole("listitem").map((paper) => paper.textContent)).toEqual(
+      DEAL_STEPS.map((id) => `${DEAL_STEP_LABEL[id]}Có sau`),
     );
   });
 });
