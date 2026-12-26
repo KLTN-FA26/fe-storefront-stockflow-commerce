@@ -15,9 +15,10 @@ import {
   type StagePointer,
 } from "./stage-gesture";
 import { useStudio } from "./studio-context";
+import type { GrabView } from "./use-stage-pan";
 
-/** How far the pointer goes, in CSS px, before a press on a text of a group drags the group rather than picks the text. */
-const DRAG_START_PX = 3;
+/** How far the pointer goes, in CSS px, before a press that may be a click (on a text of a group, on nothing) drags. */
+export const DRAG_START_PX = 3;
 
 type Gesture = DragFrom & {
   pointerId: number;
@@ -36,7 +37,9 @@ type Gesture = DragFrom & {
  * on a text hands it to `onEditText` (the inline editor). `end` stops a drag under way where it
  * stands, as a second finger landing does (a pinch or a pan is not a drag). A drag whose pointer
  * capture is lost, or a mouse that moves with no button held (released outside the window, where
- * no `pointerup` came), ends the same way instead of sticking to the pointer.
+ * no `pointerup` came), ends the same way instead of sticking to the pointer. A press that has
+ * nothing to move is `grabView`'s, which moves the view by it: on nothing at all, what is selected
+ * is let go of by a mere click.
  *
  * `toFlat` maps a pointer's client coordinates to flat mm; `pxPerMm` and `hitRadiusPx` size the
  * handles as the overlay draws them; `onActivate` focuses the stage.
@@ -47,12 +50,14 @@ export function useStagePointer({
   hitRadiusPx,
   onActivate,
   onEditText,
+  grabView,
 }: {
   toFlat: (clientX: number, clientY: number) => PointMm;
   pxPerMm: number;
   hitRadiusPx: number;
   onActivate: () => void;
   onEditText: (id: string) => void;
+  grabView: GrabView;
 }) {
   const { editor, surfaces, sizer } = useStudio();
   const gestureRef = useRef<Gesture | null>(null);
@@ -96,12 +101,13 @@ export function useStagePointer({
       pxPerMm,
       hitRadiusPx,
     });
+    if (select === null) return grabView(event, () => editor.select(null));
     const moves = drag !== null && canTransform(editor, drag.element);
     // A press on the selected group keeps it selected until it proves to be a click on one of its texts.
     const inGroup =
       moves && state.groupSelected && selected?.element.id === drag.element.id && drag.parts;
     if (select !== undefined && !inGroup) editor.select(select);
-    if (!moves) return;
+    if (!moves) return grabView(event);
     gestureRef.current = {
       ...drag,
       pointerId: event.pointerId,

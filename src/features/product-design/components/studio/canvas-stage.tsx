@@ -2,16 +2,20 @@
 
 import { useCallback, useId, useRef, type MouseEvent, type ReactNode } from "react";
 
-import type { RectMm } from "../../engine";
+import { cn } from "@/lib/cn";
+
 import { CupBackdrop } from "./cup-backdrop";
+import { canTransform } from "./element-actions";
 import { InteractionOverlay, type OverlayHandle } from "./interaction-overlay";
+import { fitScale, roomAround } from "./stage-fit";
+import { StageHint } from "./stage-hint";
 import { hasCoarsePointer, stagePxPerMm } from "./stage-resolution";
 import { useEditorState, useStudio } from "./studio-context";
 import { nearestOpenPoint } from "./safe-fit";
 import { TextEditOverlay } from "./text-edit-overlay";
 import { StageZoomBar } from "./stage-zoom-bar";
 import { StartGuide } from "./start-guide";
-import { useStagePinch } from "./use-stage-pinch";
+import { useStageNavigation } from "./use-stage-navigation";
 import { useStageView } from "./use-stage-view";
 import { useStudioShortcuts } from "./use-studio-shortcuts";
 import { elementAt, flatPointAt } from "./stage-point";
@@ -23,23 +27,14 @@ import { addsOver, isAddKind, usePlaceHere } from "./use-place-here";
 import { useElementSize, useSurfacePaint } from "./use-surface-paint";
 import { ViewNote, ViewNotes } from "./view-note";
 
-/** Room left around the dieline at "Vừa khung", in CSS px (the stage's `p-6`). */
-const STAGE_GUTTER_PX = 24;
-
-/** CSS px per mm that fits the product body in `box` with the gutter around it. */
-function fitScale(box: { width: number; height: number }, bounds: RectMm) {
-  const room = (length: number) => Math.max(length - 2 * STAGE_GUTTER_PX, 0);
-  return Math.min(room(box.width) / bounds.width, room(box.height) / bounds.height);
-}
-
 /**
  * The 2D editor view of the active print area: its dieline at `fitScale × zoom` (the canvas bitmap at device
  * resolution, within the edge and area caps of `stagePxPerMm`), with the product and print-area guides, the
  * selection overlay and the zoom controls; the cup itself lies behind a print laid out as a rectangle
  * (`useCupBehind`). The stage takes the studio's keyboard shortcuts while focus is inside
- * it; its view is focusable for that. On a touch screen one finger is the tool's and two fingers pinch to zoom and
- * pan (`useStagePinch`), so the view takes no touch scrolling of its own. `note` is a line about the sizes, over
- * the zoom controls: those stay in line with the 3D view's.
+ * it; its view is focusable for that. The wheel zooms and a drag moves the view (`useStageNavigation`); on a touch
+ * screen one finger is the tool's and two do both, so the view takes no touch scrolling of its own. `note` is a line
+ * about the sizes, over the zoom controls: those stay in line with the 3D view's.
  */
 export function CanvasStage({ note }: { note?: ReactNode }) {
   const services = useStudio();
@@ -47,25 +42,23 @@ export function CanvasStage({ note }: { note?: ReactNode }) {
   const active = useEditorState((s) => s.activeSurface);
   const zoom = useEditorState((s) => s.zoom);
   const count = useEditorState((s) => s.document.surfaces[s.activeSurface]?.elements.length ?? 0);
+  const roomRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<OverlayHandle>(null);
-  const viewport = useElementSize(viewportRef);
-  const hintId = useId();
+  // Around the view, not the view's own: that gives up room to its scrollbars once the drawing is larger, and the
+  // drawing would change its size with them.
+  const room = useElementSize(roomRef);
+  const keysId = useId();
   useStudioShortcuts(stageRef);
-  const pinch = useStagePinch({
-    viewportRef,
-    canvasRef,
-    zoom,
-    onStart: () => overlayRef.current?.cancelGesture(),
-  });
   const focusStage = useCallback(() => viewportRef.current?.focus({ preventScroll: true }), []);
 
   // A cup on one side shows its frame only; "Xem cả vòng ly" the whole surface (owner decision 2026-12-21).
   const stage = useStageView();
   const behind = useCupBehind(stage);
   const bounds = behind?.bounds ?? stage.bounds;
-  const cssPxPerMm = bounds ? fitScale(viewport, bounds) * zoom : 0;
+  const fit = bounds ? fitScale(room, bounds) : 0;
+  const cssPxPerMm = fit * zoom;
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   const pxPerMm = bounds
     ? stagePxPerMm({ cssPxPerMm, dpr, bounds, coarsePointer: hasCoarsePointer() })
@@ -93,6 +86,17 @@ export function CanvasStage({ note }: { note?: ReactNode }) {
     return { code: active, surface, flat, ...surface.fromFlat(flat.x, flat.y) };
   };
   const drop = useImageDrop(pointAt);
+  const view = useStageNavigation({
+    viewportRef,
+    canvasRef,
+    zoom,
+    holdsAt(clientX, clientY) {
+      const at = pointAt(clientX, clientY);
+      const element = at && elementAt(services, at.code, at.flat);
+      return !!element && canTransform(editor, element);
+    },
+    onPinch: () => overlayRef.current?.cancelGesture(),
+  });
   const { aim, add, refusal } = usePlaceHere();
   const { start: editText } = useTextEditing();
   // With a tool that adds things in hand, a click on the sheet says where, as one on the 3D product does.
@@ -118,19 +122,29 @@ export function CanvasStage({ note }: { note?: ReactNode }) {
   return (
     <div ref={stageRef} className="flex min-h-0 flex-1 flex-col">
       {/* A file dropped on the guide lands on the sheet under it. */}
-      <div className="relative flex min-h-0 flex-1 flex-col lg:min-h-80" {...drop.handlers}>
+      <div
+        ref={roomRef}
+        className="relative flex min-h-0 flex-1 flex-col lg:min-h-80"
+        {...drop.handlers}
+      >
         <div
           ref={viewportRef}
           tabIndex={0}
           role="group"
           aria-label={`Khung vẽ ${name}`}
-          aria-describedby={hintId}
-          className="bg-bg-subtle focus-visible:ring-accent relative min-h-0 flex-1 touch-none overflow-auto outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-inset"
+          aria-describedby={keysId}
+          className={cn(
+            "bg-bg-subtle focus-visible:ring-accent relative min-h-0 flex-1 touch-none overflow-auto outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-inset",
+            view.cursor,
+          )}
           style={{ backgroundColor: ground ?? undefined }}
           onClick={onClick}
-          {...pinch}
+          {...view.handlers}
         >
-          <div className="flex min-h-full w-max min-w-full p-6">
+          <div
+            className="flex min-h-full w-max min-w-full"
+            style={bounds ? roomAround(room, bounds, fit) : undefined}
+          >
             <div className="relative m-auto shrink-0">
               {behind && bounds ? (
                 <CupBackdrop
@@ -160,6 +174,7 @@ export function CanvasStage({ note }: { note?: ReactNode }) {
                     cssPxPerMm={cssPxPerMm}
                     bounds={bounds}
                     onActivate={focusStage}
+                    grabView={view.grabView}
                   />
                   <TextEditOverlay cssPxPerMm={cssPxPerMm} bounds={bounds} onClose={focusStage} />
                 </>
@@ -177,14 +192,11 @@ export function CanvasStage({ note }: { note?: ReactNode }) {
           />
         </ViewNotes>
       </div>
-      <p id={hintId} className="sr-only">
-        Mũi tên: dịch phần tử 0,5 mm (giữ Shift: 5 mm). Delete: xóa. Ctrl+D: nhân bản. Ctrl+] và
-        Ctrl+[: đưa lên, đưa xuống. Ctrl+Z: hoàn tác. Enter: sửa chữ đang chọn. Esc: bỏ chọn.
-      </p>
+      <StageHint keysId={keysId} />
       {note}
       <StageZoomBar
         zoom={zoom}
-        onZoom={(next) => editor.setZoom(next)}
+        onZoom={view.zoomTo}
         framed={stage.framed}
         whole={stage.whole}
         onWhole={stage.setWhole}
