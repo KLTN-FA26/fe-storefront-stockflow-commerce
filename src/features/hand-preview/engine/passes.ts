@@ -23,6 +23,11 @@ void main() {
 const REACH = 1.9;
 /** So far before the paper is the skin of a finger that lies on it, at its sides, millimetres. */
 const RISEN = 6;
+/**
+ * How many times larger than from an arm's length the hand is seen; a centimetre of it is 25 pixels there. The bones are as
+ * much further off, in pixels, and the camera's grain is as coarse on a hand whose edge is so much longer.
+ */
+export const LARGER = "clamp(uClose / 25.0, 1.0, 2.5)";
 /** Where the forearm lies is only guessed: a place on it counts as near its skin at best, and the colours have to say the rest. */
 const GUESSED = 0.95;
 
@@ -81,8 +86,9 @@ float warmAt(vec3 seen) { return smoothstep(-0.02, 0.0, seen.r - 0.5 * (seen.g +
 
 /**
  * Where the hand is, from its limbs alone. Answers first: how near a finger IN FRONT of the thing is and how near one behind
- * or beside it (one on the bone, nothing at REACH), and how many pixels it is to the outside of the hand, 64 being one, with
- * the forearm and without; then across which line the nearest limbs lie, as a doubled angle, and how much of its light the hand keeps here.
+ * or beside it (one on the bone, nothing at REACH), and how far it is to the outside of the hand, in pixels as from an arm's
+ * length, 64 being one, with the forearm and without; then across which line the nearest limbs lie, as a doubled angle, and
+ * how much of its light the hand keeps here.
  */
 export const LIMBS_PASS = /* glsl */ `
 ${COMMON}
@@ -95,6 +101,7 @@ uniform sampler2D uDepth;
 uniform vec2 uRange;
 uniform float uFocal;
 uniform float uTuck; // so many millimetres nearer than it is the hand counts as before the thing
+uniform float uClose; // so many pixels are a centimetre of the hand
 layout(location = 0) out vec4 bones;
 layout(location = 1) out vec4 sides;
 void main() {
@@ -106,7 +113,7 @@ void main() {
     raw = min(raw, pick(uDepth, vUv + way).r);
   }
   float wall = uRange.x * uRange.y / (uRange.y - raw * (uRange.y - uRange.x));
-  float front = 0.0, back = 0.0, outside = 64.0, armless = 64.0;
+  float front = 0.0, back = 0.0, outside = 64.0, armless = 64.0, larger = ${LARGER};
   vec2 across = vec2(0.0);
   vec4 skinAt = vec4(0.0); // the way out of the skin and how deep it lies, the nearest limbs counting most
   float weights = 0.0;
@@ -118,8 +125,9 @@ void main() {
     vec2 off = (at - a - h * ab) / r;
     float d = length(off);
     bool arm = i % ${LIMB_COUNT} == ${LIMB_COUNT - 1};
-    outside = min(outside, (d - 1.0) * r);
-    if (!arm) armless = min(armless, (d - 1.0) * r);
+    float beyond = (d - 1.0) * r / larger;
+    outside = min(outside, beyond);
+    if (!arm) armless = min(armless, beyond);
     if (d > REACH) continue;
     float deep = mix(uFrom[i].z, uTo[i].z, h);
     float skin = deep - r * deep / uFocal * sqrt(max(1.0 - d * d, 0.0));

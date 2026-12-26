@@ -1,4 +1,4 @@
-import { COMMON, SKIN } from "./passes";
+import { COMMON, LARGER, SKIN } from "./passes";
 
 /**
  * The exact edge of the hand. The bones say about where it is; the colours say the rest: a pixel is either like the hand
@@ -20,15 +20,10 @@ const SEEN_EDGE = "10.0";
 const BESIDE_BONE = "16.0";
 /** How many steps the end of the hand is looked for, either way. */
 const STEPS = 13;
-/**
- * How many times longer than from an arm's length a stretch of the hand's edge is to be even: the camera's grain is as coarse
- * on a hand close to it, whose edge is so much larger. A centimetre of the hand is 25 pixels at an arm's length.
- */
-const LONGER = "clamp(uClose / 25.0, 1.0, 2.5)";
 /** Pixels: a notch in the side of a finger narrower than this is none. */
 const NOTCH = 15;
 /** Beyond this a pixel is not hand or room any more surely than another. */
-const SURE = "4.0";
+export const SURE = "4.0";
 
 /**
  * How unlike the hand and what lies behind it are where they begin to be told apart and where they are; below that how much
@@ -36,7 +31,7 @@ const SURE = "4.0";
  */
 const ALIKE = { from: "1.5", to: "6.0", heard: "0.3", pull: "0.5" } as const;
 
-/** Where to look for the room beside the hand: pixels further out than its edge, and to the side. */
+/** Where to look for the room beside the hand: pixels further out than where it surely begins, and to the side. */
 const AROUND = [
   [0, 0], [9, 0], [18, 6], [28, -6], [3, -10], [3, 10], [8, -24],
   [8, 24], [4, -42], [4, 42], [14, -60], [14, 60], [24, -34], [24, 34],
@@ -56,6 +51,7 @@ uniform sampler2D uA;
 uniform sampler2D uB;
 uniform sampler2D uC;
 uniform sampler2D uD;
+uniform float uClose; // so many pixels are a centimetre of the hand
 out vec4 fragColor;
 const vec2 AROUND[${AROUND.length}] = vec2[](${AROUND.map(([x, y]) => `vec2(${x}, ${y})`).join(", ")});
 /** How unlike a colour is to one that is known with this spread (a likelihood's logarithm, times minus two). */
@@ -85,10 +81,14 @@ void main() {
   vec3 handWide = spreadOf(more.xy / max(hand.a, 1e-4), handAt, ${HAND_LEAST});
   if (hand.a > 0.002) like = min(like, unlike(c, handAt, handWide));
   like += 24.0 * smoothstep(0.55, 1.0, grey) * smoothstep(0.006, 0.03, toLinear(seen).g);
-  // white may be skin that the lamp has burnt out, where it has done so close by; rather too little of the hand than a halo
+  // white may be skin that the lamp has burnt out, where it has done so close by, and what is nearly white has kept some of
+  // its colour; rather too little of the hand than a halo
   float burnt = rest.z / max(more.z, 1e-4);
-  if (c.x > 0.88 && more.z > 0.002 && burnt > 0.03)
-    like = min(like, unlike(c, vec3(1.0, 0.0, 0.0), ${BURNT}) - 2.0 * log(burnt) + 5.0 + 12.0 * (1.0 - warmAt(seen)));
+  if (c.x > 0.88 && more.z > 0.002 && burnt > 0.03) {
+    vec2 own = hand.a > 0.002 ? handAt.yz : vec2(0.0);
+    vec2 left = own * clamp(dot(c.yz, own) / max(dot(own, own), 1e-5), 0.0, 1.0);
+    like = min(like, unlike(c, vec3(1.0, left), ${BURNT}) - 2.0 * log(burnt) + 5.0 + 12.0 * (1.0 - warmAt(seen)));
+  }
 
   vec4 room = pick(uC, vUv);
   vec3 roomAt = room.rgb / max(room.a, 1e-4);
@@ -100,8 +100,9 @@ void main() {
   vec4 kept = pick(uRoom, vUv);
   look = min(look, kept.a > 0.3 ? near + 6.0 : near);
   if (kept.a > 0.3) look = min(look, unlike(c, feel(kept.rgb), ${KEPT}));
+  float begins = (14.0 - 64.0 * bones.a) * ${LARGER};
   for (int i = 0; i < ${AROUND.length}; i++) {
-    vec2 to = vUv + (way * (14.0 - 64.0 * bones.a + AROUND[i].x) + along * AROUND[i].y) / uSize;
+    vec2 to = vUv + (way * (begins + AROUND[i].x) + along * AROUND[i].y) / uSize;
     if (bonesAt(uBones, to).a > 0.14 && all(greaterThan(to, vec2(0.0))) && all(lessThan(to, vec2(1.0))))
       look = min(look, 1.5 + unlike(c, feel(seenAt(to)), ${BESIDE}));
   }
@@ -132,7 +133,7 @@ void main() {
   fragColor = vec4(-9.0, 0.0, far, 1.0);
   if (far > REACH - 0.02) return;
   vec2 way = outOf(uBones, uSides, vUv);
-  vec2 along = vec2(-way.y, way.x) * 1.6 * ${LONGER} / uSize;
+  vec2 along = vec2(-way.y, way.x) * 1.6 * ${LARGER} / uSize;
   vec4 own = pick(uScore, vUv);
   vec2 sum = own.ra;
   float all = 1.0;
@@ -252,7 +253,7 @@ void main() {
   float all = 1.0;
   for (int i = 0; i < 12; i++) {
     float turn = 1.0472 * float(i) + (i < 6 ? 0.0 : 0.5236);
-    vec2 at = vUv + (i < 6 ? 1.3 : 2.5) * ${LONGER} * vec2(cos(turn), sin(turn)) / uSize;
+    vec2 at = vUv + (i < 6 ? 1.3 : 2.5) * ${LARGER} * vec2(cos(turn), sin(turn)) / uSize;
     float w = i < 6 ? 0.65 : 0.2;
     cut += w * cutAt(at);
     all += w;
@@ -270,7 +271,7 @@ void main() {
   vec4 side = pick(uFront, vUv);
   if (side.g > 1e-3) {
     float steep = length(side.ba);
-    vec2 along = vec2(-side.a, side.b) / steep * 1.8 * ${LONGER} / uSize;
+    vec2 along = vec2(-side.a, side.b) / steep * 1.8 * ${LARGER} / uSize;
     vec2 mean = vec2(0.0);
     float close = 0.0, every = 0.0;
     for (int i = -9; i <= 9; i++) {

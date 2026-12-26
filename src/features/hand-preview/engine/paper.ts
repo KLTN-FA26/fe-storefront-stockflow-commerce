@@ -217,7 +217,12 @@ const IN_ROOM = /* glsl */ `
   reflectedLight.directDiffuse = vec3(0.0);
   reflectedLight.directSpecular *= left.y * shine;
   reflectedLight.indirectDiffuse = lit * diffuseColor.rgb;
-  reflectedLight.indirectSpecular *= left.x * mix(shine, roomAt(glance) / ${ROOM_BEHIND.toFixed(1)}, smoothstep(0.3, -0.6, glance.z));
+  vec3 mirrored = left.x * mix(shine, roomAt(glance) / ${ROOM_BEHIND.toFixed(1)}, smoothstep(0.3, -0.6, glance.z));
+  reflectedLight.indirectSpecular *= mirrored;
+#ifdef USE_CLEARCOAT
+  clearcoatSpecularDirect *= left.y * shine;
+  clearcoatSpecularIndirect *= mirrored;
+#endif
 `;
 
 /** What one kind of material adds of its own to the shader. */
@@ -226,8 +231,8 @@ export type Look = {
   name: string;
   uniforms?: Record<string, { value: unknown }>;
   vertex?: { head: string; body: string };
-  /** `colour` comes after the material's own colour, which is `diffuseColor`. */
-  fragment?: { head: string; colour: string };
+  /** `colour` comes after the material's own colour, which is `diffuseColor`; `end` after its light, `outgoingLight`. */
+  fragment?: { head: string; colour: string; end?: string };
 };
 
 /** A material like this one that is lit by the room as `shared` tells; what is `folded` has its edges bent round. */
@@ -255,7 +260,8 @@ export function inRoom(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>\n${foldsOf(folded)}`,
       )
-      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n${IN_ROOM}`);
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n${IN_ROOM}`)
+      .replace("#include <opaque_fragment>", `${fragment?.end ?? ""}\n#include <opaque_fragment>`);
   };
   made.customProgramCacheKey = () => `held:${look?.name ?? ""}:${halfOf(folded) ?? ""}`;
   return made;

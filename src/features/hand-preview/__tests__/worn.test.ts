@@ -8,6 +8,7 @@ import {
   Group,
   Mesh,
   MeshPhysicalMaterial,
+  type MeshPhysicalMaterialParameters,
   MeshStandardMaterial,
   PlaneGeometry,
   Texture,
@@ -129,13 +130,41 @@ describe("a product dressed for the hand", () => {
     const clear = new MeshPhysicalMaterial({ opacity: 0.3, transparent: true, roughness: 0.06 });
     clear.specularColor.setScalar(11);
     const { layer, paper, art, root } = printed(clear);
+    const before = meshesOf(root).length;
     const worn = await wear(productOf({ root, inks: [{ layer, paper, art }] }), dresser);
     const ink = layer.material as MeshPhysicalMaterial;
+    // the ink is drawn over all of the walls, and only then do they go into the depth
+    const [wall] = meshesOf(root).slice(before) as [Mesh];
+    expect(layer.renderOrder).toBeGreaterThan(paper.renderOrder);
+    expect(layer.renderOrder).toBeLessThan(wall.renderOrder);
     expect(ink.opacity).toBe(1);
     expect(ink.specularColor.r).toBe(1);
     expect(ink.roughness).toBeGreaterThan(0.06);
     expect((paper.material as MeshPhysicalMaterial).specularColor.r).toBe(11);
     expect(worn.solid).toBe(0.3);
+  });
+
+  it("is next to nothing but gleam where it is of clear plastic and has no file", async () => {
+    /** What is left of a wall of this material: the end of its shader, where light and cover are told. */
+    const drawn = async (look: MeshPhysicalMaterialParameters) => {
+      const { root, paper } = printed(new MeshPhysicalMaterial(look));
+      await wear(productOf({ root }), dresser);
+      const shader = {
+        uniforms: {},
+        vertexShader: "",
+        fragmentShader: "#include <opaque_fragment>",
+      };
+      (paper.material as MeshPhysicalMaterial).onBeforeCompile(shader as never, undefined as never);
+      return shader.fragmentShader;
+    };
+    expect(await drawn({ transparent: true, opacity: 0.3 })).toMatch(/diffuseColor\.a = .*mirrors/);
+    // milky plastic, plastic whose file has its gleam in its points' colours, and paper stay as they come
+    for (const look of [
+      { transparent: true, opacity: 0.6 },
+      { transparent: true, opacity: 0.3, vertexColors: true },
+      { roughness: 0.8 },
+    ])
+      expect((await drawn(look)).trim()).toBe("#include <opaque_fragment>");
   });
 
   it("keeps a layer unseen for which there is no picture", async () => {

@@ -11,6 +11,7 @@ import { asInk, inkOn } from "./ink";
 import { isClear, offTable } from "./off-table";
 import { inOwnSpace, meshesOf } from "./own-space";
 import { inRoom, type Shared } from "./paper";
+import { isSheer, SHEER } from "./sheer";
 import { holdOf, type Product, type Thing } from "./things";
 
 /** A product that is ready for the hand. */
@@ -27,12 +28,18 @@ export type Worn = {
 type Dresser = { shared: Shared; anisotropy: number };
 
 /**
+ * What is drawn first of all that one sees through goes by its middle, and so the far side of a cup of clear plastic could
+ * lie on the ink like a fog: the ink comes after all of its walls, and their depth after the ink.
+ */
+const ORDER = { ink: 1, depth: 2 } as const;
+
+/**
  * One sees through clear plastic, and yet a finger is before it or behind it: its walls go into the depth all the same, after
  * everything else is drawn.
  */
 function intoDepth(mesh: Mesh, only: MeshBasicMaterial): Mesh {
   const wall = new Mesh(mesh.geometry, only);
-  wall.renderOrder = 1;
+  wall.renderOrder = ORDER.depth;
   wall.frustumCulled = false;
   return wall;
 }
@@ -66,11 +73,12 @@ export async function wear(product: Product, { shared, anisotropy }: Dresser): P
   for (const mesh of meshesOf(root)) {
     const ink = layers.get(mesh);
     const paper = mesh.material as MeshStandardMaterial | MeshStandardMaterial[];
-    const dress = (one: MeshStandardMaterial) => keep(inRoom(one, shared, folded));
+    const dress = (one: MeshStandardMaterial) =>
+      keep(inRoom(one, shared, folded, isSheer(one) ? SHEER : undefined));
     if (!ink && isClear(paper)) clear.push(mesh);
     mesh.material = ink ?? (Array.isArray(paper) ? paper.map(dress) : dress(paper));
     // a layer waits unseen until there is something to print
-    if (ink) mesh.visible = true;
+    if (ink) Object.assign(mesh, { visible: true, renderOrder: ORDER.ink });
     mesh.frustumCulled = false;
   }
   for (const mesh of clear) root.add(intoDepth(mesh, depth));

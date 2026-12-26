@@ -18,6 +18,7 @@ import { CUT_PASS, EDGE_PASS, EVEN_PASS, ROOM_PASS, SCORE_PASS } from "./edge";
 import { FRONT_PASS } from "./front";
 import { GAPS_PASS, GAPS_QUAD } from "./gaps";
 import { LIMB_COUNT, toPicture, type Lens, type Limb } from "./hand";
+import { LEVEL_PASS } from "./level";
 import { GATHER_PASS, LIMBS_PASS, QUAD, SPREAD_PASS } from "./passes";
 
 import type { Body } from "./grip";
@@ -72,6 +73,7 @@ export class HandEdge {
   private readonly score;
   private readonly even;
   private readonly cut;
+  private readonly level;
   private readonly front;
   private readonly edge;
   private readonly gaps;
@@ -95,6 +97,7 @@ export class HandEdge {
       uRange: { value: new Vector2(near, far) },
       uFocal: { value: 1 },
       uTuck: { value: 0 },
+      uClose: this.close,
       uBody: { value: new Vector4() },
       uBodyTurn: { value: new Matrix3() },
       uBodyAt: { value: new Vector3() },
@@ -114,6 +117,7 @@ export class HandEdge {
       ...every,
       uTint: this.tint,
       ...four(),
+      uClose: this.close,
       uBones: empty(),
       uSides: empty(),
       uRoom: empty(),
@@ -126,6 +130,13 @@ export class HandEdge {
       uScore: empty(),
     });
     this.cut = pass(CUT_PASS, { ...every, uBones: empty(), uSides: empty(), uEven: empty() });
+    this.level = pass(LEVEL_PASS, {
+      ...every,
+      uClose: this.close,
+      uBones: empty(),
+      uSides: empty(),
+      uCut: empty(),
+    });
     this.front = pass(FRONT_PASS, { ...every, uBones: empty(), uCut: empty() });
     this.edge = pass(EDGE_PASS, {
       ...every,
@@ -176,6 +187,7 @@ export class HandEdge {
       score: one(),
       even: one(),
       cut: one(),
+      level: one(),
       front: one(),
       edge: one(),
       gaps: one(),
@@ -185,8 +197,8 @@ export class HandEdge {
 
   /** All that is run here, for having it compiled ahead. */
   get passes(): RawShaderMaterial[] {
-    const { limbs, gather, spread, score, even, cut, front, edge, gaps, room } = this;
-    return [limbs, gather, spread, score, even, cut, front, edge, gaps, room];
+    const { limbs, gather, spread, score, even, cut, level, front, edge, gaps, room } = this;
+    return [limbs, gather, spread, score, even, cut, level, front, edge, gaps, room];
   }
 
   /** What the room showed so far is not to be believed. */
@@ -220,16 +232,17 @@ export class HandEdge {
     set(this.score, { uBones: bones, uSides: sides, uA: a, uB: b, uC: c, uD: d });
     set(this.even, { uBones: bones, uSides: sides, uScore: t.score.texture });
     set(this.cut, { uBones: bones, uSides: sides, uEven: t.even.texture });
-    set(this.front, { uBones: bones, uCut: t.cut.texture });
+    set(this.level, { uBones: bones, uSides: sides, uCut: t.cut.texture });
+    set(this.front, { uBones: bones, uCut: t.level.texture });
     set(this.edge, {
       uBones: bones,
       uSides: sides,
-      uCut: t.cut.texture,
+      uCut: t.level.texture,
       uGaps: t.gaps.texture,
       uB: b,
       uD: d,
     });
-    set(this.gaps, { uBones: bones, uSides: sides, uCut: t.cut.texture, uHand: a, uWall: c });
+    set(this.gaps, { uBones: bones, uSides: sides, uCut: t.level.texture, uHand: a, uWall: c });
     set(this.room, { uBones: bones, uEdge: t.edge.texture });
     this.forget = true;
   }
@@ -268,6 +281,7 @@ export class HandEdge {
       t.score,
       t.even,
       t.cut,
+      t.level,
       t.front,
       t.edge,
       t.gaps,
@@ -281,6 +295,7 @@ export class HandEdge {
     this.run(this.score, t.score);
     this.run(this.even, t.even);
     this.run(this.cut, t.cut);
+    this.run(this.level, t.level);
     this.run(this.gaps, t.gaps);
     if (!hangs) this.run(this.front, t.front);
     set(this.edge, { uFront: hangs ? null : t.front.texture });
