@@ -3,6 +3,8 @@ import { COMMON, SKIN } from "./passes";
 
 /** How much darker skin is right where the thing lies on it. */
 const CREASE = 0.4;
+/** The little light between two fingers has come through both of them, and is redder than their skin. */
+const REDDER = "vec3(1.0, 0.72, 0.85)";
 
 /** Puts the thing into the picture. */
 export const JOIN_PASS = /* glsl */ `
@@ -78,7 +80,7 @@ vec3 shaded(vec3 skin, float left, vec3 grain) {
   vec3 seen = toScreen(own);
   return toLinear(clamp(seen + burnt * grain * grainOn(dot(seen, vec3(0.299, 0.587, 0.114))), 0.0, 1.0));
 }
-vec4 edgeAt(vec2 uv) { return within(uv) ? pick(uEdge, uv) : vec4(0.0, 0.0, 1.0, 1.0); }
+vec4 edgeAt(vec2 uv) { return foundAt(uEdge, uv, vec4(0.0, 0.0, 1.0, 1.0)); }
 /** How close by the thing's outline runs: a half right at it, nothing some four pixels off. */
 float meets(vec2 uv) {
   if (!nearThing(uv)) return 0.0;
@@ -143,16 +145,17 @@ float goesOn() {
   return smoothstep(0.05, 0.45, hand / all);
 }
 /**
- * Whether there is only a slit here between two fingers: beside one finger half of what lies around is hand, between two
- * nearly all of it. Light hardly gets into it, neither onto the thing nor onto the fingers' sides.
+ * Whether there is only a slit here between two fingers: beside one finger half of what lies around is hand, more of it the
+ * further inside this is, between two nearly all of it. Light hardly gets into it, neither onto the thing nor onto the
+ * fingers' sides.
  */
-float slitAt(vec2 uv) {
+float slitAt(vec2 uv, float inside) {
   float around = 0.0;
   for (int i = 0; i < 16; i++) {
     float turn = 0.7854 * float(i) + (i < 8 ? 0.0 : 0.3927);
     around += pick(uSoftEdge, uv + (i < 8 ? 5.0 : 11.0) * vec2(cos(turn), sin(turn)) / uSize).r;
   }
-  return smoothstep(0.56, 0.86, around / 16.0);
+  return smoothstep(mix(0.56, 0.86, inside), mix(0.86, 1.0, inside), around / 16.0);
 }
 /**
  * A finger's colour near its edge. Into the last pixels the camera has mixed the room: there it is the skin from right
@@ -207,11 +210,13 @@ void main() {
   vec2 soft = thing.a > 0.0 ? pick(uSoftEdge, vUv).ra : edge.ra;
   float cover = soft.r;
   float left = mix(1.0, edge.b, uShow);
-  float slit = thing.a > 0.0 && soft.g < 0.995 ? slitAt(vUv) : 0.0;
+  float slit = thing.a > 0.0 && soft.g < 0.995 ? slitAt(vUv, soft.g) : 0.0;
   vec3 finger = fingerAt(seen, soft, slit);
+  vec3 crease = uTint * ${REDDER};
+  crease /= lumaOf(crease);
   if (cover * thing.a > 0.0 && within(vUv)) {
     vec2 gap = pick(uGaps, vUv).rg;
-    finger = mix(finger, uTint / lumaOf(uTint) * gap.g * lumaOf(finger), gap.r);
+    finger = mix(finger, crease * gap.g * lumaOf(finger), gap.r);
   }
   vec3 grain = grainHere();
   finger = shaded(finger, left, grain);
@@ -223,7 +228,7 @@ void main() {
     seen = mix(seen, shaded(seen, left, grain) * crease, skin);
   }
 
-  vec3 paper = film(thing.rgb / max(thing.a, 1e-3)) * (1.0 - 0.65 * slit);
+  vec3 paper = film(thing.rgb / max(thing.a, 1e-3)) * mix(vec3(1.0), 0.35 * crease, slit);
   paper = toScreen(paper);
   paper = toLinear(clamp(paper + grain * grainOn(dot(paper, vec3(0.299, 0.587, 0.114))), 0.0, 1.0));
   vec3 under = mix(seen, paper, thing.a);

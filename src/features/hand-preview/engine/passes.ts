@@ -21,6 +21,8 @@ void main() {
 
 /** How far from a bone the hand is still looked for, in radii of the finger. */
 const REACH = 1.9;
+/** So far before the paper is the skin of a finger that lies on it, at its sides, millimetres. */
+const RISEN = 6;
 /** Where the forearm lies is only guessed: a place on it counts as near its skin at best, and the colours have to say the rest. */
 const GUESSED = 0.95;
 
@@ -40,8 +42,13 @@ vec3 toScreen(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 
 /** Brightness and two colour differences: skin differs from a room more in colour than in brightness. */
 vec3 feel(vec3 c) { float y = dot(c, vec3(0.299, 0.587, 0.114)); return vec3(y, (c.r - y) * 0.713, (c.b - y) * 0.564); }
 bool within(vec2 uv) { return all(greaterThan(uv, uRect.xy)) && all(lessThan(uv, uRect.zw)); }
+/** What was found at a place, or that there was nothing to find. A hand does not end at the picture's border, but goes on as it is there. */
+vec4 foundAt(sampler2D found, vec2 uv, vec4 nothing) {
+  vec2 at = clamp(uv, 0.5 / uSize, 1.0 - 0.5 / uSize);
+  return within(at) ? pick(found, at) : nothing;
+}
 /** What the bones say of a place, see LIMBS_PASS; far from the hand where nothing was drawn. */
-vec4 bonesAt(sampler2D bones, vec2 uv) { return within(uv) ? pick(bones, uv) : vec4(0.0, 0.0, 1.0, 1.0); }
+vec4 bonesAt(sampler2D bones, vec2 uv) { return foundAt(bones, uv, vec4(0.0, 0.0, 1.0, 1.0)); }
 /** How far a place is from the hand's bones, in radii: 0 on one, 1 at the skin; fingers that touch flow together. */
 float farOf(vec4 bones) { return REACH * (1.0 - log2(exp2(10.0 * bones.r) + exp2(10.0 * bones.g) - 1.0) / 10.0); }
 /** Straight out of the hand: the bones say along which line, their distance to which side of it. */
@@ -68,6 +75,8 @@ float greyness(vec3 seen) {
 }
 /** How much of it is burnt out to white, and so has no colour to tell. */
 float burntAt(vec3 seen) { return smoothstep(0.9, 0.98, max(seen.r, max(seen.g, seen.b))); }
+/** Skin burns out to white by way of a pale red, never of blue or green: such a white is a wall's. */
+float warmAt(vec3 seen) { return smoothstep(-0.02, 0.0, seen.r - 0.5 * (seen.g + seen.b)); }
 `;
 
 /**
@@ -119,6 +128,8 @@ void main() {
     front += near * ahead;
     back += near * (1.0 - ahead);
     across += near * vec2(off.x * off.x - off.y * off.y, -2.0 * off.x * off.y) / max(d * d, 1e-4);
+    // what is only on its way out of the paper is not in the dark of the thing's inside
+    skin = mix(skin, min(skin, wall - ${RISEN.toFixed(1)}), ahead);
     // limbs flow into each other here, or their ends would show as arcs in the shade
     float weight = exp2(clamp((uFrom[0].z - skin) / 12.0, -40.0, 40.0)) * (1.0 - smoothstep(0.3, 1.6, d));
     skinAt += weight * vec4(off.x, -off.y, sqrt(max(1.0 - d * d, 0.0)) + 0.25, skin);
@@ -144,6 +155,7 @@ ${COMMON}
 ${SKIN}
 uniform sampler2D uBones;
 uniform sampler2D uSides;
+uniform sampler2D uRoom;
 layout(location = 0) out vec4 handMean;
 layout(location = 1) out vec4 handSquare;
 layout(location = 2) out vec4 roomMean;
@@ -158,6 +170,11 @@ void main() {
   // the bones are not good to a pixel: a wall between two fingers must not pass for a colour of the hand
   float burnt = burntAt(seen);
   float clear = hand * (0.02 + (1.0 - burnt) * (1.0 - smoothstep(0.45, 0.8, greyness(seen))));
+  // a wall that the bones reach over is no proof that the lamp has burnt out the skin
+  vec4 kept = pick(uRoom, vUv);
+  vec3 off = abs(seen - kept.rgb);
+  float known = smoothstep(0.1, 0.4, kept.a) * (1.0 - smoothstep(0.02, 0.05, max(off.r, max(off.g, off.b))));
+  burnt *= warmAt(seen) * (1.0 - 0.8 * known);
   // the forearm is mostly behind the thing, and lighter or darker than the fingers before it: it counts as room
   float room = smoothstep(0.1, 0.2, bones.a);
   handMean = vec4(c, 1.0) * clear;

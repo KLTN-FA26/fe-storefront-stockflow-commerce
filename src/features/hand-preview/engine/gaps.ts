@@ -33,13 +33,16 @@ void main() {
  * Between two fingers that nearly touch, a bright wall behind them shines through a slit too narrow to find its edges. With a
  * thing in the hand nothing shines there: it is a shade of skin, and darker than the fingers. Such a slit is as grey as the
  * wall and no darker than the skin on either hand, and it lies about where the bones say that two fingers meet.
- * Answers how surely there is one, and by how much its own brightness is to be taken down.
+ * Answers how surely there is one, and by how much its own brightness is to be taken down; and how surely this is the open
+ * end of one, in the notch between two fingertips, where the thing itself is to be seen.
  */
 export const GAPS_PASS = /* glsl */ `
 ${COMMON}
 ${SKIN}
 uniform sampler2D uBones;
 uniform sampler2D uSides;
+uniform sampler2D uCut;
+uniform float uClose; // so many pixels are a centimetre of the hand
 flat in float vWhite;
 out vec4 fragColor;
 float lumaOf(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -84,6 +87,13 @@ void main() {
   float bright = max(lumaOf(mean), 1e-3);
   float slit = vWhite * wall * a.y * b.y * smoothstep(0.02, 0.1, between);
   slit *= smoothstep(0.25, 0.5, grey) * smoothstep(0.6, 0.8, bright / skin);
-  fragColor = vec4(slit, 0.6 * skin / bright, 0.0, 0.0);
+  float open = 0.0;
+  for (int i = 0; i < 16; i++) {
+    float turn = 0.7854 * float(i) + (i < 8 ? 0.0 : 0.3927);
+    vec2 at = vUv + (i < 8 ? 0.2 : 0.4) * uClose * vec2(cos(turn), sin(turn)) / uSize;
+    open += 1.0 - step(0.0, foundAt(uCut, at, vec4(1.0)).r);
+  }
+  open = smoothstep(1.0, 4.0, open);
+  fragColor = vec4(slit * (1.0 - open), 0.8 * skin / bright, slit * open, 0.0);
 }
 `;
