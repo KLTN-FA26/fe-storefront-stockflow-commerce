@@ -4,17 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { STORE_ROUTES } from "@/constants";
-import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
 import { cn } from "@/lib/cn";
 
 import { describeDesignError } from "../errors";
 import { isReturned } from "../lifecycle";
 import { useCreateRevision } from "../mutations";
+import { DesignPicture } from "./design-picture";
 import { DesignState, designPrint, type TileQuote } from "./design-state";
 import { DesignStep } from "./design-step";
 import { DesignTileMenu } from "./design-tile-menu";
 import { printLine, productLine } from "./design-words";
-import { goodsOf, designPanes } from "./project-goods";
+import { designPanes } from "./project-goods";
 
 import type { Design } from "../types";
 
@@ -67,8 +67,8 @@ export function DesignTile({
           "lg:grid lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] lg:items-center lg:gap-x-12",
       )}
     >
-      <GoodsPicture
-        {...goodsOf(design)}
+      <DesignPicture
+        design={design}
         alt={`Bản xem trước ${name}`}
         sizes={alone ? "(min-width: 64rem) 50rem, 100vw" : "(min-width: 48rem) 40rem, 100vw"}
         tall={0.86}

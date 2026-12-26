@@ -6,6 +6,7 @@ import { StudioSkeleton } from "@/features/product-design/components/studio/stud
 import type { FontRegistry } from "@/features/product-design/engine";
 import type { Design } from "@/features/product-design/types";
 
+import { DraftDrawing } from "../draft-drawing";
 import { ProductInHand } from "./product-in-hand";
 import { ProductPhoto } from "./product-photo";
 
@@ -25,11 +26,13 @@ const productPhoto = (design: Design) =>
 /** `ssr: false` is only allowed in a client component, so the page renders the studio through this. */
 export function DesignStudioLoader({ designId, fonts }: { designId: string; fonts: FontRegistry }) {
   return (
-    <DesignStudio
-      designId={designId}
-      fonts={fonts}
-      renderProductPhoto={productPhoto}
-      InHand={ProductInHand}
-    />
+    <DraftDrawing>
+      <DesignStudio
+        designId={designId}
+        fonts={fonts}
+        renderProductPhoto={productPhoto}
+        InHand={ProductInHand}
+      />
+    </DraftDrawing>
   );
 }

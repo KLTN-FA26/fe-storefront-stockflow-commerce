@@ -18,7 +18,8 @@ import {
 import type { FontRegistry } from "../../engine";
 import { useProjectDesigns } from "../../project-queries";
 import { designCardView } from "../../selectors";
-import { DesignImage } from "../design-image";
+import { DesignPicture } from "../design-picture";
+import { designPanes } from "../project-goods";
 import { DIALOG_FIXED_FOOTER } from "../quote-request-parts";
 import type { Design } from "../../types";
 import type { ExportRenderer } from "./export-renderer";
@@ -124,8 +125,13 @@ export function SubmitPickerDialog({
                         checked ? "border-accent ring-accent/30 ring-2" : "border-border-default",
                       )}
                     >
-                      <span className="bg-bg-subtle relative block aspect-[4/3]">
-                        <DesignImage design={design} alt={`Bản xem trước ${title}`} sizes="240px" />
+                      <span className={cn("relative block aspect-[4/3]", designPanes)}>
+                        <DesignPicture
+                          design={design}
+                          alt={`Bản xem trước ${title}`}
+                          sizes="240px"
+                          className="h-full"
+                        />
                         <span className="bg-bg-surface border-border-default absolute top-2 left-2 flex size-8 items-center justify-center rounded-[var(--r-md)] border">
                           <Checkbox
                             checked={checked}
