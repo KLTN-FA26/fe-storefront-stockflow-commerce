@@ -24,13 +24,28 @@ function waitsOnCustomer(order: OrderCard): boolean {
   return group === "AWAITING_PAYMENT" || (group === "AWAITING_CONTRACT" && !awaitsCompany(order));
 }
 
-/** The next payment: by when, or how long its day has passed. A sum that is all of the order stands beside it already. */
-function dueText({ nextDueDate, nextDueAmount, currency, total }: OrderCard, now: Date): ReactNode {
-  if (!nextDueDate) return null;
+/**
+ * The next payment: by when, or how long its day has passed. A sum that is all of the order stands beside it already.
+ * One that is due without a day is paid before delivery (15 BR-08): until then the goods stay in the warehouse, while
+ * the state beside it says that they are being prepared.
+ */
+function dueText(order: OrderCard, now: Date): ReactNode {
+  const { nextDueDate, nextDueAmount, currency, total } = order;
+  if (!nextDueDate && !nextDueAmount) return null;
   const amount =
     nextDueAmount == null || nextDueAmount === total ? null : formatMoney(nextDueAmount, currency);
+  const next = `Đợt tới${amount ? ` ${amount},` : ""}`;
+  if (!nextDueDate) {
+    // Goods that were let go before they were paid for wait for nothing any more.
+    if (displayGroup(order) !== "PREPARING") return `${next} đã đến hạn`;
+    return (
+      <strong className="text-warning-ink font-semibold">
+        Cần trả {amount ? `${amount} ` : ""}để giao hàng
+      </strong>
+    );
+  }
   const left = daysUntil(nextDueDate, now);
-  if (left >= 0) return `Đợt tới${amount ? ` ${amount},` : ""} hạn ${formatDate(nextDueDate)}`;
+  if (left >= 0) return `${next} hạn ${formatDate(nextDueDate)}`;
   return (
     <strong className="text-danger-ink font-semibold">
       {amount ? `${amount} quá hạn` : "Quá hạn"} {formatNumber(-left)} ngày
