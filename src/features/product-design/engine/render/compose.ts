@@ -36,6 +36,11 @@ export type ComposeInput = {
    */
   printed?: PathCmd[] | null;
   /**
+   * The print file's part of the print area where the print leaves a gap round the cup (`gapClip`), in place of the
+   * area's own outline: one clip either way, as the file's layers go by the place of each op (`printLayerNames`).
+   */
+  gap?: PathCmd[] | null;
+  /**
    * SF-05: the colour of the stock the `.glb` gives this print area, laid under the editor's content only (white
    * artwork on kraft is seen); the print file, the 3D texture and the previews never take it.
    */
@@ -131,7 +136,8 @@ export function compose(input: ComposeInput): DrawOp[] {
   // on a stock; the material's note says it in words beside the colour disclaimer.
   const { surface, content, target } = input;
   const behind = target === "editor" ? (input.behind ?? null) : null;
-  const clip = target === "editor" ? surface.productOutline() : surface.outline();
+  const area = target === "print" ? (input.gap ?? surface.outline()) : surface.outline();
+  const clip = target === "editor" ? surface.productOutline() : area;
 
   const ops: DrawOp[] = [
     { op: "save" },

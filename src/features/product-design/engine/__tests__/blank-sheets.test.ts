@@ -58,7 +58,9 @@ describe("blankSheets", () => {
     expect(wall!.heightMm).toBeCloseTo(bandHeight, 6);
     // Half the strip at each edge of the page, where the two edges meet on the cup.
     expect(wall!.seamMm).toBeCloseTo(6, 0);
-    expect(wall!.safe.side).toBeCloseTo(4, 0);
+    expect(wall!.seamMode).toBe("GLUE");
+    // Words stay 4 mm clear of the strip, not of the page's edge.
+    expect(wall!.safe.side).toBeCloseTo(6 + 4, 0);
   });
 
   it("gives a cup printed in frames a page a frame, by the names of the studio's two tabs", () => {

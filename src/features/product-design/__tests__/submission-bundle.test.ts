@@ -1,4 +1,4 @@
-import { PDFDocument } from "pdf-lib";
+import { decodePDFRawStream, PDFDocument, type PDFArray, type PDFRawStream } from "pdf-lib";
 import { describe, expect, it, vi } from "vitest";
 
 import { ExportError } from "../components/studio/export-canvas";
@@ -120,6 +120,28 @@ describe("buildSubmissionBundle", () => {
     const box = pdf.getPage(0).getTrimBox();
     expect(box.width).toBeCloseTo(mmToPt(269.39), 1);
     expect(box.height).toBeCloseTo(mmToPt(117.43), 1);
+  });
+
+  it("paints a background out to the bleed, but not over the gap round a plastic cup", async () => {
+    const pageOf = async (seamMode: string) => {
+      const args = input(fakeRenderer());
+      args.document.surfaces.BODY = {
+        background: { kind: "color", color: "#c0392b" },
+        elements: [],
+      };
+      const printRules = { printLayout: "FULL_WRAP", seamMode, seamGapMm: 10 };
+      const bundle = await buildSubmissionBundle({ ...args, bleedMm: 3, printRules });
+      const page = (await PDFDocument.load(bundle.PRINT_READY.bytes)).getPage(0);
+      const streams = page.node.Contents() as PDFArray;
+      return streams
+        .asArray()
+        .map((ref) => page.doc.context.lookup(ref) as PDFRawStream)
+        .map((stream) => new TextDecoder("latin1").decode(decodePDFRawStream(stream).decode()))
+        .join("\n");
+    };
+    const lines = (content: string) => content.slice(0, content.indexOf("Do")).match(/ l$/gm) ?? [];
+    expect(lines(await pageOf("GLUE"))).toHaveLength(3); // the page's whole box
+    expect(lines(await pageOf("GAP")).length).toBeGreaterThan(100); // the band between the print's ends
   });
 
   it("reports preview, then print, then spec", async () => {

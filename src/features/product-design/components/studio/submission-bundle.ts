@@ -15,6 +15,8 @@ import {
   type PrintPage,
   type SurfaceSet,
 } from "../../engine";
+import { gapClip, printFrames, type FrameRules } from "../../engine/surfaces/print-frames";
+import type { PrintSurface } from "../../engine/surfaces/types";
 import { ExportError } from "./export-canvas";
 import type { ExportRenderer } from "./export-renderer";
 import { loadPrintProfiles } from "./print-profiles";
@@ -60,9 +62,13 @@ const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
  * `onStep` says where the work is (`fraction` 0–1 within the step). The renderer lets go of the
  * print images when the print step ends, however it ends.
  */
-/** The page's bleed and the solid background painted out to it (none for a pattern or no background). */
+/**
+ * The page's bleed and the solid background painted out to it (none for a pattern or no background), but for the gap a
+ * print all round leaves on a plastic cup.
+ */
 function bleedOf(
-  bleedMm: number | undefined,
+  { bleedMm, printRules, template }: Parameters<typeof buildSubmissionBundle>[0],
+  surface: PrintSurface,
   background: Background | undefined,
 ): Partial<PrintPage> {
   if (!bleedMm) return {};
@@ -70,7 +76,9 @@ function bleedOf(
   const [r, g, b] = [1, 3, 5].map(
     (at) => Number.parseInt(background.color.slice(at, at + 2), 16) / 255,
   );
-  return { bleedMm, bleedFill: [r!, g!, b!] };
+  const frames = printRules ? printFrames(printRules, surface, template.model.kind) : null;
+  const bleedArea = frames && gapClip(surface, frames, bleedMm);
+  return { bleedMm, bleedFill: [r!, g!, b!], ...(bleedArea ? { bleedArea } : {}) };
 }
 
 export async function buildSubmissionBundle(input: {
@@ -95,6 +103,8 @@ export async function buildSubmissionBundle(input: {
   maxFileBytes?: number;
   /** FE-02 §A6: the chosen print option's bleed: every page's BleedBox reaches this far past its TrimBox. */
   bleedMm?: number;
+  /** The chosen print option's rules: where it prints round a cup. */
+  printRules?: FrameRules;
   /** "In lụa · Một mặt": the chosen print option, named on the design brief's overview. */
   printChoice?: string;
 }): Promise<SubmissionBundle> {
@@ -128,7 +138,7 @@ export async function buildSubmissionBundle(input: {
         bands,
         ...(vector ? { vector } : {}),
         guides: surface.guides(),
-        ...bleedOf(input.bleedMm, document.surfaces[code]?.background),
+        ...bleedOf(input, surface, document.surfaces[code]?.background),
       });
     }
   } finally {

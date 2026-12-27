@@ -29,7 +29,10 @@ describe("StarTrial", () => {
 
   it("speaks as the check of the design tool does", () => {
     for (const each of DESIGN_GUIDE.trial.rules)
-      expect(each.why).toBe(describePreflightRule({ rule: each.rule, values: {} }));
+      // The page draws a paper cup's wall: its edges are glued.
+      expect(each.why).toBe(
+        describePreflightRule({ rule: each.rule, values: { seamMode: "GLUE" } }),
+      );
     expect(DESIGN_GUIDE.resolution.pair[0]!.text).toBe(
       describePreflightRule({ rule: "DPI_BELOW_MIN", values: { dpi: 72, minDpi: 300 } }),
     );

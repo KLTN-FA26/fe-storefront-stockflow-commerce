@@ -199,7 +199,7 @@ export function drawBlankMap(ctx: BriefCtx, map: BlankMap, style: BriefStyle, fi
 export function drawBlankSheet(ctx: BriefCtx, sheet: BlankSheet, style: BriefStyle) {
   const pen = createPen(ctx, 1, style);
   const { widthMm: w, heightMm: h, safe, seamMm } = sheet;
-  const side = Math.max(safe.side, seamMm);
+  const { side } = safe;
   if (side > 0 || safe.top > 0 || safe.bottom > 0) {
     pen.stroke(
       [
@@ -218,10 +218,16 @@ export function drawBlankSheet(ctx: BriefCtx, sheet: BlankSheet, style: BriefSty
     ] as const) {
       pen.box(from, 0, to - from, h, { alpha: 0.5 });
       turned(ctx, (from + to) / 2, h / 2, -Math.PI / 2, () =>
-        pen.text(0, 0.9, "Mối nối, không in", clamp(seamMm * 0.35, 1.8, 3), {
-          align: "center",
-          alpha: FAINT,
-        }),
+        pen.text(
+          0,
+          0.9,
+          sheet.seamMode === "GAP" ? "Khoảng hở, không in" : "Mối dán, không in",
+          clamp(seamMm * 0.35, 1.8, 3),
+          {
+            align: "center",
+            alpha: FAINT,
+          },
+        ),
       );
     }
   }

@@ -10,7 +10,7 @@ import type { TextMeasurer } from "../render/fonts";
 import type { ComposeTarget, DrawOp } from "../render/ops";
 import { layoutText } from "../render/text-layout";
 import { cupSector } from "../surfaces";
-import { printedClip, printFrames } from "../surfaces/print-frames";
+import { gapClip, printedClip, printFrames } from "../surfaces/print-frames";
 import type { CupModel } from "../template/schema";
 import {
   bagFront,
@@ -370,6 +370,19 @@ describe("compose: the printed part, for the views of the finished product", () 
   it("the editor and the print file keep only the area's clip", () => {
     expect(clips("editor")).toHaveLength(1);
     expect(clips("print")).toHaveLength(1);
+  });
+
+  it("a gap is cut out of the print file's one clip: its layers are named by the place of each op", () => {
+    const wrap = { printLayout: "FULL_WRAP", seamMode: "GAP", seamGapMm: 10 };
+    const gap = gapClip(cupBody, printFrames(wrap, cupBody, "parametric-cup"));
+    expect(gap).not.toBeNull();
+    const plain = compose({ ...input, target: "print" });
+    const ops = compose({ ...input, target: "print", gap });
+    expect(ops.map((o) => o.op)).toEqual(plain.map((o) => o.op));
+    expect(ops.filter((o) => o.op === "clip")).toEqual([{ op: "clip", path: gap }]);
+    expect(compose({ ...input, target: "editor", gap })).toEqual(
+      compose({ ...input, target: "editor" }),
+    );
   });
 
   it("all round prints the whole area: no extra clip; a bag face left out prints nothing", () => {

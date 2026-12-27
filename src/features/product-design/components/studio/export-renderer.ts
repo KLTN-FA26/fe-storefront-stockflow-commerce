@@ -14,6 +14,7 @@ import {
   type SurfaceContent,
   type VectorPage,
 } from "../../engine";
+import { gapClip } from "../../engine/surfaces/print-frames";
 import {
   describeImageLoadFailure,
   EXPORT_MESSAGES as MESSAGES,
@@ -23,7 +24,7 @@ import {
 import { renderDesignBrief } from "./brief-render";
 import { exportPreview, type PreviewDeps } from "./preview-export";
 import { printVectorArt } from "./print-vector";
-import { createLayer, paperInk, readChromeColors } from "./studio-paint";
+import { choiceFrames, createLayer, paperInk, readChromeColors } from "./studio-paint";
 import { downloadAsset } from "./use-asset-images";
 
 export { ExportError } from "./export-canvas";
@@ -126,7 +127,9 @@ export function createCanvasExportRenderer(deps: RendererDeps): ExportRenderer {
     if (assetIds.some((assetId) => !cache.get(assetId, "full"))) {
       throw new ExportError(MESSAGES.image);
     }
+    const frames = choiceFrames(deps, surface, doc.print ?? null);
     const ops = compose({
+      gap: frames ? gapClip(surface, frames) : null,
       surface,
       content,
       library: doc.library ?? {},

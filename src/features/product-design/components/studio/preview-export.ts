@@ -42,6 +42,8 @@ export type PreviewDeps = Pick<
   | "livePreview"
   | "viewerRef"
 > & {
+  /** The print options: what the document's print choice prints is all a preview or a print file shows. */
+  printConfig: Pick<StudioServices["printConfig"], "printOptions">;
   /**
    * The print configuration's `.glb` (`printConfig.model3d`): the viewers show it, and a capture
    * waits for it. Absent or null: the code-built model, nothing to wait for.

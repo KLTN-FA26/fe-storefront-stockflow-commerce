@@ -22,10 +22,12 @@ export type BlankSheet = {
   dpi: number;
   widthPx: number;
   heightPx: number;
-  /** How far inside each edge words and logos are safe. */
+  /** How far inside each edge words and logos are safe: at the sides past the strip that does not print. */
   safe: { top: number; bottom: number; side: number };
-  /** The strip along the left edge and the one along the right where a cup's wall is joined, which do not print. */
+  /** The strip along the left edge and the one along the right where a cup's print ends meet, which do not print. */
   seamMm: number;
+  /** What is there (`FrameRules.seamMode`): the glued edges of a paper cup, a gap on a plastic one. */
+  seamMode: string | null;
 };
 
 /** The two frames of a cup printed on two sides, as the studio names them. */
@@ -67,6 +69,7 @@ export function blankSheets(
     return windows.map((window, i) => {
       const { width, height, perU } = windowSize(surface, window);
       const dpi = dpiOf(surface, frames, window, leastDpi);
+      const seamMm = seam && !framed ? (seam.from - window.u0) * perU : 0;
       return {
         code,
         name: windows.length > 1 ? (SIDE_NAMES[i] ?? `Mặt ${i + 1}`) : nameOf(code),
@@ -75,8 +78,9 @@ export function blankSheets(
         dpi,
         widthPx: Math.ceil(mmToPx(width, dpi)),
         heightPx: Math.ceil(mmToPx(height, dpi)),
-        safe: { ...safe, side: safe.side * perU },
-        seamMm: seam && !framed ? (seam.from - window.u0) * perU : 0,
+        safe: { ...safe, side: seamMm + safe.side * perU },
+        seamMm,
+        seamMode: seam?.mode ?? null,
       };
     });
   });

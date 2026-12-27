@@ -84,7 +84,7 @@ export const DESIGN_GUIDE: DesignGuideContent = {
         rule: "ON_SEAM",
         name: "Đường nối",
         verdict: "Lỗi",
-        why: "Phần tử nằm trên khe nối của ly, phần đó không được in.",
+        why: "Phần tử nằm trên mối dán của ly, phần đó không được in.",
       },
     ],
     piece: {

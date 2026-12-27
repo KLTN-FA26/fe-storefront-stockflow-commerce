@@ -81,6 +81,7 @@ export function drawBundle(
     ...(option?.bleedMm ? { bleedMm: option.bleedMm } : {}),
     ...(option
       ? {
+          printRules: option,
           printChoice: printChoiceText(
             option.methodName,
             option.printLayout,

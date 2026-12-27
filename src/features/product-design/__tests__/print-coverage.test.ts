@@ -73,7 +73,7 @@ describe("coverageText", () => {
     );
     // Printed on the formed cup (dry offset on a plastic cup): no glue, a gap where the art meets itself.
     expect(onCup({ printLayout: "FULL_WRAP", seamGapMm: 5, seamMode: "GAP" })).toBe(
-      "Quanh thân, chừa 5 mm ở khe nối",
+      "Quanh thân, chừa hở 5 mm ở mặt sau",
     );
     expect(coverageText(option({ printLayout: "TWO_SIDES" }), "parametric-bag")).toBe(
       "Mặt trước và mặt sau",
