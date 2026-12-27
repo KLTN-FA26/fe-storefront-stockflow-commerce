@@ -15,15 +15,8 @@ import { faceOf, facesKey, settleFaces } from "./use-font-status";
 /** What of the studio a sample is dressed with. */
 export type SampleServices = Pick<
   StudioServices,
-  | "editor"
-  | "template"
-  | "surfaces"
-  | "printConfig"
-  | "fonts"
-  | "servedFontCodes"
-  | "measure"
-  | "images"
->;
+  "editor" | "template" | "surfaces" | "fonts" | "servedFontCodes" | "measure" | "images"
+> & { printConfig: Pick<StudioServices["printConfig"], "printOptions"> };
 
 /** The product the way `choice` prints it, in one ink or in many. */
 export const printedProduct = (

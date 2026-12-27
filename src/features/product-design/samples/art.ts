@@ -47,12 +47,15 @@ function hasGround({ width, height, shapes: [first] }: SampleDrawing): boolean {
   return Math.abs(twice) / 2 > 0.999 * width * height;
 }
 
-const reads = new Map<string, Promise<SampleDrawing>>();
+/** The outlines read so far, by where they came from: what the back office is only trying out is not the library's. */
+const known = new WeakMap<typeof getSampleDrawing, Map<string, Promise<SampleDrawing>>>();
 
 /** The outlines under `key`, fetched once; those that could not be are tried again the next time they are asked for. */
 function readDrawing(key: string, fetch: typeof getSampleDrawing): Promise<SampleDrawing> {
-  const known = reads.get(key);
-  if (known) return known;
+  const reads = known.get(fetch) ?? new Map<string, Promise<SampleDrawing>>();
+  known.set(fetch, reads);
+  const before = reads.get(key);
+  if (before) return before;
   const read = readLabel(key) ?? fetch(key);
   reads.set(key, read);
   read.catch(() => reads.delete(key));
