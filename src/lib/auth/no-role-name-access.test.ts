@@ -100,6 +100,24 @@ const ALLOWED: Array<{ file: string; line?: string; reason: string }> = [
       "BE QuoteRequestProgress holder role: who holds a progress step (the customer), shown as a label; decides no access",
   },
   {
+    file: "features/product-design/samples/samples.ts",
+    line: "piece.role === role",
+    reason:
+      "BE sample piece role (ground, frame, saying…): what a drawing does in a design sample, not who is signed in",
+  },
+  {
+    file: "features/product-design/samples/samples.ts",
+    line: 'role === "SAY"',
+    reason:
+      "BE sample piece role (ground, frame, saying…): what a drawing does in a design sample, not who is signed in",
+  },
+  {
+    file: "features/product-design/schemas-sample.ts",
+    line: 'piece.role === "FRAME"',
+    reason:
+      "BE sample piece role (ground, frame, saying…): what a drawing does in a design sample, not who is signed in",
+  },
+  {
     file: "lib/mock-data.ts",
     reason:
       "legacy back-office demo dataset (staff users with roles); only mock-adapter.ts imports it, to sign staff e-mails in and be refused",

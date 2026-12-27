@@ -18,3 +18,15 @@ export const DESIGN_USE_MOCK = process.env.DESIGN_USE_MOCK === "true";
 
 /** Whether the design API is served by the mock: the full mock, or the design-only one. */
 export const IS_DESIGN_MOCK = IS_MOCK || DESIGN_USE_MOCK;
+
+/**
+ * BACKOFFICE_ORIGINS: where the back office is served from, parted by commas. Its sample composer has this shop draw the
+ * samples in a hidden page (`/xem-thu-mau`), which answers nobody else. Read at build time. Without it only a back office
+ * on this machine is answered.
+ */
+export const BACKOFFICE_ORIGINS: readonly string[] = (
+  process.env.BACKOFFICE_ORIGINS || "http://localhost:3000"
+)
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);

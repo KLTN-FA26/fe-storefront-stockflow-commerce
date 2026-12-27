@@ -2,17 +2,20 @@ import { PALETTES } from "../../samples/palettes";
 import { samplesThatFit } from "../../samples/offered";
 import { samplesLike } from "../../samples/recognised";
 import { contentOf, isLaidAlike } from "../../samples/same-design";
+import type { Sample } from "../../samples/samples";
 import { wordsOn } from "../../samples/words-on-design";
 import { dressed, fetchedFor, productNow, type SampleServices } from "./sample-dressing";
 import { sampleOn, type SamplesStore } from "./samples-store";
 
 /**
  * Finds the sample a design was left as on another day, by laying the ones it may be beside it: from then on another
- * logo or other colours change it as they did on the day it was made. One changed by hand is like none of them.
+ * logo or other colours change it as they did on the day it was made. One changed by hand is like none of them, nor is
+ * one whose sample was hidden or made otherwise since.
  */
 export async function recogniseSample(
   services: SampleServices,
   store: SamplesStore,
+  samples: readonly Sample[],
 ): Promise<void> {
   const { document: doc, readOnly } = services.editor.store.getState();
   const { laid: known, palette: last } = store.getState();
@@ -24,7 +27,7 @@ export async function recogniseSample(
   // A design in one ink may still lie as it was laid in many colours: not every sample can be printed in one.
   const products = now.isOneInk ? [now, { ...now, isOneInk: false }] : [now];
   const candidates = products.flatMap((product) =>
-    samplesLike(doc, samplesThatFit(product)).map((sample) => ({ sample, product })),
+    samplesLike(doc, samplesThatFit(samples, product)).map((sample) => ({ sample, product })),
   );
   const content = contentOf(doc);
   // On brown paper several palettes are the same dark ink: the customer's last one goes first.

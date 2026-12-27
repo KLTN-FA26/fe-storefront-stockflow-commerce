@@ -1,5 +1,4 @@
 import type { DesignDocument } from "../engine/document/schema";
-import { ART_MARK } from "./art-marks";
 import { artOf } from "./layout";
 import type { Sample } from "./samples";
 
@@ -16,16 +15,13 @@ const drawingsOn = ({ surfaces }: DesignDocument): string[] => [
 /** Those of `samples` that `doc` may be, going by the drawings on it: they are worth laying beside it. */
 export function samplesLike(doc: DesignDocument, samples: readonly Sample[]): Sample[] {
   const drawings = drawingsOn(doc);
-  const isDrawn = drawings.length > 0;
   return samples.filter((sample) => {
-    const marks = artOf(sample).map((id) => ART_MARK[id]);
-    const isOf = (key: string) => marks.some((mark) => key.startsWith(mark));
-    // What a sample says is on it wherever it is printed; of the other drawings each product takes its own.
-    const says = sample.say ? ART_MARK[sample.say] : null;
+    const keys = new Set(artOf(sample).map(({ key }) => key));
     return (
-      isDrawn === marks.length > 0 &&
-      drawings.every(isOf) &&
-      (says === null || drawings.some((key) => key.startsWith(says)))
+      drawings.length > 0 === keys.size > 0 &&
+      drawings.every((key) => keys.has(key)) &&
+      // What a sample says is on it wherever it is printed; of the other drawings each product takes its own.
+      (!sample.say || !("art" in sample.say) || drawings.includes(sample.say.art.key))
     );
   });
 }

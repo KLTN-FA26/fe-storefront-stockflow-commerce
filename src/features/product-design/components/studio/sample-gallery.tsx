@@ -33,7 +33,7 @@ export function SampleGallery({
             sample={sample}
             {...shown}
             isOn={on === sample.id}
-            isBusy={wanted === sample}
+            isBusy={wanted?.id === sample.id}
             onPick={onPick}
           />
         </li>

@@ -38,6 +38,8 @@ USE_MOCK=true
 
 `API_URL` is used by `next.config.ts` to rewrite `/api/:path*` to the backend, and by the server at run time: the public pages read the seller profile and the print facts from it (without it, the visitor's browser reads them). `USE_MOCK=true` enables the server-side mock adapter path.
 
+`BACKOFFICE_ORIGINS` (addresses parted by commas, e.g. `https://admin.example.com`) names the back office whose sample composer may have `/xem-thu-mau` draw samples for it. It is read at build time; without it only `http://localhost:3000` is answered.
+
 ## Scripts
 
 Start dev server:

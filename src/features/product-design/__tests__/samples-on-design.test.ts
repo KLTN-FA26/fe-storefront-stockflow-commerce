@@ -13,15 +13,14 @@ import {
 import { layOut } from "../samples/layout";
 import { LINE_LAYER, NAME_LAYER, type SampleWords } from "../samples/pieces";
 import { contentOf, isBlank, isSameContent } from "../samples/same-design";
-import { sampleOf } from "../samples/samples";
 import { isAnother, saidAnew, saidSince, wordsOn } from "../samples/words-on-design";
-import { settingOf } from "./samples-harness";
+import { settingOf, sampleNamed } from "./samples-harness";
 
 const { setting, blank } = settingOf("a box, all six faces");
 const LOGO = { assetId: "logo", originalName: "logo.png", widthPx: 1800, heightPx: 700 };
 const PHIN: SampleWords = { name: "Phin & Mây", line: "cà phê · trà · bánh", logo: null };
 const laid = (words: SampleWords = PHIN) =>
-  layOut(blank, sampleOf("cut-paper"), words, "own", setting);
+  layOut(blank, sampleNamed("Cắt giấy"), words, "own", setting);
 
 const elementsOf = (doc: DesignDocument): DesignElement[] => doc.surfaces.TOP?.elements ?? [];
 const textIn = (doc: DesignDocument, layer: string) => {
@@ -114,7 +113,7 @@ describe("what was typed on the design itself", () => {
   // All round a cup the name is met from every side.
   const cup = settingOf("a paper cup, all round");
   const laidOnCup = (words: SampleWords) =>
-    layOut(cup.blank, sampleOf("meadow"), words, "own", cup.setting);
+    layOut(cup.blank, sampleNamed("Đồng hoa"), words, "own", cup.setting);
   const before = laidOnCup(PHIN);
   const names = before.surfaces.BODY!.elements.filter(({ name }) => name === NAME_LAYER);
 
@@ -143,7 +142,7 @@ it("a sample laid again keeps what was ticked on the inks it goes on using", () 
     { hex: "#ABCDEF" as const, spot: true },
   ];
   const marked: DesignDocument = { ...before, print: { ...before.print!, inks } };
-  const again = layOut(marked, sampleOf("cut-paper"), { ...PHIN, name: "Na" }, "own", setting);
+  const again = layOut(marked, sampleNamed("Cắt giấy"), { ...PHIN, name: "Na" }, "own", setting);
   expect(again.print?.inks).toEqual([inks[0]]);
 });
 

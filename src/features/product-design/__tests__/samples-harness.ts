@@ -1,3 +1,5 @@
+import { MOCK_SAMPLES, sampleDrawingOf } from "@/lib/api/mock-fixtures/library-samples";
+
 import {
   createSizer,
   createSurfaces,
@@ -14,9 +16,12 @@ import { migrateDocument } from "../engine/document/factory";
 import { documentForSave } from "../engine/document/library";
 import type { LibraryDrawing } from "../engine/document/schema";
 import { artworkFormOf, type PrintOption } from "../print-option-schema";
-import { ART_IDS, readArts } from "../samples/art";
+import { readArts } from "../samples/art";
+import { artOf } from "../samples/layout";
 import type { SampleSetting } from "../samples/pieces";
+import { samplesOf, type Sample } from "../samples/samples";
 import { FACES } from "../samples/typefaces";
+import { sampleDrawingSchema, sampleListDtoSchema } from "../schemas-sample";
 
 // The products samples are laid on in the tests, printed by the rules of the shop's catalogue.
 
@@ -115,7 +120,17 @@ export const fonts: FontRegistry = Object.fromEntries(
   ]),
 );
 
-const art = await readArts(ART_IDS);
+/** The first samples of the library, as the studio reads them. */
+export const SAMPLES = samplesOf(sampleListDtoSchema.parse(MOCK_SAMPLES).items);
+export function sampleNamed(name: string): Sample {
+  const sample = SAMPLES.find((one) => one.name === name);
+  if (!sample) throw new Error(`No sample "${name}"`);
+  return sample;
+}
+
+const art = await readArts(SAMPLES.flatMap(artOf), async (key) =>
+  sampleDrawingSchema.parse(await sampleDrawingOf(key)),
+);
 
 /** What a sample is laid with on `product`, and an empty design of it. */
 export function settingOf(product: ProductName, isOneInk = false) {

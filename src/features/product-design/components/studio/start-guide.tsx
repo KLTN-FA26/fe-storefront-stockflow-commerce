@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 
+import { Skeleton } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
@@ -11,6 +12,7 @@ import { SampleTile, WIDE_FRONT } from "./sample-gallery";
 import { useOfferedSamples, useSampleActions, useSamplesStore } from "./samples-context";
 import { useEditorState, useStudio } from "./studio-context";
 import { useStudioPanel } from "./studio-panel-context";
+import { UnreadSamples } from "./unread-samples";
 import { useSampleLook } from "./use-sample-look";
 
 /** Nothing on any face, no tool in hand and no panel open: the customer has not begun. */
@@ -28,14 +30,15 @@ function useNotBegun(): boolean {
  * customer does anything, and for the rest of the visit when they would rather draw themselves (`onDismiss`).
  */
 export function StartGuide({ onDismiss }: { onDismiss: () => void }) {
-  const samples = useOfferedSamples();
+  const offer = useOfferedSamples();
   const isWaiting = useNotBegun();
   const [isDismissed, setDismissed] = useState(false);
-  if (isDismissed || !isWaiting || samples.length === 0) return null;
+  if (isDismissed || !isWaiting || (offer.status === "success" && offer.samples.length === 0))
+    return null;
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3">
       <GuideCard
-        samples={samples}
+        offer={offer}
         onDismiss={() => {
           setDismissed(true);
           onDismiss();
@@ -45,7 +48,9 @@ export function StartGuide({ onDismiss }: { onDismiss: () => void }) {
   );
 }
 
-function GuideCard({ samples, onDismiss }: { samples: readonly Sample[]; onDismiss: () => void }) {
+type Offer = ReturnType<typeof useOfferedSamples>;
+
+function GuideCard({ offer, onDismiss }: { offer: Offer; onDismiss: () => void }) {
   const id = useId();
   const { editor } = useStudio();
   const { open } = useStudioPanel();
@@ -82,7 +87,7 @@ function GuideCard({ samples, onDismiss }: { samples: readonly Sample[]; onDismi
           }
         >
           <FirstSamples
-            samples={samples}
+            offer={offer}
             onPick={(sample) => {
               openSamples();
               void lay(sample);
@@ -143,18 +148,27 @@ function Step({
 
 /** The samples that fit the product best, with the customer's words where they have given them before. */
 function FirstSamples({
-  samples,
+  offer: { samples, status, retry, retrying },
   onPick,
 }: {
-  samples: readonly Sample[];
+  offer: Offer;
   onPick: (sample: Sample) => void;
 }) {
   const shown = useSampleLook();
   if (!shown) return null;
+  if (status === "error") return <UnreadSamples {...{ retry, retrying }} />;
   const isWide = shown.ratio > WIDE_FRONT;
+  const count = isWide ? 2 : 3;
   return (
     <ul className={cn("grid gap-2", isWide ? "grid-cols-2" : "grid-cols-3")}>
-      {samples.slice(0, isWide ? 2 : 3).map((sample) => (
+      {status === "pending"
+        ? Array.from({ length: count }, (_, i) => (
+            <li key={i}>
+              <Skeleton className="w-full" style={{ aspectRatio: shown.ratio }} />
+            </li>
+          ))
+        : null}
+      {samples.slice(0, count).map((sample) => (
         <li key={sample.id}>
           <SampleTile sample={sample} {...shown} onPick={onPick} />
         </li>

@@ -3,10 +3,10 @@
 import { useMemo } from "react";
 
 import { BARE, layoutText, letteringInInk, type Hex } from "../../engine";
+import { layTemplate } from "../../samples/template-texts";
 import type { TextTemplate } from "../../schemas-text-template";
 import { THUMB_PAPER } from "./artwork-thumb";
 import { useDesignOneInk, useStudio } from "./studio-context";
-import { layTemplate } from "./template-texts";
 
 /** Room around the texts, as a share of their box: letters reach past it (a script's tails, an outline). */
 const MARGIN = 0.08;
