@@ -63,6 +63,8 @@ export async function signInCustomer(credentials: LoginRequest): Promise<SignInR
         })
       ).data,
     );
+    // A session that ran out, or another account's, may still be here: what it loaded is not this customer's to see.
+    if (useAuthStore.getState().tokens) endSession();
     useAuthStore.getState().login(
       {
         userId: me.userId,

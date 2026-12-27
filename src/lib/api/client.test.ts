@@ -257,6 +257,34 @@ describe("API authentication semantics", () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(replace).toHaveBeenCalledWith("/login?next=%2Faccount%2Forders%3Fpage%3D2");
   });
+
+  it.each([
+    ["has run out", -60],
+    ["still holds", 3600],
+  ])(
+    "sends a call's own bearer untouched when the stored one %s: sign-in asks with a token not stored yet",
+    async (_state, secondsLeft) => {
+      const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + secondsLeft }));
+      const stored = { accessToken: `h.${payload}.s`, tokenType: "Bearer", expiresInSeconds: 1 };
+      useAuthStore.getState().login(null, stored);
+      const seen: unknown[] = [];
+      api.defaults.adapter = async (config) => {
+        seen.push(config.headers.get("Authorization"));
+        return {
+          data: { success: true, data: {} },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        };
+      };
+
+      await api.get("/identity/me", { headers: { Authorization: "Bearer new" } });
+
+      expect(seen).toEqual(["Bearer new"]);
+      expect(useAuthStore.getState().tokens).toEqual(stored);
+    },
+  );
 });
 
 describe("failed file downloads", () => {

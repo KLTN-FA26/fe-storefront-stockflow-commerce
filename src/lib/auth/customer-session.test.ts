@@ -199,6 +199,57 @@ describe("signInCustomer", () => {
   });
 });
 
+describe("signInCustomer in a browser that still holds an earlier session", () => {
+  const originalAdapter = api.defaults.adapter;
+  afterEach(() => {
+    if (originalAdapter) api.defaults.adapter = originalAdapter;
+    else delete api.defaults.adapter;
+    useAuthStore.getState().logout();
+  });
+
+  it.each([
+    ["one that ran out", -60],
+    ["another account's, still good", 3600],
+  ])("lets the customer in at the first try over %s, with none of its data", async (_, left) => {
+    const client = new QueryClient();
+    client.setQueryData(["orders", "list"], { items: ["private"] });
+    registerSessionQueryClient(client);
+    const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + left }));
+    useAuthStore.getState().login(null, { ...tokenResponse, accessToken: `h.${payload}.s` });
+
+    // The real client down to its adapter: the interceptor is where the old token used to get in the way.
+    const answers: Record<string, unknown> = {
+      "/identity/auth/login": tokenResponse,
+      "/identity/me": me(["CUSTOMER"]),
+      "/identity/me/permissions": myPermissions(CUSTOMER_PERMISSIONS),
+      "/customers/me": { customerId: CUSTOMER_ID },
+    };
+    const bearers: unknown[] = [];
+    api.defaults.adapter = async (config) => {
+      bearers.push(config.headers.get("Authorization"));
+      return {
+        data: { success: true, data: answers[config.url ?? ""] },
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      };
+    };
+
+    await expect(signInCustomer({ username: "u", password: "p" })).resolves.toEqual({
+      mustChangePassword: false,
+    });
+
+    expect(bearers).toEqual([undefined, "Bearer tok", "Bearer tok", "Bearer tok"]);
+    expect(useAuthStore.getState()).toMatchObject({
+      isAuthenticated: true,
+      tokens: { accessToken: "tok" },
+      user: { customerId: CUSTOMER_ID },
+    });
+    expect(client.getQueryData(["orders", "list"])).toBeUndefined();
+  });
+});
+
 describe("signOutCustomer", () => {
   it("ends the BE session, drops token and user and empties the query cache", async () => {
     const client = new QueryClient();

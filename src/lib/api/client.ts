@@ -65,7 +65,11 @@ const isAnonymous = (url: string | undefined) =>
 
 api.interceptors.request.use((cfg) => {
   if (isAnonymous(cfg.url)) return cfg;
-  const token = useAuthStore.getState().tokens?.accessToken;
+  // A call that brings its own bearer asks about that token alone: sign-in checks a new account before storing its token
+  // (customer-session.ts), while the browser may still hold the last session's, run out or another account's.
+  const token = cfg.headers.has("Authorization")
+    ? undefined
+    : useAuthStore.getState().tokens?.accessToken;
   if (token && isTokenExpired(token)) {
     // Do not send a token the BE would refuse: sign out and come back here after signing in.
     endSession();
