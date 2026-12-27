@@ -48,9 +48,9 @@ const BOX_COVERAGE: Readonly<Record<string, string>> = {
 
 /**
  * Where the choice prints, in words beside the coverage figure: "Một ô rộng 60 mm ở mặt trước", "Quanh thân, chừa
- * 13 mm ở mối dán". A bag and a box print whole faces. The gap round the cup is the glue seam of a sheet formed into
- * the cup (`seamMode` GLUE), or an unprinted gap where the art meets itself on a formed cup (GAP: a plastic cup has no
- * glue).
+ * 13 mm ở mối dán", "Quanh thân, chừa hở 5 mm ở mặt sau". A bag and a box print whole faces. The gap round the cup is
+ * the glue seam of a sheet formed into the cup (`seamMode` GLUE), or an unprinted gap where the art meets itself on a
+ * formed cup (GAP: a plastic cup has no glue).
  */
 export function coverageText(
   option: Pick<PrintOption, "printLayout" | "frameWidthMm" | "seamGapMm" | "seamMode">,
@@ -72,7 +72,9 @@ export function coverageText(
         : "Hai ô đối diện nhau trên thân ly";
     case "FULL_WRAP":
       return option.seamGapMm
-        ? `Quanh thân, chừa ${formatNumber(option.seamGapMm)} mm ở ${option.seamMode === "GAP" ? "khe nối" : "mối dán"}`
+        ? option.seamMode === "GAP"
+          ? `Quanh thân, chừa hở ${formatNumber(option.seamGapMm)} mm ở mặt sau`
+          : `Quanh thân, chừa ${formatNumber(option.seamGapMm)} mm ở mối dán`
         : "Quanh thân";
     default:
       return printLayoutName(option.printLayout);

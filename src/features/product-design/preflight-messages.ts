@@ -76,7 +76,17 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
   CARTON_SPEC_MISSING: "Sản phẩm này chưa có quy cách đóng thùng nên chưa gửi duyệt được.",
   PRINT_FILE_INVALID:
     "File in chưa đúng định dạng hoặc khổ giấy của quy cách (cần PDF, đúng kích thước vùng in kể cả phần tràn lề). Hãy thử gửi lại.",
-  ON_SEAM: "Phần tử nằm trên khe nối của ly, phần đó không được in.",
+  // A plastic cup is in one piece: what its print leaves is a gap; a paper cup's edges are glued.
+  ON_SEAM: (v) => {
+    const mode = text(v, "seamMode");
+    const place =
+      mode === "GAP"
+        ? "khoảng hở ở mặt sau ly"
+        : mode === "GLUE"
+          ? "mối dán của ly"
+          : "khoảng hở hoặc mối dán của ly";
+    return `Phần tử nằm trên ${place}, phần đó không được in.`;
+  },
   TOO_THIN: (v) =>
     num(v, "sizeMm") && num(v, "minMm")
       ? `Nét ${num(v, "sizeMm")} mm mảnh hơn mức tối thiểu ${num(v, "minMm")} mm của cách in.`

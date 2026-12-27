@@ -855,6 +855,27 @@ describe("design file PDF/X-4", () => {
     expect(spaces[0]!.get(1)).toBe(spaces[1]!.get(1));
   });
 
+  // PDF/X-4 §6.2.4.3: no DeviceRGB beside a CMYK OutputIntent. The strip came out paler than the background it goes on
+  // from, which is in the profile's space.
+  it("paints the background's bleed in the artwork's own colour space, under the artwork and the guides", async () => {
+    const vector = { content: "q Q", images: [], alphas: [], forms: [], layers: [] };
+    const bleed = { bleedMm: 3, bleedFill: [0.8, 0.5, 0.3] } as const;
+    for (const page of [cupPage(bleed), cupPage({ ...bleed, bands: [], vector })]) {
+      const { pdf } = await load([page]);
+      const node = pdf.getPage(0).node;
+      const [first, ...rest] = (node.Contents() as PDFArray)
+        .asArray()
+        .map((ref) => decodePDFRawStream(rawStream(pdf.context.lookup(ref))).decode())
+        .map((bytes) => new TextDecoder("latin1").decode(bytes));
+      expect(first).toMatch(/^q\n\/VCs cs\n0\.8 0\.5 0\.3 sc\n/);
+      expect([first, ...rest].join("\n")).not.toMatch(/ rg$/m);
+      expect(first).not.toContain("BDC");
+      expect(rest.at(-1)).toContain("/OCGuides BDC");
+      const spaces = node.Resources()!.lookup(PDFName.of("ColorSpace"), PDFDict);
+      expect(spaces.lookup(PDFName.of("VCs"), PDFArray).lookup(0)).toBe(PDFName.of("ICCBased"));
+    }
+  });
+
   it("boxes a cup page: the trim is the band's bounding box, as BE `CupGeometry.box`", async () => {
     const { pdf } = await load();
     const page = pdf.getPage(0);

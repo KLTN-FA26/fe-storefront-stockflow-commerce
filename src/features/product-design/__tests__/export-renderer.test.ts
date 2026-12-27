@@ -2,11 +2,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
+import { MOCK_PRINT_OPTIONS } from "@/lib/api/mock-fixtures/design-print-options";
 
 import {
   createCanvasExportRenderer,
   type PreviewViewer,
 } from "../components/studio/export-renderer";
+import type { PrintConfig } from "../types";
 import { createLivePreview, createRepaintChannel } from "../components/studio/studio-context";
 import {
   createEditor,
@@ -90,13 +92,18 @@ function renderer(
   doc: DesignDocument,
   offscreenViewer?: () => PreviewViewer | null,
   template = bagM,
-  extra: { model3d?: Model3dRef | null; onScreen?: PreviewViewer } = {},
+  extra: {
+    model3d?: Model3dRef | null;
+    onScreen?: PreviewViewer;
+    printOptions?: PrintConfig["printOptions"];
+  } = {},
 ) {
   const repaint = createRepaintChannel();
   return createCanvasExportRenderer({
     ...(offscreenViewer ? { offscreenViewer } : {}),
     editor: createEditor({ template, document: doc }),
     template,
+    printConfig: { printOptions: extra.printOptions ?? [] },
     surfaces: createSurfaces(template),
     sizer,
     fonts: FONTS,
@@ -144,6 +151,33 @@ describe("the print surfaces", () => {
     await print.printSurface("BACK", doc, 4);
     expect(decoded).toHaveLength(2);
     expect(decoded[1]!.close).toHaveBeenCalled();
+  });
+
+  // Owner decision 2026-12-27: the ends of a plastic cup's print do not meet, nor do they in its print file.
+  it("leaves the gap round a plastic cup bare in the print file, a paper cup's glue seam not", async () => {
+    const doc = emptyDocument(cup12oz);
+    doc.print = { methodCode: "SCREEN", layout: "FULL_WRAP", underbase: false, inks: [] };
+    doc.surfaces.BODY = { background: { kind: "color", color: "#c0392b" }, elements: [] };
+    /** The points of the page's clip, as many as it is drawn with. */
+    const clipOf = async (seamMode: string) => {
+      contexts = [];
+      const option = {
+        ...MOCK_PRINT_OPTIONS[0]!,
+        methodCode: "SCREEN",
+        printLayout: "FULL_WRAP",
+        seamMode,
+        seamGapMm: 10,
+      };
+      const printing = renderer(doc, undefined, cup12oz, { printOptions: [option] });
+      await printing.printSurface("BODY", doc, 4);
+      const page = contexts.find((rec) => rec.calls.some(([m]) => m === "clip"))!;
+      const end = page.calls.findIndex(([m]) => m === "clip");
+      return page.calls.slice(0, end).filter(([m]) => m === "lineTo" || m === "arc");
+    };
+    const [gap, glue] = [await clipOf("GAP"), await clipOf("GLUE")];
+    expect(glue.some(([m]) => m === "arc")).toBe(true); // the band's own outline
+    expect(gap.some(([m]) => m === "arc")).toBe(false); // the window between the print's ends
+    expect(gap.length).toBeGreaterThan(100);
   });
 
   it("lays a wrapped image of the cup on the page's own pixel grid, not turned", async () => {

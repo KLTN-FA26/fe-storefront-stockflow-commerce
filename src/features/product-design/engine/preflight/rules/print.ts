@@ -156,7 +156,9 @@ export function frameIssues(
         level: overlap ? "note" : "fail",
         message: overlap
           ? "Phần tử nằm trên mép chồng của ly, có thể bị che một phần."
-          : "Phần tử nằm trên khe nối của ly, phần đó không được in.",
+          : frames.seam?.mode === "GAP"
+            ? "Phần tử nằm trên khoảng hở ở mặt sau ly, phần đó không được in."
+            : "Phần tử nằm trên mối dán của ly, phần đó không được in.",
         ...at,
       },
     ];

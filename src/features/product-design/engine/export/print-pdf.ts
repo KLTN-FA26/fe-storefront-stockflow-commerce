@@ -4,6 +4,7 @@ import type { PathCmd } from "../geometry/types";
 import { mmToPt } from "../geometry/units";
 import type { Guide } from "../surfaces/types";
 import type { PrintAreaCode } from "../template/schema";
+import { addBleedFill } from "./bleed-fill";
 import { pathBounds, pathToPdf } from "./pdf-path";
 import {
   asPdf16,
@@ -55,6 +56,8 @@ export type PrintPage = {
   bleedMm?: number;
   /** The surface's solid background, painted out to the BleedBox under the artwork; absent = nothing there. */
   bleedFill?: readonly [r: number, g: number, b: number];
+  /** Where that background goes instead of the whole BleedBox, in flat mm: a print with a gap round the cup. */
+  bleedArea?: readonly PathCmd[];
 };
 
 /** The whole design file: its pages, the profiles it embeds and what identifies it. */
@@ -148,25 +151,16 @@ async function addPrintPage(
   pdf: PdfDocument,
   lib: PdfLib,
   srgb: PDFRef,
-  { bands, vector, widthMm, heightMm, guides, bleedMm = 0, bleedFill }: PrintPage,
+  printPage: PrintPage,
 ): Promise<{ page: PDFPage; layers: PDFRef[] }> {
+  const { bands, vector, widthMm, heightMm, guides, bleedMm = 0 } = printPage;
   const [width, height] = [mmToPt(widthMm), mmToPt(heightMm)];
   const bleed = mmToPt(bleedMm);
   const page = pdf.addPage([width, height]);
   page.setMediaBox(...mediaBoxPt(pageBoxPt(widthMm, heightMm, guides), bleed, width, height));
   page.setBleedBox(-bleed, -bleed, width + 2 * bleed, height + 2 * bleed);
   page.setTrimBox(0, 0, width, height);
-  // The background reaches the BleedBox (FE-02 §A6), under the artwork that stops at the trim.
-  if (bleed > 0 && bleedFill) {
-    const [r, g, b] = bleedFill;
-    page.drawRectangle({
-      x: -bleed,
-      y: -bleed,
-      width: width + 2 * bleed,
-      height: height + 2 * bleed,
-      color: lib.rgb(r, g, b),
-    });
-  }
+  addBleedFill(pdf, lib, page, srgb, printPage);
 
   if (vector) return { page, layers: await addVectorArt(pdf, lib, page, srgb, vector) };
   const rows = bands.reduce((sum, band) => sum + band.heightPx, 0);

@@ -8,7 +8,7 @@ import type { PrintSurface, SurfacePoint } from "./types";
 //  - A cup on one side: one frame `frameWidthMm` wide, centred on the front (the middle of the unrolled band).
 //  - A cup on two sides: two frames at a quarter and three quarters of the band.
 //  - A cup all round: the whole band; the seam is the strip `seamGapMm` wide where the band's ends meet, half at each
-//    end of the canvas.
+//    end of the canvas. A paper cup's ends are glued there; a plastic cup's print leaves a gap (`gapClip`).
 //  - A frame is `frameHeightMm` tall (the band when none), centred on the band; one wider or taller is cut to it.
 //  - A bag: each face is its own frame; one side prints FRONT, two sides FRONT and BACK, all round every face.
 //  - A box: as a bag, but it is the lid that is seen first: one side prints TOP, two sides TOP and FRONT.
@@ -157,22 +157,44 @@ export function windowPath(surface: PrintSurface, w: FrameWindow): PathCmd[] {
 }
 
 /**
+ * What prints of a cup printed all round whose print leaves a gap where its two ends meet (a plastic cup, printed when
+ * it is formed), grown by `bleed` above and below; null for any other. The gap is bare on the cup and in the print file
+ * alike, the background too (owner decision 2026-12-27). A paper cup's ends are glued one over the other: nothing of
+ * the wall stays bare there.
+ */
+export function gapClip(surface: PrintSurface, frames: PrintFrames, bleed = 0): PathCmd[] | null {
+  const { seam } = frames;
+  if (seam?.mode !== "GAP") return null;
+  const [v0, v1] = surface.vRange;
+  return windowPath(surface, { u0: seam.from, u1: seam.to, v0: v0 - bleed, v1: v1 + bleed });
+}
+
+/**
  * What the print choice prints on `surface`, as a clip for the views of the finished product (the 3D texture, the flat
  * and review previews): the frames grown by the bleed (what preflight lets an element reach), nothing on a face the
- * layout leaves out (`[]`), or null when the whole print area prints (all round, a face it prints) and the area's
- * own clip is enough. Like the large print shops' proofs, the preview shows only what is printed; the editor still
+ * layout leaves out (`[]`), what is between the ends of a print that leaves a gap (`gapClip`), or null when the whole
+ * print area prints (all round, a face it prints) and the area's own clip is enough. Like the large print shops' proofs, the preview shows only what is printed; the editor still
  * shows everything, under its guides.
  */
 export function printedClip(surface: PrintSurface, frames: PrintFrames): PathCmd[] | null {
   if (!frames.printed) return [];
-  if (!frames.framed) return null;
+  if (!frames.framed) return gapClip(surface, frames);
   const { bleed } = frames;
+  const gap = frames.seam?.mode === "GAP" ? frames.seam : null;
   return frames.windows.flatMap((w) =>
-    windowPath(surface, { u0: w.u0 - bleed, u1: w.u1 + bleed, v0: w.v0 - bleed, v1: w.v1 + bleed }),
+    windowPath(surface, {
+      u0: gap ? gap.from : w.u0 - bleed,
+      u1: gap ? gap.to : w.u1 + bleed,
+      v0: w.v0 - bleed,
+      v1: w.v1 + bleed,
+    }),
   );
 }
 
-/** The lines the editor draws for the frames (SF-7): each frame, its safe line, its bleed, the seam strips. */
+/**
+ * The lines the editor draws for the frames (SF-7): each frame, its safe line (measured from the seam's edges where
+ * there is one, as BE `PrintFrames.safeLinesCrossed`), its bleed, the seam strips.
+ */
 export function frameGuides(surface: PrintSurface, frames: PrintFrames) {
   const { safe, bleed } = frames;
   const grow = (
@@ -188,7 +210,9 @@ export function frameGuides(surface: PrintSurface, frames: PrintFrames) {
   const frame = frames.framed ? frames.windows.map((w) => windowPath(surface, w)) : [];
   const safeLines =
     safe.top > 0 || safe.bottom > 0 || safe.side > 0
-      ? frames.windows.map((w) => windowPath(surface, grow(w, safe, -1)))
+      ? frames.windows
+          .map((w) => (frames.seam ? { ...w, u0: frames.seam.from, u1: frames.seam.to } : w))
+          .map((w) => windowPath(surface, grow(w, safe, -1)))
       : [];
   const bleedLines =
     frames.framed && bleed > 0

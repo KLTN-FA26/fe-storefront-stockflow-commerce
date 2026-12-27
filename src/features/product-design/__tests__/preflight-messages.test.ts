@@ -155,3 +155,16 @@ describe("the BE's findings as the studio's issue list", () => {
     expect(JSON.stringify(issues)).not.toMatch(/The image|English|carton specification yet/);
   });
 });
+
+describe("ON_SEAM", () => {
+  it("names what is there: a gap on a plastic cup, which has no seam, glued edges on a paper one", () => {
+    const words = (values: Record<string, unknown>) =>
+      describePreflightRule({ rule: "ON_SEAM", values });
+    expect(words({ seamMode: "GAP", seamGapMm: 10 })).toBe(
+      "Phần tử nằm trên khoảng hở ở mặt sau ly, phần đó không được in.",
+    );
+    expect(words({ seamMode: "GLUE", seamGapMm: 13 })).toBe(
+      "Phần tử nằm trên mối dán của ly, phần đó không được in.",
+    );
+  });
+});

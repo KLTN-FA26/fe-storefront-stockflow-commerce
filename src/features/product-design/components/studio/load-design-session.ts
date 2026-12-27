@@ -134,7 +134,8 @@ export async function loadDesignSession(
     kit.images.clear(); // cancelled: what was decoded goes now
     throw error;
   }
-  const deps = { ...kit, editor, template, model3d: printConfig.model3d, sizer, fonts };
+  const model3d = printConfig.model3d;
+  const deps = { ...kit, editor, template, printConfig, model3d, sizer, fonts };
   const exportRenderer = testRenderer ?? createCanvasExportRenderer({ ...deps, designId, client });
 
   let released = false;
@@ -142,7 +143,6 @@ export async function loadDesignSession(
     ...deps,
     client,
     design,
-    printConfig,
     record,
     assets,
     assetStatus,
