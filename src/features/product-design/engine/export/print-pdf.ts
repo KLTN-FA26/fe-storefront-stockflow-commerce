@@ -55,6 +55,8 @@ export type PrintPage = {
   bleedMm?: number;
   /** The surface's solid background, painted out to the BleedBox under the artwork; absent = nothing there. */
   bleedFill?: readonly [r: number, g: number, b: number];
+  /** Where that background goes instead of the whole BleedBox, in flat mm: a print with a gap round the cup. */
+  bleedArea?: readonly PathCmd[];
 };
 
 /** The whole design file: its pages, the profiles it embeds and what identifies it. */
@@ -148,7 +150,7 @@ async function addPrintPage(
   pdf: PdfDocument,
   lib: PdfLib,
   srgb: PDFRef,
-  { bands, vector, widthMm, heightMm, guides, bleedMm = 0, bleedFill }: PrintPage,
+  { bands, vector, widthMm, heightMm, guides, bleedMm = 0, bleedFill, bleedArea }: PrintPage,
 ): Promise<{ page: PDFPage; layers: PDFRef[] }> {
   const [width, height] = [mmToPt(widthMm), mmToPt(heightMm)];
   const bleed = mmToPt(bleedMm);
@@ -158,14 +160,20 @@ async function addPrintPage(
   page.setTrimBox(0, 0, width, height);
   // The background reaches the BleedBox (FE-02 §A6), under the artwork that stops at the trim.
   if (bleed > 0 && bleedFill) {
-    const [r, g, b] = bleedFill;
-    page.drawRectangle({
-      x: -bleed,
-      y: -bleed,
-      width: width + 2 * bleed,
-      height: height + 2 * bleed,
-      color: lib.rgb(r, g, b),
-    });
+    const color = lib.rgb(...bleedFill);
+    if (bleedArea) {
+      // Flat mm grow downwards from the page's top left corner, as an SVG path does.
+      const path = bleedArea.map((cmd) => ("x" in cmd ? `${cmd.c}${cmd.x},${cmd.y}` : cmd.c));
+      page.drawSvgPath(path.join(""), { x: 0, y: height, scale: mmToPt(1), color });
+    } else {
+      page.drawRectangle({
+        x: -bleed,
+        y: -bleed,
+        width: width + 2 * bleed,
+        height: height + 2 * bleed,
+        color,
+      });
+    }
   }
 
   if (vector) return { page, layers: await addVectorArt(pdf, lib, page, srgb, vector) };

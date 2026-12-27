@@ -78,12 +78,14 @@ describe("eventView (spec §3.3)", () => {
 
   it("words ON_SEAM, now one of the BE's rules (FE-02 §A5), as the BE list does", () => {
     const view = eventView(event({ type: "PREFLIGHT_FAILED", note: `ON_SEAM BODY/${element}` }));
-    expect(view.note).toBe("Phần tử nằm trên khe nối của ly, phần đó không được in.");
+    expect(view.note).toBe(
+      "Phần tử nằm trên khoảng hở hoặc mối dán của ly, phần đó không được in.",
+    );
     const mixed = eventView(
       event({ type: "PREFLIGHT_FAILED", note: `ON_SEAM BODY/${element}; EMPTY_DESIGN` }),
     );
     expect(mixed.note).toBe(
-      "Phần tử nằm trên khe nối của ly, phần đó không được in.\nThiết kế chưa có nội dung.",
+      "Phần tử nằm trên khoảng hở hoặc mối dán của ly, phần đó không được in.\nThiết kế chưa có nội dung.",
     );
     // TOO_THIN is the BE's too now (FE-02 §A5): worded without its numbers, which a note lacks.
     expect(eventView(event({ type: "PREFLIGHT_FAILED", note: "TOO_THIN" })).note).toBe(

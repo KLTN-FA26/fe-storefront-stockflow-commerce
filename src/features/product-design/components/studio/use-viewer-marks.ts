@@ -16,7 +16,7 @@ import {
   type PrintSurface,
   type ProductViewer,
 } from "../../engine";
-import { windowPath } from "../../engine/surfaces/print-frames";
+import { gapClip, windowPath } from "../../engine/surfaces/print-frames";
 import { IDLE_MS } from "./paint-schedule";
 import { selectionAt, useSelection } from "./selection";
 import { selectionFrame, snapGuide } from "./selection-frame";
@@ -53,12 +53,15 @@ function coloursOf(element: Element): MarkColours {
   return { line: read("--accent"), halo: read("--bg-surface"), guide: read("--info") };
 }
 
-/** The closed paths of what the print choice prints on `surface`; the whole print area where it sets no frames. */
+/**
+ * The closed paths of what the print choice prints on `surface`: its frames, else the print area, less the gap a print
+ * all round leaves.
+ */
 function openFrames(services: Parameters<typeof choiceFrames>[0], surface: PrintSurface) {
   const frames = choiceFrames(services, surface);
   return frames?.framed
     ? frames.windows.map((window) => windowPath(surface, window))
-    : [surface.outline()];
+    : [(frames && gapClip(surface, frames)) ?? surface.outline()];
 }
 
 /**

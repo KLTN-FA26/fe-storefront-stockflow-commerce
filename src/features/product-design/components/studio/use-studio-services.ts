@@ -128,6 +128,7 @@ export function useStudioServices(props: StudioWorkspaceProps) {
         surfaces,
         editor,
         template,
+        printConfig,
         model3d: printConfig.model3d,
         sizer,
         fonts,

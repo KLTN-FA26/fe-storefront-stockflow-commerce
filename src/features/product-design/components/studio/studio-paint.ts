@@ -5,6 +5,7 @@ import {
   renderSurface,
   type ChromeColors,
   type ComposeTarget,
+  type DesignDocument,
   type Hex,
   type RectMm,
   type PrintAreaCode,
@@ -15,6 +16,7 @@ import { oneInkPictures } from "./one-ink-pictures";
 import type { StudioServices } from "./studio-context";
 import {
   frameGuides,
+  gapClip,
   printedClip,
   printFrames,
   type PrintFrames,
@@ -185,13 +187,14 @@ export type PaintOptions = {
 /**
  * SF-7: the frames of the document's print choice on `surface` (BE `PrintFrames`), while the template still offers
  * that choice; none on a v1 document. The editor draws them as guides; the views of the finished product (3D texture,
- * previews) are clipped to what they print (`printedClip`); the print file is not (it is checked instead).
+ * previews) are clipped to what they print (`printedClip`); the print file only leaves the gap round a cup bare
+ * (`gapClip`) and is checked for the rest. `print` is the choice of another document than the editor's.
  */
 export function choiceFrames(
   services: Pick<PaintServices, "editor" | "printConfig" | "template">,
   surface: PrintSurface,
+  print: DesignDocument["print"] | null = services.editor.store.getState().document.print,
 ): PrintFrames | null {
-  const print = services.editor.store.getState().document.print;
   const option = optionOf(
     services.printConfig?.printOptions ?? [],
     print ? { methodCode: print.methodCode, layout: print.layout } : null,
@@ -222,11 +225,12 @@ export function paintSurface(
 ): void {
   const surface = services.surfaces.byCode[code];
   if (surface === undefined || !(pxPerMm > 0)) return;
-  const frames = target === "print" ? null : choiceFrames(services, surface);
+  const frames = choiceFrames(services, surface);
   const shown = services.livePreview.document ?? services.editor.store.getState().document;
   const ops = compose({
     frames: target === "editor" && frames ? frameGuides(surface, frames) : null,
     printed: target !== "editor" && frames ? printedClip(surface, frames) : null,
+    gap: frames ? gapClip(surface, frames) : null,
     paper,
     behind,
     surface,
