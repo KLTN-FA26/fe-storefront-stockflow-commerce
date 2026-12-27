@@ -14,8 +14,8 @@ export type Zone = { width: number; height: number; bulge: number };
 export type WordsAsked = {
   name: string;
   line: string;
-  /** The word group: how high it is to its width. */
-  say: number | null;
+  /** The word group: how high it is to its width, and whether it is but a small picture over the name. */
+  say: { ratio: number; isSmall: boolean } | null;
   /** The logo: the same, and how wide it can be before its pixels show. */
   logo: { ratio: number; mostMm: number } | null;
   face: Typeface;
@@ -48,6 +48,8 @@ const MARKS = 0.24;
 const TAILS = 0.2;
 const LINE_SIZES = [0.44, 0.38, 0.32, 0.27, 0.22] as const;
 const SAY_WIDTHS = [4, 5, 6, 7, 8.5, 10, 12, 14.5] as const;
+/** A small picture is as large to the name as a logo, whatever its shape. */
+const SMALL_SAY_SIDE = 2.2;
 /** What of the zone's height the capitals of a short name may take. */
 const MOST_OF_ZONE = 0.42;
 /** The corners of a word group and of a logo are mostly empty. */
@@ -96,13 +98,13 @@ function stackOf(asked: WordsAsked, { name, line, lineSize, sayWidth, logoWidth 
     y = baseline + (lines.length - 1) * how.pitch * size;
   };
 
-  if (say !== null) picture("say", sayWidth, say);
+  if (say !== null) picture("say", sayWidth, say.ratio);
   if (logo !== null) {
-    if (say !== null) y += GAP.say;
+    if (say !== null) y += say.isSmall ? GAP.logo : GAP.say;
     picture("logo", logoWidth, logo.ratio);
   }
   if (name.length > 0) {
-    if (parts.length > 0) y += logo !== null ? GAP.logo : GAP.say;
+    if (parts.length > 0) y += logo !== null || say?.isSmall ? GAP.logo : GAP.say;
     text("name", name, face, 1);
   }
   if (line.length > 0) {
@@ -159,7 +161,7 @@ function worth(asked: WordsAsked, { name, line, lineSize, sayWidth }: Try, by: n
       : 1;
   const under = line.length > 0 ? (lineSize / LINE_SIZES[0]) ** 0.35 * over ** 0.3 : 1;
   // A word group is what the sample is about: the name grows only while the group stays large. To a logo it gives way.
-  const main = say === null ? by : sayWidth * by ** (logo === null ? 1.5 : 2.5);
+  const main = say === null || say.isSmall ? by : sayWidth * by ** (logo === null ? 1.5 : 2.5);
   return main * under * 0.96 ** name.length * 0.9 ** line.length;
 }
 
@@ -168,16 +170,19 @@ export function setWords(asked: WordsAsked, zone: Zone): SetPart[] {
   const { name, line, say, logo, face, small, leastMm, mostMm, widthOf } = asked;
   const names = name ? onLines(name, MAX_LINES, (words) => widthOf(words, face)) : [[]];
   const lines = line ? onLines(line, MAX_LINES, (words) => widthOf(words, small)) : [[]];
-  const cap = say === null ? (MOST_OF_ZONE * zone.height) / face.cap : Infinity;
+  const isGroup = say !== null && !say.isSmall;
+  const cap = isGroup ? Infinity : (MOST_OF_ZONE * zone.height) / face.cap;
   // As much area whatever its shape: a wide logo is not towered over by a square one.
-  const logoSide = say === null ? LOGO_SIDE : LOGO_SIDE_UNDER_SAY;
+  const logoSide = isGroup ? LOGO_SIDE_UNDER_SAY : LOGO_SIDE;
   const logoWidth = logo ? logoSide / Math.sqrt(logo.ratio) : 0;
+
+  const sayWidths = isGroup ? SAY_WIDTHS : [say ? SMALL_SAY_SIDE / Math.sqrt(say.ratio) : 0];
 
   let best: { value: number; parts: SetPart[] } | null = null;
   for (const nameLines of names)
     for (const lineLines of lines)
       for (const lineSize of lineLines.length > 0 ? LINE_SIZES : [LINE_SIZES[0]])
-        for (const sayWidth of say === null ? [0] : SAY_WIDTHS) {
+        for (const sayWidth of sayWidths) {
           const attempt = { name: nameLines, line: lineLines, lineSize, sayWidth, logoWidth };
           const most = Math.min(mostMm, nameLines.length > 0 ? cap : Infinity);
           const { stack, by } = asLarge(asked, attempt, zone, most);
@@ -197,7 +202,7 @@ export function setWords(asked: WordsAsked, zone: Zone): SetPart[] {
     name: names.at(-1) ?? [],
     line: [],
     lineSize: 0,
-    sayWidth: say === null ? 0 : SAY_WIDTHS[0],
+    sayWidth: sayWidths[0] ?? 0,
     logoWidth,
   });
   return stack.parts.map((part) => scaled(part, leastMm, stack.height));

@@ -2,12 +2,13 @@
 
 import { useEffect } from "react";
 
-import { Alert, ConfirmDialog } from "@/components/shared";
+import { Alert, ConfirmDialog, Skeleton } from "@/components/shared";
 
 import { TOO_MANY_DRAWINGS } from "./add-drawing";
 import { SampleFields } from "./sample-fields";
 import { SampleGallery } from "./sample-gallery";
 import { SamplePalettes } from "./sample-palettes";
+import { UnreadSamples } from "./unread-samples";
 import {
   useOfferedSamples,
   useSampleActions,
@@ -21,6 +22,9 @@ const PROBLEMS: Record<SampleProblem, string> = {
   "too-large": TOO_MANY_DRAWINGS,
 };
 
+/** Shown while the samples are on their way. */
+const PLACES = 6;
+
 /**
  * "Mẫu": finished designs on the customer's own product. They type the name of the shop, add their logo, and every
  * sample shows both; a press turns the design into that sample. What the customer has drawn themselves is only
@@ -29,7 +33,7 @@ const PROBLEMS: Record<SampleProblem, string> = {
 export function SamplePanel() {
   const store = useSamplesStore();
   const { lay } = useSampleActions();
-  const samples = useOfferedSamples();
+  const { samples, status, retry, retrying } = useOfferedSamples();
   const asks = useSamplesState((state) => state.asks);
   const problem = useSamplesState((state) => state.problem);
   // Asked while the panel was closed, nobody saw the question: the design stays as it is.
@@ -37,6 +41,15 @@ export function SamplePanel() {
     store.setState({ asks: null });
   }, [store]);
 
+  if (status === "error") return <UnreadSamples {...{ retry, retrying }} />;
+  if (status === "pending")
+    return (
+      <div role="status" aria-label="Đang tải mẫu" className="grid grid-cols-2 gap-2">
+        {Array.from({ length: PLACES }, (_, i) => (
+          <Skeleton key={i} className="aspect-square rounded-[var(--r-md)]" />
+        ))}
+      </div>
+    );
   const [first] = samples;
   if (!first) return <p className="text-ink-secondary text-sm">Sản phẩm này chưa có mẫu.</p>;
   return (

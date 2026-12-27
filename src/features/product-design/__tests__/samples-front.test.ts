@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cellsOf } from "../samples/cells";
 import { frontOf, straightened } from "../samples/front";
-import { sampleOf } from "../samples/samples";
-import { settingOf, type ProductName } from "./samples-harness";
+import { settingOf, type ProductName, sampleNamed } from "./samples-harness";
 
 const straight = (product: ProductName) => straightened(settingOf(product).setting);
 
@@ -37,7 +36,7 @@ describe("the front of a product", () => {
 
   it("has a drawing in its middle where a sample stands more of them round a low bowl", () => {
     const product = straight("a brown bowl, all round");
-    const { around } = sampleOf("ring-flowers").look;
+    const { around } = sampleNamed("Vòng hoa dại").look;
     const middle = (from: typeof around) => {
       const { view } = frontOf(product, from)!;
       const { u } = product.surfaces.byCode.BODY!.fromFlat(view.x + view.width / 2, view.y);

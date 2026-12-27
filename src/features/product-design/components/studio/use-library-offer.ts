@@ -31,7 +31,8 @@ export type LibraryOffer<T> = {
   ground: Hex | undefined;
 };
 
-type Read<T> = { data: { groups: ArtworkGroup[]; items: T[] } | undefined } & {
+type Reading = {
+  data: unknown;
   isError: boolean;
   isPaused: boolean;
   isFetching: boolean;
@@ -39,7 +40,7 @@ type Read<T> = { data: { groups: ArtworkGroup[]; items: T[] } | undefined } & {
 };
 
 /** How a gallery stands with the server. Offline, a first read waits without failing: that is said as an error too. */
-export const readState = ({ data, isError, isPaused, isFetching, refetch }: Read<unknown>) => ({
+export const readState = ({ data, isError, isPaused, isFetching, refetch }: Reading) => ({
   status: data
     ? ("success" as const)
     : isError || isPaused

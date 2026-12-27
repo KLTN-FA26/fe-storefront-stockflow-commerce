@@ -28,6 +28,7 @@ import { layOut } from "../samples/layout";
 import { LINE_LAYER, LOGO_LAYER, NAME_LAYER } from "../samples/pieces";
 import { designBackend, draftIn, STUDIO_PRODUCTS, type StudioProduct } from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
+import { SAMPLES } from "./samples-harness";
 import { everythingSeen } from "./seen";
 
 vi.mock("next/navigation", () => ({
@@ -102,6 +103,7 @@ async function openSamples(
   );
   await screen.findByRole("group", { name: /^Khung vẽ/ }, { timeout: 4000 });
   await user.click(screen.getByRole("button", { name: "Mẫu (M)" }));
+  await screen.findByRole("list", { name: "Các mẫu" });
   const services = seen.current!;
   const { editor } = services;
   const document = () => editor.store.getState().document;
@@ -517,13 +519,13 @@ describe("a design opened again", () => {
     first.unmount();
     const { services, editor } = await openSamples(left);
     const known = createSamplesStore(left);
-    await recogniseSample(services, known);
+    await recogniseSample(services, known, SAMPLES);
     expect(known.getState().laid).toHaveLength(1);
 
     const [name] = namesOn(left);
     act(() => editor.apply((doc) => updateElement(doc, "BODY", name!.id, { color: "#123456" })));
     const unknown = createSamplesStore(left);
-    await recogniseSample(services, unknown);
+    await recogniseSample(services, unknown, SAMPLES);
     expect(unknown.getState().laid).toEqual([]);
   });
 });

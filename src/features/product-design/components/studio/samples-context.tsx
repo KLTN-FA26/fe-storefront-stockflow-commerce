@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
   useContext,
@@ -16,11 +17,12 @@ import { useStore } from "zustand";
 import { whenIdle } from "@/lib/when-idle";
 
 import { isWhiteStock } from "../../engine";
+import { samplesQuery } from "../../queries";
 import type { SampleProduct } from "../../samples/cells";
 import { samplesFor } from "../../samples/offered";
 import type { PaletteId } from "../../samples/palettes";
 import type { SampleWords } from "../../samples/pieces";
-import type { Sample } from "../../samples/samples";
+import { samplesOf, type Sample } from "../../samples/samples";
 import { dressSamples, laySample, refitSample, sayOnSample } from "./sample-actions";
 import { printedProduct } from "./sample-dressing";
 import { recogniseSample } from "./sample-recognition";
@@ -32,6 +34,7 @@ import {
   type SamplesStore,
 } from "./samples-store";
 import { useEditorState, useStudio } from "./studio-context";
+import { readState } from "./use-library-offer";
 
 const SamplesContext = createContext<SamplesStore | null>(null);
 
@@ -45,13 +48,20 @@ export function SamplesProvider({ children }: { children: ReactNode }) {
   return <SamplesContext.Provider value={store}>{children}</SamplesContext.Provider>;
 }
 
-/** Once a design is there and may be changed, looks which sample it was left as. */
+/** The samples of the library, for every product. */
+const useLibrarySamples = () => useQuery({ ...samplesQuery, select: samplesOf });
+
+/** Once a design is there and may be changed, and the samples are too, looks which of them it was left as. */
 function useRecognition(store: SamplesStore) {
   const services = useStudio();
   const readOnly = useEditorState((state) => state.readOnly);
   const opened = useStore(store, (state) => state.opened);
-  const recognise = useEffectEvent(() => void recogniseSample(services, store));
-  useEffect(() => (readOnly ? undefined : whenIdle(recognise)), [store, readOnly, opened]);
+  const { data: samples } = useLibrarySamples();
+  const isReady = !readOnly && samples !== undefined;
+  const recognise = useEffectEvent(() => {
+    if (samples) void recogniseSample(services, store, samples);
+  });
+  useEffect(() => (isReady ? whenIdle(recognise) : undefined), [store, isReady, opened]);
 }
 
 /**
@@ -110,11 +120,17 @@ export function useSampleProduct(): SampleProduct {
   }, [methodCode, layout, isOneInk, template, surfaces, printConfig]);
 }
 
-/** The samples there are for this product, the best first. */
-export function useOfferedSamples(): readonly Sample[] {
+/** The samples there are for this product, the best first, and how reading them stands (`readState`). */
+export function useOfferedSamples() {
   const product = useSampleProduct();
   const onDesign = useSampleOnDesign();
-  return useMemo(() => samplesFor(product, onDesign), [product, onDesign]);
+  const query = useLibrarySamples();
+  const { data } = query;
+  const samples = useMemo(
+    () => (data ? samplesFor(data, product, onDesign) : []),
+    [data, product, onDesign],
+  );
+  return { samples, ...readState(query) };
 }
 
 /** The id of the sample the design is, as long as nothing on it was changed by hand. */

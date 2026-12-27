@@ -3,7 +3,7 @@ import { addToLibrary } from "../engine/document/library";
 import type { DesignDocument, SurfaceContent } from "../engine/document/schema";
 import { takesBackground } from "../engine/preflight/rules/print";
 import { isDarkStock, isWhiteStock, type PrintAreaCode } from "../engine/template/schema";
-import type { ArtId } from "./art";
+import type { Art } from "./art";
 import { cellsOf, type Cell, type SampleProduct } from "./cells";
 import { byFace, type Piece, type Stage } from "./looks";
 import { narrowed, paletteOf, type Palette, type PaletteId } from "./palettes";
@@ -11,7 +11,7 @@ import { drawnOn, type SampleSetting, type SampleWords } from "./pieces";
 import type { Sample } from "./samples";
 
 /** The drawings a sample may need on any product. */
-export const artOf = ({ look, say }: Sample): ArtId[] => [...look.uses, ...(say ? [say] : [])];
+export const artOf = ({ look, say }: Sample): Art[] => [...look.uses, ...(say ? [say.art] : [])];
 
 function stageOf(
   cells: readonly Cell[],
@@ -102,6 +102,6 @@ export function layOut(
     if (isAffordable(next, setting)) break;
     next = lay(less);
   }
-  const used = artOf(sample).flatMap((id) => setting.art.get(id) ?? []);
+  const used = artOf(sample).flatMap(({ key }) => setting.art.get(key) ?? []);
   return used.reduce((design, { key, drawing }) => addToLibrary(design, key, drawing), next);
 }

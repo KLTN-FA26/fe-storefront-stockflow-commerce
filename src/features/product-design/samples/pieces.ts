@@ -14,10 +14,10 @@ import { ptToMm, pxToMm } from "../engine/geometry/units";
 import type { FontRegistry, TextMeasurer } from "../engine/render/fonts";
 import { layoutText } from "../engine/render/text-layout";
 import type { PrintSurface } from "../engine/surfaces";
-import { ART_RATIO, type ArtBook, type ArtId } from "./art";
+import type { Art, ArtBook } from "./art";
 import { standingRow, type Cell, type SampleProduct } from "./cells";
 import type { Piece } from "./looks";
-import { coloursOf, inkIn, type Palette } from "./palettes";
+import { coloursOf, inkIn, onGround, type Palette } from "./palettes";
 import type { Sample } from "./samples";
 import { FACES, lineWidth, setIn, styleOf, usable, type Typeface } from "./typefaces";
 import { setWords, type SetPart, type Zone } from "./words";
@@ -71,22 +71,21 @@ const common = (name: string) => ({ name, hidden: false, locked: false, opacity:
 const bentOn = ({ kind }: PrintSurface) => (kind === "sector" ? ({ wrap: true } as const) : {});
 
 function shapeOf(
-  { setting: { art, newId }, surface }: Hand,
-  id: ArtId,
+  { setting: { art, newId }, surface, palette }: Hand,
+  { key, inks }: Art,
   widthMm: number,
   at: Spot,
-  colors: Hex[],
 ): DesignElement[] {
-  const drawn = art.get(id);
+  const drawn = art.get(key);
   if (!drawn) return [];
-  const { key: drawingKey, drawing } = drawn;
+  const { drawing } = drawn;
   const placement = upright(at);
   return [
     newShapeElement({
       id: newId(),
-      drawingKey,
+      drawingKey: key,
       drawing,
-      colors,
+      colors: coloursOf(inks, palette),
       widthMm,
       placement,
       ...bentOn(surface),
@@ -94,12 +93,15 @@ function shapeOf(
   ];
 }
 
-function rowOf(hand: Hand, cell: Cell, art: ArtId, count: number): DesignElement[] {
-  const { width, v } = standingRow(cell, ART_RATIO[art], count);
-  const colours = coloursOf(art, hand.palette);
+function rowOf(
+  hand: Hand,
+  cell: Cell,
+  { art, count, share }: Extract<Piece, { piece: "row" }>,
+): DesignElement[] {
+  const { width, v } = standingRow(cell, art.ratio, count, share);
   return Array.from({ length: count }, (_, i) => {
     const u = cell.u + (i - (count - 1) / 2) * (cell.span / count);
-    return shapeOf(hand, art, width, { u, v }, colours);
+    return shapeOf(hand, art, width, { u, v });
   }).flat();
 }
 
@@ -140,7 +142,7 @@ const textOf = (
 };
 
 /** The words of the sample set in `zone`. */
-function partsIn(zone: Zone, say: ArtId | undefined, { sample, words, setting }: Hand): SetPart[] {
+function partsIn(zone: Zone, say: Sample["say"], { sample, words, setting }: Hand): SetPart[] {
   const { fontCodes, fonts, measure, option, template } = setting;
   const face = usable(sample.face, fontCodes, fonts);
   const small = usable(FACES.sans, fontCodes, fonts);
@@ -157,7 +159,7 @@ function partsIn(zone: Zone, say: ArtId | undefined, { sample, words, setting }:
     {
       name: setIn(face, name.trim() || (logo ? "" : NO_NAME)),
       line: line.trim(),
-      say: say ? ART_RATIO[say] : null,
+      say: say && { ratio: say.art.ratio, isSmall: say.isSmall },
       logo: logo && {
         ratio: logo.heightPx / logo.widthPx,
         mostMm: PIXELS_LEFT * pxToMm(logo.widthPx, template.minDpi),
@@ -179,7 +181,7 @@ function wordsOf(
 ): DesignElement[] {
   const { sample, words, palette, surface, setting } = hand;
   const { fonts, measure, newId } = setting;
-  const say = withSay ? sample.say : undefined;
+  const say = withSay ? sample.say : null;
   const parts = partsIn(zone, say, hand);
   const below = (down: number) => placeOffset(surface, cell, { x: 0, y: y + down });
   // The name and the line under it are taken hold of together.
@@ -188,14 +190,14 @@ function wordsOf(
   return parts.flatMap((part): DesignElement[] => {
     switch (part.part) {
       case "say":
-        return say ? shapeOf(hand, say, part.widthMm, below(part.y), coloursOf(say, palette)) : [];
+        return say ? shapeOf(hand, say.art, part.widthMm, below(part.y)) : [];
       case "logo":
         return words.logo
           ? [{ ...logoOf(words.logo, part, below(part.y), newId()), ...bentOn(surface) }]
           : [];
       case "name":
       case "line": {
-        const text = textOf(part, inkIn(palette, sample.inks?.[part.part] ?? "B"), newId());
+        const text = textOf(part, inkIn(palette, sample.inks[part.part]), newId());
         // Where the box stands whose first line has the baseline that was asked for.
         const [first] = layoutText({ ...text, placement: upright(cell) }, fonts, measure).lines;
         const placement = upright(below(part.baseline - (first?.baselineMm ?? 0)));
@@ -218,20 +220,21 @@ export function drawnOn(
     pieces.flatMap((piece): DesignElement[] => {
       switch (piece.piece) {
         case "pattern": {
-          const drawing = setting.art.get(piece.art)?.key;
-          const colors = coloursOf(piece.art, palette);
+          const drawn = setting.art.get(piece.art.key);
+          if (!drawn) return [];
+          const colours = coloursOf(piece.art.inks, palette);
+          const colors = drawn.isGround ? onGround(colours) : colours;
           const { min, max } = PATTERN_TILE_MM;
           const scale = Math.min(max, Math.max(min, piece.tileMm));
-          if (drawing) background = { kind: "pattern", drawing, colors, scale, rotationDeg: 0 };
+          background = { kind: "pattern", drawing: drawn.key, colors, scale, rotationDeg: 0 };
           return [];
         }
         case "drawing": {
           const at = placeOffset(surface, cell, { x: 0, y: piece.y });
-          const colours = coloursOf(piece.art, palette, piece.inks);
-          return shapeOf(hand, piece.art, piece.widthMm, at, colours);
+          return shapeOf(hand, piece.art, piece.widthMm, at);
         }
         case "row":
-          return rowOf(hand, cell, piece.art, piece.count);
+          return rowOf(hand, cell, piece);
         case "words":
           return wordsOf(hand, cell, piece);
       }

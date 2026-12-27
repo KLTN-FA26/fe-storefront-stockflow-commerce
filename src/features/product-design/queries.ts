@@ -30,6 +30,7 @@ import {
   readProductCustomization,
   readVariantId,
 } from "./api";
+import { listSamples } from "./api-samples";
 import type { ArtworkKind } from "./schemas-artwork";
 import type { Design, DesignListParams, DownloadLink, PrintConfig } from "./types";
 
@@ -90,6 +91,14 @@ export const artworkQuery = (kind: ArtworkKind) =>
 export const textTemplatesQuery = queryOptions({
   queryKey: ["design-text-templates"] as const,
   queryFn: ({ signal }) => listTextTemplates(signal),
+  retry: retryTransient,
+  ...QUERY_TIMES.detail,
+});
+
+/** The samples of the design library ("Mẫu"), as `artworkQuery` reads the drawings. */
+export const samplesQuery = queryOptions({
+  queryKey: ["design-samples"] as const,
+  queryFn: ({ signal }) => listSamples(signal),
   retry: retryTransient,
   ...QUERY_TIMES.detail,
 });

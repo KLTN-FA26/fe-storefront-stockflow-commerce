@@ -1,7 +1,7 @@
 import type { DesignDocument } from "../engine";
 import { layOut } from "../samples/layout";
 import { samplesFor, samplesThatFit } from "../samples/offered";
-import { PRODUCTS, settingOf, type ProductName } from "./samples-harness";
+import { PRODUCTS, SAMPLES, settingOf, type ProductName } from "./samples-harness";
 
 // What the samples of 27/12/2026 came to on every product, while they were still written in the code: the lists in
 // their order, and what each put where. The library's own samples have to come to the same.
@@ -40,12 +40,12 @@ export function goldenNow(): Golden {
     for (const isOneInk of [false, true]) {
       const { setting, blank } = settingOf(product, isOneInk);
       const words = { name: "Phin Đen", line: "Since 2018", logo: null };
-      const laid = samplesThatFit(setting).map((sample): [string, Seen[]] => [
+      const laid = samplesThatFit(SAMPLES, setting).map((sample): [string, Seen[]] => [
         sample.name,
         seenOn(layOut(blank, sample, words, "own", setting)),
       ]);
       golden[`${product}${isOneInk ? ", one ink" : ""}`] = {
-        offered: samplesFor(setting).map(({ name }) => name),
+        offered: samplesFor(SAMPLES, setting).map(({ name }) => name),
         laid: Object.fromEntries(laid),
       };
     }

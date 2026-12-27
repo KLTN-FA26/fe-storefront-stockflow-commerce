@@ -2,8 +2,10 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "@/lib/api/error";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
+import { listSamples } from "../api-samples";
 import { DesignStudio } from "../components/studio/design-studio";
 import type { StudioServices } from "../components/studio/studio-context";
 import { textEl } from "../engine/__tests__/fixtures";
@@ -17,6 +19,11 @@ import {
 } from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
 
+// The samples come over the network, which some tests take away.
+vi.mock(import("../api-samples"), async (original) => {
+  const real = await original();
+  return { ...real, listSamples: vi.fn(real.listSamples) };
+});
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
@@ -36,6 +43,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(listSamples).mockReset();
   vi.unstubAllGlobals();
   signOut();
 });
@@ -56,7 +64,9 @@ async function openStudio(designId: string) {
 }
 async function openBlank() {
   const { store } = await designBackend();
-  return openStudio(await draftIn(store, STUDIO_PRODUCTS.bag));
+  const editor = await openStudio(await draftIn(store, STUDIO_PRODUCTS.bag));
+  await waitFor(() => expect(within(steps()[0]!).queryAllByRole("button").length).toBe(4));
+  return editor;
 }
 
 const guide = () => screen.queryByRole("region", { name: "Thiết kế trong 3 bước" });
@@ -143,5 +153,36 @@ describe("the guide on an empty sheet", () => {
     await submitElsewhere(store, id);
     await openStudio(id);
     expect(guide()).not.toBeInTheDocument();
+  });
+});
+
+describe("the guide while the samples are not here", () => {
+  const openWithout = async (list: typeof listSamples) => {
+    vi.mocked(listSamples).mockImplementation(list);
+    const { store } = await designBackend();
+    return openStudio(await draftIn(store, STUDIO_PRODUCTS.bag));
+  };
+  const lost: typeof listSamples = async () => {
+    throw new ApiError(404, "NOT_FOUND", "Not there");
+  };
+
+  it("lets the customer draw themselves right away", async () => {
+    const user = userEvent.setup();
+    await openWithout(() => new Promise(() => {}));
+    expect(within(steps()[0]!).queryByRole("button", { name: "Đồng hoa" })).not.toBeInTheDocument();
+    await user.click(within(guide()!).getByRole("button", { name: "Tự vẽ từ đầu" }));
+    expect(guide()).not.toBeInTheDocument();
+  });
+
+  it("says that they could not be read, and reads them again when asked", async () => {
+    const user = userEvent.setup();
+    await openWithout(lost);
+    expect(await within(guide()!).findByRole("alert")).toHaveTextContent("Chưa tải được mẫu.");
+    await user.click(screen.getByRole("button", { name: "Mẫu (M)" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được mẫu.");
+    vi.mocked(listSamples).mockReset();
+    await user.click(screen.getByRole("button", { name: /Thử lại/ }));
+    const all = await screen.findByRole("list", { name: "Các mẫu" });
+    expect(within(all).getAllByRole("button").length).toBeGreaterThan(3);
   });
 });

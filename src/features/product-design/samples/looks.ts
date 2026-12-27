@@ -1,7 +1,6 @@
 import type { PrintAreaCode } from "../engine/template/schema";
-import { ART_RATIO, type ArtId } from "./art";
+import type { Art } from "./art";
 import { standingRow, type Around, type Cell } from "./cells";
-import type { Ink } from "./palettes";
 import type { Zone } from "./words";
 
 // How the samples are built: each look says what goes on one cell of the product, in mm. The same sample has to fit
@@ -11,10 +10,13 @@ import type { Zone } from "./words";
 /** What a look puts on a cell, the lowest first. `y` is how far below the cell's middle the piece's own lies. */
 export type Piece =
   /** A pattern under the whole face, a tile of it `tileMm` wide. */
-  | { piece: "pattern"; art: ArtId; tileMm: number }
-  | { piece: "drawing"; art: ArtId; widthMm: number; y: number; inks?: readonly Ink[] }
-  /** Copies of a drawing side by side from edge to edge, standing on the cell's foot. */
-  | { piece: "row"; art: ArtId; count: number }
+  | { piece: "pattern"; art: Art; tileMm: number }
+  | { piece: "drawing"; art: Art; widthMm: number; y: number }
+  /**
+   * Copies of a drawing side by side from edge to edge, standing on the cell's foot; each takes `share` of the width
+   * there is for it.
+   */
+  | { piece: "row"; art: Art; count: number; share: number }
   | { piece: "words"; zone: Zone; y: number; say?: boolean };
 
 export type Stage = {
@@ -31,52 +33,26 @@ export type Stage = {
 
 export type Look = {
   /** The drawings it may need, the one that makes it first. */
-  uses: readonly ArtId[];
+  uses: readonly Art[];
   around?: Around;
   /** The pieces of `cell`; null when this look cannot be printed on the product. */
   dress(cell: Cell, stage: Stage): Piece[] | null;
 };
 
-/** The room for words in a drawing, in shares of its width. */
-const ROOMS: Partial<Record<ArtId, Zone>> = {
-  "label-round": { width: 0.8, height: 0.8, bulge: 2 },
-  "label-oval": { width: 0.84, height: 0.57, bulge: 2 },
-  "label-long": { width: 0.86, height: 0.32, bulge: 3.4 },
-  plaque: { width: 0.82, height: 0.54, bulge: 5 },
-  "plaque-long": { width: 0.85, height: 0.31, bulge: 5 },
-  "frame-coffee": { width: 0.71, height: 0.56, bulge: 2.6 },
-  "frame-flowers": { width: 0.71, height: 0.56, bulge: 2.6 },
-  "frame-cut-paper": { width: 0.71, height: 0.56, bulge: 2.6 },
-  "frame-flowers-wide": { width: 0.54, height: 0.57, bulge: 2.6 },
-  "frame-cut-paper-wide": { width: 0.54, height: 0.57, bulge: 2.6 },
-  "frame-dishes-wide": { width: 0.54, height: 0.57, bulge: 2.6 },
-  "frame-flowers-long": { width: 0.49, height: 0.33, bulge: 3.4 },
-  "frame-cut-paper-long": { width: 0.49, height: 0.33, bulge: 3.4 },
-  "frame-dishes-long": { width: 0.49, height: 0.33, bulge: 3.4 },
-  "frame-flowers-low": { width: 0.45, height: 0.22, bulge: 3.4 },
-  "frame-cut-paper-low": { width: 0.45, height: 0.22, bulge: 3.4 },
-  "frame-dishes-low": { width: 0.45, height: 0.22, bulge: 3.4 },
-  "wreath-flowers": { width: 0.55, height: 0.55, bulge: 2 },
-  "wreath-leaves": { width: 0.55, height: 0.55, bulge: 2 },
-  "wreath-coffee": { width: 0.55, height: 0.55, bulge: 2 },
-  "wreath-dishes": { width: 0.55, height: 0.55, bulge: 2 },
-  "wreath-new-year": { width: 0.55, height: 0.55, bulge: 2 },
-};
-
-const roomIn = (art: ArtId, widthMm: number): Zone => {
-  const { width, height, bulge } = ROOMS[art] ?? { width: 0.8, height: 0.8, bulge: 2 };
+/** The room in `art` drawn `widthMm` wide. */
+function roomIn({ room }: Art, widthMm: number): Zone {
+  const { width, height, bulge } = room ?? { width: 0.8, height: 0.8, bulge: 2 };
   return { width: width * widthMm, height: height * widthMm, bulge };
-};
+}
 
 const box = (width: number, height: number): Zone => ({ width, height, bulge: Infinity });
 
 /** The drawing of `arts` that covers most when each is as large as `width` × `height` lets it be. */
-function fitting(arts: readonly ArtId[], width: number, height: number) {
-  let best: { art: ArtId; widthMm: number; area: number } | null = null;
+function fitting(arts: readonly Art[], width: number, height: number) {
+  let best: { art: Art; widthMm: number; area: number } | null = null;
   for (const art of arts) {
-    const ratio = ART_RATIO[art];
-    const widthMm = Math.min(width, height / ratio);
-    const area = widthMm ** 2 * ratio;
+    const widthMm = Math.min(width, height / art.ratio);
+    const area = widthMm ** 2 * art.ratio;
     if (!best || area > best.area) best = { art, widthMm, area };
   }
   return best;
@@ -86,7 +62,7 @@ function fitting(arts: readonly ArtId[], width: number, height: number) {
 const tileFor = ({ first, isCup }: Stage) =>
   Math.min(108, Math.max(42, Math.sqrt(first.width * first.height) * (isCup ? 0.76 : 0.5)));
 
-const pattern = (art: ArtId, stage: Stage): Piece[] =>
+const pattern = (art: Art, stage: Stage): Piece[] =>
   stage.patterns ? [{ piece: "pattern", art, tileMm: tileFor(stage) }] : [];
 
 /** On the long walls of a box the name once more, small. */
@@ -102,24 +78,18 @@ const FRAME_SHARE = 0.9;
 /** A frame smaller than this share of a cell is a stamp on it, not a frame round it. */
 const LEAST_FRAME = 0.5;
 
-const LABELS = ["label-round", "label-oval", "label-long"] as const;
-export const PLAQUES = ["plaque", "plaque-long"] as const;
-
 /**
  * A pattern on every face, the words on a label lying on it. Where nothing white prints, as on brown paper, a frame of
  * the same drawings stands round the words instead.
  */
 export function labelled({
   ground,
-  frames = [],
-  labels = LABELS,
-  inks,
+  frames,
+  labels,
 }: {
-  ground: ArtId;
-  frames?: readonly ArtId[];
-  labels?: readonly ArtId[];
-  /** The label's paper and its line. */
-  inks?: readonly [Ink, Ink];
+  ground: Art;
+  frames: readonly Art[];
+  labels: readonly Art[];
 }): Look {
   return {
     uses: [ground, ...frames, ...labels],
@@ -132,7 +102,7 @@ export function labelled({
         const { art, widthMm } = label;
         return [
           ...pattern(ground, stage),
-          { piece: "drawing", art, widthMm, y: 0, ...(inks ? { inks } : {}) },
+          { piece: "drawing", art, widthMm, y: 0 },
           { piece: "words", zone: roomIn(art, widthMm), y: 0, say: true },
         ];
       }
@@ -160,14 +130,24 @@ function wordsAbove(cell: Cell, standing: number, say = false): Piece {
   };
 }
 
+/**
+ * How often a drawing may stand beside itself, what of the width there is for it each takes, and what every one more
+ * costs. A meadow goes from edge to edge: one looks drawn for the face, two look like a border. Cups or flowers that
+ * stand apart are more to look at when there are several.
+ */
+const ROWS = {
+  touching: { counts: [1, 2, 3], share: 1, cost: 0.08 },
+  spaced: { counts: [1, 2, 3, 4, 5, 6, 7, 8], share: 0.86, cost: 0.02 },
+} as const;
+type RowKind = (typeof ROWS)[keyof typeof ROWS];
+
 /** Of `arts`, the drawing and the number of copies that stand nearest to `wanted` mm high. */
-function rowOf(arts: readonly ArtId[], cell: Cell, wanted: number) {
+function rowOf(arts: readonly Art[], cell: Cell, wanted: number, { counts, share, cost }: RowKind) {
   const rows = arts.flatMap((art) =>
-    [1, 2, 3].map((count) => {
-      const { height } = standingRow(cell, ART_RATIO[art], count);
-      // One drawing from edge to edge looks drawn for the face, two look like a border.
-      const off = Math.abs(height - wanted) / cell.height + 0.08 * (count - 1);
-      return { art, count, height, off };
+    counts.map((count) => {
+      const { height } = standingRow(cell, art.ratio, count, share);
+      const off = Math.abs(height - wanted) / cell.height + cost * (count - 1);
+      return { art, count, share, height, off };
     }),
   );
   const low = rows.filter(({ height }) => height < 0.86 * cell.height);
@@ -180,8 +160,9 @@ function rowOf(arts: readonly ArtId[], cell: Cell, wanted: number) {
 /** How much of a face what grows on it takes. */
 const STANDS = 0.44;
 
-/** Something growing from the foot of every face, the words in the open above it. */
-export function standing(arts: readonly ArtId[]): Look {
+/** Something standing on the foot of every face, the words in the open above it; `isSpaced`, its copies apart. */
+export function standing(arts: readonly Art[], isSpaced: boolean): Look {
+  const kind = isSpaced ? ROWS.spaced : ROWS.touching;
   return {
     uses: arts,
     dress(cell, stage) {
@@ -189,23 +170,23 @@ export function standing(arts: readonly ArtId[]): Look {
       const isMain = cell.place === "main";
       // Round the corner of a bag it grows on as high as in front; the walls of a box are low.
       const { first, isBag } = stage;
-      const inFront = isBag ? rowOf(arts, first, STANDS * first.height) : null;
+      const inFront = isBag ? rowOf(arts, first, STANDS * first.height, kind) : null;
       const beside = inFront?.height ?? 0.7 * cell.height;
-      const row = rowOf(arts, cell, isMain ? STANDS * cell.height : beside);
+      const row = rowOf(arts, cell, isMain ? STANDS * cell.height : beside, kind);
       if (!row) return null;
-      const { art, count, height } = row;
-      const grown: Piece = { piece: "row", art, count };
+      const { art, count, share, height } = row;
+      const grown: Piece = { piece: "row", art, count, share };
       return isMain ? [grown, wordsAbove(cell, height, true)] : [grown];
     },
   };
 }
 
 /** A band across the foot of the main faces, the words above it, and the band's own pattern all over the others. */
-export function banded(band: ArtId, ground: ArtId): Look {
+export function banded(band: Art, ground: Art): Look {
   return {
     uses: [band, ground],
     dress(cell, stage) {
-      const ratio = ART_RATIO[band];
+      const ratio = band.ratio;
       const countOn = (on: Cell) => Math.max(1, Math.ceil((on.width * ratio) / (0.47 * on.height)));
       if (cell.place !== "main") {
         // The pattern's tile is half the band long: its pieces are then as large as those of the band.
@@ -214,7 +195,7 @@ export function banded(band: ArtId, ground: ArtId): Look {
       }
       const count = countOn(cell);
       const { height } = standingRow(cell, ratio, count);
-      return [{ piece: "row", art: band, count }, wordsAbove(cell, height)];
+      return [{ piece: "row", art: band, count, share: 1 }, wordsAbove(cell, height)];
     },
   };
 }
@@ -224,7 +205,7 @@ const RING_HEIGHT = 0.88;
 const LEAST_RING_MM = 40;
 
 /** The words in a ring of drawings, the paper bare round it. */
-export function ringed(ring: ArtId): Look {
+export function ringed(ring: Art): Look {
   return {
     uses: [ring],
     // Round a low bowl more than three, or they would be lost on it.
@@ -243,7 +224,7 @@ export function ringed(ring: ArtId): Look {
 }
 
 /** Nothing but words, large, on the main faces; with `ground`, a pattern on the rest of the product. */
-export function worded(ground?: ArtId): Look {
+export function worded(ground?: Art): Look {
   return {
     uses: ground ? [ground] : [],
     dress(cell, stage) {

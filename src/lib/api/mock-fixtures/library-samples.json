@@ -1,0 +1,1565 @@
+{
+  "items": [
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000001",
+      "name": "Cắt giấy",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 20,
+        "BOWL": 20,
+        "BAG": 30
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#27406B",
+        "C": "#E7A33A",
+        "D": "#1F5B49"
+      },
+      "face": "slab",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "d2abd905b89cf101eaf6f473d4b66b022be9433a55b1c324025354a41807371e",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "d75e45510d3babfd437991cb0a02a0e63015e6a0057d6929517a85f366e9549a",
+          "width": 769.2,
+          "height": 1000,
+          "room": {
+            "width": 0.71,
+            "height": 0.56,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung cắt giấy rộng",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f060e622f8436c832c4af92fc962e141e6121d41ea322a122a14d686b5cb1e9f",
+          "width": 1000,
+          "height": 640,
+          "room": {
+            "width": 0.54,
+            "height": 0.57,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f4d226a42f6cc37e8cd1f42e11969b00cba1e6e6f21b4cee5fe8d77f7568ecc2",
+          "width": 1000,
+          "height": 415,
+          "room": {
+            "width": 0.49,
+            "height": 0.33,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải cắt giấy thấp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "85988ca6ef84e0856c8bd46ab3fcd764e61c01caca2d22747388f70711b44068",
+          "width": 1000,
+          "height": 270,
+          "room": {
+            "width": 0.45,
+            "height": 0.22,
+            "bulge": 3.4
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000002",
+      "name": "Men lam",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 130,
+        "BOWL": 90,
+        "BOX": 50
+      },
+      "colours": {
+        "A": "#3E74B0",
+        "B": "#1D3F72",
+        "C": "#8FB4D9",
+        "D": "#1D3F72"
+      },
+      "face": "slab",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "d2abd905b89cf101eaf6f473d4b66b022be9433a55b1c324025354a41807371e",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "d75e45510d3babfd437991cb0a02a0e63015e6a0057d6929517a85f366e9549a",
+          "width": 769.2,
+          "height": 1000,
+          "room": {
+            "width": 0.71,
+            "height": 0.56,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung cắt giấy rộng",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f060e622f8436c832c4af92fc962e141e6121d41ea322a122a14d686b5cb1e9f",
+          "width": 1000,
+          "height": 640,
+          "room": {
+            "width": 0.54,
+            "height": 0.57,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f4d226a42f6cc37e8cd1f42e11969b00cba1e6e6f21b4cee5fe8d77f7568ecc2",
+          "width": 1000,
+          "height": 415,
+          "room": {
+            "width": 0.49,
+            "height": 0.33,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải cắt giấy thấp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "85988ca6ef84e0856c8bd46ab3fcd764e61c01caca2d22747388f70711b44068",
+          "width": 1000,
+          "height": 270,
+          "room": {
+            "width": 0.45,
+            "height": 0.22,
+            "bulge": 3.4
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000003",
+      "name": "Hoa dại",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 80,
+        "BOWL": 60,
+        "BAG": 100
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#3F5E96"
+      },
+      "face": "elegant",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "e192d9684f830a1a29229db746ea6888344b73d4e356775ba8fec84fdd04cffc",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "2146dd975e58ed60c7d8143d5a46ed02382cd926f0cf8baf07611edd32178518",
+          "width": 769.2,
+          "height": 1000,
+          "room": {
+            "width": 0.71,
+            "height": 0.56,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung hoa dại rộng",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "afe0389b208f20aae91817b666ab4328d2a518227457ac1867b3e975eeb4a8fe",
+          "width": 1000,
+          "height": 640,
+          "room": {
+            "width": 0.54,
+            "height": 0.57,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f8de6e28df500c1bc5dd4557497c6db45ace51a4ac00e61f7d73eddc10b63314",
+          "width": 1000,
+          "height": 415,
+          "room": {
+            "width": 0.49,
+            "height": 0.33,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải hoa dại thấp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "3a21cb6d9dbe6145b03633620ef949c3c16fd1fa71360e8efad45ae25685136a",
+          "width": 1000,
+          "height": 270,
+          "room": {
+            "width": 0.45,
+            "height": 0.22,
+            "bulge": 3.4
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000004",
+      "name": "Hoa chiều",
+      "layout": "LABEL",
+      "placements": {
+        "BOX": 130
+      },
+      "colours": {
+        "A": "#D9532C",
+        "B": "#6B2346",
+        "C": "#F0A23B",
+        "D": "#B8324F"
+      },
+      "face": "elegant",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "e192d9684f830a1a29229db746ea6888344b73d4e356775ba8fec84fdd04cffc",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "2146dd975e58ed60c7d8143d5a46ed02382cd926f0cf8baf07611edd32178518",
+          "width": 769.2,
+          "height": 1000,
+          "room": {
+            "width": 0.71,
+            "height": 0.56,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung hoa dại rộng",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "afe0389b208f20aae91817b666ab4328d2a518227457ac1867b3e975eeb4a8fe",
+          "width": 1000,
+          "height": 640,
+          "room": {
+            "width": 0.54,
+            "height": 0.57,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f8de6e28df500c1bc5dd4557497c6db45ace51a4ac00e61f7d73eddc10b63314",
+          "width": 1000,
+          "height": 415,
+          "room": {
+            "width": 0.49,
+            "height": 0.33,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải hoa dại thấp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "3a21cb6d9dbe6145b03633620ef949c3c16fd1fa71360e8efad45ae25685136a",
+          "width": 1000,
+          "height": 270,
+          "room": {
+            "width": 0.45,
+            "height": 0.22,
+            "bulge": 3.4
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000005",
+      "name": "Cà phê phin",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 110
+      },
+      "colours": {
+        "A": "#A26B3F",
+        "B": "#4A2A1C",
+        "C": "#D2AC83",
+        "D": "#7A4E32"
+      },
+      "face": "narrow",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Cà phê phin",
+          "inks": ["B", "D", "A", "C"],
+          "drawingKey": "562aa38e47d6178760f2d48c0891869aee6247f029bf7c982fbab19f45d35fc7",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung cà phê",
+          "inks": ["B", "D", "A", "C"],
+          "drawingKey": "a3d681f9e90e3b6c01cc9110c95501cc7773bfc58e7677f67f99a9dc5631336b",
+          "width": 769.2,
+          "height": 1000,
+          "room": {
+            "width": 0.71,
+            "height": 0.56,
+            "bulge": 2.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000006",
+      "name": "Món ngon",
+      "layout": "LABEL",
+      "placements": {
+        "BOWL": 40,
+        "BOX": 110
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#8A4B2A"
+      },
+      "face": "slab",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Món ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "11e9191a9fad54d2539d216542011ace88b345373f99259aaa3cf11ba6048b59",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung món ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "c1b385ae8dd3842e19aca989cbecc9bd6d279733879526746c0ceaf371876735",
+          "width": 1000,
+          "height": 640,
+          "room": {
+            "width": 0.54,
+            "height": 0.57,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải món ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "25d8df117b752fc49d94cc8fb8bca5531a8200747c0a358683cfb6c73ff5ce26",
+          "width": 1000,
+          "height": 415,
+          "room": {
+            "width": 0.49,
+            "height": 0.33,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải món ngon thấp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "0720cc0a489c94cf91e3741300489bb8d027c431a2c715f08d9cd2193f056d81",
+          "width": 1000,
+          "height": 270,
+          "room": {
+            "width": 0.45,
+            "height": 0.22,
+            "bulge": 3.4
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000007",
+      "name": "Sóng biển",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 90,
+        "BOWL": 80,
+        "BOX": 90
+      },
+      "colours": {
+        "A": "#2F6FA3",
+        "B": "#1E3557",
+        "C": "#A9D0DC",
+        "D": "#5FA3C0"
+      },
+      "face": "block",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Sóng cuộn",
+          "inks": ["A", "D", "C", "B"],
+          "drawingKey": "ab6f735ef6fa10dd3e15a380fea95a2ec3c4eee6aebefd3bcbe06cb2c5145742",
+          "width": 1000,
+          "height": 1000
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000008",
+      "name": "Vân đất",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 150,
+        "BOX": 140,
+        "BAG": 130
+      },
+      "colours": {
+        "A": "#D08A5B",
+        "B": "#8A4426",
+        "C": "#EAC9A8",
+        "D": "#2A1D16"
+      },
+      "face": "elegant",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Đồng mức",
+          "inks": ["A", "B"],
+          "drawingKey": "8aaea8bf7b1ab033924ecfd9f234324d4c7cc733b787d82bc60c5833cc2d30c1",
+          "width": 1000,
+          "height": 1000
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000009",
+      "name": "Tết đỏ",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 160,
+        "BOWL": 120,
+        "BOX": 30,
+        "BAG": 150
+      },
+      "colours": {
+        "A": "#B4231F",
+        "B": "#7A1512",
+        "C": "#F1B84A",
+        "D": "#5A2E1F"
+      },
+      "face": "elegant",
+      "nameInk": "PAPER",
+      "lineInk": "C",
+      "labelStyle": "PLAQUE",
+      "labelFill": "A",
+      "labelLine": "C",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Tết đỏ",
+          "inks": ["A", "PAPER", "C"],
+          "drawingKey": "c5a0ead4d5e9790f21f773778e14315b7cd77b498c5d9b49f3573cd91f3a2ad8",
+          "width": 1000,
+          "height": 1000
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000010",
+      "name": "Đồng hoa",
+      "layout": "STAND",
+      "placements": {
+        "CUP": 30,
+        "BOWL": 30,
+        "BOX": 40,
+        "BAG": 40
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#3F5E96"
+      },
+      "face": "elegant",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "STAND",
+          "name": "Đồng hoa",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "51c9ae06960f0229a0c57fc0abbfa63c175f877a2fac133c2350c7aa56b010f9",
+          "width": 1000,
+          "height": 508.5
+        },
+        {
+          "role": "STAND",
+          "name": "Đồng hoa rộng",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "ca868c82094667c6b309d4933a3b26496c6dc0d03a27a20dfc98fee6af984b6a",
+          "width": 1000,
+          "height": 320.7
+        },
+        {
+          "role": "STAND",
+          "name": "Đồng hoa hẹp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "a8bb4058f40a0be0abcd12d18b5217143bcde3f63f3068676befba4a7179dfe7",
+          "width": 1000,
+          "height": 891.4
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000011",
+      "name": "Khối hình",
+      "layout": "BAND",
+      "placements": {
+        "CUP": 50,
+        "BOWL": 50,
+        "BOX": 60,
+        "BAG": 20
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#27406B",
+        "C": "#E7A33A",
+        "D": "#1F5B49"
+      },
+      "face": "block",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "BAND",
+          "name": "Dải khối hình",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "40f1b8d13f866282e6063ccd013b363fdc1535a9199f382653f34a90ae66d985",
+          "width": 1000,
+          "height": 500
+        },
+        {
+          "role": "GROUND",
+          "name": "Khối hình",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f4671ba4ae91c76e6c69272220d9ebc02e03872189da630ca7d49115aa76ab42",
+          "width": 1000,
+          "height": 1000
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000012",
+      "name": "Chữ ngon",
+      "layout": "WORDS",
+      "placements": {
+        "BOX": 170
+      },
+      "colours": {
+        "A": "#B4371F",
+        "B": "#B4371F",
+        "C": "#B4371F",
+        "D": "#B4371F"
+      },
+      "face": "slab",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Chữ ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "0d0842d2e2b303af6943e8673d404c89008cc0b17dc296b7cf36731a520e1df2",
+          "width": 1000,
+          "height": 1000
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000013",
+      "name": "Chỉ tên quán",
+      "layout": "WORDS",
+      "placements": {
+        "CUP": 190,
+        "BOWL": 140,
+        "BOX": 180,
+        "BAG": 170
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#27406B",
+        "C": "#E7A33A",
+        "D": "#1F5B49"
+      },
+      "face": "block",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": []
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000014",
+      "name": "Vòng hoa dại",
+      "layout": "RING",
+      "placements": {
+        "CUP": 140,
+        "BOWL": 110,
+        "BOX": 80,
+        "BAG": 50
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#3F5E96"
+      },
+      "face": "elegant",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "RING",
+          "name": "Vòng hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "a6448af5589cdfe40d9e13d31554b5f354356d0bffb8984dfaac070974c91275",
+          "width": 1000,
+          "height": 1000,
+          "room": {
+            "width": 0.55,
+            "height": 0.55,
+            "bulge": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000015",
+      "name": "Vòng lá",
+      "layout": "RING",
+      "placements": {
+        "CUP": 100,
+        "BOWL": 100,
+        "BOX": 120,
+        "BAG": 80
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#3F5E96"
+      },
+      "face": "bookish",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "RING",
+          "name": "Vòng lá",
+          "inks": ["B"],
+          "drawingKey": "46a2cb13c07c8fbd1f9eb00406d5c0dda66c9184a497d887c549c103670f51d8",
+          "width": 1000,
+          "height": 1000,
+          "room": {
+            "width": 0.55,
+            "height": 0.55,
+            "bulge": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000016",
+      "name": "Vòng cà phê",
+      "layout": "RING",
+      "placements": {
+        "CUP": 70,
+        "BAG": 110
+      },
+      "colours": {
+        "A": "#C07A33",
+        "B": "#4A2A1C",
+        "C": "#D9A04A",
+        "D": "#2F6B57"
+      },
+      "face": "narrow",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "RING",
+          "name": "Vòng cà phê",
+          "inks": ["B", "D", "A", "C"],
+          "drawingKey": "adc6e54cfcb9a51f0dc7822ef3012fa8d9a0fdb551dfe62f573cff6cee6940ee",
+          "width": 1000,
+          "height": 1000,
+          "room": {
+            "width": 0.55,
+            "height": 0.55,
+            "bulge": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000017",
+      "name": "Vòng món ngon",
+      "layout": "RING",
+      "placements": {
+        "BOWL": 70,
+        "BAG": 120
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#8A4B2A"
+      },
+      "face": "slab",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "RING",
+          "name": "Vòng món ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "dc18eda84c9bed701cd257b3c315cfd63fcbd958e75ace34f3e093aadf0b9fd7",
+          "width": 1000,
+          "height": 1000,
+          "room": {
+            "width": 0.55,
+            "height": 0.55,
+            "bulge": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000018",
+      "name": "Vòng hoa Tết",
+      "layout": "RING",
+      "placements": {
+        "CUP": 170,
+        "BOWL": 130,
+        "BOX": 160,
+        "BAG": 160
+      },
+      "colours": {
+        "A": "#C62828",
+        "B": "#2F6B3F",
+        "C": "#F0AE2E",
+        "D": "#B9653A"
+      },
+      "face": "elegant",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "RING",
+          "name": "Vòng hoa Tết",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "0fe233ab091e49952a794fa564bc227d9497fbe739611018cb581c8fdec54592",
+          "width": 1000,
+          "height": 1000,
+          "room": {
+            "width": 0.55,
+            "height": 0.55,
+            "bulge": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000019",
+      "name": "Mở ra là vui",
+      "layout": "LABEL",
+      "placements": {
+        "BOX": 10
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#27406B",
+        "C": "#E7A33A",
+        "D": "#1F5B49"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "d2abd905b89cf101eaf6f473d4b66b022be9433a55b1c324025354a41807371e",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "d75e45510d3babfd437991cb0a02a0e63015e6a0057d6929517a85f366e9549a",
+          "width": 769.2,
+          "height": 1000,
+          "room": {
+            "width": 0.71,
+            "height": 0.56,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung cắt giấy rộng",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f060e622f8436c832c4af92fc962e141e6121d41ea322a122a14d686b5cb1e9f",
+          "width": 1000,
+          "height": 640,
+          "room": {
+            "width": 0.54,
+            "height": 0.57,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f4d226a42f6cc37e8cd1f42e11969b00cba1e6e6f21b4cee5fe8d77f7568ecc2",
+          "width": 1000,
+          "height": 415,
+          "room": {
+            "width": 0.49,
+            "height": 0.33,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải cắt giấy thấp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "85988ca6ef84e0856c8bd46ab3fcd764e61c01caca2d22747388f70711b44068",
+          "width": 1000,
+          "height": 270,
+          "room": {
+            "width": 0.45,
+            "height": 0.22,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "SAY",
+          "name": "Mở ra là vui",
+          "inks": ["B", "A"],
+          "drawingKey": "b7a08ef6a7ac0b86e34cdb0b1940e74c5e0c26053b8f0a74e70cddd6ddeb48ff",
+          "width": 1000,
+          "height": 977
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000020",
+      "name": "Có bánh có vui",
+      "layout": "LABEL",
+      "placements": {
+        "BOX": 70
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#3F5E96"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "e192d9684f830a1a29229db746ea6888344b73d4e356775ba8fec84fdd04cffc",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "2146dd975e58ed60c7d8143d5a46ed02382cd926f0cf8baf07611edd32178518",
+          "width": 769.2,
+          "height": 1000,
+          "room": {
+            "width": 0.71,
+            "height": 0.56,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung hoa dại rộng",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "afe0389b208f20aae91817b666ab4328d2a518227457ac1867b3e975eeb4a8fe",
+          "width": 1000,
+          "height": 640,
+          "room": {
+            "width": 0.54,
+            "height": 0.57,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải hoa dại",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f8de6e28df500c1bc5dd4557497c6db45ace51a4ac00e61f7d73eddc10b63314",
+          "width": 1000,
+          "height": 415,
+          "room": {
+            "width": 0.49,
+            "height": 0.33,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải hoa dại thấp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "3a21cb6d9dbe6145b03633620ef949c3c16fd1fa71360e8efad45ae25685136a",
+          "width": 1000,
+          "height": 270,
+          "room": {
+            "width": 0.45,
+            "height": 0.22,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "SAY",
+          "name": "Có bánh có vui",
+          "inks": ["B", "A"],
+          "drawingKey": "2d23b930670347379c35e755501a535a15081fa438f578584018f5d50f4c3e71",
+          "width": 1000,
+          "height": 779.9
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000021",
+      "name": "Uống đi cho mát",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 10
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#EFB64E",
+        "D": "#E7853A"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Sóng cuộn",
+          "inks": ["A", "D", "C", "B"],
+          "drawingKey": "ab6f735ef6fa10dd3e15a380fea95a2ec3c4eee6aebefd3bcbe06cb2c5145742",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "SAY",
+          "name": "Uống đi cho mát",
+          "inks": ["B", "A"],
+          "drawingKey": "c285aa5840f54934d0fc78a47dda09af805c532c04eed7d057661b55ddb2e4dc",
+          "width": 1000,
+          "height": 824.5
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000022",
+      "name": "Chậm lại một chút",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 60
+      },
+      "colours": {
+        "A": "#5E8C74",
+        "B": "#1F5B49",
+        "C": "#A9C3A6",
+        "D": "#2A1D16"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Đồng mức",
+          "inks": ["A", "B"],
+          "drawingKey": "8aaea8bf7b1ab033924ecfd9f234324d4c7cc733b787d82bc60c5833cc2d30c1",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "SAY",
+          "name": "Chậm lại một chút",
+          "inks": ["B", "D", "A"],
+          "drawingKey": "8e018c3f751e566b077c698a2040839c5abb3391623f451c5203f79977e2b265",
+          "width": 1000,
+          "height": 822.2
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000023",
+      "name": "Cà phê Sài Gòn",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 40,
+        "BAG": 70
+      },
+      "colours": {
+        "A": "#C07A33",
+        "B": "#4A2A1C",
+        "C": "#D9A04A",
+        "D": "#2F6B57"
+      },
+      "face": "sans",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Cà phê phin",
+          "inks": ["B", "D", "A", "C"],
+          "drawingKey": "562aa38e47d6178760f2d48c0891869aee6247f029bf7c982fbab19f45d35fc7",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung cà phê",
+          "inks": ["B", "D", "A", "C"],
+          "drawingKey": "a3d681f9e90e3b6c01cc9110c95501cc7773bfc58e7677f67f99a9dc5631336b",
+          "width": 769.2,
+          "height": 1000,
+          "room": {
+            "width": 0.71,
+            "height": 0.56,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "SAY",
+          "name": "Cà phê Sài Gòn",
+          "inks": ["B", "D", "A"],
+          "drawingKey": "545e2f4b008635d6609100b80f2f134f060f32fe6fdbe5330b4fe6427316c6d2",
+          "width": 1000,
+          "height": 668.9
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000024",
+      "name": "Mỗi sáng một ly",
+      "layout": "WORDS",
+      "placements": {
+        "CUP": 120
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#27406B",
+        "C": "#E7A33A",
+        "D": "#1F5B49"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "SAY",
+          "name": "Mỗi sáng một ly",
+          "inks": ["B", "D"],
+          "drawingKey": "cb6c0315fcdeec929ffe4817b62fbd9991bfea9697a7829a949db7b57c5ec4d6",
+          "width": 1000,
+          "height": 794.7
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000025",
+      "name": "Ngon hết sảy",
+      "layout": "WORDS",
+      "placements": {
+        "BOX": 20,
+        "BAG": 90
+      },
+      "colours": {
+        "A": "#B4371F",
+        "B": "#B4371F",
+        "C": "#B4371F",
+        "D": "#B4371F"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Chữ ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "0d0842d2e2b303af6943e8673d404c89008cc0b17dc296b7cf36731a520e1df2",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "SAY",
+          "name": "Ngon hết sảy",
+          "inks": ["B", "A"],
+          "drawingKey": "b342ac801e1c62670d99629ff7b628e3274db2b2326036c80c95eac850102d32",
+          "width": 1000,
+          "height": 692.8
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000026",
+      "name": "Nóng hổi",
+      "layout": "LABEL",
+      "placements": {
+        "BOWL": 10
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#8A4B2A"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "ROUND",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Món ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "11e9191a9fad54d2539d216542011ace88b345373f99259aaa3cf11ba6048b59",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "FRAME",
+          "name": "Khung món ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "c1b385ae8dd3842e19aca989cbecc9bd6d279733879526746c0ceaf371876735",
+          "width": 1000,
+          "height": 640,
+          "room": {
+            "width": 0.54,
+            "height": 0.57,
+            "bulge": 2.6
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải món ngon",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "25d8df117b752fc49d94cc8fb8bca5531a8200747c0a358683cfb6c73ff5ce26",
+          "width": 1000,
+          "height": 415,
+          "room": {
+            "width": 0.49,
+            "height": 0.33,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "FRAME",
+          "name": "Dải món ngon thấp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "0720cc0a489c94cf91e3741300489bb8d027c431a2c715f08d9cd2193f056d81",
+          "width": 1000,
+          "height": 270,
+          "room": {
+            "width": 0.45,
+            "height": 0.22,
+            "bulge": 3.4
+          }
+        },
+        {
+          "role": "SAY",
+          "name": "Nóng hổi",
+          "inks": ["B", "A"],
+          "drawingKey": "d59fc15fd522063386e67283c7d0651f892152eb6c5351fcce5e8ac20f534db0",
+          "width": 1000,
+          "height": 736.9
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000027",
+      "name": "Làm bằng tay",
+      "layout": "WORDS",
+      "placements": {
+        "BOX": 100,
+        "BAG": 140
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#27406B",
+        "C": "#E7A33A",
+        "D": "#1F5B49"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Cắt giấy",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "d2abd905b89cf101eaf6f473d4b66b022be9433a55b1c324025354a41807371e",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "SAY",
+          "name": "Làm bằng tay",
+          "inks": ["B", "A"],
+          "drawingKey": "32d198f6ed9c5b8eb6fead2e6bc47eac8cecea17ef4663f030abdda22b07f9d7",
+          "width": 995.2,
+          "height": 1000
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000028",
+      "name": "Cảm ơn bạn nhé",
+      "layout": "STAND",
+      "placements": {
+        "BAG": 10
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#1F5B49",
+        "C": "#E7A33A",
+        "D": "#3F5E96"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "STAND",
+          "name": "Đồng hoa",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "51c9ae06960f0229a0c57fc0abbfa63c175f877a2fac133c2350c7aa56b010f9",
+          "width": 1000,
+          "height": 508.5
+        },
+        {
+          "role": "STAND",
+          "name": "Đồng hoa rộng",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "ca868c82094667c6b309d4933a3b26496c6dc0d03a27a20dfc98fee6af984b6a",
+          "width": 1000,
+          "height": 320.7
+        },
+        {
+          "role": "STAND",
+          "name": "Đồng hoa hẹp",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "a8bb4058f40a0be0abcd12d18b5217143bcde3f63f3068676befba4a7179dfe7",
+          "width": 1000,
+          "height": 891.4
+        },
+        {
+          "role": "SAY",
+          "name": "Cảm ơn bạn nhé",
+          "inks": ["B", "D", "A"],
+          "drawingKey": "50116c917c77777801a53402edcefcbbbcd10f7275727bd5ff52ae6387ccaeb5",
+          "width": 1000,
+          "height": 587.3
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000029",
+      "name": "Hẹn gặp lại",
+      "layout": "WORDS",
+      "placements": {
+        "BAG": 60
+      },
+      "colours": {
+        "A": "#C8472F",
+        "B": "#27406B",
+        "C": "#E7A33A",
+        "D": "#1F5B49"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Khối hình",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "f4671ba4ae91c76e6c69272220d9ebc02e03872189da630ca7d49115aa76ab42",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "SAY",
+          "name": "Hẹn gặp lại",
+          "inks": ["B", "A"],
+          "drawingKey": "0411c76abaddc69a9495943df624db7cae063cfc27f690f526daf095d1ab7b6f",
+          "width": 1000,
+          "height": 854.7
+        }
+      ]
+    },
+    {
+      "id": "5a3e0000-0000-4000-8000-000000000030",
+      "name": "Tết sum vầy",
+      "layout": "LABEL",
+      "placements": {
+        "CUP": 180,
+        "BOX": 150
+      },
+      "colours": {
+        "A": "#C62828",
+        "B": "#2F6B3F",
+        "C": "#F0AE2E",
+        "D": "#B9653A"
+      },
+      "face": "friendly",
+      "nameInk": "B",
+      "lineInk": "B",
+      "labelStyle": "PLAQUE",
+      "labelFill": "PAPER",
+      "labelLine": "B",
+      "spaced": false,
+      "saySmall": false,
+      "pieces": [
+        {
+          "role": "GROUND",
+          "name": "Tết",
+          "inks": ["A", "B", "C", "D"],
+          "drawingKey": "aaa76c6c2baaf2d234976c1fe726af6a74b339c18d208e4ef46ec5916508478d",
+          "width": 1000,
+          "height": 1000
+        },
+        {
+          "role": "SAY",
+          "name": "Tết sum vầy",
+          "inks": ["B", "D", "A"],
+          "drawingKey": "f03ac1c9cf5cd218c6999c13c29473c7042853e0c44ee090e9c1c1fc2e291cdc",
+          "width": 1000,
+          "height": 664.5
+        }
+      ]
+    }
+  ],
+  "files": {
+    "40f1b8d13f866282e6063ccd013b363fdc1535a9199f382653f34a90ae66d985": "block-band",
+    "f4671ba4ae91c76e6c69272220d9ebc02e03872189da630ca7d49115aa76ab42": "blocks",
+    "562aa38e47d6178760f2d48c0891869aee6247f029bf7c982fbab19f45d35fc7": "coffee",
+    "8aaea8bf7b1ab033924ecfd9f234324d4c7cc733b787d82bc60c5833cc2d30c1": "contours",
+    "d2abd905b89cf101eaf6f473d4b66b022be9433a55b1c324025354a41807371e": "cut-paper",
+    "11e9191a9fad54d2539d216542011ace88b345373f99259aaa3cf11ba6048b59": "dishes",
+    "a3d681f9e90e3b6c01cc9110c95501cc7773bfc58e7677f67f99a9dc5631336b": "frame-coffee",
+    "d75e45510d3babfd437991cb0a02a0e63015e6a0057d6929517a85f366e9549a": "frame-cut-paper",
+    "f4d226a42f6cc37e8cd1f42e11969b00cba1e6e6f21b4cee5fe8d77f7568ecc2": "frame-cut-paper-long",
+    "85988ca6ef84e0856c8bd46ab3fcd764e61c01caca2d22747388f70711b44068": "frame-cut-paper-low",
+    "f060e622f8436c832c4af92fc962e141e6121d41ea322a122a14d686b5cb1e9f": "frame-cut-paper-wide",
+    "25d8df117b752fc49d94cc8fb8bca5531a8200747c0a358683cfb6c73ff5ce26": "frame-dishes-long",
+    "0720cc0a489c94cf91e3741300489bb8d027c431a2c715f08d9cd2193f056d81": "frame-dishes-low",
+    "c1b385ae8dd3842e19aca989cbecc9bd6d279733879526746c0ceaf371876735": "frame-dishes-wide",
+    "2146dd975e58ed60c7d8143d5a46ed02382cd926f0cf8baf07611edd32178518": "frame-flowers",
+    "f8de6e28df500c1bc5dd4557497c6db45ace51a4ac00e61f7d73eddc10b63314": "frame-flowers-long",
+    "3a21cb6d9dbe6145b03633620ef949c3c16fd1fa71360e8efad45ae25685136a": "frame-flowers-low",
+    "afe0389b208f20aae91817b666ab4328d2a518227457ac1867b3e975eeb4a8fe": "frame-flowers-wide",
+    "51c9ae06960f0229a0c57fc0abbfa63c175f877a2fac133c2350c7aa56b010f9": "meadow",
+    "a8bb4058f40a0be0abcd12d18b5217143bcde3f63f3068676befba4a7179dfe7": "meadow-narrow",
+    "ca868c82094667c6b309d4933a3b26496c6dc0d03a27a20dfc98fee6af984b6a": "meadow-wide",
+    "aaa76c6c2baaf2d234976c1fe726af6a74b339c18d208e4ef46ec5916508478d": "new-year",
+    "c5a0ead4d5e9790f21f773778e14315b7cd77b498c5d9b49f3573cd91f3a2ad8": "new-year-red",
+    "2d23b930670347379c35e755501a535a15081fa438f578584018f5d50f4c3e71": "say-cake-joy",
+    "c285aa5840f54934d0fc78a47dda09af805c532c04eed7d057661b55ddb2e4dc": "say-drink-cool",
+    "cb6c0315fcdeec929ffe4817b62fbd9991bfea9697a7829a949db7b57c5ec4d6": "say-every-morning",
+    "32d198f6ed9c5b8eb6fead2e6bc47eac8cecea17ef4663f030abdda22b07f9d7": "say-handmade",
+    "f03ac1c9cf5cd218c6999c13c29473c7042853e0c44ee090e9c1c1fc2e291cdc": "say-new-year",
+    "b7a08ef6a7ac0b86e34cdb0b1940e74c5e0c26053b8f0a74e70cddd6ddeb48ff": "say-open-to-joy",
+    "545e2f4b008635d6609100b80f2f134f060f32fe6fdbe5330b4fe6427316c6d2": "say-saigon-coffee",
+    "0411c76abaddc69a9495943df624db7cae063cfc27f690f526daf095d1ab7b6f": "say-see-you",
+    "8e018c3f751e566b077c698a2040839c5abb3391623f451c5203f79977e2b265": "say-slow-down",
+    "b342ac801e1c62670d99629ff7b628e3274db2b2326036c80c95eac850102d32": "say-so-tasty",
+    "d59fc15fd522063386e67283c7d0651f892152eb6c5351fcce5e8ac20f534db0": "say-steaming",
+    "50116c917c77777801a53402edcefcbbbcd10f7275727bd5ff52ae6387ccaeb5": "say-thank-you",
+    "ab6f735ef6fa10dd3e15a380fea95a2ec3c4eee6aebefd3bcbe06cb2c5145742": "waves",
+    "e192d9684f830a1a29229db746ea6888344b73d4e356775ba8fec84fdd04cffc": "wildflowers",
+    "0d0842d2e2b303af6943e8673d404c89008cc0b17dc296b7cf36731a520e1df2": "word-wall",
+    "adc6e54cfcb9a51f0dc7822ef3012fa8d9a0fdb551dfe62f573cff6cee6940ee": "wreath-coffee",
+    "dc18eda84c9bed701cd257b3c315cfd63fcbd958e75ace34f3e093aadf0b9fd7": "wreath-dishes",
+    "a6448af5589cdfe40d9e13d31554b5f354356d0bffb8984dfaac070974c91275": "wreath-flowers",
+    "46a2cb13c07c8fbd1f9eb00406d5c0dda66c9184a497d887c549c103670f51d8": "wreath-leaves",
+    "0fe233ab091e49952a794fa564bc227d9497fbe739611018cb581c8fdec54592": "wreath-new-year"
+  }
+}

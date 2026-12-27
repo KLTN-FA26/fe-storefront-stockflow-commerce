@@ -106,12 +106,14 @@ export function cellsOf(
 
 /**
  * `count` copies of a drawing side by side from edge to edge of the cell, standing on its foot: how large each is, and
- * the row of its middle. The drawing is `ratio` times as high as it is wide.
+ * the row of its middle. The drawing is `ratio` times as high as it is wide, and takes `share` of the width there is for
+ * each.
  */
-export function standingRow(cell: Cell, ratio: number, count: number) {
+export function standingRow(cell: Cell, ratio: number, count: number, share = 1) {
   // On a cup the row a thing is as wide as asked on is the one of its own middle, which hangs on how high it is.
-  let width = cell.width / count;
-  for (let i = 0; i < 4; i++) width = cell.widthAt(cell.foot - (width * ratio) / 2) / count;
+  let width = (cell.width / count) * share;
+  for (let i = 0; i < 4; i++)
+    width = (cell.widthAt(cell.foot - (width * ratio) / 2) / count) * share;
   const height = width * ratio;
   return { width, height, v: cell.foot - height / 2 };
 }
