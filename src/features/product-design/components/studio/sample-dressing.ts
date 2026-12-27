@@ -50,16 +50,17 @@ const fontCodesOf = ({ template, fonts, servedFontCodes }: SampleServices) =>
   allowedFonts(template, fonts, servedFontCodes).map(({ code }) => code);
 
 /** The faces the words of `sample` are set in on this product, as `facesKey` lists them. */
-export function sampleFacesKey({ face }: Sample, services: SampleServices): string {
+export function sampleFacesKey({ face, say }: Sample, services: SampleServices): string {
   const { fonts } = services;
   const codes = fontCodesOf(services);
-  return facesKey(
-    [face, FACES.sans].flatMap((wanted) => {
+  const said = say && "text" in say ? say.text.parts : [];
+  return facesKey([
+    ...[face, FACES.sans].flatMap((wanted) => {
       const how = usable(wanted, codes, fonts);
-      const css = how && faceOf(fonts, how.code, { bold: how.bold, italic: false });
-      return css ? [css] : [];
+      return (how && faceOf(fonts, how.code, { bold: how.bold, italic: false })) || [];
     }),
-  );
+    ...said.flatMap((part) => faceOf(fonts, part.fontCode, part) ?? []),
+  ]);
 }
 
 /** How long a font may keep a sample waiting: then it is laid by the measures of another one. */

@@ -22,8 +22,13 @@ export function samplesThatFit(samples: readonly Sample[], product: SampleProduc
 }
 
 /** Two samples that differ in colours alone: in one ink they are the same. */
-const drawnAs = (sample: Sample) =>
-  [sample.layout, sample.say?.isSmall ?? "", ...artOf(sample).map(({ key }) => key)].join();
+function drawnAs(sample: Sample): string {
+  const { layout, say, face } = sample;
+  const drawings = artOf(sample).map(({ key }) => key);
+  const said = say && ("art" in say ? String(say.isSmall) : JSON.stringify(say.text.parts));
+  // Of one that is nothing but words the letters are what is looked at.
+  return [layout, said ?? "", ...(drawings.length > 0 ? drawings : [face.code])].join();
+}
 
 /** Those shown to the customer: of two that look the same in one ink the first, or the one on the design (`onDesign`). */
 export function samplesFor(

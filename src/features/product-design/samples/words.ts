@@ -14,8 +14,11 @@ export type Zone = { width: number; height: number; bulge: number };
 export type WordsAsked = {
   name: string;
   line: string;
-  /** The word group: how high it is to its width, and whether it is but a small picture over the name. */
-  say: { ratio: number; isSmall: boolean } | null;
+  /**
+   * The word group: how high it is to its width, whether it is but a small picture over the name, and, where it is
+   * made of letters, how wide it has to be for the smallest to be printed and may be before the largest is too large.
+   */
+  say: { ratio: number; isSmall: boolean; leastMm?: number; mostMm?: number } | null;
   /** The logo: the same, and how wide it can be before its pixels show. */
   logo: { ratio: number; mostMm: number } | null;
   face: Typeface;
@@ -184,19 +187,24 @@ export function setWords(asked: WordsAsked, zone: Zone): SetPart[] {
       for (const lineSize of lineLines.length > 0 ? LINE_SIZES : [LINE_SIZES[0]])
         for (const sayWidth of sayWidths) {
           const attempt = { name: nameLines, line: lineLines, lineSize, sayWidth, logoWidth };
-          const most = Math.min(mostMm, nameLines.length > 0 ? cap : Infinity);
+          const most = Math.min(
+            mostMm,
+            nameLines.length > 0 ? cap : Infinity,
+            say?.mostMm !== undefined ? say.mostMm / sayWidth : Infinity,
+          );
           const { stack, by } = asLarge(asked, attempt, zone, most);
           const smallest = Math.min(
             nameLines.length > 0 ? by : Infinity,
             lineLines.length > 0 ? by * lineSize : Infinity,
           );
-          if (smallest < leastMm) continue;
+          if (smallest < leastMm || sayWidth * by < (say?.leastMm ?? 0)) continue;
           const value = worth(asked, attempt, by);
           if (!best || value > best.value)
             best = { value, parts: stack.parts.map((part) => scaled(part, by, stack.height)) };
         }
   if (best) return best.parts;
   if (line) return setWords({ ...asked, line: "" }, zone);
+  if (say?.leastMm) return setWords({ ...asked, say: null }, zone);
   // A name too long for so small a room: as small as it can be printed, and the customer sees that it is too long.
   const stack = stackOf(asked, {
     name: names.at(-1) ?? [],

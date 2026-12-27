@@ -1,4 +1,3 @@
-import { newShapeElement } from "../engine/document/library";
 import { PLACEHOLDERS } from "../engine/document/placeholders";
 import {
   PATTERN_TILE_MM,
@@ -10,15 +9,27 @@ import {
   type TextElement,
 } from "../engine/document/schema";
 import { placeOffset } from "../engine/geometry/group";
+import type { PointMm } from "../engine/geometry/types";
 import { ptToMm, pxToMm } from "../engine/geometry/units";
 import type { FontRegistry, TextMeasurer } from "../engine/render/fonts";
 import { layoutText } from "../engine/render/text-layout";
 import type { PrintSurface } from "../engine/surfaces";
-import type { Art, ArtBook } from "./art";
+import type { ArtBook } from "./art";
 import { standingRow, type Cell, type SampleProduct } from "./cells";
+import {
+  bentOn,
+  LEAST_PT,
+  leastPt,
+  MOST_PT,
+  shapeOf,
+  upright,
+  type Hand,
+  type Laying,
+  type Spot,
+} from "./hand";
 import type { Piece } from "./looks";
-import { coloursOf, inkIn, onGround, type Palette } from "./palettes";
-import type { Sample } from "./samples";
+import { coloursOf, inkIn, onGround } from "./palettes";
+import { sayingOf, type Saying } from "./saying";
 import { FACES, lineWidth, setIn, styleOf, usable, type Typeface } from "./typefaces";
 import { setWords, type SetPart, type Zone } from "./words";
 
@@ -47,52 +58,13 @@ export const NAME_LAYER = "Tên quán";
 export const LINE_LAYER = "Dòng nhỏ";
 export const LOGO_LAYER = "Logo";
 
-export const LEAST_PT = 6;
-export const MOST_PT = 200;
-
 /** A little under what its pixels allow: bent round a cup a picture is stretched. */
 const PIXELS_LEFT = 0.96;
 
-/** One sample in one palette with one customer's words. */
-export type Laying = {
-  sample: Sample;
-  words: SampleWords;
-  palette: Palette;
-  setting: SampleSetting;
-};
-type Hand = Laying & { surface: PrintSurface };
-type Spot = { u: number; v: number };
 type Picture = Extract<SetPart, { heightMm: number }>;
 type Text = Extract<SetPart, { content: string }>;
 
-const upright = (at: Spot) => ({ ...at, rotationDeg: 0, scale: 1 });
 const common = (name: string) => ({ name, hidden: false, locked: false, opacity: 1 });
-/** On a cup's wall everything goes round it. */
-const bentOn = ({ kind }: PrintSurface) => (kind === "sector" ? ({ wrap: true } as const) : {});
-
-function shapeOf(
-  { setting: { art, newId }, surface, palette }: Hand,
-  { key, inks }: Art,
-  widthMm: number,
-  at: Spot,
-): DesignElement[] {
-  const drawn = art.get(key);
-  if (!drawn) return [];
-  const { drawing } = drawn;
-  const placement = upright(at);
-  return [
-    newShapeElement({
-      id: newId(),
-      drawingKey: key,
-      drawing,
-      colors: coloursOf(inks, palette),
-      widthMm,
-      placement,
-      ...bentOn(surface),
-    }),
-  ];
-}
-
 function rowOf(
   hand: Hand,
   cell: Cell,
@@ -142,8 +114,8 @@ const textOf = (
 };
 
 /** The words of the sample set in `zone`. */
-function partsIn(zone: Zone, say: Sample["say"], { sample, words, setting }: Hand): SetPart[] {
-  const { fontCodes, fonts, measure, option, template } = setting;
+function partsIn(zone: Zone, saying: Saying | null, { sample, words, setting }: Hand): SetPart[] {
+  const { fontCodes, fonts, measure, template } = setting;
   const face = usable(sample.face, fontCodes, fonts);
   const small = usable(FACES.sans, fontCodes, fonts);
   if (!face || !small) return [];
@@ -159,14 +131,14 @@ function partsIn(zone: Zone, say: Sample["say"], { sample, words, setting }: Han
     {
       name: setIn(face, name.trim() || (logo ? "" : NO_NAME)),
       line: line.trim(),
-      say: say && { ratio: say.art.ratio, isSmall: say.isSmall },
+      say: saying && saying.size,
       logo: logo && {
         ratio: logo.heightPx / logo.widthPx,
         mostMm: PIXELS_LEFT * pxToMm(logo.widthPx, template.minDpi),
       },
       face,
       small,
-      leastMm: ptToMm(Math.max(LEAST_PT, option?.minTextPt ?? 0)),
+      leastMm: ptToMm(leastPt(setting)),
       mostMm: ptToMm(MOST_PT),
       widthOf,
     },
@@ -181,16 +153,17 @@ function wordsOf(
 ): DesignElement[] {
   const { sample, words, palette, surface, setting } = hand;
   const { fonts, measure, newId } = setting;
-  const say = withSay ? sample.say : null;
-  const parts = partsIn(zone, say, hand);
-  const below = (down: number) => placeOffset(surface, cell, { x: 0, y: y + down });
+  const saying = withSay ? sayingOf(hand) : null;
+  const parts = partsIn(zone, saying, hand);
+  const beside = ({ x, y: down }: PointMm) => placeOffset(surface, cell, { x, y: y + down });
+  const below = (down: number) => beside({ x: 0, y: down });
   // The name and the line under it are taken hold of together.
   const texts = parts.filter(({ part }) => part === "name" || part === "line");
   const together = texts.length > 1 ? { groupId: newId() } : {};
   return parts.flatMap((part): DesignElement[] => {
     switch (part.part) {
       case "say":
-        return say ? shapeOf(hand, say.art, part.widthMm, below(part.y)) : [];
+        return saying?.put(part.widthMm, ({ x, y: down }) => beside({ x, y: part.y + down })) ?? [];
       case "logo":
         return words.logo
           ? [{ ...logoOf(words.logo, part, below(part.y), newId()), ...bentOn(surface) }]

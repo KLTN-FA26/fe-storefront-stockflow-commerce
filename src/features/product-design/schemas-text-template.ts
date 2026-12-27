@@ -4,7 +4,7 @@ import { hexSchema } from "./engine/document/schema";
 import { artworkGroupSchema, readable } from "./schemas-artwork";
 
 /** The most parts and colours a template has (BE `TextTemplateRules`). */
-const MAX_PARTS = 40;
+export const MAX_PARTS = 40;
 const MAX_COLOURS = 6;
 
 const slot = z.number().int().nonnegative();
@@ -13,7 +13,7 @@ const slot = z.number().int().nonnegative();
  * One text of a template (docs 12 §4.13): a run of text in one format. `xMm`, `yMm` are from the template's centre, at
  * its own size: the edge the text is aligned to (its middle when centred), and the middle of its lines, down.
  */
-const textTemplatePartSchema = z.object({
+export const textTemplatePartSchema = z.object({
   content: z.string().min(1),
   fontCode: z.string().min(1),
   sizePt: z.number().positive(),

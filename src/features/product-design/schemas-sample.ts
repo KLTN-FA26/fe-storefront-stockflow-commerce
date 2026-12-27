@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { hexSchema, libraryDrawingSchema } from "./engine/document/schema";
 import { readable } from "./schemas-artwork";
+import { MAX_PARTS, textTemplatePartSchema } from "./schemas-text-template";
 
 const keySchema = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -29,7 +30,7 @@ const roomSchema = z.object({
   bulge: z.number().positive(),
 });
 
-const pieceSchema = z.object({
+const drawnPieceSchema = z.object({
   role: z.enum(["GROUND", "FRAME", "RING", "STAND", "BAND", "SAY"]),
   name: z.string().min(1),
   inks: z.array(inkSchema).min(1),
@@ -38,6 +39,22 @@ const pieceSchema = z.object({
   height: z.number().positive(),
   room: roomSchema.nullish(),
 });
+
+/** What a sample says in words: a copy of a text template, `inks[i]` what its colour `i` is. */
+const wordedPieceSchema = z
+  .object({
+    role: z.literal("SAY"),
+    name: z.string().min(1),
+    inks: z.array(inkSchema).min(1),
+    text: z.object({ parts: z.array(textTemplatePartSchema).min(1).max(MAX_PARTS) }),
+  })
+  .refine(
+    ({ inks, text }) =>
+      text.parts.every((part) => Math.max(part.slot, part.outline?.slot ?? 0) < inks.length),
+    "A part is in a colour that is not there",
+  );
+
+const pieceSchema = z.union([drawnPieceSchema, wordedPieceSchema]);
 
 const place = z.number().int().nonnegative().nullish();
 
@@ -60,7 +77,10 @@ export const sampleDtoSchema = z
     pieces: z.array(pieceSchema),
   })
   .refine(
-    ({ pieces }) => pieces.every(({ role, room }) => !["FRAME", "RING"].includes(role) || room),
+    ({ pieces }) =>
+      pieces.every((piece) =>
+        piece.role === "FRAME" || piece.role === "RING" ? Boolean(piece.room) : true,
+      ),
     "What words stand in says how much room they have",
   );
 
@@ -74,4 +94,5 @@ export const sampleDrawingSchema = libraryDrawingSchema
 
 export type SampleDto = z.infer<typeof sampleDtoSchema>;
 export type SamplePieceDto = SampleDto["pieces"][number];
+export type DrawnPieceDto = z.infer<typeof drawnPieceSchema>;
 export type SampleDrawing = z.infer<typeof sampleDrawingSchema>;

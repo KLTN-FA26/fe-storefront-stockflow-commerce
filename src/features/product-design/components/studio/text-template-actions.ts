@@ -8,6 +8,7 @@ import {
   type TextElement,
 } from "../../engine";
 import { optionOf } from "../../print-option-schema";
+import { layTemplate, type TemplateText } from "../../samples/template-texts";
 import type { TextTemplate } from "../../schemas-text-template";
 import { isTooLarge } from "./add-drawing";
 import { SCALE_RANGE } from "./element-actions";
@@ -21,7 +22,6 @@ import {
 } from "./safe-fit";
 import { STUDIO_ANNOUNCEMENTS } from "./studio-announcer";
 import type { StudioServices } from "./studio-context";
-import { layTemplate, type TemplateText } from "./template-texts";
 import { MAX_TEXT_SIZE_PT, MIN_TEXT_SIZE_PT, TEXT_LIMITS } from "./text-actions";
 import type { LibraryChoice } from "./use-library-offer";
 

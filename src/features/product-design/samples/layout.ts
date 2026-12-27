@@ -11,7 +11,10 @@ import { drawnOn, type SampleSetting, type SampleWords } from "./pieces";
 import type { Sample } from "./samples";
 
 /** The drawings a sample may need on any product. */
-export const artOf = ({ look, say }: Sample): Art[] => [...look.uses, ...(say ? [say.art] : [])];
+export const artOf = ({ look, say }: Sample): Art[] => [
+  ...look.uses,
+  ...(say && "art" in say ? [say.art] : []),
+];
 
 function stageOf(
   cells: readonly Cell[],

@@ -8,9 +8,9 @@ import type {
 } from "../engine/document/schema";
 import { layoutText } from "../engine/render/text-layout";
 import type { PrintAreaCode } from "../engine/template/schema";
+import { LEAST_PT } from "./hand";
 import { onLines } from "./line-breaks";
 import {
-  LEAST_PT,
   LINE_LAYER,
   LOGO_LAYER,
   NAME_LAYER,

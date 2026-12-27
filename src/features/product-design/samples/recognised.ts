@@ -21,7 +21,7 @@ export function samplesLike(doc: DesignDocument, samples: readonly Sample[]): Sa
       drawings.length > 0 === keys.size > 0 &&
       drawings.every((key) => keys.has(key)) &&
       // What a sample says is on it wherever it is printed; of the other drawings each product takes its own.
-      (sample.say === null || drawings.includes(sample.say.art.key))
+      (!sample.say || !("art" in sample.say) || drawings.includes(sample.say.art.key))
     );
   });
 }
