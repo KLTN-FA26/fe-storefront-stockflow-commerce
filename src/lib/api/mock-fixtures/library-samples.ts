@@ -1,7 +1,7 @@
 import file from "./library-samples.json";
 
 /**
- * The first thirty samples, as the BE's `V20270427…__design_library_samples.sql` puts them into the library (docs 12
+ * The first thirty samples, as the BE's `V20270427000110__design_library_samples_seed.sql` puts them into the library (docs 12
  * §4.13): `GET /design-library-samples/studio`.
  */
 export const MOCK_SAMPLES = { items: file.items };
