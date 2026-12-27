@@ -75,6 +75,17 @@ describe("the hidden page that draws samples for the back office", () => {
     });
   });
 
+  it("draws one that brown paper cannot carry on white stock", async () => {
+    await say(await requestFor("Tết đỏ"));
+    await waitFor(() => expect(answers()).toHaveLength(2));
+    expect(last()[0]).toMatchObject({
+      pictures: ["CUP", "BOWL", "BOX", "BAG"].map((product) => ({
+        product,
+        image: expect.any(Blob),
+      })),
+    });
+  });
+
   it("draws in one ink too", async () => {
     await say(await requestFor("Tết đỏ", { oneInk: true }));
     await waitFor(() => expect(answers()).toHaveLength(2));

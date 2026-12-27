@@ -4,14 +4,16 @@ import {
   createSizer,
   emptyDocument,
   isWhiteStock,
+  type CustomizationTemplate,
   type FontRegistry,
   type Hex,
 } from "../../engine";
+import type { PrintOption } from "../../print-option-schema";
 import { readArts } from "../../samples/art";
 import { frontOf, straightened } from "../../samples/front";
 import { artOf, fits } from "../../samples/layout";
-import { samplesOf } from "../../samples/samples";
-import { SHOWN_ON } from "../../samples/shown-on";
+import { samplesOf, type Sample } from "../../samples/samples";
+import { SHOWN_ON, type Shown } from "../../samples/shown-on";
 import type { SamplePicture, SamplePreviewRequest } from "../../schemas-sample-preview";
 import { THUMB_PAPER } from "./artwork-thumb";
 import { dressed, printedProduct, sampleFacesKey } from "./sample-dressing";
@@ -26,7 +28,7 @@ const FONT_WAIT_MS = 4000;
 const ONE_INK: Hex = "#000000";
 
 /** What draws on one of the products, as in a studio nobody works in. */
-function studioOf({ template, option }: (typeof SHOWN_ON)[number], fonts: FontRegistry) {
+function studioOf(template: CustomizationTemplate, option: PrintOption, fonts: FontRegistry) {
   const { methodCode, printLayout: layout } = option;
   const document = {
     ...emptyDocument(template),
@@ -44,6 +46,23 @@ function studioOf({ template, option }: (typeof SHOWN_ON)[number], fonts: FontRe
     servedFontCodes: null,
     sizer: createSizer(fonts, kit.measure),
   };
+}
+
+/** The sample's place on the front of the product: on its brown stock, or on the white one when brown cannot carry it. */
+function placeOn(
+  { template, inWhite, option }: Shown,
+  sample: Sample,
+  isOneInk: boolean,
+  fonts: FontRegistry,
+) {
+  for (const stock of inWhite ? [template, inWhite] : [template]) {
+    const services = studioOf(stock, option, fonts);
+    const { document: blank } = services.editor.store.getState();
+    const printed = straightened(printedProduct(services, { choice: blank.print, isOneInk }));
+    const front = fits(sample, printed) ? frontOf(printed, sample.look.around) : null;
+    if (front) return { services, blank, printed, front };
+  }
+  return null;
 }
 
 const pngOf = (canvas: HTMLCanvasElement) =>
@@ -73,21 +92,17 @@ export async function drawSample(
 
   const pictures: SamplePicture[] = [];
   for (const shown of SHOWN_ON) {
-    const { family: product, template } = shown;
+    const { family: product } = shown;
     if (typeof dto.placements[product] !== "number") {
       pictures.push({ product, reason: "FAMILY" });
       continue;
     }
-    const services = studioOf(shown, fonts);
-    const { document: blank } = services.editor.store.getState();
-    const printed = straightened(
-      printedProduct(services, { choice: blank.print, isOneInk: oneInk }),
-    );
-    const front = fits(sample, printed) ? frontOf(printed, sample.look.around) : null;
-    if (!front) {
+    const place = placeOn(shown, sample, oneInk, fonts);
+    if (!place) {
       pictures.push({ product, reason: "NO_ROOM" });
       continue;
     }
+    const { services, blank, printed, front } = place;
     await settleFaces(sampleFacesKey(sample, services), FONT_WAIT_MS);
     const doc = oneInk ? { ...blank, oneInk: { color: ONE_INK } } : blank;
     const document_ = dressed(
@@ -109,7 +124,7 @@ export async function drawSample(
       PICTURE_PX / Math.max(width, height),
       {
         view: front.view,
-        underlay: isWhiteStock(template) ? BARE : THUMB_PAPER,
+        underlay: isWhiteStock(services.template) ? BARE : THUMB_PAPER,
         keepLayers: false,
       },
     );

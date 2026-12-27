@@ -155,13 +155,25 @@ const onWall: PrintOption = {
   seamGapMm: 13,
 };
 
-export const SHOWN_ON: readonly {
+export interface Shown {
   family: ShownFamily;
   template: CustomizationTemplate;
+  /** The same in white stock, for a sample brown paper cannot carry. */
+  inWhite?: CustomizationTemplate;
   option: PrintOption;
-}[] = [
+}
+
+const inWhite = (template: CustomizationTemplate, sku: string): CustomizationTemplate => ({
+  ...template,
+  templateId: sku.toLowerCase(),
+  code: sku,
+  sku,
+  stock: { code: "kraft-white", name: "Kraft trắng", tone: "WHITE" },
+});
+
+export const SHOWN_ON: readonly Shown[] = [
   { family: "CUP", template: cup, option: onWall },
-  { family: "BOWL", template: bowl, option: onWall },
+  { family: "BOWL", template: bowl, inWhite: inWhite(bowl, "SHOWN-BOWL-WHITE"), option: onWall },
   { family: "BOX", template: box, option },
-  { family: "BAG", template: bag, option },
+  { family: "BAG", template: bag, inWhite: inWhite(bag, "SHOWN-BAG-WHITE"), option },
 ];
