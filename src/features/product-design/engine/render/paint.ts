@@ -1,7 +1,7 @@
 import type { Mat2D } from "../geometry/affine";
 import type { PathCmd } from "../geometry/types";
 import type { Ctx2D, RenderEnv } from "./execute";
-import { fontCss } from "./fonts";
+import { fontCss, TEXT_RENDERING } from "./fonts";
 import { shapedGraphemes } from "./graphemes";
 import type { ImageOp, TextOp } from "./ops";
 
@@ -72,6 +72,7 @@ function spacedGlyphs(ctx: Ctx2D, text: string, x0: number, spacingMm: number) {
 export function applyTextStyle(ctx: Ctx2D, op: TextOp): void {
   const { layout, outline } = op;
   ctx.font = fontCss(layout, layout.fontSizeMm);
+  ctx.textRendering = TEXT_RENDERING;
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = op.color;
   if (outline) {

@@ -108,6 +108,12 @@ describe("the text templates in the Chữ tool (docs 12 §4.13)", () => {
     ).toEqual(fills);
   });
 
+  it("is lettered as the canvas and the print file letter it", async () => {
+    open();
+    const [first] = (await tile("Cảm ơn bạn")).querySelectorAll("g");
+    expect(first!.style.textRendering).toMatch(/^geometricprecision$/i);
+  });
+
   it("leaves out what the print method cannot print and the fonts this product does not have", async () => {
     const { pacifico: _, ...fonts } = ALL;
     open({ option: SCREEN_3, fonts });

@@ -172,6 +172,7 @@ export {
   fontSizePx,
   type FontRegistry,
   type TextMeasurer,
+  TEXT_RENDERING,
 } from "./render/fonts";
 export { layoutText, type TextLayout, type TextLine } from "./render/text-layout";
 export type { ComposeTarget, DrawOp } from "./render/ops";

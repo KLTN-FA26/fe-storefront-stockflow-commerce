@@ -262,7 +262,10 @@ describe("a group of texts on the stage (docs 12 BR-28)", () => {
     const { toScreen, targetAt } = overlayOf(seen);
     const at = toScreen(100, 45);
     await user.pointer([{ keys: "[MouseLeft][MouseLeft]", target: targetAt(at), coords: at }]);
-    await user.type(await screen.findByRole("textbox", { name: "Nội dung chữ" }), " ơn nhiều");
+    const field = await screen.findByRole("textbox", { name: "Nội dung chữ" });
+    // The caret stands where the canvas under the field draws the letters.
+    expect(field.style.textRendering).toMatch(/^geometricprecision$/i);
+    await user.type(field, " ơn nhiều");
     expect(texts(seen)[0]!.content).toBe("Cảm ơn nhiều");
     expect(left().x).toBeCloseTo(before.x, 6);
     expect(left().y).toBeCloseTo(before.y, 6);
