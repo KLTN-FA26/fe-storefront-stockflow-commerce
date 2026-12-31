@@ -59,6 +59,8 @@ export type Ctx2D = Pick<
   globalCompositeOperation: GlobalCompositeOperation;
   lineJoin: CanvasLineJoin;
   imageSmoothingQuality: ImageSmoothingQuality;
+  /** Set to `TEXT_RENDERING` for text; a browser without it kerns in its own way. */
+  textRendering?: CanvasTextRendering;
   /** Absent where the browser has no canvas `letterSpacing`: spaced text is then placed glyph by glyph. */
   letterSpacing?: string;
 };

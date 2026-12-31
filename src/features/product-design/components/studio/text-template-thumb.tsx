@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { BARE, layoutText, letteringInInk, type Hex } from "../../engine";
+import { BARE, layoutText, letteringInInk, TEXT_RENDERING, type Hex } from "../../engine";
 import { layTemplate } from "../../samples/template-texts";
 import type { TextTemplate } from "../../schemas-text-template";
 import { THUMB_PAPER } from "./artwork-thumb";
@@ -50,6 +50,7 @@ export function TextTemplateThumb({
             fontWeight: layout.bold ? 700 : 400,
             fontStyle: layout.italic ? "italic" : "normal",
             letterSpacing: `${layout.letterSpacingMm * PER_MM}px`,
+            textRendering: TEXT_RENDERING,
           },
         }));
       }),

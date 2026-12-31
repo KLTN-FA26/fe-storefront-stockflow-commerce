@@ -223,6 +223,22 @@ describe("canvas measurer", () => {
     expect(ctx.font).toBe("700 20px Lobster");
     expect(ctx.measureText).toHaveBeenCalledWith("hi");
   });
+
+  it("measures the kerning around spaces, as the print file sets it", () => {
+    // Chrome drops the pairs with a space unless the context asks for exact text.
+    const ctx = {
+      font: "",
+      textRendering: "auto",
+      measureText: () => ({ width: ctx.textRendering === "geometricPrecision" ? 84.6 : 87 }),
+    };
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class {
+        getContext = () => ctx;
+      },
+    );
+    expect(createCanvasMeasurer()(" T", '400 100px "Playfair Display"').width).toBe(84.6);
+  });
 });
 
 describe("canvas measurer metric fallbacks", () => {

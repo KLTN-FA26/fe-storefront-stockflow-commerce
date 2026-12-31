@@ -47,8 +47,15 @@ const FALLBACK_WIDTH_EM = 0.55;
 const FALLBACK_ASCENT_EM = 0.8;
 const FALLBACK_DESCENT_EM = 0.2;
 
+/**
+ * How every text of a design is set: with all of the font's kerning, at any size. Left to itself (`auto`) Chrome drops the
+ * pairs with a space, which the print file keeps: Playfair Display and Bungee then print narrower than they were drawn.
+ */
+export const TEXT_RENDERING = "geometricPrecision" as const satisfies CanvasTextRendering;
+
 type MeasureContext = {
   font: string;
+  textRendering?: CanvasTextRendering;
   measureText(text: string): TextMetrics;
 };
 
@@ -87,6 +94,7 @@ export function createCanvasMeasurer(): TextMeasurer {
       };
     }
     context.font = css;
+    context.textRendering = TEXT_RENDERING;
     const m = context.measureText(text);
     const em = fontSizePx(css);
     return {

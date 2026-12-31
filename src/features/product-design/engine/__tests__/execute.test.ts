@@ -195,6 +195,14 @@ describe("execute: text", () => {
     expect(methodsOf(rec, "strokeText")).toHaveLength(0);
   });
 
+  it("keeps the kerning around spaces, as the print file sets it", () => {
+    const rec = recordingCtx();
+    execute([textOp()], rec.ctx, makeEnv().env);
+    const steps = rec.log.map(([name]) => name);
+    expect(rec.sets.textRendering).toEqual(["geometricPrecision"]);
+    expect(steps.indexOf("=textRendering")).toBeLessThan(steps.indexOf("fillText"));
+  });
+
   it("uses the italic and bold faces the layout resolved", () => {
     const rec = recordingCtx();
     const styled = layoutText(textEl("t", { bold: true, italic: true }), FONTS, fakeMeasure);

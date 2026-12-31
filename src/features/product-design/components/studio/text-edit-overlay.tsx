@@ -5,7 +5,14 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
 
-import { applyToPoint, isWrapped, layoutText, type RectMm, type TextElement } from "../../engine";
+import {
+  applyToPoint,
+  isWrapped,
+  layoutText,
+  TEXT_RENDERING,
+  type RectMm,
+  type TextElement,
+} from "../../engine";
 import { patchText } from "./element-actions";
 import { frameMatrix } from "./selection-frame";
 import { useEditorState, useStudio } from "./studio-context";
@@ -117,6 +124,7 @@ function TextEditor({ element, cssPxPerMm: k, bounds, onClose }: EditorProps) {
         fontStyle: layout.italic ? "italic" : "normal",
         lineHeight: element.lineHeight,
         letterSpacing: layout.letterSpacingMm * px,
+        textRendering: TEXT_RENDERING,
         textAlign: element.align,
       }}
     />
