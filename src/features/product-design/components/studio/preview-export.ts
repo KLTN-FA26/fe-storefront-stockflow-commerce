@@ -1,6 +1,7 @@
 import { isWebGLAvailable, ProductViewer, type Model3dRef } from "../../engine";
 import { within } from "./deadline";
 import { blobBytes, canvasOf, EXPORT_MESSAGES, ExportError, pngOf } from "./export-canvas";
+import { homeAround } from "./home-around";
 import type { StudioServices } from "./studio-context";
 import { paintSurface } from "./studio-paint";
 import { IDLE_TEXTURE_PX } from "./use-surface-renderer";
@@ -8,7 +9,13 @@ import { IDLE_TEXTURE_PX } from "./use-surface-renderer";
 /** What the preview export uses of a 3D viewer. */
 export type PreviewViewer = Pick<
   ProductViewer,
-  "setModel" | "setSurfaceTexture" | "resetView" | "screenshot" | "dispose" | "whenModelReady"
+  | "setModel"
+  | "setSurfaceTexture"
+  | "setHomeAround"
+  | "resetView"
+  | "screenshot"
+  | "dispose"
+  | "whenModelReady"
 >;
 
 /**
@@ -71,8 +78,9 @@ function loseContext(canvas: HTMLCanvasElement) {
 
 /**
  * The model in a viewer of its own, on a canvas that is never shown: textured from the editor's
- * document like the on-screen one (at the sharp texture size), screenshot at its home angle, then
- * disposed with its WebGL context. `null` where there is no WebGL.
+ * document like the on-screen one (at the sharp texture size), screenshot at its home angle (a cup
+ * printed on two sides: facing its first print), then disposed with its WebGL context. `null` where
+ * there is no WebGL.
  */
 async function offscreenPreview(deps: PreviewDeps, size: number, signal?: AbortSignal) {
   const { template, surfaces } = deps;
@@ -82,6 +90,7 @@ async function offscreenPreview(deps: PreviewDeps, size: number, signal?: AbortS
   const textures: HTMLCanvasElement[] = [];
   try {
     viewer.setModel(template, surfaces, deps.model3d ?? null);
+    viewer.setHomeAround(homeAround(deps));
     for (const code of surfaces.order) {
       const surface = surfaces.byCode[code];
       if (!surface) continue;

@@ -138,6 +138,38 @@ describe("the studio per status", () => {
     expect(screen.getByRole("button", { name: "Gửi duyệt" })).toBeInTheDocument();
   });
 
+  it("names each problem of a returned draft, with the reviewer's words under it", async () => {
+    await designBackend();
+    const { client } = await openStudio(MOCK_DESIGN_IDS.returned);
+    const issue = { surfaceCode: "BODY", elementId: null };
+    act(() => {
+      client.setQueryData<Design>(designKeys.detail(MOCK_DESIGN_IDS.returned), (design) =>
+        design?.lastReturn
+          ? {
+              ...design,
+              lastReturn: {
+                ...design.lastReturn,
+                issues: [
+                  { ...issue, rule: "TEXT_TOO_SMALL", note: "Số điện thoại khó đọc" },
+                  { ...issue, rule: "TOO_THIN", note: null },
+                  { ...issue, rule: "OTHER", note: "Logo này là bản cũ" },
+                ],
+              },
+            }
+          : design,
+      );
+    });
+
+    const strip = screen.getByRole("region", { name: "Trạng thái thiết kế" });
+    const problems = await within(strip).findAllByRole("listitem");
+    expect(problems.map((item) => item.textContent)).toEqual([
+      "Chữ quá nhỏ so với cách in.Số điện thoại khó đọc",
+      "Nét quá mảnh so với cách in.",
+      // "Khác" names nothing: only what the reviewer wrote.
+      "Logo này là bản cũ",
+    ]);
+  });
+
   it("lets the keyboard reach a returned draft's reason, which scrolls when it is long", async () => {
     await designBackend();
     await openStudio(MOCK_DESIGN_IDS.returned);

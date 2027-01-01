@@ -133,7 +133,8 @@ const MESSAGE_BY_RULE: Readonly<Record<BePreflightRule, Sentence>> = {
   PRINT_FILE_ENCRYPTED: "File in bị khóa mật khẩu. Hãy xuất lại file rồi gửi lại.",
 };
 
-const isBeRule = (rule: string): rule is BePreflightRule =>
+/** Whether the table words the rule; a reviewer's "Khác" (`OTHER`) is not one of them. */
+export const isBeRule = (rule: string): rule is BePreflightRule =>
   (BE_PREFLIGHT_RULES as readonly string[]).includes(rule);
 
 /** The rules the table words, for a test to hold against the BE's list. */
