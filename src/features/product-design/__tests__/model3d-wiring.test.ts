@@ -27,6 +27,7 @@ vi.mock("../engine", async (importOriginal) => {
   class FakeViewer {
     readonly setModel = vi.fn();
     readonly setSurfaceTexture = vi.fn();
+    readonly setHomeAround = vi.fn();
     readonly resetView = vi.fn();
     readonly dispose = vi.fn();
     readonly whenModelReady = vi.fn(() => control.ready());
