@@ -43,8 +43,9 @@ describe("GoodsBand: a project's goods side by side", () => {
     expect(srcOf("Bản 2")).toContain(goodsLook("Ly nhựa PET trong").picture);
   });
 
-  it("puts the approved first, however the project orders them", () => {
+  it("puts the approved first, however the project orders them", async () => {
     band({ designs: [sent(1, { status: "DRAFT" }), sent(2)], count: 2 });
+    await screen.findByRole("img", { name: "Bản 1" }); // a draft's picture waits for what the browser keeps of it
     expect(names()).toEqual(["Bản 2", "Bản 1"]);
   });
 

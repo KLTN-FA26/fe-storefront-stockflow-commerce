@@ -7,9 +7,10 @@ import { isUntouchedDocument } from "./selectors";
 
 import type { Design } from "./types";
 
-// A design gets its picture file only when it is sent for review. Until then its picture is drawn here, in the browser,
-// from what is saved: nothing is written to the server, where a file added to a draft would move its version under an
-// open studio. The browser keeps each picture, so a draft is drawn once and not on every visit.
+// A design gets its picture file only when it is sent for review. Until then, and again once it came back (returned or
+// withdrawn) and may be changed, its picture is drawn here, in the browser, from what is saved: nothing is written to the
+// server, where a file added to a draft would move its version under an open studio. The browser keeps each picture, so a
+// draft is drawn once and not on every visit.
 
 /** A design drawn on its product; `whole` when every image and font it uses had come. */
 export type Drawing = { picture: Blob; whole: boolean };
@@ -87,11 +88,33 @@ export const keptPictureQuery = (id: string) =>
     ...FOR_GOOD,
   });
 
-/** The kept pictures of the designs that have no file of their own, by the design's id. */
-export function useKeptPictures(designs: readonly Pick<Design, "id" | "previewUrl">[]) {
-  const without = designs.filter((design) => design.previewUrl === null);
-  const kept = useQueries({ queries: without.map(({ id }) => keptPictureQuery(id)) });
-  return new Map(without.map(({ id }, index) => [id, kept[index]?.data?.src ?? null]));
+/** The design's file shows it as it is: it has one, and nothing can have been saved since it was sent. */
+export const standsByItsFile = ({ status, previewUrl }: Pick<Design, "status" | "previewUrl">) =>
+  previewUrl !== null && status !== "DRAFT";
+
+/** `kept` was drawn from what is saved now. */
+export const isCurrent = (kept: ShownPicture | null | undefined, version: number) =>
+  kept != null && kept.version >= version;
+
+/**
+ * The picture to show of a draft: the drawing of what is saved now; until there is one, the file it was last sent with,
+ * which may be newer than a drawing kept from before; else that drawing.
+ */
+export const pictureOfDraft = (
+  kept: ShownPicture | null | undefined,
+  { version, previewUrl }: Pick<Design, "version" | "previewUrl">,
+): string | null =>
+  isCurrent(kept, version) ? (kept?.src ?? null) : (previewUrl ?? kept?.src ?? null);
+
+/** The pictures of the designs that do not stand by their file, by the design's id; nothing is drawn for it. */
+export function useKeptPictures(
+  designs: readonly Pick<Design, "id" | "status" | "version" | "previewUrl">[],
+) {
+  const drafts = designs.filter((design) => !standsByItsFile(design));
+  const kept = useQueries({ queries: drafts.map(({ id }) => keptPictureQuery(id)) });
+  return new Map(
+    drafts.map((design, index) => [design.id, pictureOfDraft(kept[index]?.data, design)]),
+  );
 }
 
 /** Two at a time: each waits for the network most of its time, but takes a WebGL context of its own. */
