@@ -35,6 +35,7 @@ vi.mock("../engine", async (importOriginal) => {
     readonly setModel = vi.fn();
     readonly focusSurface = vi.fn();
     readonly setHomeAround = vi.fn();
+    readonly setSideAround = vi.fn();
     readonly dispose = vi.fn();
     readonly setAutoRotate = vi.fn();
     readonly resetView = vi.fn();

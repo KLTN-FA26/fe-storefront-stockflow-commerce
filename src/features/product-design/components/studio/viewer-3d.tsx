@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 
 import { ProductViewer, type LidState, type ZoomRoom } from "../../engine";
-import { homeAround } from "./home-around";
+import { frameAround, homeAround } from "./home-around";
 import { Model3dStatusLine, useModel3dStatus } from "./model3d-status";
 import { useProductPicture } from "./product-picture";
 import { useEditorState, useStudio } from "./studio-context";
@@ -70,10 +70,15 @@ export function Viewer3D({
     setLid(NO_LID);
     next.setAutoRotate(autoRotate);
   });
-  /** The home view looks at the first print frame: another print choice (one side ↔ two sides) moves it. */
-  const faceHome = useEffectEvent((next: ProductViewer) =>
-    next.setHomeAround(homeAround({ editor, printConfig, template, surfaces })),
-  );
+  /**
+   * The home view looks at the first print frame: another print choice (one side ↔ two sides) moves it. The side the
+   * drawing shows ("Mặt trước" / "Mặt sau" of a cup, one surface with two frames) is the one turned to.
+   */
+  const faceFrames = useEffectEvent((next: ProductViewer) => {
+    const services = { editor, printConfig, template, surfaces };
+    next.setHomeAround(homeAround(services));
+    next.setSideAround(frameAround(services, editor.store.getState().frameSide));
+  });
 
   const { painted, lend } = useLiveProduct();
   const textures = useSurfaceRenderer({
@@ -123,12 +128,13 @@ export function Viewer3D({
     for (const [code, texture] of textures) viewer.setSurfaceTexture(code, texture);
     present(viewer);
     studioViewerRef.current = viewer; // the preview export screenshots it, the preflight panel turns it
-    faceHome(viewer);
+    faceFrames(viewer);
     // Once the view stands where it opens: the picture draws a frame, and a move after that would be seen.
     if (!model3d) onModel(viewer, false);
     const offSurface = editor.store.subscribe((state, prev) => {
       if (state.activeSurface !== prev.activeSurface) viewer.focusSurface(state.activeSurface);
-      if (state.document.print !== prev.document.print) faceHome(viewer);
+      if (state.document.print !== prev.document.print || state.frameSide !== prev.frameSide)
+        faceFrames(viewer);
     });
     return () => {
       offSurface();
