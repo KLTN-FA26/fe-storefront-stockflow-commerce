@@ -24,7 +24,11 @@ function goodsOfProject(
     goodsKind(design.name, design.product.title) === kind;
   return [...shown.filter(named), ...shown.filter((design) => !named(design))].map((design) => {
     const { src, said = [] } = goodsOf(design);
-    return { src: src ?? drawn.get(design.id) ?? null, said, designId: design.id };
+    return {
+      src: (drawn.has(design.id) ? drawn.get(design.id) : src) ?? null,
+      said,
+      designId: design.id,
+    };
   });
 }
 

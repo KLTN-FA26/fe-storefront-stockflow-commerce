@@ -80,6 +80,16 @@ it("shows a draft by the picture this browser drew of it for the project's page"
   vi.unstubAllGlobals();
 });
 
+it("shows a returned draft as it is saved now, not by the file it was sent with", async () => {
+  const { caches } = browserFiles();
+  const drawing = new Response("the drawing", { headers: { "x-design-version": "5" } });
+  caches.set(SIGNED_IN_CACHE, new Map([["/draft-pictures/Ly", drawing]]));
+  const returned = { ...drawn("Ly", "Ly giấy trắng", "DRAFT", "/sent.webp"), version: 5 };
+  const { shown } = pictureOf("Ly mới", [returned]);
+  await vi.waitFor(() => expect(shown()).toBe("blob:page/1 Ly giấy trắng"));
+  vi.unstubAllGlobals();
+});
+
 it("shows the bare product of a design not drawn yet, and says where nothing is designed", async () => {
   const bare = pictureOf("Ly mới", [drawn("Ly", "Ly giấy trắng", "DRAFT", null)]);
   await vi.waitFor(() => expect(bare.shown()).toBe("null Ly giấy trắng"));

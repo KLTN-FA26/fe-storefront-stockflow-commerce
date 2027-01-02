@@ -229,9 +229,64 @@ it("has no picture to give without WebGL: the flat print of a cup is not a cup",
   expect(backend.get).not.toHaveBeenCalled();
 });
 
-it("shows a design that was sent by its own picture, and draws nothing", async () => {
-  const draw = pen();
-  show(draw, draft("7c1f0a00-0000-4000-8000-000000000009", 1, { previewUrl: "/sent.webp" }));
-  expect(await srcOf()).toContain("/sent.webp");
-  expect(draw).not.toHaveBeenCalled();
+const SENT = { previewUrl: "/sent.webp" };
+
+it.each(["SALES_REVIEW", "PENDING_REVIEW", "APPROVED"])(
+  "shows a design that was sent by its own picture, and draws nothing: %s",
+  async (status) => {
+    const draw = pen();
+    show(draw, draft("7c1f0a00-0000-4000-8000-000000000009", 1, { ...SENT, status }));
+    expect(await srcOf()).toContain("/sent.webp");
+    expect(draw).not.toHaveBeenCalled();
+  },
+);
+
+// Returned or withdrawn, it is a draft again and may be changed: the file is of what was sent, not of what is saved.
+describe("the picture of a design that came back to its customer", () => {
+  it("is the one sent while what is saved now is drawn, then gives way to it", async () => {
+    const id = await cupWithText(backend.store);
+    let finish = () => {};
+    const slow = vi.fn<DrawDesign>(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ picture: pictureOf("the later one"), whole: true });
+        }),
+    );
+    show(slow, draft(id, 2, SENT));
+    expect(await srcOf()).toContain("/sent.webp");
+    await waitFor(() => expect(slow).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    finish();
+    await waitFor(async () => expect(await drawingOf()).toBe("the later one"));
+  });
+
+  it("is drawn once per save, and never the older one sent on the next visit", async () => {
+    const draw = pen();
+    const id = await cupWithText(backend.store);
+    const first = show(draw, draft(id, 2, SENT));
+    await waitFor(async () => expect(await drawingOf()).toBe("drawing 1"));
+    await waitFor(() => expect(kept().size).toBe(1));
+    first.unmount();
+
+    show(draw, draft(id, 2, SENT));
+    expect(await drawingOf()).toBe("drawing 1"); // the first picture that is there
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it("is the one sent, not a drawing kept from before it was sent", async () => {
+    const id = await cupWithText(backend.store);
+    const before = show(pen(), draft(id, 1));
+    await drawingOf();
+    await waitFor(() => expect(kept().size).toBe(1));
+    before.unmount();
+
+    renderWithProviders(picture(draft(id, 4, SENT)));
+    expect(await srcOf()).toContain("/sent.webp");
+  });
+
+  it("is the one sent where this browser cannot draw it", async () => {
+    const draw = vi.fn<DrawDesign>().mockRejectedValue(new Error("no WebGL"));
+    show(draw, draft(await cupWithText(backend.store), 2, SENT));
+    await waitFor(() => expect(draw).toHaveBeenCalled(), { timeout: 3000 });
+    expect(await srcOf()).toContain("/sent.webp");
+  });
 });

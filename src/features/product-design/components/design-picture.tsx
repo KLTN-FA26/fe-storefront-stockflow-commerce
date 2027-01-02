@@ -11,7 +11,10 @@ import {
   draftPictureKeys,
   drawPicture,
   FOR_GOOD,
+  isCurrent,
   keptPictureQuery,
+  pictureOfDraft,
+  standsByItsFile,
   type DrawDesign,
 } from "../draft-pictures";
 import { goodsOf } from "./project-goods";
@@ -22,8 +25,8 @@ import type { Design } from "../types";
 const Tools = createContext<{ draw: DrawDesign; reads: QueryClient } | null>(null);
 
 /**
- * Inside, a design without a picture file is drawn, through `draw`, once it comes near the window. What a drawing reads
- * stays in a cache of its own: the studio, opened next, must read the saved document itself.
+ * Inside, a draft is drawn, through `draw`, once it comes near the window. What a drawing reads stays in a cache of its
+ * own: the studio, opened next, must read the saved document itself.
  */
 export function DraftPictures({ draw, children }: { draw: DrawDesign; children: ReactNode }) {
   const [reads] = useState(() => new QueryClient());
@@ -31,12 +34,15 @@ export function DraftPictures({ draw, children }: { draw: DrawDesign; children: 
   return <Tools value={tools}>{children}</Tools>;
 }
 
-/** The picture last drawn of a design without a file, until what was saved since is drawn too. */
-function useDraftPicture({ id, version }: Pick<Design, "id" | "version">, near: boolean) {
+/** The picture of a draft: the last there is of it, until what was saved since is drawn too. */
+function useDraftPicture(
+  { id, version, previewUrl }: Pick<Design, "id" | "version" | "previewUrl">,
+  near: boolean,
+) {
   const client = useQueryClient();
   const tools = useContext(Tools);
   const kept = useQuery({ ...keptPictureQuery(id), enabled: near });
-  const old = kept.isSuccess && (kept.data === null || kept.data.version < version);
+  const old = kept.isSuccess && !isCurrent(kept.data, version);
   const drawing = useQuery({
     queryKey: draftPictureKeys.drawing(id, version),
     queryFn:
@@ -45,7 +51,8 @@ function useDraftPicture({ id, version }: Pick<Design, "id" | "version">, near: 
         : skipToken,
     ...FOR_GOOD,
   });
-  const src = kept.data?.src ?? null;
+  // What the browser keeps is known in a moment: the file sent before it would only flash by.
+  const src = kept.isPending ? null : pictureOfDraft(kept.data, { version, previewUrl });
   const coming = kept.isPending || (old && tools !== null && !drawing.isError);
   return { src, pending: src === null && coming };
 }
@@ -54,7 +61,7 @@ type DesignPictureProps = Omit<
   ComponentProps<typeof GoodsPicture>,
   "ref" | "said" | "src" | "pending"
 > & {
-  design: Pick<Design, "id" | "version" | "previewUrl" | "product" | "variant">;
+  design: Pick<Design, "id" | "status" | "version" | "previewUrl" | "product" | "variant">;
 };
 
 function DraftPicture({ design, className, ...field }: DesignPictureProps) {
@@ -71,8 +78,11 @@ function DraftPicture({ design, className, ...field }: DesignPictureProps) {
   );
 }
 
-/** A design standing as goods: by its picture file, else by what was last drawn of it, else by its bare product. */
+/**
+ * A design standing as goods: under review or approved by the file it was sent with, a draft by what is saved now (a file
+ * it has is of an earlier sending), else by its bare product.
+ */
 export function DesignPicture({ design, ...field }: DesignPictureProps) {
-  if (design.previewUrl === null) return <DraftPicture design={design} {...field} />;
-  return <GoodsPicture {...field} {...goodsOf(design)} />;
+  if (standsByItsFile(design)) return <GoodsPicture {...field} {...goodsOf(design)} />;
+  return <DraftPicture design={design} {...field} />;
 }
