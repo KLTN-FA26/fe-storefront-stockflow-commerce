@@ -206,6 +206,7 @@ describe("the customer preview", () => {
     return {
       setModel: vi.fn(),
       setSurfaceTexture: vi.fn(),
+      setHomeAround: vi.fn(),
       resetView: vi.fn(),
       screenshot: vi.fn(async () => new Blob([bytes])),
       dispose: vi.fn(),
@@ -236,6 +237,22 @@ describe("the customer preview", () => {
     expect(viewer.screenshot).toHaveBeenCalledWith({ width: 1600, height: 1600 });
     expect(viewer.dispose).toHaveBeenCalled();
     expect(encoded).toEqual([]); // no flat picture was drawn
+  });
+
+  it.each([
+    ["TWO_SIDES", 0.25],
+    ["FULL_WRAP", 0.5],
+  ])("faces the print of a cup printed %s, not the bare front between two", async (layout, at) => {
+    const viewer = fakeViewer();
+    const doc = emptyDocument(cup12oz);
+    doc.print = { methodCode: "SCREEN", layout, underbase: false, inks: [] };
+    const printOptions = [{ ...MOCK_PRINT_OPTIONS[0]!, methodCode: "SCREEN", printLayout: layout }];
+    await renderer(doc, () => viewer, cup12oz, { printOptions }).preview(1600);
+
+    expect(viewer.setHomeAround).toHaveBeenCalledWith(expect.closeTo(at, 6));
+    const [turned] = viewer.setHomeAround.mock.invocationCallOrder;
+    const [home] = viewer.resetView.mock.invocationCallOrder;
+    expect(turned).toBeLessThan(home!);
   });
 
   describe("with a .glb model", () => {

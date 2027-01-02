@@ -4,10 +4,11 @@ import { MessageSquareWarning } from "lucide-react";
 
 import { Alert } from "@/components/shared";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 
 import { printAreaCodeSchema } from "../../engine/template/schema";
-import { describePreflightRule } from "../../preflight-messages";
+import { describePreflightRule, isBeRule } from "../../preflight-messages";
 import { printChoiceText } from "../../print-labels";
 import type { Design } from "../../types";
 import { useLocateIssue } from "./preflight-panel";
@@ -62,7 +63,9 @@ export function ReturnedBlock({ lastReturn }: { lastReturn: LastReturn }) {
         <ul className="flex flex-col gap-1 pl-6">
           {lastReturn.issues.map((issue, i) => {
             const surface = printAreaCodeSchema.safeParse(issue.surfaceCode);
-            const text = issue.note ?? describePreflightRule({ rule: issue.rule });
+            // What is wrong, then the reviewer's own words; those alone where the problem has no name ("Khác").
+            const problem = describePreflightRule({ rule: issue.rule });
+            const named = !issue.note || isBeRule(issue.rule);
             return (
               <li key={`${issue.elementId ?? issue.rule}-${i}`}>
                 <button
@@ -77,7 +80,10 @@ export function ReturnedBlock({ lastReturn }: { lastReturn: LastReturn }) {
                   }
                   className="text-ink-primary hover:bg-bg-subtle focus-visible:ring-accent min-h-11 w-full rounded-[var(--r-md)] px-2 text-left text-sm outline-none focus-visible:ring-2 disabled:hover:bg-transparent"
                 >
-                  {text}
+                  {named ? <span className="block">{problem}</span> : null}
+                  {issue.note ? (
+                    <span className={cn("block", named && "text-ink-secondary")}>{issue.note}</span>
+                  ) : null}
                 </button>
               </li>
             );
