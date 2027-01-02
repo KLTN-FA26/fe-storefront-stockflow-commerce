@@ -21,8 +21,12 @@ const openAccountLink: NavLink = {
 };
 const toLink = ({ href, label }: DeskPlace): NavLink => ({ href, label });
 
-/** A customer's own work: the header's second row. */
-export const mainLinks: NavLink[] = Object.values(DESK_PLACES).map(toLink);
+/** A customer's own work: the header's second row. The catalogue is not in it: "Sản phẩm" in the first row opens it. */
+export const mainLinks: NavLink[] = [
+  DESK_PLACES.orders,
+  DESK_PLACES.projects,
+  DESK_PLACES.payments,
+].map(toLink);
 
 /** What belongs to the company itself: behind the customer's name, a group of its own in the phone menu. */
 export const companyLinks: NavLink[] = COMPANY_PLACES.map(toLink);

@@ -24,7 +24,6 @@ export function CompanyFrame({
   return (
     <div data-full="">
       <DeskCover
-        tone="coffee"
         foot={
           <nav aria-label="Trang của công ty" className="-mx-1 flex gap-7 overflow-x-auto px-1">
             {COMPANY_PLACES.map(({ href, label }) => (

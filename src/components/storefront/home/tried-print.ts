@@ -4,7 +4,6 @@ import type { ProductCode } from "@/content/pages/products";
 
 import { DEFAULT_NAME, inkCalled, INKS, NAME_MAX } from "./cup-demo-artwork";
 import type { PrintLayout } from "./data/print-facts";
-import { QUANTITIES, type Quantity } from "./data/quantities";
 
 /** What the visitor tries on the home page: a print, and further down what it goes on. */
 export interface TriedPrint {
@@ -12,10 +11,9 @@ export interface TriedPrint {
   name: string;
   /** The picked ink, by its name. */
   ink: string;
-  /** The product put in front, the layout it stands in, and the pieces its price was asked for; missing until then. */
+  /** The product put in front and the layout it stands in; missing until then. */
   product?: ProductCode | undefined;
   layout?: PrintLayout | undefined;
-  quantity?: Quantity | undefined;
 }
 
 const KEY = "stockflow.tried-print";
@@ -57,7 +55,6 @@ function read(): TriedPrint {
         ink: ink.name,
         product: known(PRODUCTS, kept.product),
         layout: known(LAYOUTS, kept.layout),
-        quantity: QUANTITIES.find((each) => each === kept.quantity),
       };
   } catch {
     // Storage that is closed or holds something else: the page opens with its own name.

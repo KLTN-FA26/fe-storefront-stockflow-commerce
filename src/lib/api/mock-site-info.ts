@@ -21,6 +21,7 @@ export const MOCK_SELLER_PROFILE = {
 const CUPS_PAPER = ["CUP_PAPER_WHITE", "CUP_KRAFT"];
 const CUPS_PLASTIC = ["CUP_PET", "CUP_PP"];
 const BAGS = ["BAG_KRAFT_BROWN", "BAG_KRAFT_WHITE"];
+const BOXES = ["BOX_KRAFT_WHITE"];
 
 const offers = (types: string[], layouts: string[], maxColours: number) =>
   types.flatMap((productTypeCode) =>
@@ -53,6 +54,7 @@ export const MOCK_PRINT_FACTS = {
     { code: "CUP_PP", name: "Ly nhựa PP", shape: "CUP" },
     { code: "BAG_KRAFT_BROWN", name: "Túi kraft nâu", shape: "BAG" },
     { code: "BAG_KRAFT_WHITE", name: "Túi kraft trắng", shape: "BAG" },
+    { code: "BOX_KRAFT_WHITE", name: "Hộp giấy trắng", shape: "BOX" },
   ],
   methods: [
     method(
@@ -65,6 +67,7 @@ export const MOCK_PRINT_FACTS = {
         ...offers(CUPS_PAPER, ["ONE_SIDE"], 3),
         ...offers(CUPS_PLASTIC, ["ONE_SIDE", "TWO_SIDES", "FULL_WRAP"], 3),
         ...offers(BAGS, ["ONE_SIDE", "TWO_SIDES"], 3),
+        ...offers(BOXES, ["ONE_SIDE"], 3),
       ],
     ),
     method(
@@ -84,6 +87,7 @@ export const MOCK_PRINT_FACTS = {
       [
         ...offers(CUPS_PAPER, ["FULL_WRAP"], 6),
         ...offers(BAGS, ["ONE_SIDE", "TWO_SIDES", "FULL_WRAP"], 6),
+        ...offers(BOXES, ["ONE_SIDE", "FULL_WRAP"], 6),
       ],
     ),
     method(
@@ -95,6 +99,7 @@ export const MOCK_PRINT_FACTS = {
       [
         ...offers(CUPS_PAPER, ["FULL_WRAP"], 6),
         ...offers(BAGS, ["ONE_SIDE", "TWO_SIDES", "FULL_WRAP"], 6),
+        ...offers(BOXES, ["ONE_SIDE", "FULL_WRAP"], 6),
       ],
     ),
   ],

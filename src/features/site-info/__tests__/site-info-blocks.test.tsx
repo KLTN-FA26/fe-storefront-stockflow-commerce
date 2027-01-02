@@ -1,14 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MOCK_PRINT_FACTS, MOCK_SELLER_PROFILE } from "@/lib/api/mock-site-info";
 
-import {
-  PrintComparisonLive,
-  PrintMatrixLive,
-  ProductTypeFactsLive,
-} from "../components/print-live";
+import { PrintComparisonLive, PrintMatrixLive } from "../components/print-live";
 import {
   FooterLegalLive,
   SellerAddressLive,
@@ -164,84 +160,5 @@ describe("print sections", () => {
     expect(screen.getByRole("columnheader", { name: "In UV" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Tối đa 4 màu" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "In lụa" })).not.toBeInTheDocument();
-  });
-});
-
-describe("ProductTypeFacts (products page)", () => {
-  const offer = (productTypeCode: string) => ({ productTypeCode, layout: "ONE_SIDE" });
-  const facts = (flexo: unknown[]) =>
-    printFactsDtoSchema.parse({
-      productTypes: [
-        { code: "BAG_KRAFT_BROWN", name: "Túi kraft nâu", templates: [] },
-        { code: "BAG_KRAFT_WHITE", name: "Túi kraft trắng", templates: [] },
-      ],
-      methods: [
-        {
-          code: "SCREEN",
-          name: "In lụa",
-          minOrderQuantity: 1000,
-          leadTimeDays: 5,
-          offers: [offer("BAG_KRAFT_BROWN"), offer("BAG_KRAFT_WHITE")],
-        },
-        { code: "FLEXO", name: "In flexo", minOrderQuantity: 5000, offers: flexo },
-      ],
-    });
-  const both = <ProductTypeFactsLive code="BAG_KRAFT_BROWN BAG_KRAFT_WHITE" />;
-
-  it("says once what both products of a window are printed by", () => {
-    state.facts = facts([offer("BAG_KRAFT_BROWN"), offer("BAG_KRAFT_WHITE")]);
-    render(both);
-    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual([
-      "In lụa",
-      "In flexo",
-    ]);
-    expect(screen.getByRole("row", { name: /^Số lượng nên đặt/ })).toHaveTextContent(
-      "Từ 1.000 cáiTừ 5.000 cái",
-    );
-    expect(screen.getByRole("row", { name: /^Thời gian in/ })).toHaveTextContent(
-      "Khoảng 5 ngày làm việc",
-    );
-  });
-
-  it("says where on the product each method prints, and of the white ink only where they differ in it", () => {
-    state.facts = printFactsDtoSchema.parse(MOCK_PRINT_FACTS);
-    const { rerender } = render(<ProductTypeFactsLive code="CUP_PAPER_WHITE CUP_KRAFT" />);
-    const cells = (row: RegExp) =>
-      within(screen.getByRole("row", { name: row }))
-        .getAllByRole("cell")
-        .map((cell) => cell.textContent);
-    expect(cells(/^Vùng in/)).toEqual(["Một mặt", "Quấn quanh thân", "Quấn quanh thân"]);
-    expect(cells(/^Mực in/)).toEqual(["Có mực trắng", "Không có mực trắng", "Có mực trắng"]);
-    rerender(<ProductTypeFactsLive code="CUP_PET CUP_PP" />);
-    expect(cells(/^Vùng in/)).toEqual([
-      "Một mặt, hai mặt, quấn quanh thân",
-      "Hai mặt, quấn quanh thân",
-    ]);
-    expect(screen.queryByRole("rowheader", { name: "Mực in" })).not.toBeInTheDocument();
-  });
-
-  it("says it under each of them where they differ", () => {
-    state.facts = facts([offer("BAG_KRAFT_WHITE")]);
-    render(both);
-    // One table, so that their figures stand on the same lines: the brown bag's one method, then the white bag's two.
-    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual([
-      "In lụa",
-      "In lụa",
-      "In flexo",
-    ]);
-    const row = screen.getByRole("row", { name: /^Số lượng nên đặt/ });
-    expect(
-      within(row)
-        .getAllByRole("cell")
-        .map((cell) => cell.textContent),
-    ).toEqual(["Từ 1.000 cái", "Từ 1.000 cái", "Từ 5.000 cái"]);
-  });
-
-  it("says so when the call failed or does not know a product", () => {
-    const { rerender } = render(both);
-    expect(screen.getByText(/^Chưa tải được số liệu công nghệ in/)).toBeInTheDocument();
-    state.facts = facts([]);
-    rerender(<ProductTypeFactsLive code="BAG_KRAFT_BROWN NOPE" />);
-    expect(screen.getByText(/^Chưa tải được số liệu công nghệ in/)).toBeInTheDocument();
   });
 });

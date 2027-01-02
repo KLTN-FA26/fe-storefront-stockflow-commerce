@@ -24,9 +24,8 @@ import type { ReactNode } from "react";
 import type { CatalogVariantDetail } from "../types";
 
 /**
- * A variant's page (kltn-docs 13 §4.4, chốt lại 2026-12-02): the storefront shows variants, not products. The other
- * variants of its product (`siblings`) are picked beside its name; each is a page of its own (BR-19), so a pick opens
- * that page. A slug no longer on the storefront shows "no longer available" with its product's other variants (Q8). No
+ * A variant's page (kltn-docs 13 §4.4, chốt lại 2026-12-02): the storefront shows variants, not products. The page
+ * speaks of this one alone; the others of its kind stand at its foot, each a page of its own (BR-19). A slug no longer on the storefront shows "no longer available" with its product's other variants (Q8). No
  * price and no stock (13 BR-04, BR-11).
  */
 export function VariantDetailScreen({

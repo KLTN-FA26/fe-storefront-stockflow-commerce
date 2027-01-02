@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 export default function OpenAccountLayout({ children }: { children: ReactNode }) {
   return (
     <div data-fluid="" className="flex flex-1 flex-col">
-      <StorefrontShell tone="tried">{children}</StorefrontShell>
+      <StorefrontShell>{children}</StorefrontShell>
     </div>
   );
 }

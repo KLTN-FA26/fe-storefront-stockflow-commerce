@@ -26,20 +26,18 @@ interface Chosen extends Pick<TriedPrint, "ink"> {
   /** The product's code in the print configuration. */
   product?: string | null | undefined;
   layout?: PrintLayout | null | undefined;
-  quantity?: number | null | undefined;
 }
 
 const small = (text: string) => text.charAt(0).toLocaleLowerCase("vi") + text.slice(1);
 
 /**
- * One sentence of what was chosen on the way down: "Ly giấy trắng, in quấn quanh thân, 5.000 cái, mực đỏ mận." The ink
+ * One sentence of what was chosen on the way down: "Ly giấy trắng, in quấn quanh thân, mực xanh dương." The ink
  * is always known; alone it says what it does.
  */
-export function chosenWords({ product, layout, quantity, ink }: Chosen): string {
+export function chosenWords({ product, layout, ink }: Chosen): string {
   const words = [
     SEEDED_PRODUCT_TYPES.find(({ code }) => code === product)?.name,
     layout && `in ${small(LAYOUT_NAMES[layout])}`,
-    quantity && `${quantity.toLocaleString("vi-VN")} cái`,
   ].filter((each) => typeof each === "string");
   if (!words.length) return `Đang in bằng mực ${small(ink)}.`;
   const said = [...words, `mực ${small(ink)}`].join(", ");

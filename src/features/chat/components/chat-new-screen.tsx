@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import { STORE_ROUTES } from "@/constants";
-import { onTone } from "@/constants/tones";
 
 import { cn } from "@/lib/cn";
 
@@ -93,7 +92,6 @@ export function ChatNewScreen({
   return (
     <DropZone
       onFiles={canCreate ? files.add : undefined}
-      {...onTone("moss")}
       data-alone={alone ? "" : undefined}
       aria-labelledby="chat-new-title"
       className={cn(css.inks, "bg-bg-surface text-ink-primary min-h-0 flex-1 overflow-y-auto")}

@@ -9,7 +9,7 @@ import type { OrderStep } from "@/content/pages/order-process";
 
 export const YOURS = "Quý khách";
 export const OURS = "Chúng tôi";
-export const doer = "text-sub text-print-pale font-semibold";
+export const doer = "text-sub text-accent font-semibold";
 
 /** One step: its name, a sentence and its deadline. In a narrow window it also says whose turn it is where that changes. */
 export function Step({
@@ -53,7 +53,7 @@ export function Step({
         </p>
       ) : null}
       <h3 className="heading-page text-section flex gap-x-[0.5em]">
-        <span aria-hidden="true" className="text-print-pale tabular-nums">
+        <span aria-hidden="true" className="text-accent tabular-nums">
           {number}
         </span>
         <span>

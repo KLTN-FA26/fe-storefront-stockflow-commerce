@@ -9,7 +9,6 @@ export function WayBack() {
   return (
     <section
       id={id}
-      data-band=""
       aria-labelledby={`${id}-title`}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >

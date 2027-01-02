@@ -22,7 +22,7 @@ export function DesignGuidePage() {
   return (
     <PageInk of="designGuide">
       <div data-ground="slate" className="bg-bg-surface text-ink-primary">
-        <Opening id={trial.id} tone="clear" className="grid">
+        <Opening id={trial.id} className="grid">
           <div className="relative min-h-[calc(36*var(--u))]">
             <h1 className={cn(openingTitle, "absolute top-[calc(1.7*var(--u))] whitespace-nowrap")}>
               {title}

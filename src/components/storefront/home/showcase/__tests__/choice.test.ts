@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { forget, triedPrint } from "../../tried-print";
-import { chooseLayout, chooseProduct, chooseQuantity, useChoice } from "../choice";
+import { chooseLayout, chooseProduct, useChoice } from "../choice";
 import { shelfProducts } from "../facts";
 
 const PRODUCTS = shelfProducts(null);
@@ -18,9 +18,9 @@ const show = () => {
 beforeEach(() => act(() => forget()));
 
 describe("the choice at the film's end", () => {
-  it("is the first product, printed all round, a thousand of it", () => {
+  it("is the first product, printed all round", () => {
     const { now, layouts } = show();
-    expect(now()).toMatchObject({ index: 0, product: WHITE, quantity: 1000 });
+    expect(now()).toMatchObject({ index: 0, product: WHITE });
     expect(new Set(layouts())).toEqual(new Set(["FULL_WRAP"]));
     expect(triedPrint().product).toBeUndefined();
   });
@@ -30,22 +30,11 @@ describe("the choice at the film's end", () => {
     act(() => chooseProduct(PET!));
     expect(triedPrint()).toMatchObject({ product: "CUP_PET", layout: "FULL_WRAP" });
     act(() => chooseLayout(PET!, "ONE_SIDE"));
-    act(() => chooseQuantity(PET!, 5000));
     expect(triedPrint()).toMatchObject({
       product: "CUP_PET",
       layout: "ONE_SIDE",
-      quantity: 5000,
     });
-    expect(now()).toMatchObject({ index: 2, quantity: 5000 });
-  });
-
-  it("says what stands in front when only the quantity was asked for", () => {
-    act(() => chooseQuantity(WHITE, 10000));
-    expect(triedPrint()).toMatchObject({
-      product: "CUP_PAPER_WHITE",
-      layout: "FULL_WRAP",
-      quantity: 10000,
-    });
+    expect(now()).toMatchObject({ index: 2 });
   });
 
   it("leaves every product in the layout it was given, until it is forgotten", () => {

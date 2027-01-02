@@ -28,7 +28,6 @@ export function ContactPage({ phone, address }: { phone: ReactNode; address: Rea
       className="group/clock bg-bg-surface text-ink-primary"
     >
       <Opening
-        tone="slate"
         className="grid grid-cols-12 gap-x-6 py-10"
         behind={
           <Desk className="absolute inset-y-0 right-0 left-[calc(50%-var(--page-w)/2+var(--page-x)+(var(--page-w)-2*var(--page-x)+1.5rem)*5/12)]" />

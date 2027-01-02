@@ -1,16 +1,13 @@
-import { sitePageAt } from "@/constants/site-pages";
-
 import { Answer } from "./faq/answer";
 import { Wall } from "./faq/wall";
 import { Opening, openingTitle } from "./opening";
 import { PageEnding } from "./page-ending";
 import { UpdatedLine } from "./page-frame";
 
-import type { Tone } from "@/constants/tones";
 import type { Faq } from "@/content/pages/faq";
 
-/** The colour of the page a link leads to; those of the customer's account open on the visitor's own ink. */
-const toneAt = (href: string): Tone => sitePageAt(href.split("#")[0] ?? null)?.tone ?? "tried";
+/** The open answer stands on the ink the visitor picked. */
+const TONE = "tried";
 
 /**
  * The FAQ in one window: all of its questions and, beside them, the answer to the one that is open. `opens` is the one
@@ -19,15 +16,19 @@ const toneAt = (href: string): Tone => sitePageAt(href.split("#")[0] ?? null)?.t
 export function FaqPage({ faq, opens = "mau-in" }: { faq: Faq; opens?: string }) {
   return (
     <div data-ground="ochre" className="bg-bg-surface text-ink-primary">
-      <Opening tone="pale" className="grid">
+      <Opening className="grid">
         <Wall
           first={opens}
           topics={faq.groups.map(({ id, title, items }) => ({
             id,
             title,
             items: items.map((item) => {
-              const tone = toneAt(item.link.href);
-              return { id: item.id, q: item.q, tone, answer: <Answer item={item} tone={tone} /> };
+              return {
+                id: item.id,
+                q: item.q,
+                tone: TONE,
+                answer: <Answer item={item} tone={TONE} />,
+              };
             }),
           }))}
         >

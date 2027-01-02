@@ -1,7 +1,5 @@
 /*
  * The products at the journey's end. They fill the stage; the words keep to the page's column (journey.module.css).
- * What one costs is told after what it looks like: in the film in the same place, without it on a screen of its own
- * under the products.
  */
 .shelf {
   --screen: max(var(--stage-h), 34rem);
@@ -16,12 +14,7 @@
   height: var(--screen);
 }
 
-.cost {
-  position: relative;
-  height: var(--screen);
-}
-
-[data-live="true"] :is(.shelf, .goods, .side, .cost) {
+[data-live="true"] :is(.shelf, .goods, .side) {
   position: absolute;
   inset: 0;
   height: auto;
@@ -50,16 +43,6 @@
   top: 0;
   width: 100%;
   height: auto;
-}
-
-/* In the film it lies over the whole stage, and over the other words: only what is told is in the pointer's way. */
-[data-at] .cost,
-[data-at="price"] .words :is(button, a, canvas) {
-  pointer-events: none;
-}
-
-[data-at="price"] .cost > * {
-  pointer-events: auto;
 }
 
 /* The ink the camera ends in, from edge to edge. */

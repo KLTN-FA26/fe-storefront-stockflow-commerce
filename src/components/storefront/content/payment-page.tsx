@@ -21,7 +21,6 @@ export function PaymentPage() {
       <div data-ground="coffee" className="bg-bg-surface text-ink-primary">
         <Opening
           id={key.id}
-          tone="kraft"
           className="flex flex-col justify-between pt-[calc(1.7*var(--u))] pb-[calc(2.4*var(--u))]"
         >
           <div className="flex items-end gap-x-[calc(1.9*var(--u))]">

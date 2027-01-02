@@ -37,8 +37,6 @@ export function Parties({ registered }: { registered: ReactNode }) {
   return (
     <div
       id={id}
-      data-head="paper"
-      {...onTone("paper")}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >
       <div className={cn(contentContainer, "page-screen", css.sides)}>

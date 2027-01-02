@@ -1,14 +1,12 @@
 import { Suspense } from "react";
 
-import { CatalogLoading } from "@/features/catalog";
-
-import { CatalogWithFacts } from "./catalog-with-facts";
+import { CatalogLoading, CatalogScreen } from "@/features/catalog";
 
 export default function CatalogPage() {
   return (
     // nuqs reads search params: Suspense keeps the rest of the route static.
     <Suspense fallback={<CatalogLoading />}>
-      <CatalogWithFacts />
+      <CatalogScreen />
     </Suspense>
   );
 }

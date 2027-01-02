@@ -7,7 +7,7 @@ import { FILM_LENGTH, type Place, placeAt, stepAt } from "./reel";
  */
 export function mountRail(
   parts: Parts,
-  { goTo, now }: { goTo: (id: Place["id"], near?: boolean) => void; now: () => number },
+  { goTo, now }: { goTo: (id: Place["id"]) => void; now: () => number },
 ) {
   const { rail, railFill, hero, goods, told, all } = parts;
   const names = all("button", rail);
@@ -63,20 +63,10 @@ export function mountRail(
       goTo("design");
     } else if (at > placeAt("shelf").leaves + 0.1) goTo("dock");
   };
-  /** What the product in front is, and what it costs, are told in one place: the keyboard has come to the other one. */
-  const beside = (event: FocusEvent) => {
-    const target = event.target as HTMLElement;
-    if (target.tabIndex < 0 || !target.matches(":focus-visible")) return;
-    const said = target.closest<HTMLElement>("[data-copy]")?.dataset.copy;
-    const { leaves, arrives } = placeAt("price");
-    if (said === "price" && now() < arrives - 0.1) goTo("price", true);
-    if (said === "shelf" && now() > leaves + 0.1) goTo("shelf", true);
-  };
   rail.addEventListener("click", press);
   rail.addEventListener("keydown", tab);
   rail.addEventListener("focusin", focused);
   hero.addEventListener("focusin", focused);
-  goods.addEventListener("focusin", beside);
 
   return {
     /** Gives the focus to what the film has come to for it. */
@@ -108,7 +98,6 @@ export function mountRail(
       rail.removeEventListener("keydown", tab);
       rail.removeEventListener("focusin", focused);
       hero.removeEventListener("focusin", focused);
-      goods.removeEventListener("focusin", beside);
     },
   };
 }

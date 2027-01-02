@@ -17,7 +17,9 @@ import type { ReactNode } from "react";
  * everywhere on the site. Cards here have no shade: what stands in a section needs no box around it.
  */
 export function DeskFrame({ children }: { children: ReactNode }) {
-  const tone = deskToneAt(usePagePath()) ?? "moss";
+  const place = deskToneAt(usePagePath());
+  // White paper lies as a sheet on the frame, which is no ground of its own.
+  const tone = place === null || place === "white" ? "moss" : place;
   // Dialogs and lists open outside the page, on `body`: they get its paper and its inks from there.
   useEffect(() => {
     const { dataset } = document.body;

@@ -1,4 +1,5 @@
 import { SessionGuard } from "@/features/auth/components/session-guard";
+import { CatalogPhotos } from "@/features/catalog";
 
 import { GoongMapKey } from "@/components/shared/GoongMapKey";
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
@@ -14,7 +15,9 @@ export default function ChatThreadLayout({ children }: { children: ReactNode }) 
   return (
     <StorefrontShell footer={false}>
       <SessionGuard>
-        <GoongMapKey>{children}</GoongMapKey>
+        <CatalogPhotos>
+          <GoongMapKey>{children}</GoongMapKey>
+        </CatalogPhotos>
       </SessionGuard>
     </StorefrontShell>
   );

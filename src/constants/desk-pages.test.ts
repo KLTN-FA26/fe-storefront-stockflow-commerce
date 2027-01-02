@@ -9,7 +9,7 @@ const ID = "0b7d3c1e-0000-4000-8000-000000000001";
 const orders = DESK_PLACES.orders.href;
 const payments = DESK_PLACES.payments.href;
 const projects = DESK_PLACES.projects.href;
-const goods = DESK_PLACES.catalog.href;
+const goods = "/san-pham";
 
 /** Every address a signed-in customer works at, as `usePathname` gives it: without its query. */
 const PAGES = [
@@ -31,9 +31,9 @@ const PAGES = [
   [account.invoices, "indigo", payments],
   [design.projects, "slate", projects],
   [design.project(ID), "slate", projects],
-  [catalog.list, "ochre", goods],
-  [catalog.detail("ly-giay-12oz"), "ochre", goods],
-  [catalog.search, "ochre", goods],
+  [catalog.list, "white", goods],
+  [catalog.detail("ly-giay-12oz"), "white", goods],
+  [catalog.search, "white", goods],
   [account.home, "coffee", account.home],
   [account.addresses, "coffee", account.addresses],
   [`${account.addresses}/new`, "coffee", account.addresses],
@@ -50,7 +50,7 @@ describe("the colour and the place of a customer's page", () => {
 
   it("gives each entry of the header its own page, in its own colour", () => {
     for (const { href, tone } of Object.values(DESK_PLACES)) {
-      expect(deskPlaceAt(href)).toBe(href);
+      expect(deskPlaceAt(href)).toBe(href === catalog.list ? goods : href);
       expect(deskToneAt(href)).toBe(tone);
     }
     const tones = Object.values(DESK_PLACES).map(({ tone }) => tone);

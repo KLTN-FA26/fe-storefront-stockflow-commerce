@@ -4,7 +4,6 @@ import { useQueryState } from "nuqs";
 import { useEffect } from "react";
 
 import { STORE_ROUTES } from "@/constants";
-import { onTone } from "@/constants/tones";
 import { usePagePath } from "@/hooks/use-page-path";
 import { cn } from "@/lib/cn";
 
@@ -46,7 +45,6 @@ export function ChatShell({ inbox, children }: { inbox: ReactNode; children: Rea
       className={cn(css.table, "text-ink-primary")}
     >
       <aside
-        {...onTone(GROUND)}
         aria-label="Danh sách cuộc trò chuyện"
         className={cn(
           "bg-bg-surface text-ink-primary min-h-0 min-w-0 flex-col lg:flex",

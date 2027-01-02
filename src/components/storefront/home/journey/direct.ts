@@ -27,7 +27,6 @@ import {
   PLACES,
   speedAt,
   STOPS,
-  TOLD,
   WHITE,
   wordsOf,
 } from "./reel";
@@ -161,7 +160,6 @@ export function directJourney(
   const design = placeAt("design");
   const quote = placeAt("quote");
   const print = placeAt("print");
-  const price = placeAt("price");
   const on: readonly (readonly [HTMLElement | null, number, number])[] = [
     [hero, -1, design.there + 0.02],
     [desk, share("design", wordsOf("design").come)[0], quote.there],
@@ -264,9 +262,6 @@ export function directJourney(
     shelf.go(Math.min(1, Math.max(0, (now - into.from) / into.way)));
     // Unseen they are still there for the keyboard, not for the pointer.
     goods.style.pointerEvents = now < share("shelf", wordsOf("shelf").come)[0] ? "none" : "";
-    // Two blocks of words have one place beside them (product-showcase.module.css).
-    const told = now < price.leaves + TOLD.price.come[0] ? "shelf" : "price";
-    if (goods.dataset.at !== told) goods.dataset.at = told;
     rail.show(now);
   };
 
@@ -289,9 +284,8 @@ export function directJourney(
       parts.ground.style.visibility = "visible";
     }
   };
-  // The rail's names, and the way past all of it to the products, go there at once: no film is played on the way. Where
-  // only the words change the film is followed there (`near`).
-  const goTo = (id: Place["id"], near = false) => {
+  // The rail's names, and the way past all of it to the products, go there at once: no film is played on the way.
+  const goTo = (id: Place["id"]) => {
     const { index } = placeAt(id);
     if (index < 0) return;
     // What stands there is asked for now, not once the page is at rest.
@@ -299,7 +293,7 @@ export function directJourney(
     if (id === "dock") truck.ask();
     window.scrollTo({ top: begins() + STOPS[index]! * NOTCH, behavior: "instant" });
     gate.still?.();
-    if (!near) player.dissolve();
+    player.dissolve();
   };
   const rail = mountRail(parts, { goTo, now: () => Math.max(0, last) });
 

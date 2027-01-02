@@ -19,7 +19,7 @@ export interface PrintMethodFact {
 }
 
 export type PrintLayout = "ONE_SIDE" | "TWO_SIDES" | "FULL_WRAP";
-export type PrintShape = "CUP" | "BAG";
+export type PrintShape = "CUP" | "BAG" | "BOX";
 
 /** One cell of the configuration's matrix: this method prints this product type in this layout. */
 export interface PrintOffer {
@@ -66,6 +66,9 @@ const TIMEOUT_MS = 4000;
 const positive = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 
+/** The configuration calls the cake box otherwise than the site does (content/pages/products.ts). */
+const codeOf = (code: string) => (code === "BOX_KRAFT_WHITE" ? "BOX_WHITE" : code);
+
 const LAYOUTS: readonly PrintLayout[] = ["ONE_SIDE", "TWO_SIDES", "FULL_WRAP"];
 
 function offerOf(raw: unknown): PrintOffer | null {
@@ -74,7 +77,7 @@ function offerOf(raw: unknown): PrintOffer | null {
   const layout = LAYOUTS.find((known) => known === row.layout);
   return typeof row.productTypeCode === "string" && layout
     ? {
-        productTypeCode: row.productTypeCode,
+        productTypeCode: codeOf(row.productTypeCode),
         layout,
         frameWidthMm: positive(row.frameWidthMm),
         frameHeightMm: positive(row.frameHeightMm),
@@ -106,11 +109,11 @@ function productTypeOf(raw: unknown): PrintProductType | null {
   if (typeof raw !== "object" || raw === null) return null;
   const row = raw as Record<string, unknown>;
   if (typeof row.code !== "string" || typeof row.name !== "string") return null;
-  if (row.shape !== "CUP" && row.shape !== "BAG") return null;
+  if (row.shape !== "CUP" && row.shape !== "BAG" && row.shape !== "BOX") return null;
   const templates = Array.isArray(row.templates)
     ? row.templates.map(templateOf).filter((each) => each !== null)
     : [];
-  return { code: row.code, name: row.name, shape: row.shape, templates };
+  return { code: codeOf(row.code), name: row.name, shape: row.shape, templates };
 }
 
 function templateOf(raw: unknown): PrintTemplateFact | null {

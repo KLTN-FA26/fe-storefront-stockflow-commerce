@@ -28,20 +28,24 @@ export interface ShelfProduct extends PrintProductType {
 }
 
 /** There is room for so many homes in the row. */
-const MOST = 6;
+const MOST = 7;
 
 /**
  * The templates of a type that are of the goods it is pictured by, the one it is shown in first: of several sizes the
- * middle one. The configuration has bowls and boxes under the types of cups and bags, whose sizes are not theirs.
+ * middle one. The configuration has bowls under the types of cups, whose sizes are not theirs; a box has its own type.
  */
-function ownTemplates({ name, templates }: PrintProductType): PrintProductType["templates"] {
+function ownTemplates({ name, shape, templates }: PrintProductType): PrintProductType["templates"] {
   const kind = goodsKind(name);
   const own = templates
-    .filter(({ variantName }) => !variantName || goodsKind(variantName) === kind)
+    .filter(({ variantName }) => shape === "BOX" || !variantName || goodsKind(variantName) === kind)
     .sort((a, b) => bySize(goodsSize(a.variantName ?? ""), goodsSize(b.variantName ?? "")));
   const [usual] = own.splice(Math.floor((own.length - 1) / 2), 1);
   return usual ? [usual, ...own] : [];
 }
+
+/** Printed on one side a box is printed on its lid, and its photograph shows the front: that print cannot be drawn. */
+const drawn = ({ shape }: PrintProductType, { layout }: LayoutRow) =>
+  shape !== "BOX" || layout === "FULL_WRAP";
 
 /** The products of the print configuration that have a photograph; its seed, without sizes, while it is silent. */
 export function shelfProducts(facts: PrintFacts | null): ShelfProduct[] {
@@ -49,8 +53,9 @@ export function shelfProducts(facts: PrintFacts | null): ShelfProduct[] {
   return types
     .flatMap((type) => {
       const look = PRODUCT_LOOKS[type.code];
-      const layouts = facts ? layoutsOf(facts, type.code) : (SEEDED_LAYOUTS[type.code] ?? []);
-      return look && look.shape === type.shape && layouts.length > 0
+      const printed = facts ? layoutsOf(facts, type.code) : (SEEDED_LAYOUTS[type.code] ?? []);
+      const layouts = printed.filter((row) => drawn(type, row));
+      return look && (look.shape === "CUP") === (type.shape === "CUP") && layouts.length > 0
         ? [
             {
               ...type,

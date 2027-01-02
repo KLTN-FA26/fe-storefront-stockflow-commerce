@@ -21,7 +21,7 @@ export function SortSelect({
         // Its own slot: the desk gives every field of a form a field's box (desk.css).
         data-slot="sort-trigger"
         aria-label="Sắp xếp theo"
-        className="text-ink-primary [&>svg]:text-ink-primary cursor-pointer gap-2 rounded-[var(--r-sm)] border-0 bg-transparent px-0 shadow-none data-[size=default]:h-12 dark:bg-transparent dark:hover:bg-transparent"
+        className="text-ink-primary [&>svg]:text-ink-primary cursor-pointer gap-2 rounded-[var(--r-sm)] border-0 bg-transparent px-0 shadow-none data-[size=default]:h-12"
       >
         <span aria-hidden="true" className="text-support text-ink-secondary">
           Sắp xếp

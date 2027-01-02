@@ -35,14 +35,13 @@ describe("what the visitor tries", () => {
     tryPrint({ name: "Cà Phê Sáng", ink: OTHER.name });
     expect(worn()).toBe(OTHER.colour);
     expect(root.style.getPropertyValue("--tried-second")).toBe(OTHER.second);
-    tryPrint({ product: "CUP_PET", layout: "TWO_SIDES", quantity: 5000 });
+    tryPrint({ product: "CUP_PET", layout: "TWO_SIDES" });
     const next = await open();
     expect(next.triedPrint()).toEqual({
       name: "Cà Phê Sáng",
       ink: OTHER.name,
       product: "CUP_PET",
       layout: "TWO_SIDES",
-      quantity: 5000,
     });
     expect(next.isOwn(next.triedPrint())).toBe(true);
   });
@@ -59,9 +58,9 @@ describe("what the visitor tries", () => {
 describe("what an earlier visit has kept", () => {
   it("is read as it was written before products were kept too", async () => {
     const { triedPrint } = await open({ name: "Trà Ngọc", ink: OTHER.name });
-    const { product, layout, quantity, ...rest } = triedPrint();
+    const { product, layout, ...rest } = triedPrint();
     expect(rest).toEqual({ name: "Trà Ngọc", ink: OTHER.name });
-    expect([product, layout, quantity]).toEqual([undefined, undefined, undefined]);
+    expect([product, layout]).toEqual([undefined, undefined]);
   });
 
   it("is taken no further than it is known", async () => {
@@ -70,7 +69,6 @@ describe("what an earlier visit has kept", () => {
       ink: OTHER.name,
       product: "toString",
       layout: "DIAGONAL",
-      quantity: 7,
     });
     expect(triedPrint()).toEqual({ name: "A".repeat(NAME_MAX), ink: OTHER.name });
   });
@@ -99,7 +97,6 @@ describe("having it forgotten", () => {
         ink: OTHER.name,
         product: "CUP_PP",
         layout: "ONE_SIDE",
-        quantity: 10000,
       }),
     );
     root.dataset.tried = "own";

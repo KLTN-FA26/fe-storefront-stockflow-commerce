@@ -2,7 +2,9 @@ import Image from "next/image";
 
 import { PRODUCTS } from "@/content/pages/products";
 
-const { carton } = PRODUCTS;
+import { UpdatedLine } from "../page-frame";
+
+const { carton, updated } = PRODUCTS;
 
 /** How an order counts, beside the packing table seen from above. */
 export function Carton() {
@@ -10,10 +12,9 @@ export function Carton() {
     <section
       id={carton.id}
       aria-labelledby={`${carton.id}-title`}
-      data-stop=""
-      className="page-screen grid scroll-mt-[var(--header-h)] grid-cols-[7fr_5fr]"
+      className="lg:page-screen grid scroll-mt-[var(--header-h)] lg:grid-cols-[7fr_5fr]"
     >
-      <div className="relative overflow-clip">
+      <div className="relative overflow-clip max-lg:h-64">
         <Image
           src={carton.picture.src}
           alt={carton.picture.alt}
@@ -23,7 +24,7 @@ export function Carton() {
           className="object-cover object-right"
         />
       </div>
-      <div className="flex max-w-[38rem] flex-col justify-center py-10 pr-[var(--page-x)] pl-16">
+      <div className="flex max-w-[38rem] flex-col justify-center px-4 py-10 sm:px-6 lg:pr-[var(--page-x)] lg:pl-16">
         <h2 id={`${carton.id}-title`} className="heading-page text-chapter">
           {carton.title}
         </h2>
@@ -32,7 +33,7 @@ export function Carton() {
             {text}
           </p>
         ))}
-        <p className="text-support text-ink-secondary mt-8 text-pretty">{carton.note}</p>
+        <UpdatedLine date={updated} className="mt-8" />
       </div>
     </section>
   );

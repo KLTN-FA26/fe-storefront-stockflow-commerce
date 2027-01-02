@@ -6,7 +6,7 @@ import { placeAt } from "../reel";
 
 const one = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 
-/** The products with the two blocks of words beside them, and the film at the moment `at`. */
+/** The products with the words beside them, and the film at the moment `at`. */
 function goods() {
   document.body.innerHTML = `
     <div id="hero"></div>
@@ -14,7 +14,6 @@ function goods() {
     <div id="goods">
       <div data-copy="row"><button id="product">Ly giấy trắng</button></div>
       <div data-copy="shelf"><button id="layout">Một mặt</button></div>
-      <div data-copy="price"><h2 id="title" tabindex="-1"></h2><input id="quantity" type="radio" /></div>
     </div>`;
   const film = { at: 0 };
   const goTo = vi.fn();
@@ -53,37 +52,5 @@ describe("the names at the film's foot, before the first stage", () => {
     expect(goTo).toHaveBeenLastCalledWith("design");
     rail.show(0);
     expect(one("#rail").style.pointerEvents).toBe("");
-  });
-});
-
-describe("the keyboard beside the products", () => {
-  const [shelf, price] = [placeAt("shelf").arrives, placeAt("price").arrives];
-
-  it("takes the film along to the words it has come to, without going through the dark", () => {
-    const { film, goTo } = goods();
-    film.at = shelf;
-    one("#layout").focus();
-    expect(goTo).not.toHaveBeenCalled();
-    one("#quantity").focus();
-    expect(goTo).toHaveBeenLastCalledWith("price", true);
-    film.at = price;
-    goTo.mockClear();
-    one("#quantity").blur();
-    one("#quantity").focus();
-    expect(goTo).not.toHaveBeenCalled();
-    one("#layout").focus();
-    expect(goTo).toHaveBeenLastCalledWith("shelf", true);
-  });
-
-  it("stays where it is for the products, which stand at both places, and for a heading a link has led to", () => {
-    const { film, goTo, rail } = goods();
-    film.at = price;
-    one("#product").focus();
-    film.at = shelf;
-    one("#title").focus();
-    expect(goTo).not.toHaveBeenCalled();
-    rail.dispose();
-    one("#quantity").focus();
-    expect(goTo).not.toHaveBeenCalled();
   });
 });

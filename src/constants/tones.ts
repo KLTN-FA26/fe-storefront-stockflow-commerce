@@ -14,15 +14,15 @@ export const TONES = {
   slate: { ground: "var(--ground-slate)", words: "paper" },
   night: { ground: "var(--stock-ink)", words: "paper" },
   film: { ground: "var(--ground-film)", words: "paper" },
-  /** The ink the visitor picked for their own print (home/tried-print.ts); each of the six carries paper words at 8.7:1. */
+  /** The ink the visitor picked for their own print (home/tried-print.ts); each of the six carries paper words at 5.5:1 and up. */
   tried: { ground: "var(--tried-ink)", words: "paper" },
   ochre: { ground: "var(--ground-ochre)", words: "ink" },
   pale: { ground: "var(--print-pale)", words: "ink" },
   kraft: { ground: "var(--stock-kraft)", words: "ink" },
   clear: { ground: "var(--stock-clear)", words: "ink" },
   paper: { ground: "var(--stock-paper)", words: "ink" },
-  /** The white of a sheet that fills the window, in both themes. */
-  white: { ground: "var(--stock-white)", words: "ink" },
+  /** The white of a sheet that fills the window. */
+  white: { ground: "var(--page-white)", words: "ink" },
 } as const;
 
 export type Tone = keyof typeof TONES;

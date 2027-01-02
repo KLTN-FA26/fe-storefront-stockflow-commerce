@@ -13,12 +13,12 @@ export const ABOUT = {
     hint: "Mỗi màu có bản in riêng. Bấm vào ô màu để bỏ hoặc in lại.",
     /** What the second ink of a print is called, by the name of its first (cup-print/artwork.ts). */
     second: {
-      "Đỏ mận": "Xanh lá",
-      "Xanh thông": "Đỏ đô",
-      "Đỏ gạch": "Cam đất",
-      "Xanh chàm": "Vàng đồng",
-      "Xanh rêu": "Vàng cát",
-      "Nâu cà phê": "Nâu sữa",
+      "Xanh dương": "Vàng",
+      "Hồng sen": "Vàng",
+      Cam: "Vàng",
+      "Xanh chàm": "Xanh lơ",
+      "Xanh lá": "Vàng",
+      Đen: "Hồng",
     } as Readonly<Record<string, string>>,
   },
   /** What a customer should know of the company: first where it prints, line by line as large as the column. */

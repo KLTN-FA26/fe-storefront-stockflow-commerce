@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { DELIVERY } from "@/content/pages/delivery";
 import { cn } from "@/lib/cn";
 
@@ -15,7 +14,7 @@ import css from "./scene.module.css";
 export function DeliveryScene() {
   const { title, price, receive } = DELIVERY;
   return (
-    <header {...onTone("ochre")} className={cn(css.scene, "bg-bg-surface text-ink-primary")}>
+    <header className={cn(css.scene, "bg-bg-surface text-ink-primary")}>
       <span id={receive.id} className={css.landing} />
       <div className={css.stage}>
         <div className={cn(css.window, css.leaving)}>

@@ -13,7 +13,7 @@ export function ProjectsCover({
   foot?: ReactNode;
 }) {
   return (
-    <DeskCover tone="slate" aside={aside} foot={foot}>
+    <DeskCover aside={aside} foot={foot}>
       <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
         <div>
           <DeskTitle>Dự án thiết kế</DeskTitle>

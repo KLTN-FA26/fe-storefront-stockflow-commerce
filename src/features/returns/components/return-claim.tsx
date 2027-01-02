@@ -97,7 +97,10 @@ function ClaimPhotos({ request }: { request: CustomerReturn }) {
       )}
       {picked.length > 0 ? (
         // On the lower edge of the window: the photos just picked are tall, and may push their button out of it.
-        <div className="bg-bg-surface border-border-default sticky bottom-0 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t py-4">
+        <div
+          data-bottom-bar=""
+          className="bg-bg-surface border-border-default sticky bottom-0 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t py-4"
+        >
           <Button type="button" disabled={uploads.busy} onClick={() => void send()}>
             {uploads.busy ? "Đang tải ảnh..." : `Gửi ${picked.length} ảnh`}
           </Button>

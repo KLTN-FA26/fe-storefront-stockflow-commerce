@@ -7,7 +7,7 @@ const bar = "bg-bg-subtle rounded-[var(--r-sm)]";
 export function OrderTaskSkeleton({ label }: { label: string }) {
   return (
     <div data-full="" role="status" aria-label={label}>
-      <DeskCover tone="moss">
+      <DeskCover>
         <div aria-hidden="true" className="lg:min-h-[9.5rem]">
           <span className={cn(bar, "mt-12 block h-14 w-full max-w-[30rem]")} />
           <span className={cn(bar, "mt-4 block h-6 w-72")} />

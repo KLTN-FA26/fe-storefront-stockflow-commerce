@@ -112,13 +112,6 @@ describe("the way through the pages", () => {
     expect(new Set(seen).size).toBe(SITE_PAGE_LIST.length);
     expect(seen.at(-1)).toBe("contact");
   });
-
-  it("never ends on the colour a page itself opened on, nor shows one twice in a menu", () => {
-    for (const key of Object.keys(SITE_PAGES) as SitePageKey[])
-      expect(nextPage(key)?.tone).not.toBe(SITE_PAGES[key].tone);
-    for (const menu of [GUIDE_PAGES, POLICY_PAGES])
-      expect(new Set(menu.map(({ tone }) => tone)).size).toBe(menu.length);
-  });
 });
 
 describe("what a page is said to hold", () => {

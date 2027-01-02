@@ -54,7 +54,6 @@ export function writeScript(parts: Parts, band: BandStage) {
     const signed = placeAt("signed");
     const print = placeAt("print");
     const shelf = placeAt("shelf");
-    const price = placeAt("price");
 
     /** What fades in is not seen before, unless it only comes back (`back`). */
     const fade = (
@@ -217,9 +216,6 @@ export function writeScript(parts: Parts, band: BandStage) {
     fade(all('[data-copy="shelf"]', goods), share("shelf", last.come), 1);
     fade(all('[data-copy="row"]', goods), share("shelf", [0.72, 0.82]), 1);
 
-    // ---- what the one in front costs: in the place of what was said of it, and nothing else moves
-    fade(all('[data-copy="shelf"]', goods), after(price.leaves, TOLD.price.go), 0);
-    fade(all('[data-copy="price"]', goods), after(price.leaves, TOLD.price.come), 1);
     // From here the products follow the camera themselves (shelf.ts).
     timeline.set({}, {}, FILM_LENGTH);
   }, parts.host);

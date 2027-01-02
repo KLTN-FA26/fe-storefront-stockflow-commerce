@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { TERMS } from "@/content/pages/terms";
 import { cn } from "@/lib/cn";
 
@@ -22,8 +21,6 @@ export function Limits() {
     <section
       id={id}
       aria-labelledby={`${id}-ten`}
-      data-head="coffee"
-      {...onTone("coffee")}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >
       <div
@@ -44,7 +41,7 @@ export function Limits() {
           {items.map(({ days, text }) => (
             <li key={text} className={cell}>
               <p
-                className="heading-page text-print-pale -ml-[0.05em] self-end leading-[0.72] tabular-nums"
+                className="heading-page text-accent -ml-[0.05em] self-end leading-[0.72] tabular-nums"
                 style={{ fontSize: sizeOf(days) }}
               >
                 {days}

@@ -1,5 +1,3 @@
-import type { Tone } from "./tones";
-
 /**
  * The public content pages (plan SO-DO-TRANG.md §1, owner brief 22/12/2026): the one list the session guard, the
  * header, the footer, the sitemap and robots read, so a page added here is open to visitors and listed everywhere.
@@ -8,75 +6,44 @@ import type { Tone } from "./tones";
 export interface SitePage {
   href: string;
   label: string;
-  /** The colour the page opens on. */
-  tone: Tone;
   /** What one comes for, in a few words: under the page's name in a menu and at the end of the page before it. */
   says: string;
 }
 
-const page = <Href extends string>(href: Href, label: string, tone: Tone, says: string) => ({
+const page = <Href extends string>(href: Href, label: string, says: string) => ({
   href,
   label,
-  tone,
   says,
 });
 
 export const SITE_PAGES = {
-  about: page("/gioi-thieu", "Giới thiệu", "paper", "Công ty in ly giấy, ly nhựa và túi kraft"),
-  products: page("/san-pham", "Sản phẩm", "moss", "Ly, tô, hộp bánh và túi giấy"),
-  materials: page(
-    "/chat-lieu",
-    "Chất liệu",
-    "kraft",
-    "Màu in trên giấy trắng, giấy kraft và nhựa trong",
-  ),
-  printMethods: page(
-    "/phuong-phap-in",
-    "Công nghệ in",
-    "paper",
-    "In lụa, offset khô, offset và flexo",
-  ),
+  about: page("/gioi-thieu", "Giới thiệu", "Công ty in ly giấy, ly nhựa và túi kraft"),
+  products: page("/san-pham", "Sản phẩm", "Ly, tô, hộp bánh và túi giấy"),
+  materials: page("/chat-lieu", "Chất liệu", "Màu in trên giấy trắng, giấy kraft và nhựa trong"),
+  printMethods: page("/phuong-phap-in", "Công nghệ in", "In lụa, offset khô, offset và flexo"),
   designGuide: page(
     "/huong-dan-thiet-ke",
     "Hướng dẫn thiết kế",
-    "clear",
     "Ảnh từ 300 DPI ở kích thước in thực tế",
   ),
-  printSamples: page(
-    "/mau-in-thu",
-    "Duyệt mẫu in",
-    "wine",
-    "2 lần in mẫu miễn phí cho mỗi mặt hàng",
-  ),
+  printSamples: page("/mau-in-thu", "Duyệt mẫu in", "2 lần in mẫu miễn phí cho mỗi mặt hàng"),
   orderProcess: page(
     "/quy-trinh-dat-hang",
     "Quy trình đặt hàng",
-    "indigo",
     "12 bước, từ mở tài khoản đến thanh toán",
   ),
-  payment: page(
-    "/thanh-toan",
-    "Thanh toán",
-    "kraft",
-    "Chuyển khoản theo từng đợt ghi trong hợp đồng",
-  ),
-  cancellation: page("/huy-don", "Hủy đơn hàng", "paper", "0 đồng khi chưa sản xuất hàng loạt"),
-  delivery: page("/giao-hang", "Giao hàng", "ochre", "Phí vận chuyển đã gồm trong đơn giá"),
+  payment: page("/thanh-toan", "Thanh toán", "Chuyển khoản theo từng đợt ghi trong hợp đồng"),
+  cancellation: page("/huy-don", "Hủy đơn hàng", "0 đồng khi chưa sản xuất hàng loạt"),
+  delivery: page("/giao-hang", "Giao hàng", "Phí vận chuyển đã gồm trong đơn giá"),
   returns: page(
     "/tra-hang-khieu-nai",
     "Trả hàng và khiếu nại",
-    "brick",
     "7 ngày kể từ ngày giao để gửi yêu cầu",
   ),
-  terms: page(
-    "/dieu-khoan",
-    "Điều khoản giao dịch",
-    "coffee",
-    "Dung sai, bảo hành và mức phạt mặc định",
-  ),
-  privacy: page("/bao-mat", "Bảo vệ dữ liệu cá nhân", "night", "Dữ liệu nào được lưu và để làm gì"),
-  faq: page("/cau-hoi-thuong-gap", "Câu hỏi thường gặp", "pale", "22 câu trả lời ngắn"),
-  contact: page("/lien-he", "Liên hệ", "slate", "Điện thoại, chat và địa chỉ"),
+  terms: page("/dieu-khoan", "Điều khoản giao dịch", "Dung sai, bảo hành và mức phạt mặc định"),
+  privacy: page("/bao-mat", "Bảo vệ dữ liệu cá nhân", "Dữ liệu nào được lưu và để làm gì"),
+  faq: page("/cau-hoi-thuong-gap", "Câu hỏi thường gặp", "22 câu trả lời ngắn"),
+  contact: page("/lien-he", "Liên hệ", "Điện thoại, chat và địa chỉ"),
 } as const satisfies Record<string, SitePage>;
 
 export type SitePageKey = keyof typeof SITE_PAGES;
@@ -117,7 +84,6 @@ export const sitePageAt = (pathname: string | null): SitePage | undefined =>
  * and follows the hand all the way.
  */
 export const TURNED_PAGES: readonly (string | null)[] = [
-  SITE_PAGES.products.href,
   SITE_PAGES.printMethods.href,
   SITE_PAGES.materials.href,
   SITE_PAGES.orderProcess.href,

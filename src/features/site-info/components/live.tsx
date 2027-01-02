@@ -66,10 +66,3 @@ const Matrix = lazy(() =>
 export function PrintMatrixLive() {
   return <Matrix />;
 }
-
-const TypeFacts = lazy(() =>
-  import("./print-live").then((module) => ({ default: module.ProductTypeFactsLive })),
-);
-export function ProductTypeFactsLive({ code }: { code: string }) {
-  return <TypeFacts code={code} />;
-}

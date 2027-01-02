@@ -3,10 +3,10 @@
  * follow one another differ, and none stands on a ground of its own colour.
  */
 export const PAGE_INKS = {
-  account: "Nâu cà phê",
-  designGuide: "Xanh thông",
+  account: "Đen",
+  designGuide: "Hồng sen",
   payment: "Xanh chàm",
-  printMethods: "Đỏ gạch",
-  printSamples: "Xanh rêu",
+  printMethods: "Cam",
+  printSamples: "Xanh lá",
   signIn: "Xanh chàm",
 } as const;

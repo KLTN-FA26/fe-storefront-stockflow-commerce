@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 import { inkHalf, onInk } from "@/components/storefront/auth/split";
 import { TriedCup } from "@/components/storefront/auth/tried-cup";
@@ -21,10 +20,7 @@ const VISITOR = "[[data-session=customer]_&]:hidden";
  */
 export function AccountInk({ company, sent }: { company: string; sent: boolean }) {
   return (
-    <header
-      {...onTone("tried")}
-      className={cn(inkHalf, "bg-bg-surface text-ink-primary overflow-clip")}
-    >
+    <header className={cn(inkHalf, "bg-bg-surface text-ink-primary overflow-clip")}>
       <div
         className={cn(
           onInk,

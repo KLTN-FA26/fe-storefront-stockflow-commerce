@@ -2,14 +2,14 @@ import { cn } from "@/lib/cn";
 
 /**
  * Puts the shared form parts inside it on the page's paper: the public pages' type sizes, field edges that are seen
- * (3.4:1 in both themes, where the hairline of the signed-in pages has 1.3:1) and the site's one focus ring. Set on a
+ * (3.4:1, where the hairline of the signed-in pages has 1.3:1) and the site's one focus ring. Set on a
  * wrapper, so a screen written for the signed-in pages takes it over unchanged.
  */
 export const paperForm = cn(
   "text-pretty",
   "[--field-line:color-mix(in_srgb,var(--ink-primary)_52%,var(--bg-surface))]",
-  // Bare paper in the light; in the dark a field is a shade lighter than what it lies on.
-  "[--field:transparent] dark:[--field:color-mix(in_srgb,var(--ink-primary)_6%,var(--bg-surface))]",
+  // Bare paper.
+  "[--field:transparent] ",
   "[--input:var(--field-line)] [--muted-foreground:var(--ink-tertiary)] [--ring:var(--brand)]",
   "[--primary-foreground:var(--bg-surface)] [--primary:var(--brand)]",
   "[--danger:var(--danger-ink)] [--destructive:var(--danger-ink)]",

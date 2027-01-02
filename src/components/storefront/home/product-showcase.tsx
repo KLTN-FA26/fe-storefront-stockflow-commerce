@@ -5,9 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PrintFacts } from "./data/print-facts";
 import type { SheetHandle } from "./flat-sheet";
 import css from "./product-showcase.module.css";
-import { chooseLayout, chooseProduct, chooseQuantity, useChoice } from "./showcase/choice";
+import { chooseLayout, chooseProduct, useChoice } from "./showcase/choice";
 import { shelfProducts } from "./showcase/facts";
-import { PriceWords } from "./showcase/price-words";
 import { ProductRow } from "./showcase/product-row";
 import { ShelfWords } from "./showcase/shelf-words";
 import { type Bodies, mountStage, type ShelfStage } from "./showcase/stage";
@@ -24,11 +23,10 @@ const PANEL = "shelf-panel";
 export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
   const products = useMemo(() => shelfProducts(facts), [facts]);
   const { printedName: name, ink } = useShopName();
-  const { index, product, layoutOf, quantity } = useChoice(products);
+  const { index, product, layoutOf } = useChoice(products);
   const host = useRef<HTMLElement>(null);
   const goods = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
-  const cost = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const stage = useRef<ShelfStage | null>(null);
@@ -46,19 +44,16 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
       host: host.current,
       goods: goods.current,
       side: side.current,
-      cost: cost.current,
       words: words.current,
       field: field.current,
     };
-    if (!parts.host || !parts.goods || !parts.side || !parts.cost || !parts.words || !parts.field)
-      return;
+    if (!parts.host || !parts.goods || !parts.side || !parts.words || !parts.field) return;
     const made = mountStage(
       products,
       {
         host: parts.host,
         goods: parts.goods,
         side: parts.side,
-        cost: parts.cost,
         words: parts.words,
         field: parts.field,
         laid: setBodies,
@@ -131,15 +126,6 @@ export function ProductShowcase({ facts }: { facts: PrintFacts | null }) {
         <p className="sr-only" aria-live="polite">
           {told}
         </p>
-      </div>
-      <div ref={cost} className={css.cost}>
-        <PriceWords
-          product={product}
-          layout={layouts[index]!}
-          facts={facts}
-          quantity={quantity}
-          onQuantity={(pieces) => chooseQuantity(product, pieces)}
-        />
       </div>
       <div ref={field} aria-hidden className={css.field} />
     </section>

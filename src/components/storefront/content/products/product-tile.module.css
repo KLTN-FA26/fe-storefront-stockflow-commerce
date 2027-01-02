@@ -1,0 +1,57 @@
+/* Products two in a row, edge to edge: the words on the page's own edge, the thing at the seam between the two. */
+.tile {
+  --place: 54%;
+  --tall: 20rem;
+  display: grid;
+  overflow: clip;
+}
+
+.picture {
+  position: relative;
+  justify-self: center;
+  width: min(100%, var(--tall));
+}
+
+@media (width >= 40rem) and (width < 64rem) {
+  .tile {
+    grid-template: 1fr / 1fr 1fr;
+  }
+}
+
+@media (width >= 80rem) {
+  .tile {
+    --tall: 32rem;
+    --edge: max(var(--page-x), 100% - var(--page-w) / 2);
+    grid-template: 1fr / var(--edge) 1fr var(--place);
+    min-height: 37rem;
+  }
+
+  .tile:nth-child(even) {
+    grid-template-columns: var(--place) 1fr var(--edge);
+  }
+
+  /* Over the air of the picture, which has the same ground. */
+  .words {
+    z-index: 1;
+    grid-area: 1 / 2;
+  }
+
+  .picture {
+    grid-area: 1 / 3;
+  }
+
+  /* A cup or a bag is narrower than its picture: the air beside it may reach under the words. */
+  .tile:not([data-wide]) .picture {
+    width: var(--tall);
+  }
+
+  .tile:nth-child(even) .picture {
+    grid-column: 1;
+  }
+
+  /* The last of an odd number has the whole window. */
+  .tile:last-child:nth-child(odd) {
+    --edge: max(var(--page-x), 50% - var(--page-w) / 2);
+    grid-template-columns: var(--edge) 1fr 1fr var(--edge);
+  }
+}

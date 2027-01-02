@@ -34,9 +34,9 @@ describe("Letter", () => {
   });
 
   it("erases the name from the tab at once, and holds it nowhere once the bars are over it", () => {
-    act(() => tryPrint({ name: NAME, ink: "Xanh thông" }));
+    act(() => tryPrint({ name: NAME, ink: "Hồng sen" }));
     const { container } = render(<Letter />);
-    expect(screen.getByText("Xanh thông")).toBeInTheDocument();
+    expect(screen.getByText("Hồng sen")).toBeInTheDocument();
 
     press(letter.actions.name);
     expect(sessionStorage.getItem(KEY)).toBeNull();
@@ -44,7 +44,7 @@ describe("Letter", () => {
 
     barsOver();
     expect(container.innerHTML).not.toContain(NAME);
-    expect(container.innerHTML).not.toContain("Xanh thông");
+    expect(container.innerHTML).not.toContain("Hồng sen");
     expect(screen.getByRole("status")).toHaveTextContent(letter.spoken.name);
     expect(screen.getByText(letter.gone.says)).toBeInTheDocument();
   });
@@ -63,7 +63,7 @@ describe("Letter", () => {
   });
 
   it("speaks of the ink alone where no name was typed, and starts over once it is erased", () => {
-    act(() => tryPrint({ ink: "Xanh thông" }));
+    act(() => tryPrint({ ink: "Hồng sen" }));
     render(<Letter />);
     expect(screen.getByText(letter.ink.says)).toBeInTheDocument();
 

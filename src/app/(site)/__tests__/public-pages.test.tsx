@@ -19,7 +19,6 @@ vi.mock("@/lib/auth/use-signed-in", () => ({
   useSignedIn: () => false,
   useHasSession: () => false,
 }));
-vi.mock("@/components/storefront/theme-toggle", () => ({ ThemeToggle: () => null }));
 
 /** Every page of the app as a route pattern: folders in parentheses are not in the URL, `[x]` takes any segment. */
 function routes(dir: string, prefix = ""): string[] {
@@ -141,7 +140,7 @@ describe("public pages", () => {
         "dich-vu-ngoai",
         "trang-xac-minh",
       ],
-      "/san-pham": ["theo-thung", "gia", "xem-mau"],
+      "/san-pham": ["theo-thung"],
       "/phuong-phap-in": ["so-sanh", "so-luong", "loai-hang", "ai-chon"],
       "/chat-lieu": ["tung-loai", "mau-tren-nen"],
       "/quy-trinh-dat-hang": [

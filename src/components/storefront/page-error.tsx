@@ -16,8 +16,8 @@ export function PageError({ retry }: { retry: () => void }) {
     <section
       role="alert"
       data-fluid=""
-      data-head="coffee"
-      {...onTone("coffee")}
+      data-head="white"
+      {...onTone("white")}
       className="page-screen bg-bg-surface text-ink-primary grid"
     >
       <div className={cn(contentContainer, "flex flex-col justify-center")}>

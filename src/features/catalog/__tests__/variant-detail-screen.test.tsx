@@ -59,12 +59,12 @@ describe("VariantDetailScreen: a variant's page, no price, no stock (kltn-docs 1
     );
   });
 
-  it("goes back to its own place among the goods of its kind", async () => {
+  it("goes back to the goods of its kind", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
     await named(WHITE_NAME);
     expect(screen.getByRole("link", { name: "Ly giấy trắng" })).toHaveAttribute(
       "href",
-      `/catalog?kind=cup-paper-white&size=${WHITE}`,
+      "/catalog?kind=cup-paper-white",
     );
   });
 
@@ -90,26 +90,6 @@ describe("VariantDetailScreen: a variant's page, no price, no stock (kltn-docs 1
     release();
     expect(await screen.findByRole("button", { name: "Xem ảnh 1" })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Đang tải ảnh sản phẩm" })).not.toBeInTheDocument();
-  });
-
-  it("offers the product's other variants beside its name, each a page of its own", async () => {
-    renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    await named(WHITE_NAME);
-    const colours = screen.getByRole("navigation", { name: "Màu" });
-    expect(within(colours).getByRole("link", { name: "Trắng" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(within(colours).getByRole("link", { name: "Kraft" })).toHaveAttribute(
-      "href",
-      "/catalog/variants/cup-paper-8oz-kraft",
-    );
-  });
-
-  it("offers no pick for a product with one variant", async () => {
-    renderWithProviders(<VariantDetailScreen slug="cup-pet-500ml" />);
-    await named("Ly nhựa PET 500 ml");
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
   it("shows brand, attributes and the variant's own description, else its product's; no category", async () => {
@@ -153,32 +133,16 @@ describe("VariantDetailScreen: a variant's page, no price, no stock (kltn-docs 1
     expect(container.querySelector("a[href^='javascript']")).toBeNull();
   });
 
-  it("shows the market's price for goods that have one, and nothing of it for the others", async () => {
-    const { unmount } = renderWithProviders(<VariantDetailScreen slug="cup-pet-500ml" />);
-    expect(
-      await screen.findByRole("region", { name: "Giá tham khảo thị trường" }),
-    ).toHaveTextContent("Đây không phải giá của chúng tôi.");
-    unmount();
+  it("speaks of this variant alone; the others of its kind and product stand at its foot", async () => {
     renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    await named(WHITE_NAME);
-    expect(
-      screen.queryByRole("region", { name: "Giá tham khảo thị trường" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("shows other goods to go on to, without its own product's", async () => {
-    renderWithProviders(<VariantDetailScreen slug={WHITE} />);
-    const others = await screen.findByRole("list", { name: "Sản phẩm khác" });
-    const titles = within(others)
-      .getAllByRole("heading")
-      .map((heading) => heading.textContent);
-    expect(titles).toHaveLength(3);
-    expect(
-      within(others)
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href"))
-        .filter((href) => href?.startsWith("/catalog/variants/cup-paper-8oz")),
-    ).toEqual([]);
+    const title = await named(WHITE_NAME);
+    const related = await screen.findByRole("region", { name: "Mẫu khác cùng loại" });
+    const links = within(related)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(links).toContain("/catalog/variants/cup-paper-8oz-kraft");
+    expect(links).not.toContain(`/catalog/variants/${WHITE}`);
+    expect(title.closest("header")?.querySelector('a[href^="/catalog/variants/"]')).toBeNull();
   });
 
   it("asks a visitor to sign in and calls nothing", async () => {

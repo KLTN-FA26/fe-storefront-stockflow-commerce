@@ -31,7 +31,7 @@ export function VerificationPage({
 }) {
   return (
     <div data-full="">
-      <DeskCover tone="moss" className="pt-10">
+      <DeskCover className="pt-10">
         {found ? <p className="text-support text-ink-secondary">{NAME}</p> : null}
         <DeskTitle className="mt-1">{found ?? NAME}</DeskTitle>
         {about ? (

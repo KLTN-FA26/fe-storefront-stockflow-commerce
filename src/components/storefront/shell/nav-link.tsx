@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from "react";
 
+import { deskPlaceAt } from "@/constants/desk-pages";
 import { usePagePath } from "@/hooks/use-page-path";
 import { cn } from "@/lib/cn";
 
@@ -40,13 +41,15 @@ type NavLinkProps = Omit<ComponentProps<typeof IntentLink>, "href" | "className"
 export function NavLink({
   href,
   siblings,
-  place,
+  place: given,
   className,
   currentClassName,
   idleClassName,
   ...rest
 }: NavLinkProps) {
-  const own = currentHref(usePagePath(), siblings);
+  const pathname = usePagePath();
+  const place = given ?? deskPlaceAt(pathname);
+  const own = currentHref(pathname, siblings);
   const current = own === href ? "page" : own === null && place === href ? "true" : undefined;
   return (
     <IntentLink

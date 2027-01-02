@@ -23,21 +23,14 @@ export interface ProductEntry {
 /** The place of a product on the page, also what other pages link to and what the catalogue calls it in its address. */
 export const productAnchor = (code: ProductCode) => code.toLowerCase().replaceAll("_", "-");
 
-/** The print configuration has no type of its own for a bowl and a box: they are set up as goods of the same stock. */
-const PRINTED_AS: Partial<Record<ProductCode, ProductCode>> = {
+/** Where the print configuration calls it otherwise: a bowl has no type of its own, it is set up as a kraft cup. */
+const PRINTED_AS: Partial<Record<ProductCode, string>> = {
   BOWL_KRAFT: "CUP_KRAFT",
-  BOX_WHITE: "BAG_KRAFT_WHITE",
+  BOX_WHITE: "BOX_KRAFT_WHITE",
 };
 
 /** The product type of the print configuration (print-facts) that says how a product is printed. */
-export const printTypeOf = (code: ProductCode): ProductCode => PRINTED_AS[code] ?? code;
-
-/** One term of the price, and how it is joined to what stands before it; the sum itself comes first, without a sign. */
-export interface PriceTerm {
-  sign?: "=" | "×" | "+";
-  term: string;
-  note?: string;
-}
+export const printTypeOf = (code: ProductCode): string => PRINTED_AS[code] ?? code;
 
 /** The product of an anchor somebody's address names; nothing for one there is none of. */
 export const productAt = (anchor: string | null) =>
@@ -50,15 +43,6 @@ export const PRODUCTS = {
     "Nhận in theo thiết kế: ly giấy trắng, ly giấy kraft, ly nhựa PET, ly nhựa PP, tô giấy kraft, hộp bánh, túi kraft nâu, túi kraft trắng. Đặt theo thùng.",
   updated: "2026-12-25",
   summary: ["Ly, tô, hộp bánh và túi giấy, in theo thiết kế của doanh nghiệp."],
-  /** In its place for a customer, whom a product leads to its sizes in the catalogue. */
-  invitation: "Chọn một sản phẩm để xem kích thước và bắt đầu thiết kế.",
-  pickSize: "Chọn kích thước",
-  /** The visitor's own name and ink, printed on all of them. */
-  brand: {
-    name: "Tên thương hiệu",
-    inks: "Màu mực",
-    note: "Tên và màu mực được in lên các sản phẩm bên dưới.",
-  },
   items: [
     {
       code: "CUP_PAPER_WHITE",
@@ -112,34 +96,5 @@ export const PRODUCTS = {
       "Số lượng trên báo giá, đơn hàng và hợp đồng được tính theo nguyên thùng. Báo giá ghi giá mỗi thùng, số cái trong thùng và giá tính ra mỗi cái.",
       "Mỗi mặt hàng có số thùng tối thiểu riêng; nhân viên kinh doanh thông báo khi tiếp nhận yêu cầu.",
     ],
-    /** What the quantities and the days over it are; said once on the page. */
-    note: "Số lượng nên đặt và thời gian in của từng công nghệ là số liệu tham khảo; chúng tôi vẫn nhận đơn hàng có số lượng ít hơn.",
-  },
-  price: {
-    id: "gia",
-    title: "Cơ cấu giá",
-    /** What a quote's table counts, in its own order: goods by the carton, then the fees, then the tax on both. */
-    terms: [
-      { term: "Tổng cộng thanh toán" },
-      { sign: "=", term: "số thùng" },
-      { sign: "×", term: "đơn giá mỗi thùng", note: "Đã gồm vận chuyển đến địa điểm giao hàng." },
-      { sign: "+", term: "phí khuôn, bản in" },
-      {
-        sign: "+",
-        term: "phụ phí theo thùng",
-        note: "Hai khoản phí này, nếu có, ghi thành dòng riêng.",
-      },
-      { sign: "+", term: "thuế GTGT", note: "Tính trên hàng hóa và các khoản phí (nếu có)." },
-    ] as readonly PriceTerm[],
-    market:
-      "Tham khảo [giá thị trường](/#gia-thi-truong) của từng sản phẩm, do các đơn vị khác công bố.",
-  },
-  /** Sizes and packing are in the catalogue, which opens for customers only. */
-  models: {
-    id: "xem-mau",
-    customer:
-      "Dung tích, kích thước và quy cách đóng thùng của từng mẫu có trong [Danh mục đặt in](/catalog).",
-    visitor:
-      "Dung tích, kích thước và quy cách đóng thùng của từng mẫu: hỏi nhân viên kinh doanh tại trang [Liên hệ](/lien-he).",
   },
 } as const;

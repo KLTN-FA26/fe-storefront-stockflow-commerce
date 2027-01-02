@@ -61,7 +61,6 @@ export function ReturnCover({
   const { state, says } = returnStanding(request);
   return (
     <DeskCover
-      tone="moss"
       aside={
         awaited ? (
           <ReturnParcel request={request} goods={first} />

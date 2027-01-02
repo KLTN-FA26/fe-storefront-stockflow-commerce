@@ -35,7 +35,6 @@ export function Stages() {
     <header
       id={key.id}
       data-stop=""
-      {...onTone("paper")}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >
       <div className={contentContainer}>

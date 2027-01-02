@@ -29,7 +29,6 @@ const LEG_TO: Partial<Record<Place["id"], Leg>> = {
   warehouse: "warehouse",
   dock: "dock",
   shelf: "dock",
-  price: "dock",
   ink: "dock",
 };
 

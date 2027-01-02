@@ -64,8 +64,8 @@ function Shelf({
 }) {
   return (
     <>
-      <p className={cn("heading-page text-chapter text-print-pale mt-10", css.who, className)}>
-        {who} <span className="text-stock-paper font-normal">{steps} bước</span>
+      <p className={cn("heading-page text-chapter text-accent mt-10", css.who, className)}>
+        {who} <span className="text-ink-primary font-normal">{steps} bước</span>
       </p>
       <ul className={cn("mt-6 flex items-end gap-x-3 sm:gap-x-8 lg:contents", css.things)}>
         {things.map(({ thing, label, step }) => {
@@ -118,7 +118,7 @@ export function OpeningStage() {
   const steps = phases.flatMap((phase) => phase.steps);
   const yours = steps.filter((step) => step.yours).length;
   return (
-    <Opening tone="indigo" className="py-10 lg:static lg:py-0">
+    <Opening className="py-10 lg:static lg:py-0">
       <div className={css.stage}>
         <svg
           aria-hidden="true"

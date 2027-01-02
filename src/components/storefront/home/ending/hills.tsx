@@ -14,12 +14,7 @@ import { PRINT } from "./print-lines";
  */
 export function Hills() {
   return (
-    <div
-      data-head="tried"
-      {...onTone("tried")}
-      aria-hidden="true"
-      className={cn("bg-bg-surface", css.hills)}
-    >
+    <div {...onTone("tried")} aria-hidden="true" className={cn("bg-bg-surface", css.hills)}>
       <svg
         viewBox={PRINT.viewBox}
         style={{ "--wide": PRINT.size.wide, "--high": PRINT.size.high } as CSSProperties}

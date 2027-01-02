@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { hasErrorCode } from "@/lib/api/describe-error";
 import { QUERY_TIMES } from "@/lib/api/query-client";
@@ -23,7 +23,7 @@ export const catalogKeys = {
   variantList: (params: CatalogListParams) => [...catalogKeys.variantLists(), params] as const,
   whole: (sort: CatalogListParams["sort"]) =>
     [...catalogKeys.variantLists(), "whole", sort ?? null] as const,
-  designableSlugs: () => [...catalogKeys.all, "designable-slugs"] as const,
+  products: () => [...catalogKeys.all, "products"] as const,
   variant: (slug: string) => [...catalogKeys.all, "variant", slug] as const,
   variantGallery: (slug: string) => [...catalogKeys.all, "variant-gallery", slug] as const,
   alternatives: (slug: string) => [...catalogKeys.all, "alternatives", slug] as const,
@@ -55,42 +55,43 @@ export function useWholeCatalog(sort: CatalogListParams["sort"], enabled = true)
 }
 
 /**
+ * The products as the back end groups them, with the variants a design may start on: all we sell, since everything is
+ * printed to the customer's design (kltn-docs 01 BR-19).
+ * shortcut: the first page alone, the BE's most (50 products); read the rest when the shop carries more.
+ */
+export function useCatalogProducts(enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.products(),
+    queryFn: ({ signal }) =>
+      getDesignableProducts({ page: 1, size: DESIGNABLE_PAGE_SIZE_MAX }, signal),
+    enabled,
+    retry: retryTransient,
+    ...QUERY_TIMES.list,
+  });
+}
+
+/**
  * Whether a design can start on a variant. A card does not say it, the list of the designable goods does: undefined until
  * it is read. A list longer than one page, or one that could not be read, answers yes to all: the design tool then says
  * no by itself.
  */
 export function useMayDesign(enabled = true): (slug: string) => boolean | undefined {
-  const { data, isError } = useQuery({
-    queryKey: catalogKeys.designableSlugs(),
-    queryFn: async ({ signal }) => {
-      const page = await getDesignableProducts({ page: 1, size: DESIGNABLE_PAGE_SIZE_MAX }, signal);
-      return page.hasNext
-        ? null
-        : page.items.flatMap(({ variants }) => variants.map(({ slug }) => slug));
-    },
-    enabled,
-    retry: retryTransient,
-    ...QUERY_TIMES.list,
-  });
+  const { data, isError } = useCatalogProducts(enabled);
   // The list as last read holds, even when reading it again fails.
-  return (slug) => data?.includes(slug) ?? (data === null || isError ? true : undefined);
+  return (slug) => {
+    if (!data) return isError ? true : undefined;
+    return data.hasNext || data.items.some(({ variants }) => variants.some((v) => v.slug === slug));
+  };
 }
 
-const variantQuery = (slug: string) =>
-  queryOptions({
+export function useCatalogVariant(slug: string, enabled = true) {
+  return useQuery({
     queryKey: catalogKeys.variant(slug),
     queryFn: ({ signal }) => getCatalogVariant(slug, signal),
+    enabled,
     retry: retryTransient,
     ...QUERY_TIMES.detail,
   });
-
-export const useCatalogVariant = (slug: string, enabled = true) =>
-  useQuery({ ...variantQuery(slug), enabled });
-
-/** Reads a variant before it is asked for, so that what is said of it is there when it is picked. */
-export function usePrepareVariant(): (slug: string) => void {
-  const client = useQueryClient();
-  return (slug) => void client.prefetchQuery(variantQuery(slug));
 }
 
 export function useCatalogVariantGallery(slug: string, enabled = true) {

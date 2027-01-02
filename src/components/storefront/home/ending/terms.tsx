@@ -12,6 +12,10 @@ import { ORDER_BAND, STRETCHES } from "./order-band";
 import { Term, underlined } from "./term";
 import css from "./terms.module.css";
 
+/** White paper, and all on it in the ink of the visitor's own cup, as the page ends (closing.tsx). */
+const WHITE = onTone("white");
+const inInk = { ...WHITE.style, "--ink-primary": "var(--tried-ink)" } as CSSProperties;
+
 const STAGES = [...new Set(TERMS_LEDGER.map((row) => row.from))];
 const ANSWERS = FAQ.groups.reduce((count, group) => count + group.items.length, 0);
 
@@ -21,14 +25,14 @@ const COLUMNS = {
 } as CSSProperties;
 
 /**
- * What the contract says by default, each where on the order's way it holds. The film has just gone into the ink of the
- * visitor's cup: this is the same ink, and the order's time a band of paper left bare in it.
+ * What the contract says by default, each where on the order's way it holds. The order's time
+ * is a band in the ink of the visitor's cup.
  */
 export function Terms() {
   return (
     <section
-      data-head="tried"
-      {...onTone("tried")}
+      {...WHITE}
+      style={inInk}
       aria-labelledby="terms-title"
       className={cn("bg-bg-surface text-ink-primary", css.terms)}
     >

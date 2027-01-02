@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 import { PAYMENT } from "@/content/pages/payment";
 
@@ -14,8 +13,6 @@ export function Reminders() {
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      data-head="coffee"
-      {...onTone("coffee")}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >
       <div

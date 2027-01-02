@@ -24,7 +24,6 @@ export function WhiteStars({ edges }: { edges: readonly string[] }) {
     <section
       id={id}
       data-stop=""
-      data-head="tried"
       aria-labelledby={`${id}-title`}
       className={cn(
         css["white-screen"],

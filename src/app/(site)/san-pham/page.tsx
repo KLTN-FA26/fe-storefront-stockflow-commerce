@@ -1,9 +1,10 @@
-import { ProductTypeFacts } from "@/features/site-info/components/product-facts";
 import { JsonLd } from "@/components/storefront/json-ld";
 import { ProductsPage } from "@/components/storefront/content/products-page";
 import { productAnchor, PRODUCTS } from "@/content/pages/products";
 import { pageMetadata, SITE_URL } from "@/content/metadata";
 import { pageStructuredData } from "@/content/structured-data";
+
+import { CustomerCatalogLive } from "./customer-catalog-live";
 
 export const metadata = pageMetadata("/san-pham", PRODUCTS);
 
@@ -23,7 +24,7 @@ export default function ProductsRoutePage() {
   return (
     <>
       <JsonLd data={{ ...pageStructuredData("products"), mainEntity: list }} />
-      <ProductsPage factsOf={(codes) => <ProductTypeFacts codes={codes} />} />
+      <ProductsPage catalogue={<CustomerCatalogLive />} />
     </>
   );
 }

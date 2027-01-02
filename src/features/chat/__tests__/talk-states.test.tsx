@@ -4,9 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
-import { renderWithProviders, signIn, signOut } from "@/test/render";
+import { renderWithProviders, signOut } from "@/test/render";
 
-import { ChatHeaderLink } from "../components/chat-entry";
 import { ChatThreadScreen } from "../components/chat-thread-screen";
 import { personName } from "../deal-schemas";
 
@@ -126,26 +125,6 @@ describe("rating a talk that is over", () => {
         comment: "Trả lời nhanh",
       }),
     );
-  });
-});
-
-describe("the chat in the header", () => {
-  const link = () => screen.findByRole("link", { name: /^Chat tư vấn/ });
-
-  it("counts what is unread, and is marked on every page of the chat", async () => {
-    signIn();
-    pathname = `/chat/${CONVERSATION_ID}`;
-    renderWithProviders(<ChatHeaderLink className="" />);
-    expect(await link()).toHaveAttribute("aria-current", "page");
-    expect(
-      await screen.findByRole("link", { name: "Chat tư vấn, 4 tin nhắn chưa đọc" }),
-    ).toHaveAttribute("href", "/chat");
-  });
-
-  it.each(["/account/orders", "/chat-lieu"])("is not marked on %s", async (elsewhere) => {
-    pathname = elsewhere;
-    renderWithProviders(<ChatHeaderLink className="" />);
-    expect(await link()).not.toHaveAttribute("aria-current");
   });
 });
 

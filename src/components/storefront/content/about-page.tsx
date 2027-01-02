@@ -21,7 +21,6 @@ export function AboutPage({ imprint }: { imprint: ReactNode }) {
   return (
     <div data-ground="slate" className={cn(css.press, "bg-bg-surface text-ink-primary")}>
       <Opening
-        tone="paper"
         className="flex"
         behind={
           <PressSheet className="absolute top-5 right-0 bottom-0 left-[calc(50%-var(--page-w)/2+var(--page-x)+(var(--page-w)-2*var(--page-x))*0.385)] [--piece:28svh]" />

@@ -10,15 +10,17 @@ export interface AppState {
   setWarehouseId: (id: WarehouseId | null) => void;
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
-  theme: "light" | "dark" | "system";
-  setTheme: (t: "light" | "dark" | "system") => void;
   locale: "vi" | "en";
   setLocale: (l: "vi" | "en") => void;
   muted: boolean;
   toggleMuted: () => void;
 }
 
-const storageEmpty = { getItem: () => null, setItem: () => {}, removeItem: () => {} } as unknown as Storage;
+const storageEmpty = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+} as unknown as Storage;
 
 export const useAppStore = create<AppState>()(
   persist(
@@ -27,8 +29,6 @@ export const useAppStore = create<AppState>()(
       setWarehouseId: (id) => set({ warehouseId: id }),
       sidebarCollapsed: false,
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
-      theme: "system",
-      setTheme: (theme) => set({ theme }),
       locale: "vi",
       setLocale: (locale) => set({ locale }),
       muted: false,
@@ -42,7 +42,6 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => ({
         warehouseId: state.warehouseId,
         sidebarCollapsed: state.sidebarCollapsed,
-        theme: state.theme,
         locale: state.locale,
         muted: state.muted,
       }),

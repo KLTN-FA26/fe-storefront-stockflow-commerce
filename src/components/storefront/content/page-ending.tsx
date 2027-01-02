@@ -3,7 +3,6 @@ import { Fragment } from "react";
 
 import { APP_ROUTES } from "@/constants";
 import { nextPage, SITE_PAGES, type SitePage, type SitePageKey } from "@/constants/site-pages";
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 
 import { cta } from "../cta";
@@ -21,7 +20,6 @@ const OPEN_ACCOUNT: SitePage & { lines: readonly string[] } = {
   href: APP_ROUTES.openAccount,
   label: "Mở tài khoản doanh nghiệp",
   lines: ["Mở tài khoản", "doanh nghiệp"],
-  tone: "tried",
   says: "Báo giá và hợp đồng được lập trong tài khoản",
 };
 
@@ -42,12 +40,7 @@ function Next({
     ({ href }) => href !== page.href && href !== SITE_PAGES[from].href,
   );
   return (
-    <div
-      data-head={page.tone}
-      data-passage-field=""
-      {...onTone(page.tone)}
-      className="bg-bg-surface text-ink-primary relative grid"
-    >
+    <div className="bg-bg-surface text-ink-primary relative grid">
       <div
         className={cn(
           contentContainer,
@@ -58,7 +51,6 @@ function Next({
         {/* The whole field leads there; the buttons lie on it. */}
         <IntentLink
           href={page.href}
-          data-passage=""
           className="group/next justify-self-start rounded-[var(--r-sm)] after:absolute after:inset-0 after:content-[''] lg:col-start-1 lg:row-start-1"
         >
           <span
@@ -105,8 +97,7 @@ function Next({
 }
 
 /**
- * The end of a page is the beginning of the next: its name as wide as the column, on the colour it opens on. Pressed,
- * that field grows into the page (shell/passage.tsx). With the footer under it, it is exactly one window more.
+ * The end of a page is the beginning of the next: its name as wide as the column. With the footer under it, it is exactly one window more.
  */
 export function PageEnding({ from }: { from: SitePageKey }) {
   const next = nextPage(from);

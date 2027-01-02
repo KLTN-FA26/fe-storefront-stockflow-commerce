@@ -30,7 +30,7 @@ function FooterColumn({ title, links }: { title: string; links: readonly NavLink
 
 /**
  * The foot of every page, as the last leaf of a book says who printed it: the company and its telephone, then every page
- * once. One dark sheet in both themes, so the last colour of the page above it is what one sees.
+ * once. One dark sheet, so the last colour of the page above it is what one sees.
  */
 export function SiteFooter() {
   const year = new Date().getFullYear();

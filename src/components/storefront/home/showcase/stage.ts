@@ -45,9 +45,8 @@ interface Parts {
   host: HTMLElement;
   goods: HTMLElement;
   field: HTMLElement;
-  /** Everything that is read or pressed, and what the one in front costs; they leave as one. */
+  /** Everything that is read or pressed; they leave as one. */
   side: HTMLElement;
-  cost: HTMLElement;
   /** The box of words, by which the page's column is measured. */
   words: HTMLElement;
   /** The ground has been laid out anew: what each product covers at home and in front. */
@@ -67,7 +66,7 @@ const show = (element: HTMLElement, visible: boolean) => {
  * one in front. All of it is transforms of pictures drawn beforehand (printing.ts, close-up.ts).
  */
 export function mountStage(products: readonly Shown[], parts: Parts, first = 0) {
-  const { host, goods, field, side, cost, words } = parts;
+  const { host, goods, field, side, words } = parts;
   const things = products.map((each) => thingOf(each.look));
   const boxes = products.map(() => goods.appendChild(document.createElement("div")));
   const items: Item[] = products.map(({ code, look }, index) => ({
@@ -167,7 +166,7 @@ export function mountStage(products: readonly Shown[], parts: Parts, first = 0) 
     // Until all of them stand a product may pass where another's name is written: the names wait for that.
     const stand = over < STANDS && items.every(({ out }) => out === 0 || out === 1);
     if ("stand" in side.dataset !== stand) side.toggleAttribute("data-stand", stand);
-    side.style.opacity = cost.style.opacity = String(left);
+    side.style.opacity = String(left);
     // What has left is not to be reached any more, by hand or by key.
     if (host.inert !== (left === 0)) host.inert = left === 0;
     field.style.opacity = String(evened(into, way));

@@ -110,20 +110,6 @@
     white-space: normal;
   }
 }
-:root[data-theme="dark"]
-  :is([data-desk]:not(body), body[data-desk] > [data-slot="dialog-content"])
-  :is(
-    [data-slot="input"],
-    [data-slot="textarea"],
-    [data-slot="select-trigger"],
-    [data-slot="input-group"],
-    [data-field],
-    [data-slot="checkbox"]:not([data-state="checked"]),
-    [data-slot="radio-group-item"]
-  ) {
-  background: var(--bg-subtle);
-}
-
 /* What opens over the page lies on it as one more sheet: square corners, a sheet's shade, the page's type. */
 body[data-desk] > [data-slot="dialog-overlay"] {
   /* Black and not the brown of the ink: a veil with a colour of its own turns the page's ground into another one. */
@@ -160,22 +146,6 @@ body[data-desk] > [data-slot="dialog-content"] {
     background: none;
   }
 }
-/* In the dark no shade parts it from the page: it is a step lighter, has an edge, and its fields are sunk into it. */
-:root[data-theme="dark"] body[data-desk] > [data-slot="dialog-content"] {
-  border: 1px solid var(--border-strong);
-  background: color-mix(in srgb, var(--ink-primary) 8%, var(--bg-surface));
-  :is(
-    [data-slot="input"],
-    [data-slot="textarea"],
-    [data-slot="select-trigger"],
-    [data-slot="input-group"],
-    [data-field],
-    [data-slot="checkbox"]:not([data-state="checked"]),
-    [data-slot="radio-group-item"]
-  ) {
-    background: var(--bg-surface);
-  }
-}
 body[data-desk]
   :is(
     [data-slot="select-content"],
@@ -185,17 +155,6 @@ body[data-desk]
   border-radius: var(--r-sm);
   font-size: var(--text-note);
   box-shadow: var(--sh-leaf);
-}
-/* In the dark a shade shows nothing: what lies over the page is the lighter for it, and has an edge. */
-:root[data-theme="dark"]
-  body[data-desk]
-  :is(
-    [data-slot="select-content"],
-    [data-slot="popover-content"],
-    [data-slot="dropdown-menu-content"]
-  ) {
-  border: 1px solid var(--border-strong);
-  background: color-mix(in srgb, var(--ink-primary) 8%, var(--bg-surface));
 }
 body[data-desk] :is([data-slot="select-item"], [data-slot="dropdown-menu-item"]) {
   min-height: 2.75rem;

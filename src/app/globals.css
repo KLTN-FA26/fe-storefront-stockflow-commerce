@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* The site has one theme, the light one: nothing sets `.dark`. Kept so the primitives' `dark:` never follows the device. */
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================================
@@ -36,7 +37,7 @@
   /* 4.59:1 on --bg-muted, 5.24:1 on white (WCAG 1.4.3, SF-UX-1) */
   --ink-tertiary: #6b6d66;
   --ink-inverse: #ffffff;
-  /* Text on a surface that stays white in both themes (the VietQR plate): not redefined for dark on purpose. */
+  /* Text on a white surface (the VietQR plate). */
   --ink-on-light: #3d3f3a;
   --brand: #1a1b18;
   --brand-hover: #000000;
@@ -75,8 +76,7 @@
   /* The footer from 1280px up, where its columns stand side by side: at least this tall, whatever has loaded of it. */
   --footer-h: 24rem;
   /*
-   * The inks and stocks the public pages show. Printed matter does not change with the page's theme, so neither do
-   * these: four inks that print well solid on paper and kraft, and the grounds they are printed on.
+   * The inks and stocks the public pages show: four inks that print well solid on paper and kraft, and the grounds they are printed on.
    */
   --print-brick: #a93a22;
   --print-indigo: #213f78;
@@ -92,14 +92,16 @@
   /* The dark the home page's film is shot in. */
   --ground-film: #0f0d0b;
   /* The two inks of the print the visitor tries (cup-print/artwork.ts): the first pair until another is picked. */
-  --tried-ink: #6b1526;
-  --tried-second: #1b4a39;
+  --tried-ink: #0b5c9e;
+  --tried-second: #ffd948;
   /* Light enough to be lost on kraft. */
   --print-pale: #f0d9a0;
-  /* Brick for words and thin lines on the page itself: lifted in the dark theme (6:1). */
+  /* Brick for words and thin lines on the page itself. */
   --ink-mark: var(--print-brick);
   /* Words on the light stocks: 7:1 on kraft. */
   --stock-ink: #20140f;
+  /* The ground every page lies on: a step under the white of cards and sheets, which pure white would glare beside. */
+  --page-white: #f5f5f3;
   --stock-white: #fbfaf7;
   --stock-paper: #f4efe5;
   --stock-kraft: #b98958;
@@ -151,40 +153,12 @@
   font-size: clamp(100%, min(100vw / 115.8, 100svh / 57.5), 150%);
 }
 
-/* Dark */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --ink-mark: #e08a70;
-  --bg-base: #0e0f11;
-  --bg-surface: #17181b;
-  --bg-subtle: #1f2124;
-  --bg-muted: #2a2c30;
-  --border-default: #2e3034;
-  --border-strong: #3d4045;
-  --ink-primary: #f4f4f1;
-  --ink-secondary: #a8aaa3;
-  /* 5.03:1 on --bg-muted, 6.39:1 on --bg-surface */
-  --ink-tertiary: #9a9c94;
-  --ink-inverse: #1a1b18;
-  --brand: #f4f4f1;
-  --brand-hover: #ffffff;
-  --accent: #4ea6f0;
-  /* >= 5.5:1 on every dark surface and on the 5% / 10% tint */
-  --positive-ink: #5fd08f;
-  --info-ink: #7ab8ef;
-  --warning-ink: #f2b052;
-  --danger-ink: #f58b8b;
-  --neutral-ink: #b4b6ae;
-  --special-ink: #b9a3ec;
-}
-
 /*
- * A public page has a ground of its own, one of the inks: its opening stands on the ink itself, and what is read rests
- * on warm paper (light) or on a calm dark of the same hue. Set on a wrapper, the tokens inside follow, links included.
- * Text >= 7:1, notes and links >= 4.9:1 on every surface below.
+ * Every page lies on white (owner, 02/01/2027); what is left of a page's own colour is its accent. Set on a wrapper, the
+ * tokens inside follow, links included.
  */
 [data-ground] {
-  --bg-surface: #fbf8f1;
+  --bg-surface: var(--page-white);
   --bg-subtle: #f4eee1;
   --bg-muted: #ebe2d1;
   --border-default: #dfd5c3;
@@ -193,120 +167,34 @@
   --ink-secondary: #574840;
   --ink-tertiary: #6a5a4f;
   --brand: var(--ink-primary);
-  --on-ground: var(--stock-paper);
-  --ground-mark: var(--print-pale);
   /* The customer's own part of a procedure, apart from the company's. */
   --yours: var(--ink-mark);
 }
 [data-ground="moss"] {
   --accent: var(--print-moss);
-  --ground: var(--ground-moss);
 }
 [data-ground="indigo"] {
   --accent: var(--print-indigo);
-  --ground: var(--print-indigo);
 }
 [data-ground="brick"] {
   --accent: var(--print-brick);
-  --ground: var(--print-brick);
 }
 [data-ground="coffee"] {
   --accent: #7a4a2f;
-  --ground: var(--print-coffee);
 }
 [data-ground="wine"] {
   --accent: #7d1d32;
-  --ground: var(--ground-wine);
 }
 [data-ground="ochre"] {
   --accent: #7c5110;
-  --ground: var(--ground-ochre);
-  --on-ground: var(--stock-ink);
-  --ground-mark: var(--ground-wine);
 }
 [data-ground="slate"] {
   --accent: #2c5567;
-  --ground: var(--ground-slate);
-}
-:root[data-theme="dark"] [data-ground] {
-  --ink-primary: #f6f1e7;
-  --ink-secondary: #c2bbad;
-  --ink-tertiary: #a69f92;
-}
-:root[data-theme="dark"] [data-ground="moss"] {
-  --bg-surface: #121a15;
-  --bg-subtle: #19241d;
-  --bg-muted: #223028;
-  --border-default: #2c3b32;
-  --border-strong: #415448;
-  --accent: #a9d0b4;
-}
-:root[data-theme="dark"] [data-ground="indigo"] {
-  --bg-surface: #10151f;
-  --bg-subtle: #171f2d;
-  --bg-muted: #202a3b;
-  --border-default: #29344a;
-  --border-strong: #3d4b66;
-  --accent: #a9c4f0;
-}
-:root[data-theme="dark"] [data-ground="brick"] {
-  --bg-surface: #1c1310;
-  --bg-subtle: #271a16;
-  --bg-muted: #33231d;
-  --border-default: #402c25;
-  --border-strong: #5a4036;
-  --accent: #f0a78f;
-}
-:root[data-theme="dark"] [data-ground="coffee"] {
-  /* The ink itself: these pages have screens and a footer on it, and two almost equal darks would meet there. */
-  --bg-surface: var(--stock-ink);
-  --bg-subtle: #2a1d17;
-  --bg-muted: #37281f;
-  --border-default: #45352b;
-  --border-strong: #604d41;
-  --accent: #e6b78c;
-}
-:root[data-theme="dark"] [data-ground="wine"] {
-  --bg-surface: #1a1012;
-  --bg-subtle: #25171a;
-  --bg-muted: #322024;
-  --border-default: #422a2f;
-  --border-strong: #5e3d44;
-  --accent: #f0a6af;
-}
-:root[data-theme="dark"] [data-ground="ochre"] {
-  --bg-surface: #17130b;
-  --bg-subtle: #211b10;
-  --bg-muted: #2d2516;
-  --border-default: #3b3121;
-  --border-strong: #554731;
-  --accent: #ecc374;
-}
-:root[data-theme="dark"] [data-ground="slate"] {
-  --bg-surface: #11171a;
-  --bg-subtle: #182024;
-  --bg-muted: #222c31;
-  --border-default: #2c383e;
-  --border-strong: #43535a;
-  --accent: #a9cedb;
 }
 
 /*
- * A stretch of a page on the page's own colour: the tokens follow the ground, so whatever is set there reads the same as
- * on paper. Text >= 5.5:1, notes and marks >= 4.5:1 on every ground.
- */
-[data-ground] [data-band] {
-  --bg-surface: var(--ground);
-  --ink-primary: var(--on-ground);
-  --ink-secondary: color-mix(in srgb, var(--on-ground) 88%, var(--ground));
-  --border-default: color-mix(in srgb, var(--on-ground) 26%, var(--ground));
-  --border-strong: color-mix(in srgb, var(--on-ground) 48%, var(--ground));
-  --accent: var(--ground-mark);
-  --yours: var(--ground-mark);
-}
-/*
  * What stands on a tone given to it (`onTone`, constants/tones.ts): the header over a screen, a menu's leaf, the way to
- * the next page, the footer. The same in both themes, as printed matter is.
+ * the next page, the footer.
  */
 [data-words] {
   --ink-primary: var(--stock-paper);
@@ -327,7 +215,7 @@
   --ink-primary: var(--stock-ink);
   --m-ink: var(--ground-wine);
 }
-/* A sheet of paper keeps its own inks in both themes and on every ground. */
+/* A sheet of paper keeps its own inks on every ground. */
 [data-ground] [data-sheet] {
   --bg-surface: var(--stock-white);
   --bg-subtle: var(--stock-paper);
@@ -340,7 +228,7 @@
   --border-strong: #a8957a;
   --accent: var(--print-indigo);
   --brand: var(--stock-ink);
-  /* The states' inks for paper, as at the root: the dark theme's are made for a dark ground. */
+  /* The states' inks for paper, as at the root. */
   --ink-mark: var(--print-brick);
   --positive-ink: #146c3a;
   --info-ink: #1d5f96;
@@ -348,6 +236,10 @@
   --danger-ink: #b42318;
   --neutral-ink: #55574f;
   --special-ink: #5b3f9e;
+}
+/* A sheet that is the whole page is its ground. */
+[data-ground] [data-sheet][data-full] {
+  --bg-surface: var(--page-white);
 }
 
 /* ============================================================================
@@ -416,6 +308,7 @@
   --color-ground-ochre: var(--ground-ochre);
   --color-ink-mark: var(--ink-mark);
   --color-stock-ink: var(--stock-ink);
+  --color-page-white: var(--page-white);
   --color-stock-white: var(--stock-white);
   --color-stock-clear: var(--stock-clear);
   --color-stock-paper: var(--stock-paper);

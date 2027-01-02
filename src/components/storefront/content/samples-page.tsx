@@ -20,11 +20,11 @@ export function PrintSamplesPage() {
   return (
     <PageInk of="printSamples">
       <div data-ground="wine" className="bg-bg-surface text-ink-primary">
-        <Opening tone="wine" className="grid">
+        <Opening className="grid">
           <div className="relative my-[clamp(calc(0.6*var(--u)),calc((100dvh-var(--header-h)-37*var(--u))/2),calc(1.9*var(--u)))] min-h-[calc(34*var(--u))]">
             <ProofTrial>
               <h1 className={cn(openingTitle, "max-w-[6em]")}>{title}</h1>
-              <p className="heading-page text-print-pale text-section mt-[calc(1.2*var(--u))] text-balance">
+              <p className="heading-page text-accent text-section mt-[calc(1.2*var(--u))] text-balance">
                 {free}
               </p>
               <CustomerOnly>

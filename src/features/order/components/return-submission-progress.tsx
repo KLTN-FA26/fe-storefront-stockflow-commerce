@@ -47,7 +47,7 @@ export function ReturnSubmissionProgress({
 
   return (
     <div data-full="">
-      <DeskCover tone="moss">
+      <DeskCover>
         <DeskBack href={STORE_ROUTES.account.orders.detail(request.orderId)}>
           {request.orderNumber ? `Đơn ${request.orderNumber}` : "Về đơn hàng"}
         </DeskBack>

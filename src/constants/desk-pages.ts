@@ -1,10 +1,11 @@
 import { PRINT_SAMPLE_LABELS } from "./print-samples";
 import { STORE_ROUTES } from "./routes";
+import { SITE_PAGES } from "./site-pages";
 
 import type { Tone } from "./tones";
 
 /**
- * The places a signed-in customer works in. Four entries and no more: everything about one order (its quote, contract,
+ * The places a signed-in customer works in. Few entries and no more: everything about one order (its quote, contract,
  * payments, samples, delivery, invoices, returns) is in that order, and the company's own details are behind its name.
  * Each place has one colour, in the header, on its cover and on its marks, so the colour already says where one is.
  */
@@ -14,16 +15,16 @@ export interface DeskPlace {
   tone: DeskTone;
 }
 
-/** The colours that carry a whole page (`[data-ground]` in globals.css). */
+/** The colours that carry a whole page (`[data-ground]` in globals.css); white is a sheet over one (desk-frame.tsx). */
 export type DeskTone = Extract<
   Tone,
-  "moss" | "indigo" | "brick" | "coffee" | "wine" | "ochre" | "slate"
+  "moss" | "indigo" | "brick" | "coffee" | "wine" | "white" | "slate"
 >;
 
 export const DESK_PLACES = {
   orders: { href: STORE_ROUTES.account.orders.list, label: "Đơn hàng", tone: "moss" },
   projects: { href: STORE_ROUTES.design.projects, label: "Dự án thiết kế", tone: "slate" },
-  catalog: { href: STORE_ROUTES.catalog.list, label: "Danh mục đặt in", tone: "ochre" },
+  catalog: { href: STORE_ROUTES.catalog.list, label: "Danh mục đặt in", tone: "white" },
   payments: { href: STORE_ROUTES.account.payments, label: "Thanh toán", tone: "indigo" },
 } as const satisfies Record<string, DeskPlace>;
 
@@ -57,7 +58,11 @@ const GROUNDS: readonly { href: string; tone: DeskTone; place?: string }[] = [
   { href: STORE_ROUTES.chat.list, tone: DESK_PLACES.orders.tone },
   ...under(DESK_PLACES.payments, [STORE_ROUTES.account.invoices, DESK_PLACES.payments.href]),
   ...under(DESK_PLACES.projects, [DESK_PLACES.projects.href]),
-  ...under(DESK_PLACES.catalog, [DESK_PLACES.catalog.href, STORE_ROUTES.catalog.search]),
+  // The products page shows the catalogue, and is its entry in the menu.
+  ...under({ ...DESK_PLACES.catalog, href: SITE_PAGES.products.href }, [
+    DESK_PLACES.catalog.href,
+    STORE_ROUTES.catalog.search,
+  ]),
   // Asked for on the company's own page, and answered there.
   { href: "/credit-requests", tone: "coffee", place: STORE_ROUTES.account.home },
   // Public: whoever holds a signed contract reads it there, and it is a paper of an order.

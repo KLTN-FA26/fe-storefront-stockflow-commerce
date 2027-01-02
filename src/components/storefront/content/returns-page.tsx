@@ -28,7 +28,6 @@ export function ReturnsPage({ phone }: { phone: ReactNode }) {
     <div data-ground="brick" className="bg-bg-surface text-ink-primary">
       <Opening
         id={id}
-        tone="brick"
         className="grid grid-cols-[calc(25*var(--u))_1fr] items-center gap-x-[calc(4*var(--u))] py-6"
       >
         <div>

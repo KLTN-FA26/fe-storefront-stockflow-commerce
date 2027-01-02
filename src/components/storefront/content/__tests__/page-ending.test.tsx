@@ -15,7 +15,7 @@ describe("PageEnding", () => {
     session.signedIn = false;
   });
 
-  it("ends a page on the next one: its name, what it holds, its colour", () => {
+  it("ends a page on the next one: its name and what it holds", () => {
     render(<PageEnding from="payment" />);
     const { href, label, says } = SITE_PAGES.cancellation;
     const next = within(screen.getByRole("navigation", { name: "Trang tiếp theo" })).getByRole(
@@ -23,7 +23,6 @@ describe("PageEnding", () => {
       { name: `${label} ${says}` },
     );
     expect(next).toHaveAttribute("href", href);
-    expect(next.closest("[data-passage-field]")).toHaveAttribute("data-head", "paper");
     expect(hrefs()).toEqual([href, "/mo-tai-khoan", SITE_PAGES.contact.href]);
   });
 

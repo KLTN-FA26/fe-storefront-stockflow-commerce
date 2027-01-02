@@ -25,6 +25,7 @@ export function DecisionBar({
   return (
     <div
       role="region"
+      data-bottom-bar=""
       aria-label={label}
       {...onTone(tone)}
       className={cn(css.bar, "bg-bg-surface text-ink-primary z-40")}

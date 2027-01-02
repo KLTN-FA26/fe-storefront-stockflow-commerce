@@ -41,7 +41,7 @@ describe("PrintSamplesPage", () => {
     expect(second).toHaveTextContent("Mẫu in lần 2Chưa in");
     await user.click(button("Thử yêu cầu in lại"));
     expect(second).not.toHaveTextContent("Chưa in");
-    expect(second).toHaveTextContent("Màu nâu cà phê");
+    expect(second).toHaveTextContent("Màu đen");
   });
 
   it("has no button left that does nothing: past the free proofs the same one starts anew", async () => {

@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { ORDER_PROCESS } from "@/content/pages/order-process";
 import { cn } from "@/lib/cn";
 
@@ -19,7 +18,7 @@ export function ProcessPage() {
   const { phases, holds, updated } = ORDER_PROCESS;
   return (
     <div data-ground="indigo" className="bg-bg-surface text-ink-primary">
-      <div data-head="indigo" {...onTone("indigo")} className="bg-bg-surface text-ink-primary">
+      <div className="bg-bg-surface text-ink-primary">
         <OpeningStage />
         {phases.map((phase, index) => (
           <Phase
