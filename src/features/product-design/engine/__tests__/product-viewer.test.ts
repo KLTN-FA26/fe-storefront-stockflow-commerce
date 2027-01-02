@@ -690,6 +690,50 @@ describe("ProductViewer", () => {
     expect(Math.abs(position.x - target.x)).toBeLessThan(1e-6);
   });
 
+  it("turns a cup to the side it is told is shown, which is what its body means from then on", () => {
+    const { viewer } = setup();
+    viewer.setModel(cup12oz, createSurfaces(cup12oz));
+    const x = () => viewer["camera"].position.x - viewer["controls"].target.x;
+    viewer.setHomeAround(0.25);
+    expect(x()).toBeLessThan(0);
+
+    viewer.setSideAround(0.75);
+    expect(x()).toBeGreaterThan(0);
+
+    // "Nhìn thẳng" and the pictures keep the home view; an issue located on the body shows the side it is on.
+    viewer.resetView();
+    expect(x()).toBeLessThan(0);
+    viewer.focusSurface("BODY");
+    expect(x()).toBeGreaterThan(0);
+
+    viewer.setSideAround(0.25);
+    expect(x()).toBeLessThan(0);
+  });
+
+  it("learns which side is shown without turning there while the customer has it in hand", () => {
+    const { viewer } = setup();
+    viewer.setModel(cup12oz, createSurfaces(cup12oz));
+    viewer.setHomeAround(0.25);
+    const { position } = viewer["camera"];
+    const before = position.clone();
+    viewer.hold(true);
+    viewer.setSideAround(0.75);
+    expect(position.distanceTo(before)).toBeLessThan(1e-6);
+    viewer.hold(false);
+    viewer.focusSurface("BODY");
+    expect(position.distanceTo(before)).toBeGreaterThan(1);
+  });
+
+  it("looks at a cup's first print again once its print choice moves the home view", () => {
+    const { viewer } = setup();
+    viewer.setModel(cup12oz, createSurfaces(cup12oz));
+    viewer.setHomeAround(0.25);
+    viewer.setSideAround(0.75);
+    viewer.setHomeAround(0.5);
+    viewer.focusSurface("BODY");
+    expect(viewer.turned).toBeCloseTo(0, 6);
+  });
+
   describe("light that follows the viewer", () => {
     it("turns the environment to the camera's azimuth after each controls change", () => {
       const { viewer } = setup();

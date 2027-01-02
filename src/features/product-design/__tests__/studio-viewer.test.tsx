@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { printConfigFor } from "@/lib/api/mock-fixtures/design-print-configs";
+import { MOCK_PRINT_CONFIGS, printConfigFor } from "@/lib/api/mock-fixtures/design-print-configs";
+import { MOCK_PRINT_OPTIONS } from "@/lib/api/mock-fixtures/design-print-options";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
@@ -14,7 +15,13 @@ import type { LiveProduct } from "../components/studio/use-live-product";
 import { COLOR_DISCLAIMER } from "../components/color-disclaimer";
 import { setBackground } from "../engine";
 import { designKeys, printConfigKeys } from "../queries";
-import { cupWithText, designBackend, submitElsewhere } from "./design-backend";
+import {
+  cupWithText,
+  designBackend,
+  draftIn,
+  STUDIO_PRODUCTS,
+  submitElsewhere,
+} from "./design-backend";
 import { TEST_FONTS } from "./fixtures";
 
 /** The viewers the studio built: jsdom has no WebGL, so the engine's viewer is replaced by a fake. */
@@ -22,6 +29,7 @@ const built = vi.hoisted(
   () =>
     [] as {
       focusSurface: ReturnType<typeof vi.fn>;
+      setSideAround: ReturnType<typeof vi.fn>;
       resetView: ReturnType<typeof vi.fn>;
       zoomBy: ReturnType<typeof vi.fn>;
       setAutoRotate: ReturnType<typeof vi.fn>;
@@ -54,6 +62,7 @@ vi.mock("../engine", async (importOriginal) => {
     private readonly onModel3d = new Set<(state?: unknown) => void>();
     readonly focusSurface = vi.fn();
     readonly setHomeAround = vi.fn();
+    readonly setSideAround = vi.fn();
     readonly dispose = vi.fn();
     /** Like the real viewer: a file to load says "loading" at once, inside the call. */
     readonly setModel = vi.fn((_template: unknown, _surfaces: unknown, model3d?: unknown) => {
@@ -181,6 +190,33 @@ describe("ViewerHost with WebGL", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Hông trái (không in)" }));
 
     expect(built.at(-1)?.focusSurface).toHaveBeenCalledWith("LEFT");
+  });
+
+  describe("of a cup printed on two sides", () => {
+    const config = MOCK_PRINT_CONFIGS[STUDIO_PRODUCTS.cup.sku];
+    const [option] = MOCK_PRINT_OPTIONS;
+    beforeEach(() => {
+      if (config && option)
+        config.printOptions = [{ ...option, printLayout: "TWO_SIDES", frameWidthMm: 60 }];
+    });
+    afterEach(() => {
+      if (config) delete config.printOptions;
+    });
+
+    it("turns to the side chosen on the drawing, and back", async () => {
+      const user = userEvent.setup();
+      const { store } = await designBackend();
+      const id = await draftIn(store, STUDIO_PRODUCTS.cup);
+      renderWithProviders(<DesignStudio designId={id} fonts={TEST_FONTS} />);
+      await screen.findByRole("img", { name: /Mô hình 3D của sản phẩm/ }, OPENED);
+      const viewer = built.at(-1)!;
+
+      await user.click(await screen.findByRole("radio", { name: "Mặt sau" }));
+      expect(viewer.setSideAround).toHaveBeenLastCalledWith(expect.closeTo(0.75, 6));
+
+      await user.click(screen.getByRole("radio", { name: "Mặt trước" }));
+      expect(viewer.setSideAround).toHaveBeenLastCalledWith(expect.closeTo(0.25, 6));
+    });
   });
 
   it("zooms the product by steps, back to the front, and stops where there is no more room", async () => {

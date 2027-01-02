@@ -232,10 +232,14 @@ export function useViewerPointer({
     const hit = read(at);
     picked.current = null;
     if (!hit) return;
-    // The face is in sight already: the product stays as it is under the pointer.
+    // The face, or the side of a cup, is in sight already: the product stays as it is under the pointer.
     viewer?.hold(true);
-    editor.setActiveSurface(hit.code);
+    pickAt(hit, at);
     viewer?.hold(false);
+  };
+
+  const pickAt = (hit: Hit, at: ClientPoint) => {
+    editor.setActiveSurface(hit.code);
     if (isPlace(hit)) {
       editor.select(null);
       onPlace?.(nearestOpenPoint(services, hit.surface, hit.point), at);

@@ -40,6 +40,7 @@ vi.mock("../engine", async (importOriginal) => {
     }));
     readonly focusSurface = vi.fn();
     readonly setHomeAround = vi.fn();
+    readonly setSideAround = vi.fn();
     readonly dispose = vi.fn();
     readonly setModel = vi.fn((_t: unknown, _s: unknown, file?: unknown) => {
       if (file) this.emit("loading");

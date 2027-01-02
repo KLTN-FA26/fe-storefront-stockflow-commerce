@@ -94,6 +94,12 @@ type Shapes = { shut: Framing; open: Framing };
 const createDefaultRenderer = (canvas: HTMLCanvasElement) =>
   new WebGLRenderer({ canvas, antialias: true, alpha: true });
 
+/** The azimuth that faces `fraction` of the way round a cup's band, from its seam. */
+function azimuthAround(fraction: number): number {
+  // The band's axis angle α = 2π·fraction sits at (−sin α, ·, −cos α) (`cup-mesh.ts`): azimuth α + π.
+  return (2 * Math.PI * fraction + Math.PI) % (2 * Math.PI);
+}
+
 /**
  * The live 3D preview: a plain three.js scene of the parametric cup, bag or box with the print
  * areas' canvases as textures. Frames are rendered on demand (texture, camera or size changes), never
@@ -137,6 +143,8 @@ export class ProductViewer {
   /** The customer asked the product to turn by itself, and holds a thing on it still (`hold`). */
   private spinning = false;
   private held = false;
+  /** The side of a cup that is worked on, an azimuth: what its one surface, the body, stands for (`setSideAround`). */
+  private bodyAzimuth = 0;
   private readonly useEnvironment: boolean;
   /** Whether a move is made step by step now, or at once. */
   private readonly animated: () => boolean;
@@ -264,13 +272,12 @@ export class ProductViewer {
    */
   focusSurface(code: PrintAreaCode): void {
     if (this.held) return;
-    const { home } = this.rig;
     const { steep, wall } = this.stance;
     const now = this.rig.view().elevation;
-    const level = Math.abs(now) > steep ? (wall ?? home.elevation) : now;
+    const level = Math.abs(now) > steep ? (wall ?? this.rig.home.elevation) : now;
     const { azimuth, elevation = level } = FACE_VIEW[code];
     if (code === "TOP" && this.hinge.open) return this.turnLid(false, { azimuth, elevation });
-    this.turnTo(code === "BODY" ? home.azimuth : azimuth, elevation);
+    this.turnTo(code === "BODY" ? this.bodyAzimuth : azimuth, elevation);
   }
 
   /** Opens the box, the camera going where the inside shows, or shuts it. Nothing for a product without a lid. */
@@ -294,11 +301,22 @@ export class ProductViewer {
    * the camera turns there and "Nhìn thẳng" comes back to it.
    */
   setHomeAround(fraction: number): void {
-    // The band's axis angle α = 2π·fraction sits at (−sin α, ·, −cos α) (`cup-mesh.ts`): azimuth α + π.
-    const azimuth = (2 * Math.PI * fraction + Math.PI) % (2 * Math.PI);
+    const azimuth = azimuthAround(fraction);
     if (Math.abs(azimuth - this.rig.home.azimuth) < 1e-9) return;
     this.rig.setHomeAzimuth(azimuth);
+    this.bodyAzimuth = azimuth;
     this.turnTo(azimuth, this.rig.view().elevation);
+  }
+
+  /**
+   * Says which side of a cup's band is worked on, as `setHomeAround` counts: the camera turns there as `focusSurface`
+   * does, and `focusSurface("BODY")` means that side from then on. The home view stays where it is.
+   */
+  setSideAround(fraction: number): void {
+    const azimuth = azimuthAround(fraction);
+    if (Math.abs(azimuth - this.bodyAzimuth) < 1e-9) return;
+    this.bodyAzimuth = azimuth;
+    this.focusSurface("BODY");
   }
 
   /** How far round from its home view the customer sees the product, radians, going to its right. */

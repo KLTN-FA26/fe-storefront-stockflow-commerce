@@ -2,6 +2,8 @@ import { act, createEvent, fireEvent, screen, waitFor } from "@testing-library/r
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MOCK_PRINT_CONFIGS } from "@/lib/api/mock-fixtures/design-print-configs";
+import { MOCK_PRINT_OPTIONS } from "@/lib/api/mock-fixtures/design-print-options";
 import { MOCK_DESIGN_IDS } from "@/lib/api/mock-fixtures/design-seed";
 import { renderWithProviders, signIn, signOut } from "@/test/render";
 
@@ -38,6 +40,11 @@ vi.mock("../engine", async (importOriginal) => {
       if (!this.held) this.turnedTo.push(code);
     }
     readonly setHomeAround = vi.fn();
+    private side = 0.5;
+    setSideAround(around: number) {
+      if (!this.held && around !== this.side) this.turnedTo.push(`BODY ${around}`);
+      this.side = around;
+    }
     readonly dispose = vi.fn();
     readonly setModel = vi.fn();
     readonly setSurfaceTexture = vi.fn();
@@ -181,6 +188,28 @@ describe("adding on the 3D product", () => {
     expect(studio.state().target).toBeNull();
     expect(screen.queryByText("Thêm vào Mặt sau")).toBeNull();
     expect(await screen.findByRole("textbox", { name: /chữ/i })).toBeInTheDocument();
+  });
+
+  it("stays still when the back of a cup printed on two sides is pressed, the drawing going there", async () => {
+    const config = MOCK_PRINT_CONFIGS[STUDIO_PRODUCTS.cup.sku];
+    const [option] = MOCK_PRINT_OPTIONS;
+    if (!config || !option) throw new Error("the cup has a print configuration");
+    config.printOptions = [{ ...option, printLayout: "TWO_SIDES", frameWidthMm: 60 }];
+    try {
+      const { store } = await designBackend();
+      const studio = await openStudio(await draftIn(store, STUDIO_PRODUCTS.cup));
+      const [u0, u1] = studio.services().surfaces.byCode.BODY!.uRange;
+      under.face = "BODY";
+      expect(studio.state().frameSide).toBe(0);
+      const before = [...built[0]!.turnedTo];
+
+      press({ u: u0 + (u1 - u0) * 0.75, v: 50 });
+
+      expect(studio.state().frameSide).toBe(1);
+      expect(built[0]!.turnedTo).toEqual(before);
+    } finally {
+      delete config.printOptions;
+    }
   });
 
   it("keeps the place for the image or the shape picked next, and says so in the tool's options", async () => {
