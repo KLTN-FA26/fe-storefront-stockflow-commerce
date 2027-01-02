@@ -17,7 +17,7 @@ import css from "./closing.module.css";
 import { measured, reckoned } from "./name-line";
 
 /** On paper, in the visitor's own ink. */
-const PAPER = onTone("paper");
+const PAPER = onTone("white");
 const inInk = { ...PAPER.style, "--ink-primary": "var(--tried-ink)" } as CSSProperties;
 
 /**
@@ -36,7 +36,6 @@ export function Closing() {
   const { wide, lead, over } = ink ? measured(capitals) : reckoned(capitals);
   return (
     <section
-      data-head="paper"
       {...PAPER}
       style={inInk}
       aria-labelledby="closing-title"

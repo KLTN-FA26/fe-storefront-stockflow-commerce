@@ -21,6 +21,14 @@ describe("ImageGallery", () => {
     expect(screen.queryByRole("img", { name: "Mặt trước" })).not.toBeInTheDocument();
   });
 
+  it("goes round from the last photograph to the first, and back", async () => {
+    render(<ImageGallery images={[FRONT, BACK]} said={CUP} />);
+    await userEvent.click(screen.getByRole("button", { name: "Ảnh trước" }));
+    expect(screen.getByRole("img", { name: "Mặt sau" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ảnh sau" }));
+    expect(screen.getByRole("img", { name: "Mặt trước" })).toBeInTheDocument();
+  });
+
   it("has nothing to turn to with one photograph; a placeholder does not count as one", () => {
     render(
       <ImageGallery images={[FRONT, { src: "/logo.png", alt: "Hình thay thế" }]} said={CUP} />,

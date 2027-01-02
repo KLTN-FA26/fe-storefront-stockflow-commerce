@@ -25,17 +25,16 @@ const plainLink = "m-link rounded-[var(--r-sm)] font-semibold underline underlin
  */
 export default function NotFound() {
   return (
-    <StorefrontShell tone="wine">
+    <StorefrontShell>
       <section
         data-fluid=""
-        data-head="wine"
         aria-labelledby="khong-tim-thay"
-        {...onTone("wine")}
+        {...onTone("white")}
         className="page-screen bg-bg-surface text-ink-primary relative overflow-clip [--stand:14svh]"
       >
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[var(--stand)] bg-[color-mix(in_srgb,var(--stock-ink)_38%,var(--ground-wine))]"
+          className="bg-bg-subtle absolute inset-x-0 bottom-0 h-[var(--stand)]"
         />
         <div className={cn(contentContainer, "absolute inset-0")}>
           <div className="flex h-full max-w-[calc(38*var(--u))] flex-col justify-center pb-[var(--stand)]">

@@ -3,8 +3,6 @@
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { onTone } from "@/constants/tones";
-
 import { cn } from "@/lib/cn";
 
 import { dealOfContexts, dealsInOrder } from "../deal-selectors";
@@ -118,7 +116,6 @@ export function Docket({
   );
   return (
     <aside
-      {...onTone("moss")}
       aria-label="Hồ sơ đơn"
       onKeyDown={(event) => {
         if (over && event.key === "Escape") onClose();

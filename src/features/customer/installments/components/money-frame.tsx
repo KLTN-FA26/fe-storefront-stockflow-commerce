@@ -56,7 +56,7 @@ function DueNow() {
       {totals.dueNow.count > 0 ? (
         <>
           <p className="text-support font-medium">Số tiền đến hạn</p>
-          <p className="text-chapter text-print-pale font-semibold tabular-nums">
+          <p className="text-chapter text-accent font-semibold tabular-nums">
             {money(totals.dueNow.amount)}
           </p>
         </>
@@ -83,7 +83,6 @@ export function MoneyFrame({ aside, children }: { aside?: ReactNode; children: R
     <div data-full="" className="grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr]">
       <div className="col-start-1 row-start-1">
         <DeskCover
-          tone="indigo"
           foot={
             <nav aria-label="Trang thanh toán" className="-mx-1 flex gap-7 overflow-x-auto px-1">
               {SIDES.map(({ href, label }) => (

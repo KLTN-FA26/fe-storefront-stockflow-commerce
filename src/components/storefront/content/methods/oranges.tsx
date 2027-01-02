@@ -8,14 +8,13 @@ import { PrintMark } from "./print-mark";
 /**
  * The opening of the print-method page: one picture, printed four ways and seen close, so the choice between flat
  * colour and tone is made by looking. The pictures are drawings of each process, not photographs; they are multiplied
- * onto the paper, which is the page's ground in both themes. They stand in the quarters of the window, over the
+ * onto the paper, which is the page's ground. They stand in the quarters of the window, over the
  * columns in which the next screen shows them near.
  */
 export function Oranges() {
   const { title, summary, marks, methods } = PRINT_METHODS;
   return (
     <Opening
-      tone="paper"
       className={cn(
         css.far,
         "flex max-w-none flex-col justify-between px-0 pt-[clamp(1.75rem,5svh,4rem)] pb-[clamp(1.25rem,3.5svh,2.5rem)] sm:px-0 lg:px-0",

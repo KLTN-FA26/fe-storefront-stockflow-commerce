@@ -20,7 +20,6 @@ export interface Place {
     | "warehouse"
     | "dock"
     | "shelf"
-    | "price"
     | "ink";
   /** The stage of the order it belongs to, 1 to 5; 0 is the opening screen. */
   step: 0 | 1 | 2 | 3 | 4 | 5;
@@ -49,8 +48,6 @@ export const PLACES: readonly Place[] = [
   { id: "dock", step: 5, way: 2.3, beat: 0, moves: 5.4, stands: 0.5, shot: "P5" },
   // The products: the truck has gone, the camera goes down to the ground it stood on.
   { id: "shelf", step: 5, way: 2.3, beat: 0, moves: 5.2, stands: 0.5 },
-  // What the one in front costs: the products stay as they stand, only the words beside them change.
-  { id: "price", step: 5, way: 0, beat: 0.6, moves: 1.3, stands: 0.5 },
   // Into the front one, until its ink is all there is: the ground the rest of the page begins on (shelf.ts).
   { id: "ink", step: 5, way: 2, beat: 0, moves: 4.5, stands: 0.2 },
 ];
@@ -84,7 +81,6 @@ export function wordsOf(id: Place["id"]): {
 export const TOLD = {
   flat: { go: [0, 0.3] },
   signed: { go: [0, 0.3], come: [0.55, 0.9] },
-  price: { go: [0, 0.22], come: [0.28, 0.55] },
 } as const;
 
 /** When the signed paper gives way to the paper of the stack, in shares of the way there: both fill the window. */
@@ -216,10 +212,7 @@ const HALVES: readonly (readonly [number, number])[] = PLACES.slice(1, -1)
   .flatMap(({ id, way }) => {
     const { from, leaves } = placeAt(id);
     const { go, come } = wordsOf(id);
-    // Before the products nothing else moves: between the words that go and those that come there is nothing to read.
-    const price = [TOLD.price.go[0], TOLD.price.come[1]] as const;
-    const told =
-      id === "price" ? [price] : id === "flat" || id === "signed" ? Object.values(TOLD[id]) : null;
+    const told = id === "flat" || id === "signed" ? Object.values(TOLD[id]) : null;
     const cross = CROSSES[id];
     return told
       ? told.map((part) => part.map((seconds) => leaves + seconds))

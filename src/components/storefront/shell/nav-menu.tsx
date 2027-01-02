@@ -2,7 +2,6 @@
 
 import { ChevronDown } from "lucide-react";
 
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 
 import { Unbroken, withUnits } from "../content/unbroken";
@@ -14,7 +13,7 @@ import type { CSSProperties } from "react";
 
 /**
  * A header entry that opens a few pages ("Chính sách", "Hướng dẫn") like a printer's swatch book: under the header, one
- * leaf a page, each in the colour the page opens on, with what one comes for. They lie on the page with a shade of
+ * leaf a page with what one comes for. They lie on the page with a shade of
  * their own: a ground under them would cut the page's title at an edge nobody sees. The button carries the current bar on
  * any of its pages, and the page itself is `aria-current` among the leaves.
  */
@@ -64,9 +63,7 @@ export function NavMenu({
               <IntentLink
                 href={link.href}
                 aria-current={link.href === pathname ? "page" : undefined}
-                data-passage=""
                 onClick={close}
-                {...onTone(link.tone)}
                 className="swatch bg-bg-surface text-ink-primary flex flex-col px-5 pt-16 pb-4 focus-visible:-outline-offset-4"
               >
                 <span className="text-sub font-semibold text-balance">

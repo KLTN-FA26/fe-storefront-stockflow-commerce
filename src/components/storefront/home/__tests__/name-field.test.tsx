@@ -26,7 +26,7 @@ const show = () => {
 };
 const printed = () => screen.getByRole("status").textContent;
 
-beforeEach(() => tryPrint({ name: "StockFlow", ink: "Đỏ mận" }));
+beforeEach(() => tryPrint({ name: "StockFlow", ink: "Xanh dương" }));
 
 beforeAll(() => {
   Object.defineProperty(document, "fonts", {
@@ -68,7 +68,9 @@ describe("the name in the headline", () => {
     show();
     await userEvent.tab();
     await userEvent.keyboard("An");
-    expect(sessionStorage.getItem("stockflow.tried-print")).toBe('{"name":"An","ink":"Đỏ mận"}');
+    expect(sessionStorage.getItem("stockflow.tried-print")).toBe(
+      '{"name":"An","ink":"Xanh dương"}',
+    );
   });
 
   it("is the headline's own text, read once as such", async () => {

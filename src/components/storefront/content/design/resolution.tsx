@@ -19,10 +19,7 @@ export function Resolution() {
       <h2 id="do-phan-giai-title" className="sr-only">
         {title}
       </h2>
-      <div
-        data-head="tried"
-        className="dark:bg-stock-white grid grid-cols-2 [@media(scripting:none)]:hidden"
-      >
+      <div className="grid grid-cols-2 [@media(scripting:none)]:hidden">
         {pair.map(({ dpi }, index) => (
           <div key={dpi} className="relative">
             {/* The left one reaches a point under the right one: no light between them. */}

@@ -1,4 +1,3 @@
-import { PRINT_METHODS } from "@/content/pages/print-methods";
 import { formatNumber } from "@/lib/format";
 
 import type { PrintFacts, PrintMethod, PrintProductType, SellerProfile } from "./types";
@@ -104,12 +103,6 @@ const minimumText = (quantity: number | null) =>
 const leadTimeText = (days: number | null) =>
   days === null ? null : `Khoảng ${formatNumber(days)} ngày làm việc`;
 
-interface ProductMethod extends MinimumRow {
-  /** Where on the product it prints: "Một mặt, hai mặt". */
-  area: string;
-  whiteInk: string | null;
-}
-
 interface MinimumRow {
   code: string;
   name: string;
@@ -179,13 +172,6 @@ function goodsBy(
 const layoutsOf = (method: PrintMethod, code: string) =>
   new Set(method.offers.flatMap((o) => (o.productTypeCode === code ? [o.layout] : [])));
 
-const areaText = (method: PrintMethod, code: string) =>
-  inSentence(
-    PRINT_METHODS.layouts.items
-      .filter((layout) => layoutsOf(method, code).has(layout.code))
-      .map(({ name }) => name),
-  );
-
 /** What is printed in a layout, and by which methods; kinds that take the same methods stand together. */
 export function layoutGoods(facts: PrintFacts | undefined, layout: string): LayoutGoods[] {
   if (!facts) return [];
@@ -204,31 +190,4 @@ export function oneSidedGoods(
     return layouts.length === 1 && layouts[0] === "ONE_SIDE" ? layouts : [];
   });
   return only?.goods ?? null;
-}
-
-export interface ProductFacts {
-  /** Sizes with a published template, as sold; empty when none is published. */
-  sizes: string[];
-  methods: ProductMethod[];
-}
-
-/** What the configuration says of one product type; null when it does not carry the type. */
-export function productFacts(facts: PrintFacts | undefined, code: string): ProductFacts | null {
-  const type = facts?.productTypes.find((each) => each.code === code);
-  if (!facts || !type) return null;
-  return {
-    sizes: [
-      ...new Set(type.templates.flatMap(({ variantName }) => (variantName ? [variantName] : []))),
-    ],
-    methods: facts.methods
-      .filter((method) => method.offers.some((offer) => offer.productTypeCode === code))
-      .map((method) => ({
-        code: method.code,
-        name: method.name,
-        area: areaText(method, code),
-        whiteInk: whiteInkText(method.whiteInk),
-        quantity: minimumText(method.minOrderQuantity),
-        days: leadTimeText(method.leadTimeDays),
-      })),
-  };
 }

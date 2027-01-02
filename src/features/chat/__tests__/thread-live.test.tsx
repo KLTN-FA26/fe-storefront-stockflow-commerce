@@ -10,7 +10,7 @@ import { RealtimeConnection, RealtimeProvider } from "@/lib/realtime";
 import type { RealtimeSocketHandlers } from "@/lib/realtime/stomp-connection";
 import { signIn, signOut } from "@/test/render";
 
-import { ChatHeaderLink, ChatUnreadBadge } from "../components/chat-entry";
+import { ChatUnreadBadge } from "../components/chat-entry";
 import { ChatThreadScreen } from "../components/chat-thread-screen";
 import { CHAT_POLL, chatKeys } from "../queries";
 import { chatTopics } from "../realtime";
@@ -127,16 +127,15 @@ describe("A.2 polling without a socket", () => {
     expect(reads[1]).toEqual({ limit: 30 });
   });
 
-  it("L-1: the header link and every badge share ONE unread-count request", async () => {
+  it("L-1: every badge shares ONE unread-count request", async () => {
     const get = mockBackend();
     renderLive(
       <>
-        <ChatHeaderLink className="" />
         <ChatUnreadBadge />
         <ChatUnreadBadge />
       </>,
     );
-    expect(await screen.findAllByText("2")).toHaveLength(3);
+    expect(await screen.findAllByText("2")).toHaveLength(2);
     expect(get.mock.calls.filter(([url]) => String(url).endsWith("/unread-count"))).toHaveLength(1);
   });
 });
@@ -147,7 +146,6 @@ describe("A.1 with the STOMP socket up", () => {
     const live = fakeRealtime();
     const client = renderLive(
       <>
-        <ChatHeaderLink className="" />
         <ChatUnreadBadge />
         <ChatThreadScreen conversationId={CONVERSATION_ID} />
       </>,

@@ -30,7 +30,7 @@ export function OrderTaskCover({
 }) {
   const back = backToOrder(order);
   return (
-    <DeskCover tone="moss" aside={aside}>
+    <DeskCover aside={aside}>
       <div className="lg:min-h-[9.5rem] lg:w-[60%]">
         <DeskBack href={back.href}>{back.label}</DeskBack>
         <DeskTitle className="mt-1">{title}</DeskTitle>

@@ -1,7 +1,7 @@
 "use client";
 
 import { roomUnderHeader, ScreenStops } from "@/components/storefront/screen-stops";
-import { TURNED_PAGES } from "@/constants/site-pages";
+import { SITE_PAGES, TURNED_PAGES } from "@/constants/site-pages";
 import { usePagePath } from "@/hooks/use-page-path";
 
 import type { Glide, Stop } from "@/components/storefront/scroll-stops";
@@ -20,6 +20,8 @@ const none = (): Stop[] => [];
 
 export function PageStops() {
   const pathname = usePagePath();
+  // Goods are looked through as in the catalogue: the browser scrolls, nothing trails the hand (owner, 02/01/2027).
+  if (pathname === SITE_PAGES.products.href) return null;
   if (TURNED_PAGES.includes(pathname)) return <ScreenStops key={pathname} />;
   return <ScreenStops key={pathname} screens={none} glide={reading} />;
 }

@@ -18,7 +18,7 @@ export function CatalogCover({
   foot?: ReactNode;
 }) {
   return (
-    <DeskCover tone="ochre" aside={aside} foot={foot}>
+    <DeskCover aside={aside} foot={foot} className="pt-5 pb-3">
       <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
         <div className="min-w-0">
           <DeskTitle className="break-words">{title}</DeskTitle>

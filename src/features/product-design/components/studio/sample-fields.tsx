@@ -42,7 +42,7 @@ export function SampleFields() {
             placeholder={placeholder}
             autoComplete="off"
             onChange={(event) => say({ [word]: event.target.value })}
-            className="h-11 flex-1 border-0 bg-transparent px-2 focus-visible:ring-0 dark:bg-transparent"
+            className="h-11 flex-1 border-0 bg-transparent px-2 focus-visible:ring-0"
           />
         </div>
       ))}

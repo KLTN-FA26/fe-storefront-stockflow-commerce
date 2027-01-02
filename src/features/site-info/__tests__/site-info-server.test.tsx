@@ -72,7 +72,6 @@ const GOODS = { server: "Ly giấy, ly nhựa:", browser: "Ly trình duyệt:" }
 const blocks = async () => ({
   ...(await import("../components/seller-blocks")),
   ...(await import("../components/print-sections")),
-  ...(await import("../components/product-facts")),
 });
 const siteInfo = await blocks();
 type SiteInfo = typeof siteInfo;
@@ -101,11 +100,6 @@ describe.each([
   { name: "SellerContacts", blockOf: (from: SiteInfo) => <from.SellerContacts />, ...PHONE },
   { name: "PrintComparison", blockOf: (from: SiteInfo) => <from.PrintComparison />, ...METHOD },
   { name: "PrintMatrix", blockOf: (from: SiteInfo) => <from.PrintMatrix />, ...GOODS },
-  {
-    name: "ProductTypeFacts",
-    blockOf: (from: SiteInfo) => <from.ProductTypeFacts codes={["CUP_PP"]} />,
-    ...METHOD,
-  },
 ])("$name", ({ blockOf, server, browser }) => {
   it("is in the page's HTML when the server has read, with nothing left to wait for", async () => {
     const html = await htmlOf(blockOf(siteInfo));

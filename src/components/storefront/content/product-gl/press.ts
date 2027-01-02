@@ -5,7 +5,7 @@ import type { Place } from "./place";
 
 /** After the last key, in milliseconds: before that somebody is still typing. */
 export const PAUSE = 250;
-/** By then the products page has opened (products/shelf.module.css). */
+/** By then a page has opened. */
 const OPENING = 2200;
 /** A page that has not scrolled for this long rests. */
 const CALM = 160;

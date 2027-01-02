@@ -1,13 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render as rtlRender, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StorefrontShell } from "@/components/storefront/storefront-shell";
-import { onTone } from "@/constants/tones";
 import { publishCurrentSearch } from "@/features/catalog/current-search-store";
-import { stubSeen } from "@/features/customer/shared/seen-stub";
 import { signIn, signOut } from "@/test/render";
 
 import { AccountEntry } from "../customer-parts";
@@ -45,10 +43,6 @@ vi.mock("next/navigation", () => ({
 // The header search and the cart badge read the session and the cart; the app provides the cache.
 const render = (ui: ReactElement) =>
   rtlRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
-
-vi.mock("@/components/storefront/theme-toggle", () => ({
-  ThemeToggle: () => <button type="button">Chuyển giao diện</button>,
-}));
 
 describe("HeaderSearch", () => {
   it("submits a GET to /search with the q field", () => {
@@ -90,6 +84,24 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("search")).toBeInTheDocument();
   });
 
+  it("has one search, in the first row on a wide window and in the second below it", async () => {
+    render(<SiteHeader />);
+    const links = await screen.findByRole("navigation", { name: "Đặt in" });
+    expect(links.parentElement).toContainElement(screen.getByRole("search"));
+    cleanup();
+
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(min-width: 80rem)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    render(<SiteHeader />);
+    const search = await screen.findByRole("search");
+    const work = await screen.findByRole("navigation", { name: "Đặt in" });
+    expect(work.parentElement).not.toContainElement(search);
+    vi.unstubAllGlobals();
+  });
+
   it("offers no search for goods above a conversation, which has a search of its own", async () => {
     navigation.pathname = "/chat/c4a70000";
     render(<SiteHeader />);
@@ -128,7 +140,8 @@ describe("SiteHeader", () => {
       ["/account/payments", "Thanh toán", "page"],
       ["/account/invoices", "Thanh toán", "true"],
       ["/design/projects/p1", "Dự án thiết kế", "page"],
-      ["/search", "Danh mục đặt in", "true"],
+      // The catalogue is under "Sản phẩm", in the row above.
+      ["/search", null, null],
       // The company's own pages lie behind its name.
       ["/account", null, null],
       ["/account/addresses", null, null],
@@ -156,20 +169,15 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
   });
 
-  it("calls the chat 'Chat tư vấn' (SF-UX-4)", async () => {
-    render(<SiteHeader />);
-    expect(await screen.findByRole("link", { name: /^Chat tư vấn/ })).toHaveAttribute(
-      "href",
-      "/chat",
-    );
-  });
-
   it("has no retail category that leads nowhere but the catalogue (SF-UX-5)", async () => {
+    navigation.pathname = "/catalog/ly-giay-12oz";
     render(<SiteHeader />);
-    expect(await screen.findByRole("link", { name: "Danh mục đặt in" })).toHaveAttribute(
-      "href",
-      "/catalog",
-    );
+    await screen.findByRole("navigation", { name: "Đặt in" });
+    const products = screen.getByRole("link", { name: "Sản phẩm" });
+    expect(products).toHaveAttribute("href", "/san-pham");
+    expect(products).toHaveAttribute("aria-current", "true");
+    expect(screen.queryByRole("link", { name: "Danh mục đặt in" })).not.toBeInTheDocument();
+    navigation.pathname = "/";
     for (const retail of ["Áo & hoodie", "Quà tặng in ấn", "Ấn phẩm doanh nghiệp"]) {
       expect(screen.queryByRole("link", { name: retail })).not.toBeInTheDocument();
     }
@@ -296,7 +304,7 @@ describe("the header's menus", () => {
   const policy = () =>
     screen.getByRole("button", { name: `${policyMenu.label}, đang xem: Hủy đơn hàng` });
 
-  it("open under the header on every page of theirs, in its own colour, and mark the one being read", async () => {
+  it("open under the header on every page of theirs, and mark the one being read", async () => {
     render(<SiteHeader />);
     expect(screen.queryByRole("link", { name: /^Thanh toán / })).not.toBeInTheDocument();
     await userEvent.click(policy());
@@ -306,9 +314,6 @@ describe("the header's menus", () => {
     expect(hrefs(leaves)).toEqual(policyMenu.links.map(({ href }) => href));
     // Under each name what one comes for: the menu answers the short questions itself.
     expect(leaves[1]).toHaveTextContent(policyMenu.links[1]!.says);
-    leaves.forEach((leaf, index) =>
-      expect(leaf.dataset.words).toBe(onTone(policyMenu.links[index]!.tone)["data-words"]),
-    );
     expect(leaves.filter((leaf) => leaf.matches('[aria-current="page"]'))).toEqual([
       screen.getByRole("link", { name: /^Hủy đơn hàng / }),
     ]);
@@ -350,54 +355,19 @@ describe("the header's menus", () => {
   });
 });
 
-describe("the header's colour", () => {
+describe("the colour of the header", () => {
   afterEach(() => {
     navigation.pathname = "/";
   });
 
-  it("is the page's own from the first paint, the film's on the home page", () => {
-    navigation.pathname = "/lien-he";
-    const { unmount } = render(<SiteHeader />);
-    expect(screen.getByRole("banner").getAttribute("style")).toContain("--ground-slate");
-    unmount();
-    navigation.pathname = "/";
-    render(<SiteHeader />);
-    expect(screen.getByRole("banner").getAttribute("style")).toContain("--ground-film");
-  });
-
-  it("is that of the customer's own page too, and the neutral surface over the design tool", () => {
-    navigation.pathname = "/account/orders";
-    const { unmount } = render(<SiteHeader />);
-    expect(screen.getByRole("banner").getAttribute("style")).toContain("--ground-moss");
-    unmount();
-    navigation.pathname = "/design/new";
-    render(<SiteHeader />);
-    expect(screen.getByRole("banner")).not.toHaveAttribute("data-words");
-  });
-
-  it("goes over to the page's own cover once that takes the place of its outline", async () => {
-    navigation.pathname = "/account/orders/1";
-    stubSeen();
-    const page = (cover: ReactElement) => (
-      <QueryClientProvider client={new QueryClient()}>
-        <SiteHeader />
-        <main>{cover}</main>
-      </QueryClientProvider>
-    );
-    const { rerender } = rtlRender(page(<section key="outline" data-head="moss" />));
-    expect(screen.getByRole("banner").getAttribute("style")).toContain("--ground-moss");
-    rerender(page(<section key="cover" data-head="wine" />));
-    await waitFor(() =>
-      expect(screen.getByRole("banner").getAttribute("style")).toContain("--ground-wine"),
-    );
-    vi.unstubAllGlobals();
-  });
-
-  it("is the given one where the address says nothing", () => {
-    navigation.pathname = "/khong-co-trang-nay";
-    render(<SiteHeader tone="wine" />);
-    expect(screen.getByRole("banner").getAttribute("style")).toContain("--ground-wine");
-  });
+  it.each(["/", "/lien-he", "/account/orders", "/khong-co-trang-nay"])(
+    "is white on %s",
+    (pathname) => {
+      navigation.pathname = pathname;
+      render(<SiteHeader />);
+      expect(screen.getByRole("banner").getAttribute("style")).toContain("--page-white");
+    },
+  );
 });
 
 describe("the customer's own name in the header", () => {
@@ -531,24 +501,37 @@ describe("StorefrontShell", () => {
 
   it("drops the floating cart button and keeps the chat button", async () => {
     render(page());
-    // The header, the footer and the floating button: one name for the chat everywhere (SF-UX-4).
-    await vi.waitFor(async () => expect(await chats()).toHaveLength(3));
+    // The footer and the floating button: one name for the chat everywhere (SF-UX-4).
+    await vi.waitFor(async () => expect(await chats()).toHaveLength(2));
+    for (const chat of await chats()) expect(chat).toHaveAttribute("href", "/chat");
     expect(screen.queryByLabelText("Mở giỏ hàng")).toBeNull();
     expect(screen.getByText("Nội dung")).toBeInTheDocument();
   });
 
-  it.each(["/chat/c1", "/account", "/account/quotes", "/account/orders/o1", "/design/projects/p1"])(
-    "hides the floating button on %s, which has its own chat entry (sf-04, sf-10, sf-12)",
+  it.each(["/chat/c1", "/design/projects/p1"])(
+    "hides the floating button on %s, which has its own chat entry (sf-04, sf-12)",
     async (pathname) => {
       navigation.pathname = pathname;
       const { container } = render(page());
       await screen.findByRole("navigation", { name: "Đặt in" });
-      await vi.waitFor(async () => expect(await chats()).toHaveLength(2));
+      await vi.waitFor(async () => expect(await chats()).toHaveLength(1));
       expect(container.querySelector("[data-chat-fab-space]")).toBeNull();
     },
   );
 
-  it("keeps room under the page on a phone so the floating button covers no content", async () => {
+  it.each(["/account", "/account/quotes", "/account/orders/o1"])(
+    "keeps the floating button off %s on a phone alone (sf-10)",
+    async (pathname) => {
+      navigation.pathname = pathname;
+      const { container } = render(page());
+      await vi.waitFor(() =>
+        expect(container.querySelector("[data-chat-fab-space]")).toHaveClass("max-sm:hidden"),
+      );
+      expect(await chats()).toHaveLength(2);
+    },
+  );
+
+  it("keeps room under the page so the floating button covers no content", async () => {
     navigation.pathname = "/catalog";
     const { container } = render(page());
     await vi.waitFor(() =>
@@ -556,10 +539,8 @@ describe("StorefrontShell", () => {
     );
     const space = container.querySelector("[data-chat-fab-space]");
     expect(space).toHaveAttribute("aria-hidden", "true");
-    // 80px ≥ the button (48px) and its offset (20px); only where the button is, coloured like the footer above it.
-    expect(space?.className.split(" ")).toEqual(
-      expect.arrayContaining(["h-20", "sm:hidden", "bg-stock-ink"]),
-    );
+    // 80px ≥ the button (48px) and its offset (20px); coloured like the footer above it.
+    expect(space?.className.split(" ")).toEqual(expect.arrayContaining(["h-20", "bg-stock-ink"]));
     // The last thing on the page, after the footer: nothing scrolls past it.
     expect(space?.previousElementSibling?.tagName).toBe("FOOTER");
   });

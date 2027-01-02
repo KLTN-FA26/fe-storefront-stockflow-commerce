@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 
 /**
  * What one project asks for this time, on a slip beside its goods, with the button that opens the request. `data-desk`
- * goes with the white paper: the primitives' button takes the paper's inks from there, in both themes.
+ * goes with the white paper: the primitives' button takes the paper's inks from there.
  */
 export function ReorderSlip({
   projectId,

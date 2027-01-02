@@ -2,8 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { prerender } from "react-dom/static";
 import { describe, expect, it, vi } from "vitest";
 
-import { ThemeProvider } from "@/components/theme-provider";
-
 import StorefrontLayout from "../layout";
 import HomePage from "../page";
 
@@ -17,13 +15,11 @@ vi.mock("next/navigation", () => ({
 async function servedAt(pathname: string) {
   navigation.pathname = pathname;
   const { prelude } = await prerender(
-    <ThemeProvider>
-      <QueryClientProvider client={new QueryClient()}>
-        <StorefrontLayout>
-          <HomePage />
-        </StorefrontLayout>
-      </QueryClientProvider>
-    </ThemeProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <StorefrontLayout>
+        <HomePage />
+      </StorefrontLayout>
+    </QueryClientProvider>,
   );
   return new Response(prelude).text();
 }
@@ -34,7 +30,6 @@ describe("the home page's HTML", () => {
     const page = document.createElement("div");
     page.innerHTML = home;
     expect(page.querySelector("main h1")).toHaveTextContent("Ly in thương hiệu");
-    expect(page.querySelector("header")!.getAttribute("style")).toContain("--ground-film");
     expect(await servedAt("/index")).toBe(home);
   });
 });

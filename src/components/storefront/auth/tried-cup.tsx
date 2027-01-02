@@ -17,7 +17,7 @@ import { CUP_PICTURE, cupOn, type Cup, type CupPrint } from "./cup-on-canvas";
  * `toDataURL("image/webp", 0.94)`. To be saved anew when the photograph, the design or the page's ink changes.
  */
 const SAMPLE = {
-  src: "/print/cup-front-account.webp",
+  src: "/print/cup-front-request.webp",
   ink: inkCalled(PAGE_INKS.account).colour,
   text: DEFAULT_NAME,
 } as const;

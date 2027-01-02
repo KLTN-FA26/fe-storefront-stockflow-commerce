@@ -83,7 +83,7 @@ describe("print facts", () => {
               { name: "Mẫu chưa có vùng in", printAreas: [] },
             ],
           },
-          { code: "X", name: "?", shape: "BOX" },
+          { code: "X", name: "?", shape: "TUBE" },
         ],
         methods: [
           method("SCREEN", {

@@ -24,8 +24,8 @@ export function PrintMethodsPage({
   const { compare, layouts, choice } = PRINT_METHODS;
   return (
     <PageInk of="printMethods">
-      <div {...onTone("paper")} className={cn(css.page, "bg-bg-surface text-ink-primary")}>
-        <div data-head="paper">
+      <div {...onTone("white")} className={cn(css.page, "bg-bg-surface text-ink-primary")}>
+        <div>
           <Oranges />
           <section
             id={compare.id}
@@ -42,8 +42,6 @@ export function PrintMethodsPage({
         <section
           id={layouts.id}
           data-stop=""
-          data-head="night"
-          {...onTone("night")}
           aria-labelledby={`${layouts.id}-title`}
           className="page-screen bg-bg-surface text-ink-primary relative flex scroll-mt-[var(--header-h)] flex-col"
         >

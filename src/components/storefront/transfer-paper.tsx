@@ -73,7 +73,7 @@ function Line({ label, value, copyName }: { label: string; value: string; copyNa
   );
 }
 
-/** The bank's code as printed on the paper: the paper is the light ground a scanner needs, in both themes. */
+/** The bank's code as printed on the paper: the paper is the light ground a scanner needs. */
 function TransferCode({ payload }: { payload: string }) {
   return (
     <figure className={cn("max-w-[15rem]", codePlace)}>

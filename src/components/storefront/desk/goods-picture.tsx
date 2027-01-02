@@ -1,10 +1,14 @@
+"use client";
+
 import Image from "next/image";
 
 import { onTone } from "@/constants/tones";
+import { isCutOut } from "@/lib/catalog/goods-photo";
 import { cn } from "@/lib/cn";
 import { isRemoteImage } from "@/lib/remote-image";
 
 import { goodsGround, goodsLook } from "./goods";
+import { useGoodsPhotos } from "./goods-photos";
 import css from "./goods.module.css";
 
 import type { CSSProperties, Ref } from "react";
@@ -32,7 +36,8 @@ interface GoodsPictureProps {
 
 /**
  * The goods of an order, standing on the ground of their kind: the face an order has everywhere, in a list, on its own
- * page and in the chat. The customer's design when it has been drawn, else the bare product.
+ * page and in the chat. The customer's design when it has been drawn, else the product's photograph in the catalogue
+ * (`GoodsPhotosProvider`), else the bare thing of its kind.
  */
 export function GoodsPicture({
   ref,
@@ -44,16 +49,21 @@ export function GoodsPicture({
   rise = 0.1,
   close,
   eager = false,
-  pending = false,
+  pending: asked = false,
   className,
 }: GoodsPictureProps) {
+  const photos = useGoodsPhotos();
+  const pending = asked || (!src && photos.pending);
+  const photo = src ? undefined : photos.photoOf(said);
   if (pending && !said.some(Boolean))
     return (
       <span ref={ref} aria-hidden="true" className={cn("bg-bg-subtle", css.field, className)} />
     );
   const look = goodsLook(...said);
   // While it is asked for, the ground is that of a print: hardly any order is without one, and it does not change then.
-  const { style, ...tone } = onTone(goodsGround(look, pending || Boolean(src)));
+  const { style, ...tone } = onTone(
+    photo && !isCutOut(photo) ? "white" : goodsGround(look, pending || Boolean(src)),
+  );
   return (
     <span
       ref={ref}
@@ -82,6 +92,16 @@ export function GoodsPicture({
           unoptimized={isRemoteImage(src) || src.startsWith("blob:")}
           loading={eager ? "eager" : "lazy"}
           className={cn(css.design, look.slender && css.slender, css.lift)}
+        />
+      ) : photo ? (
+        <Image
+          src={photo}
+          alt={alt}
+          fill
+          sizes={sizes}
+          unoptimized={isRemoteImage(photo)}
+          loading={eager ? "eager" : "lazy"}
+          className={cn("object-contain", css.lift)}
         />
       ) : (
         <>

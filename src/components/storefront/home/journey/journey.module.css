@@ -53,17 +53,6 @@
 }
 
 /* Where the picked ink fills the window: the header stands on it too (shell/header-ground.tsx). */
-.end {
-  position: absolute;
-  inset: auto 0 0;
-  height: calc(var(--stage-h) + var(--ink-full, 0px));
-  pointer-events: none;
-}
-
-.journey:not([data-live="true"]) .end {
-  display: none;
-}
-
 /* ---- a screen ---- */
 .scene {
   position: relative;
@@ -107,7 +96,6 @@
   display: none;
 }
 
-/* Without the film the price of the product in front goes on under the products; their picture keeps to their screen. */
 .ground {
   position: absolute;
   inset: 0 0 auto;
@@ -117,22 +105,6 @@
 
 .journey[data-live="true"] .ground {
   height: 100%;
-}
-
-.journey:not([data-live="true"]) .scene[data-scene="shelf"] {
-  height: auto;
-}
-
-/* Where a link to that price leads: its place on the film's scroll (`--at`, in notches), or the last screen. */
-.price {
-  position: absolute;
-  bottom: max(var(--stage-h), 34rem);
-  scroll-margin-top: var(--header-h, 0px);
-}
-
-.journey[data-live="true"] .price {
-  top: calc(var(--at) * 100px);
-  bottom: auto;
 }
 
 /* ---- the pictures ---- */

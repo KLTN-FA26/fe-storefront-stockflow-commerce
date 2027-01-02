@@ -9,7 +9,7 @@ import { DeskCover, deskColumn } from "./desk-page";
 export function DealSkeleton({ label, papers = true }: { label: string; papers?: boolean }) {
   return (
     <div data-full="" role="status" aria-label={label}>
-      <DeskCover tone="moss">
+      <DeskCover>
         <div aria-hidden="true" className="flex min-h-[20rem] flex-col lg:min-h-[23rem]">
           <span className="bg-bg-subtle mt-12 h-14 w-full max-w-[32rem] rounded-[var(--r-sm)]" />
           <span className="bg-bg-subtle mt-4 h-5 w-64 rounded-[var(--r-sm)]" />

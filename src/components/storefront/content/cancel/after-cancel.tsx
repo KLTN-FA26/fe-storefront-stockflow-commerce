@@ -17,7 +17,6 @@ export function AfterCancel() {
       id={id}
       aria-labelledby={`${id}-title`}
       data-sheet=""
-      data-head="white"
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)]"
     >
       <h2 id={`${id}-title`} className="sr-only">

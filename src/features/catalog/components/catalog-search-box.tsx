@@ -136,7 +136,7 @@ export function CatalogSearchBox({ className }: { className?: string | undefined
             setActive((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
           }
         }}
-        className="text-ink-primary placeholder:text-ink-tertiary h-full flex-1 rounded-[var(--r-md)] border-0 bg-transparent pl-3 shadow-none focus-visible:ring-0 dark:bg-transparent [&::-webkit-search-cancel-button]:hidden"
+        className="text-ink-primary placeholder:text-ink-tertiary h-full flex-1 rounded-[var(--r-md)] border-0 bg-transparent pl-3 shadow-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         // In place of the browser's own cross, whose ink does not follow the ground of the header. The keyboard has Escape.

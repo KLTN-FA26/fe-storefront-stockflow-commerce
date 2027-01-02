@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { productAnchor, PRODUCTS } from "@/content/pages/products";
 
-import { groupByKind, kindAnchor, kindAt, kindIdOf, KINDS, sizesOf, usualOf } from "../kinds";
+import { groupByKind, kindAnchor, kindAt, kindIdOf, KINDS, sizesOf } from "../kinds";
 
 const goods = (sku: string, title: string) => ({ sku, title });
 const BROWN_8 = goods("CUP-PAPER-8OZ-KRAFT", "Ly giấy 2 lớp 8oz · Ly 8oz kraft");
@@ -80,13 +80,5 @@ describe("the sizes of one kind", () => {
 
   it("say nothing of a make they all have", () => {
     expect(sizesOf([WHITE_12, WHITE_16]).map(({ make }) => make)).toEqual([null, null]);
-  });
-
-  it("begin with the middle one of the common make", () => {
-    const usual = (...cards: { sku: string; title: string }[]) => usualOf(sizesOf(cards))?.card;
-    expect(usual(WHITE_8, WHITE_12, WHITE_16)).toBe(WHITE_12);
-    const [small, middle, large] = [cup(360), cup(500), cup(700)] as const;
-    expect(usual(small, middle, large, cup(500, "đáy bầu "), cup(700, "đáy bầu "))).toBe(middle);
-    expect(usual()).toBeUndefined();
   });
 });

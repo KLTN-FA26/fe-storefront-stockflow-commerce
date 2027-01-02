@@ -56,7 +56,6 @@ export function MaterialsPage() {
         <header
           id={inks.id}
           data-stop=""
-          data-head="kraft"
           className={cn(css.fields, press.opening, "scroll-mt-[var(--header-h)]")}
           style={{ "--deep": DEEP / FRONT, "--fronts": FRONTS } as CSSProperties}
         >
@@ -86,7 +85,9 @@ export function MaterialsPage() {
         <WhiteStars edges={EDGES} />
         <Stocks className={css.skin} />
       </div>
-      <PageEnding from="materials" />
+      <div {...onTone("white")} className="bg-bg-surface text-ink-primary">
+        <PageEnding from="materials" />
+      </div>
     </div>
   );
 }

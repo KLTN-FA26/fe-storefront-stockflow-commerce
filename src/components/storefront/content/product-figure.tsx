@@ -1,14 +1,10 @@
 import Image from "next/image";
 
 import { DEFAULT_NAME } from "@/components/storefront/home/cup-demo-artwork";
-import { PRODUCT_LOOKS } from "@/components/storefront/home/data/product-looks";
-import { PICTURE } from "@/components/storefront/home/showcase-print";
 import { productAnchor, type ProductCode } from "@/content/pages/products";
 import { cn } from "@/lib/cn";
 
 import { ProductPrint } from "./product-print";
-
-import type { CSSProperties } from "react";
 
 interface Shot {
   src: string;
@@ -30,17 +26,6 @@ const SHOTS: Readonly<Record<ProductCode, Shot>> = {
 
 const percent = (share: number) => `${(share * 100).toFixed(3)}%`;
 
-/** Where the print begins and ends on the picture with its strip of floor, for the press that goes down it. */
-function wallOf(code: ProductCode): CSSProperties {
-  const look = PRODUCT_LOOKS[code]!;
-  const { top, bottom } = look.shape === "BAG" ? look.panel : look.wall;
-  const tall = 1 + PICTURE.floor / PICTURE.height;
-  return {
-    ["--wall-top" as string]: percent(top / tall),
-    ["--wall-foot" as string]: percent((bottom + 0.02) / tall),
-  };
-}
-
 /**
  * One product as it is delivered, printed with the sample name. The box is exactly the product, rim to foot and edge to
  * edge, so products of different photographs stand on one line; only the shadow falls outside it. `className` gives the
@@ -54,7 +39,6 @@ export function ProductFigure({
   eager = false,
   first = false,
   damage,
-  opens = false,
 }: {
   code: ProductCode;
   /** Empty when words beside the picture already name it. */
@@ -66,8 +50,6 @@ export function ProductFigure({
   first?: boolean;
   /** What went wrong with it: the print out of its place, or the wall crushed. Shown on the kraft cup. */
   damage?: "slipped" | "dented";
-  /** It is printed as the page opens: its picture holds the bare product too, over the printed one. */
-  opens?: boolean;
 }) {
   const shot = SHOTS[code];
   const [left, right, top, foot] = shot.edges;
@@ -75,7 +57,7 @@ export function ProductFigure({
   const height = foot - top;
   const name = [productAnchor(code), damage].filter(Boolean).join("-");
   const picture = {
-    src: `/print/${opens ? "shelf" : "product"}-${name}.webp`,
+    src: `/print/product-${name}.webp`,
     fill: true,
     sizes,
     loading: eager ? ("eager" as const) : ("lazy" as const),
@@ -95,7 +77,6 @@ export function ProductFigure({
           height: percent(1 / height),
           left: percent(-left / width),
           top: percent(-top / height),
-          ...(opens ? wallOf(code) : undefined),
         }}
       >
         <ProductPrint
@@ -109,15 +90,9 @@ export function ProductFigure({
           <Image
             {...picture}
             alt={alt}
-            className={cn(opens && "object-cover object-bottom")}
             {...(first ? { fetchPriority: "high" as const } : undefined)}
           />
         </span>
-        {opens ? (
-          <span data-bare="" className={under}>
-            <Image {...picture} alt="" className="object-cover object-top" />
-          </span>
-        ) : null}
       </span>
     </span>
   );

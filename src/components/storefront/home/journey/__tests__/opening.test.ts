@@ -57,7 +57,7 @@ describe("the page before the film is there", () => {
     for (const [type, address] of [
       ["reload", "/"],
       ["back_forward", "/"],
-      ["navigate", "/#gia-thi-truong"],
+      ["navigate", "/#san-pham"],
     ] as const) {
       const { dataset } = opened(type, address);
       movedTo(3000);

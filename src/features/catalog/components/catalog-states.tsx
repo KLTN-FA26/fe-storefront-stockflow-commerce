@@ -14,16 +14,21 @@ import { cn } from "@/lib/cn";
 import { describeCatalogError } from "../errors";
 import { kindName } from "../kinds";
 import { CatalogCover } from "./catalog-cover";
-import { CatalogStage } from "./catalog-stage";
+import { KindGoodsSkeleton } from "./kind-goods";
 
 /** What stands under a cover of the catalogue. */
 export const catalogBody = cn(deskColumn, "pt-9 pb-20");
 
-/** The catalogue before anything is known of it: its floor, still empty. */
-export function CatalogLoading() {
+/** The catalogue before anything is known of it. */
+export function CatalogLoading({ title = "Danh mục đặt in" }: { title?: string }) {
   return (
     <div data-full="">
-      <CatalogStage tone="ochre" busy />
+      <CatalogCover title={title}>
+        <p>Chọn loại sản phẩm, rồi chọn cỡ cần in.</p>
+      </CatalogCover>
+      <div className={catalogBody}>
+        <KindGoodsSkeleton />
+      </div>
     </div>
   );
 }

@@ -20,7 +20,9 @@ const bone = "bg-ink-primary/10 rounded-[var(--r-sm)]";
 export function VariantLoading() {
   return (
     <div data-full="">
-      <DeskCover tone="ochre" aside={<div className={cn("bg-ink-primary/10", productSide)} />}>
+      <DeskCover
+        aside={<div className={cn("bg-ink-primary/10 rounded-[var(--r-lg)]", productSide)} />}
+      >
         <div className={wordSide}>
           <DeskBack href={STORE_ROUTES.catalog.list}>Danh mục đặt in</DeskBack>
           <div
@@ -31,7 +33,6 @@ export function VariantLoading() {
             <div className="my-auto space-y-6 pb-4">
               <div className={cn(bone, "h-14 w-4/5")} />
               <div className={cn(bone, "h-7 w-3/5")} />
-              <div className={cn(bone, "size-24")} />
               <div className={cn(bone, "h-13 w-44")} />
             </div>
           </div>

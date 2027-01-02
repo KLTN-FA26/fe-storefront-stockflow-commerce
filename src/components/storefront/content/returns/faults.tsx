@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { RETURNS, type ReturnFault } from "@/content/pages/returns";
 import { cn } from "@/lib/cn";
 
@@ -71,13 +70,11 @@ export function Faults() {
   return (
     <section
       id={id}
-      data-head="paper"
       aria-labelledby={`${id}-title`}
-      {...onTone("paper")}
       className="bg-bg-surface text-ink-primary relative scroll-mt-[var(--header-h)] overflow-clip"
     >
       <div className={cn("relative", css.scene)}>
-        <div data-band="" className={cn("bg-bg-surface", css.edge)} />
+        <div className={cn("bg-bg-surface", css.edge)} />
         <div
           className={cn(
             contentContainer,
@@ -94,12 +91,12 @@ export function Faults() {
             {items.map(({ code, name }) => (
               <li key={code} className={css.place}>
                 <Fault code={code} />
-                <p className={cn("heading-page text-section text-stock-paper", css.name)}>{name}</p>
+                <p className={cn("heading-page text-section", css.name)}>{name}</p>
               </li>
             ))}
             <li className={cn(css.place, "justify-self-end")}>
               <MissingCarton />
-              <div className={cn("text-stock-paper", css.name)}>
+              <div className={css.name}>
                 <p className="heading-page text-section">{missing.name}</p>
                 <p className="text-support mt-1">
                   <ContentLink href={missing.href} plain>

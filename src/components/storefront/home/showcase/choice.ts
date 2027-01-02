@@ -1,11 +1,9 @@
 import type { PrintLayout } from "../data/print-facts";
-import { QUANTITIES, type Quantity } from "../data/quantities";
 import { type TriedPrint, triedPrint, tryPrint, useTriedPrint } from "../tried-print";
 import { firstOf, type ShelfProduct } from "./facts";
 
 /**
- * Which product stands in front at the end of the film, the layout each was left in, and the pieces its price is asked
- * for. Whatever is said beside the products reads the same choice, and it goes along to the end of the page with the
+ * Which product stands in front at the end of the film, and the layout each was left in. Whatever is said beside the products reads the same choice, and it goes along to the end of the page with the
  * name and the ink (`tried-print.ts`). That keeps the layout of the one in front only; the others' last with the page.
  */
 let left: Readonly<Partial<Record<string, PrintLayout>>> = {};
@@ -28,10 +26,7 @@ export function chooseProduct(next: ShelfProduct) {
 export const chooseLayout = ({ code }: ShelfProduct, layout: PrintLayout) =>
   tryPrint({ product: code, layout });
 
-export const chooseQuantity = (product: ShelfProduct, quantity: Quantity) =>
-  tryPrint({ product: product.code, layout: layoutIn(triedPrint(), product), quantity });
-
-/** The product in front, its place in the row, the layout every product is shown in, and the quantity. */
+/** The product in front, its place in the row, the layout every product is shown in. */
 export function useChoice(products: readonly ShelfProduct[]) {
   const tried = useTriedPrint();
   const index = Math.max(
@@ -42,6 +37,5 @@ export function useChoice(products: readonly ShelfProduct[]) {
     index,
     product: products[index],
     layoutOf: (each: ShelfProduct) => layoutIn(tried, each),
-    quantity: tried.quantity ?? QUANTITIES[0],
   };
 }

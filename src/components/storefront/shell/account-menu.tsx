@@ -3,7 +3,6 @@
 import { ChevronDown } from "lucide-react";
 
 import { COMPANY_PLACES } from "@/constants/desk-pages";
-import { onTone } from "@/constants/tones";
 import { LogoutButton } from "@/features/auth/components/logout-button";
 import { useAuthStore } from "@/lib/auth/auth-store";
 import { cn } from "@/lib/cn";
@@ -48,7 +47,6 @@ export function AccountMenu({ className }: { className: string }) {
         <div className={cn(headerColumn, "account-leaf flex justify-end")}>
           <nav
             aria-label="Tài khoản"
-            {...onTone("coffee")}
             className="swatch bg-bg-surface text-ink-primary pointer-events-auto grid w-72 gap-0.5 px-2 pt-7 pb-3"
           >
             {COMPANY_PLACES.map(({ href, label }) => (

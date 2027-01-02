@@ -11,7 +11,7 @@ import type {
  * How each product type of the print configuration is pictured on the home page: its photograph, and where the
  * printable surface lies on that photograph. The product types themselves, their names, the layouts each is printed
  * in, the methods and every size in millimetres come from the print-facts endpoint; the `SEEDED_*` lists repeat the
- * configuration's seed (BE `V20270410000200:34-39`, `:65-81`) only so its six types are still named when the
+ * configuration's seed (BE `V20270410000200:34-39`, `:65-81`) only so its types are still named when the
  * endpoint is silent - without sizes, which only the endpoint knows.
  */
 
@@ -54,6 +54,7 @@ export type ProductLook = {
       /** How long its wall is at the print's top and foot, as shares of its middle, where that is not the cup's. */
       taper?: readonly [number, number];
     }
+  /** A box too: it is drawn by its front panel as a bag is. */
   | { shape: "BAG"; panel: BagPanel }
 );
 
@@ -193,6 +194,7 @@ export const SEEDED_PRODUCT_TYPES: readonly PrintProductType[] = [
   { code: "CUP_PP", name: "Ly nhựa PP", shape: "CUP", templates: [] },
   { code: "BAG_KRAFT_BROWN", name: "Túi kraft nâu", shape: "BAG", templates: [] },
   { code: "BAG_KRAFT_WHITE", name: "Túi kraft trắng", shape: "BAG", templates: [] },
+  { code: "BOX_WHITE", name: "Hộp giấy trắng", shape: "BOX", templates: [] },
 ];
 
 type SeededLayouts = readonly { layout: PrintLayout; methods: readonly LayoutMethod[] }[];
@@ -213,6 +215,11 @@ const BAG_SEED: SeededLayouts = [
   { layout: "FULL_WRAP", methods: named("In offset", "In flexo") },
 ];
 
+const BOX_SEED: SeededLayouts = [
+  { layout: "ONE_SIDE", methods: named("In lụa", "In offset", "In flexo") },
+  { layout: "FULL_WRAP", methods: named("In offset", "In flexo") },
+];
+
 export const SEEDED_LAYOUTS: Record<string, SeededLayouts> = {
   CUP_PAPER_WHITE: PAPER_CUP_SEED,
   CUP_KRAFT: PAPER_CUP_SEED,
@@ -220,6 +227,7 @@ export const SEEDED_LAYOUTS: Record<string, SeededLayouts> = {
   CUP_PP: PLASTIC_CUP_SEED,
   BAG_KRAFT_BROWN: BAG_SEED,
   BAG_KRAFT_WHITE: BAG_SEED,
+  BOX_WHITE: BOX_SEED,
 };
 
 export const LAYOUT_NAMES: Record<PrintLayout, string> = {
@@ -273,6 +281,11 @@ const AREA_CODES: Record<PrintShape, Record<PrintLayout, readonly string[]>> = {
     TWO_SIDES: ["FRONT", "BACK"],
     FULL_WRAP: ["FRONT", "RIGHT", "BACK", "LEFT"],
   },
+  BOX: {
+    ONE_SIDE: ["TOP"],
+    TWO_SIDES: ["TOP", "FRONT"],
+    FULL_WRAP: ["FRONT", "RIGHT", "BACK", "LEFT"],
+  },
 };
 
 /**
@@ -294,14 +307,14 @@ export function flatPieces(
     const width = Math.min(84, 44 * aspect);
     return [{ ...sector((FLAT_BOX.width - width) / 2, 6, width, aspect), area }];
   }
-  const count = shape === "BAG" ? AREA_CODES.BAG[layout].length : layout === "TWO_SIDES" ? 2 : 1;
+  const count = shape !== "CUP" ? AREA_CODES[shape][layout].length : layout === "TWO_SIDES" ? 2 : 1;
   const gap = 5;
   const aspects = Array.from({ length: count }, (_, index) => {
     const area = stored.length === count ? stored[index] : undefined;
     if (area) return area.widthMm / area.heightMm;
     if (frame?.widthMm && frame.heightMm) return frame.widthMm / frame.heightMm;
     // Schematic: a bag's gussets are narrow, everything else a little taller than wide.
-    return shape === "BAG" && index % 2 === 1 && count === 4 ? 0.36 : 0.84;
+    return shape !== "CUP" && index % 2 === 1 && count === 4 ? 0.36 : 0.84;
   });
   const tall = Math.min(
     46,

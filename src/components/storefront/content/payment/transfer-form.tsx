@@ -19,11 +19,9 @@ export function TransferForm() {
       id={id}
       aria-labelledby={`${id}-title`}
       data-sheet=""
-      data-head="white"
       className="bg-bg-surface text-ink-primary page-screen relative grid scroll-mt-[var(--header-h)] grid-rows-[auto_1fr_auto] overflow-clip"
     >
-      {/* Until the slip has gone the header keeps its colour. */}
-      <span aria-hidden="true" data-head="kraft" className={css.edge} />
+      <span aria-hidden="true" className={css.edge} />
       <div
         className={cn(
           contentContainer,

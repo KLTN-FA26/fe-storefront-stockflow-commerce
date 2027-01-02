@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 
 import css from "./chat-table.module.css";
@@ -64,7 +63,6 @@ export function ThreadSkeleton() {
         </div>
       </div>
       <div
-        {...onTone("moss")}
         aria-hidden="true"
         className={cn(css.inks, "bg-bg-surface text-ink-primary max-xl:hidden")}
       >

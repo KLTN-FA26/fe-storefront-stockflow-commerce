@@ -24,6 +24,12 @@ const LABELS: Record<PrintShape, Record<PrintLayout, readonly [string, string, s
     TWO_SIDES: ["Mặt trước", "Mặt sau", ""],
     FULL_WRAP: ["Mặt trước", "Mặt sau", ""],
   },
+  // Only the last is shown (showcase/facts.ts): a print on the lid is not on this sheet.
+  BOX: {
+    ONE_SIDE: ["", "", ""],
+    TWO_SIDES: ["", "", ""],
+    FULL_WRAP: ["Mặt trước", "Mặt sau", ""],
+  },
 };
 const printed = (shape: PrintShape, layout: PrintLayout, index: number) =>
   index < 2 && !(shape === "BAG" && layout === "ONE_SIDE" && index === 1);

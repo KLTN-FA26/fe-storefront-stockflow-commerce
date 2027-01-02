@@ -108,8 +108,8 @@ function TextEditor({ element, cssPxPerMm: k, bounds, onClose }: EditorProps) {
         "absolute box-content field-sizing-fixed min-h-0 min-w-[1em] resize-none overflow-hidden rounded-none border-0 p-0 shadow-none",
         "ring-accent ring-1 focus-visible:ring-1",
         wrapped
-          ? "bg-bg-surface text-ink-primary dark:bg-bg-surface"
-          : "caret-accent selection:bg-accent/30 bg-transparent text-transparent dark:bg-transparent",
+          ? "bg-bg-surface text-ink-primary"
+          : "caret-accent selection:bg-accent/30 bg-transparent text-transparent",
       )}
       style={{
         left: (centre.x - bounds.x) * k,

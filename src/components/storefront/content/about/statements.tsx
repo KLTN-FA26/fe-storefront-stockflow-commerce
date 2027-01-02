@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { ABOUT } from "@/content/pages/about";
 import { cn } from "@/lib/cn";
 
@@ -27,7 +26,7 @@ function More({ href, label }: { href: string; label: string }) {
 export function Statements() {
   const { made, served, updated } = ABOUT;
   return (
-    <div data-head="tried" {...onTone("tried")} className="bg-bg-surface text-ink-primary">
+    <div className="bg-bg-surface text-ink-primary">
       <div
         className={cn(
           contentContainer,

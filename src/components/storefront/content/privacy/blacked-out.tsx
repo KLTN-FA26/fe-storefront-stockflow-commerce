@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { PRIVACY } from "@/content/pages/privacy";
 import { cn } from "@/lib/cn";
 
@@ -19,8 +18,6 @@ export function BlackedOut() {
     <section
       id={id}
       aria-labelledby={`${id}-ten`}
-      data-head="paper"
-      {...onTone("paper")}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >
       <div

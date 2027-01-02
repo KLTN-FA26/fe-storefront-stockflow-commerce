@@ -10,7 +10,6 @@ import { CUP_SAMPLE, CUP_SIZE } from "./cup-photo";
 import css from "./journey.module.css";
 import { OpeningScreen } from "./opening-screen";
 import { Plate } from "./plate";
-import { PriceAnchor } from "./price-anchor";
 import { JOURNEY_SPAN } from "./reel";
 import { StageRail } from "./stage-rail";
 import { StageScreen } from "./stage-screen";
@@ -40,7 +39,6 @@ export function ImageJourney({
       {...words}
       style={style}
       data-journey=""
-      data-head="film"
       data-fluid=""
       data-live={live ?? false}
       data-span={JOURNEY_SPAN}
@@ -113,9 +111,6 @@ export function ImageJourney({
         <canvas ref={sheet} data-piece aria-hidden className={css.sheet} />
         <div data-veil aria-hidden className={css.veil} />
       </div>
-      <PriceAnchor live={live} />
-      {/* Where the picked ink fills the window the header stands on it too. */}
-      <div data-head="tried" aria-hidden className={css.end} />
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { goodsKind, goodsLook, type GoodsKind } from "@/components/storefront/desk/goods";
+import { goodsKind, type GoodsKind } from "@/components/storefront/desk/goods";
 import { productAnchor, PRODUCTS, type ProductCode } from "@/content/pages/products";
 import { bySize, goodsSize, goodsWords } from "@/lib/catalog/goods-words";
 
@@ -36,12 +36,6 @@ const KIND_OF: Readonly<Record<GoodsKind, KindId>> = {
   carton: "OTHER",
 };
 
-/** What the print configuration says of the catalogue, composed by the page: catalog never imports site-info. */
-export interface CatalogPrint {
-  /** The fewest pieces a kind of goods is worth setting up for. */
-  least: Partial<Record<KindId, number>>;
-}
-
 type Named = Pick<CatalogVariantCard, "title" | "sku">;
 
 const lookOf = ({ sku, title }: Named) => goodsKind(sku, title);
@@ -67,9 +61,6 @@ export function lookWordOf(card: Named): string | null {
 
 /** The BE names no kind of goods (it has no categories, docs A12): it is read from what the variant is called. */
 export const kindIdOf = (card: Named): KindId => KIND_OF[lookOf(card)];
-
-/** The ground a kind stands on, everywhere the same. */
-export const kindTone = (id: KindId) => goodsLook(id === "OTHER" ? null : kindName(id)).tone;
 
 export interface KindGroup<Card extends Named> {
   id: KindId;
@@ -136,9 +127,3 @@ export function sizesOf<Card extends Named>(cards: readonly Card[]): SizeOf<Card
     (a, b) => makes.indexOf(a.make) - makes.indexOf(b.make) || bySize(a.size, b.size),
   );
 }
-
-/** The size to begin with: the middle one of the common make, which most take. */
-export const usualOf = <Card extends Named>(sizes: readonly SizeOf<Card>[]) => {
-  const common = sizes.filter(({ make }) => make === sizes[0]?.make);
-  return common[Math.floor((common.length - 1) / 2)];
-};

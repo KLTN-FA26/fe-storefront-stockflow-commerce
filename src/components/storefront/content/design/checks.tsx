@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { DESIGN_GUIDE } from "@/content/pages/design-guide";
 import { cn } from "@/lib/cn";
 
@@ -13,8 +12,6 @@ export function Checks() {
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      data-head="slate"
-      {...onTone("slate")}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)]"
     >
       <div

@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { PRINT_SAMPLES } from "@/content/pages/print-samples";
 import { cn } from "@/lib/cn";
 
@@ -19,11 +18,7 @@ export function Count() {
       className="page-screen grid scroll-mt-[var(--header-h)] grid-rows-2"
     >
       {kinds.map(({ counts, when, text }, index) => (
-        <div
-          key={counts}
-          {...(index === 1 && { "data-head": "wine", ...onTone("wine") })}
-          className="bg-bg-surface text-ink-primary flex"
-        >
+        <div key={counts} className="bg-bg-surface text-ink-primary flex">
           <div
             className={cn(
               contentContainer,

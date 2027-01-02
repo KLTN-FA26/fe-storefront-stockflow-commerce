@@ -23,11 +23,6 @@ interface PrintOf {
   dent: number;
 }
 
-/** The picture under the canvas shows the bare product to a visitor who has come with a print of their own. */
-const isBare = (canvas: HTMLElement) =>
-  Boolean(canvas.parentElement?.querySelector("[data-bare]")) &&
-  (document.documentElement.dataset.tried === "own" || Boolean(canvas.closest("[data-own]")));
-
 /**
  * Draws a printed product into `canvas` and turns it after the pointer. What is to be printed goes through the page's
  * one press (press.ts), which never works while the page scrolls.
@@ -42,7 +37,7 @@ export function usePrint(canvas: RefObject<HTMLCanvasElement | null>, print: Pri
       target?.closest<HTMLElement>("[data-product]");
     // A test's page has no screen to draw for.
     if (!target || !region || typeof window.matchMedia !== "function") return;
-    const under = isBare(target) ? null : { name: DEFAULT_NAME, colour: sample };
+    const under = { name: DEFAULT_NAME, colour: sample };
     const place = new Place(target, region, { code, src, slip, dent, under }, ask);
     const leave = enter(place);
     here.current = place;

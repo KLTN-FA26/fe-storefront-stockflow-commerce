@@ -54,7 +54,7 @@ export function ShelfWords({
   return (
     <div ref={ref} data-copy="shelf" className={css.words}>
       <h2 id="shelf-title" className="text-support">
-        {products.length} loại ly và túi nhận in
+        {products.length} loại ly, túi và hộp nhận in
       </h2>
       <div role="tabpanel" id={id} aria-labelledby={tabOf(product.code)} className={css.panel}>
         <p data-part="name" className="heading-page text-page-title">

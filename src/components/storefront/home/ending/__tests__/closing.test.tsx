@@ -81,18 +81,15 @@ describe("the name at the foot of the page", () => {
 
 describe("what was chosen on the way down", () => {
   it("is said as far as it is known", () => {
-    expect(chosenWords({ ink: "Đỏ mận" })).toBe("Đang in bằng mực đỏ mận.");
+    expect(chosenWords({ ink: "Xanh dương" })).toBe("Đang in bằng mực xanh dương.");
     expect(
       chosenWords({
         product: "CUP_PAPER_WHITE",
         layout: "FULL_WRAP",
-        quantity: 5000,
-        ink: "Đỏ mận",
+        ink: "Xanh dương",
       }),
-    ).toBe("Ly giấy trắng, in quấn quanh thân, 5.000 cái, mực đỏ mận.");
-    expect(chosenWords({ product: "GONE", quantity: null, ink: "Xanh thông" })).toBe(
-      "Đang in bằng mực xanh thông.",
-    );
+    ).toBe("Ly giấy trắng, in quấn quanh thân, mực xanh dương.");
+    expect(chosenWords({ product: "GONE", ink: "Hồng sen" })).toBe("Đang in bằng mực hồng sen.");
   });
 
   it("follows the ink picked in the opening, and so does the light over the hills", async () => {

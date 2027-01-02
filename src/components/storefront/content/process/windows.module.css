@@ -6,7 +6,7 @@
 .line {
   position: absolute;
   overflow: visible;
-  fill: var(--print-pale);
+  fill: var(--stock-kraft);
   pointer-events: none;
 }
 /* What lies on the ground keeps its shade round it; the picture is the sheet with a tenth more on every side. */
@@ -39,7 +39,7 @@
     inset-block: 0;
     left: 0;
     width: var(--thick);
-    background: var(--print-pale);
+    background: var(--stock-kraft);
   }
   .step:first-child::before,
   .hold::after {
@@ -73,7 +73,7 @@
     height: 3.5rem;
     overflow: visible;
     fill: none;
-    stroke: var(--print-pale);
+    stroke: var(--stock-kraft);
     stroke-width: var(--thick);
   }
   .yours .crossing {
@@ -96,7 +96,7 @@
     left: 0;
     width: var(--thick);
     height: 3rem;
-    background: var(--print-pale);
+    background: var(--stock-kraft);
   }
 }
 

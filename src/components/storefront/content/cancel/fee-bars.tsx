@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 import { CANCELLATION } from "@/content/pages/cancellation";
 
@@ -38,8 +37,6 @@ export function FeeBars() {
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      data-head="tried"
-      {...onTone("tried")}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >
       <div

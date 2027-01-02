@@ -26,8 +26,8 @@ export function AuthSplit({ children }: { children: ReactNode }) {
         className={cn(
           splitGrid,
           "bg-bg-surface text-ink-primary min-h-dvh",
-          // The bare foot of the print and the paper beside it are one sheet; printed matter stays light in the dark theme.
-          "[--sheet:var(--bg-surface)] dark:[--sheet:var(--stock-paper)]",
+          // The bare foot of the print and the paper beside it are one sheet.
+          "[--sheet:var(--bg-surface)]",
         )}
       >
         <div

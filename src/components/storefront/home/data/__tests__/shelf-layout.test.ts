@@ -11,9 +11,9 @@ import {
   type View,
 } from "../../shelf-layout";
 import { WORDS } from "../../showcase/stage";
-import { PRODUCT_LOOKS } from "../product-looks";
+import { PRODUCT_LOOKS, SEEDED_PRODUCT_TYPES } from "../product-looks";
 
-const things = Object.values(PRODUCT_LOOKS).map(thingOf);
+const things = SEEDED_PRODUCT_TYPES.map(({ code }) => thingOf(PRODUCT_LOOKS[code]!));
 
 /** Windows as they are met, with the page's column in them (globals.css: `--page-w`, `--page-x`). */
 const views = (
@@ -31,7 +31,7 @@ const views = (
 }));
 
 const each = (check: (view: View, all: readonly Thing[]) => void) => {
-  for (const view of views) for (const count of [6, 4, 1]) check(view, things.slice(0, count));
+  for (const view of views) for (const count of [7, 6, 4, 1]) check(view, things.slice(0, count));
 };
 
 describe("where the products stand", () => {

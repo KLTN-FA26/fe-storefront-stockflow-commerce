@@ -18,7 +18,7 @@ const BLANKS = defaults.text.filter((part): part is Blank => typeof part !== "st
  */
 export function Defaults() {
   return (
-    <Opening id="tom-tat" tone="coffee" className={cn(css.sheet)}>
+    <Opening id="tom-tat" className={cn(css.sheet)}>
       <h1 className="heading-page text-chapter">{title}</h1>
       <section id={defaults.id} aria-labelledby={`${defaults.id}-ten`}>
         <h2 id={`${defaults.id}-ten`} className="sr-only">
@@ -33,7 +33,7 @@ export function Defaults() {
                 key={part.href}
                 href={part.href}
                 title={part.rule}
-                className={cn("text-print-pale", css.blank)}
+                className={cn("text-accent", css.blank)}
                 style={{ "--turn": BLANKS.indexOf(part) } as CSSProperties}
               >
                 <span className={css.value}>{part.value}</span>

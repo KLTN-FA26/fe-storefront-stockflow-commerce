@@ -150,7 +150,7 @@ function seedProjectTalk(ctx: ChatSeedContext) {
         fileName: "ly-nong-nha-minh.webp",
         contentType: "image/webp",
         sizeBytes: 148_733,
-        url: "/print/cup-front-account.webp",
+        url: "/print/cup-front-request.webp",
       },
     ],
     opened,

@@ -43,7 +43,6 @@ export function Warranty() {
   return (
     <section
       id={id}
-      data-head="kraft"
       aria-labelledby={`${id}-title`}
       {...onTone("kraft")}
       className={cn("text-ink-primary scroll-mt-[var(--header-h)] overflow-clip", css.board)}

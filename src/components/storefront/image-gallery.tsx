@@ -1,7 +1,8 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { onTone } from "@/constants/tones";
 import { goodsPhoto, isCutOut } from "@/lib/catalog/goods-photo";
@@ -26,7 +27,10 @@ interface ImageGalleryProps {
   className?: string;
 }
 
-/** A product as large as the page gives it room, and its other photographs to turn to. */
+const turn =
+  "bg-stock-white text-stock-ink hover:bg-stock-paper absolute top-1/2 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full shadow-[var(--sh-md)] transition-colors";
+
+/** A product as large as the page gives it room; with several photographs, a row of them under it to turn to. */
 export function ImageGallery({
   images,
   said,
@@ -35,19 +39,37 @@ export function ImageGallery({
   className,
 }: ImageGalleryProps) {
   const [active, setActive] = useState(0);
+  const row = useRef<HTMLUListElement>(null);
   const photos = images.flatMap(({ src, alt }) => {
     const photo = goodsPhoto(src);
     return photo ? [{ src: photo, alt }] : [];
   });
-  const shown = photos[active] ?? photos[0];
+  const at = active < photos.length ? active : 0;
+  const shown = photos[at];
+  const several = photos.length > 1;
+  const turnBy = (step: number) => {
+    const next = (at + step + photos.length) % photos.length;
+    setActive(next);
+    // Its small picture comes into the row's sight; the page itself stays where it is.
+    const small = row.current?.children[next];
+    if (row.current && small instanceof HTMLElement)
+      row.current.scrollLeft = small.offsetLeft - row.current.clientWidth / 2 + 32;
+  };
 
   // The thing alone stands on the ground of its kind, as everywhere; a photograph with its own ground is a white card.
   const alone = shown !== undefined && isCutOut(shown.src);
   const { style, ...tone } = onTone(alone ? goodsLook(...said).tone : "white");
-  return (
-    <div className={cn("relative overflow-hidden", className)}>
-      {shown ? (
-        <div {...tone} style={style} className="bg-bg-surface relative h-full">
+  if (shown)
+    return (
+      <div className={cn("flex flex-col gap-3", className)}>
+        <div
+          {...tone}
+          style={style}
+          className={cn(
+            "relative min-h-0 flex-1 overflow-hidden rounded-[var(--r-lg)]",
+            alone ? "bg-bg-surface" : "bg-stock-white border-border-default border",
+          )}
+        >
           <Image
             src={shown.src}
             alt={shown.alt}
@@ -57,35 +79,68 @@ export function ImageGallery({
             loading="eager"
             className="object-contain p-6"
           />
-          {photos.length > 1 ? (
-            <ul
-              aria-label="Ảnh sản phẩm"
-              className="absolute inset-x-5 bottom-5 flex flex-wrap gap-3"
-            >
-              {photos.map((photo, index) => (
-                <li key={`${index}-${photo.src}`}>
-                  <button
-                    type="button"
-                    aria-label={`Xem ảnh ${index + 1}`}
-                    aria-pressed={photo === shown}
-                    className="bg-bg-surface border-border-default aria-pressed:border-ink-primary relative block size-16 cursor-pointer overflow-hidden rounded-[var(--r-sm)] border aria-pressed:border-2"
-                    onClick={() => setActive(index)}
-                  >
-                    <Image
-                      src={photo.src}
-                      alt=""
-                      fill
-                      unoptimized={isRemoteImage(photo.src)}
-                      sizes="4rem"
-                      className="object-contain p-1"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {several ? (
+            <>
+              <button
+                type="button"
+                aria-label="Ảnh trước"
+                onClick={() => turnBy(-1)}
+                className={cn(turn, "left-3")}
+              >
+                <ChevronLeft aria-hidden="true" className="size-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Ảnh sau"
+                onClick={() => turnBy(1)}
+                className={cn(turn, "right-3")}
+              >
+                <ChevronRight aria-hidden="true" className="size-5" />
+              </button>
+              <p
+                aria-live="polite"
+                className="bg-stock-white text-stock-ink text-note absolute top-3 right-3 rounded-full px-3 py-1 font-medium tabular-nums"
+              >
+                <span className="sr-only">Ảnh </span>
+                {at + 1}/{photos.length}
+              </p>
+            </>
           ) : null}
         </div>
-      ) : loading ? (
+        {several ? (
+          // One row however many there are: the picture keeps its height.
+          <ul
+            ref={row}
+            aria-label="Ảnh sản phẩm"
+            className="relative flex shrink-0 [scrollbar-width:none] gap-3 overflow-x-auto"
+          >
+            {photos.map((photo, index) => (
+              <li key={`${index}-${photo.src}`} className="shrink-0">
+                <button
+                  type="button"
+                  aria-label={`Xem ảnh ${index + 1}`}
+                  aria-pressed={index === at}
+                  className="bg-bg-muted border-border-default aria-pressed:border-ink-primary relative block size-16 cursor-pointer overflow-hidden rounded-[var(--r-sm)] border focus-visible:-outline-offset-2 aria-pressed:border-2"
+                  onClick={() => setActive(index)}
+                >
+                  <Image
+                    src={photo.src}
+                    alt=""
+                    fill
+                    unoptimized={isRemoteImage(photo.src)}
+                    sizes="4rem"
+                    className="object-contain p-1"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
+  return (
+    <div className={cn("relative overflow-hidden rounded-[var(--r-lg)]", className)}>
+      {loading ? (
         <div
           role="status"
           aria-label="Đang tải ảnh sản phẩm"

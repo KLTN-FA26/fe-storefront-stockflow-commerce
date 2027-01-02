@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { PRINT_SAMPLES } from "@/content/pages/print-samples";
 import { cn } from "@/lib/cn";
 
@@ -32,8 +31,6 @@ export function Turns() {
   return (
     <section
       id={id}
-      data-head="wine"
-      {...onTone("wine")}
       aria-labelledby={`${id}-title`}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >

@@ -102,7 +102,7 @@ export function Holds({
                 <span
                   className={cn(
                     "underline decoration-[0.03em] underline-offset-[0.16em] group-hover:decoration-[0.07em]",
-                    is ? "font-normal" : "text-print-pale",
+                    is ? "font-normal" : "text-accent",
                   )}
                 >
                   {is ? closed : open}

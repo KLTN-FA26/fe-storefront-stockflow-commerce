@@ -8,7 +8,6 @@ import { goodsGround, goodsLook } from "@/components/storefront/desk/goods";
 import { GoodsPicture } from "@/components/storefront/desk/goods-picture";
 import { PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
 import { STORE_ROUTES } from "@/constants/routes";
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format/date";
 import {
@@ -72,7 +71,7 @@ export function SampleRoom({ sample, round, backHref }: SampleRoomProps) {
   const solo = round.skus.length === 1;
 
   return (
-    <div {...onTone("moss")} className="bg-bg-surface text-ink-primary">
+    <div className="bg-bg-surface text-ink-primary">
       <div className={cn(deskColumn, css.room)}>
         <SampleStage
           key={line}

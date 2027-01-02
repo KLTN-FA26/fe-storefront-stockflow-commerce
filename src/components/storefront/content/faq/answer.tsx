@@ -27,11 +27,7 @@ const sizeOf = (point: string) => Math.min(3.2, Math.max(2.2, Math.sqrt(150 / wi
 export function Answer({ item, tone }: { item: FaqItem; tone: Tone }) {
   const { q, before, figure, point, a, link } = item;
   return (
-    <div
-      data-passage-field=""
-      {...onTone(tone)}
-      className={cn("bg-bg-surface text-ink-primary", css.field)}
-    >
+    <div {...onTone(tone)} className={cn("bg-bg-surface text-ink-primary", css.field)}>
       <div className={css.words}>
         {/* The region has its name from the question itself. */}
         <p aria-hidden="true" className={cn("text-sub font-semibold", css.asked)}>
@@ -63,11 +59,7 @@ export function Answer({ item, tone }: { item: FaqItem; tone: Tone }) {
         <p className="text-read text-pretty">
           <RichText text={a} />
         </p>
-        <IntentLink
-          href={link.href}
-          data-passage=""
-          className={cn("group/on text-sub font-semibold", css.on)}
-        >
+        <IntentLink href={link.href} className={cn("group/on text-sub font-semibold", css.on)}>
           <span className="underline decoration-1 underline-offset-[0.24em] group-hover/on:decoration-2">
             {link.label}
           </span>{" "}

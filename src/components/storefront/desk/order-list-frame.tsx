@@ -16,7 +16,7 @@ export function OrderListFrame({
 }) {
   return (
     <div data-full="">
-      <DeskCover tone="moss" foot={<OrderLists />}>
+      <DeskCover foot={<OrderLists />}>
         <DeskTitle>{title}</DeskTitle>
         {head ? <div className="mt-1">{head}</div> : null}
       </DeskCover>

@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 import { PAYMENT } from "@/content/pages/payment";
 
@@ -9,7 +8,7 @@ import { RichText } from "../rich-text";
 export function PaymentRules() {
   const { rules, updated } = PAYMENT;
   return (
-    <div data-head="kraft" {...onTone("kraft")} className="bg-bg-surface text-ink-primary">
+    <div className="bg-bg-surface text-ink-primary">
       <div
         className={cn(
           contentContainer,

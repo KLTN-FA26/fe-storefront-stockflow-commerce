@@ -7,7 +7,7 @@ import { productAnchor } from "@/content/pages/products";
 import { ProductShowcase } from "../product-showcase";
 import { ShopNameProvider } from "../shop-name";
 import { shelfProducts } from "../showcase/facts";
-import { forget, triedPrint } from "../tried-print";
+import { forget } from "../tried-print";
 
 // The pictures are the graphics card's: looked at here is what is said and pressed, and what the stage is told.
 const stage = vi.hoisted(() => ({
@@ -52,9 +52,9 @@ beforeEach(() => {
 });
 
 describe("the products at the film's end", () => {
-  it("names all six, and speaks of the one in front", () => {
-    const list = screen.getByRole("tablist", { name: "6 loại ly và túi nhận in" });
-    expect(within(list).getAllByRole("tab")).toHaveLength(6);
+  it("names all seven, and speaks of the one in front", () => {
+    const list = screen.getByRole("tablist", { name: "7 loại ly, túi và hộp nhận in" });
+    expect(within(list).getAllByRole("tab")).toHaveLength(7);
     expect(tab(FIRST.name)).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: FIRST.name })).toBeInTheDocument();
   });
@@ -73,7 +73,7 @@ describe("the products at the film's end", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(tab(PRODUCTS[1]!.name)).toHaveFocus();
     await userEvent.keyboard("{End}");
-    expect(tab(PRODUCTS[5]!.name)).toHaveFocus();
+    expect(tab(PRODUCTS[6]!.name)).toHaveFocus();
     await userEvent.keyboard("{ArrowRight}");
     expect(tab(FIRST.name)).toHaveFocus();
     expect(screen.getAllByRole("tab").filter((each) => each.tabIndex === 0)).toHaveLength(1);
@@ -84,7 +84,7 @@ describe("the products at the film's end", () => {
     expect(told()).toBe(PRODUCTS[1]!.name);
     await userEvent.click(screen.getByRole("button", { name: "Sản phẩm trước" }));
     await userEvent.click(screen.getByRole("button", { name: "Sản phẩm trước" }));
-    expect(told()).toBe(PRODUCTS[5]!.name);
+    expect(told()).toBe(PRODUCTS[6]!.name);
   });
 
   it("offers the layouts the product is printed in, and has it wear the one that is pressed", async () => {
@@ -114,13 +114,5 @@ describe("the products at the film's end", () => {
         `/san-pham#${productAnchor(code)}`,
       );
     }
-  });
-
-  it("says what the one in front costs elsewhere, for as many pieces from product to product", async () => {
-    await userEvent.click(screen.getByRole("radio", { name: "5.000 cái" }));
-    await userEvent.click(tab("Ly nhựa PP"));
-    expect(screen.getByText("Ly nhựa PP 360 ml, in 1 màu")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "5.000 cái" })).toBeChecked();
-    expect(triedPrint()).toMatchObject({ product: "CUP_PP", quantity: 5000 });
   });
 });

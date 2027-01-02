@@ -5,7 +5,7 @@
 .line {
   position: absolute;
   overflow: visible;
-  fill: var(--print-pale);
+  fill: var(--stock-kraft);
 }
 .foot {
   position: absolute;
@@ -39,7 +39,7 @@
     left: calc(50% - 50vw);
     width: 100vw;
     height: var(--thick);
-    background: var(--print-pale);
+    background: var(--stock-kraft);
   }
   .name {
     height: var(--name);

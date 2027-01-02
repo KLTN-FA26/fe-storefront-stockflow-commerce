@@ -3,8 +3,8 @@
  * could not (`components/server-first.tsx`).
  *
  * Only what every page may carry stands here: whatever a page's server files can reach through this index is sent to
- * every visitor of the page, its styles too, drawn or not. The blocks of one page (`print-sections`, `product-facts`)
- * and the queries are imported from their own files.
+ * every visitor of the page, its styles too, drawn or not. The blocks of one page (`print-sections`) and the
+ * queries are imported from their own files.
  */
 export {
   FooterLegalBlock,

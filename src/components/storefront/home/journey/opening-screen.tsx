@@ -22,9 +22,6 @@ export function OpeningScreen() {
         </p>
         <div data-body className={heroCss.actions}>
           <QuoteLink className={cta({ size: "screen" })} />
-          <a href="#gia-thi-truong" className="text-support inline-flex min-h-11 items-center">
-            <span className="m-underline border-b border-current/40">Giá thị trường</span>
-          </a>
         </div>
       </div>
       <p data-body className={cn("text-note", heroCss.note)}>

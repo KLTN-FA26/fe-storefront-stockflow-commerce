@@ -3,7 +3,6 @@
 import { parseAsInteger, parseAsString, useQueryStates } from "nuqs";
 
 import { STORE_ROUTES } from "@/constants/routes";
-import { cn } from "@/lib/cn";
 
 import { PrintSampleList } from "./print-sample-list";
 import { SampleRoundScreen } from "./sample-round-screen";
@@ -22,14 +21,7 @@ export function PrintSamplesScreen() {
   const page = Number.isInteger(urlPage) && urlPage >= 1 ? urlPage : 1;
   const { list } = STORE_ROUTES.printSamples;
   return (
-    <div data-full="" className="relative">
-      {/* The header looks once, as the page opens, for what it takes its colour from. The list and a round are one
-          address to it, so what it found has to stay when the one makes room for the other. */}
-      <span
-        aria-hidden="true"
-        data-head="moss"
-        className={cn("pointer-events-none absolute inset-x-0 top-0", round ? "h-full" : "h-px")}
-      />
+    <div data-full="">
       {round ? (
         <SampleRoundScreen roundId={round} backHref={page > 1 ? `${list}?page=${page}` : list} />
       ) : (

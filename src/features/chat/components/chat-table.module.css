@@ -109,7 +109,7 @@
   }
 }
 
-/* The sheet one writes on: a shade brighter than the page by day, a shade lighter than it at night. */
+/* The sheet one writes on: a shade brighter than the page. */
 .writing {
   background: color-mix(in srgb, var(--stock-white) 55%, var(--bg-surface));
   border-color: var(--border-strong);
@@ -117,9 +117,6 @@
 }
 .writing:focus-within {
   border-color: var(--ink-primary);
-}
-:global(:root[data-theme="dark"]) .writing {
-  background: var(--bg-subtle);
 }
 .words {
   /* One line stands in the middle of the buttons beside it. */

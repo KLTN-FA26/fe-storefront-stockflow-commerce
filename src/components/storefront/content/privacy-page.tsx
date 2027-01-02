@@ -16,10 +16,7 @@ export function PrivacyPage() {
   const { title, letter } = PRIVACY;
   return (
     <div data-ground="coffee" className="bg-bg-surface text-ink-primary">
-      <Opening
-        tone="night"
-        className="flex flex-col justify-between gap-y-[max(1.25rem,calc(1*var(--u)))] pt-[max(1.5rem,calc(2.1*var(--u)))] pb-[max(1.5rem,calc(1.9*var(--u)))]"
-      >
+      <Opening className="flex flex-col justify-between gap-y-[max(1.25rem,calc(1*var(--u)))] pt-[max(1.5rem,calc(2.1*var(--u)))] pb-[max(1.5rem,calc(1.9*var(--u)))]">
         <h1 className={openingTitle}>
           <Unbroken text={title} />
         </h1>

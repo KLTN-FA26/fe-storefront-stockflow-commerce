@@ -27,7 +27,7 @@ export function ReturnDetailSkeleton() {
   const bar = "bg-bg-subtle rounded-[var(--r-sm)]";
   return (
     <div data-full="" role="status" aria-label="Đang tải yêu cầu trả hàng">
-      <DeskCover tone="moss">
+      <DeskCover>
         <div aria-hidden="true" className="flex min-h-[20rem] flex-col lg:min-h-[23rem]">
           <span className={cn(bar, "mt-12 h-14 w-full max-w-[32rem]")} />
           <span className={cn(bar, "mt-4 h-5 w-64")} />

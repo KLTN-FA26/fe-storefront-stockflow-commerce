@@ -19,7 +19,7 @@ export function ProjectSkeleton() {
   const bar = "bg-ink-primary/15 animate-pulse rounded-[var(--r-sm)] motion-reduce:animate-none";
   return (
     <div data-full="">
-      <DeskCover tone="slate" foot={<div aria-hidden="true" className="min-h-12" />}>
+      <DeskCover foot={<div aria-hidden="true" className="min-h-12" />}>
         <div
           role="status"
           aria-label="Đang tải dự án"
@@ -42,7 +42,7 @@ export function ProjectSkeleton() {
 /** 404: a wrong address, or another customer's project; the BE answers both alike. */
 export function ProjectNotFound() {
   return (
-    <NoPaperPage tone="slate" back={projectPage} title="Không tìm thấy dự án">
+    <NoPaperPage back={projectPage} title="Không tìm thấy dự án">
       <PageNotice
         title="Có hai lý do thường gặp"
         action={
@@ -68,7 +68,7 @@ export function ProjectReadError({
   retrying: boolean;
 }) {
   return (
-    <NoPaperPage tone="slate" back={projectPage} title="Dự án">
+    <NoPaperPage back={projectPage} title="Dự án">
       <PageNotice title="Chưa mở được dự án này" onRetry={onRetry} retrying={retrying}>
         {describeProjectError(error)}
       </PageNotice>

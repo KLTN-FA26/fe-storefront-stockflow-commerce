@@ -118,7 +118,7 @@ export const FAQ: Faq = {
           figure: ["Theo", "thùng,"],
           point: "kèm giá tính ra mỗi cái.",
           a: "Vận chuyển đã nằm trong đơn giá; thuế GTGT tính thêm. Phí khuôn, bản in (nếu có) là một dòng riêng trên báo giá.",
-          link: see("/san-pham#gia", "Cơ cấu giá"),
+          link: see("/san-pham#theo-thung", "Đặt hàng theo thùng"),
         },
         {
           id: "hieu-luc",

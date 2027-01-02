@@ -1,4 +1,3 @@
-import { onTone } from "@/constants/tones";
 import { PRIVACY } from "@/content/pages/privacy";
 import { cn } from "@/lib/cn";
 
@@ -14,8 +13,6 @@ export function Services() {
     <section
       id={id}
       aria-labelledby={`${id}-ten`}
-      data-head="night"
-      {...onTone("night")}
       className="bg-bg-surface text-ink-primary scroll-mt-[var(--header-h)] overflow-clip"
     >
       <div
@@ -31,7 +28,7 @@ export function Services() {
               key={name}
               className="grid content-start items-baseline gap-x-[calc(3*var(--u))] gap-y-1 lg:grid-cols-[calc(29*var(--u))_1fr]"
             >
-              <dt className="heading-page text-print-pale text-chapter">{name}</dt>
+              <dt className="heading-page text-accent text-chapter">{name}</dt>
               <dd className="text-lead text-pretty">{gets}</dd>
             </div>
           ))}

@@ -3,10 +3,6 @@
   they are laid on. Without motion everything stands in its last state.
 */
 
-.site-header {
-  transition: background-color 320ms ease;
-}
-
 /* The leaves of the menu's swatch book hang from the header and slide out of it one after another. */
 .swatches ul {
   /* What a leaf still has under the header is not seen; below there is room for the shade. */
@@ -42,7 +38,7 @@
 .swatch:is(:hover, :focus-visible) {
   translate: 0 0.75rem;
 }
-/* The leaf of the page one is on: it has the page's own colour, so a line and its hole are what marks it. */
+/* The leaf of the page one is on: a line and its hole are what marks it. */
 .swatch[aria-current="page"] {
   box-shadow: inset 0 0 0 0.125rem var(--ink-primary);
 }

@@ -22,24 +22,27 @@ export interface CupInk {
   second: string;
 }
 
-/** Two flat inks a print, deep and a little muted, as ink looks once it has soaked into board. */
+/**
+ * Two flat inks a print, in the colours of the dots a press lays (content/methods/ink.ts): the second is the dot's own,
+ * the ground a step deeper, so that the bare paper and its words read on it (5.5:1 and up).
+ */
 export const CUP_INKS: Record<Edition, readonly CupInk[]> = {
   noel: [
-    { name: "Đỏ mận", colour: "#6b1526", second: "#1b4a39" },
-    { name: "Xanh thông", colour: "#143a2d", second: "#8f2435" },
+    { name: "Xanh dương", colour: "#0b5c9e", second: "#ffd948" },
+    { name: "Hồng sen", colour: "#b3145c", second: "#ffd948" },
   ],
   thuong: [
-    { name: "Đỏ gạch", colour: "#712d22", second: "#d9966a" },
-    { name: "Xanh chàm", colour: "#1b2842", second: "#cf925f" },
-    { name: "Xanh rêu", colour: "#1f3b30", second: "#cfab6c" },
-    { name: "Nâu cà phê", colour: "#3d2920", second: "#cb996e" },
+    { name: "Cam", colour: "#a8380e", second: "#ffd948" },
+    { name: "Xanh chàm", colour: "#17397a", second: "#2696ca" },
+    { name: "Xanh lá", colour: "#1a6b42", second: "#ffd948" },
+    { name: "Đen", colour: "#2a201d", second: "#d62c70" },
   ],
 };
 const SECOND = new Map(
   [...CUP_INKS.noel, ...CUP_INKS.thuong].map((ink) => [ink.colour, ink.second]),
 );
 /** For an ink that is not in the list. */
-const OTHER_SECOND = "#cfab6c";
+const OTHER_SECOND = "#ffd948";
 
 /** One front of the 12 oz cup, half its middle circumference, in millimetres: the unit everything is drawn in. */
 const FRONT = 117.81;

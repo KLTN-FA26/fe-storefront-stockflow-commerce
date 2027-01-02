@@ -17,7 +17,6 @@ import {
   STARTS,
   STOPS,
   stepAt,
-  TOLD,
   wordsOf,
 } from "../../journey/reel";
 import { createPlayer, type Moment } from "../../journey/player";
@@ -48,7 +47,7 @@ describe("the journey's film", () => {
   it("goes through the plant and the warehouse in the order the goods do, and into a product's ink", () => {
     expect(PLACES.map((place) => place.id)).toEqual([
       ...["counter", "design", "flat", "quote", "signed"],
-      ...["print", "warehouse", "dock", "shelf", "price", "ink"],
+      ...["print", "warehouse", "dock", "shelf", "ink"],
     ]);
     const steps = PLACES.map((place) => place.step);
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
@@ -59,8 +58,7 @@ describe("the journey's film", () => {
       expect(ARRIVES[index]!).toBeGreaterThan(ARRIVES[index - 1]!);
       expect(ENDS[index]!).toBeGreaterThan(STARTS[index]!);
       const ways = STARTS[index]! - ENDS[index - 1]!;
-      // From the products to what they cost only words change.
-      expect(ways).toBeGreaterThanOrEqual(PLACES[index]!.id === "price" ? 1 : 4);
+      expect(ways).toBeGreaterThanOrEqual(4);
       expect(ways).toBeLessThanOrEqual(5.5);
     }
     expect([eased(0), eased(1)]).toEqual([0, 1]);
@@ -118,18 +116,15 @@ describe("the journey's film", () => {
   });
 
   it("never leaves words half gone or half come", () => {
-    const price = [TOLD.price.go[0], TOLD.price.come[1]];
     for (const { id, way } of PLACES.slice(1, -1)) {
-      if (!way && id !== "price") continue;
-      const { from, leaves } = placeAt(id);
+      if (!way) continue;
+      const { from } = placeAt(id);
       const { go, come } = wordsOf(id);
-      // Beside the products only words change: nor is there a moment to stay without any.
-      const [parts, begins, takes] = way ? [[go, come], from, way] : [[price], leaves, 1];
-      for (const [first, last] of parts)
+      for (const [first, last] of [go, come])
         for (const direction of [1, -1])
           for (let to = 0; to <= JOURNEY_SPAN; to += 0.05) {
             const now = filmAt(restAt(to, to - direction * 0.45, direction));
-            const share = (now - begins) / takes;
+            const share = (now - from) / way;
             expect(share > Math.max(0, first!) + 0.002 && share < last! - 0.002).toBe(false);
           }
     }

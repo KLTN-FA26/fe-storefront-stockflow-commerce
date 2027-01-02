@@ -10,7 +10,6 @@ import { OrderListFrame } from "@/components/storefront/desk/order-list-frame";
 import { PageNotice } from "@/components/storefront/page-notice";
 import { PRINT_SAMPLE_LABELS as L } from "@/constants/print-samples";
 import { STORE_ROUTES } from "@/constants/routes";
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 import { describePrintSampleError } from "@/lib/print-samples";
 
@@ -39,7 +38,7 @@ export function PrintSampleListSkeleton() {
 /** A round while it is read: the window of its print and the slip beside it. */
 export function SampleRoomSkeleton() {
   return (
-    <div {...onTone("moss")} role="status" aria-label="Đang tải mẫu in" className="bg-bg-surface">
+    <div role="status" aria-label="Đang tải mẫu in" className="bg-bg-surface">
       <div aria-hidden="true" className={cn(deskColumn, css.room)}>
         <div className={css.stage}>
           <span className={cn(css.pane, "bg-bg-muted animate-pulse motion-reduce:animate-none")} />

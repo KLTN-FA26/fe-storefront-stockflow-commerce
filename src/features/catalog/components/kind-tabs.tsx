@@ -1,32 +1,45 @@
 "use client";
 
-import { deskTab } from "@/components/storefront/desk/desk-page";
+import { useEffect, useRef } from "react";
+
+import { KindFace, KindStrip, kindTile } from "@/components/storefront/kind-strip";
 
 import type { KindId } from "../kinds";
 
-/** The kinds of goods over the stage, by name alone: one of them is always the one that stands there. */
+/** The kinds as the filter of the list, with how many there are of each; `null` is all of them. */
 export function KindTabs({
   kinds,
+  total,
   active,
   onChange,
 }: {
-  kinds: readonly { id: KindId; name: string }[];
-  active: KindId;
-  onChange: (kind: KindId) => void;
+  kinds: readonly { id: KindId; name: string; count: number }[];
+  total: number;
+  active: KindId | null;
+  onChange: (kind: KindId | null) => void;
 }) {
+  const group = useRef<HTMLDivElement>(null);
+  // On a phone the line is longer than the window: the kind an address opens may stand outside it.
+  useEffect(() => {
+    group.current
+      ?.querySelector("[aria-pressed=true]")
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [active]);
   return (
-    <div role="group" aria-label="Loại sản phẩm" className="flex flex-wrap gap-x-7">
-      {kinds.map(({ id, name }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={active === id}
-          className={deskTab}
-          onClick={() => onChange(id)}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
+    <KindStrip>
+      <div ref={group} role="group" aria-label="Loại sản phẩm" className="contents">
+        {[{ id: null, name: "Tất cả", count: total }, ...kinds].map(({ id, name, count }) => (
+          <button
+            key={id ?? "all"}
+            type="button"
+            aria-pressed={active === id}
+            className={kindTile}
+            onClick={() => onChange(id)}
+          >
+            <KindFace name={name} count={count} all={id === null} />
+          </button>
+        ))}
+      </div>
+    </KindStrip>
   );
 }

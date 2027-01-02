@@ -146,7 +146,7 @@ export function ProjectCover({
   );
   if (!bare || closed)
     return (
-      <DeskCover tone="slate" foot={tabs}>
+      <DeskCover foot={tabs}>
         <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
           <div className="min-w-0 flex-1 basis-[28rem]">{head}</div>
           {actions}
@@ -155,7 +155,6 @@ export function ProjectCover({
     );
   return (
     <DeskCover
-      tone="slate"
       foot={tabs}
       aside={<CoverGoods goods={BARE_GOODS.map((name) => ({ said: [name] }))} />}
     >

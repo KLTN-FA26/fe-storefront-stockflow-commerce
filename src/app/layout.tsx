@@ -5,7 +5,6 @@ import { SITE_DESCRIPTION, SITE_URL } from "@/content/metadata";
 
 import { SessionMark } from "@/components/session-mark";
 import { ToastProvider } from "@/components/shared/Toast";
-import { ThemeProvider } from "@/components/theme-provider";
 import { WearTried } from "@/components/wear-tried";
 import { AppProviders } from "@/providers/app-providers";
 
@@ -41,14 +40,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
-        <ThemeProvider>
-          <AppProviders isMock={IS_MOCK} isDesignMock={IS_DESIGN_MOCK}>
-            <SessionMark />
-            <WearTried />
-            {children}
-          </AppProviders>
-          <ToastProvider />
-        </ThemeProvider>
+        <AppProviders isMock={IS_MOCK} isDesignMock={IS_DESIGN_MOCK}>
+          <SessionMark />
+          <WearTried />
+          {children}
+        </AppProviders>
+        <ToastProvider />
       </body>
     </html>
   );

@@ -9,7 +9,7 @@ import { forget, tryPrint } from "../tried-print";
 
 const FIRST = INKS[0]!;
 const PAGE = inkCalled(PAGE_INKS.payment);
-const PICKED = inkCalled("Xanh rêu");
+const PICKED = inkCalled("Xanh lá");
 
 function Inks() {
   return (

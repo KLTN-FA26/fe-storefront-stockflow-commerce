@@ -1,12 +1,10 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 
-import { onTone } from "@/constants/tones";
 import { cn } from "@/lib/cn";
 
 import { contentContainer } from "../content/page-frame";
 
-import type { DeskTone } from "@/constants/desk-pages";
 import type { ReactNode } from "react";
 
 /** The column of every page of the desk, the header's own. */
@@ -17,13 +15,11 @@ export const deskColumn = contentContainer;
  * `foot` stands on its lower edge: the lists or the pages that belong together (`deskTab`).
  */
 export function DeskCover({
-  tone,
   children,
   aside,
   foot,
   className,
 }: {
-  tone: DeskTone;
   children: ReactNode;
   /** What stands beside the words, at the end of the column: an order's goods. */
   aside?: ReactNode;
@@ -31,11 +27,7 @@ export function DeskCover({
   className?: string | undefined;
 }) {
   return (
-    <header
-      data-head={tone}
-      {...onTone(tone)}
-      className="bg-bg-surface text-ink-primary relative overflow-hidden"
-    >
+    <header className="bg-bg-surface text-ink-primary relative overflow-hidden">
       <div className={cn(deskColumn, "relative pt-7", foot ? "pb-0" : "pb-10", className)}>
         {aside}
         {children}

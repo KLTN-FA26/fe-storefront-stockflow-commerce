@@ -32,7 +32,7 @@ const page = async () => {
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
-  act(() => tryPrint({ name: "StockFlow", ink: "Đỏ mận" }));
+  act(() => tryPrint({ name: "StockFlow", ink: "Xanh dương" }));
 });
 
 describe("the about page", () => {
@@ -65,14 +65,14 @@ describe("the about page", () => {
   it("names the two inks on their patches, and lets either be taken off the sheet", async () => {
     await page();
     const patches = screen.getByRole("group", { name: ABOUT.sheet.inks });
-    expect(within(patches).getByRole("checkbox", { name: "Đỏ mận" })).toBeChecked();
-    const second = within(patches).getByRole("checkbox", { name: "Xanh lá" });
+    expect(within(patches).getByRole("checkbox", { name: "Xanh dương" })).toBeChecked();
+    const second = within(patches).getByRole("checkbox", { name: "Vàng" });
     await userEvent.click(second);
     expect(second).not.toBeChecked();
-    act(() => tryPrint({ ink: "Xanh rêu" }));
-    expect(within(patches).getByRole("checkbox", { name: "Xanh rêu" })).toBeChecked();
+    act(() => tryPrint({ ink: "Xanh lá" }));
+    expect(within(patches).getByRole("checkbox", { name: "Xanh lá" })).toBeChecked();
     // The visitor's choice stays while the ink itself is another.
-    expect(within(patches).getByRole("checkbox", { name: "Vàng cát" })).not.toBeChecked();
+    expect(within(patches).getByRole("checkbox", { name: "Vàng" })).not.toBeChecked();
   });
 
   it("has a name for the second ink of every print on offer", () => {
@@ -83,7 +83,7 @@ describe("the about page", () => {
     const { container } = await page();
     const suns = () => container.querySelectorAll("#piece-second circle").length;
     expect(suns()).toBe(0);
-    act(() => tryPrint({ ink: "Nâu cà phê" }));
+    act(() => tryPrint({ ink: "Đen" }));
     expect(suns()).toBe(2);
   });
 });

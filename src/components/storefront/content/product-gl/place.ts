@@ -57,7 +57,7 @@ export class Place {
     this.wanted = product.under;
   }
 
-  /** Until the picture under the canvas is whole, where that is printed as the page opens (products/shelf.module.css). */
+  /** Until the picture under the canvas is whole, where that moves as the page opens. */
   opened() {
     const running = this.region.getAnimations({ subtree: true });
     return Promise.allSettled(running.map(({ finished }) => finished));
