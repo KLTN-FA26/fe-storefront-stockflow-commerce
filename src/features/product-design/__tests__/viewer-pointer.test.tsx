@@ -207,6 +207,21 @@ describe("adding on the 3D product", () => {
 
       expect(studio.state().frameSide).toBe(1);
       expect(built[0]!.turnedTo).toEqual(before);
+
+      // A text lying there is picked the same way, from the front.
+      const back = { u: u0 + (u1 - u0) * 0.75, v: 50 };
+      const placement = { ...back, rotationDeg: 0, scale: 1 };
+      act(() => {
+        const { editor } = studio.services();
+        const text = textEl("name", { content: "Mộc Trà", placement });
+        editor.apply((doc) => addElement(doc, "BODY", text));
+        editor.select(null);
+        editor.setFrameSide(0);
+      });
+      const turned = [...built[0]!.turnedTo];
+      press(back);
+      expect(studio.state()).toMatchObject({ selectedId: "name", frameSide: 1 });
+      expect(built[0]!.turnedTo).toEqual(turned);
     } finally {
       delete config.printOptions;
     }
